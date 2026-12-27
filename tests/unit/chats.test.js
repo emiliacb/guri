@@ -130,7 +130,7 @@ test("a bot that is cut in the middle of what it sends sends it once", async () 
 
 test("what an agent creates in a chat is of the person that it is for", async () => {
   const guri = create();
-  provider.at = { "helper/emilia/page": [[call("POST /channels", { channel: "terminal/notes" }), call("PATCH /channels/:channel", { channel: "terminal/notes", goal: "G" })], "ok"] };
+  provider.at = { "helper/emilia/page": [[call("POST /channels", { channel: "terminal/notes", goal: "F" }), call("PATCH /channels/:channel", { channel: "terminal/notes", goal: "G" })], "ok"] };
   await open(guri, [{ name: "page" }]);
   expect(rowOf(guri, "terminal/notes")).toMatchObject({ goal: "G" });
   expect(guri.sql("SELECT channel FROM seen WHERE agent = 'guri' AND joined")).toEqual([]);

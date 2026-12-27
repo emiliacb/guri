@@ -52,6 +52,9 @@ export function createChats(guri) {
   }
   for (const { channel } of guri.sql(`SELECT DISTINCT channel FROM messages WHERE content -> '$.${SAVED}' IS NOT NULL`)) read(channel);
 
+  /** The channels that a bot opened inside another one. */
+  const byBots = new Set(guri.sql("SELECT m.content ->> '$.child' AS id FROM messages m JOIN agents a ON a.name = m.author WHERE m.content ->> '$.child' IS NOT NULL AND a.model IS NOT NULL").map(({ id }) => id));
+
   const fromOf = (channel) => opens(known.get(channel)?.opening)?.from;
   /** The bot that a chat sends messages to: the one that opened it, or the one of the channel where a person did. */
   const openerOf = (message) => message.person ? guri.botsIn(guri.channelPath(opens(message).from))[0] : message.author;
@@ -231,7 +234,6 @@ export function createChats(guri) {
   function open({ channel, goal, text = goal, waits = [], host: wanted }, who) {
     const { bot, starter, channel: from, work } = who;
     if (!starter) throw new Fatal("only what a person asked for can have chats");
-    if (!String(goal ?? "").trim()) throw new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it");
     const { above, name } = placeIn(channel, starter);
     guri.enter(above, starter);
     guri.needAccounts(starter, guri.botsIn(above));
@@ -243,6 +245,15 @@ export function createChats(guri) {
     checkChain(asked);
 
     return start(pathFrom(guri, above, name || String(goal)), bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
+  }
+
+  /** Makes the channel that a bot wants, which is a chat inside the conversation with an agent. One inside any other always has a goal. */
+  function make(input, who) {
+    const { channel, goal } = input;
+    const person = who.starter ?? who.person;
+    const path = guri.pathOf(channel, person);
+    if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
+    return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 
   /** A chat that the bot of a turn opened from there. */
@@ -338,8 +349,9 @@ export function createChats(guri) {
   }
 
   return {
-    next, startOf, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
+    isByBot: (channel) => byBots.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
     /** How each chat that one waited for is, for its agent. */
@@ -348,7 +360,8 @@ export function createChats(guri) {
     /** Who a message between a chat and where it was asked is for. */
     heardBy: ({ channel, content: { from } }) => fromOf(from) === channel ? openerOf(known.get(from).opening) : known.get(channel)?.agent,
     /** A message was saved or changed. */
-    changed({ id, author, channel, content }) {
+    changed({ id, author, person, channel, content }) {
+      if (content.child && !person) byBots.add(content.child);
       if (!content[SAVED] && (!known.has(channel) || content.text === undefined)) return;
       read(channel);
       const chat = known.get(channel);
