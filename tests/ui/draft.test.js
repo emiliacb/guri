@@ -1,0 +1,115 @@
+/** The field of the messages, which shows its Markdown as it is written, in the page and in the window. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { createBrowser } from "../browser.js";
+import { createDesktop } from "../desktop.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, close, errors, login, open, opens, press, settled, value, write } = createBrowser(guri);
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  await open();
+  await login();
+  await write("#sales");
+  await opens("#sales");
+  await isRubric();
+}, 30_000);
+afterAll(close);
+
+const isRubric = () => until(() => value('document.querySelector("#field")?.isContentEditable'), "the field is of Rubric");
+const type = (text) => cdp("Input.insertText", { text });
+const draft = () => value('document.querySelector("#field").value');
+const put = (text) => value(`document.querySelector("#field").value = ${JSON.stringify(text)}`);
+const compose = (text) => cdp("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+/** Enter with Shift, or with the number of another key. */
+const enter = (more) => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, ...more });
+const sent = (text) => until(() => guri.find("m.content ->> '$.text' = ?", text).length, `${text} is sent`);
+const isSent = (text) => guri.find("m.content ->> '$.text' = ?", text).length > 0;
+
+test("it shows the format, and what is sent is its Markdown", async () => {
+  await type("**two** pots");
+  expect(await value('getComputedStyle([...document.querySelectorAll("#field span")].find((one) => one.textContent === "two")).fontWeight')).toBe("650");
+  await enter({ modifiers: 8 });
+  await type("- one");
+  await enter({ modifiers: 8 });
+  await type("two");
+  expect(await draft()).toBe("**two** pots\n- one\n- two");
+  await press("Enter", "\r");
+  await sent("**two** pots\n- one\n- two");
+  expect(await draft()).toBe("");
+});
+
+test("Enter is of what is being composed, and what is composed is sent whole", async () => {
+  await compose("に");
+  await enter({ windowsVirtualKeyCode: 229 });
+  await settled();
+  expect(isSent("に")).toBe(false);
+  await type("日本");
+  expect(await draft()).toBe("日本");
+  await compose("語");
+  expect(await draft()).toBe("日本語");
+  await value('document.querySelector(".send").click()');
+  await sent("日本語");
+  expect(await draft()).toBe("");
+});
+
+test("a name is completed in the middle of a text, and that can be undone", async () => {
+  await type("tell @gur of it");
+  await value('document.querySelector("#field").setSelectionRange(9, 9)');
+  await press("ArrowRight");
+  await press("ArrowLeft");
+  await type("i");
+  await press("Tab");
+  expect(await draft()).toStartWith("tell @guri ");
+  expect(await draft()).toEndWith(" of it");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  expect(await draft()).toBe("tell @guri of it");
+  await put("");
+});
+
+test("what is written goes on when the page is loaded again, and in the field of before if there is no editor", async () => {
+  await type("a **draft**");
+  await value("globalThis.isBefore = true; location.reload()");
+  await until(() => value("!globalThis.isBefore && Boolean(globalThis.settled)"), "it is loaded");
+  await isRubric();
+  await until(async () => await draft() === "a **draft**");
+  await cdp("Network.enable");
+  await cdp("Network.setBlockedURLs", { urls: ["*/rubric.js*"] });
+  await value("globalThis.isBefore = true; location.reload()");
+  await until(() => value("!globalThis.isBefore && Boolean(globalThis.settled) && document.activeElement?.id === 'field'"), "it is loaded without the editor");
+  await Bun.sleep(300);
+  expect(await value('document.querySelector("#field").matches("textarea")')).toBe(true);
+  expect(await draft()).toBe("a **draft**");
+  await type(" more");
+  await press("Enter", "\r");
+  await sent("a **draft** more");
+  await cdp("Network.setBlockedURLs", { urls: [] });
+});
+
+test("nothing failed in the page", () => expect(errors).toEqual([]));
+
+test.skipIf(!findProgram())("in the window", async () => {
+  const desktop = createDesktop(guri, undefined, ["1000", "700"]);
+  await desktop.open();
+  await desktop.login();
+  await desktop.sees("sales");
+  await desktop.write("#sales");
+  await desktop.key("enter");
+  await desktop.ask({ do: "write", text: "**three**" });
+  await desktop.ask({ do: "key", key: "shift+enter" });
+  await desktop.ask({ do: "write", text: "- one" });
+  await desktop.ask({ do: "key", key: "shift+enter" });
+  await desktop.ask({ do: "write", text: "two" });
+  await desktop.ask({ do: "key", key: "enter" });
+  await sent("**three**\n- one\n- two");
+  await desktop.ask({ do: "write", text: "@gur" });
+  await desktop.ask({ do: "key", key: "enter" });
+  await desktop.ask({ do: "write", text: "hi" });
+  await desktop.ask({ do: "key", key: "backspace" });
+  await desktop.ask({ do: "key", key: "enter" });
+  await sent("@guri h");
+  desktop.close();
+});

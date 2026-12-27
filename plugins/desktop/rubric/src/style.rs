@@ -1,4 +1,4 @@
-// Rubric 14ee71d8b916ef9b4bf7d3920f917a7dc1d31180, MIT (LICENSE). Made by build.js
+// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
 //! What a style can change of a text, and the colors that all of them share.
 use rune::{Color, Spring};
 use rune::tok::Family;

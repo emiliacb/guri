@@ -49,7 +49,7 @@ test("a page is written in its place, and is read with its links", async () => {
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
-  expect(await value('document.querySelector("footer textarea").value')).toBe("");
+  expect(await value('document.querySelector("#field").value')).toBe("");
   await has(".mode", "Preview");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
@@ -214,7 +214,7 @@ test("the keys are in the page", async () => {
   await press("m");
   await has(".mode", "Source");
   await press("e");
-  await until(() => value('document.activeElement.matches(".rubric")'), "the field has the keys");
+  await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
   await type("to write");
   await press("m", "m");
   expect(await written()).toStartWith("to writem");
@@ -377,7 +377,7 @@ test("a press on a link in live preview goes to its page or opens its address, a
   await mode("Live preview");
   await value("window.open = (...given) => { (window.opened ??= []).push(given); }");
   for (const [i, text] of [[1, "run"], [3, "data"], [5, "there"]]) await click(`.writer > .rubric > div > div:nth-child(${i}) *`, text);
-  expect(await value("[window.ran, window.opened, document.activeElement.matches('.rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
+  expect(await value("[window.ran, window.opened, document.activeElement.matches('.writer > .rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
   await click(".writer > .rubric > div > div:nth-child(7) *", "Prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");

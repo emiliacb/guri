@@ -14,14 +14,15 @@ use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
 use chord::chord;
 use rubric_window::{HAS_CORE, field};
-use ui::{NOTE, Ui, act, say};
+use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
 pub const SPEAKS: u64 = 6;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;
-    let selected = if tx.text_focused() { None } else { tx.text_selection() };
+    let is_writing = tx.text_focused() || tx.focus_within(NOTE) || tx.focus_within(DRAFT);
+    let selected = if is_writing { None } else { tx.text_selection() };
     if event.is_command('v') {
         // A field takes the text of the clipboard, and nobody takes its image. With something selected in the conversation no field has the keys.
         let writes = selected.is_some();
@@ -37,6 +38,7 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         say(json!({ "act": ["copy"], "text": selection.text(), "texts": Value::Array(texts) }));
         return true;
     }
+    let is_selected = selected.is_some();
     let Some(name) = chord(event, tx.key_base()) else { return false };
     if let Some(mut what) = ui.keys.get("any").cloned() {
         if let Some(all) = what.as_array_mut() {
@@ -45,14 +47,17 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         act(&what);
         return true;
     }
-    let free = if tx.text_focused() || tx.focus_within(NOTE) { None } else { ui.keys.get(&format!("free {name}")) };
+    if name == "shift+enter" && tx.focus_within(DRAFT) && HAS_CORE && field::enter(ui, tx) {
+        return true; // Enter sends
+    }
+    let free = if is_writing { None } else { ui.keys.get(&format!("free {name}")) };
     if let Some(what) = ui.keys.get(&name).or(free) {
         act(what);
         return true;
     }
     // A key that is for the text goes on being for it.
     let is_typed = !event.mods.cmd && !event.mods.ctrl && !matches!(event.key, Key::Command(_));
-    let writes = selected.is_some() && is_typed;
+    let writes = is_selected && is_typed;
     if writes {
         say(json!({ "act": ["write", if let Key::Text(text) = &event.key { text.as_str() } else { "" }] }));
     }
