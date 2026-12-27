@@ -43,15 +43,16 @@ test("each path of the core says who can reach it", () => {
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
     "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "pass/keep | plugin", "view/refresh | plugin",
-    "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
+    "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "plugin/channels | plugin", "plugin/write | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/again | plugin", "PUT /plugins/:name/channel | person", "DELETE /plugins/:name/channel | person", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
-    "POST /tasks | bot", "task/done | bot", "task/failed | bot", "task/ask | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/archive | person",
+    "POST /tasks | bot", "POST /channels/:channel/questions | bot", "task/done | bot", "task/failed | bot", "task/ask | bot", "task/wait | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/archive | person bot",
+    "program/run | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/alerts | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/place | code", "model/ask | code",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "model/ask | code",
   ]);
 });
 
@@ -77,6 +78,9 @@ const ROUTES = {
   "DELETE /channels/terminal/turn": [undefined, 401, 200, 200],
   "POST /images": [{ data: JPEG }, 401, 200, 200],
   "GET /images/0123456789abcdef.jpg": [undefined, 401, 404, 404],
+  "GET /stickers": [undefined, 401, 200, 200],
+  "POST /stickers": [{ message: 999999 }, 401, 404, 404],
+  "DELETE /stickers/nothing": [undefined, 401, 404, 404],
   "GET /agents": [undefined, 401, 200, 200],
   "POST /agents": [(name) => ({ name: `helper-of-${name}`, model: "sonnet" }), 401, 200, 200],
   "PATCH /agents/guri": [{ profile: "helps" }, 401, 200, 200],
@@ -94,6 +98,7 @@ const ROUTES = {
   "POST /links": [{ bridge: "nothing", channel: "terminal" }, 401, 404, 404],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
   "POST /tasks": [{ goal: "x", text: "y" }, 401, 404, 404],
+  "POST /channels/terminal/questions": [{ text: "x" }, 401, 404, 404],
   "POST /channels/terminal/answers": [{ id: 1, answers: ["x"] }, 401, 400, 400],
   "POST /channels/terminal/archive": [undefined, 401, 400, 400],
   "GET /channels": [undefined, 401, 200, 200],
@@ -107,6 +112,8 @@ const ROUTES = {
   "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
   "GET /board": [undefined, 401, 200, 200],
+  "GET /board/settings": [undefined, 401, 403, 200],
+  "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
   "GET /github/apps/guri": [undefined, 401, 403, 200],
   "POST /github/apps/nobody": [undefined, 401, 403, 404],
   "DELETE /github/apps/guri": [undefined, 401, 403, 404],
@@ -255,8 +262,16 @@ test("what one changes, the others see", async () => {
   expect((await ana.ask("GET /statuses")).map(({ name }) => name)).toEqual(["working"]);
 });
 
+test("a channel inside the conversation with an agent is refused without a goal", async () => {
+  await enter("emilia");
+  await expect(emilia.ask("POST /channels", { channel: "@guri/trip" })).rejects.toThrow("needs a goal");
+  await expect(emilia.ask(`PUT /channels/${encodeURIComponent("@guri/trip")}/members/emilia`)).rejects.toThrow("there is no channel");
+  expect(guri.exists("guri/emilia/trip")).toBe(false);
+});
+
 test("a channel that changes its name does not leave anybody out", async () => {
-  const id = guri.create("@guri/hello", "emilia");
+  const id = guri.create("@guri/hello", "emilia", "emilia", "say hello");
+  await settle(guri);
   const screen = await enter("emilia");
   await emilia.ask(`PATCH /channels/${id}`, { name: "testing" });
   await until(() => screen.of("channel").at(-1).name === "@guri/testing");

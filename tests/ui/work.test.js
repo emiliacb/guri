@@ -29,8 +29,8 @@ afterAll(() => terminal.screen.kill());
 function work(all) {
   for (const [name, task] of Object.entries(all)) {
     const path = `${task.agent}/emilia/${name}`;
-    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
-    const child = guri.exists(path) ? guri.channelId(path) : guri.create(path, "emilia", task.agent);
+    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...task };
+    const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
   }
   guri.onChange();
@@ -44,9 +44,10 @@ test("the right sidebar says that nothing needs the person, and then has each ta
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
     publish: { agent: "guri", state: "waiting", step: "After header" },
     texts: { agent: "guri", state: "done", result: "four lines" },
+    days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "Waiting", "After header", "▸ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "Waiting", "After header", "Done", "Goal met", "▸ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
@@ -59,9 +60,9 @@ test("a tab leaves the tasks of an agent, and the archived ones are opened, with
   await sees("After header");
   await press(ESCAPE);
   await click("Archived");
-  await sees("Goal met");
+  await sees("days");
   await click("Archived");
-  await until(() => !seen().includes("Goal met"));
+  await until(() => !seen().includes("days"));
 });
 
 test("a task says its goal and where it was asked, and its questions are answered with the keys", async () => {
@@ -105,9 +106,16 @@ test("one that failed says it and how to go on, and one that is done says how to
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
   work({ prices: { agent: "helper", state: "done", result: "it is out" } });
-  await sees("Goal met, archived: prices");
+  await sees("Goal met: prices");
+  work({ prices: { agent: "helper", state: "archived" } });
+  await sees("Archived: prices");
   await sees("Write to open it again");
   await sees("Nothing needs you.");
+});
+
+test("one that waits for a time says it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await until(() => /Waits until 31 Jan/.test(seen()), () => seen());
 });
 
 test("the one that works is stopped or archived in its row", async () => {

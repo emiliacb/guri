@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { readPlace, startOfPlace, writePlace } from "../../src/places.js";
+import { isPath, readPlace, startOfPlace, writePlace } from "../../src/places.js";
+import { createSeeker } from "../../src/seek.js";
+import { wordsFor } from "../../src/words.js";
 import { client, close, createGateway, createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 test("a text that is only a place is read without its quotes", () => {
@@ -35,7 +37,7 @@ test("the start of a place is known also in the middle of a quote", () => {
 test("a channel can have single spaces inside its name, and an agent cannot", () => {
   const guri = createGuri();
   const id = guri.create("terminal/new trip", "emilia");
-  expect(guri.channelPath(guri.create("@guri/my trip", "emilia"))).toBe("guri/emilia/my trip");
+  expect(guri.channelPath(guri.channelId("guri/emilia/my trip"))).toBe("guri/emilia/my trip");
   expect(guri.enter("#terminal/new trip", "emilia")).toBe(id);
   for (const name of [" a", "a ", "a  b", "a\tb", "a\nb", "'a b'", 'a"b', "A b"]) {
     expect(() => guri.create(`terminal/${name}`, "emilia"), name).toThrow("is not a valid channel. A name can only have lowercase");
@@ -47,6 +49,59 @@ test("a channel can have single spaces inside its name, and an agent cannot", ()
   expect([guri.channelPath(id), guri.setting("effort", "terminal/old trip/x")]).toEqual(["terminal/old trip", "high"]);
   expect(() => guri.saveAgent({ name: "new agent", model: null, password: null })).toThrow("the name of an agent");
   close(guri);
+});
+
+const APART = "an\u{303}o"; // an ñ of two characters, as a Mac writes the names of its files
+const ONE = "a\u{f1}o";
+
+test("a name can have accents and ñ, always written in the same way", () => {
+  const guri = createGuri();
+  const id = guri.create(`terminal/${APART}`, "emilia");
+  expect(guri.channelPath(id)).toBe(`terminal/${ONE}`);
+  for (const target of [`#terminal/${ONE}`, `terminal/${APART}`]) expect(guri.enter(target, "emilia")).toBe(id);
+  expect(() => guri.create(`terminal/${ONE}`, "emilia")).toThrow("already exists");
+  expect(guri.create("terminal/ano", "emilia")).not.toBe(id);
+  guri.rename(id, "reunio\u{301}n");
+  expect(guri.channelPath(id)).toBe("terminal/reunión");
+  expect(readPlace(`#terminal/${APART}`)).toBe(`#terminal/${ONE}`);
+  for (const name of ["Ñandú", "año\u{301}\u{301}", "аno", "日本", "😀", "a×b", "ª", "admın", "ȷose", "ĸiosk", "ſales", "ẛales"]) expect(isPath(name), name).toBe(false);
+  for (const name of ["çedilla", "straße", "łódź", "über alles", "ế"]) expect(isPath(name), name).toBe(true);
+  expect(() => guri.saveAgent({ name: "josé", model: null, password: null })).toThrow("the name of an agent");
+  close(guri);
+});
+
+test("a channel is private also if config.json has its name with other characters", () => {
+  const guri = createGuri();
+  const id = guri.create(ONE, "emilia");
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, [APART]: { private: true } } });
+  guri.readConfig();
+  expect(guri.isPrivate(ONE)).toBe(true);
+  expect(() => guri.join(ONE, "ana")).toThrow("is private");
+  guri.rename(id, "plan");
+  expect(guri.isPrivate("plan")).toBe(true);
+  close(guri);
+});
+
+test("a name is found with its accents and without them", () => {
+  const places = ["#ano", "#reunión", "#terminal"].map((name, id) => ({ id, name }));
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const seeker = createSeeker({ app, go() {}, redraw() {} });
+  seeker.open("");
+  const found = (text) => { seeker.type(text); return seeker.drawer().items.map(({ title }) => title); };
+  expect([found("reunion"), found("REUNIÓN"), found(APART)]).toEqual([["#reunión", "Create #reunion"], ["#reunión", "Create #REUNIÓN"], ["#ano", `Create #${ONE}`]]);
+  expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
+});
+
+test("an agent goes before what is inside it, also while its name is half written and when a task inside needs the person", () => {
+  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { task: { state: "needs" } }) }));
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const seeker = createSeeker({ app, go() {}, redraw() {} });
+  seeker.open("");
+  for (const text of ["@gu", "@guri"]) {
+    seeker.type(text);
+    expect(seeker.drawer().items.map(({ title }) => title).filter((title) => title[0] === "@")).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
+    expect(wordsFor(app, { text: () => text, before: () => text }).items.map(({ word }) => word)).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
+  }
 });
 
 test("the routes and the bots use a name with spaces as it is", async () => {

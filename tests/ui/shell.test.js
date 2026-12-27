@@ -38,8 +38,13 @@ afterAll(close);
 test("everything can be done with only the mouse", async () => {
   await click(".find");
   await has(".places .small");
+  await still();
+  const far = () => value('document.querySelector(".places .seek .icon").getBoundingClientRect().y - document.querySelector("#left .find .icon").getBoundingClientRect().y');
+  expect(await far()).toBe(0);
   await type("new place");
-  await click(".places .option", "Create #new place");
+  await has(".places .option", "Create #new place");
+  expect(await far()).toBe(0);
+  await clickOn(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");
@@ -125,7 +130,7 @@ test("a letter after a click in a sidebar is for the text", async () => {
   await value('document.querySelector("#field").value = ""');
 });
 
-test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+test("without messages people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
   await shows("direct", "ana,guri");
   expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");

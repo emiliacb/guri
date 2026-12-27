@@ -54,7 +54,7 @@ test("it is off until the person turns it on, starts from then, and only says wh
   await later(guri, 3_600);
   expect(texts()).toEqual([]);
   provider.answers = ["the secret is 42"];
-  guri.create("@guri/trip", "emilia");
+  guri.channelId("guri/emilia/trip");
   await say(guri, "hello", "guri/emilia/trip");
   await later(guri, 1);
   expect(pigeon.sent).toEqual([{ to: { box: "7" }, text: "guri answered in @guri/trip", id: `away-emilia-${guri.lastId()}` }]);
@@ -81,6 +81,21 @@ test("several together are one, and what was seen or is not for the person is no
   for (const name of ["one", "one", "two", "three", "four"]) write(guri, "@emilia look", name);
   await later(guri, 1);
   expect(texts()).toEqual(["5 new messages in #one, #two, #three and 1 more"]);
+});
+
+test("a page is said by its title, as on the screens", async () => {
+  const guri = openOn();
+  turnOn(guri);
+  await later(guri, 60);
+  for (const name of ["wiki", "wiki/lisbon trip"]) {
+    guri.create(name, "ana");
+    guri.join(name, "emilia");
+  }
+  write(guri, "@emilia look", "wiki/lisbon trip");
+  await later(guri, 1);
+  for (const name of ["wiki", "wiki/lisbon trip"]) write(guri, "@emilia look", name);
+  await later(guri, 1);
+  expect(texts()).toEqual(["ana named you in Lisbon trip", "2 new messages in Wiki, Lisbon trip"]);
 });
 
 test("with a screen open it waits a minute for somebody to see it, and a screen that closed can be opening again", async () => {
@@ -203,7 +218,7 @@ test("it only goes to the account that the person linked, for what they can read
   turnOn(guri);
   turnOn(guri, "ana");
   await later(guri, 60);
-  guri.create("@guri/secret", "emilia");
+  guri.channelId("guri/emilia/secret");
   provider.answers = ["done"];
   await say(guri, "hello", "guri/emilia/secret");
   await later(guri, 1);

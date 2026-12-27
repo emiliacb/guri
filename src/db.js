@@ -2,7 +2,7 @@
  * How to read and change what guri keeps in chat.db. The tables are in schema.sql, and the rules about who can do what are in guri.js.
  */
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -24,6 +24,13 @@ export class Fatal extends Error {
   }
 }
 
+/** Whether the tables are the ones of before, which had the channels of each agent in a column. With a -wal it is only read, or closing it would change the file. Without one it cannot be only read, and nothing changes. */
+function isOld(path) {
+  if (!existsSync(path)) return false;
+  const db = new Database(path, existsSync(`${path}-wal`) ? { readonly: true } : { readwrite: true });
+  try { return db.query("SELECT 1 FROM pragma_table_info('agents') WHERE name = 'channels'").all().length > 0; } finally { db.close(); }
+}
+
 /** Only one process can work on a folder at a time. */
 export class Db {
   /** @param {string} dir */
@@ -34,7 +41,12 @@ export class Db {
       this.lock.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;");
     } catch { throw new Fatal(`another guri is already using ${dir}`); }
 
-    this.db = new Database(join(dir, "chat.db"), { create: true, strict: true });
+    const path = join(dir, "chat.db");
+    if (isOld(path)) {
+      this.lock.close();
+      throw new Fatal(`${path} is from an older guri, and has to be converted before this one opens it`);
+    }
+    this.db = new Database(path, { create: true, strict: true });
     const [{ version }] = this.sql("SELECT sqlite_version() AS version");
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
@@ -131,8 +143,7 @@ export class Db {
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
 
   /** Puts one before another, or at the end, and numbers them all again. */
-  place(table, key, before) {
-    const rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]();
+  place(table, key, before, rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]()) {
     const others = rows.map((row) => row[KEYS[table]]).filter((other) => other !== key);
     const at = others.indexOf(before);
     others.splice(at < 0 ? others.length : at, 0, key);

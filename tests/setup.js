@@ -81,12 +81,14 @@ export function addViews(guri) {
   guri.onChange();
 }
 
-/** Channels that are tasks, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
+/** Channels that are tasks, with a goal as all of them have, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
 export function addTasks(guri, tasks) {
+  const { channelRows } = guri;
+  guri.channelRows = () => channelRows().map((row) => tasks[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
   const { rowOf } = guri.tasks;
   guri.tasks.rowOf = (id) => {
     const task = tasks[guri.channelPath(id)];
-    return task ? { waits: [], from: null, ...task } : rowOf(id);
+    return task ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", waiting: "blocked" }[task.state], ...task } : rowOf(id);
   };
   const answers = globalThis.answersForTests = [];
   addPlugin(guri.dir, "tasks", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {

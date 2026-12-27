@@ -3,9 +3,6 @@ import { machineText } from "./machines.js";
 
 const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
 
-/** What the screen says while no channel is open. */
-export const EMPTY = ["No channel is open", "← channels and direct messages · → the work of the agents", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
-
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
@@ -25,6 +22,9 @@ export function channelText({ deadline, goal, description }) {
 
 /** What the message that a new subchannel leaves in the one above says of it. */
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
+
+/** What a message says of its thread, below its text. */
+export const answersOf = ({ count }) => `${count} answer${count === 1 ? "" : "s"}`;
 
 /** What a bot is doing, with a mark that moves. */
 export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;

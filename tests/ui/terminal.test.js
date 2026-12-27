@@ -18,12 +18,12 @@ beforeAll(async () => {
 });
 
 test("it starts without a channel, and a message has nowhere to go", async () => {
-  await sees("No channel is open");
+  await sees("Message…");
   await press("hello\r");
-  await sees("go to a channel first");
+  await sees("A channel is missing");
   await sees("hello");
-  await press("\x05\x15", "#terminal\r");
-  await until(() => !shown().includes("No channel is open"));
+  await press(ESCAPE, "\x05\x15", "#terminal\r");
+  await until(() => !shown().includes("Message…"));
 });
 afterAll(() => terminal.screen.kill());
 
@@ -52,7 +52,7 @@ const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWi
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Go to or create", "Channels", "Direct messages", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "Go to or create", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -72,11 +72,11 @@ test("the sidebar has the channels, with what they have inside below them, and t
 });
 
 test("the search and the person are rows of the sidebar", async () => {
-  await press(LEFT, UP, UP);
+  await press(LEFT, UP, UP, UP, UP, UP, UP);
   await chooses("Go to or create");
   await press("\r");
   await sees("Enter goes");
-  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP);
+  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
   await chooses("Settings");
@@ -92,14 +92,14 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   await press("abc");
   for (let i = 0; i < 9; i++) { terminal.screen.terminal.write("\x7f"); await Bun.sleep(30); }
   await Bun.sleep(300);
-  expect(shown()).not.toContain("No channel is open");
+  expect(shown()).not.toContain("Message…");
   for (const key of ["a", "\x7f", "\x7f"]) { await Bun.sleep(150); await press(key); }
-  expect(shown()).not.toContain("No channel is open");
+  expect(shown()).not.toContain("Message…");
   await press("x", "\x7f");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("\x7f"); }
-  await sees("No channel is open");
+  await sees("Message…");
   await press("#terminal\r");
-  await until(() => !shown().includes("No channel is open"));
+  await until(() => !shown().includes("Message…"));
 });
 
 test("the master key moves a channel among the ones of its level, and the people stay", async () => {
@@ -353,7 +353,7 @@ test("who was invited chooses their password", async () => {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);
   }
-  await until(() => said.includes("No channel is open"), () => said.slice(-500));
+  await until(() => said.includes("Message…"), () => said.slice(-500));
   expect(said).not.toContain("the password of bea");
   other.kill();
 });
@@ -387,5 +387,5 @@ test("/quit closes it, and who logs in next does not get what the one before wro
   rows.clear();
   await open();
   await press(UP);
-  expect(shown()).not.toMatch(/secret plan|half a letter|quit/);
+  expect(shown().split("\n").at(-1)).not.toMatch(/secret plan|half a letter|quit/); // what was sent is in the last conversations
 }, 10_000);

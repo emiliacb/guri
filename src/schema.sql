@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with.
+  -- conversation does not use this one, but the status of the agent it is with. In a task it is the column of the board where somebody
+  -- put it: to do, in progress, blocked or done. Something new in the task empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,
@@ -120,13 +121,16 @@ CREATE TABLE IF NOT EXISTS messages (
   -- The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
+  --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7. If that one is in another channel, this one starts a thread of it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
   --                                                             the first message of a task: what to do, the channel where it was asked, and the
-  --                                                             tasks that have to end before. With "archived" when a person ended it
-  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, or the questions that it asks
-  --   {"text": "...", "sent": true, "asked": 40, "ended": 31}   the result of the task of the channel 31, for the bot that opened it
+  --                                                             tasks that have to be done before. With "archived" when it was put away,
+  --                                                             and in its "as" if it was done, or skipped so what waits for it goes on
+  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, the questions that it asks, or
+  --                                                             "until" when it waits, in milliseconds since 1970
+  --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a task, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
   --                                                             for later, so nobody answers it: a plugin asks to write it again when its
   --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
@@ -134,6 +138,8 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "guri could not finish: ...", "system": true, "failed": true}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
+  --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/
+  --   {"sticker": "0123456789abcdef.webp", "name": "wave"}      one that a person has, to send it. Only they see it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away

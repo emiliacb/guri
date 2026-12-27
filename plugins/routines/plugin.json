@@ -7,7 +7,7 @@
     "by": "person bot",
     "params": ["first?", "every?", "text?", "stop?"],
     "help": "write a text at a time, and again after a while, in a channel of its own where a bot does it. With nothing, your routines",
-    "call": "{first, every, text}: a routine, which only a person can ask for. It writes text at that time, in the name of the person, in a new channel inside routines, where the bot that it names with @ answers, or you. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. every is once, or like 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person."
+    "call": "{first, every, text}: a routine, which only a person can ask for. It writes text at that time, in the name of the person, in a new channel inside routines, where the bot that it names with @ answers, or you. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. every is once, or like 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person. To go on later with the task where you are, use task/wait and not this."
   },
   "DELETE /routines/:id": { "function": "stop", "by": "person", "params": ["id"], "help": "stop a routine of yours" }
 }

@@ -2,15 +2,16 @@
 
 /**
  * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
- * for the `terminal` are only there: the browser or the system already use them for something else.
+ * for the `terminal` are only there: the browser or the system already use them for something else. The ones of a `sidebar` are for the text while no sidebar has the keys.
  * The `fixed` ones are in the page of the browser too, but only with Ctrl, because with Cmd they are of the browser.
  * `short` is for the line below.
- * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean, fixed?: boolean }} Key
+ * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean, fixed?: boolean, sidebar?: boolean }} Key
  * @type {Record<string, Key[]>}
  */
 export const KEYS = {
   Anywhere: [
     { name: "search", keys: "main+k", does: "searches" },
+    { name: "home", keys: "main+g", does: "goes to the start screen" },
     { name: "above", keys: "alt+up", does: "goes to the conversation above" },
     { name: "below", keys: "alt+down", does: "goes to the conversation below" },
     { name: "waits-above", keys: "alt+shift+up", does: "goes to the one above that waits for you" },
@@ -40,13 +41,19 @@ export const KEYS = {
     { keys: "space", does: "opens and stays", short: "stays" },
     { keys: "master", does: "takes a channel, and the arrows move it" },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
+    { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true },
+    { name: "edge-right", keys: "alt+shift+right", does: "moves its edge to the right", sidebar: true },
   ],
   Center: [
     { keys: "up down", does: "choose" },
     { keys: "left right", does: "go to another column, or on the tabs to another agent" },
+    { keys: "master", does: "takes a card, and the arrows move it to another column" },
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },
+    { keys: "q", does: "quotes it" },
+    { keys: "t", does: "opens its thread" },
+    { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
   ],
 };
@@ -128,9 +135,9 @@ export function warningOf(mine, name) {
 
 /**
  * The shortcuts of the person in a screen.
- * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd" }} options `usual` is the main key of who did not choose one
+ * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd", inSidebar?: () => boolean }} options `usual` is the main key of who did not choose one, and `inSidebar` whether a sidebar has the keys
  */
-export function createShortcuts({ mine, terminal = false, usual = "ctrl" }) {
+export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSidebar = () => true }) {
   /** Cmd does not arrive to a terminal. */
   const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual;
   const here = (keys) => keys.replace("main", main());
@@ -141,7 +148,7 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl" }) {
   return {
     /** The shortcut of a combination that was pressed, as the code calls it: its usual one with Ctrl. It is empty for one that the person left, and nothing for what never was one. */
     read(pressed) {
-      const all = SHORTCUTS.filter(has).map((one) => ({ now: now(one), usual: one.keys.replace("main", "ctrl") }));
+      const all = SHORTCUTS.filter((one) => has(one) && (!one.sidebar || inSidebar())).map((one) => ({ now: now(one), usual: one.keys.replace("main", "ctrl") }));
       return all.find((one) => one.now === pressed)?.usual ?? (pressed.includes("+") && all.some(({ usual }) => usual === pressed) ? "" : undefined);
     },
     /** A combination as it is kept, with `main` if it has it. */

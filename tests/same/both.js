@@ -11,7 +11,7 @@ import { addRoutine, createGateway, provider, until } from "../setup.js";
 const HEIGHT = 900;
 const SILENT_MS = 45_000; // after these client.js says that the gateway stopped, and the page loads again, so its timer is never held
 
-/** They take many minutes, so they only run for who asks for them, with the folder for the pictures. README.md says how. */
+/** They take many minutes, so they only run for who asks for them, with the folder for the pictures. plugins/desktop/README.md says how. */
 export const RUNS = Boolean(process.env.PICTURES && findProgram());
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];

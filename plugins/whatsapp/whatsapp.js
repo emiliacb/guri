@@ -46,8 +46,8 @@ async function ask(who, place, { body, signal } = {}) {
     method: body ? "POST" : "GET",
     redirect: "error", // the token is only for Meta
     signal: AbortSignal.any([AbortSignal.timeout(REQUEST_MS), ...(signal ? [signal] : [])]),
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: body && JSON.stringify({ messaging_product: "whatsapp", ...body }),
+    headers: { authorization: `Bearer ${key}`, ...(!(body instanceof FormData) && { "content-type": "application/json" }) },
+    body: body instanceof FormData ? body : body && JSON.stringify({ messaging_product: "whatsapp", ...body }),
   }).catch((error) => { throw new Error(`WhatsApp does not answer: ${error.message}`); });
   if (response.ok) return response;
 
@@ -102,13 +102,14 @@ function save({ entry = [] }, who) {
 }
 
 /** A message as guri takes it, or nothing if it is only news. */
-function read({ message: { id, from_user_id: from, type, text, image, context }, name }) {
+function read({ message: { id, from_user_id: from, type, text, image, sticker, context }, name }) {
   const given = { id, from, name, to: { person: from, message: id } };
   if (["reaction", "system"].includes(type)) return undefined;
   if (context?.forwarded || context?.frequently_forwarded) return { ...given, refuse: "I do not read what you forward, because somebody else can have written it. Copy it in a message of yours." };
   if (type === "text") return { ...given, text: text?.body };
   if (type === "image") return { ...given, text: image.caption, images: [image.id] };
-  return { ...given, refuse: "I can only read text and photos." };
+  if (type === "sticker") return { ...given, sticker: { id: sticker.id } };
+  return { ...given, refuse: "I can only read text, photos and stickers." };
 }
 
 /** Gives guri what is left, in order. */
@@ -203,11 +204,27 @@ async function write(person, text, id, who) {
   arrived.delete(id);
 }
 
+/** @returns {Promise<boolean>} whether WhatsApp took it */
+async function sendSticker(person, sticker, who) {
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", "image/webp");
+  form.set("file", new Blob([Buffer.from(sticker, "base64")], { type: "image/webp" }), "sticker.webp");
+  try {
+    const { id } = await (await ask(who, `${settingsOf(who).phone_id}/media`, { body: form })).json();
+    await post(who, { recipient_type: "individual", recipient: person, type: "sticker", sticker: { id } });
+  } catch (error) {
+    if (error instanceof Fatal || error.code === CLOSED) return false;
+    throw error;
+  }
+  return true;
+}
+
 /**
  * bridge/whatsapp/send. What is late waits here and not in guri, where it would stop the answers to everybody else. It goes with the next
  * answer, the one with an `id`, because guri only gives those for somebody who is still linked.
  */
-export async function send({ to: { person }, text, id }, who) {
+export async function send({ to: { person }, text, id, sticker }, who) {
   const store = (query, ...values) => withStore(who, (db) => db.query(query).all(...values));
   const hold = (rest) => store("INSERT INTO held (person, text) VALUES (?, ?)", person, rest);
   const [{ last }] = store("SELECT max(at) AS last FROM messages WHERE person = ?", person);
@@ -226,6 +243,7 @@ export async function send({ to: { person }, text, id }, who) {
     }
     store("DELETE FROM held WHERE id = ?", late.id);
   }
+  if (sticker && await sendSticker(person, sticker, who)) return;
   const rest = await write(person, text, id, who);
   if (rest) hold(rest);
 }

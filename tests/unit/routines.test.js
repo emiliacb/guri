@@ -184,7 +184,7 @@ test("the service writes each one at its time, looks again when there is a new o
   const ended = new AbortController();
   setSystemTime();
   guri.dispatch({ channel: guri.create("routines", "emilia"), author: "emilia", content: { text: "@guri soon", first: new Date(Date.now() + 300).toISOString(), every: "once" } });
-  const service = guri.call("service/routines/open", {}, { signal: ended.signal }).catch((error) => error);
+  const service = guri.call("service/routines/open", {}, { signal: ended.signal });
   await Bun.sleep(100);
   expect(inside(guri)).toEqual([]);
   await until(() => inside(guri).length === 1);
@@ -198,7 +198,7 @@ test("the service writes each one at its time, looks again when there is a new o
   await routine(guri, "10:00 1d other");
   await until(() => inside(guri).length === 2);
   ended.abort();
-  expect(await service).toBeInstanceOf(Error);
+  await service;
   await settle(guri);
 });
 

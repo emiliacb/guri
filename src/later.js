@@ -22,7 +22,7 @@ export function createLater(guri) {
     list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null),
 
     /** The bot that asks does it if the text names nobody, and it cannot make work one that it could not write to. */
-    save(plugin, { text, first, every }, { person, bot, tool, work }) {
+    save(plugin, { text, first, every }, { person, bot, tool, host, work }) {
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write what to do, and not a command", 400);
@@ -33,7 +33,7 @@ export function createLater(guri) {
       const doers = named.length ? named : [bots.includes(bot) ? bot : bots[0]];
       const stranger = tool && doers.find((name) => name !== bot && !guri.canTalk(bot, name));
       if (stranger) throw new Fatal(`only a person can leave something for ${stranger}`, 403);
-      return guri.dispatch({ channel, author: person, content: { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(first).toISOString(), every: String(every) } });
+      return guri.dispatch({ channel, author: person, content: { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(first).toISOString(), every: String(every), host } });
     },
 
     stop(plugin, id, { person, bot, tool }) {
@@ -53,13 +53,13 @@ export function createLater(guri) {
     again(plugin, { id, name, since }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
       if (!message) throw new Fatal(`there is nothing for later with the number ${id}`, 404);
-      const { path, channel, author, content: { text } } = message;
+      const { path, channel, author, content: { text, host } } = message;
       if (isBusy(message.id) || guri.find("m.content ->> '$.asked' = ? AND m.at >= ?", message.id, Number(since)).length) return false;
       try {
         guri.readConfig(); // it may have been edited by hand
         const inside = `${path}/${name}`;
         // Together, so closing in the middle does not leave a channel without its message.
-        guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(inside) ? `${inside}-${message.id}` : inside, author), author, content: { text, asked: message.id } }))();
+        guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(inside) ? `${inside}-${message.id}` : inside, author), author, content: { text, asked: message.id, host } }))();
         guri.pump();
         return true;
       } catch (error) {
