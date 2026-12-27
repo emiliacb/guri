@@ -1,0 +1,120 @@
+/** The links from a text to a page: [[page]], [[page#heading]] and [[page#heading|words]]. The browser loads this file too. */
+import { parseMarkdown } from "./markdown.js";
+import { bare } from "./places.js";
+import { pageOf, readView } from "./view.js";
+
+const LINK = /\[\[([^[\]\n]+)\]\]/;
+const EACH = new RegExp(LINK, "g");
+const CODE_OR_LINK = new RegExp(`(?<!\`)(\`+)(?!\`)[^]*?(?<!\`)\\1(?!\`)|${LINK.source}`, "g");
+const MOST = 50; // options at once
+
+/**
+ * What is between the [[ and the ]] of a link. Without a `name` it is of the page that has it.
+ * @returns {{ to: string, name: string, heading: string, words: string }} `to` is where it goes, as it is written, and `words` what is seen
+ */
+export function linkOf(inside) {
+  const bar = inside.indexOf("|");
+  const to = (bar < 0 ? inside : inside.slice(0, bar).replace(/\\$/, "")).trim(); // in a table the | has a \ before it
+  const [, name, heading = ""] = /^([^#]*)#?(.*)$/.exec(to);
+  return { to, name: name.trim(), heading: heading.trim(), words: (bar < 0 ? "" : inside.slice(bar + 1).trim()) || to };
+}
+
+/** A text with something in the place of each link, but not in a code. */
+export const mapLinks = (text, draw) => text.replace(CODE_OR_LINK, (all, _, inside) => inside === undefined ? all : draw(linkOf(inside)));
+
+/** The links of a text, in their order. */
+export function linksIn(text) {
+  const links = [];
+  if (!text.includes("[[")) return links;
+  mapLinks(text, (link) => links.push(link));
+  return links;
+}
+
+/** A text without code in its pieces, each one a string or a link. */
+export const splitLinks = (text) => text.split(LINK).map((part, i) => i % 2 ? linkOf(part) : part).filter(Boolean);
+
+/** A text as it is read, with the words of its links. */
+export const withoutLinks = (text) => text.replace(EACH, (_, inside) => linkOf(inside).words);
+
+/** The headings of a text, in their order. The number of each one is its place here, in every screen. */
+export const headingsOf = (text) => parseMarkdown(text).filter(({ type }) => type === "heading").map(({ level, spans }) => ({ level, title: withoutLinks(spans.map((span) => span.text).join("")) }));
+
+/** The titles of a text, each with how far inside it is. One alone says nothing that the title of the page does not say. */
+export function outlineOf(text) {
+  const headings = headingsOf(text);
+  const top = Math.min(...headings.map(({ level }) => level));
+  return headings.length < 2 ? [] : headings.map(({ level, title }) => ({ title, depth: level - top }));
+}
+
+const linkable = (title) => title.replace(/[[\]|#]+/g, " ").replace(/\s+/g, " ").trim(); // so it can be written in a link
+const isSame = (one, other) => bare(linkable(one)) === bare(linkable(other));
+
+/** Which one of the headings of a text a link goes to, or -1. */
+export const headingAt = (text, heading) => headingsOf(text).findIndex(({ title }) => isSame(title, heading));
+
+/** The path of the view that has the pages, if a plugin has one. */
+export const pagesPath = (app) => app.views().find(({ kind }) => kind === "pages")?.path;
+
+/** The pages that a link can go to, or nothing until they arrive. */
+export function pagesOf(app) {
+  const path = pagesPath(app);
+  return path && app.view(`${path}/pages`, true).pages;
+}
+
+/** Whether a link goes to a page that is not there. Until the `pages` arrive nobody knows. */
+export const isMissing = (pages, { name }) => Boolean(name && pages && !pageOf(pages, name));
+
+const PATH = "/links/find?q=";
+/** The plugin of Rubric that completes them. What it asks for never leaves the screen, which gives it what completeLink() says. */
+export const LINKS = { name: "links", address: "/links", complete: [{ starts: "[[", ends: "]]", route: "GET /find?q=" }] };
+/** The words that it asks for, or nothing if the path is of another plugin. */
+export const wordsAsked = (path) => path.startsWith(PATH) ? decodeURIComponent(path.slice(PATH.length)) : undefined;
+
+const known = new WeakMap(); // by app, the text of the page whose headings were asked for last, while they are
+
+/** @returns {Promise<string>} */
+function textOf(app, path, of) {
+  if (known.get(app)?.of !== of) known.set(app, { of, text: app.call(path, { of }).then(({ text }) => text) });
+  return known.get(app).text;
+}
+
+/**
+ * What completes the words of a link up to the cursor: the pages, or the headings of one after its #. After the | there is nothing to choose, and it says what is written there.
+ * @returns {Promise<{ options: { title: string, text: string, insert: string }[], help?: string } | { title: string, text: string }>} as Rubric takes it
+ */
+export async function completeLink(app, words) {
+  const path = pagesPath(app);
+  if (!words.includes("#") || words.includes("|")) known.delete(app);
+  if (!path) return { options: [] };
+  const { name, heading } = linkOf(words);
+  const pages = pagesOf(app) ?? readView(await app.call(`${path}/pages`)).pages;
+  const page = name ? pageOf(pages, name) : pages.find(({ channel }) => channel === app.state.channel);
+  if (words.includes("|")) return page ? { title: "Text shown", text: page.title } : { options: [] };
+  if (words.includes("#")) {
+    if (!page?.channel) return { options: [] };
+    const headings = headingsOf(await textOf(app, `${path}/pages`, page.channel));
+    return { help: "| for the text that is shown", options: headings.map(({ title }) => linkable(title)).filter((title) => title && bare(title).includes(bare(heading)))
+      .slice(0, MOST).map((title) => ({ title, text: page.title, insert: `${name}#${title}` })) };
+  }
+  return { help: "# for a heading, | for the text that is shown", options: pages.filter(({ title, link }) => [title, link].some((one) => bare(one).includes(bare(name)))).slice(0, MOST)
+    .map(({ title, link, where }) => ({ title, text: where, insert: title.toLowerCase() === link ? title : link })) };
+}
+
+/** The same for a screen that draws them itself: what it returns gives the last ones that arrived, and draws again with the next. */
+export function createLinkWords(app, redraw) {
+  let asked = {};
+  let options = [];
+
+  return (words) => {
+    const { channel } = app.state; // a link without a page is of the one that is open
+    if (words === asked.words && channel === asked.channel) return options;
+    if (words === undefined || channel !== asked.channel) options = [];
+    const now = asked = { words, channel };
+    if (words !== undefined) completeLink(app, words).catch(() => ({})).then((found) => {
+      if (asked !== now) return;
+      options = found.options ?? [];
+      redraw();
+    });
+    return options;
+  };
+}

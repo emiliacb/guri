@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
-import { MODES, linksIn, pageOf, plainText } from "guri/ui";
+import { MODES, linksIn, pageOf, plainText, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -16,7 +16,7 @@ const MOST_DAYS = 3_650;
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
 /** The text as it is read, in one line and without marks. */
-const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
+const oneLine = (text) => withoutLinks(plainText(text));
 
 /**
  * The pages that who asks can read, as guri gives their channels. Two with the same name are told apart by where
@@ -87,7 +87,7 @@ const linking = (pages) => pages.filter(({ messages }) => messages.some(({ conte
 
 /** The other pages that name this one, each with the line that does it. */
 function linksTo(read, pages, { id }) {
-  const isTo = (text) => linksIn(text).some((name) => pageOf(pages, name)?.id === id);
+  const isTo = (text) => linksIn(text).some(({ name }) => name && pageOf(pages, name)?.id === id);
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
@@ -127,6 +127,18 @@ function lately(who, pages) {
   ];
 }
 
+const rowsOf = (pages) => [{ name: "Home", title: "Wiki", channel: pages.find(({ path }) => path === ROOT)?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)];
+
+/** What a link needs, also from a conversation. */
+export async function listed({ of }, who) {
+  const pages = inUse(await pagesFor(who));
+  if (of === undefined) return { kind: "pages", title: "Wiki", pages: rowsOf(pages) };
+  const page = pages.find(({ id }) => id === Number(of));
+  if (!page) throw new Fatal("there is no page like that", 404);
+  const { text, images, from } = bodyOf(page);
+  return { channel: page.id, title: page.title, text, images, from };
+}
+
 export async function read({ channel }, who) {
   const { call } = who;
   const all = await pagesFor(who);
@@ -142,7 +154,7 @@ export async function read({ channel }, who) {
   const children = open?.messages.flatMap(({ content }) => content.child ?? []) ?? [];
   return {
     kind: "pages", title: "Wiki",
-    pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
+    pages: rowsOf(pages),
     page: {
       ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
       body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, lists: lists.filter(({ rows }) => rows.length),

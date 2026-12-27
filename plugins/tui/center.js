@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { lasted, linksIn, outlineOf, pageOf } from "guri/ui";
+import { isMissing, lasted, mapLinks, outlineOf } from "guri/ui";
 import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
@@ -109,17 +109,22 @@ const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({
   return { index: id, rows: [rowOf(" ", { text: paint(id === on.chosen ? 7 : "4;36", link), run: () => on.run(id) }, paint(90, `  ${short(clean(text), Math.max(1, size - 4 - Bun.stringWidth(link)))}`))] };
 }), { rows: [""] }]);
 
-/** The words of a link stay in one row. */
-const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
-
-/** The rows of a text where each [[name]] can be pressed. The one of a page that is not there is gray. */
-function linkedRows(text, width, { chosen, run, pages, titleOf }) {
-  const names = linksIn(text);
-  return markdownRows(marked(text), width, false, titleOf).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
-    const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
-    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : pageOf(pages, name) ? "4;36" : "4;90", name), run: () => run(`link ${name}`) } : part;
-  })));
+/** A text with only the words of each link between [[ and ]], which stay in one row, and the `links` by those. */
+export function markLinks(source) {
+  const links = new Map();
+  const text = mapLinks(clean(source), (link) => {
+    const words = [link.words, link.to, `${link.to}|${link.words}`].map((one) => one.replaceAll(" ", SPACE)).find((one) => (links.get(one) ?? link).to === link.to);
+    links.set(words, link);
+    return `[[${words}]]`;
+  });
+  return { text, links };
 }
+
+/** The rows of a text of markLinks(), where each link can be pressed. The one of a page that is not there is gray. */
+export const linkRows = (rows, links, { chosen, run, pages }) => rows.map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
+  const link = links.get(part.slice(2, -2));
+  return link && part.startsWith("[[") ? { text: paint(`link ${link.to}` === chosen ? 7 : isMissing(pages, link) ? "4;90" : "4;36", link.words), link: link.to, run: () => run(`link ${link.to}`) } : part;
+})));
 
 /** How wide the text of a page is. */
 export const roomOf = (width) => width - 2;
@@ -142,16 +147,14 @@ function headingCounter() {
   };
 }
 
-/** How the link that the keys chose is painted, to find its row. */
-const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
-
 /** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
 function bodyLines({ body }, width, on) {
-  const starts = headingsAt(marked(body.text), width, on.titleOf);
+  const { text, links } = markLinks(body.text);
+  const starts = headingsAt(text, width, on.titleOf);
   let next = 0;
-  return linkedRows(body.text, width, on).map((row, i) => {
+  return linkRows(markdownRows(text, width, false, on.titleOf), links, on).map((row, i) => {
     const heading = starts.includes(i) ? next++ : undefined;
-    const isChosen = `heading ${next - 1}` === on.chosen || textOf(row).includes(chosenLink(on.chosen));
+    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen);
     return { index: isChosen ? on.chosen : undefined, heading, rows: [rowOf(" ", row)] };
   });
 }
@@ -163,7 +166,7 @@ function sourceLines({ body }, width, { chosen }) {
   return areaRows({ text: clean(body.text), at: -1 }, width + 1, Infinity).map((row) => {
     const heading = headingIn(row);
     last = heading ?? last;
-    const isChosen = `heading ${last}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}]]`);
+    const isChosen = `heading ${last}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}`);
     return { index: isChosen ? chosen : undefined, heading, rows: [` ${row}`] };
   });
 }

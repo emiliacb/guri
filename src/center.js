@@ -8,7 +8,7 @@ import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
-import { outlineOf } from "./markdown.js";
+import { headingAt, isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath } from "./links.js";
 import { threadOf, when } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
 
@@ -22,14 +22,9 @@ const BAR = "bar"; // the column of the stops over a board, whose cards have the
 const PANEL = -1; // the one of its filters
 const FILTERS = "filters";
 const TEXT = "text"; // the stop of what a page says
-const LINK = /\[\[([^[\]\n]+)\]\]/g;
-const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
 /** How the text of a page is seen: as it is written, with its marks only where the cursor is, or as it is read. */
 export const MODES = [{ name: "source", title: "Source" }, { name: "live", title: "Live preview" }, { name: "preview", title: "Preview" }];
-
-/** The names of the pages that a text links to, but not in a code. */
-export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map(([, name]) => name.trim());
 
 /** What is said below the text of a page: who edited it last, and who verified it after. */
 function aboutOf({ changed, verified }) {
@@ -66,6 +61,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
   let found = 0; // how many times a message was looked for
+  let wanted; // the heading of a link that was followed, until its page is there
   const filtering = createFiltering({ state, edit, redraw });
   const unfolded = new Set(); // the changes that say what there was before
 
@@ -212,12 +208,29 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     };
   }
 
-  /** A page that is not there is created. */
-  function follow(name) {
+  /** To what is between [[ and ]], from a page or from a message. A page that is not there is created. */
+  function follow(link) {
+    const { name, heading } = linkOf(link);
+    const { pages = pagesOf(app), page: open } = shown() ?? {};
+    const page = name ? pages && pageOf(pages, name) : open ?? pages?.find(({ channel }) => channel === state.channel);
     at = undefined;
-    const page = pageOf(shown().pages, name);
-    if (page) return go(page.channel ?? `#${keeper().channel}`);
-    create(name);
+    if (!page) return isMissing(pages, { name }) && create(name);
+    wanted = heading ? { channel: page.channel, heading } : undefined;
+    go(page.channel ?? `#${app.views().find(({ kind }) => kind === "pages").channel}`);
+  }
+
+  /** The heading of the link that was followed, when its page is there. First nothing is, so one that was already asked for is asked for again. */
+  function reach() {
+    const { page } = shown() ?? {};
+    if (!wanted || !page || page.channel !== wanted.channel) return;
+    if (!wanted.isNext) {
+      wanted.isNext = true;
+      queueMicrotask(redraw);
+      return;
+    }
+    const i = headingAt(page.body.text, wanted.heading);
+    wanted = undefined;
+    if (i >= 0) [at, went, marked] = [`heading ${i}`, `heading ${i}`, undefined];
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -241,13 +254,15 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
-    const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
+    const output = await edit(`${pagesPath(app).replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
     redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
   }
 
   const saveSticker = (message) => app.call("POST /stickers", { message }).then(({ name }) => `:${name}: is one of your stickers now`, (error) => error.message).then((text) => { state.notice = text; }).finally(redraw);
+
+  const linksOf = ({ content }) => content.child || !pagesPath(app) ? [] : linksIn(content.text ?? "");
 
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
@@ -258,6 +273,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
+    ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
@@ -277,7 +293,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
-    ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
+    ...[...new Set(linksIn(body.text).map(({ to }) => to))].map((to) => stop(`link ${to}`, `goes to ${to}`, () => follow(to))),
     ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
     ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link)))),
   ];
@@ -371,7 +387,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       return !isEnd ? passed : asked >= passed && asked < count ? asked : isScrolled ? count - 1 : passed;
     },
     /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
-    seen: () => chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined),
+    seen() {
+      reach();
+      return chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined);
+    },
     takesLetters,
     open(path) {
       const view = app.views().find((one) => one.path === path);
