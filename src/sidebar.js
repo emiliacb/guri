@@ -7,14 +7,13 @@
 import { agentOptions, awayOptions, levelOptions } from "./alerts.js";
 import { hasGoal, hasProgress, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
-import { canPin, canRename, inGroups } from "./options.js";
+import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
-import { pageRows } from "./pages.js";
 import { createLists, headOf } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
-import { addressOf, byId, channelIn, line, titleOf, viewOf } from "./view.js";
+import { addressOf, byId, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const isFresh = ({ unseen, news }) => unseen > 0 || news;
@@ -24,7 +23,7 @@ export function withPeople(app) {
   const places = app.places();
   const people = app.agents().filter(({ name, model }) => !model && name !== app.state.person).map(({ name }) => `@${name}`);
   const missing = people.filter((name) => !places.some((one) => one.name === name)).map((name) => ({ id: name, name, empty: true }));
-  const isTalk = ({ name, pinned }) => pinned || places.some((one) => one.count && `${one.name}/`.startsWith(`${name}/`));
+  const isTalk = ({ name }) => places.some((one) => one.count && `${one.name}/`.startsWith(`${name}/`));
   const last = places.findLastIndex((one) => /^@[^/]+$/.test(one.name) && isTalk(one));
   const first = last < 0 ? places.findIndex(isDirect) : last + 1;
   const depth = ({ name }) => name.split("/").length;
@@ -43,7 +42,6 @@ const tree = (items, opens, parent, depth = 0) => items.filter((one) => one.pare
 const MORE = 50; // how many more rows of a long list are drawn each time
 const ARCHIVE = "/archive of a channel"; // the id of the row that folds what is archived
 
-const BAR = Symbol("bar"); // the tabs of a sidebar, instead of the id of a row
 const ROWS = { "+": 1, "-": -1 };
 const NAMING = Symbol("naming"); // the row where a name is written
 
@@ -55,25 +53,22 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
  * @param {(channel: any) => { by?: Record<string, string> }} [options.peek] what createPeeks() gives
- * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
- * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
+ * @param {(path: string) => void} [options.view] opens a view in the center. The one that is there is in `state.center`
  * @param {(options: any) => void} [options.askPage] ask() of the center
  * @param {any} [options.changes] what createChanges() has, and `log` shows one of them
  * @param {(place: any) => void} [options.log]
  * @param {(channel: number) => (() => void) | undefined} [options.copies] what copies the page of a channel, if it is the one that is open
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
- * @param {(did: { text: string, undo?: () => void }) => void} [options.told] with it, each side has the parts that the person puts there, as parts.js says, and it is told what was done with them
+ * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
   state.folded ??= {}; // the groups that this screen folded or unfolded, by name
   state.unfolded ??= {}; // the rows that this screen opened or closed to see what they have inside, by id
-  state.tabs ??= {}; // the view that each side shows, by its path. Without one, its channels
-  state.sides ??= {}; // where the person took each view, by its path
 
   const roots = []; // the channels that took all the list, one from inside the other, each one with how many of its rows are `taken`
   let last; // the conversation that was on the screen when the list was drawn
@@ -83,19 +78,15 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
   /** Whether one at the right has something for the person: only a chat with an agent says it by its state. */
   const calls = (one) => hasProgress(one) ? one.progress.state === "needs" : isNew(one);
-  const isCenter = ({ place: at }) => Boolean(view) && at === "center";
-  /** A list whose place is the centre is also a tab, while the channel that it keeps is there. */
-  const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
-  /** The view where a channel is shown. One that this screen shows nowhere keeps none, so its channels stay with the others. */
-  const keeperOf = ({ name }) => viewOf(app.views().filter((one) => isCenter(one) || isTab(one)), name);
-  const isNewIn = (path) => app.places().some((one) => isNew(one) && keeperOf(one)?.path === path);
+  /** The view where a channel is shown. */
+  const keeperOf = ({ name }) => viewOf(app.views(), name);
 
   // ─── What there is ─────────────────────────────────────────────────────────────────────────────
 
   /** The channel that has all the list. Going to a conversation out of it gives the list back. */
   function rootNow() {
     const here = byId(app.places(), state.channel);
-    const isListed = here && !keeperOf(here) && !(whole && isChat(here));
+    const isListed = here && !keeperOf(here) && !isChat(here);
     const leaves = ({ id }) => !app.placeName(id) || (isListed && last !== state.channel && !isWithin(here.name, app.placeName(id)));
     while (roots.length && leaves(roots.at(-1))) roots.pop();
     last = state.channel;
@@ -115,7 +106,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const here = app.placeName(state.channel);
     if (state.channel !== null && !byId(known, state.channel)) known.push({ id: state.channel, name: here });
     const isOfKind = (one) => !kind || isDirect(one) === (kind === "direct");
-    const all = known.filter((one) => isOfKind(one) && !keeperOf(one) && !(whole && isChat(one))); // those are in their own view
+    const all = known.filter((one) => isOfKind(one) && !keeperOf(one) && !isChat(one)); // those are in their own view
     const items = all.map((item) => {
       const parent = all.findLast(({ name }) => item.name.startsWith(`${name}/`));
       return { ...item, title: item.name.slice(parent ? parent.name.length + 1 : 0), parent: parent?.id };
@@ -131,8 +122,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     for (const [parent, { count }] of hidden) if (parent !== root?.id) seen.push({ id: `all ${parent}`, name: "", title: "Show all", parent, count, says: "shows them all", does: (clicked) => showAll(parent, clicked) });
     if (!top) return { items: seen, isOpen };
 
-    const isMissed = (one) => isDirect(one) && isOfKind(one) && isNew(one) && !(whole && isChat(one)) && !isWithin(one.name, top.name);
-    const archived = inArchive(known, (one) => mustSee(one) && !(whole && isChat(one)), top.name).filter(({ name }) => isWithin(name, top.name)).map((one) => ({ ...one, title: one.name.slice(top.name.length + 1), parent: ARCHIVE, bottom: true }));
+    const isMissed = (one) => isDirect(one) && isOfKind(one) && isNew(one) && !isChat(one) && !isWithin(one.name, top.name);
+    const archived = inArchive(known, (one) => mustSee(one) && !isChat(one), top.name).filter(({ name }) => isWithin(name, top.name)).map((one) => ({ ...one, title: one.name.slice(top.name.length + 1), parent: ARCHIVE, bottom: true }));
     const archive = { id: ARCHIVE, name: "", title: "Archived", parent: top.id, header: true, bottom: true, folded: state.folded[ARCHIVE.slice(1)] ?? true, count: archived.length };
     return { isOpen, root: root.id, isShort: Boolean(hidden.get(root.id)?.isShort), items: [
       ...seen.filter((one) => one.parent !== undefined && one.id !== top.id), { ...top, title: top.name, parent: undefined, back: true, alert: known.some(isMissed) }, ...(archived.length ? [archive, ...archived] : []),
@@ -147,46 +138,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     return open || (isOpen(item) && (open === undefined || channel !== state.channel));
   };
 
-  /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
-  const tabsAt = (where) => [...(where === "left" ? [{ title: "Channels" }] : []), ...app.views().filter((one) => isTab(one) && !isCenter(one) && (whole ? "left" : state.sides[one.path] ?? "left") === where)
-    .map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
-
-  /** The channels of a side, or the view of a plugin that it shows. */
-  function listed(where, visible) {
-    const all = tabsAt(where);
-    const { path } = all.find((tab) => tab.path === state.tabs[where]) ?? all[0] ?? {};
-    const { items, isOpen = () => false, isShort = false, loaded, error = "" } = path ? app.view(path, visible) : where === "left" ? channels() : { items: [] };
-    const headOf = ({ parent, status }) => path && parent === undefined && status ? `/${status}/${path}` : parent;
-    const opened = items.map((item) => path ? channelIn(item) : item.id);
-    const marked = items.map((item, i) => ({ ...item, view: path, parent: headOf(item), failed: app.hasFailed(opened[i]), unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0 })); // two rows can open the same one
-    const heads = [...Map.groupBy(items.filter((item) => headOf(item) !== item.parent), headOf)]
-      .map(([id, { length: count, 0: { status: title } }]) => ({ id, name: "", title, header: true, view: path, folded: Boolean(state.folded[id.slice(1)]), count }));
-    const rows = tree([...marked, ...heads], opensWith(isOpen));
-    return {
-      path, isOpen, isShort, failed: Boolean(error), note: error || (path && !rows.length ? loaded ? "Nothing here yet" : "…" : ""), rows: whole && where === "left" ? around(rows) : rows,
-      tabs: all.length > (where === "right" ? 0 : 1) ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && isNewIn(tab.path) })) : [],
-    };
-  }
-
-  const centerOpen = () => state.center?.path ?? state.beside?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
-
-  /** The link of a view that opens in the center. While a wiki is open, its pages go below it. */
-  function linkRows({ path, title, icon, kind }) {
-    const link = { id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) };
-    if (kind !== "pages" || centerOpen() !== path || !pages) return [link];
-    const { pages: all = [] } = app.view(path, true);
-    return [{ ...link, adds: pages.add }, ...pageRows(app, { top: link.id, pages: all, naming: pages.naming() })];
-  }
+  const centerOpen = () => state.center?.path ?? state.beside?.path ?? viewOf(app.views(), app.placeName(state.channel))?.path;
 
   const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mineNow().flat(), chosen: 0 }] }; } });
-  const mineNow = () => told ? mine().toSpliced(-1, 0, [parts.resets]) : mine();
-
-  /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
-  const around = (rows) => [
-    ...app.views().filter(isCenter).flatMap(linkRows),
-    ...rows,
-    person(),
-  ];
+  const mineNow = () => mine().toSpliced(-1, 0, [parts.resets]);
 
   /** The conversation with an agent, over its chats: the same one that is at the left, with the last thing that the agent said there. */
   function talkWith(agent) {
@@ -195,7 +150,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     return { ...place, title: agent, part: "chat", unseen: app.unseen(place.id), text: place.count ? peek(place).by?.[agent] ?? "" : "No messages yet" };
   }
 
-  /** The right of a whole screen: the chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
+  /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
     const { tabs, rows: all } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
     const rows = all.map((row) => row.part === "goals" && isChat(row) ? { ...row, news: isNew(row) } : row);
@@ -203,14 +158,24 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }
 
+  // ─── The parts that the person puts there ──────────────────────────────────────────────────────
+
+  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), adds: (id) => [
+    id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
+    id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
+    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
+      pages.add();
+      redraw();
+    } },
+  ] });
+  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver(), centerOpen });
+
   /**
-   * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
-   * that is seen, or nothing for the channels, and `note` what to say when it has no rows, or what `failed`.
+   * What a side shows, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
    *
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
-   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
-   * With `whole` there are rows `apart` of the others: each `link` and `me`.
+   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A channel with more inside than what is seen has a row below that shows the `count` of all of them. It gives the list to that channel, which is then the first row, with `back`, and with an
    * `alert` if there is something new in a private conversation, which is not seen there. The rows at the `bottom` do not move with the others, and `isShort` says that grow() has more.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
@@ -219,38 +184,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
    */
   function sidebar(where, visible = false) {
     const focused = side?.where === where;
-    if (told) return arrangedAt(where, visible || focused, focused);
-    const { tabs, path, rows, isOpen, isShort = false, note, failed } = whole && where === "right" ? work() : listed(where, visible || focused);
-    const at = (is) => rows.findIndex(is);
-    if (focused && side.naming) {
-      const named = at(({ id }) => id === side.naming.id);
-      rows.splice(named < 0 ? rows.length : named, 1, { id: NAMING, name: "", title: "", depth: rows[named]?.depth, naming: side.naming });
-    }
-    const center = centerOpen();
-    const current = rows.findLastIndex((row) => center ? row.link === center || (row.apart === "page" && row.id === state.channel) : !row.header && !row.naming && !row.apart && isOpen(row));
-    const found = at(({ id }) => id === side?.id);
-    const onBar = focused && tabs.length > 0 && (side.id === BAR || (found < 0 && rows.every(({ apart }) => apart)));
-    const first = at(({ header, apart, part }) => part || (!header && !apart));
-    const chosen = focused && !onBar ? [found, current, first, 0].find((one) => one >= 0) : -1;
-    const asks = rows.some((row) => row.naming); // a side with a field has to be seen
-    return { tabs, path, focused, asks, onBar, note, failed, rows, isShort, current, held: focused && Boolean(side.held), chosen };
-  }
-
-  // ─── The parts that the person puts there ──────────────────────────────────────────────────────
-
-  const parts = told && createParts({ app, edit, redraw, told, adds: (id) => [
-    id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
-    id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
-    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
-      pages.add();
-      redraw();
-    } },
-  ] });
-  const { groupsAt, openIn, alone } = told ? createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, centerOpen }) : {};
-
-  /** What a side shows with the parts of the person, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too. */
-  function arrangedAt(where, visible, focused) {
-    const groups = groupsAt(where, visible);
+    const groups = groupsAt(where, visible || focused);
     if (focused && side.naming && groups.length) {
       const group = groups.find(({ rows }) => byId(rows, side.naming.id)) ?? groups.find(({ front }) => front === side.part) ?? groups.at(-1);
       const at = group.rows.findIndex(({ id }) => id === side.naming.id);
@@ -261,7 +195,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {
-      groups, tabs: [], rows, focused, current, chosen, onBar: false, note: "", failed: false, isShort: groups.some(({ isShort }) => isShort), asks: rows.some(({ naming }) => naming),
+      groups, rows, focused, current, chosen, isShort: groups.some(({ isShort }) => isShort), asks: rows.some(({ naming }) => naming),
       held: focused && found >= 0 && Boolean(side.held) && (rows[found].apart !== "part" || Boolean(parts.carried())), carried: parts.carried()?.id, says: focused && found >= 0 ? side.says ?? "" : "",
     };
   }
@@ -304,26 +238,21 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   // ─── What is done with it ──────────────────────────────────────────────────────────────────────
 
-  const isBare = (where) => Boolean(told) && !parts.now()[where].length;
+  const isBare = (where) => !parts.now()[where].length;
   /** Gives the keys to a sidebar, on a row. Without one, on the one that is open, or in what can be shown in a side that has nothing. */
   function enter(where, id) { side = { where, id, ...(id === undefined && isBare(where) && { choosing: [{ items: parts.door(where).flat(), chosen: 0 }] }) }; }
 
-  /** Shows another tab, which takes the keys. */
+  /** Shows the work of another agent, or of all of them, and that side takes the keys. */
   function choose(where, path) {
-    enter(where, BAR);
-    if (whole && where === "right") return void (state.only = path);
-    state.tabs[where] = path;
-    if (path) app.refresh(path);
+    side = { where };
+    state.only = path;
   }
 
   /** Opens the field for another name of the channel that has an id. */
   function askName(where, id) {
-    let part; // what has to be seen for it, when no side shows that channel
-    if (told) {
-      const from = sideOf(id);
-      if (!from) part = app.placeName(id).startsWith("@") ? "direct" : "channels";
-      where = from ?? ["left", "right"].find((one) => parts.places()[one].flat().includes(part)) ?? "left";
-    }
+    const from = sideOf(id);
+    const part = from ? undefined : app.placeName(id).startsWith("@") ? "direct" : "channels"; // what has to be seen for it, when no side shows that channel
+    where = from ?? ["left", "right"].find((one) => parts.places()[one].flat().includes(part)) ?? "left";
     const start = app.placeName(id).replace(/^[@#]/, "").split("/").at(-1);
     const back = side?.naming ? side.naming.back : side;
     const save = (name) => {
@@ -398,40 +327,22 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     }
   }
 
-  /** What the mouse does with a row: with `index` it was dropped before that one, and with `pins` over the title. In a view, `action` is the number of another one. */
-  function click(where, id, { index, pins, action = 0 } = {}) {
+  /** What the mouse does with a row: with `index` it was dropped before that one. In a view, `action` is the number of another one. */
+  function click(where, id, { index, action = 0 } = {}) {
     const { rows } = sidebar(where);
     const row = byId(rows, id);
     if (side || (row?.view && !row.header)) enter(where, id);
-    if (pins) moving.pin(row, true);
-    else if (index !== undefined && row && !row.view && (!row.apart || row.apart === "favorite")) moving.drop(rows, row, index);
+    if (index !== undefined) row && moving.drop(rows, row, index);
     else if (row) open(row, { clicked: true, action });
   }
 
-  const moving = createMoving({ edit, channels: () => channels(true).items, pins: !told });
+  const moving = createMoving({ app, parts, edit, told: (did) => told?.(did), channels: () => channels(true).items });
 
-  /** Moves what is held: a channel up or down, or a view to the other side. False if the key is not for that. */
-  function move(key, { path, rows, chosen, onBar }) {
-    const { where } = side;
-    const row = rows[chosen];
-    if (onBar && ACROSS[key] && key !== where) {
-      state.sides[path] = key;
-      delete state.tabs[where];
-      choose(key, path);
-      side.held = true;
-    }
-    if (onBar) return Boolean(ACROSS[key]);
-    if (STEP[key]) moving.step(rows, row, STEP[key]);
-    return Boolean(STEP[key]);
-  }
-
-  /** Where an arrow goes from where the keys are, in the order in which it is seen: the tabs are over the list. */
+  /** Where an arrow goes from where the keys are, in the order in which it is seen. */
   function nextStop(shown, step) {
     const after = shown.rows[shown.chosen + 1];
     if (shown.isShort && step > 0 && (after?.bottom || after?.apart)) grow();
-    const { tabs, rows } = sidebar(side.where);
-    const stops = rows.map(({ id }) => id);
-    if (tabs.length) stops.splice(rows.findLastIndex(({ apart }) => apart === "link" || apart === "page") + 1, 0, BAR);
+    const stops = sidebar(side.where).rows.map(({ id }) => id);
     return stops[(stops.indexOf(side.id) + step + stops.length) % stops.length];
   }
 
@@ -446,7 +357,6 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (row?.apart === "me") return mineNow();
     if (row?.apart === "part") return parts.options(row.of);
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
-    if (row?.adds) return [[{ title: "New page", is: "create", run: row.adds }]];
     if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);
@@ -454,14 +364,13 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const ask = (path, input) => () => edit(path, { channel: id, ...input });
     const drawn = (one) => ({ ...one, ...(one.inside ? { inside: one.inside.map(drawn) } : { run() { one.run(); redraw(); } }) });
     const inside = row.more && !row.back && { title: "See what is inside", is: "inside", run() {
-      if (!shown) delete state.tabs[where]; // a view hides the channels
       unfold(row, true);
       enter(where, id);
     } };
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
     const places = app.hosts(id);
     const groups = () => [
-      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, told ? parts.favorite(id) : canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => moving.pin(row, !row.pinned) }],
+      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, parts.favorite(id)],
       [progress?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
@@ -518,47 +427,43 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function press(key) {
     if (side.choosing) return pressChoice(key);
     if (side.naming) return true;
-    if (parts?.carried()) return carry(key);
+    if (parts.carried()) return carry(key);
     const { where } = side;
     side.says = "";
     const shown = sidebar(where);
-    const { tabs, path, rows, chosen, onBar, held } = shown;
+    const { rows, chosen, held } = shown;
     const row = rows[chosen];
     const enters = key === "enter" || key === " ";
     const action = row?.actions?.find((one) => one.key === key);
 
-    side.id = onBar ? BAR : row?.id; // it can change place now
+    side.id = row?.id; // it can change place now
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
       else if (key === "ctrl+r" && row && canRename(row)) retitled(row.id) || askName(where, row.id);
     } else if (key === "tab") enter(where === "left" ? "right" : "left");
-    else if (!onBar && !row) return leave();
+    else if (!row) return leave();
     else if (held) {
-      if (!move(key, shown)) side.held = false;
+      if (STEP[key]) moving.step(rows, row, STEP[key]);
+      else side.held = false;
     } else if (STEP[key]) side.id = nextStop(shown, STEP[key]);
     else if (row?.apart === "part" && [" ", app.master()].includes(key)) Object.assign(side, { held: true, says: parts.take(row.of) });
     else if (row?.apart === "part" && resize && ROWS[key]) row.front && row.folded === false && resize(row.of, ROWS[key]);
     else if (row?.apart === "whose" && ACROSS[key]) state.only = (row.tabs[row.tabs.findIndex(({ current }) => current) + ACROSS[key]] ?? row.tabs.find(({ current }) => current)).path;
     else if (row?.apart === "part" && ACROSS[key] && row.front && row.folded !== undefined && row.folded === (key === "right")) row.does();
-    else if (key === app.master() && (onBar ? path && !whole : moving.canMove(row))) side.held = true;
-    else if (onBar && ACROSS[key]) {
-      const tab = tabs[tabs.findIndex(({ current }) => current) + ACROSS[key]];
-      if (tab) choose(where, tab.path);
-    } else if (onBar && enters) side.id = undefined;
-    else if (onBar) return leave();
+    else if (key === app.master() && moving.canMove(row)) side.held = true;
     else if (enters) open(row, { stays: key === " " });
     else if (key === "right" && row.apart === "part" && row.folded === false) side.id = shown.groups.find(({ front }) => front === row.of).rows[0]?.id ?? row.id;
     else if (key === "right") goInside(row);
     else if (key === "left") {
       if (opened(row)) unfold(row, false);
-      else side.id = row.depth ? row.parent : tabs.length ? BAR : headIn(shown, row) ?? row.id;
+      else side.id = row.depth ? row.parent : headIn(shown, row) ?? row.id;
     } else if (action) act(row.view, action, true);
     else return leave();
     return true;
   }
 
   /** The title of the part that has a row. */
-  const headIn = ({ groups = [] }, row) => { const front = groups.find(({ rows }) => rows.includes(row))?.front; return front && headOf(front); };
+  const headIn = ({ groups }, row) => { const front = groups.find(({ rows }) => rows.includes(row))?.front; return front && headOf(front); };
 
   function leave() {
     side = undefined;
@@ -579,19 +484,17 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
-      if (told) return Object.fromEntries(["left", "right"].map((where) => [where, groupsAt(where, false).some(({ news }) => news)]));
-      const at = app.places().filter((one) => isNew(one) && !(whole && isChat(one))).map((one) => state.sides[keeperOf(one)?.path] ?? "left");
-      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some((one) => isChat(one) && calls(one))) };
+      return Object.fromEntries(["left", "right"].map((where) => [where, groupsAt(where, false).some(({ news }) => news)]));
     },
     press,
     choose,
     isOpen: () => Boolean(side),
     where: () => side?.where,
-    parts, alone,
+    parts, alone, moving,
     /** Whether the person left a side without any part. */
     isBare,
     close() {
-      if (parts?.carried()) parts.leave(true);
+      if (parts.carried()) parts.leave(true);
       side = undefined;
     },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
@@ -626,15 +529,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     /** The part where the keys are, what there is to know of the chosen row, and what they do there. */
     hints() {
       const { where, choosing, naming } = side;
-      if (parts?.carried()) return { part: parts.titleOf(parts.carried().id), info: side.says, ways: hints({ "up down": "move it", "left right": "change the sidebar", enter: "leaves it", escape: "cancels" }) };
+      if (parts.carried()) return { part: parts.titleOf(parts.carried().id), info: side.says, ways: hints({ "up down": "move it", "left right": "change the sidebar", enter: "leaves it", escape: "cancels" }) };
       if (choosing) return { part: choosing.at(-1).asks ? "Are you sure?" : "Options", ways: hints({ enter: "chooses", "up down": "move", escape: "goes back" }) };
       if (naming) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
       const shown = sidebar(where); // not before: the options of the channel on the screen are of no side
-      const { path, rows, chosen, held, onBar } = shown;
+      const { rows, chosen, held } = shown;
       const row = rows[chosen];
-      const part = told ? byId(rows, headIn(shown, row))?.title ?? row?.title ?? "" : where === "right" ? "Work" : path ? line(app.view(path).title) : "Channels";
-      if (held) return { part, ways: hints({ ...(onBar ? { "left right": "take it to that side" } : { "up down": "move it" }), enter: "leaves it" }) };
-      if (onBar) return { part, ways: hints({ "left right": "change the tab", down: "goes in" }) };
+      const part = byId(rows, headIn(shown, row))?.title ?? row?.title ?? "";
+      if (held) return { part, ways: hints({ "up down": "move it", enter: "leaves it" }) };
       return row ? { part, info: row.view ? row.text : channelText(row), ways: waysOf(row) } : { part, ways: [] };
     },
   };

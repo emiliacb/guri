@@ -24,7 +24,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 15;
+pub const SPEAKS: u64 = 17;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -97,7 +97,7 @@ fn main() {
     let spec = AppSpec::<Ui> {
         min_size: Some((760.0, 420.0)),
         families: ("system-ui", "Menlo"),
-        poll: Some(|ui: &mut Ui, clock, tx| ui.places.frame(clock, tx)),
+        poll: Some(|ui: &mut Ui, clock, tx| ui.frame(clock, tx)),
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };

@@ -2,6 +2,7 @@
 import { CORNER, FLOATING, button, col, dialog, icon, iconButton, row, text } from "./elements.js";
 
 const SAID_MS = 6000;
+const LANDS_MS = 600; // what a part that was left takes to be in its place
 const SIDES = [["left", "Left"], ["right", "Right"], ["hidden", "Hidden"]];
 const IMAGES = { create: "plus", up: "up", down: "down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", fit: "chevrons-up-down", reset: "reply" };
 
@@ -10,6 +11,7 @@ export function createPlaces({ parts, menu, redraw, seen }) {
   let said; // what was done, with its `undo`
   let timer;
   let hand; // the part that the mouse has
+  let left = -LANDS_MS; // when it was let go
   let count = 0; // how many things the program said of them
   let went; // the last part that a menu sent somewhere, and how many there were, so the program takes it there
   let isOpen = false; // the list of where each one is
@@ -35,6 +37,8 @@ export function createPlaces({ parts, menu, redraw, seen }) {
       }
       parts().leave(!spot);
       hand = undefined;
+      left = performance.now();
+      setTimeout(redraw, LANDS_MS);
     },
     rows: (id, rows) => parts().change({ part: id, rows }),
   };
@@ -69,6 +73,7 @@ export function createPlaces({ parts, menu, redraw, seen }) {
     },
     close: quiet,
     hand: () => hand,
+    areMoving: () => Boolean(hand) || performance.now() < left + LANDS_MS,
     /** What the program has to know of them. */
     now: () => ({ n: count, ...(went && { went }), ...(hand && { carried: hand }), ...(!hand && parts().carried() && { held: parts().carried().id }) }),
     /** The options of a part, with their icons. */

@@ -34,7 +34,6 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...((!shows || apart === "favorite") && !header && !row.empty && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: unfolded ? "▾" : "▸", run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: "▴" }] : []),
-    ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
@@ -53,7 +52,7 @@ function jobRows({ title, text, news, part, agent, progress, color }, { chosen, 
   const style = chosen ? 7 : current ? 1 : news ? 39 : 90;
   const marks = [...(works ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
-  const does = { run: on.open, menu: on.menu };
+  const does = { run: on.open, menu: on.menu, drag: on.drag };
   return [
     rowOf({ text: face(agent ?? "#", color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
     rowOf({ text: paint(chosen ? 7 : 90, fit(`    ${clean(text).replace(/\n/g, " ")}`, width - 1)), ...does }),
@@ -66,7 +65,7 @@ const heading = (title, width) => paint(90, fit(` ${title}`, width - 1));
 function rootRow({ id, name, title, alert, unseen }, { chosen, current }, width, on, seek) {
   const marks = [["⌕", () => seek({ inside: id })], ["+", () => seek(`${name}/`)], [OPTIONS, on.menu]];
   const back = ` ‹${alert ? NEWS : " "}`;
-  const does = { run: on.open, menu: on.menu };
+  const does = { run: on.open, menu: on.menu, drag: on.drag };
   const style = chosen ? 7 : 1;
   return rowOf({ text: paint(chosen ? 7 : alert ? 39 : 90, back), run: on.unfold }, { text: paint(style, fit(`${clean(title)}${unseen > 0 ? ` ${NEWS}` : ""}`, width - 11)), ...does }, ...marks.map(([text, run]) => ({ text: paint(chosen ? 7 : 90, ` ${text}`), run })), " ");
 }
@@ -84,7 +83,7 @@ function talkRow({ title, text, unseen }, { chosen, current }, width, on) {
   const room = width - 1 - Bun.stringWidth(marks);
   const name = ` ${short(clean(title), Math.floor(room / 2))}  `;
   const said = fit(clean(text).replace(/\n/g, " "), Math.max(1, room - Bun.stringWidth(name)));
-  const does = { run: on.open, menu: on.menu };
+  const does = { run: on.open, menu: on.menu, drag: on.drag };
   return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(1, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
 }
 

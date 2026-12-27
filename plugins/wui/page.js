@@ -38,7 +38,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -110,6 +110,7 @@ function openChat(app) {
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
+  let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
   let shown; // the address of what is on the screen, and its `channel` and `center`
@@ -170,7 +171,7 @@ function openChat(app) {
   }
 
   const both = () => [sidebars.left, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -336,7 +337,7 @@ function openChat(app) {
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
-    byKeys: keys.are, redraw,
+    byKeys: keys.are, redraw, drawer: draw,
     close() {
       if (navigation.sidebar("left").asks) navigation.leave(); // or it would be out again
       release();
@@ -344,7 +345,10 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+      if (isLate) redraw();
+      isLate = false;
+    } },
   });
   /** What can go in a sidebar that has nothing. */
   function showDoor(where, from) {
@@ -369,10 +373,10 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), under: document.getElementById("under"), field, app, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
     on: { place: (from) => goTo(from), host: (from) => openMenu("", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
@@ -459,7 +463,12 @@ function openChat(app) {
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }
 
+  /** While a part of a sidebar is carried, or still goes to its place, only what is carried is drawn: what the agents do meanwhile is drawn once, after it. */
   function redraw() {
+    if (sidebars.areMoving()) {
+      isLate = true;
+      return;
+    }
     if (queued) return;
     queued = true;
     setTimeout(() => { // and not with the next frame, because a hidden tab has none
@@ -470,7 +479,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {
@@ -506,7 +515,7 @@ function openChat(app) {
   addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here
     const { key, target } = event;
     if (key !== "Escape") return;
-    if (chat.contains(target) && !target.closest("input, textarea, #field")) focusField();
+    if (chat.contains(target) && !target.closest("input, textarea, #field, [contenteditable]")) focusField();
     else if (target !== document.body && !page.contains(target)) return;
     else if (page.hidden) leave();
     else pages[address.at().name].escape();

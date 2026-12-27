@@ -11,7 +11,7 @@ const bodyName = (id) => `body ${id}`;
 /** What is below the title of the part in front, with the height of each row. */
 function bodyOf(app, shift, { rows, note, failed, isShort, isOpen, front }, { rows: all, current, chosen }, side, sign) {
   const isPath = (item) => item.apart === "favorite" ? item.channel === app.state.channel : !item.apart && !item.header && isOpen(item);
-  const drawn = rows.flatMap((item) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, path: isPath(item), ...shift.of(item) }, side, sign));
+  const drawn = rows.flatMap((item) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, path: isPath(item) }, side, sign).map((node) => ({ ...node, ...shift.of(item, side, front, rows.indexOf(item)) })));
   if (note) drawn.push(row({ key: `note of ${front}`, h: ROW, px: 8, wide: true }, text(note, { size: 13, color: failed ? "bad" : "quiet", cut: true, shrink: true, help: note })));
   if (isShort && drawn.length) drawn.push({ ...drawn.pop(), nears: ["grow"] });
   return drawn;
@@ -22,11 +22,11 @@ function groupNode(app, shift, group, list, side, isList) {
   const { ids, heads, front, titled, folded, most } = group;
   const rows = folded ? [] : bodyOf(app, shift, group, list, side, heads.find(({ front: isFront }) => isFront).icon);
   const nodes = heads.map((head) => ({
-    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), news: head.news, count: head.count, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
+    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), favors: shift.favors(head.of), news: head.news, count: head.count, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
     here: list.rows.indexOf(head) === list.current, ring: list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
   const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
-  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, ...(most && { most }), ...(rows.some(({ y }) => y !== undefined) && { lifts: true }), rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
+  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
 }
 
 /**
@@ -41,7 +41,7 @@ export function sideTree(app, side, list, { width, moves, over, show, isList, sh
   const made = groups.map((group) => groupNode(app, shift, group, list, side, isList));
   for (const { body, node: { front, open } } of made) if (open) show(bodyName(front), col({ moves, gap: SPACE, wide: true }, body));
   return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), ...(over && { shadow: FLOATING }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
-    row({ h: 52, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
+    row({ h: isLeft || over ? 52 : 10, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 8, py: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, wide: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))),

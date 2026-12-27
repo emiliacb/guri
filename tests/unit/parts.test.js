@@ -32,7 +32,7 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
     pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });
@@ -81,6 +81,26 @@ test("a favorite stays in its part too, and the row that was opened is the one t
   expect(did.slice(-2)).toEqual(['PATCH /channels/:channel {"channel":6,"favorite":false}', 'PATCH /channels/:channel {"channel":1,"favorite":true}']);
   sides.click("left", "favorite 4", { index: titles().indexOf("Favorites") + 1 });
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":4,"before":"6"}');
+});
+
+test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
+  const { moving, parts } = sides;
+  sides.click("left", "part GET /wiki");
+  const { rows } = sides.sidebar("left");
+  const row = (id) => rows.find((one) => one.id === id);
+  expect([4, 1, "favorite 6", "part GET /wiki", "part GET /board", "me"].map((id) => moving.canTake(row(id)))).toEqual([true, true, true, false, false, false]);
+  me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
+  moving.take(row(4));
+  expect([moving.over(), moving.over()]).toEqual([true, false]);
+  moving.leave({ before: 6 });
+  expect([did.at(-1), told.at(-1).text]).toEqual(['PATCH /sidebars {"favorite":4,"before":"6"}', "Trip is in your favorites"]);
+  parts.take("GET /wiki");
+  const { seen } = parts.carried();
+  const rest = seen.left.filter((ids) => !ids.includes("GET /wiki"));
+  parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
+  parts.leave();
+  expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
+  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Wiki", "Notes", "Favorites"]);
 });
 
 test("only one row is marked, also with the favorites in the other sidebar", () => {

@@ -3,7 +3,7 @@ use rune::rune_json::{Value, json};
 use rune::{Drag, Key, KeyEvent, Phase, Tx};
 
 use crate::fly::Fly;
-use crate::places::{AIR, Places, ROW, SPACE, TOP, side_name};
+use crate::places::{AIR, Places, ROW, SPACE, side_name};
 use crate::spring::{FADE, How, MOVE, THROWN, project, rubber};
 use crate::ui::{Ui, say, string};
 
@@ -67,6 +67,8 @@ pub struct Hand {
     pub to: Spot,
     /// The sidebar that it is over.
     pub over: Option<usize>,
+    /// The sidebars that were beside the conversation when it was taken, which stay until it is left.
+    had: [bool; 2],
     slow: f32,
     past: Past,
 }
@@ -87,7 +89,7 @@ impl Places {
     /// The part whose title is at a point of the window.
     fn head_at(&self, side: usize, [x, y]: [f32; 2]) -> Option<String> {
         let box_ = &self.sides[side];
-        let (x, y) = (x - self.left_of(side, box_.out.x), y - TOP + box_.at);
+        let (x, y) = (x - self.left_of(side, box_.out.x), y - self.top(side) + box_.at);
         let part = self.parts.iter().filter(|part| part.group.side == side && !part.is_hole).rfind(|part| y >= part.y.x && y < part.y.x + part.size())?;
         if y >= part.y.x + ROW {
             return None;
@@ -110,7 +112,7 @@ impl Places {
         let left = |all: &Self, side: usize| all.left_of(side, all.sides[side].out.x);
         if let Some(i) = self.parts.iter().position(|part| part.group.has(&id)) {
             let side = self.parts[i].group.side;
-            let (x, y) = (at[0] - left(self, side), at[1] - TOP + self.sides[side].at - self.parts[i].y.x);
+            let (x, y) = (at[0] - left(self, side), at[1] - self.top(side) + self.sides[side].at - self.parts[i].y.x);
             let room = self.sides[side].room();
             let part = &mut self.parts[i];
             part.origin = [x / room, y / part.size()];
@@ -147,7 +149,7 @@ impl Places {
         let side = &self.sides[part.group.side];
         let is_tab = part.group.ids.len() > 1;
         let tab = part.tabs.iter().find(|tab| tab.id == id && is_tab).map_or(0.0, |tab| tab.x);
-        let corner = [self.left_of(part.group.side, side.out.x) + tab, TOP + part.y.x - side.at];
+        let corner = [self.left_of(part.group.side, side.out.x) + tab, self.top(part.group.side) + part.y.x - side.at];
         Some(Fly::new(id, corner, [at[0] - corner[0], at[1] - corner[1]], is_tab, part.press.x, side.room()))
     }
 
@@ -173,7 +175,7 @@ impl Places {
         fly.scale.goes(CARRIED, FADE, calm);
         fly.up.goes(1.0, FADE, calm);
         fly.tab.go(f32::from(u8::from(from.join)), MOVE);
-        self.hand = Some(Hand { id: id.to_string(), at, off: [at[0] - fly.x.x, at[1] - fly.y.x], from, to: from, over: Some(from.side), slow: 0.0, past });
+        self.hand = Some(Hand { id: id.to_string(), at, off: [at[0] - fly.x.x, at[1] - fly.y.x], from, to: from, over: Some(from.side), had: [0, 1].map(|i| self.sides[i].give.to > 0.0), slow: 0.0, past });
         self.lay(false, None);
     }
 
@@ -198,7 +200,7 @@ impl Places {
     pub fn wants(&self, i: usize) -> f32 {
         let side = &self.sides[i];
         let Some(hand) = &self.hand else { return if side.open { side.wide } else { 0.0 } };
-        if hand.to.side == i || (side.open && !side.over) {
+        if hand.to.side == i || hand.had[i] {
             return side.wide;
         }
         let near = (1.0 - self.at_side(hand.at[0], i) / 420.0).clamp(0.0, 1.0);
@@ -210,9 +212,13 @@ impl Places {
         self.groups.iter().filter(|group| group.side == side).map(|group| group.ids.iter().map(String::as_str).filter(|one| *one != id).collect::<Vec<_>>()).filter(|ids| !ids.is_empty()).collect()
     }
 
-    /// From above to below in a part: its edge is above it, its title is together with it, and the rest is below it. The sums are without what is carried, so what moves away does not change the answer.
+    fn favors(&self, id: &str) -> bool {
+        self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "favors"))
+    }
+
+    /// From above to below in a part: its edge is above it, its title is together with it, and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are without what is carried, so what moves away does not change the answer.
     fn spot_in(&self, side: usize, id: &str, center: f32, joins: bool) -> Spot {
-        let at = center - TOP + self.sides[side].at;
+        let at = center - self.top(side) + self.sides[side].at;
         let rest = self.rest_of(side, id);
         let (mut y, mut before): (f32, Option<bool>) = (0.0, None);
         for (i, ids) in rest.iter().enumerate() {
@@ -220,6 +226,16 @@ impl Places {
             let titled = ids.len() > 1 || part.group.heads.iter().any(|head| string(head, "id") == ids[0] && crate::draw::is(head, "list"));
             let top = y + before.map_or(0.0, |before| if titled || before { AIR } else { SPACE });
             let size = part.size();
+            if joins && ids.contains(&"favorites") && self.favors(id) {
+                if at < top + ROW * 0.3 {
+                    return Spot { side, i, join: false };
+                }
+                if at < top + size + ROW * 0.9 {
+                    return Spot { side, i, join: true };
+                }
+                (y, before) = (top + size, Some(titled));
+                continue;
+            }
             if at < top + if joins { ROW * 0.72 } else { (size + ROW) / 2.0 } {
                 return Spot { side, i, join: false };
             }
@@ -236,7 +252,7 @@ impl Places {
         let hand = self.hand.as_ref()?;
         let is_in = |i: usize| {
             let side = &self.sides[i];
-            let (enters, leaves) = if side.open && !side.over { (side.wide + 40.0, side.wide + 90.0) } else { (210.0, side.wide + 40.0) };
+            let (enters, leaves) = if hand.had[i] { (side.wide + 40.0, side.wide + 90.0) } else { (210.0, side.wide + 40.0) };
             self.at_side(hand.at[0], i) < if hand.over == Some(i) { leaves } else { enters }
         };
         let over = (0..2).find(|side| is_in(*side));
@@ -249,7 +265,8 @@ impl Places {
             if to.side == side && [-KEEP, KEEP].iter().any(|by| self.spot_in(side, &id, center + by, true) == to) {
                 return None;
             }
-            match spot.join && !is_slow {
+            let is_favorite = self.favors(&id) && self.rest_of(side, &id).get(spot.i).is_some_and(|ids| ids.contains(&"favorites"));
+            match spot.join && !is_slow && !is_favorite {
                 true if to.side == side => None,
                 true => Some(Spot { join: false, ..spot }),
                 false => Some(spot),
@@ -273,16 +290,16 @@ impl Places {
         self.publish();
     }
 
-    /// What the hand does in a frame, also while it is still. Says whether what is drawn changed.
-    pub fn hold(&mut self, dt: f32, tx: &mut Tx) -> bool {
+    /// What the hand does in a frame, also while it is still.
+    pub fn hold(&mut self, dt: f32, tx: &mut Tx) {
         self.tug();
-        let Some(hand) = &mut self.hand else { return false };
+        let Some(hand) = &mut self.hand else { return };
         let speed = hand.past.speed(tx.clock());
         hand.slow = if speed[0].hypot(speed[1]) < SLOW { hand.slow + dt } else { 0.0 };
         let (over, at, is_slow, id, was) = (hand.over, hand.at, hand.slow > REST, hand.id.clone(), hand.over.is_none());
         if let Some(i) = over {
+            let inside = at[1] - self.top(i);
             let side = &mut self.sides[i];
-            let inside = at[1] - TOP;
             let (up, down) = ((EDGE - inside) / EDGE, (inside - side.seen + EDGE) / EDGE);
             let push = if up > 0.0 { -up.min(1.0).powi(2) } else if down > 0.0 { down.min(1.0).powi(2) } else { 0.0 };
             let next = (side.at + push * FASTEST * dt).clamp(0.0, (side.tall - side.seen).max(0.0));
@@ -291,10 +308,10 @@ impl Places {
                 tx.scroll_to_instant(format!("list {}", side_name(i)), 0.0, next);
             }
         }
-        let Some(center) = self.flies.iter().find(|fly| fly.id == id).map(|fly| fly.y.x + ROW / 2.0) else { return false };
+        let Some(center) = self.flies.iter().find(|fly| fly.id == id).map(|fly| fly.y.x + ROW / 2.0) else { return };
         let to = self.choose(center, is_slow);
         let calm = self.calm.get();
-        let Some(hand) = &mut self.hand else { return false };
+        let Some(hand) = &mut self.hand else { return };
         let aims = to.filter(|to| *to != hand.to);
         hand.to = aims.unwrap_or(hand.to);
         let (spot, is_away) = (hand.to, hand.over.is_none());
@@ -313,7 +330,6 @@ impl Places {
             }
         }
         self.outs(false);
-        aims.is_some() || is_away != was
     }
 
     /// Leaves it where it is, or where its speed takes it. If it `cancels` it goes back to where it was.

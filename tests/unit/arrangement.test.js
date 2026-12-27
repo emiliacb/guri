@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, changeTo, changed, frontOf, isFolded, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
 const parts = sidePartsOf([{ path: "GET /a", title: "A", icon: "board" }, { path: "GET /b", title: "B", icon: "book" }]).map((one) => ({ ...one, side: one.id === "GET /b" ? "right" : one.side }));
@@ -64,7 +65,7 @@ test("two screens of a person show the same, nobody else sees it, and two change
   await one.ask("PUT /sidebars", { places: was });
   await until(() => Boolean(mine(two, "emilia").places));
   expect(mine(two, "emilia").places).toEqual(was);
-  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }, { favorite: 1 }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
+  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }, { favorite: 9999 }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
   await close(guri);
 });
 
@@ -90,6 +91,12 @@ test("any channel can be a favorite, in the order of the person, and one that th
   await screen.ask("PATCH /sidebars", { favorite: ids[2], before: ids[0] });
   expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
   await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
+  await screen.ask("PATCH /sidebars", { favorite: ids[0], before: ids[1] });
+  expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
+  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
+  await screen.ask("PATCH /sidebars", { favorite: "@guri", before: null }); // with nothing written to it yet
+  expect((await favorites()).at(-1)).toBe(guri.channelId("guri/emilia"));
+  await ask(guri, "PATCH /channels/:channel", { channel: "@guri", favorite: false });
   guri.config.sidebars.emilia.favorites.push(9999);
   expect(await favorites()).toEqual([ids[2], ids[1]]);
   await close(guri);
@@ -111,21 +118,8 @@ test("a change starts from what somebody wrote by hand in the file since it was 
 
 test("favorites that are not a list do not stop guri from opening", async () => {
   const dir = createData();
-  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: {}, talks: { ana: { 3: { pinned: true } } }, sidebars: { ana: { favorites: 5 } } }));
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: {}, sidebars: { ana: { favorites: 5 } } }));
   const guri = createGuri(dir);
-  expect(guri.config.sidebars.ana.favorites).toEqual([5, 3]);
+  expect(sidebarsOf(guri.config, "ana").favorites).toEqual([]);
   await close(guri);
-});
-
-test("what was pinned is in the favorites when guri opens, once and in its order, with a copy of the file", async () => {
-  const dir = createData();
-  const path = join(dir, "config.json");
-  const text = JSON.stringify({ channels: {}, defaults: { effort: "low" }, talks: { ana: { 3: { pinned: true, at: 5 }, 4: { pinned: true, at: 9 }, 5: { at: 7 } }, emilia: { 6: { pinned: true } } } });
-  writeFileSync(path, text);
-  for (const _ of [1, 2]) {
-    const guri = createGuri(dir);
-    expect([guri.config.talks, guri.config.sidebars]).toEqual([{ ana: { 5: { at: 7 } } }, { ana: { favorites: [4, 3] }, emilia: { favorites: [6] } }]);
-    await close(guri);
-  }
-  expect(readFileSync(join(dir, "config.old.json"), "utf8")).toBe(text);
 });

@@ -47,11 +47,11 @@ pub struct Ui {
     pub in_draft: bool,
     pub is_away: bool,
     /// As the ones of a Field.
-    typed: u64,
+    pub typed: u64,
     pub note: field::Field,
     /// Which one it is, and how many times its text changed.
     is: u64,
-    edits: u64,
+    pub edits: u64,
     pub parts: HashMap<String, Value>,
     /// What the fields show of other pages, by whether it is the draft and the path.
     embeds: HashMap<(bool, String), Value>,
@@ -75,8 +75,8 @@ pub struct Ui {
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
-    /// Which place of a list the mouse is over with a card, by its column, its side and its number, and between which cards it would go, if it would move.
-    pub line: Option<((u64, String, u64), Option<u64>)>,
+    /// Which place of a list the mouse is over with a card, as the plugin says it, and between which cards it would go, if it would move.
+    pub line: Option<(String, Option<u64>)>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
@@ -88,6 +88,9 @@ pub struct Ui {
     pub selected: Cell<[f32; 4]>,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
+    /// Which build of what is between the sidebars is the last one, and whether it was used again since then: it is built when nothing moves.
+    pub builds: Cell<u64>,
+    pub is_late: Cell<bool>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
     /// How high each message that stays is, by its key.
@@ -177,7 +180,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -323,6 +326,12 @@ impl Ui {
     }
 
     /// Does what a line of the plugin says.
+    /// One frame of the parts of the sidebars. Says whether the window has to be drawn again.
+    pub fn frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        let changed = self.places.frame(clock, tx);
+        changed || (self.is_late.get() && self.places.last.is_none())
+    }
+
     pub fn hear(&mut self, line: &str, tx: &mut Tx) {
         let message = match parse_owned(line) {
             Ok(message) => message,

@@ -20,26 +20,27 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {(path: string) => void} options.view
  * @param {any} [options.pages]
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
+ * @param {() => boolean} options.isOver whether a row is carried over Favorites
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, isOver, centerOpen }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
   function favorites() {
     const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).map((place) => {
       const kind = viewOf(app.views(), place.name)?.kind;
-      return { ...place, pinned: undefined, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
+      return { ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
         go(place.id);
         state.favorite = place.id; // the row that was opened is the one that is marked
       } };
     });
-    return { rows, count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
+    return { rows, note: isOver() && !rows.length ? "Leave it here" : "", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
 
   function conversations(kind) {
     const { items, isOpen, isShort, root } = channels(kind);
-    const marked = items.map((item) => ({ ...item, pinned: undefined, failed: app.hasFailed(item.id), unseen: app.unseen(item.id) }));
+    const marked = items.map((item) => ({ ...item, failed: app.hasFailed(item.id), unseen: app.unseen(item.id) }));
     return { rows: tree(marked, isOpen), isOpen, isShort, root, count: marked.filter(({ empty, does, header, bottom }) => !empty && !does && !header && !bottom).length, news: marked.some(isNew) };
   }
 
@@ -83,7 +84,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   /** The page or the channel that gets a name has to be seen, also when the person hid its part or another tab is in front of it. */
   function placesNow() {
-    const now = parts.now();
+    const now = isOver() ? changed(parts.now(), { part: "favorites", front: true, folded: false }) : parts.now();
     const naming = (pages?.naming() && parts.all().find(({ kind }) => kind === "pages")?.id) || renaming();
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }

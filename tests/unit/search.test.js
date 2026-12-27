@@ -217,3 +217,15 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   seeker.type("river");
   expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@guri/river trip"]);
 });
+
+test("over the field there are at most seven names, the best one last, and what ended is there only when it is written", () => {
+  const places = [..."abcdefgh"].map((name, i) => ({ id: i + 1, name: `#${name}` }));
+  places.push({ id: 9, name: "@guri/old chat", progress: { state: "archived" } }, { id: 10, name: "@guri/old chat/notes" });
+  const app = { state: { channel: 3 }, places: () => places, agents: () => [], views: () => [], work() {}, titleOf: () => "#c", placeName: () => "#c" };
+  const seeker = createSeeker({ app, redraw() {} });
+  const titles = () => seeker.drawer().items.map(({ title }) => title);
+  seeker.open();
+  expect([titles().length, titles().at(-1), seeker.drawer().chosen, titles().join().includes("old chat")]).toEqual([7, "#c", 6, false]);
+  seeker.type("old");
+  expect([titles().at(-1).includes("old chat"), seeker.drawer().chosen]).toEqual([true, titles().length - 1]);
+});

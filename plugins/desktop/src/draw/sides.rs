@@ -3,6 +3,7 @@ use rune::rune_json::{Value, json};
 use rune::{Align, Color, Cursor, El, Orientation, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
 
 use super::{Drawing, children, is};
+use crate::drag::drag;
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
@@ -13,8 +14,8 @@ use crate::ui::{Ui, number, say, string};
 const BELOW: f32 = 2400.0;
 
 /// The same tree without what it does, what names it and how it comes in.
-fn bare(node: &Value) -> Value {
-    const OUT: [&str; 11] = ["key", "enter", "do", "alt", "near", "carries", "scroll", "help", "role", "label", "ring"];
+pub(super) fn bare(node: &Value) -> Value {
+    const OUT: [&str; 14] = ["key", "enter", "do", "alt", "near", "carries", "takes", "place", "tells", "scroll", "help", "role", "label", "ring"];
     let kept = node.as_object().unwrap_or(&[]).iter().filter(|(name, _)| !OUT.contains(&name.as_str()));
     Value::Object(kept.map(|(name, value)| (name.clone(), if name == "in" { Value::from(children(node).iter().map(bare).collect::<Vec<_>>()) } else { value.clone() })).collect())
 }
@@ -93,10 +94,7 @@ impl Drawing<'_> {
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body);
-            if !part.group.lifts {
-                body = body.clip_y(); // or the shadow of the row that the mouse has would be cut
-            }
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body).clip_y();
             if let Some(tree) = ui.parts.get(&format!("body {}", part.group.front)) {
                 body = body.child(self.node(tree));
             }
@@ -111,8 +109,8 @@ impl Drawing<'_> {
             }
             inside = inside.child(at_once(rune::el()).h(SPACE).w_full()).child(body);
         }
-        let made = made.fill(side).live_opacity(&part.seen.alpha).child(at_once(rune::el()).fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
-        if is_gone { made.inert() } else if is_held || held.is_some() || part.group.lifts { made.paint_order(1) } else { made }
+        let made = drag(&part.group.under, made.fill(side), ui, side, side).live_opacity(&part.seen.alpha).child(at_once(rune::el()).fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
+        if is_gone { made.inert() } else if is_held || held.is_some() { made.paint_order(1) } else { made }
     }
 
     /// The titles of a part: one that is alone and has no list is a row like the ones of the views.
