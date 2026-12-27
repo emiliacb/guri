@@ -4,10 +4,12 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
+use rubric_window::field;
+
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
-use crate::ui::{Ui, act, files, number, say, string};
+use crate::ui::{NOTE, Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
@@ -17,6 +19,8 @@ const CODE_SIDE: f32 = 0.3045;
 
 struct Drawing<'a> {
     ui: &'a Ui,
+    /// The field of Rubric, until the node that it goes in is drawn.
+    note: &'a Cell<Option<El>>,
     dark: bool,
     /// Whether the person asked for less motion.
     less: bool,
@@ -34,7 +38,8 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
+    let note = Cell::new(Some(field::view(ui, cx)));
+    let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
@@ -190,6 +195,9 @@ impl Drawing<'_> {
         }
         let (edited, typed) = (name.clone(), name.clone());
         made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
+        if name == NOTE {
+            made = made.on_focus_change(|_: &mut Ui, is_focused, _: &mut Tx| say(json!({ "within": is_focused })));
+        }
         if let Some(what) = node.get("submit").cloned() {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
@@ -239,6 +247,7 @@ impl Drawing<'_> {
                 None => rune::text(string(node, "s").to_string()).font(self.font(node)),
             },
             "field" => self.field(node),
+            "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
             "icon" => match self.ui.icons.get(string(node, "name")) {
                 Some(icon) => rune::icon(icon, size),
                 None => rune::el().size(size, size),

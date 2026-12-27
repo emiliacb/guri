@@ -122,6 +122,7 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await gone(".dialog");
   await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
   await size(700, 360);
+  await value('document.querySelector("#page .page").scrollTop = 0');
   await inside("#page .page > .top button", { top: 0, bottom: 339, left: 47, right: 653 });
   await value("history.back(), history.back()");
   await has("#header");

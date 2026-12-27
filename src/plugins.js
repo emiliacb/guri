@@ -10,11 +10,11 @@ import { readJson } from "./config.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
-/** @type {Record<string, string> | undefined} the files inside a binary, by path. build.js defines FILES */
+/** @type {Record<string, string | { base64: string }> | undefined} the files inside a binary, by path. build.js defines FILES */
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "writing.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
 
 let ui = firstUi;
 
@@ -39,11 +39,12 @@ export class Plugins {
     this.root = PACKED ? join(dir, "included") : join(import.meta.dir, "..");
     this.included = join(this.root, "plugins");
     for (const folder of [this.own, this.drafts]) mkdirSync(folder, { recursive: true });
-    for (const [path, text] of Object.entries(PACKED ?? {})) {
+    for (const [path, packed] of Object.entries(PACKED ?? {})) {
       const file = join(this.root, path);
-      if (existsSync(file) && readFileSync(file, "utf8") === text) continue;
+      const bytes = typeof packed === "string" ? Buffer.from(packed) : Buffer.from(packed.base64, "base64");
+      if (existsSync(file) && readFileSync(file).equals(bytes)) continue;
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
+      writeFileSync(file, bytes);
     }
   }
 

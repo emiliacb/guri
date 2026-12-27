@@ -7,7 +7,7 @@ import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
-addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }] });", {
+addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'fly', title: 'Fly', type: 'action', label: 'Fly', change: { path: 'GET /pigeon/lofts' } }, { name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }] });", {
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
 const guri = createGateway(dir);

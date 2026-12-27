@@ -1,6 +1,6 @@
 /**
  * What a tree is made of. draw.rs makes each node, and these are all the names that one can have:
- *   - t: row, col, text, field, icon, image, table, which has so many `columns`, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
+ *   - t: row, col, text, field, note, which is the field of Rubric, icon, image, table, which has so many `columns`, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
  *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and
@@ -45,7 +45,7 @@ export const dialog = (props, leave, ...children) => [
 ];
 
 /** A quiet text that does something, with a line below while the mouse is over it. */
-export const quietLink = (label, action, size, props) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text" }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
+export const quietLink = (label, action, size, props = {}) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text", ...(props.shrink && { wrap: true, shrink: true }) }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
 
 /** A square with an icon. */
 export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
@@ -55,13 +55,13 @@ export const act = (name, label, action, props) => iconButton(name, label, actio
 
 const RAISED = "#f4f3f2|#302d29"; // `hover` over `raised`, because the program puts one in the place of the other
 
-/** A button with a text. `lead` goes before it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
-export const button = (label, action, kind = "", { small, lead, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
+/** A button with a text. `lead` goes before it and `after` after it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
+export const button = (label, action, kind = "", { small, lead, after, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
   const color = kind ? "onaccent" : ink;
   return row({
     ...(small ? { h: 26, px: 10, gap: 5, radius: 7 } : { h: 32, px: 13, gap: 7, radius: 8 }), center: true, sinks: true, role: "button", label, do: action, key: `button ${label}`, shadow: LOW,
     ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
-  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
+  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }), after);
 };
 
 /** What a message quotes, in a line. A click goes to it, if it is there. */
@@ -75,26 +75,23 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 
 const MOST = 14; // lines that are seen of a long field
 
-export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
+export const saveButtons = (save, cancel, helpkeys = ["Esc"]) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys, help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
 
 const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
-const fitNodes = (key, { fits = [], chosen }) => fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) }));
 
-/** What a long text is written in, without a box. `line` is how tall each line is. */
-const longText = (key, { label, value, size = 14, line, fits = [], chosen }, save, cancel) => {
-  const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
-  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing } };
-};
-
-/** Where a long text is written again, in the place where it is read. */
-export const longField = (key, { problem, ...what }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
-  field(key, { ...longText(key, what, save, cancel), py: 10, minh: Math.min(MOST, what.value.split("\n").length + 2) * what.line, maxh: MOST * what.line, fill: "back" }),
+/** Where a long text is written again, in the place where it is read. `line` is how tall each line is. */
+export const longField = (key, { label, value, size = 14, line, problem }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
+  field(key, { label, value, size, line, long: true, keys: { escape: cancel, "cmd+enter": save }, py: 10, minh: Math.min(MOST, value.split("\n").length + 2) * line, maxh: MOST * line, fill: "back" }),
   problemNode(problem),
-  row({ gap: 8, wide: true, end: true }, fitNodes(key, what), space(), saveButtons(save, cancel)));
+  row({ gap: 8, wide: true, end: true }, saveButtons(save, cancel)));
 
-/** The same for a page, which is only its text. What comes late, in lateNode(), has its room below from the start. */
-export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
-export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
+/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get. */
+export const noteField = (key, { label, fits, value }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
+  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write…" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
+
+/** What comes late while a page is written, over its end: what went wrong, or the pages that complete a link. */
+export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.length > 0) && row({ key: `late ${key}`, pin: [null, 0, 0, 0], minh: 42, px: 8, py: 8, gap: 8, flow: !problem, fill: "back" },
+  fits.length ? fits.map(({ title }, i) => button(title, [key, "complete", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) })) : col({ grow: 1, basis: 0, shrink: true }, problemNode(problem)));
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 

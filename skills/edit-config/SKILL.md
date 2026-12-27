@@ -80,4 +80,5 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.whatsapp.phone_id` | The id of the number, which is not the number. It is needed |
 | `plugins.whatsapp.port` | Where Meta reaches it, 4822 |
 | `plugins.whatsapp.url` | The address of the API of Meta |
+| `plugins.wiki.days` | How many days the verification of a page lasts. Without it, it never expires |
 | `plugins.wui.listen`, `plugins.wui.url`, `plugins.wui.proxies` | As in `server`, for `guri wui`, the web from a server apart |

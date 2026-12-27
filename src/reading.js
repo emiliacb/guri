@@ -1,6 +1,7 @@
 /**
  * What a plugin reads and writes of the channels for who asks. In the channel of its view, the one that its plugin.json has, and in the ones
  * inside it, each one can have one kept text: a message that is saved whole over what was read, with in `upto` the last message that it has.
+ * Who saves it without a change, or verifies it, says that all of it is right.
  * Of the chats of others, only their last messages, and it keeps in the one that opened each the sentence that says what it does.
  */
 import { Fatal } from "./db.js";
@@ -35,8 +36,21 @@ export function readingPaths(guri) {
     return readable(who).filter((path) => `${path}/`.startsWith(`${root}/`));
   }
 
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) });
+  function verifiedOf(id) {
+    const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
+    return { by, at };
+  }
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, verified } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+
+  function pathOwn(channel, who) {
+    const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
+    if (!path) throw new Fatal("there is no channel like that", 404);
+    return path;
+  }
+
+  const authorOf = (who) => who.tool ? who.bot : who.person;
+  const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
   /** The ones of those channels that who asks can read and are chats, with the message that opened each one. */
   function chatsOf(channels, who) {
@@ -76,9 +90,8 @@ export function readingPaths(guri) {
     "own/keep": {
       by: "plugin", params: ["channel", "text", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
       run({ channel, text, parts, versions, upto }, who) {
-        const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
-        if (!path) throw new Fatal("there is no channel like that", 404);
-        const by = who.tool ? who.bot : who.person;
+        const path = pathOwn(channel, who);
+        const by = authorOf(who);
         const all = textsOf(Number(channel));
         const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
         const [message] = read;
@@ -86,10 +99,22 @@ export function readingPaths(guri) {
         if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
         const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
-        guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+        if (guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
         guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto), quiet: true } });
+        guri.refreshViewOf(path);
         return { id: message.id };
+      },
+    },
+    "own/verify": {
+      by: "plugin", params: ["channel", "id", "versions"], help: "say that the text of one of those channels is right, if it still has the versions that were read",
+      run({ channel, id, versions }, who) {
+        const path = pathOwn(channel, who);
+        const message = textsOf(Number(channel)).find((one) => one.id === id);
+        if (!message || (message.edited?.versions ?? 1) !== versions) throw new Fatal("somebody changed it since you read it", 409);
+        verify(message, who);
+        guri.refreshViewOf(path);
+        return {};
       },
     },
     "model/offered": {

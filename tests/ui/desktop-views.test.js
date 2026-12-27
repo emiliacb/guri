@@ -17,6 +17,24 @@ const guri = createGateway();
 const desktop = createDesktop(guri);
 const { focus, key, press, sees, shown, write } = desktop;
 
+const mode = async (name) => {
+  await press("mode");
+  await press(name);
+};
+/** Gives the keys to the field of the page that is open. */
+const writes = async () => {
+  await mode("Live preview");
+  await desktop.hear({ act: ["center", "enter"] });
+  await until(() => focus() === "note");
+};
+/** Saves it, and reads it. */
+const saves = async () => {
+  await key("cmd+enter");
+  await until(() => !desktop.nodes().some(({ key: name }) => name === "save the change"), "the page saved");
+  await key("escape");
+  await mode("Preview");
+};
+
 beforeAll(async () => {
   const folder = join(guri.dir, "plugins", "jobs");
   mkdirSync(folder, { recursive: true });
@@ -69,16 +87,16 @@ test("a page is created, written and changed where it is read", async () => {
   await key("enter");
   await sees("Nothing here yet.");
   expect(desktop.nodes().some(({ key: name }) => name === "draft")).toBe(false);
-  await press("Edit");
-  await until(() => focus() === "edit");
+  await writes();
   await write("We go in **May**, see [[food]]");
-  await key("cmd+enter");
+  await saves();
   await sees("We go in ");
-  await sees("Written by emilia, ");
-  await press("Edit");
+  await sees("Edited and verified by emilia, ");
+  await writes();
   await write(" and [[museums]]");
-  await key("cmd+enter");
-  await sees("Changed by emilia, ");
+  await saves();
+  await sees("museums");
+  await sees("Edited and verified by emilia, ");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {
@@ -108,8 +126,62 @@ test("a page goes back to what it said before", async () => {
   await sees("Restore what it said before");
   await key("r");
   await until(() => !shown().includes("Changes of"));
+  await until(() => !shown().includes("museums"), "what it said before");
   await sees("We go in ");
-  expect(shown()).not.toContain("museums");
+});
+
+test("a page opens in the mode of the person, and source and live preview are one field", async () => {
+  await writes();
+  await write(" half");
+  const { n } = desktop.state.window.field("note");
+  await key("escape");
+  await key("m");
+  await until(() => !desktop.nodes().some(({ t }) => t === "note"), "the preview");
+  await sees("half");
+  await key("m");
+  await until(() => desktop.said("marks") === true, "its marks");
+  expect(desktop.state.window.field("note").n).toBe(n);
+  await press("Cancel");
+  await mode("Preview");
+  expect(shown()).not.toContain("half");
+});
+
+test("a link in live preview goes to its page or opens its address, and never one that would run", async () => {
+  await writes();
+  await write(" [run](javascript:alert(1)) [there](https://there.example)");
+  for (const link of ["javascript:alert(1)", "data:text/html,hello"]) await desktop.hear({ act: ["note", "follow", link] });
+  expect(desktop.said("open")).toBeUndefined();
+  await desktop.hear({ act: ["note", "follow", "https://there.example"] });
+  expect(desktop.said("open")).toBe("https://there.example");
+  await press("Cancel");
+  await mode("Preview");
+});
+
+test("a page is verified with the mouse and with v, by who did not edit it", async () => {
+  const verify = async (by) => {
+    const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
+    await guri.call("POST /wiki/pages/verify", { channel: page.channel, from: page.body.from }, by);
+  };
+  const agent = { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") };
+  await press("Verify");
+  await sees("· Verified by emilia, ");
+  await verify(agent);
+  await sees("· Verified by guri, ");
+  await key("v");
+  await sees("· Verified by emilia, ");
+  await writes();
+  await write(".");
+  await until(() => !shown().includes("Verified by"));
+  await press("Cancel");
+  await mode("Preview");
+  await sees("· Verified by emilia, ");
+  await press("page changes");
+  await sees("guri verified it, ");
+  for (const pressed of ["down", "down", "down", "enter"]) await key(pressed);
+  await sees("Restore what it said before");
+  await key("r");
+  await sees("museums");
+  await sees("Edited and verified by emilia, ");
 });
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
@@ -179,8 +251,7 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
   await press("Wiki");
   await press("Lisbon trip");
-  await press("Edit");
-  await until(() => focus() === "edit");
+  await writes();
   await write(" [[lisb");
   await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
   await key("enter");
@@ -188,7 +259,51 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits again");
   await press("fits 0");
   await until(() => !desktop.nodes().some(({ key: name }) => name === "fits 0"), "nothing else to choose");
-  await key("cmd+enter");
-  await until(() => !desktop.nodes().some(({ key: name }) => name === "writing edit"), "the page saved");
+  await saves();
   expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
+});
+
+test("the text from before is not verified while somebody else saves the page", async () => {
+  await writes();
+  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel: page.channel, text: "theirs", from: page.body.from }, { person: "emilia" });
+  await until(() => !desktop.nodes().some(({ label }) => label === "Verify"));
+  await desktop.hear({ within: false });
+  await sees("Verify");
+  expect(desktop.text("note")).toBe("theirs");
+});
+
+test("v does not verify what is half written", async () => {
+  await writes();
+  const text = desktop.text("note");
+  const verifiedAt = () => guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" }).then(({ page }) => page.verified?.at);
+  const before = await verifiedAt();
+  await write(" half");
+  await desktop.hear({ act: ["note", "press", "escape"] });
+  await desktop.hear({ within: false });
+  await key("v");
+  await Bun.sleep(50);
+  expect([await verifiedAt(), shown().includes("Verify"), desktop.text("note")]).toEqual([before, false, `${text} half`]);
+  await press("Cancel");
+  await sees("Verify");
+  await key("v");
+  await until(async () => await verifiedAt() !== before, "it is verified");
+});
+
+test("a window without Rubric has Source and Preview, and its own field", async () => {
+  await mode("Preview");
+  const { SPEAKS } = await import("../../plugins/desktop/window.js");
+  await desktop.hear({ ready: true, speaks: SPEAKS, rubric: false });
+  await press("mode");
+  expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
+  await press("Source");
+  await desktop.hear({ act: ["center", "enter"] });
+  await until(() => focus() === "note");
+  expect(desktop.nodes().find(({ key: name }) => name === "note")).toMatchObject({ t: "field", value: "theirs" });
+  await write(" and [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
+  await key("enter");
+  await saves();
+  await sees("theirs and ");
+  expect(guri.find("m.content ->> '$.text' = 'theirs and [[Lisbon trip]]'")).toHaveLength(1);
 });

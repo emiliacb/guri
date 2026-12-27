@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { createCenter, linksIn } from "../../src/center.js";
+import { when } from "../../src/thread.js";
 import { readView } from "../../src/view.js";
 
 const open = (channel) => [{ title: "open", path: "GET /channels/:channel", input: { channel } }];
@@ -81,6 +82,37 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.hasInput()).toBe(true);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
+});
+
+test("a page says who edited it and who verified it, and v verifies it", () => {
+  const { page } = data["GET /wiki"];
+  const saysOf = (changed, verified) => {
+    data["GET /wiki"].page = { ...page, changed, verified };
+    return center.shown().page.about;
+  };
+  app.state.channel = 5;
+  const [ana, guri] = [{ by: "ana", at: 1 }, { by: "guri", at: 60_001 }];
+  const [first, second] = [ana, guri].map(({ at }) => when(at));
+  expect([saysOf(), saysOf(ana), saysOf(ana, ana), saysOf(ana, guri)]).toEqual(["", `Edited by ana, ${first}`, `Edited and verified by ana, ${first}`, `Edited by ana, ${first} · Verified by guri, ${second}`]);
+  expect([saysOf(ana, { ...ana, until: 2 }), saysOf(ana, { ...ana, until: Date.now() + 60_000 })]).toEqual([`Edited and verified by ana, ${first} · Verification expired`, `Edited and verified by ana, ${first}`]);
+  press("v");
+  expect(did).toEqual(['POST /wiki/pages/verify {"channel":5,"from":"2.1"}']);
+  data["GET /wiki"].page = { ...page, body: { ...page.body, text: "" } };
+  expect(center.stops().find(({ id }) => id === "text").does.map(({ key }) => key)).not.toContain("v");
+  data["GET /wiki"].page = page;
+});
+
+test("what is half written in a page is not verified where it is on the screen, and a terminal has what is saved there", () => {
+  app.state.channel = 5;
+  app.state.half = { [center.shown().page.text.id]: { from: 1, written: "half" } };
+  press("v");
+  expect(did).toEqual(['POST /wiki/pages/verify {"channel":5,"from":"2.1"}']);
+  const screen = createCenter({ app, showsHalf: true, edit: async (path) => { did.push(path); }, redraw() {} });
+  screen.press("v");
+  expect(did).toHaveLength(1);
+  app.state.half = {};
+  screen.press("v");
+  expect(did).toHaveLength(2);
 });
 
 test("a page has its chats until they are over", () => {

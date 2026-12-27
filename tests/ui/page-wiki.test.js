@@ -11,13 +11,31 @@ const names = async (text) => {
   await value('document.activeElement.select?.()');
   await write(text);
 };
+const mode = async (name) => {
+  await click(".mode");
+  await click(".menu .item", name);
+  await gone(".menu");
+};
+/** What a Mac does with these keys, which the browser has to be told. */
+const cmd = (command) => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: [command] });
+/** Goes to the end of the page that is open, to write. */
+const writes = async (how = "Live preview") => {
+  await mode(how);
+  await click(".writer > .rubric > div > div");
+  await cmd("moveToEndOfDocument");
+};
+const saves = async () => {
+  await click(".page-acts button", "Save");
+  await until(() => value('!document.querySelector(".saves.needed")'), "it is saved");
+};
 /** Writes the page that is open, after what it says. */
 const adds = async (text) => {
-  await click(".part-edit");
+  await writes();
   await type(text);
-  await click(".page-acts button", "Save");
-  await gone(".part textarea");
+  await saves();
+  await mode("Preview");
 };
+const written = () => value('[...document.querySelectorAll(".writer > .rubric > div > div")].map((line) => line.textContent).join("\\n")');
 const title = (text) => has(".wiki h1", text);
 
 beforeAll(async () => {
@@ -32,7 +50,7 @@ test("a page is written in its place, and is read with its links", async () => {
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("footer textarea").value')).toBe("");
-  await has(".part-edit", "Edit");
+  await has(".mode", "Preview");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -83,13 +101,14 @@ test("a page is read by its title everywhere, and is never called a channel", as
 
 test("a page is changed where it is, with its changes", async () => {
   await adds("Two places near the river");
-  await has(".part .changed", "Written by emilia, ");
-  await click(".part-edit", "Edit");
+  await has(".part .changed", "Edited and verified by emilia, ");
+  await writes();
   await type(", open on Mondays");
-  await press("Enter"); // a line more
-  await click(".page-acts button", "Save");
+  await press("Enter", "\r"); // a line more
+  await saves();
+  await mode("Preview");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await click(".part .changed", "Changed by emilia");
+  await click(".part .changed", "Edited and verified by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .version", "Two places near the river");
   await click(".change .button", "Restore what it said before");
@@ -97,29 +116,32 @@ test("a page is changed where it is, with its changes", async () => {
 });
 
 test("what is half written in a page waits there while another one is open", async () => {
-  await click(".part-edit");
+  await writes();
+  await cmd("selectAll");
   await type("Closed in autumn");
   await click("#left .links .row .open", "Lisbon trip");
   await title("Lisbon trip");
-  await gone("textarea.part, .part textarea");
+  await gone(".part.writable");
   await click("#left .links .row .open", "Where to eat");
   await title("Where to eat");
-  await click(".part-edit");
-  await click(".page-acts button", "Save");
+  await has(".part.writable .writer", "Closed in autumn");
+  await saves();
+  await mode("Preview");
   await has(".part .text", "Closed in autumn");
 });
 
 test("who saves over a page that somebody else changed is told, and nothing is lost", async () => {
   const channel = guri.channelId("wiki/lisbon trip/where to eat");
-  await click(".part-edit");
+  await writes();
   await type(" and in winter");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
   await click(".page-acts button", "Save");
   await has(".part .problem", "changed it while you were writing");
-  await click(".page-acts button", "Save");
+  await saves();
+  await mode("Preview");
   await has(".part .text", "and in winter");
-  await click(".part .changed", "Changed by emilia");
+  await click(".part .changed", "Edited and verified by emilia");
   await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
   await press("Escape");
 });
@@ -189,22 +211,28 @@ test("the keys are in the page", async () => {
   await press("Enter");
   await title("Lisbon trip");
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
+  await press("m");
+  await has(".mode", "Source");
   await press("e");
-  await has(".part textarea");
+  await until(() => value('document.activeElement.matches(".rubric")'), "the field has the keys");
   await type("to write");
-  expect(await value("document.activeElement.value")).toBe("to write");
+  await press("m", "m");
+  expect(await written()).toStartWith("to writem");
   await press("Escape");
-  await gone(".part textarea");
+  await has(".part.chosen");
+  await click(".page-acts button", "Cancel");
+  await mode("Preview");
   expect(errors).toEqual([]);
 });
 
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
   await click("#left .links .row .open", "Lisbon trip");
   await title("Lisbon trip");
-  await click(".part-edit");
+  await writes();
+  await cmd("selectAll");
   await type("See [[wher");
   await has(".fits [aria-selected=true]", "Where to eat");
-  await press("Enter");
+  await press("Enter", "\r");
   await gone(".fits button");
   await type(" and [[");
   await has(".fits button", "Prices");
@@ -216,23 +244,24 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await gone(".fits button");
   for (const _ of "[[pri") await press("ArrowRight");
   await click(".fits button", "Prices");
-  expect(await value('document.querySelector(".part textarea").value')).toContain("See [[Where to eat]] and [[Prices]]");
-  await click(".page-acts button", "Save");
+  expect(await written()).toBe("See [[Where to eat]] and [[Prices]]");
+  await saves();
+  await mode("Preview");
   await has(".part .page-link:not(.missing)", "Prices");
 });
 
 /** Where the title and the first line of the page are, how that line looks, and what has a frame around the field. */
 const seen = () => value(`(() => {
-  const area = document.querySelector(".part textarea");
-  const line = area ?? document.querySelector(".part .text p");
+  const area = document.querySelector(".part.writable .rubric");
+  const line = area?.querySelector(":scope > div > div") ?? document.querySelector(".part .text p");
   const box = (one) => (({ x, y, width }) => [x, y, width])(one.getBoundingClientRect());
-  const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, padding, borderWidth } = getComputedStyle(line);
+  const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color } = getComputedStyle(line);
   const frames = [];
   for (let one = area; one?.closest(".part"); one = one.parentElement) {
     const { outlineStyle, boxShadow, borderWidth, backgroundColor } = getComputedStyle(one);
     if (outlineStyle !== "none" || boxShadow !== "none" || borderWidth !== "0px" || backgroundColor !== "rgba(0, 0, 0, 0)") frames.push(one.className || one.localName);
   }
-  return { title: box(document.querySelector(".wiki h1")), line: box(line), look: { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, padding, borderWidth }, frames };
+  return { title: box(document.querySelector(".wiki h1")), line: box(line), look: { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color }, frames };
 })()`);
 
 test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
@@ -244,9 +273,10 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
   const read = await seen();
-  await press("e");
-  await has(".part textarea");
-  expect(await seen()).toEqual(read);
+  for (const how of ["Source", "Live preview"]) {
+    await writes(how);
+    expect(await seen()).toEqual(read);
+  }
   await type(" More.");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
@@ -255,8 +285,9 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   expect(await seen()).toEqual(read);
   await type(" [[");
   await has(".fits button");
-  expect(await value(`document.querySelector(".part .problem").textContent`)).toBe("");
-  await click(".page-acts button", "Save");
+  expect(await seen()).toEqual(read);
+  await saves();
+  await mode("Preview");
   await has(".part .text", "More.");
   expect(await seen()).toEqual(read);
 });
@@ -278,16 +309,108 @@ test("the names that fit do not move a long page", async () => {
   await click("#left .links .row .open", "Many lines");
   await title("Many lines");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
-  await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
-  await press("e");
-  await has(".part textarea");
-  await value(`document.querySelector(".part textarea").setSelectionRange(350, 350)`);
+  await mode("Live preview");
+  await click(".writer > .rubric > div > div:nth-child(40)");
   await type("[");
-  const top = () => value(`document.querySelector(".part textarea").getBoundingClientRect().top`);
+  const top = () => value(`document.querySelector(".writer").getBoundingClientRect().top`);
   const before = await top();
   await type("[");
   await has(".fits button");
   expect(await top()).toBe(before);
   await press("Escape");
+  await click(".page-acts button", "Cancel");
+  await mode("Preview");
+});
+
+test("a page is verified where its text ends, with the mouse and with v, and it does not move", async () => {
+  await title("Many lines");
+  await has(".about .changed", "Edited and verified by emilia, ");
+  const top = () => value('document.querySelector(".part .text").getBoundingClientRect().top');
+  await value('document.querySelector(".verify").scrollIntoView({ block: "center" })');
+  const before = await top();
+  await click(".verify", "Verify");
+  await has(".about .changed", "· Verified by emilia, ");
+  expect(await top()).toBe(before);
+  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/many lines") }, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { channel: page.channel, from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await has(".about .changed", "· Verified by guri, ");
+  await press("v");
+  await has(".about .changed", "· Verified by emilia, ");
+  await click(".about .changed");
+  await has(".change", "guri verified it, ");
   await press("Escape");
+  await writes();
+  await has(".about .verify");
+  await type("more");
+  await until(() => value('!document.querySelector(".about").checkVisibility({ visibilityProperty: true })'), "the line hides");
+  const verifiedAt = async () => (await guri.call("GET /wiki", { channel: page.channel }, { person: "emilia" })).page.verified.at;
+  const last = await verifiedAt();
+  await press("Escape");
+  await press("v"); // what is half written is on the screen
+  await Bun.sleep(100);
+  expect([await verifiedAt(), (await written()).includes("more")]).toEqual([last, true]);
+  await click(".page-acts button", "Cancel");
+  await has(".about .verify");
+  await press("v");
+  await until(async () => await verifiedAt() !== last, "it is verified");
+});
+
+test("the text from before is not verified while somebody else saves the page", async () => {
+  const isSeen = () => value('document.querySelector(".verify").checkVisibility()');
+  const channel = guri.channelId("wiki/many lines");
+  await writes();
+  expect(await isSeen()).toBe(true);
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "theirs", from: page.body.from }, { person: "emilia" });
+  await until(async () => !await isSeen(), "Verify goes away");
+  await value("document.activeElement.blur()");
+  await until(isSeen, "Verify comes back");
+  expect(await written()).toBe("theirs");
+  await mode("Preview");
+});
+
+test("a press on a link in live preview goes to its page or opens its address, and never runs it", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await guri.call("POST /wiki/pages", { name: "links", text: "[run](javascript:window.ran=1)\n\n[data](data:text/html,hello)\n\n[there](https://there.example/)\n\n[[Prices]]" }, { person: "emilia" });
+  await click("#left .links .row .open", "Links");
+  await title("Links");
+  await mode("Live preview");
+  await value("window.open = (...given) => { (window.opened ??= []).push(given); }");
+  for (const [i, text] of [[1, "run"], [3, "data"], [5, "there"]]) await click(`.writer > .rubric > div > div:nth-child(${i}) *`, text);
+  expect(await value("[window.ran, window.opened, document.activeElement.matches('.rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
+  await click(".writer > .rubric > div > div:nth-child(7) *", "Prices");
+  await title("Prices");
+  await click("#left .links .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+});
+
+/** Runs in the page: random texts that go in and out of the field, and what came out different. */
+async function mix(start) {
+  const { core, createEditor } = await import("/plugins/wui/rubric.js");
+  const module = await WebAssembly.compile(Uint8Array.from(atob(core), (letter) => letter.charCodeAt(0)));
+  let seed = start;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const parts = ["a", "ñ", `e${String.fromCodePoint(769)}`, "🙂", "👩‍👩‍👧", " ", "  \n", "\n", "\r\n", "\r", "\t", "\n\n", "# ", "- ", "- [x] ", "**", "_", "[[page]]", "[a](https://b.c)", "| a | b |\n|---|---|\n", "<b>x</b>", "\n~~~js\n\n", "\\"];
+  const wrong = [];
+  for (let i = 0; i < 300; i++) {
+    if (i % 20 === 0) await new Promise((next) => setTimeout(next)); // the browser gives back the memory of the fields that are gone
+    const text = Array.from({ length: random(40) }, () => parts[random(parts.length)]).join("");
+    const root = document.body.appendChild(document.createElement("div"));
+    const editor = await createEditor(root, { core: module, text });
+    for (const marks of [true, false]) editor.marks = marks;
+    if (editor.note.text !== text) wrong.push(["opened", text, editor.note.text]);
+    editor.replace(0, 0, "word");
+    editor.note.undo();
+    if (editor.note.text !== text) wrong.push(["undone", text, editor.note.text]);
+    editor.close();
+    root.remove();
+  }
+  return wrong.slice(0, 5);
+}
+
+test("a text that nobody changes is the same in every mode, and what is written can be undone", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  const seed = 1 + Math.floor(Math.random() * 1e9);
+  expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
+  expect(errors).toEqual([]);
 });

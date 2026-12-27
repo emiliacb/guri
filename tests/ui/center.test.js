@@ -11,7 +11,7 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
-const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
+const reads = (title) => until(() => new RegExp(`│ ${title} +Preview  Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -105,7 +105,15 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await sees("Writing Wiki · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
-  await sees("Written by emilia, ");
+  await sees("Edited and verified by emilia, ");
+  await until(() => !seen().includes("Writing Wiki"));
+  await click("Verify");
+  await sees("· Verified by emilia, ");
+  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await sees("· Verified by guri, ");
+  await press("v");
+  await sees("· Verified by emilia, ");
   await until(() => !seen().includes("Writing Wiki"));
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
@@ -115,6 +123,30 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
   expect(listed()).not.toContain("#wiki");
+});
+
+test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
+  await click("Wiki", { after: "Board" });
+  await sees("the plan is in Lisbon trip");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await press("half ");
+  await sees("half");
+  await click("│ Lisbon trip"); // the row of the left
+  await reads("Lisbon trip");
+  await click("Wiki", { after: "Board" });
+  await sees("the plan is in Lisbon trip");
+  expect(seen()).not.toContain("half");
+  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await sees("· Verified by guri, ");
+  await press("v");
+  await sees("· Verified by emilia, ");
+  await click("Edit");
+  await sees("half");
+  await press(ESCAPE);
+  await click("Lisbon trip", { after: "the plan is in" });
+  await reads("Lisbon trip");
 });
 
 test("[[ completes the name of a page while one is written", async () => {

@@ -5,11 +5,14 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
-import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
+import { MODES, linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
+const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
 const LATEST = 5;
 const KEPT = 20; // some of them can be gone, or not be for that person any more
+const DAY_MS = 86_400_000;
+const MOST_DAYS = 3_650;
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
 /** The text as it is read, in one line and without marks. */
@@ -64,9 +67,20 @@ function bodyOf({ messages, bots }) {
   const last = all.map(({ author, at, edited }) => ({ author, at, ...edited })).sort((a, b) => b.at - a.at)[0];
   return {
     message: all[0], parts: all, text, images: Object.assign({}, ...all.map(({ images }) => images)),
-    from: `${all[0] ? all[0].edited?.versions ?? 1 : 0}.${Math.max(0, ...all.map(({ id }) => id))}`, edited: Boolean(all[0]?.edited),
+    from: `${all[0] ? all[0].edited?.versions ?? 1 : 0}.${Math.max(0, ...all.map(({ id }) => id))}`,
     changed: last && { by: last.author, at: last.at },
   };
+}
+
+/**
+ * Who said last that all that a page says is right: who verified it, or who saved it after, but not who only wrote in its channel. `until` is when that
+ * expires, if the settings say so. `edited` is whether it has a log to show.
+ */
+function trustOf({ message, parts, changed }, { settings }) {
+  const last = message?.verified;
+  const { by, at } = last?.at >= changed?.at ? last : parts.length === 1 && message.content.upto !== undefined ? changed : {};
+  const days = Number(settings?.days);
+  return { edited: Boolean(message?.edited || last), verified: at && { by, at, ...(days > 0 && { until: at + days * DAY_MS }) } };
 }
 
 /** What there is in a text, by its headings. One alone says nothing that the title of the page does not say. */
@@ -96,18 +110,23 @@ export async function search({ q }, who) {
   }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
 }
 
-/** The pages that each person opened, the last one first: {"emilia": [51, 40]}. */
-function openedBy(dir, person, id) {
+/** What is kept of each person: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
+function keptOf({ dir, person }, change) {
   const path = join(dir, "wiki.json");
   const all = readJson(path);
-  const mine = all[person] ?? [];
-  if (id && mine[0] !== id) writeFileSync(path, JSON.stringify({ ...all, [person]: [id, ...mine.filter((one) => one !== id)].slice(0, KEPT) }));
-  return mine;
+  const { opened = [], mode } = all[person] ?? {};
+  if (change) writeFileSync(path, JSON.stringify({ ...all, [person]: { opened, mode, ...change } }));
+  return { opened, mode: mode ?? FIRST_MODE };
+}
+
+function keepOpened(who, id) {
+  const { opened } = keptOf(who);
+  if (opened[0] !== id) keptOf(who, { opened: [id, ...opened.filter((one) => one !== id)].slice(0, KEPT) });
 }
 
 /** What goes below the first page: the last pages that the person opened, and the last ones that anybody changed. */
 function lately(who, pages) {
-  const opened = openedBy(who.dir, who.person).flatMap((id) => pages.find((page) => page.id === id) ?? []);
+  const opened = keptOf(who).opened.flatMap((id) => pages.find((page) => page.id === id) ?? []);
   const changed = pages.map((page) => ({ page, ...bodyOf(page) })).filter((one) => one.changed).sort((a, b) => b.changed.at - a.changed.at);
   return [
     { title: "Opened lately", rows: opened.slice(0, LATEST).map(({ title, link }) => ({ title, link })) },
@@ -121,9 +140,10 @@ export async function read({ channel }, who) {
   const pages = inUse(all);
   const home = pages.find(({ path }) => path === ROOT);
   const open = all.find(({ id }) => id === Number(channel)) ?? home;
-  const { message, parts, changed, ...body } = open ? bodyOf(open) : { text: "", images: {}, from: "0.0", edited: false };
+  const { message, parts, changed, ...body } = open ? bodyOf(open) : { parts: [], text: "", images: {}, from: "0.0" };
+  const { edited, verified } = trustOf({ message, parts, changed }, who);
   const isHome = open === home;
-  if (!isHome) openedBy(who.dir, who.person, open.id);
+  if (!isHome) keepOpened(who, open.id);
   const archived = all.filter((page) => page.gone === page.id).map(({ id, title, link }) => ({ title, link, channel: id })); // by its id: in use, another one can have its name
   const lists = isHome ? [...lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(pages).map((page) => ({ page, ...bodyOf(page) })), pages, open) }];
   const children = open?.messages.flatMap(({ content }) => content.child ?? []) ?? [];
@@ -132,7 +152,7 @@ export async function read({ channel }, who) {
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
       ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body }, changed, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
+      body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
       chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
   };
@@ -142,8 +162,9 @@ export async function read({ channel }, who) {
 export async function look({ channel, q }, who) {
   if (channel) {
     const page = await pageFor(channel, who);
-    const { text, from } = bodyOf(page);
-    return `${page.gone ? "It is archived.\n" : ""}from: ${from}\n\n${text}`;
+    const { text, from, ...body } = bodyOf(page);
+    const { by, at, until } = trustOf(body, who).verified ?? {};
+    return `${page.gone ? "It is archived.\n" : ""}from: ${from}\nverified: ${at ? `by ${by}, ${new Date(at).toISOString()}${until < Date.now() ? ", and it expired" : ""}` : "by nobody"}\n\n${text}`;
   }
   if (q) return (await search({ q }, who)).map(({ path, text }) => `${path}: ${text}`).join("\n") || "There is no page with that.";
   const all = await pagesFor(who);
@@ -153,6 +174,38 @@ export async function look({ channel, q }, who) {
 
 /** Why an agent cannot write in an archived page, or make one in it. */
 const refused = ({ goneAt }) => new Fatal(`the page ${goneAt} is archived. Bring it back first`, 409);
+
+/** Says that all that a page says is still right, without changing it. Only of the text that was read with `from`. */
+export async function verify({ channel, from }, who) {
+  const page = await pageFor(channel ?? ROOT, who);
+  if (page.gone && who.tool) throw refused(page);
+  const { message, from: now } = bodyOf(page);
+  if (!message) throw new Fatal("there is nothing to verify yet", 400);
+  if (String(from) !== now) throw new Fatal("somebody changed the page. Read it again before you verify it", 409);
+  await who.call("own/verify", { channel: page.id, id: message.id, versions: Number(now.split(".")[0]) });
+  return who.tool ? "Verified." : { join: page.id };
+}
+
+/** GET /wiki/settings */
+export const settings = (_, { settings: kept }) => ({ options: [{ name: "days", type: "write", kind: "number", title: "Days that a verification lasts", help: "After them a page says that its verification expired. With 0 it never does", value: kept?.days ?? 0, min: 0, max: MOST_DAYS, change: { path: "PUT /wiki/settings", field: "days" } }] });
+
+export async function saveSettings({ days }, { call }) {
+  const number = /^\d{1,4}$/.test(String(days)) ? Number(days) : NaN;
+  if (!(number <= MOST_DAYS)) throw new Fatal(`the days are a whole number from 0 to ${MOST_DAYS}`, 400);
+  await call("config/save", { values: { days: number || "" } });
+  await call("view/refresh", { path: "GET /wiki" });
+  return { text: number ? `A verification lasts ${number} ${number === 1 ? "day" : "days"}.` : "A verification never expires." };
+}
+
+/** GET /wiki/mode */
+export const modeSettings = (_, who) => ({ options: [{ name: "mode", type: "choice", title: "Open pages in", help: "Source shows the Markdown as it is written, Live preview hides its marks where you are not writing, and Preview is only to read. The terminal has no Live preview", value: keptOf(who).mode, choices: MODES.map(({ name, title }) => ({ value: name, title })), change: { path: "PUT /wiki/mode", field: "mode" } }] });
+
+export async function saveMode({ mode }, who) {
+  if (!MODES.some(({ name }) => name === mode)) throw new Fatal(`the mode is one of ${MODES.map(({ name }) => name).join(", ")}`, 400);
+  keptOf(who, { mode });
+  await who.call("view/refresh", { path: "GET /wiki" });
+  return {};
+}
 
 /** Saves the whole text of a page, over the one that was read with `from`. */
 export async function save({ channel, text, from = "0.0" }, who) {

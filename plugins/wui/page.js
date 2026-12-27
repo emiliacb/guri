@@ -135,7 +135,7 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden]) button"))?.click());
   }
 
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (shortcut === "?" && phone.matches) return;
@@ -146,10 +146,12 @@ function openChat(app) {
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
   function changeChosen() {
-    const edit = navigation.center.hasKeys() && chat.querySelector(":is(.message, .page-acts).chosen :is(.edit, .part-edit):not([hidden])");
-    if (!edit) return false;
+    const page = navigation.center.hasKeys() && chat.querySelector(".part.chosen");
+    const edit = navigation.center.hasKeys() && chat.querySelector(".message.chosen .edit:not([hidden])");
+    if (!edit && !page) return false;
     navigation.center.rest();
-    edit.click();
+    if (page) page.write();
+    else edit.click();
     return true;
   }
 
@@ -384,7 +386,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, .part, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {

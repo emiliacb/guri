@@ -83,13 +83,9 @@ const change = (path, input, field) => ({ path, input, field });
 /** An action that takes something away, so it asks before. */
 const ending = (name, title, help, label, confirm, does) => action(name, title, help, { label, confirm, danger: true, change: does });
 
-function profile(guri, { person, screen }) {
+function profile(guri, { person }) {
   const { color, profile: about } = guri.agent(person);
   const mine = (field) => change("PATCH /agents/:name", { name: person }, field);
-  const isHere = ({ id }) => id === screen?.id;
-  const sessions = guri.sessions.list(person).toSorted((a, b) => isHere(b) - isHere(a) || b.used - a.used);
-  const others = sessions.filter((one) => !isHere(one)).length;
-  const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
   const colors = withNow(Object.entries(COLORS).map(([title, value]) => ({ value, title })), color).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
@@ -97,6 +93,16 @@ function profile(guri, { person, screen }) {
       choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
       write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
+  ];
+}
+
+/** To log out is the last thing of the profile, below what the plugins add. */
+function security(guri, { person, screen }) {
+  const isHere = ({ id }) => id === screen?.id;
+  const sessions = guri.sessions.list(person).toSorted((a, b) => isHere(b) - isHere(a) || b.used - a.used);
+  const others = sessions.filter((one) => !isHere(one)).length;
+  const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
+  return [
     { title: "Security", options: [
       secret("security.password", "Password", "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", {
         value: true, change: change("PUT /agents/:name/password", { name: person }),
@@ -259,7 +265,7 @@ function encryption(guri) {
 }
 
 const SECTIONS = [
-  { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile },
+  { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile, last: security },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
@@ -305,8 +311,8 @@ const added = (guri, who, section, agent) => Promise.all([...guri.paths.values()
 async function settingsFor(guri, who, wanted) {
   const isOwner = who.person === guri.owner();
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
-  const sections = await Promise.all(mine.map(async ({ owner: _, ...section }) => {
-    const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name)];
+  const sections = await Promise.all(mine.map(async ({ owner: _, last = () => [], ...section }) => {
+    const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name), ...last(guri, who)];
     return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };

@@ -3,9 +3,9 @@ import { pagesTree } from "./pages.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
- * @param {{ app: any, navigation: any, menu: any, form: any, edits: any, redraw: () => void }} options
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, navigation, menu, form, edits, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, edits, writing, redraw }) {
   const { state } = app;
   const { center } = navigation;
   const find = (id) => {
@@ -46,12 +46,16 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
       if (id === undefined) return;
       if (center.covers() && !state.center.log) does.run(id, 0);
       else if (state.center?.log) does.fold(id);
+      else if (id === "text") writing.start();
       else if (edits.startOn(id)) center.rest();
       else does.follow(id);
     },
     /** To a page, a link of a page or a chat, or another thing that can be done with it, by its key. */
     follow: (id, key) => center.run(id, key),
-    write: () => { edits.startOn("text"); },
+    write: writing.start,
+    modes() {
+      menu.open("How you see this page", () => [center.modes.map(({ name, title }) => ({ title, checked: name === center.shown().page.mode, run() { center.show(name); redraw(); } }))], { key: "mode", align: "end" });
+    },
   };
 
   return {
@@ -79,7 +83,7 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room, moves) {
-      if (view.kind === "pages") return pagesTree(app, view, { edits, chosen: center.chosen() });
+      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));

@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { lasted, linksIn, pageOf, when } from "guri/ui";
+import { lasted, linksIn, pageOf } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow } from "./line.js";
 import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
@@ -120,18 +120,31 @@ function bodyLines({ body }, width, on) {
   });
 }
 
+/** The text of a page as it is written, with the marks. */
+function sourceLines({ body }, width, { chosen }) {
+  let next = 0;
+  let isCode = false;
+  return areaRows({ text: clean(body.text), at: -1 }, width + 1, Infinity).map((row) => {
+    if (/^ *```/.test(row)) isCode = !isCode;
+    else if (!isCode && /^ {0,3}#{1,6} /.test(row)) next++;
+    const isChosen = `heading ${next - 1}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}]]`);
+    return { index: isChosen ? chosen : undefined, rows: [` ${row}`] };
+  });
+}
+
 function pageLines(view, width, on) {
-  const { title, body, changed, chats = [], lists = [] } = view.page ?? {};
+  const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
   const { writing } = on;
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
-  const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
-  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : ["        ", does("Edit", "e")]; // in the same columns
+  const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
+  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }, " "] : [does(mode === "source" ? "Source" : "Preview", "m"), mode === "source" ? "   " : "  ", does("Edit", "e")]; // in the same columns
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), rowOf(...(about ? [about] : [])), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), ""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
-    ...(writing ? writtenLines(writing, width - 2) : body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
+    ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
+    ...(body?.text && !writing ? [{ rows: [...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
     ...chats.map(({ id, name, progress }) => ({ index: `chat ${id}`, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(`chat ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`chat ${id}`) })] })),
     ...(chats.length ? [{ rows: [""] }] : []),
