@@ -60,7 +60,7 @@ function walk(seen, folder = "") {
 
 /** Every program of this user but this one and whoever waits for it stops while the files are read, so all of them are of one moment. */
 function pause() {
-  if (!fs.existsSync("/proc/self/stat")) return () => true;
+  if (!fs.existsSync("/proc/self/stat")) return () => {};
   const parentOf = (pid) => Number(fs.readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").pop().split(" ")[1]);
   const keep = new Set();
   for (let pid = process.pid; pid > 1; pid = parentOf(pid)) keep.add(pid);
@@ -76,15 +76,11 @@ function pause() {
       } catch {} // it ended
     }
   }
-  if (!stopped.size) return () => true;
+  if (!stopped.size) return () => {};
   const watch = spawn("sh", ["-c", `sleep ${STOPPED_AT_MOST}; kill -CONT ${[...stopped].join(" ")}`], { detached: true, stdio: "ignore" });
-  const since = Date.now();
-  /** Returns whether they were stopped all the time. */
   return () => {
-    const whole = Date.now() - since < (STOPPED_AT_MOST - 1) * 1_000;
     for (const pid of stopped) try { process.kill(pid, "SIGCONT"); } catch {}
     try { process.kill(-watch.pid); } catch {}
-    return whole;
   };
 }
 
@@ -137,14 +133,15 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
   try {
     const prior = new Map(before.id === last ? before.files.map((one) => [one.path, one]) : []);
     for (const one of read(prior)) prior.set(one.path, one);
-    const resume = stops ? pause() : () => true;
+    const resume = stops ? pause() : () => {};
+    const since = Date.now();
     let files;
-    let whole;
     try {
       files = read(prior);
       flush();
-    } finally { whole = resume(); }
-    if (!whole) throw new Error("too much changed to read it while the programs were stopped");
+    } finally { resume(); }
+    // After the limit they go on by themselves, so what was read can be of more than one moment.
+    if (stops && Date.now() - since >= (STOPPED_AT_MOST - 1) * 1_000) throw new Error("too much changed to read it while the programs were stopped");
 
     const listed = JSON.stringify(files);
     if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
