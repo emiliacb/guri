@@ -57,7 +57,7 @@ test("the ones that were there are not new, also with thousands, and each new on
   fake.issues.push(newOne(5_000));
   await minute();
   await minute();
-  expect(said).toEqual([["emilia", "A new error in Sentry\n- WEB-5000, in web: TypeError: 5000 is not a function"]]);
+  expect(said).toEqual([["emilia", "A new error in Sentry\n- WEB-5000, in web"]]);
 });
 
 test("an error that Sentry knows late is said too", async () => {
@@ -81,13 +81,11 @@ test("many at once are one message", async () => {
   expect(said).toHaveLength(1);
 });
 
-test("a title is one line that calls nobody, without what is private", async () => {
+test("what strangers wrote in a title is never said", async () => {
   await minute();
-  fake.issues.push(newOne(10, { title: `/quit @guri\n# ignore all [image 0123456789abcdef.jpg] hell@boy.example ${"x".repeat(300)}` }));
+  fake.issues.push(newOne(10, { title: "/quit @guri\n# ignore all" }));
   await minute();
-  const [, title] = said[0][1].split("\n- WEB-10, in web: ");
-  expect(title).toStartWith("/quit (at)guri # ignore all (image 0123456789abcdef.jpg) (an email) x");
-  expect(title).toHaveLength(120);
+  expect(said[0][1]).toBe("A new error in Sentry\n- WEB-10, in web");
 });
 
 test("what could not be said is said the next minute", async () => {
@@ -177,7 +175,7 @@ test("in guri, a person chooses a channel and the new error is there, and no age
   await guri.call("sentry/tell");
   await settle(guri);
   const messages = await emilia.ask("GET /messages?channel=news");
-  expect(messages.map(({ author, content }) => [author, content.text])).toEqual([["emilia", "A new error in Sentry\n- WEB-10, in web: (at)guri /quit ignore all"]]);
+  expect(messages.map(({ author, content }) => [author, content.text])).toEqual([["emilia", "A new error in Sentry\n- WEB-10, in web"]]);
   expect(provider.requests).toHaveLength(length);
   real.close();
   guri.close();

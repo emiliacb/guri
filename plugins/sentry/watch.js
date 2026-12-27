@@ -2,14 +2,13 @@
 import { join } from "node:path";
 import { readJson, writeWhole } from "guri";
 import { NAME, parsed } from "./sentry.js";
-import { list, withoutPrivate, wrong } from "./client.js";
+import { list, wrong } from "./client.js";
 import { wasLooked } from "./view.js";
 
 const MINUTE_MS = 60_000;
 const LATE_MS = 10 * MINUTE_MS; // Sentry can know of an error after another one that is newer
 const MAX_PAGES = 3;
 const MAX_SAID = 5; // in one message
-const MAX_TITLE = 120;
 
 /**
  * @typedef {{ channel: number, organization?: string, at?: number, ids?: string[], refused?: string }} Mark of a person: where their new errors are said,
@@ -72,11 +71,9 @@ async function newOnes(account, { at, ids }) {
   return { found, more: true };
 }
 
-/** A title is of strangers and goes to a channel: one line, that calls nobody. */
-const titleOf = ({ title }) => withoutPrivate(title).replace(/\s+/g, " ").replaceAll("@", "(at)").replaceAll("[", "(").replaceAll("]", ")").trim().slice(0, MAX_TITLE);
-
+/** Without the titles: strangers write them, and this is said in the name of a person, where an agent reads it later. */
 function textOf({ found, more }) {
-  const lines = found.slice(0, MAX_SAID).map((issue) => `- ${issue.shortId}, in ${issue.project?.slug}: ${titleOf(issue)}`);
+  const lines = found.slice(0, MAX_SAID).map((issue) => `- ${issue.shortId}, in ${issue.project?.slug}`);
   const rest = found.length - lines.length;
   return [found.length === 1 ? "A new error in Sentry" : "New errors in Sentry", ...lines, ...(rest ? [`And ${rest}${more ? " or more" : ""} others, in Errors`] : [])].join("\n");
 }

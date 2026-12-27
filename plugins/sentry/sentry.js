@@ -38,7 +38,7 @@ export async function account(_, who) {
     remove: mine && { label: "Disconnect", confirm: "guri forgets your key. To end it in Sentry too, take it away there", change: { path: "DELETE /sentry/account" } },
   };
   const where = mine && {
-    name: "channel", type: "choice", title: "Where new errors are said", help: "Who is there reads the title of each one. The ones that are there now are not said",
+    name: "channel", type: "choice", title: "Where new errors are said", help: "Who is there reads the number and the project of each one. The ones that are there now are not said",
     value: chosenOf(who, who.person) ?? 0, choices: [{ value: 0, title: "Nowhere" }, ...placesOf(who.guri, who.person)], change: { path: "PUT /sentry/channel", field: "channel" },
   };
   return { options: [key, ...(where ? [where] : [])] };
