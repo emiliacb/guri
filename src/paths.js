@@ -256,8 +256,10 @@ export function createPaths(guri) {
     },
     /** It has no name: a /command waits for the turn to end. */
     "DELETE /channels/:channel/turn": {
-      by: "person", params: ["channel"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner",
+      by: "person bot", params: ["channel"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner, and a bot only a task that it opened",
+      call: "{channel}: stops a task that you opened, also in the middle of a command. It keeps its messages and its files. Ask it what you want to know with POST /channels/:channel/questions, and to let it go on send it a message.",
       run({ channel }, who) {
+        if (who.tool) return guri.tasks.stop(channel, who);
         const id = channelOf(channel, who);
         const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));

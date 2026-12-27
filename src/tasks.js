@@ -8,7 +8,8 @@
  */
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal } from "./db.js";
-import { askedIn, decide } from "./turns.js";
+import { stateKey } from "./guri.js";
+import { askedIn, decide, isCommand } from "./turns.js";
 
 const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
@@ -56,6 +57,13 @@ export function createTasks(guri) {
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
   const isArchived = (task) => lastAsk(task).id <= (task.opening.content.archived?.id ?? 0);
 
+  /** What stopped a task, until a person writes in it, also before if it was not read yet, or whoever opened it sends it something. What the tasks that it opened send waits. */
+  function stopOf({ opening, rows }) {
+    const stop = rows.findLast(({ content }) => content.by);
+    const goesOn = (row) => row.person ? row.id > stop.read && !row.content.child && !isCommand(row) : row.id > stop.id && row.content.from === opening.content.task.from;
+    return stop && !rows.some((row) => goesOn(row) || (row.id > stop.id && row.content.end)) ? stop : undefined;
+  }
+
   /** The last thing that the agent said to end a turn. What it answers in one that is done leaves it done, unless it says another end. */
   function lastWord({ agent, rows }) {
     const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed || content.end));
@@ -75,11 +83,11 @@ export function createTasks(guri) {
   /** The tasks that one still waits for before it starts. What a person writes in it starts it anyway. */
   const heldBy = (task, { waiting }) => !task.opening.content.task.anyway && lastAsk(task) === task.opening && waiting.some(({ id }) => id === task.opening.id) ? task.opening.content.task.waits.filter((one) => !isDone(one) && !isSkipped(one)) : [];
 
-  /** What a bot does next in a channel, as decide() says it, but nothing in a task that is archived or that waits for others. */
+  /** What a bot does next in a channel, as decide() says it, but nothing in a task that is archived or that waits for others, and only commands in one that was stopped. */
   function next(state) {
-    const work = decide(state);
-    const task = work && known.get(state.channel);
-    return task && (isArchived(task) || heldBy(task, state).length) ? undefined : work;
+    const task = known.get(state.channel);
+    const work = decide(task && stopOf(task) ? { ...state, waiting: state.waiting.filter(isCommand) } : state);
+    return work && task && (isArchived(task) || heldBy(task, state).length) ? undefined : work;
   }
 
   /** When what waits for a task could go on. One that is done can be archived later. */
@@ -101,6 +109,8 @@ export function createTasks(guri) {
     const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, column: COLUMN[state], step, since, waits: [], ...more });
     if (isArchived(task)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(task)?.content.end?.done ?? "" : undefined });
 
+    const stop = stopOf(task);
+    if (stop) return row("waiting", `Stopped by ${stop.content.by}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
@@ -115,10 +125,9 @@ export function createTasks(guri) {
 
     const word = lastWord(task);
     if (!word) return row("waiting", "Not started", opening.at, { column: "to do" });
-    const { text, failed, by, end } = word.content;
+    const { text, failed, end } = word.content;
     if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
     if (end?.reopened) return row("waiting", "Open again", word.at, { column: "in progress" });
-    if (failed && by) return row("waiting", "Stopped", word.at, { column: "in progress" });
     const opened = openedIn(task);
     if (!failed && !end && opened.length) return after(opened, word.at);
 
@@ -206,6 +215,39 @@ export function createTasks(guri) {
     return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked }), path };
   }
 
+  /** A task that the bot of a turn opened from there. */
+  function openedBy(named, { bot, channel, starter, person }) {
+    const task = known.get(guri.enter(named, starter ?? person));
+    if (task?.opening.author !== bot || fromOf(task.channel) !== channel) throw new Fatal(`${named} is not a task that you opened from here`);
+    return task;
+  }
+
+  /** An agent stops a task that it opened, as a person stops a turn. */
+  async function stop(named, who) {
+    const { agent, channel } = openedBy(named, who);
+    const turn = guri.turns.get(stateKey(agent, channel));
+    if (!turn) throw new Fatal(`${guri.channelPath(channel)} is not working now`);
+    turn.stop.abort(who.bot);
+    await Bun.sleep(0); // so its turn ended, and what is sent to it now comes after
+    return stopOf(known.get(channel)) ? "Stopped. What it did is still there." : "It stopped what it was doing, and goes on with what a person had written in it.";
+  }
+
+  /** What the agent of a stopped task answers to the one that opened it: once, without tools and without a turn of its own, so it wakes nobody. */
+  async function question(named, text, who) {
+    const { agent, channel, ...task } = openedBy(named, who);
+    if (isArchived(task) || !stopOf(task)) throw new Fatal("only a task that is stopped answers. Stop it first");
+    const { id: asked } = askedIn(who.work.rows);
+    checkChain(asked);
+    const say = (author, said) => guri.dispatch({ channel, author, content: { text: said, sent: true, quiet: true, asked } });
+    const row = say(who.bot, text);
+    const only = `${text}\n\n[Added by guri: you are stopped. Answer only this, in words and without using tools. What you were doing goes on later]`;
+    const { text: answer } = await guri.ask(agent, channel, [{ ...row, asks: true, starter: who.starter, content: { text: only } }], who.signal);
+    who.signal?.throwIfAborted();
+    if (!answer) throw new Error(`${agent} did not answer in words`);
+    say(agent, answer);
+    return answer;
+  }
+
   /** Puts tasks away, all before any other starts. Each one says if it was done, and what waits for it only goes on if it was, or if the person `skips` it. */
   function archive(channels, person, { by = person, skips } = {}) {
     for (const channel of channels) putAway(channel, person, by, skips);
@@ -252,7 +294,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, put, start, open, archive, archiveOwn, ownOf, startAnyway, placesOf,
+    next, rowOf, put, start, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf,
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
@@ -309,6 +351,11 @@ export function tasksPaths(guri) {
         const { channel, path } = guri.tasks.open(input, who);
         return `Opened ${path}, with the id ${channel}.`;
       },
+    },
+    "POST /channels/:channel/questions": {
+      by: "bot", params: ["channel", "text"], help: "ask something to a task that you opened and stopped",
+      call: "{channel, text}: asks the agent of a task that you opened and stopped, like what it was doing and what is missing. It answers here at once, and stays stopped.",
+      run: ({ channel, text }, who) => guri.tasks.question(channel, String(text), who),
     },
     "task/done": { by: "bot", params: ["result?"], help: "say that the goal of a task is met", call: "{result}: in a task, says that its goal is met. result is what the person sees in its card. It goes to nobody else.", run: ending(({ result = "" }) => ({ done: String(result) })) },
     "task/failed": { by: "bot", params: ["why"], help: "say that a task could not be done", call: "{why}: in a task, says that you cannot meet its goal, and why. The person decides what to do.", run: ending(({ why }) => ({ failed: String(why) })) },
