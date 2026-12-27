@@ -2,6 +2,7 @@
  * The work of the bots: each one asks its provider for the next step, runs the tools that it asks for and saves the reply. guri.js says
  * what a message, a State and a Work are, and turns.js what comes next.
  */
+import { heardAlone } from "./alone.js";
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
@@ -362,7 +363,7 @@ export function createWork(guri) {
    */
   function historyOf(bot, channel, rows, began) {
     const { summary, past } = guri.stateOf(bot, channel);
-    const about = guri.about(bot, channel, askedIn(rows).starter ?? askedIn(rows).author);
+    const about = guri.about(bot, channel, askedIn(rows).starter ?? askedIn(rows).author, Boolean(heardAlone(guri, { bot, channel }, rows)));
     const turns = about ? [[{ role: "user", content: about }]] : [];
     let size = 0;
 
