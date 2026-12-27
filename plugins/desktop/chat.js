@@ -125,10 +125,8 @@ export function createChat({ app, window, image, address, saved, save }) {
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
-  /** A board has all that is at the right. */
-  const hasRight = () => navigation.sidebar("right").focused || center.now()?.view.kind !== "board";
   /** The one that has the keys is always seen. */
-  const isSeen = (where) => (where === "left" || hasRight()) && (navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]));
+  const isSeen = (where) => navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]);
 
   const moves = () => performance.now() < changed + MOVES_MS;
 
@@ -177,7 +175,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home")), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
+        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
