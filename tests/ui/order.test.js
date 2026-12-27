@@ -168,8 +168,9 @@ test.skipIf(!findProgram())("in the window the mouse does it too, and a click st
   const LINE = 32;
   await until(() => all().length >= 6);
   const links = () => desktop.nodes().filter(({ key }) => key?.startsWith("row link")).length;
-  const yOf = (name) => 52 + links() * LINE + 10 + 28 + all().indexOf(keys[name]) * LINE + 14 + 28 + LINE / 2; // below guri, the links and the two titles
-  const title = () => yOf("guri") - LINE / 2 - 14;
+  const STEP = LINE + 2;
+  const yOf = (name) => 52 + links() * STEP + 8 + STEP + all().indexOf(keys[name]) * STEP + 12 + STEP + LINE / 2; // below guri, the links and the two titles
+  const title = () => yOf("guri") - STEP;
   const pull = async (name, to, wait = 0) => {
     const from = yOf(name);
     await desktop.ask({ do: "down", x: 60, y: from });

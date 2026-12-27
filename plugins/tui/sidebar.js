@@ -55,7 +55,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...(apart === "me" ? [{ text: "▴" }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
-  const lines = ` ${"│ ".repeat(depth)}`; // one for each level, below the sign of the first one
+  const lines = ` ${"  ".repeat(depth)}`;
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const name = fit(`${lines}${header ? `${folded ? "▸" : "▾"} ` : ""}${clean(title)}`, Math.max(1, width - 2 - size));
   const does = { run: on.open, menu: on.menu, drag: on.drag, wheel: on.wheel };
@@ -146,7 +146,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   const below = place.below ??= {}; // where the archived ones are
   const items = rows.map((row, index) => {
     if (row.naming) {
-      const lines = `${"│ ".repeat(row.depth ?? 0)}`; // only the field of a page has a depth
+      const lines = `${"  ".repeat(row.depth ?? 0)}`; // only the field of a page has a depth
       return { row, index, rows: [` ${lines}${lineRow(small, width - 3 - lines.length, row.naming.hint)} `] };
     }
     const isJob = row.part && !row.header;

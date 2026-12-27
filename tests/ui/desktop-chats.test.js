@@ -169,7 +169,7 @@ test("the agents at the right have the same air above and below, and no line is 
   await until(() => all().some((node) => node.key === "folded"));
   const agent = all().find((node) => node.key === "agent all");
   const holder = all().find((node) => node.in?.some((one) => one.key === "agents"));
-  expect([holder.h, holder.py, holder.sides, agent.h]).toEqual([52, 6, [0, 0, 1, 0], 39]);
+  expect([holder.h, holder.py, holder.sides, agent.h]).toEqual([52, 7, [0, 0, 1, 0], 37]);
   expect((holder.h - agent.h - holder.sides[2]) / 2).toBe(holder.py);
   expect(all().find((node) => node.key === "folded").sides).toBeUndefined();
 });
