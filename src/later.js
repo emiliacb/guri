@@ -7,16 +7,11 @@
  */
 import { Fatal } from "./db.js";
 import { mentionsOf } from "./guri.js";
+import { channelOf } from "./reading.js";
 
 /** @param {import("./guri.js").Guri} guri */
 export function createLater(guri) {
-  function channelOf(plugin) {
-    const paths = guri.plugins.paths().filter(({ channel }) => channel);
-    const mine = paths.find((one) => one.plugin === plugin)?.channel;
-    if (!mine || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
-    return mine;
-  }
-  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(plugin), ...values);
+  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values);
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
   // Some have the id only in `routine`. People's own messages can have `asked` true, which SQLite reads as 1.
   const WRITTEN = (m = "") => `(json_type(${m}content, '$.asked') = 'integer' AND ${m}content ->> '$.asked' = $id OR ${m}content ->> '$.routine' = $id)`;
@@ -49,7 +44,7 @@ export function createLater(guri) {
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write what to do, and not a command", 400);
-      const path = channelOf(plugin);
+      const path = channelOf(guri, plugin);
       const channel = guri.exists(path) ? guri.join(path, person) : guri.create(path, person);
       // A chat has a goal of its own to end, so it is written in the private conversation that has it.
       const place = from && guri.chats.has(from) ? guri.channelId(guri.channelPath(from).split("/").slice(0, 2).join("/")) : from;

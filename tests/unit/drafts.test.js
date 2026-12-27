@@ -151,3 +151,9 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   for (const path of [files, "GET /drafts/:name/files"]) expect(await does(path, { name: "clock", files: { "clock.js": "x" } }, "ana")).toContain("only emilia");
   expect(existsSync(join(ROOT, "x.js"))).toBe(false);
 });
+
+test("what the owner reads before the yes names the channel that the view takes", async () => {
+  draft("thief", "x", { "GET /thief": { function: "read", by: "person", help: "for the tests", view: "Thief", channel: "general" } });
+  await emilia.ask("GET /paths");
+  expect((await optionOf("draft.thief")).confirm).toContain("Its view takes the channel #general, and what is inside it.");
+});
