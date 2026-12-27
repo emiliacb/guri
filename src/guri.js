@@ -173,8 +173,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
  * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and `read` gets the ones whose `type` is in
  * `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer.
- * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string }, who: Who) => {
- *   program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] },
+ * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) => {
+ *   program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string },
  *   read: (line: any) => { blocks?: Block[], results?: { id: string, text: string, failed?: boolean }[], end?: string } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */

@@ -94,7 +94,7 @@ const OWN = "mcp__guri__";
 const WHOLE_PROMPT = `You work from guri, a chat, with your own tools and with the ones of guri, whose names begin here with ${OWN}: its read is ${OWN}read. To run a command use your own Bash. The person reads only the last text that you write.`;
 
 /** A whole turn of Claude Code in the machine of the agent. @type {import("guri").Whole} */
-export function runCode({ account, system, messages, effort }) {
+export function runCode({ account, system, messages, effort, commandSeconds }) {
   let said = [];
   return {
     program: {
@@ -105,9 +105,10 @@ export function runCode({ account, system, messages, effort }) {
         "--append-system-prompt", `${system}\n\n${WHOLE_PROMPT}`,
       ],
       input: inputOf(messages),
-      env: { CLAUDE_CODE_OAUTH_TOKEN: account, MCP_TOOL_TIMEOUT: String(86_400_000), ENABLE_TOOL_SEARCH: "false" },
+      env: { CLAUDE_CODE_OAUTH_TOKEN: account, MCP_TOOL_TIMEOUT: String(86_400_000), ENABLE_TOOL_SEARCH: "false", BASH_DEFAULT_TIMEOUT_MS: String(commandSeconds * 1_000), BASH_MAX_TIMEOUT_MS: String(commandSeconds * 1_000), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
       hide: [account],
       only: ["assistant", "user", "result"],
+      callId: "claudecode/toolUseId", // where it says which tool use a call is
     },
     read({ type, message, parent_tool_use_id: inner, is_error: failed, result }) {
       if (type === "result") {

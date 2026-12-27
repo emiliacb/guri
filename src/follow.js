@@ -29,8 +29,8 @@ else {
   process.stdout.write('{"began":true}\n');
 }
 process.on("SIGTERM", () => {
-  if (lives()) process.kill(pid, "SIGTERM");
-  process.exit(143);
+  if (lives()) process.kill(pid, "SIGTERM"); // it can take a while, and what comes after it has to find it gone
+  process.exitCode = 143;
 });
 
 const from = openSync(out, "r");

@@ -510,7 +510,7 @@ export function createPaths(guri) {
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
     "model/ask": {
-      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds", "whole?"], help: "the next step of a bot, from the provider or the agent that has its model, or with whole how to run all of its turn, as Whole in guri.js says",
+      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds", "whole?", "commandSeconds?"], help: "the next step of a bot, from the provider or the agent that has its model, or with whole how to run all of its turn, as Whole in guri.js says",
       /** With the key or the account that its path says it needs. */
       async run({ model, whole, ...request }, who) {
         const payer = who.starter ?? who.person;
