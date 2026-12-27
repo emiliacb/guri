@@ -12,13 +12,13 @@ function shown(embeds, text) {
 }
 
 function wiki(texts, open = 1) {
-  const app = { state: { channel: open }, asked: [], changes: 0, onChange() { app.changes++; }, texts };
-  const list = () => Object.keys(texts).map((title, i) => ({ title, channel: i + 1, link: title.toLowerCase(), also: title === "A" ? ["old"] : [], where: "" }));
+  const app = { state: { channel: open }, asked: [], fails: undefined, changes: 0, onChange() { app.changes++; }, texts };
+  const list = () => Object.keys(texts).map((title, i) => ({ title, channel: i + 1, link: title.toLowerCase(), version: texts[title], also: title === "A" ? ["old"] : [], where: "" }));
   app.change = () => { app.pages = [...list(), { title: "Secret", channel: 99, link: "secret", also: [], where: "" }]; };
   app.change();
   Object.assign(app, { views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages: app.pages }), async call(_, { of }) {
     app.asked.push(of);
-    if (of === 99) throw new Error("there is no page like that");
+    if (of === 99 || app.fails) throw Object.assign(new Error("it could not be read"), app.fails ?? { status: 404 });
     return { text: Object.values(texts)[of - 1], images: {} };
   } });
   return app;
@@ -59,16 +59,33 @@ test("many that show each other have an end", async () => {
   expect((await reads(app, "![[P0]]")).match(/\{/g).length).toBe(100);
 });
 
-test("it is asked for again when the pages change, and says so only if it has something else", async () => {
+test("only a page that changed is asked for again, and one that is gone is not there", async () => {
   const app = wiki({ A: "a", B: "b" });
-  expect(await reads(app, "![[B]]")).toBe("{B: b}");
+  expect(await reads(app, "![[A]] ![[B]]")).toBe("{A: a} {B: b}");
   app.change();
-  expect([await reads(app, "![[B]]"), app.changes, app.asked]).toEqual(["{B: b}", 1, [2, 2]]);
+  expect([embedsVersion(app), await reads(app, "![[A]] ![[B]]"), app.asked]).toEqual([2, "{A: a} {B: b}", [1, 2]]);
   app.texts.B = "c";
   app.change();
-  expect([embedsVersion(app), shown(embedsOf(app), "![[B]]")]).toEqual([1, "{B: b}"]); // until the other one arrives
+  expect([embedsVersion(app), shown(embedsOf(app), "![[B]]")]).toEqual([2, "{B: b}"]); // until the other one arrives
   await Bun.sleep(0);
-  expect([app.changes, embedsVersion(app), shown(embedsOf(app), "![[B]]"), app.asked]).toEqual([2, 2, "{B: c}", [2, 2, 2]]); // only asking for the version is enough
+  expect([app.changes, embedsVersion(app), shown(embedsOf(app), "![[B]]"), app.asked]).toEqual([3, 3, "{B: c}", [1, 2, 2]]); // only asking for the version is enough
+  app.pages = app.pages.filter(({ title }) => title !== "B");
+  expect([embedsVersion(app), shown(embedsOf(app), "![[B]]")]).toEqual([4, "?"]);
   app.views = () => [];
   expect(shown(embedsOf(app), "![[B]]")).toBe("<B>");
+});
+
+test("one that could not arrive is asked for again, and does not say that it was not found", async () => {
+  const app = wiki({ A: "a" });
+  for (const fails of [{}, { status: 500 }]) { // without a status the network was cut
+    app.fails = fails;
+    shown(embedsOf(app), "![[A]]");
+    await Bun.sleep(0);
+    expect([shown(embedsOf(app), "![[A]]"), app.changes]).toEqual(["…", 0]);
+    await Bun.sleep(0);
+  }
+  app.fails = undefined;
+  embedsVersion(app);
+  await Bun.sleep(0);
+  expect(shown(embedsOf(app), "![[A]]")).toBe("{A: a}");
 });

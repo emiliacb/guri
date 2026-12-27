@@ -12,44 +12,45 @@ const MOST = 100; // pages in one, because some that show each other can have mo
 const known = new WeakMap(); // by app
 
 function storeOf(app) {
-  if (!known.has(app)) known.set(app, { version: 0, bodies: new Map(), asked: new Set(), pages: undefined });
+  if (!known.has(app)) known.set(app, { version: 0, bodies: new Map(), asked: new Map() });
   return known.get(app);
 }
 
-function ask(app, of) {
+/** `asked` has the version of each page that was asked for, without one if it could not arrive, so the next draw asks again. A body is null for who cannot read it. */
+function ask(app, { channel, version = "" }) {
   const store = storeOf(app);
   const { asked, bodies } = store;
-  if (asked.has(of)) return;
-  asked.add(of);
-  app.call(`${pagesPath(app)}/pages`, { of }).then(({ text, images }) => ({ text, images }), () => null).then((body) => {
-    if (store.asked !== asked || JSON.stringify(body) === JSON.stringify(bodies.get(of))) return;
-    bodies.set(of, body);
+  if (asked.get(channel) === version) return;
+  asked.set(channel, version);
+  app.call(`${pagesPath(app)}/pages`, { of: channel }).then(({ text, images }) => ({ text, images }), ({ status }) => status === 404 ? null : undefined).then((body) => {
+    if (asked.get(channel) !== version) return; // a newer one was asked for
+    if (body === undefined) return void asked.set(channel, undefined);
+    if (JSON.stringify(body) === JSON.stringify(bodies.get(channel))) return;
+    bodies.set(channel, body);
     store.version++;
     app.onChange();
   });
 }
 
-/** When the pages change, all that is shown is asked for again: a screen draws a text again only if it has something else. */
-function renew(app) {
-  const store = storeOf(app);
-  const pages = pagesOf(app);
-  if (!pages || store.pages === pages) return;
-  const { asked } = store;
-  Object.assign(store, { pages, asked: new Set() });
-  for (const of of asked) ask(app, of);
+/** What a page says, or undefined until it arrives. */
+function bodyOf(app, page) {
+  ask(app, page);
+  return storeOf(app).bodies.get(page.channel);
 }
 
-/** What a page says, or undefined until it arrives, and null for who cannot read it. */
-function bodyOf(app, of) {
-  renew(app);
-  ask(app, of);
-  return storeOf(app).bodies.get(of);
-}
-
-/** Another one each time that what they show changes. */
+/** Another one each time that what they show changes. A screen draws a text again only then, so the pages that changed are asked for here. */
 export function embedsVersion(app) {
-  renew(app);
-  return storeOf(app).version;
+  const store = storeOf(app);
+  const pages = store.asked.size ? pagesOf(app) : undefined;
+  for (const channel of pages ? store.asked.keys() : []) {
+    const page = pages.find((one) => one.channel === channel);
+    if (page) ask(app, page);
+    else {
+      store.asked.delete(channel);
+      if (store.bodies.delete(channel)) store.version++;
+    }
+  }
+  return store.version;
 }
 
 /** The images of all that they show. */
@@ -71,7 +72,7 @@ export function embedsOf(app, { inPage = false } = {}) {
       const pages = pagesOf(app);
       if (!pages) return { title: "" };
       const found = name ? pageOf(pages, name) : page ?? pages.find(({ channel }) => channel === app.state.channel);
-      const body = found?.channel === null ? { text: "" } : found && bodyOf(app, found.channel);
+      const body = found?.channel === null ? { text: "" } : found && bodyOf(app, found);
       if (found && body === undefined) return { title: heading ? "" : found.title };
       const part = !body ? undefined : heading ? sectionOf(body.text, heading) : { at: "", text: body.text };
       if (!part) return { isMissing: true };
