@@ -44,6 +44,13 @@ export function boardTree(app, { columns, ...view }, chosen, room, moves) {
     col({ key: `cards ${title}`, wide: true, gap: 8 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1, drop)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
 }
 
+export function profileTree(app, { name, role, about }) {
+  return col({ key: "profile", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true, gap: 14 },
+    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })),
+    row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
+    text(about, { wrap: true, anywhere: true, pretty: true })));
+}
+
 /** One line for each change, which opens to what there was before. */
 export function logTree(app, { rows, ...view }, chosen) {
   return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },

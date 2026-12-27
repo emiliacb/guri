@@ -341,7 +341,7 @@ function openScreen(app, attach, { saved, save }) {
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
           rows.push(...messageRows(message, width, again && !isChosen, isChosen));
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
-          if (message.content.text && !child) written.push({ id: `message ${id}`, quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
+          if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(rows[start]).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
       thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
@@ -372,7 +372,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: drag.in("center"),
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
@@ -391,11 +391,16 @@ function openScreen(app, attach, { saved, save }) {
     });
     const messages = texts.filter((one) => one.start >= covered && one.end <= room + 1);
     const across = { from: left, to: left + width };
-    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited, quote, thread: answers }) => [
+    const profile = (name) => () => { navigation.close(); center.openProfile(name); redraw(); };
+    /** The name of who wrote, on its row of the screen, opens their profile. */
+    const naming = (name, at, y) => at >= 0 && y >= covered && y <= room ? [{ top: y, bottom: y + 1, from: left + at, to: left + at + Bun.stringWidth(`@${name}`), run: profile(name) }] : [];
+    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, author, named, start, end: last, edited, quote, thread: answers }) => [
       ...(quote?.channel && start > covered ? [{ top: start - 1, bottom: start, ...across, run: () => navigation.find(quote) }] : []),
       { top: Math.max(start, covered), bottom: Math.min(last, room + 1), ...across, run: () => { navigation.close(); center.choose(id); } },
       ...[answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].filter(Boolean).map((run, i) => ({ top: last - 1 - i, bottom: last - i, ...across, run })).filter(({ bottom }) => bottom > covered && bottom <= room + 1),
+      ...naming(author, named, start - (quote ? 1 : 0)),
     ]);
+    if (reply && !view) presses.push(...naming(reply.author, Bun.stripANSI(extra[1]?.text ?? "").indexOf(`@${reply.author}`), 1 + room - visible.length + thread.split + 1 - top));
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
