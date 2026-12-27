@@ -39,6 +39,7 @@ test("the statuses have an order", async () => {
   guri.editStatus("done", { before: "todo" });
   expect(names(guri)).toBe("done,todo,doing");
   await ask(guri, "PUT /statuses/:name", { name: "doing", before: "todo" });
+  guri.sql("UPDATE statuses SET pinned = 1 WHERE name = 'todo'"); // as somebody could before
   expect(guri.statuses().map(({ name }) => name)).toEqual(["working", "done", "doing", "todo"]);
 });
 

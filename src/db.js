@@ -269,7 +269,7 @@ export class Db {
   }
   channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string }[]} in their order */
-  statuses = () => this.sql("SELECT name FROM statuses ORDER BY pinned DESC, position");
+  statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 
   /** Puts one before another, or at the end, and numbers them all again. */
   place(table, key, before, rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]()) {
