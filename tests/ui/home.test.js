@@ -174,7 +174,7 @@ test("nothing failed in the page, or was stopped by its security policy", () => 
 
 test("in the page each conversation has its address, which opens it again, and without one it is the start screen", async () => {
   const at = () => value("location.hash");
-  const goes = async (to) => { await value("window.old = true"); await value(`${to}; location.reload()`); await until(() => value('!window.old && document.readyState === "complete" && !document.querySelector("#door") && !document.querySelector("#chat").hidden'), "the page again"); };
+  const goes = async (to) => { await value("window.old = true"); await value(`${to}; location.reload()`); await until(() => value('!window.old && document.readyState === "complete" && !document.querySelector("#door") && !(document.querySelector("#chat").hidden && document.querySelector("#page").hidden)'), "the page again"); };
   for (const name of ["#sales", "#terminal"]) {
     await click("#left .channel .open", name.slice(1));
     await opens(name);
@@ -189,7 +189,7 @@ test("in the page each conversation has its address, which opens it again, and w
   await goes('history.replaceState(null, "", location.pathname)');
   await until(isHome, "the start screen");
   guri.create("hers", "ana");
-  for (const address of ["nothing", "hers"]) {
+  for (const address of ["nothing", "hers", "%"]) {
     await goes(`location.hash = "/channels/${address}"`);
     await has(".toasts", "There is nothing at that address");
     expect([await isHome(), await at()]).toEqual([true, ""]);
@@ -203,6 +203,14 @@ test("in the page each conversation has its address, which opens it again, and w
   await goes("0");
   await opens("#sales/why this one");
   await value('location.hash = "/@ana"');
+  await opens("@ana");
+  await goes('location.hash = "/settings"');
+  await click("#page .icon-button");
+  await opens("@ana");
+  await goes('location.hash = "/settings"');
+  await goes('history.replaceState(null, "", location.pathname)');
+  await until(isHome, "the start screen");
+  await click("#left .channel .open", "ana");
   await opens("@ana");
   await click("#left .start");
   await until(isHome, "the start screen");
