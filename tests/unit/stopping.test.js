@@ -26,7 +26,7 @@ const send = (channel, text) => call("POST /messages", { channel, text });
 const never = () => new Promise(() => {});
 const progressOf = (path) => seenBy(guri, "emilia").rows.channel.find((row) => row.path === path).progress;
 const texts = (path) => guri.find("c.path = ? AND m.content ->> '$.text' IS NOT NULL", path).map(({ content }) => content.text);
-const running = (command) => Bun.spawnSync(["pgrep", "-f", command]).stdout.toString();
+const running = (command) => Bun.spawnSync(["pgrep", "-f", `^${command}`]).stdout.toString(); // the shells that run it have the text too
 const requestsIn = (path) => provider.requests.filter(({ messages }) => JSON.stringify(messages).includes(` in ${path}, `)).length;
 
 function create(dir) {
