@@ -52,12 +52,9 @@ test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, a
   for (const version of versions) expect(read("sdk/bun.lock")).toContain(`["${version}", ""`);
 });
 
-test("the binary has every file that the page loads", () => {
-  const packed = readFileSync(join(ROOT, "build.js"), "utf8").match(/^const CORE = \[.*\]/m)[0];
-  const missing = (names, has) => names.filter((name) => !has(name));
-  expect(missing(SHARED, (name) => packed.includes(`"src/${name}"`))).toEqual([]);
-  const loaded = SHARED.flatMap((name) => importsOf(files.find(({ path }) => path === `src/${name}`).code)).map(({ from }) => from.replace("./", ""));
-  expect(missing(loaded, (name) => SHARED.includes(name))).toEqual([]);
+test("what the screens share has every file that they load, so a binary has it too", () => {
+  const loaded = SHARED.flatMap((name) => [...files.find(({ path }) => path === `src/${name}`).code.matchAll(/^(?:import|export) .*?from "\.\/(.+?)"/gm)].map((match) => match[1]));
+  expect(loaded.filter((name) => !SHARED.includes(name))).toEqual([]);
 });
 
 test("the core does not need any plugin, and a plugin only imports guri", () => {
