@@ -1,7 +1,7 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINK, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
-import { avatar } from "./avatar.js";
+import { avatar, paintAvatars } from "./avatar.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
@@ -67,6 +67,14 @@ function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
   history.replaceState(null, "", location.pathname); // who logs in next can be another person
+  location.reload();
+}
+
+/** The gateway started from zero: the page starts again with only the session. */
+function startOver() {
+  leaving = true;
+  sessionStorage.setItem("guri", JSON.stringify({ token: saved.token }));
+  history.replaceState(null, "", location.pathname);
   location.reload();
 }
 
@@ -155,8 +163,14 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
+  function openTab() {
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    return (address) => address ? tab?.location.replace(address) : tab?.close();
+  }
+
   const both = () => [sidebars.left, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: (address) => window.open(address, "_blank", "noopener"), redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -352,7 +366,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
+  const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), under: document.getElementById("under"), field, app, work,
@@ -363,6 +377,7 @@ function openChat(app) {
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
+  const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
@@ -434,8 +449,12 @@ function openChat(app) {
     stickers.update();
     places.update();
     dialogs.update();
-    toasts.update(Boolean(navigation.small()?.place));
+    toasts.update(Boolean(app.link || navigation.small()?.place));
+    away.hidden = !app.link;
+    away.firstChild.textContent = LINK[app.link] ?? "";
+    away.lastChild.hidden = app.link !== "lost";
     full?.update(of);
+    paintAvatars(app);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }
@@ -503,6 +522,8 @@ function openChat(app) {
     redraw();
   };
 
+  document.body.append(away);
+  away.lastChild.addEventListener("click", () => app.retry());
   door.remove();
   addTooltip();
   fillSidebars();
@@ -517,6 +538,7 @@ const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => n
 const loaded = code(); // of what was loaded, and not of what is there after a long login
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
+app.onStartOver = startOver;
 const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, ({ status }) => {
   if (status === 401) for (const key in saved) delete saved[key]; // who logs in now can be another person

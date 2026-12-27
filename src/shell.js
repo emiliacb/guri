@@ -1,0 +1,50 @@
+/**
+ * How the program of a bot runs in a machine with bash, for the plugins that have one: its whole text is one command, and another one ends it
+ * from outside, because closing the connection to a machine leaves alone what runs in it.
+ */
+export const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+/** Goes to the folder where a bot works, and its home has it, so its tools find their settings. */
+export const WORKSPACE = 'mkdir -p "$HOME/workspace" && cd "$HOME/workspace" || exit 1';
+
+/**
+ * The start of each script that runs what is guri's in the machine of an agent: the programs that run outside of the sandbox of a turn, with its
+ * keys, are the ones of the system, not ones that an agent put somewhere.
+ */
+export const CLEAN = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset NODE_OPTIONS BASH_ENV';
+const THEIRS = "/home/*|/root/*|/tmp/*|/var/tmp/*|/dev/shm/*"; // where an agent can write
+/** Leaves in `bin` the whole path of a program that gets a key, or ends if the agent could have put it there. */
+const safe = (name) => `bin=$(command -v ${quote(name)}) && for one in "$bin" "$(readlink -f "$bin")"; do case $one in ${THEIRS}) false ;; /*) ;; *) false ;; esac || { echo "$one can be written by the agent, so it gets no key" >&2; exit 1; }; done || { echo ${quote(`${name} is not there to run`)} >&2; exit 1; }`;
+
+const KILLED = 137; // how a program ends when it is stopped by force
+const LATE_MS = 1_000; // what the news of the start of a command can take
+
+/**
+ * @param {import("./gateway.js").Program} program
+ * @param {string} place goes to the folder of the bot
+ * @param {boolean} [theirs] it is the machine of an agent, where one that gets a key with a home of its own has to be one that the agent cannot write
+ * @returns {{ script: string, stop: string }} `stop` ends it with its children, and does nothing if it is not running
+ */
+export function scriptOf({ command, input, seconds, maxChars, home }, place = WORKSPACE, theirs = false) {
+  const guarded = theirs && Boolean(home);
+  const pid = `/tmp/guri-${crypto.randomUUID()}`;
+  const own = home && `${guarded ? `${CLEAN}; ${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
+  // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
+  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map((word, at) => guarded && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
+  return {
+    script: `${own ?? place}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=\${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
+    stop: `[ ! -e ${pid} ] || kill -KILL -- "-$(cat ${pid})"`,
+  };
+}
+
+/** What a program returned, which was `stopped` if it took all its time. @returns {import("./gateway.js").Ran} */
+export const ranOf = (ran, code, began, seconds) => ({ ...ran, ...((code ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { stopped: seconds } : { code: code ?? KILLED }) });
+
+/** Gives whole lines of a text that comes in pieces. */
+export function linesTo(heard) {
+  let rest = "";
+  return (text) => {
+    const lines = (rest + text).split("\n");
+    rest = lines.pop();
+    lines.forEach((line) => heard(line));
+  };
+}

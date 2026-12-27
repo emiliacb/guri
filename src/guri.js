@@ -73,7 +73,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
-/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
+/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
  * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
@@ -272,8 +272,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
  * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
- * With `open` it runs nothing: the screen opens that address of the web, or the terminal copies it.
- * @typedef {{ title: string, path?: string, open?: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
+ * @typedef {{ title: string, path?: string, open?: string | true, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -353,6 +353,8 @@ export class Guri extends Db {
   keepKey = async (_key) => false;
   /** Takes it away from there. */
   dropKey = async () => false;
+  /** Ends this process, so the gateway opens again in another one. */
+  restart = () => {};
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
@@ -449,12 +451,12 @@ export class Guri extends Db {
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
   }
 
-  /** @param {Member} agent */
-  saveAgent({ name, model, password }) {
+  /** @param {Member} agent the `creator` is only written when it is new */
+  saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
-    this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
+    this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
     this.attention.start(name);
     if (model) this.load(name);
     this.onSettings();
@@ -806,8 +808,7 @@ export class Guri extends Db {
 
   /** Reads every message once, for the bots that have not read them. */
   load(...bots) {
-    const fresh = bots.filter((bot) => !this.bots.has(bot));
-    for (const bot of fresh) this.bots.add(bot);
+    const fresh = bots.filter((bot) => !this.bots.has(bot) && this.bots.add(bot));
     if (fresh.length) for (const message of this.each("TRUE")) for (const bot of fresh) this.show(bot, message);
   }
 
@@ -949,7 +950,9 @@ export class Guri extends Db {
   }
 }
 
-export { sizesIn } from "./gateway.js";
+export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
+export { LOAD, LOAD_MS, loadOf } from "./load.js";
+export { CLEAN, WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, readJson, writeWhole };

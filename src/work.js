@@ -168,7 +168,7 @@ export function createWork(guri) {
     const open = (until) => following({ ...at, id, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
     const first = work.rows.find(({ content }) => content.blocks);
     at.there ??= ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who)) || "";
-    if (at.there) return void await turnInside(guri, at.there, id, open, who);
+    if (at.there) return void await turnInside(guri, id, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));

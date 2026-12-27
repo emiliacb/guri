@@ -11,8 +11,8 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
-import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, kill, linesOf, send, settingsOf } from "./api.js";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf } from "guri";
+import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before
@@ -457,6 +457,12 @@ export async function note({ text, ran }, who) {
   if (machine.now?.state === "on") await tell(who, machine, "on", { text: machine.gone ?? machine.note });
 }
 
+/** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
+export function reset(_, { dir }) {
+  const { starts, day } = memoryOf(dir);
+  writeFileSync(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
+}
+
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
 export function list(_, { dir }) {
   const saved = memoryOf(dir).machines;
@@ -473,13 +479,21 @@ export function list(_, { dir }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-// The programs that run outside of the sandbox of a turn, with its keys, are the ones of the system, not ones that an agent put somewhere.
-const CLEAN = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\"$PATH\"; unset NODE_OPTIONS BASH_ENV";
-const WRITABLE = "/home/*|/tmp/*|/var/tmp/*|/dev/shm/*"; // by the agent
-/** Leaves in `bin` the whole path of a program that gets a key, or ends if the agent could have put it there. */
-const safe = (name) => `bin=$(command -v ${quote(name)}) && for one in "$bin" "$(readlink -f "$bin")"; do case $one in ${WRITABLE}) false ;; /*) ;; *) false ;; esac || { echo "$one can be written by the agent, so it gets no key" >&2; exit 1; }; done || { echo ${quote(`${name} is not there to run`)} >&2; exit 1; }`;
-const IN_WORKSPACE = `${CLEAN}; export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
-const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+const IN_WORKSPACE = `${CLEAN}; export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
+
+/** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
+export async function status({ load }, who) {
+  const { type, idle_seconds: idle } = settingsOf(who);
+  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  if (!load) return { places };
+  const saved = memoryOf(who.dir).machines;
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
+    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+    const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
+    return { bot, channel, person, ...loadOf(ran?.output) };
+  }));
+  return { places, loads };
+}
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
@@ -492,27 +506,24 @@ export async function run(program, who) {
   }
 }
 
-async function runThere({ command, env, input, seconds, maxChars, home }, who) {
+async function runThere(program, who) {
+  const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
-  const limit = Math.min(seconds, MAX_SECONDS);
-  const place = home
-    ? `${CLEAN}; ${safe(command[0])}; umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
-    : IN_WORKSPACE;
-  const mark = `run-${crypto.randomUUID()}`;
-  // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
-  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map((word, at) => home && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " </dev/null" : ""}`;
-  const script = `/bin/bash -c ${quote(`${place}; ${maxChars ? `${program} | tail -c ${maxChars * 4}; exit \${PIPESTATUS[0]}` : program}`)}`;
+  const limit = Math.min(program.seconds, MAX_SECONDS);
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, true);
+  const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
     const id = await up(who, limit + SPARE_SECONDS, tries > 1);
     who.signal?.throwIfAborted();
     let ended = false;
-    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, mark).catch(() => {}); }; // again, because it can be about to start
+    const kill = () => execute(who, id, { command: bash(end), seconds: SPARE_SECONDS }).catch(() => {});
+    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(); }; // again, because it can be about to start
     who.signal?.addEventListener("abort", stop);
     try {
-      return await execute(who, id, { command: script, env, input, seconds: limit, maxChars });
+      return await execute(who, id, { command: bash(script), env, input, seconds: limit, maxChars });
     } catch (error) {
-      if (!error.passing) await kill(who, id, mark).catch(() => {}); // it can go on there, next to the one that is sent again
+      if (!error.passing) await kill(); // it can go on there, next to the one that is sent again
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);

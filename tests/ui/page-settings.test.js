@@ -7,7 +7,7 @@ import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
-addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'fly', title: 'Fly', type: 'action', label: 'Fly', change: { path: 'GET /pigeon/lofts' } }, { name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }] });", {
+addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'fly', title: 'Fly', type: 'action', label: 'Fly', change: { path: 'GET /pigeon/lofts' } }, { name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }, { name: 'eggs', title: 'Eggs', type: 'list', items: [{ name: 'all', title: '2 eggs in the loft', help: 'they hatch when somebody has sat on them for long enough', options: [{ name: 'egg', title: 'Egg', type: 'text', value: 'warm' }] }] }] });", {
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
 const guri = createGateway(dir);
@@ -218,13 +218,24 @@ test("a shortcut is pressed to change it, and what is wrong with it is said ther
   await until(() => !mine());
 });
 
+test("on a phone a long value of a row leaves room for its name", async () => {
+  await size(390);
+  await value('location.hash = "#/settings/plugins"');
+  await has("#page button.setting", "2 eggs in the loft");
+  const [name, said, row] = await value('(() => { const row = [...document.querySelectorAll("#page button.setting")].find((one) => one.textContent.includes("eggs")); return [row.querySelector("div"), row.querySelector(".value"), row].map((one) => { const box = one.getBoundingClientRect(); return { left: box.left, right: box.right, cut: one.scrollWidth > one.clientWidth }; }); })()');
+  expect(name.cut).toBe(false);
+  expect(name.right).toBeLessThanOrEqual(said.left);
+  expect(said.right).toBeLessThanOrEqual(row.right);
+  await size(1300);
+});
+
 test("everything can be done with the keys", async () => {
   await press("Escape");
   await gone("#page");
   await focused("field");
   await value('location.hash = "#/settings"');
   await focused("Profile");
-  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Agents"]) {
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Computers", "Agents"]) {
     await press("ArrowDown");
     await has("#page h1", name);
   }

@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -12,7 +12,7 @@ import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./d
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
-import { attachImages, makeSticker } from "./images.js";
+import { attachImages, imagePaths, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
@@ -59,10 +59,10 @@ export async function open({ url, unix, image, goOut, openTerminal, state, saved
     state.app = app;
   } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save });
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save, image });
 }
 
-function openScreen(app, attach, { saved, save }) {
+function openScreen(app, attach, { saved, save, image }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -77,7 +77,7 @@ function openScreen(app, attach, { saved, save }) {
   const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
-  let cards = []; // the subchannels on the screen, as messages
+  let cards = []; // the channels that were opened that are on the screen
   let thread;
   let stale = true;
   let closed = false;
@@ -117,6 +117,11 @@ function openScreen(app, attach, { saved, save }) {
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
+    readPicture(written) {
+      const [path] = imagePaths(written);
+      if (!path) throw new Error("there is no image there");
+      return image(path);
+    },
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
@@ -309,7 +314,7 @@ function openScreen(app, attach, { saved, save }) {
     const chosenId = view ? undefined : center.chosen();
     const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
-      const said = threadRows(withChats(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); } });
+      const said = threadRows(navigation.opened(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
       thread = { ...said, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
       stale = false;
     }
@@ -344,7 +349,7 @@ function openScreen(app, attach, { saved, save }) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.find(({ list }) => list.focused);
@@ -359,7 +364,8 @@ function openScreen(app, attach, { saved, save }) {
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
-    if (state.notice) status.push(notice(state.notice));
+    if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
+    else if (state.notice) status.push(notice(state.notice));
     else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
@@ -368,9 +374,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
-    const above = under + room - visible.length;
-    const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
-    const hits = [...opens, ...presses, ...hitsOf(body, 0, left)];
+    const hits = [...presses, ...hitsOf(body, 0, left)];
 
     const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks || drag.part()).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
@@ -481,7 +485,8 @@ function openScreen(app, attach, { saved, save }) {
         for (const one of (hasInput() && !focusedSide()) || part < " " ? [part] : part) { // the first letter can open a field for the others, and a sidebar takes one key at a time
           followSmall();
           const key = nameOf(one);
-          if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
+          if (key === "ctrl+r" && app.link) app.retry();
+          else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
           else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }
@@ -514,6 +519,12 @@ function openScreen(app, attach, { saved, save }) {
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = refresh;
+  app.onStartOver = () => {
+    settings.close(true);
+    navigation.leave();
+    keys.write("\x05\x15"); // to the end, and everything before out
+    editor.history.length = 0;
+  };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return () => {

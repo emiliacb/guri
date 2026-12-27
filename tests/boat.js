@@ -4,22 +4,23 @@
  */
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import "./nono.js";
 import { machineLines } from "../src/machines.js";
 import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
 import { createData, createGuri } from "./setup.js";
 
-const TIMEOUT = `
+/** The one of Linux, which is the first of a group with what it runs. */
+export const TIMEOUT = `#!/usr/bin/perl
 my (undef, undef, $seconds, @command) = @ARGV;
+setpgrp;
 my $pid = fork;
-if (!$pid) { setpgrp; exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
-$SIG{ALRM} = sub { kill KILL => -$pid };
+if (!$pid) { exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
+$SIG{ALRM} = sub { kill KILL => -$$ };
 alarm $seconds;
 waitpid $pid, 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 `;
-/** Not a file in PATH: macOS takes a quarter of a second, or seconds with a loaded computer, to check each new program the first time that it runs. */
-const TOOLS = `timeout() { /usr/bin/perl -e '${TIMEOUT}' -- "$@"; }; export -f timeout\n`;
 const POLL_MS = 500; // of the plugin, between one look at a machine and the next
 const { sleep } = Bun;
 const QUERY = ["label", "limit", "cursor", "state"];
@@ -51,7 +52,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     look(box);
   }
 
-  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", TOOLS + command.replaceAll("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", `${join(root, "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`).replaceAll("/home/*|/tmp/*|/var/tmp/*|/dev/shm/*", `${box.home}/*`).replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
+  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", command.replaceAll("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", `${join(root, "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`).replaceAll("/home/*|/root/*|/tmp/*|/var/tmp/*|/dev/shm/*", `${box.home}/*`).replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
 
   /** One in the background, which keeps all that it writes. */
   function detach(box, { command, env }) {
@@ -165,6 +166,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     chmodSync(join(root, "bin", name), 0o755);
   };
   Bun.sleep = (ms) => sleep(ms === POLL_MS ? 20 : ms);
+  server.program("timeout", TIMEOUT);
   server.program("sudo", '#!/bin/bash\n[ "$1" = chown ] || exec "$@"'); // nobody is root here, so the owner of a file stays
   server.program("node", `#!/bin/bash\nexec "${process.execPath}" "$@"`);
   const http = Bun.serve({

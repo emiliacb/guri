@@ -5,7 +5,8 @@
 import { expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { protect, RELEASE } from "../../src/nono.js";
+import { protect } from "../../src/nono.js";
+import { REAL } from "../nono.js";
 
 const real = process.platform === "linux" && Boolean(process.env.GURI_REAL_NONO);
 
@@ -19,7 +20,7 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
   const holder = spawn("sleep", ["60"], { env: { ...process.env, KEY: key } });
   try {
     expect(spawnSync("sudo", ["-n", "true"]).status).toBe(0);
-    const guard = await protect({ ...RELEASE, dir }, `${dir}/turn`);
+    const guard = await protect({ ...REAL, dir }, `${dir}/turn`);
     const run = async (script, env = {}) => {
       const { command: [name, ...args], env: given } = guard.wrap(["bash", "-c", script], { ...process.env, ...env });
       const ran = Bun.spawn([name, ...args], { env: given, cwd: home, stdout: "pipe", stderr: "pipe" });

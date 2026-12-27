@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { protect, RELEASE } from "../../src/nono.js";
 import { at, openBoat, turnOn, watch } from "../boat.js";
+import { openContainers, turnOn as containers } from "../containers.js";
 import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
 import { PASSWORD, close, provider, say, until } from "../setup.js";
@@ -129,6 +130,20 @@ test("a turn of a machine where nono stopped working ends once, and says why", a
   Object.assign(RELEASE, nono.release);
   provider.answers = ["done"];
   await say(guri, "@guri hello");
+  nono.break();
+  provider.answers = ["not this"];
+  expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  close(guri);
+}, 30_000);
+
+test("a container keeps that nono ran in it too", async () => {
+  nono = openNono();
+  Object.assign(RELEASE, nono.release);
+  const there = openContainers();
+  const guri = containers(there);
+  provider.answers = ["done"];
+  await say(guri, "@guri hello");
+  expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "containers.json"), "utf8")).containers)).toMatchObject([{ state: "on", nono: true }]);
   nono.break();
   provider.answers = ["not this"];
   expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");

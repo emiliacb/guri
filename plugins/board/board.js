@@ -22,6 +22,13 @@ function chosenBy({ dir, person }, change) {
   return mine;
 }
 
+/** board/reset: the person who stays keeps how they look at their board, without the chats that are gone. */
+export function reset({ owner }, { dir }) {
+  const path = join(dir, "board.json");
+  const { hand, agents, ...kept } = readJson(path)[owner] ?? {};
+  writeWhole(path, JSON.stringify({ [owner]: kept }));
+}
+
 export async function saveFilters(change, who) {
   let checked;
   try { checked = checkedOf(change); } catch ({ message }) { throw new Fatal(message, 400); }

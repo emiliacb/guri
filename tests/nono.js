@@ -2,7 +2,12 @@
 import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RELEASE } from "../src/nono.js";
 import { newFolder } from "./folders.js";
+
+/** The release as guri has it. The tests have none, so no machine of theirs downloads the real one. */
+export const REAL = { ...RELEASE };
+RELEASE.files = {};
 
 export function openNono({ broken = false, slow = false } = {}) {
   const folder = newFolder();

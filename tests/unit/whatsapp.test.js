@@ -80,7 +80,7 @@ const texts = () => graph.sent.map(({ text }) => text);
 test("without its setting the plugin does nothing", () => {
   const guri = createGuri();
   guris.push(guri);
-  expect([...guri.paths.values()].filter(({ plugin }) => plugin === "whatsapp")).toEqual([]);
+  expect([...guri.paths.values()].filter(({ plugin }) => plugin === "whatsapp").map(({ path }) => path)).toEqual(["whatsapp/reset"]);
 });
 
 test("a long answer goes in several messages, and nothing is lost or sent twice", async () => {

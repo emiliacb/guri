@@ -137,11 +137,11 @@ test("an answer can be written, and a question can be skipped", async () => {
   expect(called.pop().answers).toEqual(["the cheap one", null]);
 });
 
-test("the ones that were asked for together say how many are done", async () => {
+test("the ones that were asked for together are one line, which opens the list of them", async () => {
   const channel = guri.channelId("sales");
   for (const name of ["prices", "texts", "photos"]) guri.dispatch({ channel, author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
   await press("#sales");
-  await press("1 of 3 done");
+  await press("prices, texts and 1 more, waits for you");
   await press("texts: Working now");
   await sees("Asked in #sales");
 });
