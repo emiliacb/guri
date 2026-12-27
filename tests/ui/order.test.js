@@ -1,6 +1,8 @@
-/** The order of the conversations in the sidebar, in the page and in the terminal: with the mouse, with the keys and with the menu. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+/** The order of the conversations in the sidebar, in the page, in the terminal and in the window: with the mouse, with the keys and with the menu. */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { createDesktop } from "../desktop.js";
 import { HOLD_MS } from "../../src/options.js";
 import { createGateway, until } from "../setup.js";
 import { DOWN, LEFT, UP, createTerminal } from "../terminal.js";
@@ -116,6 +118,68 @@ test("in the terminal the mouse does it too", async () => {
   expect(terminal.seen()).not.toMatch(/Hold to pin|Let go to pin/);
   await terminal.press(`\x1b[<0;${needs}m`);
   await isOrder("guri! ana helper");
+});
+
+describe.skipIf(!findProgram())("in the window", () => {
+  const desktop = createDesktop(guri, undefined, ["1000", "700"]);
+  const ids = (names) => names.map((name) => guri.channelId(name));
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const rows = async () => all((await desktop.ask({ tree: true })).tree).filter(({ role }) => role === "button").map(({ name, bounds: [x, y, w, h] }) => ({ name, x: x + w / 2, y: y + h / 2 }));
+  /** Takes the row of that name to where another one is, a bit over its middle or below it. */
+  async function pull(name, other, by, at = 0) {
+    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    const found = await rows();
+    const [{ x, y }, to] = [name, other].map((one) => found.filter((row) => row.name === one)[at]);
+    await desktop.ask({ do: "down", x, y });
+    await desktop.ask({ do: "move", x, y: y + (to.y - y) / 2 });
+    await desktop.ask({ do: "move", x, y: to.y + by });
+    if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window-${name}-${at}.png` });
+    await desktop.ask({ do: "up", x, y: to.y + by });
+  }
+
+  beforeAll(async () => {
+    await reset();
+    await desktop.open();
+    await desktop.login();
+    await until(async () => (await rows()).some(({ name }) => name === "@helper"), desktop.shown);
+  }, 20_000);
+  afterAll(() => {
+    desktop.stop();
+    desktop.close();
+  });
+
+  test("the mouse orders the conversations too, and a click still opens", async () => {
+    await isOrder("guri ana helper");
+    await pull("@helper", "@guri", -4);
+    await isOrder("helper guri ana");
+    await pull("@helper", "@ana", 6);
+    await isOrder("guri ana helper");
+    await desktop.press(`row ${guri.enter("@ana", "emilia")}`);
+    await until(() => desktop.said("title") === "@ana", () => desktop.said("title"));
+  });
+
+  test("and the channels, which do not leave their part", async () => {
+    const channels = () => guri.channelsOf("emilia").map(({ path }) => path).filter((path) => ["sales", "website"].includes(path)).join(" ");
+    const [first, last] = channels().split(" ");
+    await pull(`#${last}`, `#${first}`, -4);
+    await until(() => channels() === `${last} ${first}`, channels);
+    await pull(`#${last}`, "@helper", 6);
+    await until(() => channels() === `${first} ${last}`, channels);
+    await isOrder("guri ana helper");
+  });
+
+  test("and the favorites", async () => {
+    const favorites = () => guri.config.sidebars.emilia.favorites;
+    const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
+    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: true }, "emilia");
+    guri.onChange();
+    await until(async () => (await rows()).filter(({ name }) => name === "#website").length === 2, desktop.shown);
+    const kept = favorites().map((id) => id === ids(["sales"])[0] ? "sales" : "website");
+    await pull(`#${kept[1]}`, `#${kept[0]}`, -4);
+    await isKept(kept.toReversed());
+    await pull(`#${kept[1]}`, `#${kept[0]}`, 6);
+    await isKept(kept);
+  });
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

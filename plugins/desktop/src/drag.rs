@@ -36,6 +36,9 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
     if let Some(what) = node.get("pull").cloned() {
         made = made.on_drag(follow(what)).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
     }
+    if let Some(what) = node.get("shifts").cloned() {
+        made = made.on_drag(follow(what)); // without moving it is still a click
+    }
     if let Some(what) = node.get("carries").cloned() {
         made = made.drag_payload(what.to_string()).drag_preview_opacity(0.95);
     }

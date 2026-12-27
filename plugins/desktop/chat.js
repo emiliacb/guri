@@ -23,6 +23,7 @@ import { keyOf } from "./rows.js";
 import { createSettings } from "./settings.js";
 import { DRAWER, sideTree } from "./sides.js";
 import { pageKey } from "./pages.js";
+import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
 import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
 import { NOTE, createWriter } from "./writer.js";
@@ -61,6 +62,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen });
+  const shift = createShift(navigation);
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
@@ -157,7 +159,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = navigation.sidebar(where, drawn.asked[where]);
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), home: keysOf("home"), moves: moves(), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), home: keysOf("home"), moves: moves(), shift, show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
     return drawn;
   }
 
@@ -424,7 +426,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   };
 
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
+  function takeMore({ act: [name, , row, where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
@@ -435,6 +437,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
+    else if (name === "shift") shift.move(id, row, more);
     else if (name === "preview") previews.ask(id);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);

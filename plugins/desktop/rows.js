@@ -1,7 +1,8 @@
 /** The rows of the sidebars: the ones of the channels, the people and the pages, the work of the agents, and what is over them. */
 import { isOver, lasted, plainText } from "guri/ui";
 import { smallField } from "./naming.js";
-import { ROW, act, avatar, badge, col, icon, row, text } from "./elements.js";
+import { hasPlace } from "./shift.js";
+import { FLOATING, ROW, act, avatar, badge, col, icon, row, text } from "./elements.js";
 
 const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
@@ -35,13 +36,16 @@ function leadOf(app, item, sign) {
 function placeRow(app, item, how, side, sign) {
   const { id, title, depth = 0 } = item;
   const look = how.current ? "selected" : "hover";
+  const isCarried = how.carried !== undefined;
   return row({
-    key: `row ${id}`, h: ROW, pl: SIDE + depth * STEP, pr: 4, radius: 8, wide: true, group: true, role: "button", label: title, hover: look, ...(how.current && { fill: look }), ...ringed(how),
+    key: `row ${id}`, h: ROW, pl: SIDE + depth * STEP, pr: 4, radius: 8, wide: true, group: true, role: "button", label: title, ...(!isCarried && { hover: look }), ...(how.current && { fill: look }), ...ringed(how),
     do: item.outline ? ["center", "follow", id] : ["row", id, side], ...(!item.empty && { alt: optionsOf(item, undefined, side) }), ...(!depth && { enter: "line" }),
+    ...(hasPlace(item) && !item.empty && { shifts: ["shift", side, id] }), ...(isCarried && { y: how.carried, fill: "raised", shadow: FLOATING }),
   },
+  how.marked && col({ pin: how.marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),
   row({ pr: 8 }, leadOf(app, item, sign)),
   text(title.replace(/^[@#]/, ""), { size: 14, pr: 4, cut: true, grow: 1, basis: 0, shrink: true, color: how.path || how.current ? "text" : "quiet", lit: "text", weight: how.current ? 500 : 400 }),
-  tail(item, side));
+  !isCarried && tail(item, side));
 }
 
 /** What shows more: all of what a channel has, what is archived in it, or the rows of a state. */
@@ -79,7 +83,7 @@ function jobRow(app, { id, title, text: said, part, news, agent = title, unseen,
  * What draws a row of a part. All of them say how high they are, because the program puts the next part below without waiting to see this one.
  * @param {any} app
  * @param {any} item as lists.js says
- * @param {{ current: boolean, chosen: boolean, path: boolean }} how `path` is whether what is open is inside of it
+ * @param {{ current: boolean, chosen: boolean, path: boolean, carried?: number, marked?: string }} how `path` is whether what is open is inside of it, and the last two are what shift.js says
  * @param {string} side where its part is
  * @param {string} sign the icon of what has none of its own
  */
