@@ -302,7 +302,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       const { id, does = [] } = chosen() ?? {};
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       const goes = id === TABS && { "left right": "change the agent", down: "goes in" };
-      return hasKeys() ? [...hints({ ...goes }), ...hintsOfActions(does), ...hints({ ...((hasInput() || covers() || at !== undefined) && { escape: "goes back" }) })] : undefined;
+      if (!hasKeys()) return undefined;
+      const all = [...hints({ ...goes }), ...hintsOfActions(does)];
+      const leaves = hasInput() || covers() || at !== undefined;
+      return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
     ask,
     naming: () => naming,
