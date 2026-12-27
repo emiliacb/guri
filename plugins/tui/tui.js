@@ -259,6 +259,7 @@ function openScreen(app, attach, { saved, save }) {
       small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? dragged : undefined,
       tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
+      home: navigation.home,
       does: (row, index) => ({
         open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),

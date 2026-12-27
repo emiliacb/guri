@@ -11,6 +11,7 @@
 export const KEYS = {
   Anywhere: [
     { name: "search", keys: "main+k", does: "searches" },
+    { name: "home", keys: "main+g", does: "goes to the start screen" },
     { name: "above", keys: "alt+up", does: "goes to the conversation above" },
     { name: "below", keys: "alt+down", does: "goes to the conversation below" },
     { name: "waits-above", keys: "alt+shift+up", does: "goes to the one above that waits for you" },

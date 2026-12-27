@@ -350,7 +350,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await gone("#left");
   await value("location.hash = '#/settings'");
   await has("#page .sections .open", "Shortcuts");
-  await value("location.hash = ''");
+  await value("history.back()");
   await gone("#page");
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await size(390, 760);
@@ -462,7 +462,7 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await size(1300, 760);
   await has("#page .sections .open", "Shortcuts");
   await size(390, 760);
-  await value("location.hash = ''");
+  await value("history.back()");
   await has("#header");
 });
 
