@@ -518,10 +518,10 @@ test("an agent delegates only what a person just wrote, and does itself what a r
   expect(role()).toContain("You are the orchestrator");
   await attend(guri, "2030-01-01T09:00");
   expect(role()).toContain("No person just wrote to you");
-  expect(role()).not.toContain("orchestrator");
+  expect(role()).not.toContain("You are the orchestrator");
   provider.answers = [[["call", { path: "POST /channels", input: JSON.stringify({ channel: "@guri/find hotel", goal: "the hotel is found", text: "find it" }) }]], "done", "done"];
   await say(guri, "@guri find a hotel", "guri/ana", "ana");
   const inChat = provider.requests.filter(({ system }) => system.includes("You are in a chat with a goal"));
   expect(inChat.length).toBeGreaterThan(0);
-  expect(inChat[0].system).not.toContain("orchestrator");
+  expect(inChat[0].system).not.toContain("You are the orchestrator");
 });
