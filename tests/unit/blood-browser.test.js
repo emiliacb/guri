@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { addPlugin, close, createData, createGuri, provider, say } from "../setup.js";
@@ -79,42 +79,45 @@ test("what goes wrong is said", async () => {
   expect(ran).toEqual([]);
 });
 
+/**
+ * What the script of the plugin asks of the machine. They are not files in PATH: macOS takes a quarter of a second, or seconds with a
+ * loaded computer, to check each new program the first time that it runs. Only the browser has to be one.
+ */
+const STUBS = `sha256sum() { echo "$SUM  $1"; }
+curl() { echo "$@" >> "$HOME/fetched"; while [ "$1" != -o ]; do shift; done; cp "$HOME/installer" "$2"; }
+`;
+const INSTALLER = 'echo "$@" > "$HOME/asked"; mkdir -p "$HOME/.local/bin"; cp "$HOME/fake" "$HOME/.local/bin/blood-browser"; echo installed-noise';
+
 /** The script of the plugin, for real, with a false curl whose installer writes a false browser: nothing is downloaded. */
-async function machine({ installer, sum = "44997e28bcc0ea0d454de4284e1269fbe03601a0f2a66f0854ff5443e793b635", browser = 'printf "%s\\n" "$@"; cat' }) {
+function machine({ installer = INSTALLER, sum = "44997e28bcc0ea0d454de4284e1269fbe03601a0f2a66f0854ff5443e793b635", browser = 'printf "%s\\n" "$@"; cat' }) {
   const home = newFolder();
-  const bin = join(home, "stubs");
-  mkdirSync(bin);
-  const fake = `#!/bin/sh\n${browser}\n`;
-  writeFileSync(join(home, "fake"), fake);
-  writeFileSync(join(bin, "sha256sum"), `#!/bin/sh\necho "${sum}  $1"\n`, { mode: 0o755 });
-  writeFileSync(join(bin, "curl"), `#!/bin/sh\necho "$@" >> "$HOME/fetched"\nwhile [ "$1" != -o ]; do shift; done\ncat > "$2" <<'END'\n${installer ?? 'echo "$@" > "$HOME/asked"; mkdir -p "$HOME/.local/bin"; cp "$HOME/fake" "$HOME/.local/bin/blood-browser"; chmod +x "$HOME/.local/bin/blood-browser"; echo installed-noise'}\nEND\n`);
-  chmodSync(join(bin, "curl"), 0o755);
-  globalThis.runForTests = async ({ command, input }) => {
-    const proc = Bun.spawn(command, { env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` }, stdin: new Blob([input]), stdout: "pipe" });
+  writeFileSync(join(home, "installer"), installer);
+  writeFileSync(join(home, "fake"), `#!/bin/sh\n${browser}\n`, { mode: 0o755 });
+  globalThis.runForTests = async ({ command: [bash, flag, script, ...rest], input }) => {
+    const proc = Bun.spawn([bash, flag, STUBS + script, ...rest], { env: { HOME: home, SUM: sum, PATH: "/usr/bin:/bin" }, stdin: new Blob([input]), stdout: "pipe" });
     return { output: await new Response(proc.stdout).text(), errors: "", code: await proc.exited };
   };
-  const read = (file) => existsSync(join(home, file)) ? readFileSync(join(home, file), "utf8") : "";
-  return { read };
+  return { read: (file) => existsSync(join(home, file)) ? readFileSync(join(home, file), "utf8") : "" };
 }
 
 test("it is installed in the home only when it is missing, and the installer says nothing", async () => {
-  const { read } = await machine({});
+  const { read } = machine({});
   const first = await open({ url: "https://example.com/a?b=1&c=$(id)" });
   expect(page(first)).toBe("agent\n--no-llm\n--url\nhttps://example.com/a?b=1&c=$(id)\n/markdown\n/quit");
   expect(read("asked")).toMatch(/^--prefix \S+\/\.local --version v0\.1\.6\n$/);
   expect(await open({ url: "https://example.com" })).toContain("/markdown");
   expect(read("fetched").trim().split("\n")).toHaveLength(1);
-});
+}, 20_000);
 
 test("an installer that is not the checked one does not run", async () => {
-  const { read } = await machine({ sum: "0".repeat(64) });
+  const { read } = machine({ sum: "0".repeat(64) });
   const said = await open({ url: "https://example.com" });
   expect(said).toContain("so it did not run");
   expect(read("asked")).toBe("");
 });
 
 test("a failed installation says why, in a few lines", async () => {
-  await machine({ installer: 'i=0; while [ $i -lt 40 ]; do echo line $i; i=$((i+1)); done; echo "no AVX2" >&2; exit 1' });
+  machine({ installer: 'i=0; while [ $i -lt 40 ]; do echo line $i; i=$((i+1)); done; echo "no AVX2" >&2; exit 1' });
   const said = await open({ url: "https://example.com" });
   expect(page(said)).toStartWith("Blood Browser could not be installed:");
   expect(said).toContain("no AVX2");
@@ -123,8 +126,8 @@ test("a failed installation says why, in a few lines", async () => {
 });
 
 test("the browser can write more than what is read, and its code stays", async () => {
-  await machine({ browser: "head -c 100000 /dev/zero | tr '\\0' a; exit 5" });
+  machine({ browser: "head -c 100000 /dev/zero | tr '\\0' a; exit 5" });
   const said = await open({ url: "https://example.com" });
   expect(said).toContain("[cut: ask for a part");
   expect(said).toEndWith("[ended with code 5]");
-});
+}, 20_000);

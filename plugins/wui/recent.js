@@ -24,7 +24,7 @@ export function createRecent(node, app, navigation) {
             update(row, { id, name, text, when }) {
               const [mark, title, time, words] = row.children;
               const isPicked = id === navigation.picked();
-              if (isNew(row, "who", name)) mark.replaceChildren(name.startsWith("@") ? avatar(app, name.split("/")[0]) : icon("hash", { size: 15 }));
+              if (isNew(row, "who", name)) mark.replaceChildren(name.startsWith("@") ? avatar(app, name) : icon("hash", { size: 15 }));
               title.textContent = name.slice(1);
               time.textContent = when;
               words.textContent = text;

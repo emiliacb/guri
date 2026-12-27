@@ -28,7 +28,6 @@ const slow = (seconds) => { provider.answers = [[["bash", { command: `sleep ${se
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
-  guri.editStatus("doing", { key: "d" }); // it is of the terminal
   await open();
   await login();
 }, 30_000);
