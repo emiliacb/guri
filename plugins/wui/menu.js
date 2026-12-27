@@ -66,7 +66,7 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
   const goes = side ?? (phone.matches && y + height / 2 > innerHeight / 2 ? "top" : "bottom");
   const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
-  const content = part("content", `menu ${look}`, [part("group", "", [part("group-label", "label", [title]), ...items])]);
+  const content = part("content", `menu ${look}`, [part("group", "", [...(title ? [part("group-label", "label", [title])] : []), ...items])]);
   const menu = element("ui-menu", "", content);
 
   content.setAttribute("side", goes);

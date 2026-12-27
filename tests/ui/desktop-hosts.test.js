@@ -9,7 +9,8 @@ addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "
 });
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
-const { key, press, sees, shown, write } = desktop;
+const { key, press, sees, shown, write, nodes } = desktop;
+const runsIn = (place) => until(() => nodes().some(({ label }) => label === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
   await desktop.open();
@@ -23,12 +24,12 @@ test("where it runs is next to where they write, only when there is more than on
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far: {} } });
   guri.readPaths();
   guri.onChange();
-  await sees("Far server");
+  await runsIn("Far server");
   await press("host");
-  await sees("Run it in");
+  expect(shown()).not.toContain("Run it in");
   await press("Gateway computer");
-  await until(() => !shown().includes("Run it in"));
-  await sees("Gateway computer");
+  await until(() => !shown().includes("Far server"), "the menu is closed");
+  await runsIn("Gateway computer");
   await write("hello");
   await key("enter");
   await until(() => guri.find("m.author = 'emilia'").at(-1)?.content.host === "here", "it was sent there");
