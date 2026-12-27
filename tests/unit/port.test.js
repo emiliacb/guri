@@ -17,25 +17,29 @@ afterAll(() => {
   stop?.();
   close(guri);
 });
+const onFile = () => connect({ unix: join(guri.dir, "guri.sock") }).call("GET /health");
 const answered = () => fetch(`http://127.0.0.1:${port}/health`).then((response) => response.text(), () => "");
 
 test("with its port taken it answers on its file, and on the port once that is left", async () => {
   stop = serve(guri);
-  await connect({ unix: join(guri.dir, "guri.sock") }).call("GET /health");
+  await onFile();
   await Bun.sleep(2_200); // more than one try
   expect(await answered()).toBe("another program");
   other.stop(true);
   await until(async () => (await answered()).startsWith("{"), "it listens", 3_000);
   expect(guri.url).toBe(`http://127.0.0.1:${port}`);
   expect(said).toEqual([expect.stringContaining("does not listen on"), `The gateway listens on 127.0.0.1:${port} now.`]);
+  stop();
+  stop = undefined;
+  await expect(onFile()).rejects.toThrow("not running");
 });
 
 test("one that was closed while it waited does not take the port afterwards", async () => {
-  stop();
   const again = Bun.serve({ hostname: "127.0.0.1", port, fetch: () => new Response("another program") });
   stop = serve(guri);
   stop();
   stop = undefined;
+  await expect(onFile()).rejects.toThrow("not running");
   again.stop(true);
   await Bun.sleep(1_500);
   expect(await answered()).toBe("");

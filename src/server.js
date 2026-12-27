@@ -209,13 +209,13 @@ export function serve(guri) {
     try {
       const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
-      stops.push(web.stop);
+      stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);
     } catch (error) {
       if (!waited) console.error(`The gateway does not listen on ${address}, only on its file: ${error.message}`);
       if (error.code !== "EADDRINUSE") return;
       const again = setTimeout(listenOnPort, PORT_MS, true);
-      stops[1] = () => clearTimeout(again);
+      stops[2] = () => clearTimeout(again);
     }
   }
   if (address) listenOnPort();
