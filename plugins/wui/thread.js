@@ -29,7 +29,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
-  const { person, author, at, color, content: { system, child, text, images } } = message;
+  const { person, author, at, color, content: { system, child, text, images, sticker } } = message;
   const [side, body] = node.children;
   const [who, words] = body.children;
   const alone = system && !person;
@@ -44,7 +44,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
     who.hidden = again;
   }
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images })));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
 }
 
 /**
@@ -57,7 +57,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {any} options.navigation
  * @param {any} options.work what followWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
- * @param {{ stop: () => void, say: (text: string) => void, find: (from: Element) => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
+ * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
  */
 export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
   const { state } = app;
@@ -75,18 +75,11 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   /** What to do where there is nothing to read. */
   function drawEmpty(isEmpty) {
     const name = app.placeName(state.channel);
-    const agents = app.places().filter((place) => place.name.startsWith("@") && isAgent(app, place.name.slice(1))).slice(0, 3);
     const answers = isAgent(app, name.split("/")[0].slice(1));
     const task = app.places().find(({ id }) => id === state.channel)?.task;
     empty.hidden = !isEmpty;
-    if (!isEmpty || !isNew(empty, "what", [state.channel, name, agents.map((agent) => agent.name)])) return;
-    const find = button("find", "button primary", icon("search", { size: 15 }), "Go to or create a channel");
-    const talk = agents.map(({ id, name: agent }) => Object.assign(button("open", "button", avatar(app, agent), agent.slice(1)), { channel: id }));
-    empty.replaceChildren(...(state.channel === null ? [
-      element("h2", "", "No channel is open"),
-      element("p", "", "Channels are where people and agents work on the same thing. A direct message is private."),
-      element("div", "choices", find, ...talk),
-    ] : task ? [
+    if (!isEmpty || !isNew(empty, "what", [state.channel, name])) return;
+    empty.replaceChildren(...(task ? [
       avatar(app, task.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
       element("p", "", `Here you see how ${task.agent} does this task. What you write below, it reads.`),
@@ -127,7 +120,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
 
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
-    const list = state.channel === null ? [] : app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
+    const list = app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
     const blocks = blocksOf(withTasks(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!blocks.length && !queued.size);
     keep(messages, blocks, {
@@ -142,7 +135,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         if (message) {
           node.tasks = tasks;
           updateMessage(node, message, howOf(block), app);
-          updateEdits(node.querySelector(".edits"), message);
+          updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
         node.children[0].replaceChildren(avatar(app, doing.bot, "big"));
@@ -194,13 +187,12 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     const pressed = target.closest("button");
     if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
     if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
-    else if (pressed.act === "open" || pressed.act === "task") navigation.open(pressed.channel);
+    else if (pressed.act === "task") navigation.open(pressed.channel);
     else if (pressed.act === "together") {
       const { id } = pressed.closest(".message").message;
       if (!unfolded.delete(id)) unfolded.add(id);
       on.redraw();
-    } else if (pressed.act === "find") on.find(pressed);
-    else if (pressed.act === "say") on.say(pressed.textContent);
+    } else if (pressed.act === "say") on.say(pressed.textContent);
   });
   setInterval(tick, 250);
 

@@ -100,7 +100,7 @@ test("they are answered with a click too, and with words", async () => {
 
 test("one that failed says it and how to go on, and one that is done says how to open it again", async () => {
   const text = "The page did not open";
-  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } } });
   await sees("1 Try again");
   await click("Try again", { after: "╭" });
   await until(() => answers.length === 1);

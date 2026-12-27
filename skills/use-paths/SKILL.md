@@ -34,7 +34,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running |
+| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |

@@ -11,6 +11,7 @@ const OF_RUNE = /closes|goes|dialog opens|comes up/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
 const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 340 }); };
+const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);
 const pick = async (page, window) => {
   for (const [type, what, x, y] of [["mousePressed", "down", 400, 379], ["mouseMoved", "move", 700, 402], ["mouseReleased", "up", 700, 402]]) await Promise.all([page.mouse(type, { x, y }), window.ask({ do: what, x, y })]);
 };
@@ -32,17 +33,19 @@ const MOVES = {
   "one of a list opens": [[section("People")], 150, click("button.setting", "@ana")],
   "what is inside a channel opens": [[go("ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
+  "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "the sidebar beside the conversation comes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };
 
-/** What is there at once: what the keys do, and the sidebar that goes beside the conversation. */
+/** What is there at once: what the keys do, and the way to another channel. */
 const AT_ONCE = {
   "all the keys, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace")], press("?")],
   "no keys any more, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace"), press("?")], press("Escape")],
   "no menu any more, with the keys": [[go("ideas"), options], press("Escape")],
-  "no sidebar beside the conversation": [[go("ideas")], click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar beside the conversation": [[go("ideas")], click('#header button[aria-label$="right sidebar"]')],
+  "the sidebar beside the conversation, with the keys": [[go("ideas"), sidebar], sidebar],
+  "another channel": [[go("ideas")], click(LEFT, "terminal")],
 };
 
 /** Where the right sidebar goes over the conversation. */

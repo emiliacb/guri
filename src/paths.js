@@ -20,11 +20,12 @@ import { loginPaths } from "./logins.js";
 import { readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
+import { stickersPaths } from "./stickers.js";
 import { tasksPaths } from "./tasks.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
-const IMAGE = /^[0-9a-f]{16}\.jpg$/;
+const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
 
 /**
@@ -136,7 +137,7 @@ export function createPaths(guri) {
         };
       },
     },
-    "GET /health": { by: "guest", help: "says that the gateway is running", run: () => ({ ok: true }) },
+    "GET /health": { by: "guest", help: "says that the gateway is running, and with empty that it has no owner yet", run: () => ({ ok: true, ...(!guri.owner() && { empty: true }) }) },
 
     "POST /sessions": {
       by: "guest", params: ["name", "password", "device?"], help: "log in: get the token that says who you are in every other request, as Authorization: Bearer. device is a name for where you are",
@@ -259,14 +260,15 @@ export function createPaths(guri) {
     },
     "POST /images": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
     "GET /images/:name": {
-      by: "person", params: ["name"], help: "an image that a message that you can read names",
+      by: "person", params: ["name"], help: "an image that a message that you can read names, or a sticker that it has or that is yours",
       run({ name }, { person }) {
-        const named = IMAGE.test(name) && existsSync(join(guri.images, name)) && seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0", `[image ${name}]`).length;
-        if (!named) throw new Fatal("there is no image with that name", 404);
+        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0 OR m.content ->> '$.sticker' = ?", `[image ${name}]`, name).length;
+        if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
         return Bun.file(join(guri.images, name));
       },
     },
 
+    ...stickersPaths(guri, messageOf),
     "GET /agents": { by: "person", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
       by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",

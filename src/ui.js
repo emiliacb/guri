@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -20,13 +20,13 @@ export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
-export { createPeeks } from "./peeks.js";
-export { canEdit, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
+export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
-export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
+export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };
 
@@ -72,7 +72,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function move(channel) {
-    Object.assign(state, { channel, scroll: 0, center: undefined });
+    Object.assign(state, { channel, scroll: 0, center: undefined, to: undefined });
     changed();
   }
 
@@ -195,7 +195,7 @@ export function createApp(where, { state, quit }) {
   }
 
   /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
-  async function visit(place, goal) {
+  async function visit(place, { goal, stays } = {}) {
     try {
       return await gateway.call("GET /channels/:channel", { channel: place });
     } catch (error) {
@@ -205,14 +205,15 @@ export function createApp(where, { state, quit }) {
       return await gateway.call("POST /channels", { channel: place, goal });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) throw error;
-      app.onGoal(place);
+      app.onGoal(place, stays);
       return {};
     }
   }
 
-  async function follow({ join, id }) {
+  async function follow({ join, id }, stays) {
     if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
     if (!join) return;
+    if (stays) return void (state.to = join);
     moves++;
     await load(join);
     move(join);
@@ -256,8 +257,8 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
-    /** Goes to a place, and creates it if there is none. It throws what the gateway says. */
-    visit: async (place, goal) => follow(await visit(place, goal)),
+    /** Goes to a place, and creates it if there is none, with that `goal`. If the screen `stays` where it is, it is only who the next message goes to. It throws what the gateway says. */
+    visit: async (place, { goal, stays } = {}) => follow(await visit(place, { goal, stays }), stays),
     messages: messagesOf,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {

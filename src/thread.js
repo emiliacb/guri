@@ -3,9 +3,6 @@ import { machineText } from "./machines.js";
 
 const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
 
-/** What the screen says while no channel is open. */
-export const EMPTY = ["No channel is open", "← channels and direct messages · → the work of the agents", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
-
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
