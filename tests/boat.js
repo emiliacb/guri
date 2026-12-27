@@ -157,7 +157,7 @@ export function turnOn(boat, options = {}, dir = createData()) {
   return guri;
 }
 
-export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel), wrote: true });
 /** What the core says when a turn starts. */
 export const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
 /** What a command writes in the machine of an agent for somebody. */

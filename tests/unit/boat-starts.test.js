@@ -17,7 +17,7 @@ test("nobody starts a machine while the plan has no start left, and what a perso
   const seen = watch(guri);
   const freesAt = Date.now() + 1_500;
   boat.limits = { starts: { day: { limit: 200, used: 200, remaining: 0 } }, startWindowFull: { window: "day", freesAt: new Date(freesAt).toISOString() } };
-  const ofBot = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri, "helper"), person: "guri", starter: "emilia" });
+  const ofBot = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri, "helper"), person: "guri", starter: "emilia", wrote: false });
   await until(() => seen.at(-1)?.[0].again);
   const ofPerson = wake(guri);
   await until(() => seen.at(-1)?.length === 2);
@@ -42,6 +42,18 @@ test("a start that is paid apart is never made, and it says until when", async (
   expect(sentTo("/limits")).toHaveLength(1);
   expect(boat.boxes).toHaveLength(0);
   expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of boat are used up for now. Write to @guri again in 30 min");
+  close(guri);
+});
+
+test("a tenth of the starts of a day is only for what a person just wrote, and the others go one by one", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  boat.limits = { starts: { day: { limit: 200, used: 170, remaining: 30 } } };
+  await wake(guri);
+  await until(() => guri.hosts.rooms.boat?.starts !== undefined);
+  const { turns, starts, again, next } = guri.hosts.rooms.boat;
+  expect([turns, starts]).toEqual([100, 9]);
+  expect([(again - Date.now()) / 60_000, (next - Date.now()) / 60_000].map(Math.round)).toEqual([1_440, 7]);
   close(guri);
 });
 

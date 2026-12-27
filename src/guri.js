@@ -192,6 +192,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [bot] the one that attends the command or uses the tool
  * @property {boolean} [tool] it is the bot who asks
  * @property {string} [host] where the programs of the turn run
+ * @property {boolean} [wrote] a person just wrote something that the turn answers, and it is not only what a bot or a routine asked
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request

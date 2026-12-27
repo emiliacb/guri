@@ -93,10 +93,24 @@ export function createHosts(guri) {
       return before ? api.ofMessage(before) : usual(starter, path);
     },
 
-    /** @type {Record<string, number | undefined>} how many turns there can be at once in each one that has a limit, as it said last */
+    /**
+     * What each one with a limit said last: how many `turns` there can be at once, and if it starts only a few machines in a day, how many `starts` are left for what
+     * no person just wrote, `again` when there will be more, and `next` when one more can start if they have to last all the day.
+     * @type {Record<string, { turns?: number, starts?: number, again?: number, next?: number } | undefined>}
+     */
     rooms: {},
     async readRooms() {
       api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
+    },
+
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. */
+    holds(waiting, working) {
+      const isOn = (turn) => guri.machines.some((one) => one.state === "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && !isOn(turn)));
+      const [need, starting] = [needy(waiting), needy(working)];
+      const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
+      const until = Object.fromEntries(Object.entries(api.rooms).map(([host, { starts, again, next } = {}]) => [host, starts <= 0 ? again : count(need, host) + count(starting, host) <= starts ? 0 : count(starting, host) ? Infinity : next]));
+      return (turn) => need.has(turn) ? until[turn.host] : 0;
     },
 
     /** For a chat that a bot opens: without a name, where the bot is. */

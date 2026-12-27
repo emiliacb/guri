@@ -63,7 +63,7 @@ test("when a model says that they are too many, half of them ask at once", async
 
 test("a host with room for one has one turn, and the others do not wait for it", async () => {
   const dir = createData();
-  addPlugin(dir, "small", "export const run = () => ({ output: '' }); export const place = () => ({ text: 'far' }); export const room = () => 1;", {
+  addPlugin(dir, "small", "export const run = () => ({ output: '' }); export const place = () => ({ text: 'far' }); export const room = () => ({ turns: 1 });", {
     "host/small/run": { function: "run", title: "Small", help: "runs" }, "host/small/room": { function: "room", help: "how many" }, "host/small/place": { function: "place", help: "what it is" },
   });
   const guri = createGuri(dir);
@@ -77,5 +77,42 @@ test("a host with room for one has one turn, and the others do not wait for it",
   await began(3);
   for (const { resolve } of asked) resolve("done");
   await settle(guri);
+  close(guri);
+});
+
+test("with few starts of machines left, what no person just wrote waits, and one that has its machine does not", async () => {
+  const dir = createData();
+  addPlugin(dir, "small", "export const run = () => ({ output: '' }); export const place = () => ({ text: 'far' }); export const room = () => globalThis.roomForTests; export const list = () => globalThis.machinesForTests;", {
+    "host/small/run": { function: "run", title: "Small", help: "runs" }, "host/small/room": { function: "room", help: "how many" }, "host/small/place": { function: "place", help: "what it is" }, "host/small/list": { function: "list", help: "which" },
+  });
+  const guri = createGuri(dir);
+  const routine = (name) => guri.dispatch({ channel: guri.channelId(name), author: "emilia", content: { text: "@guri every day", asked, host: "small" } }).channel;
+  const { id: asked } = guri.send("something", { channel: "terminal", author: "ana" });
+  const set = async (room, machines = []) => {
+    Object.assign(globalThis, { roomForTests: room, machinesForTests: machines });
+    await guri.call("agent/machines/refresh");
+    await Bun.sleep(20);
+  };
+  const later = Date.now() + 60_000;
+  await set({ starts: 0, again: later, next: later });
+  const first = routine("one");
+  routine("two");
+  routine("three");
+  guri.pump();
+  await Bun.sleep(20);
+  expect(provider.requests).toHaveLength(0);
+  guri.create("@guri/now", "emilia", "emilia", "now", "small");
+  await began(1);
+  await set({ starts: 0, again: later, next: later }, [{ bot: "guri", channel: first, person: "emilia", state: "on" }]);
+  expect(provider.requests).toHaveLength(2);
+  await set({ starts: 1, again: later, next: later });
+  expect(provider.requests).toHaveLength(2); // two wait for one start, so each one waits for its hour
+  provider.answers = [Promise.withResolvers().promise];
+  await set({ starts: 1, again: later, next: Date.now() - 1 });
+  expect(provider.requests).toHaveLength(3); // and the other one waits until that one has its machine
+  await set({ starts: 5, again: later, next: later });
+  expect(provider.requests).toHaveLength(4);
+  for (const { stop } of guri.turnsIn(guri.channelId("two"))) stop("emilia");
+  await guri.stop();
   close(guri);
 });

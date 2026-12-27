@@ -4,13 +4,13 @@
  * The person with the fewest turns at work goes first, and then the one that has waited longest since their last answer. Of one person, what
  * they just wrote goes first, the newest before, and then the rest, what an agent or a routine asked, the oldest before.
  */
-import { askedIn } from "./turns.js";
+import { askedIn, wroteIn } from "./turns.js";
 
 const REST_MS = 10 * 60_000; // how much later what no person just wrote counts
 
 /**
  * A turn that waits or works. `root` is what started it all, `wrote` the last message that the person just wrote in it, and `since` when it began to wait. A command is `free`: it asks no model, so it waits for nobody.
- * @typedef {{ key: string, person: string, root: string | number, wrote?: number, at: number, since: number, host: string, free: boolean }} Turn
+ * @typedef {{ key: string, bot: string, channel: number, person: string, root: string | number, wrote?: number, at: number, since: number, host: string, free: boolean }} Turn
  */
 
 const byWhatTheyWrote = (a, b) => (b.wrote ?? 0) - (a.wrote ?? 0) || a.at - b.at;
@@ -63,18 +63,18 @@ export function createOrder(guri) {
     const turns = [];
     for (const [key, state] of guri.states) {
       const work = isWorking(key) ? undefined : guri.chats.next(state);
-      if (work) turns.push(turnOf(key, work, ended));
+      if (work) turns.push(turnOf(key, state, work, ended));
     }
     return turns;
   }
 
   /** @returns {Turn} */
-  function turnOf(key, { rows, type }, ended) {
+  function turnOf(key, { bot, channel }, { rows, type }, ended) {
     const asked = askedIn(rows);
     const person = asked.starter ?? asked.author;
-    const wrote = rows.findLast((row) => row.asks && row.person && row.content.asked === undefined)?.id;
+    const wrote = wroteIn(rows)?.id;
     const at = guri.chats.startOf(asked);
-    return { key, person, root: rootOf(asked, person), wrote, at, since: Math.max(wrote ? at : at + REST_MS, ended.get(person) ?? 0), host: asked.host, free: type === "command" };
+    return { key, bot, channel, person, root: rootOf(asked, person), wrote, at, since: Math.max(wrote ? at : at + REST_MS, ended.get(person) ?? 0), host: asked.host, free: type === "command" };
   }
 
   return { waiting };

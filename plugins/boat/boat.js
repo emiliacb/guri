@@ -79,7 +79,7 @@ function accountOf(who) {
   return accounts.get(name);
 }
 
-/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, and the starts of the last day with why each one was. */
+/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, the starts of the last day with why each one was, and the limit of the `day` with how many `others` made with the same account. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
   if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
@@ -204,7 +204,7 @@ function countStart({ who, cause }, day) {
   const at = Date.now();
   const memory = memoryOf(who.dir);
   const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
-  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts }));
+  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
   console.log(`boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in ${who.guri.channelPath(who.channel)}`);
 }
 
@@ -226,7 +226,7 @@ async function startAll(account) {
       await Bun.sleep(wait);
       continue;
     }
-    const one = queue.find(({ who }) => !who.starter || who.starter === who.person) ?? queue[0]; // what a person wrote goes before what a bot asked for
+    const one = queue.find(({ who }) => who.wrote) ?? queue[0]; // what a person just wrote goes before what a bot or a routine asked for
     try {
       one.who.signal?.throwIfAborted();
       if (Date.now() > one.end) throw Object.assign(new Error("boat took too long"), { passing: true });
@@ -416,8 +416,14 @@ function up(who, seconds, again) {
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
 
-/** host/boat/room: what boat said last, and nothing before the first start. */
-export const room = (_, who) => accountOf(who).room;
+/** host/boat/room: what boat said last, and nothing before the first start. A tenth of the starts of a day is only for what a person just wrote. */
+export function room(_, who) {
+  const { starts = [], day } = memoryOf(who.dir);
+  const own = starts.filter(({ at }) => at > Date.now() - DAY_MS);
+  const { room: turns } = accountOf(who);
+  if (!day || !own.length) return { turns };
+  return { turns, starts: Math.floor(day.limit * 0.9) - day.others - own.length, again: own[0].at + DAY_MS, next: own.at(-1).at + DAY_MS / day.limit };
+}
 
 /** host/boat/wake. It starts no machine: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {
