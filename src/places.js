@@ -4,7 +4,7 @@
  * A name can have spaces, so in the middle of a text it goes between quotes, like #terminal/'new trip'. They are only for who writes:
  * a screen takes them out, and everything else has the name as it is.
  */
-const LETTER = "(?=[\\p{Ll}0-9_\\-])[a-z0-9_\\-ß-ɏḀ-ỿ]"; // only of the Latin alphabet, because others have some that look the same
+const LETTER = "(?=[\\p{Ll}0-9_\\-])(?![ıȷĸſẛ])[a-z0-9_\\-ß-ɏḀ-ỿ]"; // only of the Latin alphabet, and without the ones that look like others, because admın would pass for admin
 const NAME = `(?:${LETTER})+(?: (?:${LETTER})+)*`;
 const PATH = new RegExp(`^${NAME}(?:/${NAME})*$`, "u");
 const PART = `(?:'[^'\\n]*'|"[^"\\n]*"|[^\\s'"/][^\\s/]*)?`; // a quote only opens at the start of a name, because of texts like "@guri's idea"

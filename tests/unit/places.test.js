@@ -64,7 +64,7 @@ test("a name can have accents and ñ, always written in the same way", () => {
   guri.rename(id, "reunio\u{301}n");
   expect(guri.channelPath(id)).toBe("terminal/reunión");
   expect(readPlace(`#terminal/${APART}`)).toBe(`#terminal/${ONE}`);
-  for (const name of ["Ñandú", "año\u{301}\u{301}", "аno", "日本", "😀", "a×b", "ª"]) expect(isPath(name), name).toBe(false);
+  for (const name of ["Ñandú", "año\u{301}\u{301}", "аno", "日本", "😀", "a×b", "ª", "admın", "ȷose", "ĸiosk", "ſales", "ẛales"]) expect(isPath(name), name).toBe(false);
   for (const name of ["çedilla", "straße", "łódź", "über alles", "ế"]) expect(isPath(name), name).toBe(true);
   expect(() => guri.saveAgent({ name: "josé", model: null, password: null })).toThrow("the name of an agent");
   close(guri);
