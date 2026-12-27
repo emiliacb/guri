@@ -15,7 +15,7 @@ const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
 const START_SECONDS = 600; // the first time the image has to come
 const SPARE_SECONDS = 10;
 const STOP_MS = 500;
-const MAX_ERRORS = 1_000;
+export const MAX_ERRORS = 1_000;
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const MISSING = /no such container|no container with|not found/i; // as docker, podman and the one of Apple say it
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -214,4 +214,4 @@ export function describe(where) {
 export const place = (_, { bot, settings }) => ({ text: describe(`made from the image ${settingsOf({ settings }).image}`), commands: `in a container of ${bot}` });
 
 export { openComputer } from "./computer.js";
-export { addCode, joinComputer, listFar, options, peopleFar, placeFar, remove, results, runFar, stream, turnFar } from "./computers.js";
+export { addCode, joinComputer, listFar, options, peopleFar, personRemoved, placeFar, remove, results, runFar, stream, turnFar } from "./computers.js";

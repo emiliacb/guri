@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Containers", "help": "A container of its own for each agent, in the computer of the gateway, only for its owner, or in yours", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "uses": ["agent/heard", "agent/machines/refresh", "view/refresh"], "fields": ["program", "image", "idle_seconds"] },
+  "about": { "title": "Containers", "help": "A container of its own for each agent, in the computer of the gateway, only for its owner, or in yours", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "uses": ["agent/heard", "agent/machines/refresh", "person/access", "view/refresh"], "fields": ["program", "image", "idle_seconds"] },
   "host/containers/run": { "function": "run", "title": "Containers", "owner": true, "help": "run a program for a bot in its container", "when": "containers" },
   "host/containers/wake": { "function": "wake", "help": "leave the container of a bot on for longer", "when": "containers" },
   "host/containers/turn": { "function": "turn", "help": "run a turn of a bot in its container", "when": "containers" },
@@ -10,6 +10,7 @@
   "host/computer/list": { "function": "listFar", "help": "what the container of each bot does in the computers", "when": "computers" },
   "host/computer/place": { "function": "placeFar", "help": "what a bot has to know of its container in a computer", "when": "computers" },
   "host/computer/people": { "function": "peopleFar", "help": "who added a computer", "when": "computers" },
+  "person/removed": { "function": "personRemoved", "when": "computers" },
   "GET /computers": { "function": "options", "by": "person", "settings": "accounts", "help": "your computers where agents can run", "when": "computers" },
   "POST /computers/codes": { "function": "addCode", "by": "person", "help": "a code to add a computer, which works once", "when": "computers" },
   "DELETE /computers/:computer": { "function": "remove", "by": "person", "help": "take away the access of a computer", "when": "computers" },

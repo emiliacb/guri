@@ -222,11 +222,14 @@ export function createPaths(guri) {
     },
     "DELETE /agents/:name/password": {
       by: "owner", params: ["name"], help: "take away the access of a person. What they wrote stays, and an invitation gives it back",
-      run({ name }, { person }) {
-        guri.sessions.remove(nameOf(name), person);
+      async run({ name }, who) {
+        guri.sessions.remove(nameOf(name), who.person);
+        await guri.call("person/removed", { name: nameOf(name) }, who);
         return `${name} cannot log in anymore.`;
       },
     },
+    "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, so what a plugin lets them have ends with that", run: ({ name }) => ({ access: name === guri.owner() || Boolean(guri.agent(name)?.password) }) },
+    "person/removed": { help: "what ends when a person loses their access. A plugin that replaces it adds its own to what `before` does", run: () => {} },
     "GET /events": {
       by: "person", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
       run: (input, who) => guri.events(who, input),

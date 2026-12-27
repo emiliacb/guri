@@ -38,7 +38,8 @@ guri join https://guri.example.com
 - The computer opens the connections, so nothing has to be open in it. The address needs `https`, except in the same computer.
 - If it goes away an agent waits for it for 3 minutes, and then says so. What was running goes on, and the gateway gets what it said when it is back.
 - The gateway says which program to run and for whom, and nothing else. The image and the rest are said by the computer, in `"plugins": { "join": { "image": "node:24" } }` of its own `~/.guri/config.json`, with the same names as `containers`.
-- Disconnect it in the same place. Its containers stay in it, turned off after their time.
+- Disconnect it in the same place, where the owner also sees the ones of everybody. Its containers stay in it, turned off after their time. A person who loses their access loses their computers.
+- Only the turns that you started run in your computer. Whoever has it can read all of those turns, with what the agent is told and what it remembers of that channel, and can answer in its place. With that it asks guri only for what a turn of that agent for you can ask: never the turn or the things of another person.
 
 What your agents do there, and so whoever has the gateway, reaches the network of that computer, as the next part says. Do not add a computer where that matters.
 

@@ -3,12 +3,13 @@
  * stream where the gateway writes each job, and requests with what happened to them. A job is only a program, a turn or its end, and whose container it
  * is for: what the containers are like is said by the computer.
  *
- * A computer does only the work of who added it, and it is not a session: with its token nobody can ask for anything else.
+ * A computer does only the work of who added it, while they have access, and it is not a session: with its token nobody can ask for anything else.
+ * Whoever has it reads all of the turns that run there and can answer anything for them, so what it says is not trusted.
  * computers.json, in the folder of the data, has them with the hash of their token, and in which one the files of each agent are.
  */
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { describe } from "./containers.js";
+import { MAX_ERRORS, describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -78,7 +79,7 @@ export function addCode(_, { dir, person, url }) {
 export async function joinComputer({ code, name }, who) {
   const given = String(code).trim().toLowerCase();
   const found = codes.get(given);
-  if (found?.dir !== who.dir || found.until <= Date.now()) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
+  if (found?.dir !== who.dir || found.until <= Date.now() || !(await who.call("person/access", { name: found.person })).access || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
   codes.delete(given);
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), at: Date.now() };
@@ -87,29 +88,48 @@ export async function joinComputer({ code, name }, who) {
   return { token };
 }
 
-/** DELETE /computers/:computer */
+/** Takes computers away: what they do fails at once, and what waits for one of them looks for another. */
+function disconnect(dir, gone) {
+  const { computers, places } = memoryOf(dir);
+  const ids = new Set(gone.map(({ id }) => id));
+  save(dir, { computers: computers.filter(({ id }) => !ids.has(id)), places: Object.fromEntries(Object.entries(places).filter(([, at]) => !ids.has(at))) });
+  for (const { id, name } of gone) {
+    const link = links.get(id);
+    links.delete(id);
+    link?.cut?.();
+    link?.arrived.resolve();
+    for (const { fail } of link?.jobs.values() ?? []) fail(new Fatal(`${name} was disconnected`));
+  }
+}
+
+/** DELETE /computers/:computer. The owner can take away the one of anybody. */
 export async function remove({ computer: id }, who) {
-  const { computers, places } = memoryOf(who.dir);
-  const found = computers.find((one) => one.id === id && one.person === who.person);
+  const found = memoryOf(who.dir).computers.find((one) => one.id === id && (one.person === who.person || who.person === who.owner));
   if (!found) throw new Fatal("you do not have that computer", 404);
-  save(who.dir, { computers: computers.filter((one) => one !== found), places: Object.fromEntries(Object.entries(places).filter(([, at]) => at !== id)) });
-  const link = links.get(id);
-  links.delete(id);
-  link?.cut?.();
-  for (const { fail } of link?.jobs.values() ?? []) fail(new Fatal(`${found.name} was disconnected`));
+  disconnect(who.dir, [found]);
   await changed(who);
-  return { text: `${found.name} is disconnected. The containers of your agents are still in it, turned off.` };
+  return { text: `${found.name} is disconnected. The containers of the agents are still in it, turned off.` };
+}
+
+/** person/removed */
+export async function personRemoved({ name }, who) {
+  await who.call("person/removed", { name });
+  for (const [code, one] of codes) if (one.dir === who.dir && one.person === name) codes.delete(code);
+  const gone = memoryOf(who.dir).computers.filter((one) => one.person === name);
+  if (!gone.length) return;
+  disconnect(who.dir, gone);
+  await changed(who);
 }
 
 /** GET /computers, for the settings. */
-export function options(_, { dir, person }) {
-  const items = memoryOf(dir).computers.filter((one) => one.person === person).map(({ id, name, at }) => ({
-    name: id, title: name, help: links.get(id)?.send ? "Connected" : "Away", at: links.get(id)?.send ? undefined : at,
-    options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `Your agents will not run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
+export function options(_, { dir, person, owner }) {
+  const items = memoryOf(dir).computers.filter((one) => person === owner || one.person === person).map(({ id, name, at, person: of }) => ({
+    name: id, title: of === person ? name : `${name}, of ${of}`, help: links.get(id)?.send ? "Connected" : "Away", at: links.get(id)?.send ? undefined : at,
+    options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `${of === person ? "Your agents" : `The agents of ${of}`} will not run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   }));
   return { title: "Computers", options: [
-    ...(items.length ? [{ name: "list", type: "list", title: "Where your agents can run", items }] : []),
-    { name: "add", type: "action", title: "Add a computer", help: "Your agents run in it, each one in its container, and they can reach its network. Nobody else uses it", label: "Get a code", change: { path: "POST /computers/codes" } },
+    ...(items.length ? [{ name: "list", type: "list", title: "Where agents can run", items }] : []),
+    { name: "add", type: "action", title: "Add a computer", help: "Your agents run in it, each one in its container, and they can reach its network. Only your turns run there", label: "Get a code", change: { path: "POST /computers/codes" } },
   ] };
 }
 
@@ -118,11 +138,21 @@ export const peopleFar = (_, { dir }) => [...new Set(memoryOf(dir).computers.map
 
 // ─── The connection ──────────────────────────────────────────────────────────────────────────────
 
-function computerOf(dir, token) {
-  const found = memoryOf(dir).computers.find(({ hash }) => hash === hashOf(token));
-  if (!found) throw new Fatal("this computer was disconnected", 401);
+async function computerOf({ dir, call }, token) {
+  const find = () => memoryOf(dir).computers.find(({ hash }) => hash === hashOf(token));
+  const found = find();
+  const { access } = found ? await call("person/access", { name: found.person }) : {};
+  if (!access || !find()) throw new Fatal("this computer was disconnected", 401); // it can be taken away while that is asked
   return found;
 }
+
+const textOf = (value, most) => typeof value === "string" ? value.slice(-most) : "";
+
+/** What a computer says that a job did, with only what a job says, and the end of its texts. */
+const ranOf = ({ output, errors, code, stopped }, most) => ({
+  output: textOf(output, most), errors: textOf(errors, most),
+  code: Number.isInteger(code) ? code : undefined, stopped: Number.isFinite(stopped) ? stopped : undefined,
+});
 
 /** Counts from now the time that a computer can be silent. */
 function hear(link) {
@@ -132,7 +162,7 @@ function hear(link) {
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
 export async function stream({ token, open, jobs, machines }, who) {
-  const { id } = computerOf(who.dir, token);
+  const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   link.cut?.();
@@ -189,7 +219,7 @@ function sendTo(link, job, open = link.open) {
 
 /** POST /computers/results. What arrives twice is heard once. It returns the jobs that nobody waits for here. */
 export async function results({ token, events, machines }, who) {
-  const { id } = computerOf(who.dir, token);
+  const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   hear(link);
@@ -201,9 +231,9 @@ export async function results({ token, events, machines }, who) {
     if (!job) unknown.add(name);
     else if (n > job.n) {
       job.n = n;
-      if (line !== undefined) job.heard?.(line);
-      else if (ran) job.end(ran);
-      else job.fail(error.fatal ? new Fatal(error.message) : new Error(error.message));
+      if (line !== undefined) job.heard?.(String(line));
+      else if (ran) job.end(ranOf(ran, job.isTurn ? MAX_ERRORS : job.order.program.maxChars ?? Infinity));
+      else job.fail(new (error?.fatal ? Fatal : Error)(textOf(error?.message, MAX_ERRORS) || "it failed there"));
     }
   }
   return { unknown: [...unknown] };
