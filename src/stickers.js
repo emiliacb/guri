@@ -6,13 +6,13 @@
  * Each person has theirs, which nobody else sees until they send one. They are messages without a text, as {"sticker": "...", "name":
  * "wave"}, so no screen shows them in a channel.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 import { Fatal } from "./db.js";
+import { saveImage } from "./gateway.js";
 
 const SIDE = 512; // pixels. With MAX_BYTES, what the services that have stickers take
 const MAX_BYTES = 100_000;
+const MAX_SIDE = 4096; // pixels of a square picture. A small file can say that it has many more, and each one takes 4 bytes of memory
 const ONLY = /^:([^\s:]{1,30}):$/u;
 
 /** What a person can write between the colons. */
@@ -53,7 +53,7 @@ async function padded(image) {
 
 /** @returns {Promise<Uint8Array>} any image as a WebP of SIDE by SIDE */
 async function stickerOf(data) {
-  const image = new Bun.Image(stillOf(Buffer.from(data, "base64")));
+  const image = new Bun.Image(stillOf(Buffer.from(data, "base64")), { maxPixels: MAX_SIDE ** 2 });
   const { width, height } = await image.metadata();
   const scale = SIDE / Math.max(width, height);
   const [w, h] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
@@ -100,11 +100,8 @@ export function createStickers(guri) {
 
     /** Saves the file of one. @param {string} data in base64 @returns {Promise<string>} its name in the folder of the images */
     async keep(data) {
-      const bytes = await stickerOf(data).catch(({ message }) => { throw new Fatal(`that image cannot be a sticker: ${message}`, 400); });
-      const file = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.webp`;
-      mkdirSync(guri.images, { recursive: true });
-      if (!existsSync(join(guri.images, file))) writeFileSync(join(guri.images, file), bytes);
-      return file;
+      const bytes = await stickerOf(data).catch(({ code, message }) => { throw new Fatal(`that image cannot be a sticker: ${code === "ERR_IMAGE_TOO_MANY_PIXELS" ? `it has more pixels than ${MAX_SIDE} x ${MAX_SIDE}` : message}`, 400); });
+      return saveImage(guri.images, bytes, "webp");
     },
 
     /** Gives one to a person, with another name if they have one with that. @returns {{ name: string, sticker: string }} */
@@ -120,6 +117,15 @@ export function createStickers(guri) {
       known.set(person, [one, ...mine]);
       guri.onChange();
       return one;
+    },
+
+    /** Its file stays, because messages can have it. */
+    remove(person, name) {
+      const [message] = guri.find("a.name = ? AND m.content ->> '$.name' = ? AND m.content ->> '$.sticker' IS NOT NULL AND m.content ->> '$.text' IS NULL", person, name);
+      if (!message) throw new Fatal("you have no sticker with that name", 404);
+      guri.sql("UPDATE messages SET content = jsonb_remove(content, '$.sticker', '$.name') WHERE id = ?", message.id);
+      known.delete(person);
+      guri.onChange();
     },
   };
 }
@@ -142,6 +148,13 @@ export const stickersPaths = (guri, messageOf) => ({
       const { text, sticker } = messageOf(message, who).content;
       if (!sticker) throw new Fatal("that message has no sticker", 400);
       return guri.stickers.add(who.person, name ?? text.match(ONLY)[1], sticker);
+    },
+  },
+  "DELETE /stickers/:name": {
+    by: "person", params: ["name"], help: "take a sticker away from yours. The messages that have it keep it",
+    run({ name }, { person }) {
+      guri.stickers.remove(person, name);
+      return {};
     },
   },
 });

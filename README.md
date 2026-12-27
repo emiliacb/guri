@@ -21,7 +21,7 @@ bun src/main.js tui       # the terminal
 bun src/main.js desktop   # a window of its own, which says how to build it the first time
 ```
 
-Write `@guri hello`. For the rest ask it in your own words, press `?` with nothing written to see the keys, or write `/help`.
+Write `@guri hello`. For the rest ask it in your own words, press `?` with nothing written to see the keys, or write `/help`. `:wave:` alone sends your sticker with that name, and Alt+Shift+← and → move the edge of the sidebar that has the keys.
 
 **On a server**, with one click and an account there. $7.25 a month: $7 for the smallest server and $0.25 for the disk that keeps your data. The logs give a link that makes you the owner, and [deploy](deploy/README.md) says that, how to bring a new version and take a copy of the data, and another platform.
 

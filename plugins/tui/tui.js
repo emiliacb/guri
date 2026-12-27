@@ -10,7 +10,7 @@ import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitAt, hitsOf, rowOf, textOf } from "./hits.js";
-import { attachImages } from "./images.js";
+import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
@@ -439,7 +439,10 @@ function openScreen(app, attach, { saved, save }) {
     if (!hasInput()) return;
     if (asking) return keys.write(asking.heading ? text : withoutSpaces(text));
     busy++;
-    attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
+    attaching = attaching.then(async () => {
+      const made = await makeSticker(text, editor.line, (given) => app.call("POST /stickers", given));
+      return made ? `\x05\x15${made}` : attachImages(text, attach);
+    }).catch((error) => {
       failed++;
       state.notice = error.message;
       return text;

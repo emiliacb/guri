@@ -43,6 +43,7 @@ test("of one that moves it is the first frame, and what is not an image is not o
   const moving = (await movingOf(discOf(64, 40, [20, 90, 200]))).toString("base64");
   expect((await emilia.ask("POST /stickers", { data: moving, name: "moves" })).name).toBe("moves");
   await expect(emilia.ask("POST /stickers", { data: btoa("hello"), name: "no" })).rejects.toThrow("cannot be a sticker");
+  await expect(emilia.ask("POST /stickers", { data: data(4097, 4096), name: "no" })).rejects.toThrow("it has more pixels than 4096 x 4096");
   await expect(emilia.ask("POST /stickers", {})).rejects.toThrow("missing");
 });
 
@@ -74,6 +75,16 @@ test("its name alone sends it, only from who has it, and only who reads that cha
 test("two with the same name do not get in the way", async () => {
   expect((await emilia.ask("POST /stickers", { data: data(50, 50), name: "my-wave" })).name).toBe("my-wave-2");
   expect((await emilia.ask("GET /stickers")).find(({ name }) => name === "my-wave")).toEqual(wave);
+});
+
+test("one is removed only from who removes it, and the messages keep it", async () => {
+  const { sticker } = await ana.ask("POST /stickers", { data: data(40, 40), name: "año" });
+  await expect(emilia.ask(`DELETE /stickers/${encodeURIComponent("año")}`)).rejects.toThrow("no sticker with that name");
+  await ana.ask(`DELETE /stickers/${encodeURIComponent("año")}`);
+  expect([await ana.ask("GET /stickers"), createStickers(guri).of("ana"), await imageOf(ana, sticker)]).toEqual([[wave], [wave], 404]);
+  await ana.ask(`DELETE /stickers/${wave.name}`);
+  expect([await ana.ask("GET /stickers"), await imageOf(ana, wave.sticker)]).toEqual([[], 200]);
+  expect(await emilia.ask("GET /stickers")).toContainEqual(wave);
 });
 
 test("an agent sees one, and sends the ones of who it talks with, but in a channel only what is already there", async () => {

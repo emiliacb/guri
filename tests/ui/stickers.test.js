@@ -7,7 +7,7 @@ import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { createGateway, until } from "../setup.js";
 import { discOf } from "../stickers.js";
-import { createTerminal } from "../terminal.js";
+import { DOWN, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -78,6 +78,25 @@ test("its name is completed while it is written", async () => {
   await press("Enter", "\r");
   await until(() => last().text === ":sun:" && value('document.querySelectorAll("#thread .sticker").length === 3'), "it was sent");
   expect(errors).toEqual([]);
+});
+
+test("one is removed from the picker, after a question", async () => {
+  guri.stickers.add("emilia", "old", await guri.stickers.keep(discOf(30, 30).toString("base64")));
+  await click('[aria-label="Stickers"]');
+  await until(() => value('document.querySelectorAll(".picker .tile img[src]").length === 3'), "they are there");
+  await value(`document.querySelector('.picker [aria-label="Remove old"]').focus()`);
+  await shot("picker-remove");
+  await click('.picker [aria-label="Remove old"]');
+  await has(".dialog", ":old: goes away");
+  await shot("picker-question");
+  await press("Escape");
+  await gone(".dialog");
+  expect(namesOf("emilia")).toContain("old");
+  await click('[aria-label="Stickers"]');
+  await click('.picker [aria-label="Remove old"]');
+  await click(".dialog button", "Remove");
+  await until(() => !namesOf("emilia").includes("old"), "it is removed");
+  await gone(".dialog");
 });
 
 test("from the start screen it goes where the place says, asks for it if it is missing, and what was half written stays", async () => {
@@ -178,6 +197,11 @@ test("in the window one is made, sent and saved", async () => {
   guri.send(":leaf:", { channel: sales, author: "ana" });
   await desktop.press("Save this sticker");
   await until(() => namesOf("emilia").includes("leaf"), "it is one of hers");
+  await desktop.press("stickers");
+  await desktop.press("Remove leaf");
+  await desktop.sees(":leaf: goes away");
+  await desktop.key("enter");
+  await until(() => !namesOf("emilia").includes("leaf"), "it is removed");
 });
 
 test("the terminal shows its name, and sends one by it", async () => {
@@ -189,4 +213,27 @@ test("the terminal shows its name, and sends one by it", async () => {
   await terminal.press("\r", "\r");
   await until(() => last().text === ":moon:" && last().sticker, "it was sent");
   await terminal.sees("[sticker :moon:]");
+});
+
+test("in the terminal one is made from the path of an image, and removed after a question", async () => {
+  const path = join(folder, "Star.png");
+  writeFileSync(path, discOf(44, 44, [200, 60, 60]));
+  const paste = () => terminal.press(`\x1b[200~${path}\x1b[201~`);
+  await terminal.press(":");
+  await terminal.sees("drop an image here");
+  await paste();
+  await until(() => namesOf("emilia").includes("star"), "it has the name of its file");
+  await terminal.press("\r");
+  await until(() => last().text === ":star:" && last().sticker, "it was sent");
+  await terminal.press(":sta");
+  await terminal.chooses(":star:");
+  await terminal.press("\x0f");
+  await terminal.sees(":star: goes away");
+  await terminal.press(DOWN, "\r");
+  expect(namesOf("emilia")).toContain("star");
+  await terminal.press("\x0f", "\r");
+  await until(() => !namesOf("emilia").includes("star"), "it is removed");
+  await terminal.press("\x15", ":comet");
+  await paste();
+  await until(() => namesOf("emilia").includes("comet"), "it has the name that was written");
 });

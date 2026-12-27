@@ -234,7 +234,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     state.notice = "";
     edit(action.path, action.input).then((output) => {
       if (Number.isInteger(output?.join)) go(output.join);
-      app.refresh(view);
+      if (view) app.refresh(view);
     });
   }
 
