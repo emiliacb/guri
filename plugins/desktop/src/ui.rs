@@ -267,7 +267,7 @@ impl Ui {
     }
 
     /// The key of the line of a heading of the note.
-    pub fn heading(&self, at: usize) -> Option<String> {
+    fn heading(&self, at: usize) -> Option<String> {
         Some(format!("{NOTE}/lines/{}", self.note.note.lines[self.headings().nth(at)?].id))
     }
 

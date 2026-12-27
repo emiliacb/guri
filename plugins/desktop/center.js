@@ -4,7 +4,7 @@ import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js
 import { ROOM } from "./format.js";
 import { OVER, pageKey, pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
-import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
+import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
 const BESIDE = 880; // the narrowest center with the titles of a page at its side
@@ -59,6 +59,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end", long: true });
     },
     leave: () => center.leave(),
+    back: () => center.back(),
     profile: (name) => center.openProfile(name),
     /** What changed in a message. */
     log(id) {
@@ -77,7 +78,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.shown().filters.calendar?.turn(months);
     },
     run(id, i) {
-      const { title, actions } = find(id);
+      const { title, actions, beside } = find(id);
+      if (!i && beside) return center.run(id);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */
@@ -114,6 +116,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       const known = view && app.views().find(({ path }) => path === view.path);
       if (view && !known) state.center = undefined; // its plugin was taken away
       return known && { ...known, view };
+    },
+    /** The row that is open next to the conversation, if there is one. */
+    beside(narrow) {
+      const open = center.beside();
+      return open && besideTree(open, center.chosen(), narrow);
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
