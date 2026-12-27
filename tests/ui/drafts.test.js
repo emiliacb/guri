@@ -17,9 +17,9 @@ beforeAll(async () => {
   mkdirSync(draft, { recursive: true });
   writeFileSync(join(draft, "weather.js"), "export const read = () => ({ rows: [] });");
   writeFileSync(join(draft, "plugin.json"), JSON.stringify({ about: { title: "Weather", help: "The weather of each city" }, "GET /weather": { function: "read", by: "person", help: "the weather", view: "Weather" } }));
-  await terminal.open();
   await page.open();
   await page.login();
+  await terminal.open();
 }, 30_000);
 afterAll(async () => {
   terminal.screen.kill();
@@ -31,19 +31,17 @@ test("in the page", async () => {
   await page.click("button", "Use it");
   await page.has(".dialog", "GET /weather");
   expect(existsSync(own)).toBe(false);
+  await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Use it");
   await until(() => existsSync(own), "it is used");
+  await until(() => page.value("!globalThis.isBefore"), "the page opens again, as with each change of a plugin");
   await page.has("h2, h3", "Made for this guri");
   await until(() => page.value('document.querySelector("#left .tabs").textContent.includes("Weather")'), "its tab is there");
-  await until(() => page.value('!document.querySelector(".dialog")'), "it does not ask anymore");
-  await until(async () => { // the page goes to its top when the option that was pressed is gone
-    await page.click("section .setting:last-child button", "Take it away");
-    await Bun.sleep(100);
-    return page.value('Boolean(document.querySelector(".dialog"))');
-  }, "it asks before");
+  await page.click("section .setting:last-child button", "Take it away");
   await page.click(".dialog button", "Take it away");
   await until(() => existsSync(draft) && !existsSync(own), "it waits again");
   await page.has("button", "Use it");
+  await Bun.sleep(1_000); // the terminal opens again too
   expect(page.errors).toEqual([]);
 });
 
