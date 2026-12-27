@@ -42,7 +42,8 @@ impl Drawing<'_> {
             made = made.clip_y();
         }
 
-        let Some(face) = how.get("face") else { return made };
+        // Not before it moves: over it, even unseen, it takes the mouse from the message.
+        let Some(face) = how.get("face").filter(|_| self.ui.moved.contains(&key) || self.ui.moved.contains(&format!("small {key}"))) else { return made };
         let mut face_of = self.node(face);
         if let Some(what) = how.get("do").cloned().filter(|_| self.ui.moved.contains(&format!("small {key}"))) {
             face_of = face_of.on_press(move |_: &mut Ui| act(&what)).cursor(Cursor::Pointer);
@@ -57,7 +58,6 @@ impl Drawing<'_> {
 
     /// Where one that stays is in what scrolls. It is where `center` and `reveal` go: of the one that is stuck they see it in view.
     pub(super) fn place(&self, node: &Value) -> Option<El> {
-        node.get("stays")?;
         let key = string(node, "key");
         let high = self.ui.heights.get(key)?.min(self.ui.seen[1] * TALL);
         Some(rune::col().key(format!("place {key}")).pin(Some(0.0), Some(0.0), Some(0.0), None).h(high))

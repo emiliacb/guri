@@ -122,9 +122,10 @@ check("what scrolls says when its end is far", async () => {
 });
 
 check("a click on what stays goes to it only when it is small at the top, and before that to what is there", async () => {
-  const stays = { key: "1", small: 40, top: 0, do: ["go"], face: col({ key: "small one", h: 40 }) };
+  const face = col({ key: "small one", h: 66, fill: "back", role: "button", label: "a: said" });
+  const stays = { key: "1", small: 66, top: 0, do: ["go"], face };
   const rows = Array.from({ length: 12 }, (_, i) => col({ key: `row ${i}`, h: 50 }));
-  window.show("root", col({ key: "under", wide: true, tall: true, scroll: "y" }, col({ key: "exchange" }, col({ key: "one", stays }, button("Under", ["under"], { h: 40 }), col({ h: 80 })), rows)));
+  window.show("root", col({ key: "under", wide: true, tall: true, scroll: "y" }, col({ h: 40 }), col({ key: "exchange" }, col({ key: "one", stays }, button("Under", ["under"], { h: 40 })), rows)));
   await act({}); // it is drawn
   expect(await act({ do: "click", key: "button Under" })).toContainEqual({ act: ["under"] });
   await act({ do: "wheel", x: 300, y: 200, by: -300 });
