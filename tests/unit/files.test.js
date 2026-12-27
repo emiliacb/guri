@@ -15,16 +15,16 @@ beforeEach(() => {
 const who = { bot: "guri", channel: 1, person: "emilia" };
 
 /** A computer: a home, and what was sent to it. */
-function computer(dir) {
+function computer(dir, { skel, pause = false, first = "" } = {}) {
   const home = newFolder();
   const said = [];
-  const run = async ({ command: [, ...rest], input }) => {
+  const run = async ({ command: [, flag, script], input }) => {
     said.push(input);
-    const program = Bun.spawn([process.execPath, ...rest], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const program = Bun.spawn([process.execPath, flag, first + script], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
     const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
     return { code, output, errors };
   };
-  const files = filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false }, key: bucket.secret, dir, part: 1_000, limit: 100_000, wait: 500, run });
+  const files = filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause }, key: bucket.secret, dir, part: 1_000, limit: 100_000, wait: 500, skel, run });
   const put = (path, text, time) => {
     mkdirSync(join(home, path, ".."), { recursive: true });
     writeFileSync(join(home, path), text);
@@ -87,6 +87,31 @@ test("what is newer in the computer is not written over, and nothing is deleted"
   other.put("folder", "a file where the copy has a folder", 3_000_000);
   expect((await other.back(who)).kept).toEqual(["changed", "folder/in"]);
   expect([other.read("changed"), other.read("older"), other.read("only here")]).toEqual(["written here after", "from the copy", "kept"]);
+});
+
+test("what changes while it is read is read again, with the programs stopped", async () => {
+  const { dir, next } = await start();
+  // It stands for a program that writes until it is stopped: it writes when the copy goes to stop them, and none is stopped here.
+  const writes = 'const disk = require("node:fs"); const is = disk.existsSync; disk.existsSync = (path) => path === "/proc/self/stat" ? (disk.writeFileSync(process.env.HOME + "/db", "written last"), false) : is(path);\n';
+  const busy = computer(dir, { pause: true, first: writes });
+  await busy.back(who);
+  busy.put("db", "written first");
+  await busy.copy(who);
+  const other = next();
+  await other.back(who);
+  expect(other.read("db")).toBe("written last");
+});
+
+test("a file that a new computer is born with gives way to the one of the copy", async () => {
+  const { dir, first } = await start();
+  first.put(".profile", "as they changed it", 1_000_000);
+  await first.copy(who);
+  const skel = newFolder();
+  writeFileSync(join(skel, ".profile"), "as it is born");
+  const other = computer(dir, { skel });
+  other.put(".profile", "as it is born", 2_000_000);
+  await other.back(who);
+  expect(other.read(".profile")).toBe("as they changed it");
 });
 
 test.each([["a part is refused", { method: "PUT", match: "/packs/", after: 1, kind: "500" }], ["the list is refused", { method: "PUT", match: "/index/", kind: "500" }], ["the record is refused", { method: "PUT", match: "/records/", kind: "500" }], ["the bucket stops answering", { method: "PUT", match: "/records/", kind: "hang" }]])("a copy that fails because %s leaves the one before, and the next one is whole", async (_, fail) => {

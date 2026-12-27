@@ -60,7 +60,7 @@ function walk(seen, unread, left, folder = "") {
 
 /** Every program of this user but this one and whoever waits for it stops while the files are read, so all of them are of one moment. */
 function pause() {
-  if (!fs.existsSync("/proc/self/stat")) return () => {};
+  if (!fs.existsSync("/proc/self/stat")) return () => true;
   const parentOf = (pid) => Number(fs.readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").pop().split(" ")[1]);
   const keep = new Set();
   for (let pid = process.pid; pid > 1; pid = parentOf(pid)) keep.add(pid);
@@ -76,27 +76,30 @@ function pause() {
       } catch {} // it ended
     }
   }
-  if (!stopped.size) return () => {};
+  if (!stopped.size) return () => true;
   const watch = spawn("sh", ["-c", `sleep ${STOPPED_AT_MOST}; kill -CONT ${[...stopped].join(" ")}`], { detached: true, stdio: "ignore" });
+  const since = Date.now();
+  /** Returns whether they were stopped all the time. */
   return () => {
+    const whole = Date.now() - since < (STOPPED_AT_MOST - 1) * 1_000;
     for (const pid of stopped) try { process.kill(pid, "SIGCONT"); } catch {}
     try { process.kill(-watch.pid); } catch {}
+    return whole;
   };
 }
 
-/** Writes what changed to files of its own while the programs are stopped, and sends them after. */
+/**
+ * Reads what changed while the programs go on, and then, with them stopped, what changed meanwhile: they stop only for a moment. It writes to
+ * files of its own, which it sends after.
+ */
 async function copy({ id, last, key, part, limit, put, indexPut, pause: stops }) {
   if (!fs.existsSync(READY)) throw new Error("the files of this computer are not back yet");
   const temp = join(STATE, "tmp");
   fs.rmSync(temp, { recursive: true, force: true });
   fs.mkdirSync(temp, { recursive: true });
   const before = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, "utf8")) : {};
-  const prior = new Map(before.id === last ? before.files.map((one) => [one.path, one]) : []);
-  const files = [];
-  const unread = [];
-  const left = [];
   const buffer = Buffer.alloc(part);
-  let [used, parts, size] = [0, 0, 0];
+  let [used, parts] = [0, 0];
   const flush = () => {
     if (!used) return;
     if (parts >= put.length) throw new Error("the home is bigger than what can be copied");
@@ -105,8 +108,9 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
     used = 0;
   };
 
-  const resume = stops ? pause() : () => {};
-  try {
+  function read(prior) {
+    const [files, unread, left] = [[], [], []];
+    let size = 0;
     walk((path, type, stat) => {
       const one = { path, type, mode: stat.mode & 0o7777, time: stat.mtimeMs };
       if (type === "l") return files.push({ ...one, to: fs.readlinkSync(join(HOME, path)) });
@@ -119,33 +123,46 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
       try { from = fs.openSync(join(HOME, path), "r"); } catch { return unread.push(path); }
       const at = parts * part + used;
       let length = 0;
-      for (let read; (read = fs.readSync(from, buffer, used, part - used, null)) > 0;) {
-        used += read;
-        length += read;
+      for (let got; (got = fs.readSync(from, buffer, used, part - used, null)) > 0;) {
+        used += got;
+        length += got;
         if (used === part) flush();
       }
       fs.closeSync(from);
       files.push({ ...one, size: length, changed: stat.ctimeMs, pack: id, at });
     }, unread, left);
-    flush();
-  } finally { resume(); }
+    return { files, unread, left };
+  }
 
-  const listed = JSON.stringify(files);
-  if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
-  const sent = async (url, bytes) => {
-    await ask(url, { method: "PUT", body: bytes });
-    return { size: bytes.length, md5: createHash("md5").update(bytes).digest("hex") };
-  };
-  const done = { parts: [], packs: [...new Set(files.flatMap(({ pack }) => pack ?? []))], left, unread };
-  for (let n = 0; n < parts; n++) done.parts.push(await sent(put[n], fs.readFileSync(join(temp, String(n)))));
-  done.index = await sent(indexPut, seal(key, `${id}/index`, Buffer.from(listed)));
-  fs.rmSync(temp, { recursive: true, force: true });
-  fs.writeFileSync(INDEX, JSON.stringify({ id, files })); // if the copy is not recorded, the next one does not find it as the last and reads all again
-  return done;
+  try {
+    const prior = new Map(before.id === last ? before.files.map((one) => [one.path, one]) : []);
+    for (const one of read(prior).files) prior.set(one.path, one);
+    const resume = stops ? pause() : () => true;
+    let taken;
+    let whole;
+    try {
+      taken = read(prior);
+      flush();
+    } finally { whole = resume(); }
+    if (!whole) throw new Error("too much changed to read it while the programs were stopped");
+    const { files, unread, left } = taken;
+
+    const listed = JSON.stringify(files);
+    if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
+    const sent = async (url, bytes) => {
+      await ask(url, { method: "PUT", body: bytes });
+      return { size: bytes.length, md5: createHash("md5").update(bytes).digest("hex") };
+    };
+    const done = { parts: [], packs: [...new Set(files.flatMap(({ pack }) => pack ?? []))], left, unread };
+    for (let n = 0; n < parts; n++) done.parts.push(await sent(put[n], fs.readFileSync(join(temp, String(n)))));
+    done.index = await sent(indexPut, seal(key, `${id}/index`, Buffer.from(listed)));
+    fs.writeFileSync(INDEX, JSON.stringify({ id, files })); // if the copy is not recorded, the next one does not find it as the last and reads all again
+    return done;
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
 /** Writes what is missing or older here than in the copy. Nothing that is newer here is written over, and nothing is deleted. */
-async function back({ record }) {
+async function back({ record, skel }) {
   fs.mkdirSync(STATE, { recursive: true });
   if (fs.existsSync(READY)) return {};
   if (!record) {
@@ -162,6 +179,10 @@ async function back({ record }) {
     return cached.bytes;
   }
 
+  /** Whether it is as a new user is born with it: nobody wrote it here, whatever its time says. */
+  const isBorn = (path) => {
+    try { return fs.readFileSync(join(skel, path)).equals(fs.readFileSync(join(HOME, path))); } catch { return false; }
+  };
   const folders = [];
   const kept = [];
   const hasFolder = (path) => fs.statSync(join(HOME, dirname(path)), { throwIfNoEntry: false })?.isDirectory(); // not if a file of this computer has its name
@@ -176,7 +197,7 @@ async function back({ record }) {
       continue;
     }
     const here = statOf(one.path);
-    if (here && (one.type === "l" || !here.isFile() || here.mtimeMs >= one.time - 1)) {
+    if (here && (one.type === "l" || !here.isFile() || (here.mtimeMs >= one.time - 1 && !isBorn(one.path)))) {
       if (here.mtimeMs > one.time + 1) kept.push(one.path);
       continue;
     }
