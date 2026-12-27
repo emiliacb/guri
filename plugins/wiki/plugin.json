@@ -2,7 +2,7 @@
   "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki", "in": "wiki" },
   "GET /wiki/pages": { "function": "listed", "by": "person", "params": ["of?"], "help": "the pages of the wiki, for a link to one, or what the one with that id says. It does not count as opened" },
-  "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them. Without words, all of them, the last opened first" },
+  "GET /wiki/search": { "function": "search", "by": "person", "params": ["q", "from?", "has?", "since?", "until?"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them. Without words, all of them, the last opened first. from, has (link or image), since and until (when it last changed, in milliseconds) leave only the ones that are like that" },
   "wiki/read": {
     "function": "look",
     "by": "bot",

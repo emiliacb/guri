@@ -80,6 +80,18 @@ test("in:wiki takes who wrote, what it has and the day", async () => {
   expect([await pages("in:wiki from:emilia before:today"), await pages("in:wiki after:today"), await pages("in:wiki is:open")]).toEqual([[], [], []]);
 });
 
+test("in:wiki finds a page by who changed it last, and by its pictures", async () => {
+  await guri.call("POST /wiki/pages", { name: "plans", text: "a plan" }, { person: "emilia" });
+  await client(guri).login("ana");
+  guri.join("wiki", "ana");
+  guri.join("wiki/plans", "ana");
+  const [, from] = /^from: (\S+)/.exec(await guri.call("wiki/read", { channel: "wiki/plans" }, { person: "emilia" }));
+  await guri.call("PATCH /wiki/pages", { channel: "wiki/plans", text: "[image plan.png]", from }, { person: "ana" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title) ?? [];
+  expect(await pages("in:wiki from:@ana has:image")).toEqual(["Plans"]);
+  expect(await pages("in:wiki from:emilia has:image")).toEqual(["Plans"]);
+});
+
 test("in:wiki has only pages, and without words all of them, the last opened first", async () => {
   for (const name of ["zoos", "bars"]) await guri.call("POST /wiki/pages", { name, text: "a quiet place" }, { person: "emilia" });
   const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title);

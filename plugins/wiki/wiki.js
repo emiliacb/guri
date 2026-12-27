@@ -100,11 +100,11 @@ function linksTo(read, pages, { id }) {
 
 /**
  * The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened
- * last first. The operators of a search also ask who wrote a part of it (`from`), what it has (`has`) and when it last changed.
+ * last first. The operators of a search also ask who wrote a part of it or changed it last (`from`), what it has (`has`) and when it last changed.
  */
 export async function search({ q, from = [], has = [], since, until }, who) {
   /** Whether a page is what they ask for. */
-  const fits = ({ text, parts, changed }) => [from].flat().every((name) => parts.some(({ author }) => author.toLowerCase() === name))
+  const fits = ({ text, parts, changed }) => [from].flat().every((name) => [changed?.by, ...parts.map(({ author }) => author)].some((one) => one?.toLowerCase() === name))
     && [has].flat().every((what) => (what === "link" ? /https?:\/\/\S/i : /\[image [^\]]*\]/).test(text))
     && !(since && !(changed?.at >= since)) && !(until !== undefined && !(changed?.at < until));
   const words = wordsIn(q);
