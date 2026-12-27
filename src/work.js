@@ -79,8 +79,8 @@ export function createWork(guri) {
     const who = whoOf(bot, work, signal);
     const answers = answersOf(at);
     const answer = async (what, input) => answers[what](input);
-    const there = at.whole && guri.hosts.turnOf(who);
-    if (there) return void await turnInside(guri, there, answer, who);
+    at.there ??= (at.whole && await guri.hosts.turnOf(who)) || "";
+    if (at.there) return void await turnInside(guri, at.there, answer, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     await loop(answer, (program) => guri.call("program/run", program, who));
   }

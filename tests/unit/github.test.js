@@ -194,7 +194,7 @@ test("what an agent asks for has to be of its app", async () => {
 });
 
 /** The one that the last command got in its machine. */
-const tokenIn = ({ commands }) => commands.map(({ stdin }) => stdin?.includes("GH_TOKEN") && JSON.parse(stdin).value.env.GH_TOKEN).findLast(Boolean);
+const tokenIn = ({ commands }) => commands.map(({ env, stdin }) => env?.GH_TOKEN ?? (stdin?.includes("GH_TOKEN") && JSON.parse(stdin).value.env.GH_TOKEN)).findLast(Boolean);
 
 /** The same data, with a machine for each agent. */
 async function withMachines(work) {

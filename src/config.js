@@ -10,7 +10,7 @@ import { changed, warningOf } from "./keys.js";
 /** What the channels have in "/" and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
   host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
-  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there, or only its commands, and the rest where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
+  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there while that machine is on, or always only its commands. The rest is where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
@@ -90,6 +90,13 @@ export function setKeys(guri, person, name, keys) {
   guri.onChange();
   return warningOf(mine, name);
 }
+
+/**
+ * The private conversations that a person pinned or moved, by the id of the channel: whether it is `pinned`, and when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
+ * @returns {Record<string, { pinned?: boolean, at?: number }>}
+ */
+export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
+export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
