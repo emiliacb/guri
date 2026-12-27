@@ -157,6 +157,7 @@ export function createHand({ stage, parts, sides, on }) {
     on.taken();
     parts.take(fly.id);
     const from = parts.carried().to;
+    fly.isCarried = true;
     fly.lands = false;
     fly.past = [{ x, y, at: performance.now() }];
     stage.hand = { fly, from, to: from, x, y, off: { x: x - fly.x.x, y: y - fly.y.x }, over: from.side, slowFor: 0 };

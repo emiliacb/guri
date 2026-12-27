@@ -127,18 +127,19 @@ test("a question is answered with the mouse, and with words", async () => {
   expect(answers.pop()).toEqual({ id: 78, answers: ["by week", ["Free"]] });
 });
 
-test("a conversation has how many of its chats are done, and one line for each", async () => {
+test("a conversation has one line for its chats, which opens the list of them", async () => {
   await click("#goal .up", "Asked in #sales");
   await opens("#sales");
-  await click(".message .together", "1 of 5 done");
-  await has(".goal-line.needs", "Which price do people see first?");
-  await has(".goal-line.done", "Goal met");
-  await click(".message .together");
-  await gone(".goal-line");
+  await click(".opened-go", "and 3 more");
+  await has(".opened.asks", "Which price do people see first?");
+  await has(".opened", "Goal met");
+  await click(".opened-go[aria-expanded='true']");
+  await gone(".opened.asks");
   await press("ArrowUp");
-  await has(".goal-line.chosen", "days");
-  await press("ArrowUp");
-  await press("ArrowUp");
+  await has(".opened.chosen", "and 3 more");
+  await press("ArrowRight");
+  for (let i = 0; i < 3; i++) await press("ArrowDown");
+  await has(".opened.chosen", "publish");
   await press("Enter", "\r");
   await opens("publish");
   await has("#goal", "Goal: publish is ready");

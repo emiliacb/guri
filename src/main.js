@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
- * The command `guri`. When it runs from the source, `guri gateway` is two processes: this one watches the code, and the other one
- * has all of guri, and opens the ones of the plugins that programs.js says. When the code changes this one checks the new version
- * apart, and if it works it closes the other and opens it again with it. So this file imports nothing of guri up here: it would stay
- * with the version that was there when it opened.
+ * The command `guri`. `guri gateway` is two processes: this one opens the other again when it asks for it, and the other one has all
+ * of guri, and opens the ones of the plugins that programs.js says. When it runs from the source, this one also watches the code:
+ * when it changes it checks the new version apart, and if it works it closes the other and opens it again with it. So this file
+ * imports nothing of guri up here: it would stay with the version that was there when it opened.
  *
  * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
  */
@@ -42,6 +42,7 @@ async function runGateway() {
   const guri = new Guri(dir, await messagesKey(dir));
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
+  guri.restart = () => process.exit(CHANGED);
   await openGateway(guri, Boolean(key));
   process.on("message", async ({ failed }) => {
     if (failed) return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
@@ -57,7 +58,7 @@ async function runPlugins() {
   process.send(servePlugins(new Plugins(dir), join(dir, file)));
 }
 
-/** Opens the gateway in another process, and again each time that the code changes. */
+/** Opens the gateway in another process, and again each time that the code changes, or that it asks for it. */
 function watchGateway() {
   const plugins = [join(dir, "plugins"), join(import.meta.dir, "..", "plugins")];
   let gateway;
@@ -69,7 +70,7 @@ function watchGateway() {
 
   function open(...more) {
     opened = Date.now();
-    gateway = Bun.spawn([process.execPath, import.meta.path, "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code) => ended(code) });
+    gateway = Bun.spawn([process.execPath, ...(PACKED ? [] : [import.meta.path]), "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code) => ended(code) });
   }
 
   function ended(code) {
@@ -97,7 +98,7 @@ function watchGateway() {
     clearTimeout(timer);
     timer = setTimeout(check, RELOAD_MS);
   };
-  watch(import.meta.dir, (_, name) => { if (/\.(js|sql)$/.test(name)) changed(); });
+  if (!PACKED) watch(import.meta.dir, (_, name) => { if (/\.(js|sql)$/.test(name)) changed(); });
   // Of the plugins only the ones that have a path that is not of a screen: the screens are not in this process, and open again on their own.
   const reaches = (manifest) => {
     try {
@@ -105,7 +106,7 @@ function watchGateway() {
       return paths.some((path) => !paths.includes(`${path.split("/")[0]}/ui/open`));
     } catch { return existsSync(manifest); } // one that cannot be read is for the check to say
   };
-  for (const place of plugins) {
+  for (const place of PACKED ? [] : plugins) {
     mkdirSync(place, { recursive: true });
     const reached = new Set(readdirSync(place).filter((plugin) => reaches(join(place, plugin, "plugin.json")))); // so one that is taken away ends too
     watch(place, { recursive: true }, (_, name) => {
@@ -122,10 +123,10 @@ function watchGateway() {
 
 async function main() {
   if (!command || help) return console.log(HELP);
-  if (command === "gateway" && !PACKED) return watchGateway();
+  if (command === "gateway") return watchGateway();
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
-  if (command === "gateway" || command === "run-gateway") return runGateway();
+  if (command === "run-gateway") return runGateway();
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, url);

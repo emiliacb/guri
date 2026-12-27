@@ -15,7 +15,6 @@ const BODIES = {
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   computer: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h8a1 1 0 0 1 1 1"/>',
-  elbow: '<path stroke-width="2.25" d="M1.125 0v9a9.375 9.375 0 0 0 9.375 9.375H24"/>',
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   filter: '<path d="M4 7h16M7 12h10M10 17h4"/>',

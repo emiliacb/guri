@@ -5,7 +5,7 @@ import { signs } from "./keys.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });
@@ -15,7 +15,8 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
-  text: ({ value }) => [(isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: "quiet", under: "strong", anywhere: true, right: true, maxw: 364 })],
+  text: ({ value, to }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: "quiet", under: "strong", anywhere: true, right: true, maxw: 364 }), to && small("Change", ["set", "section", to])],
+  meters: () => [],
   write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
     row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: CORNER.small, border: "strong", focused: "accent", fill: "raised", ...(kind === "number" && { help: `From ${min} to ${max}` }) }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
@@ -30,12 +31,17 @@ const CONTROLS = {
   action: ({ label, danger }, at) => [small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
+const METER = 148;
+const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role: "meter", label: `${title}: ${said}` },
+  text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
+  row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
+
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
 function optionNode(option, at, first, now, who) {
   const { title, help, note, type, kind, value } = option;
   const { isNew, isChoosing, isWaiting, problem, form } = now;
   return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, who && avatar(who.app, title),
-    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" })),
+    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }), type === "meters" && option.meters.length > 0 && row({ gap: 24, pt: 8, wide: true }, option.meters.map(meterNode))),
     !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" ? `${node.label}: ${title}` : node.label }))), form);
 }
 
@@ -227,7 +233,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     isWriting: () => Boolean(writing) || shown.some(isNew),
     keys: () => waiting ? { any: ["set", "pressed"] } : writing || shown.some(isNew) ? {} : { escape: ["set", "leave"], up: ["set", "step", -1], down: ["set", "step", 1] },
     tree() {
-      const { error } = panel.read();
+      const { error } = panel.read(at);
       const section = current();
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false },

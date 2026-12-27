@@ -1,5 +1,5 @@
 /** The title of a part of the sidebars: the name of a view that opens in the center, the one of a list that folds, or the tabs of the ones that are together. */
-import { button, element, named } from "./element.js";
+import { button, element, hide, named, say } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
@@ -64,18 +64,18 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
         tab.classList.toggle("coming", one.of === coming);
         tab.classList.toggle("unseen", Boolean(one.news));
         tab.classList.toggle("chosen", one === chosen);
-        tab.lastChild.hidden = !one.news;
+        hide(tab.lastChild, !one.news);
         tab.ariaExpanded = one.front ? String(!folded) : null;
       },
     });
     head.classList.toggle("together", heads.length > 1);
-    part.total.textContent = count || "";
+    say(part.total, count || "");
     part.turn.toggleAttribute("data-open", !folded && (group.rows.length > 0 || Boolean(group.note))); // not on the fold spring, which takes longer than an arrow may
   } else {
     const [open] = head.children;
     open.ariaExpanded = front.folded === undefined ? null : String(!front.folded);
     open.ariaCurrent = front === current ? "page" : null;
-    open.lastChild.hidden = !front.news;
+    hide(open.lastChild, !front.news);
   }
   head.classList.toggle("current", !titled && front === current);
   head.classList.toggle("chosen", !titled && front === chosen);

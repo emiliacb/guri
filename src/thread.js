@@ -20,9 +20,6 @@ export function channelText({ deadline, goal, description }) {
   return [due, goal, description].filter(Boolean).join(" · ");
 }
 
-/** What the message that a new subchannel leaves in the one above says of it. */
-export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
-
 /** What a message says of its thread, below its text. */
 export const answersOf = ({ count }) => `${count} answer${count === 1 ? "" : "s"}`;
 
@@ -86,14 +83,14 @@ export function dayName(at) {
 }
 
 /**
- * What threadOf() says, or withChats() of it, with the days, for a screen that puts them apart. With `again` a message goes under the name of the one above.
+ * What threadOf() says, or withOpened() of it, with the days, for a screen that puts them apart. With `again` a message goes under the name of the one above.
  * @param {any[]} items
  * @param {boolean} busy
  */
 export function blocksOf(items, busy) {
   const blocks = [];
   let previous;
-  for (const { type, message, chats, text, asks } of items) {
+  for (const { type, message, line, rows, asks } of items) {
     if (type === "reply" && !busy) continue;
     if (!message) {
       blocks.push({ key: type, type });
@@ -105,7 +102,7 @@ export function blocksOf(items, busy) {
       previous = undefined;
     }
     const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
-    blocks.push({ key: message.id, type, message, again, asks, chats, text });
+    blocks.push({ key: message.id, type, message, again, asks, line, rows });
     previous = message;
   }
   return blocks;

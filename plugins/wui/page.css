@@ -43,7 +43,7 @@
   *, ::before, ::after { corner-shape: squircle; }
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
-.pulse, .news, .avatar.person, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
+.pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
 [data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
@@ -136,8 +136,6 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 .side { position: relative; }
 .side .news { position: absolute; top: calc(50% - 12px); right: calc(50% - 13px); box-shadow: 0 0 0 2px var(--back); }
 
-.avatar.person { border-radius: 50%; }
-
 .small { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: var(--corner-small); outline: 0; background: var(--raised); color: var(--text); font: inherit; caret-color: var(--accent); }
 .small::placeholder { color: var(--quiet); }
 
@@ -223,14 +221,14 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #header .joined { display: flex; flex: none; gap: 2px; }
   #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
   #header .joined > :first-child { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
-  #header .joined > :not([hidden], :has(~ :not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
+  #header .joined > button:not([hidden], :has(~ button:not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); --words: 44px; } }
 @media (pointer: coarse) {
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   :root:not([data-bigger]) :is(#conversation, #scroll, .page:not(.of-board)) { touch-action: pan-y pinch-zoom; } /* or the browser would take the swipe that sides.js attends. A bigger page has to move to the sides */
   button, .item, .option { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  :is(.open, .item, .option, .goal-card, .card, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
+  :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
 /* The bar begins where the column does: its first button in the place of the avatars, and the name in the place of the texts. */

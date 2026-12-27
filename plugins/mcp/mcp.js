@@ -8,7 +8,7 @@ import { Fatal, cut } from "guri";
 import { close, isOpen, use } from "./connection.js";
 import { forgetLogin } from "./login.js";
 import { forgetSecret, optionOf } from "./secret.js";
-import { check, find, forget, keep, personOf, serversOf } from "./servers.js";
+import { check, find, forget, keep, keepOnly, personOf, serversOf } from "./servers.js";
 
 const MAX_CHARS = 25_000; // of an answer
 const WHOLE_CHARS = 6_000; // up to here the tools come with everything, so the bot does not have to ask again
@@ -28,6 +28,9 @@ export function list(_, who) {
   const lines = servers.map(({ name, what, open }) => `${name}: ${what}${open ? " (open)" : ""}`);
   return { servers, text: [lines.join("\n") || "There are no MCP servers.", ...(who.tool ? [HELP] : [])].join("\n\n") };
 }
+
+/** mcp/reset: only the servers of the person who stays are kept. */
+export const reset = ({ owner }, { dir }) => keepOnly(dir, owner);
 
 /** GET /mcp/keys, what a person gave to their servers */
 export async function keys(_, who) {

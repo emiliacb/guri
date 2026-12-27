@@ -24,6 +24,8 @@ nav .top { display: flex; flex: none; align-items: center; justify-content: spac
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .start { margin-left: -8px; padding: 4px 8px; border-radius: var(--corner); }
 nav:not(.drawer > nav) .hide { display: none; }
+#chat > #right .top { display: none; }
+#chat > #right .list { margin-top: 10px; } /* its first title is on the line of the header */
 
 /* Every row of the two sidebars is as high, as far from the next one and from the two edges, and one level more inside is one step more to the right. */
 :is(nav, .fly) { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
@@ -153,7 +155,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .fly-shade { box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 12px 32px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)); }
 .fly-pill { position: absolute; top: 0; left: 0; display: flex; align-items: center; height: var(--row); padding: 0 8px; isolation: isolate; transform-origin: 0 0; font-size: 12px; font-weight: 600; white-space: nowrap; will-change: transform, opacity; }
 .fly-face { position: absolute; z-index: -1; inset: 0; border-radius: var(--corner); background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 6px 18px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5)); }
-.carries, .carries * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.carries::after { content: ""; position: fixed; z-index: 100; inset: 0; cursor: grabbing; } /* and not a cursor for each node, which would give all of the page its style again */
+.carries .fly { cursor: grabbing; }
 .carries :is(.part-of, nav) { pointer-events: none; }
 
 /* Only who uses the keys needs to know which one they are on. */

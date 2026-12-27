@@ -12,8 +12,9 @@ use crate::ui::{number, say, string};
 
 pub const ROW: f32 = 32.0;
 pub const SPACE: f32 = 2.0;
-/// The header of a sidebar, which does not scroll.
-pub const TOP: f32 = 52.0;
+/// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
+const TOP: f32 = 52.0;
+const BARE: f32 = 10.0;
 /// At each side of what a sidebar has, and the line of its edge.
 pub const PAD: f32 = 8.0;
 pub const LINE: f32 = 1.0;
@@ -203,6 +204,8 @@ pub struct Side {
     pub wide: f32,
     /// How much of it is out.
     pub out: Spring,
+    /// How much room the conversation gives it. While a part is in the hand this does not change.
+    pub give: Spring,
     /// Whether the conversation already left it its room.
     pub is_in: bool,
     /// The last one that there was, which is seen until it goes.
@@ -222,7 +225,7 @@ pub struct Side {
 
 impl Side {
     fn new() -> Self {
-        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]) }
+        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]) }
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
@@ -302,9 +305,11 @@ impl Places {
             let tree = node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().find(|one| string(one, "key") == name);
             let side = &mut self.sides[i];
             let wide = number(told.get("wide")).unwrap_or(side.wide);
-            if side.out.to == side.wide {
-                side.out.x += wide - side.wide;
-                side.out.to = wide;
+            for spring in [&mut side.out, &mut side.give] {
+                if spring.to == side.wide {
+                    spring.x += wide - side.wide;
+                    spring.to = wide;
+                }
             }
             (side.wide, side.open, side.over) = (wide, is(&told, "open"), is(&told, "over"));
             match tree {
@@ -336,6 +341,11 @@ impl Places {
         if let Some(id) = self.reveals.take_if(|_| self.hand.is_none()) {
             self.reveal(&id, now);
         }
+    }
+
+    /// Where what scrolls in a sidebar starts.
+    pub fn top(&self, side: usize) -> f32 {
+        if side == 1 && !self.sides[1].over { BARE } else { TOP }
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
