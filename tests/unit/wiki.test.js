@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { changesOf } from "../../src/changes.js";
 import { Fatal } from "../../src/guri.js";
+import { outlineOf } from "../../src/links.js";
 import { addPlugin, client, createData, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
@@ -18,13 +19,13 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", outline: [], lists: [], chats: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", inside: [] },
-    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", also: ["lisbon trip/museums"], inside: [] }] },
+    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", version: "", inside: [] },
+    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
@@ -41,6 +42,23 @@ test("a page is one text, which is saved whole over the version that was read", 
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
   await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
+});
+
+test("a page has another version when any part of what it says changes, and not when another one does", async () => {
+  const [one, other] = [await create("winds"), await create("tides")];
+  const versions = async () => {
+    const { pages } = await emilia.ask("GET /wiki/pages");
+    return [one, other].map((id) => pages.find(({ channel }) => channel === id).version);
+  };
+  await save(one, "From the north");
+  const first = await versions();
+  const below = await write(one, "And from the west");
+  const second = await versions();
+  await emilia.ask(`PATCH /messages/${below}`, { text: "And from the east" });
+  const third = await versions();
+  await save(one, "From the south");
+  const all = [first, second, third, await versions()];
+  expect(all[0].map((_, i) => new Set(all.map((versions) => versions[i])).size)).toEqual([4, 1]);
 });
 
 test("an archived page, and the ones inside it, are only in the list of archived ones until it is brought back", async () => {
@@ -84,12 +102,14 @@ test("of two who write an empty page at once, only the first one is saved", asyn
 test("a page says its headings, and who links to it of the pages that the person sees", async () => {
   const page = await create("cities");
   await save(page, "# Lisbon\n\nBy the river\n\n## **Food** in [[trains]]\n\n```\n# no\n```\n\n# Porto");
-  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
+  const said = (await read(page)).page;
+  expect(said.lists).toEqual([]);
+  expect(outlineOf(said.body.text)).toEqual([{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }]);
   const trains = await create("trains");
   await save(trains, "Times\n\n```\n[[cities]]\n```\n\n- To the [[Cities]], **each** hour\n- Back");
   await save(await create("code"), "`[[cities]]`");
   await save(page, "One\n\n# Alone, [[cities]]");
-  expect((await read(page)).page).toMatchObject({ outline: [], lists: [{ title: "Links to this page", rows: [{ title: "Trains", text: "To the Cities, each hour", link: "trains" }] }] });
+  expect((await read(page)).page).toMatchObject({ lists: [{ title: "Links to this page", rows: [{ title: "Trains", text: "To the Cities, each hour", link: "trains" }] }] });
   const ana = await client(guri).login("ana");
   guri.join("wiki/cities", "ana");
   expect((await ana.ask(`GET /wiki?channel=${page}`)).page).toMatchObject({ body: { text: "One\n\n# Alone, [[cities]]" }, lists: [] });

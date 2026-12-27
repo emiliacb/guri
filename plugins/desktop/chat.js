@@ -1,7 +1,8 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
+import { titled } from "./views.js";
 import { composerTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
@@ -53,11 +54,12 @@ export function createChat({ app, window, image, address, saved, save }) {
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+    form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }) });
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
-  const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app) }) });
+  const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app), embeds: embedsOf(app) }) });
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -85,6 +87,8 @@ export function createChat({ app, window, image, address, saved, save }) {
   let place; // the view that is in the center
   let isLog = false; // whether it is what was changed, over something that can be half written
   let small; // the field that is open over the others, or in a row
+  let turn; // how many times what is in it was written from here
+  let isWhole; // whether it was opened as the whole search, before something was written in it
   let from; // the key of what the field to find a channel opens next to
   let focus; // the field that gets the keys after the next draw, or none if it is empty
   let shownBar;
@@ -92,6 +96,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   let reached; // what the arrows chose the last time
   let found = navigation.center.found();
   let only = "all"; // the agent whose work is seen
+  const rows = []; // the ones of a long menu and of the titles of a page that were asked to be seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
   let list = ""; // which lists the sidebars and the board have
@@ -125,8 +130,11 @@ export function createChat({ app, window, image, address, saved, save }) {
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
     const now = navigation.small();
-    if (now === small) return;
+    if (now === small && now?.turn === turn) return;
+    turn = now?.turn;
+    if (now && now === small) return void window.write("find", now.start);
     window.forget("find", "naming");
+    isWhole = Boolean(now) && !now.start && !now.stays;
     if (now) window.write(now.place ? "find" : "naming", now.start);
     focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
@@ -135,7 +143,7 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (!small.start && !small.stays ? "search" : center.isAlone() ? "header" : "place"), state.notice) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
@@ -143,6 +151,13 @@ export function createChat({ app, window, image, address, saved, save }) {
   const isSeen = (where) => navigation.sidebar(where).focused || navigation.sidebar(where).asks || (where === "right" && isNarrow() ? over : !state.hidden[where]);
 
   const moves = () => performance.now() < changed + MOVES_MS;
+
+  /** The conversation, with the data of the row that is open next to it, or over it where there is no room. */
+  function withAbout(conversation, about) {
+    if (!about) return conversation;
+    if (isNarrow()) return [about, ...conversation];
+    return row({ key: "with about", grow: 1, basis: 0, wide: true, middle: false }, about, col({ grow: 1, basis: 0, shrink: true, tall: true }, conversation));
+  }
 
   function draw() {
     const shownView = center.now();
@@ -175,8 +190,9 @@ export function createChat({ app, window, image, address, saved, save }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     if (pagesPath(app)) previews.completeLinks();
+    previews.update();
     const sidebar = navigation.sidebar("left", seen);
-    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...embeddedImages(app), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
     const chats = navigation.sidebar("right");
     const lists = JSON.stringify([channel, shownView?.path, shownView?.view.filters?.key, sidebar.rows.length > 0, chats.tabs.find(({ current }) => current)?.path]);
     const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), chats.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
@@ -188,12 +204,12 @@ export function createChat({ app, window, image, address, saved, save }) {
     const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
     const goal = !center.isAlone() && goalTree(app, room);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         goal,
-        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(inMessages(), messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
+        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer], !shownView && center.beside(isNarrow()))),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -221,6 +237,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     [reached, found] = [next, navigation.center.found()];
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
+    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+      if (row && row !== rows[i]) window.send({ reveal: row });
+      rows[i] = row;
+    }
   }
 
   /** What changes each second, apart from the rest. */
@@ -285,7 +305,10 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.click(where, id);
     },
     options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
-    menu: (...what) => menu.act(...what),
+    menu: (...what) => {
+      if (["pick", "enter"].includes(what[0])) reached = undefined; // as center below: what it chooses can be chosen already
+      menu.act(...what);
+    },
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
     grow: navigation.grow,
@@ -300,6 +323,8 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
     found: () => navigation.finish(window.field("find").text),
     leave: () => navigation.leave(),
+    unpiece: (at) => navigation.drop(at),
+    complete: () => navigation.complete() || navigation.type(window.field("find").text, 1), // without an operator to complete, Tab goes down
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
@@ -313,6 +338,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
     format: (...what) => format.act(...what),
+    read: (...what) => center.act("read", ...what),
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
@@ -449,7 +475,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     }
     const [name, ...given] = said.act ?? [];
     if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
-      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
     redraw();

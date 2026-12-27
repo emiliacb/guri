@@ -4,14 +4,14 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::rc::Rc;
 
-use crate::base64;
+use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
 use rubric_window::{HAS_CORE, markdown, options};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
-use rune::{AppHandle, Color, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+use rune::{AppHandle, Color, El, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
 /// A text that the person writes.
 pub struct Field {
@@ -52,6 +52,8 @@ pub struct Ui {
     is: u64,
     edits: u64,
     pub parts: HashMap<String, Value>,
+    /// What the fields show of other pages, by whether it is the draft and the path.
+    embeds: HashMap<(bool, String), Value>,
     pub fields: HashMap<String, Field>,
     /// The ones that the plugin forgot, while a tree still shows them: what closes is drawn with them.
     pub gone: HashMap<String, Field>,
@@ -166,7 +168,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
     }
 }
 
@@ -195,6 +197,9 @@ impl HasField for Ui {
     }
     fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
         say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
+    }
+    fn drawn(&self, path: &str, is_dark: bool) -> Option<El> {
+        self.embeds.get(&(self.shows_draft, path.to_string())).map(|tree| draw::embed(self, tree, is_dark))
     }
     fn text_changed(&mut self, _: &mut Tx) {
         if self.shows_draft {
@@ -254,12 +259,16 @@ impl Ui {
         }
     }
 
-    /// The key of the line of a heading of the note.
-    fn heading(&self, at: usize) -> Option<String> {
+    /// The lines of the note that are headings.
+    pub fn headings(&self) -> impl Iterator<Item = usize> {
         let note = &self.note.note;
         let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
-        let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
-        Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+        (0..note.lines.len()).filter(move |line| note.look(*line, None).style & is_heading != 0)
+    }
+
+    /// The key of the line of a heading of the note.
+    fn heading(&self, at: usize) -> Option<String> {
+        Some(format!("{NOTE}/lines/{}", self.note.note.lines[self.headings().nth(at)?].id))
     }
 
     /// Tells the plugin which formats has what is selected in the field, when that changes.
@@ -312,6 +321,10 @@ impl Ui {
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
+                }
+                "embed" => {
+                    let key = (value.get("draft").and_then(Value::as_bool) == Some(true), string(value, "path").to_string());
+                    self.embeds.insert(key, value.get("tree").cloned().unwrap_or_default());
                 }
                 "theme" => {
                     self.light = colors(value.get("light"));

@@ -1,5 +1,5 @@
 /** The nodes of a text with Markdown. */
-import { copiedCode, isMissing, parseMarkdown, partsOf, splitLinks } from "/ui.js";
+import { copiedCode, isMissing, parseMarkdown, partsOf, splitEmbeds, splitLinks } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { pictureNode, stickerNode } from "./images.js";
@@ -53,19 +53,25 @@ export function messageNodes(app, { text, images = {}, sticker }, previews) {
   return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim(), previews));
 }
 
-/** Puts a button in the place of each link to a page, but not in a code. @returns {HTMLButtonElement[]} */
-export function linkPages(node, pages) {
+function linkNode(link, pages) {
+  const missing = isMissing(pages, link);
+  return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, missing ? element("span", "", link.words) : link.words), { to: link.to, title: missing ? "There is no page with this name. A click makes it" : link.words === link.to ? "" : link.to });
+}
+
+/**
+ * Puts a button in the place of each link to a page, but not in a code. With `embeds`, which is what embeds.js draws them with, the ones with a ! show the page where there is room.
+ * @returns {HTMLButtonElement[]} also the ones that open what is shown, but not the ones in it
+ */
+export function linkPages(node, pages, embeds) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
   const texts = [];
   while (walker.nextNode()) if (walker.currentNode.data.includes("[[") && !walker.currentNode.parentElement.closest("code")) texts.push(walker.currentNode);
   return texts.flatMap((text) => {
-    const parts = splitLinks(text.data).map((part) => {
-      if (typeof part === "string") return part;
-      const missing = isMissing(pages, part);
-      return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, missing ? element("span", "", part.words) : part.words), { to: part.to, title: missing ? "There is no page with this name. A click makes it" : part.words === part.to ? "" : part.to });
-    });
+    const nodeOf = (part) => typeof part === "string" ? part : linkNode(embeds?.own(part) ?? part, pages);
+    const parts = !embeds || text.parentElement.tagName !== "P" ? splitLinks(text.data).map(nodeOf)
+      : splitEmbeds(text.data).flatMap((part) => typeof part === "string" ? splitLinks(part).map(nodeOf) : embeds.node(embeds.own(part)) ?? nodeOf(part));
     text.replaceWith(...parts);
-    return parts.filter((part) => typeof part !== "string");
+    return parts.flatMap((part) => typeof part === "string" ? [] : part.act ? [part] : [...part.querySelectorAll(":scope > .open")]);
   });
 }
 

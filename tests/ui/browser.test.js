@@ -142,16 +142,25 @@ test("the work of a bot moves nothing in the sidebars", async () => {
 test("only a button whose sign does not say it has a hint, which goes on while somebody writes", async () => {
   const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
   const over = async (name) => mouse("mouseMoved", await value(`(() => { const { x, y, width, height } = document.querySelector('[aria-label="${name}"]').getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), "none");
-  await over("Stickers");
-  await until(async () => await hint() === "Stickers", "the hint of the first one");
+  await value('{ const field = document.querySelector("#field"); field.focus(); }');
+  await cdp("Input.insertText", { text: "words" });
+  await value('document.querySelector("#field").setSelectionRange(0, 5)'); // the formats have only a sign
+  await until(() => value('Boolean(document.querySelector(\'.selected-bar [aria-label="Bold"]\'))'), "the formats");
+  await over("Bold");
+  await until(async () => (await hint())?.startsWith("Bold"), "the hint of the first one");
   guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await hint()).toBe("Stickers");
-  await over("Attach images");
-  await until(async () => await hint() === "Attach images", "the hint of the next one");
-  await over("What to do with it"); // the three dots say it
-  await Bun.sleep(700); // longer than the hint waits
-  expect(await hint()).toBeFalsy();
+  expect(await hint()).toStartWith("Bold");
+  await over("Italic");
+  await until(async () => (await hint())?.startsWith("Italic"), "the hint of the next one");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+  await until(async () => !await hint(), "no hint");
+  await value('{ const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); }');
+  for (const sign of ["Add", "What to do with it"]) { // the + and the three dots say it
+    await over(sign);
+    await Bun.sleep(700); // longer than the hint waits
+    expect(await hint()).toBeFalsy();
+  }
 });
 
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
@@ -285,26 +294,26 @@ test("the routines open in the center from their link, with an address, and are 
   guri.create("routines/check-mail-1", "emilia");
   expect(await rows("left")).not.toContain("#routines");
   await clickOn(".view-link .open", "Routines");
-  await seesEntries("@guri check the mail,check-mail-1");
+  await seesEntries("check the mail,check-mail-1");
   expect(await value('[document.querySelector("#view").checkVisibility(), document.querySelector("#header .last").textContent, location.hash].join()')).toBe("false,Routines,#/routines");
   await press("Escape");
   expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/sales");
   await value("history.back()");
-  await seesEntries("@guri check the mail,check-mail-1");
+  await seesEntries("check the mail,check-mail-1");
   await clickOn("#center .open", "check-mail-1");
   await opens("#routines/check-mail-1");
   expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/routines/check-mail-1");
   await press("ArrowLeft");
   while (!await value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))')) await press("ArrowUp");
   await press("Enter", "\r");
-  await seesEntries("@guri check the mail,check-mail-1");
+  await seesEntries("check the mail,check-mail-1");
   while (!await value('document.querySelector(".entry.chosen").textContent.includes("check the mail")')) await press("ArrowUp");
   await press("Enter", "\r");
   await opens("#routines");
   guri.dispatch({ channel: guri.channelId("routines"), author: "emilia", content: { text: "@guri check the mail", asked: 1 } });
   await until(async () => await value('[...document.querySelectorAll(".message.person .who small")].map((one) => one.textContent).join()') === "for later,automatic", "what nobody wrote at that moment");
   await value("history.back()");
-  await seesEntries("@guri check the mail,check-mail-1");
+  await seesEntries("check the mail,check-mail-1");
   await clickOn("#center .button", "Stop");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("It will not be written again")'), "the question");
   await still();

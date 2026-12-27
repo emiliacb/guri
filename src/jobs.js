@@ -106,7 +106,7 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
     .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, news: part === "needs" }));
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
-    .filter(({ agent }) => !current || agent === current);
+    .filter(({ agent }) => !current || agent === current || !bots.includes(agent)); // one of no agent has no tab of its own
   const below = (part) => {
     const inside = rowsIn(part);
     const folded = isFolded(part);

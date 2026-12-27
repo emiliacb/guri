@@ -41,7 +41,7 @@
   #field { --fade: 12px; }
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
-  :where(.menu, .dialog, #waiting, .archive:not(:empty), #question, .stays .options)::before, :where(.menu, .dialog, #waiting, .archive:not(:empty), #question, .stays .options)::after {
+  :where(.menu, .dialog, .archive:not(:empty), #question, .stays .options)::before, :where(.menu, .dialog, .archive:not(:empty), #question, .stays .options)::after {
     content: "";
     position: sticky;
     z-index: 1;
@@ -52,24 +52,23 @@
     animation-timeline: scroll(nearest y);
     animation-range: 0px var(--fade);
   }
-  :where(.menu, .dialog, #waiting, .archive, #question, .stays .options)::before { /* the margins leave it without a height of its own */
+  :where(.menu, .dialog, .archive, #question, .stays .options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
     background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
   }
-  :where(.menu, .dialog, #waiting, .archive, #question, .stays .options)::after {
+  :where(.menu, .dialog, .archive, #question, .stays .options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
     background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
     animation-name: fade-end;
     animation-range: calc(100% - var(--fade)) 100%;
   }
-  :where(.menu, .dialog, #waiting, .archive, #question) { scroll-padding-block: var(--fade); }
+  :where(.menu, .dialog, .archive, #question) { scroll-padding-block: var(--fade); }
   #right .archive { --ground: var(--side); }
   .menu, .stays .options { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
-  #waiting { --ground: var(--side); --above: 0px; --beside: 0px; --below: 0px; }
   .archive { --above: 6px; --beside: 10px; --below: 8px; }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 

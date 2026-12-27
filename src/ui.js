@@ -3,23 +3,25 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
-import { readView, titleOf } from "./view.js";
+import { byId, readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
 
 export { MODES } from "./center.js";
-export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, pagesOf, pagesPath, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
+export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
+export { marked, textOf as operatorText } from "./operators.js";
 export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, previewPath } from "./previews.js";
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
@@ -78,7 +80,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function move(channel) {
-    Object.assign(state, { channel, scroll: 0, center: undefined, to: undefined });
+    Object.assign(state, { channel, scroll: 0, center: undefined, beside: undefined, to: undefined });
     changed();
   }
 
@@ -118,7 +120,8 @@ export function createApp(where, { state, quit }) {
     return Boolean(messages?.has(id));
   }
 
-  function messagesOf(channel) {
+  /** All the messages of a channel that are here. */
+  function loadedOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
       for (const list of lists.values()) list.stale = true; // it can be of the channel
@@ -134,6 +137,8 @@ export function createApp(where, { state, quit }) {
     });
   }
 
+  const messagesOf = (channel) => onlyOf(loadedOf(channel), channel);
+
   /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
   function listOf(path, ask) {
     const list = lists.get(path) ?? { items: [], stale: true };
@@ -148,6 +153,24 @@ export function createApp(where, { state, quit }) {
         changed();
       });
     return list;
+  }
+
+  /** While a row of a view is beside its conversation, the messages there are the ones that it says, and what comes later. */
+  function onlyOf(messages, channel) {
+    const { beside } = state;
+    const only = beside?.channel === channel && byId(lists.get(beside.path)?.items ?? [], beside.id)?.beside?.only;
+    return only ? messages.filter(({ id }) => id > beside.after || only.some(([from, to = Infinity]) => id >= from && id <= to)) : messages;
+  }
+
+  /** The last message that is shown with none hidden before it that the person has not seen: what is up to it can be taken as seen. */
+  function seenUpTo(channel) {
+    const shown = messagesOf(channel);
+    const unseen = rows.channel.get(channel)?.unseen;
+    if (state.beside?.channel !== channel || !unseen) return shown.at(-1)?.id;
+    const ids = new Set(shown.map(({ id }) => id));
+    const theirs = [...threads.get(channel)?.messages.values() ?? []].filter(({ author, content }) => author !== state.person && content.text && !content.child && content.first === undefined);
+    const hidden = theirs.map(({ id }) => id).sort((a, b) => a - b).slice(-unseen).find((id) => !ids.has(id));
+    return shown.findLast(({ id }) => !(id >= hidden))?.id;
   }
 
   function refresh(path) {
@@ -184,6 +207,7 @@ export function createApp(where, { state, quit }) {
       if (data.gone) messages?.delete(data.id);
       else if (messages && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
       alerts.add(data);
+      for (const list of lists.values()) list.stale ||= list.items.some(({ beside }) => beside?.channel === data.channel); // what it says of them can be another thing now
     } else if (data.gone) {
       rows[event]?.delete(data.id);
       if (event === "channel") threads.delete(data.id); // if it is still on the screen it is asked for again, and that says why not
@@ -299,6 +323,11 @@ export function createApp(where, { state, quit }) {
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
+    /** Whether the row that is beside a conversation leaves some of it out. */
+    hides(channel) {
+      const shown = new Set(messagesOf(channel).map(({ id }) => id));
+      return loadedOf(channel).some(({ id, content }) => content.text && !shown.has(id));
+    },
     /** Whether it is not known yet if a channel has messages. */
     loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
@@ -331,11 +360,12 @@ export function createApp(where, { state, quit }) {
         tell("");
       } }));
     },
+    last: () => last ?? 0,
     views: () => sorted("view"),
     view: listOf,
     refresh,
     /** A UI says it each time that it draws: whether it has the focus, because only then the person sees the channel that is on it. */
-    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? messagesOf(state.channel).at(-1)?.id : undefined); },
+    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? seenUpTo(state.channel) : undefined); },
     looking: alerts.looking,
     /** How many messages of a channel the person has not seen. */
     unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,

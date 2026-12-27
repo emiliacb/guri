@@ -122,7 +122,7 @@ test("the routes and the bots use a name with spaces as it is", async () => {
   await emilia.ask(`PATCH /channels/${encodeURIComponent("new trip")}`, { goal: "rest" });
   provider.answers = [[
     ["call", { path: "PATCH /channels/:channel", input: '{"channel":"new trip","description":"by the sea"}' }],
-    ["call", { path: "POST /channels", input: '{"channel":"new trip/the hotel"}' }],
+    ["call", { path: "POST /channels", input: '{"channel":"new trip/the hotel","goal":"it is booked"}' }],
     ["read", { channel: "new trip" }],
   ], "done"];
   await say(guri, "@guri plan it", "new trip");
