@@ -22,7 +22,10 @@ export function createPlaces({ app, navigation, anchor, close }) {
       const mark = place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
       return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^[@#]/, "")), element("small"));
     },
-    update(node, { title, help, header, marks }) {
+    update(node, { title, help, header, marks, id, writes }) {
+      node.classList.toggle("operator", Boolean(writes));
+      node.classList.toggle("operators", id === "filters");
+      if (writes) node.title = help;
       if (header) return;
       const put = (where, text) => where.replaceChildren(...marked(text, marks).map(([part, isMarked]) => isMarked ? element("mark", "", part) : part));
       if (marks) put(node.children[1], title);

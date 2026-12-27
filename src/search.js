@@ -1,6 +1,6 @@
 /** What a person finds with some words and operators: what each plugin that finds something has, and the messages. */
-import { plainText } from "./markdown.js";
 import { dayOf, parseQuery } from "./operators.js";
+import { previewOf } from "./quoting.js";
 import { placeName } from "./rows.js";
 import { viewOf } from "./view.js";
 
@@ -49,7 +49,7 @@ function testOf(pieces, zone) {
  */
 async function placesFor(guri, who, pieces) {
   const views = guri.views();
-  const states = pieces.some(({ name }) => name === "is") ? new Map((await who.call("GET /channels")).map(({ id, progress }) => [id, progress?.state ?? (progress ? "working" : undefined)])) : undefined;
+  const states = pieces.some(({ name }) => name === "is") ? new Map((await guri.call("GET /channels", {}, who)).map(({ id, progress }) => [id, progress?.state ?? (progress ? "working" : undefined)])) : undefined;
   return guri.channelsOf(who.person).filter(({ path }) => guri.isIn(who.person, path)).map(({ id, path }) => ({ id, name: placeName(guri, path, who.person) }))
     .filter(({ id, name }) => viewOf(views, name)?.kind !== "pages" && pieces.every(({ name: operator, value }) => {
       if (operator === "in") return `${plain(name)}/`.startsWith(`${plain(value)}/`);
@@ -62,13 +62,13 @@ async function placesFor(guri, who, pieces) {
 /** The last messages that have the words, which is what a message needs when there are operators. */
 function messagesWith(guri, places, words, test) {
   const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test }).reverse();
-  return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, plainText(content.text).replace(/\s+/g, " ")), where: author, at }));
+  return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, previewOf(content.text).replace(/\s+/g, " ")), where: author, at }));
 }
 
 /** What one plugin finds, which fails alone. */
 async function foundBy({ path, finds, run }, q, who) {
   try {
-    return { title: finds, items: (await run({ q }, who)).slice(0, MOST) };
+    return { title: finds, items: (await run({ q }, who)).slice(0, q ? MOST : Infinity) }; // without words it is the list of all of them
   } catch (error) {
     console.error(`${path}: ${error.message}`);
     return { title: finds, items: [] };
@@ -83,9 +83,9 @@ async function foundBy({ path, finds, run }, q, who) {
  * @returns {Promise<{ title: string, items: { channel: number, message?: number, title: string, text?: string, where?: string, at?: number }[] }[]>} by kind, without the ones that have nothing
  */
 export async function search(guri, q, who, zone) {
-  const { pieces, words: written } = parseQuery(q);
+  const { pieces, words: written, unknown } = parseQuery(q);
   const words = wordsIn(written);
-  if (!words.length && !pieces.length) return [];
+  if (unknown || !words.length && !pieces.length) return [];
   const finders = [...guri.paths.values()].filter(({ finds }) => finds);
   const kept = pieces.find(({ name, value }) => name === "in" && guri.views().some((view) => view.in === plain(value)));
   if (kept) { // only what the plugin of that view finds: it knows no other operator

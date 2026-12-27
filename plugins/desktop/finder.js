@@ -36,7 +36,12 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
   const isWide = !stays && from === "search";
   const hint = "Search…";
   const problem = notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, pb: stays ? 8 : 0, wrap: true, role: "status" });
-  const list = col({ key: "found", scroll: "y", maxh: isWide ? 460 : 320, shrink: true, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => item.header ? groupNode(item) : { ...foundNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] }) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
+  const node = (item, i) => item.header ? groupNode(item) : { ...foundNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] };
+  /** The operators are a row of pieces over what is found, and not one more list after it. */
+  const operator = ({ title, help }, i) => row({ key: `word ${i}`, h: 24, px: 8, radius: 6, fill: i === chosen ? "selected" : "hover", role: "option", label: title, help, checked: i === chosen, do: ["word", i], near: ["near", i] }, text(title, { size: 13 }));
+  const operators = items.flatMap((item, i) => item.writes ? operator(item, i) : []);
+  const list = col({ key: "found", scroll: "y", maxh: isWide ? 460 : 320, shrink: true, pad: 5, wide: true, role: "list" }, operators.length > 0 && row({ gap: 4, px: 9, pt: 4, pb: 4, wide: true }, operators),
+    items.length ? items.flatMap((item, i) => item.writes || item.id === "filters" ? [] : node(item, i)) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   if (stays) return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
     row({}, col({ radius: 6, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },

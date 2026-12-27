@@ -62,7 +62,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const { id, title } = before[mine.chosen] ?? {};
       const isFirst = mine.chosen === firstOf(before);
       mine.found = found ?? [];
-      mine.answered = q;
+      mine.answered = found ? q : undefined; // after an error it is not known whether there is something
       if (seeking !== mine || !q) continue;
       const again = isFirst ? -1 : items().findIndex((one) => one.id === id && one.title === title);
       mine.chosen = again < 0 ? firstOf(items()) : again;
@@ -101,6 +101,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   function narrowed() {
     const { text, pieces } = seeking;
     const values = valueItems(text);
+    const names = keptBy(pieces) || operatorOf(lastWord(text)) || !pieces.length ? [] : nameItems(text);
     const words = nameOf(parseQuery(text).words);
     const view = keptBy(pieces);
     const found = foundItems();
@@ -110,20 +111,19 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const created = !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${full}`, help: "" }];
-    return [...group("Filters", "filters", values), ...found, ...(values.length ? [] : nothing()), ...created];
+    return [...group("Filters", "filters", values), ...found, ...(values.length ? [] : nothing()), ...names, ...created];
   }
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
   function items() {
     const { text, start, list, stays, pieces } = seeking;
     if (list) return list(text);
-    if (pieces.length) return narrowed();
+    if (pieces.length || !stays && parseQuery(text).operators) return narrowed();
     const places = placesFor(stays);
     const name = whole(nameOf(text));
     const operators = stays ? [] : nameItems(text);
     if (!name) return [...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf), ...operators];
     if (text === start && !seeking.turn && !/[@#/]$/.test(name)) return places.map(itemOf);
-    if (!stays && operatorOf(lastWord(text))) return [...group("Filters", "filters", valueItems(text)), ...foundItems()];
 
     const word = bare(name);
     const full = /^[@#]/.test(name) ? name : `#${name}`;

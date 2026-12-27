@@ -46,6 +46,6 @@ test("with the wiki open, Search has only its pages until in:wiki is taken away"
   await sees("where to go when it rains");
   expect(pieces()).toEqual(["Remove in:wiki"]);
   await press("Remove in:wiki");
-  await sees("Filters");
+  await sees("from:");
   await key("escape");
 });

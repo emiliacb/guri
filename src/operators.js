@@ -62,15 +62,19 @@ export function takeOperators(text) {
 
 /**
  * @param {string} q
- * @returns {{ pieces: { name: string, value: string }[], words: string }} `words` is the rest of what was written
+ * @returns {{ pieces: { name: string, value: string }[], words: string, operators: boolean, unknown: boolean }} `words` is the rest of what was written,
+ * and `unknown` says that an operator has a value that it does not take, so nothing fits
  */
 export function parseQuery(q) {
   const pieces = [];
   const words = [];
+  let [operators, unknown] = [false, false];
   for (const [word] of String(q ?? "").matchAll(TOKENS)) {
     const one = operatorOf(word);
     if (!one) words.push(word.replace(/^["']|["']$/g, ""));
     else if (isValue(one)) pieces.push(one);
+    else if (one.value) unknown = true;
+    operators ||= Boolean(one);
   }
-  return { pieces, words: words.join(" ") };
+  return { pieces, words: words.join(" "), operators, unknown };
 }

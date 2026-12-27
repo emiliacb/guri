@@ -1,7 +1,7 @@
 /** What is found with some words: the messages, and what each plugin finds. */
 import { afterAll, expect, test } from "bun:test";
 import { createSeeker } from "../../src/seek.js";
-import { addPlugin, client, createGateway, until } from "../setup.js";
+import { addChats, addPlugin, client, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 afterAll(() => guri.close());
@@ -51,6 +51,19 @@ test("operators narrow what is found, also with an @ before them, and never to w
   expect((await kinds("from:ana river", "emilia")).Pages).toBeUndefined();
 });
 
+test("is: has the chats in that state, an unknown value finds nothing, and an image is not shown by its name", async () => {
+  addChats(guri, { "guri/emilia/tides": { agent: "guri", state: "working", step: "", result: "", since: Date.now() }, "guri/emilia/boats": { agent: "guri", state: "done", step: "", result: "done", since: Date.now() } });
+  says("guri/emilia/tides", "the harbour");
+  says("guri/emilia/boats", "the harbour again");
+  const titles = async (q) => Object.values(await kinds(q, "emilia")).flat().map(({ title }) => title);
+  expect(await titles("is:working")).toEqual(["#guri/emilia/tides".replace("#guri/emilia", "@guri")]);
+  expect(await titles("is:done harbour")).toEqual(["the harbour again"]);
+  expect((await titles("is:open harbour"))).toEqual(["the harbour"]);
+  expect([await titles("has:file harbour"), await titles("is:foo harbour"), await titles("before:tomorrow harbour")]).toEqual([[], [], []]);
+  says("sales", "[image 0123456789abcdef.jpg]");
+  expect((await titles("has:image from:emilia"))[0]).toBe("[image]");
+});
+
 test("in:wiki has only pages, and without words all of them, the last opened first", async () => {
   for (const name of ["zoos", "bars"]) await guri.call("POST /wiki/pages", { name, text: "a quiet place" }, { person: "emilia" });
   const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title);
@@ -87,6 +100,15 @@ test("an operator that is written becomes a piece, is completed from what is off
   seeker.type("@from:@guri hola");
   await settled();
   expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+
+  seeker.open("");
+  seeker.type("has:file hola");
+  await settled();
+  expect(titles()).toEqual(["No results", "Create #hola"]);
+  seeker.open("");
+  seeker.type("from:nobody");
+  await settled();
+  expect(titles()).toEqual(["No results"]);
 
   seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
   seeker.type("museums");
