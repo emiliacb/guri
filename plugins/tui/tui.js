@@ -10,12 +10,13 @@ import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
-import { hitAt, hitsOf, rowOf, textOf } from "./hits.js";
+import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, quoteRow, tasksRows } from "./message.js";
+import { createMouse } from "./mouse.js";
 import { nameOf } from "./pressed.js";
 import { recentRows } from "./recent.js";
 import { createSelection } from "./selection.js";
@@ -31,7 +32,6 @@ const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
 const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
-const DOUBLE_MS = 500; // between two clicks
 const PLACE_FIELD = 36; // columns
 const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
@@ -80,10 +80,6 @@ function openScreen(app, attach, { saved, save }) {
   let drawn = [];
   let shown = { rows: [], hits: [], messages: [], texts: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
   const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
-  let pressed; // what the mouse is on, until it lets it go
-  let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
-  let edge; // the sidebar whose edge the mouse has
-  let still = 0; // when an edge was let go without moving it
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the subchannels on the screen, as messages
@@ -142,38 +138,6 @@ function openScreen(app, attach, { saved, save }) {
     stdout.write(`\x1b[?2026h\x1b[?25l${changes}${shown.cursor}\x1b[?2026l`);
   }
 
-  /** The left button does what is under it, or leaves the keys for the text. A drag selects. */
-  function mouse(button, column, row, released) {
-    const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
-    if (edge && (button === 32 || released)) return pull(at.column, released);
-    if (button === 2 && drag.cancel()) {
-      pressed = undefined;
-      ends = true;
-    } else if (button === 2 && released) {
-      if (!ends) hitAt(shown.hits, at, "menu")?.menu();
-      ends = false;
-    }
-    const point = { row: at.row, column: Math.max(0, at.column - shown.left) };
-    if (button === 0 && !released) {
-      pressed = hitAt(shown.hits, at, "run");
-      edge = hitAt(shown.hits, at, "edge")?.edge;
-      if (small && !pressed?.keeps) navigation.leave();
-      if (!isOnSide(at) && !pressed?.drag) selection.begin(point);
-    } else if (selection.isDragged() && (button === 32 || released)) {
-      selection.move(point);
-    } else if (pressed?.drag && button === 32) {
-      drag.move(pressed.drag, hitAt(shown.hits, at, "drag")?.drag, Boolean(hitAt(shown.hits, at, "pins")));
-    }
-    if (button === 0 && released) {
-      const moved = selection.end(shown);
-      if (drag.drop()) pressed = undefined;
-      else if (!moved && pressed) pressed.run();
-      else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
-      pressed = undefined;
-    }
-    redraw();
-  }
-
   /** As wide as it is asked for, if it can be. False if it already was. */
   function widenTo(where, wanted) {
     const { least, now, most } = widthOf(where);
@@ -183,27 +147,10 @@ function openScreen(app, attach, { saved, save }) {
     return true;
   }
 
-  /** The edge of a sidebar goes with the mouse, and two clicks on it give back the first width. */
-  function pull(column, released) {
-    if (widenTo(edge, edge === "left" ? column + 1 : (stdout.columns || 80) - column)) still = -Infinity;
-    if (released) {
-      if (Date.now() - still < DOUBLE_MS) asked[edge] = undefined;
-      still = still < 0 ? 0 : Date.now();
-      edge = undefined;
-      save({ widths: asked });
-    }
-    redraw();
-  }
-
-  const isOnSide = ({ row, column }) => shown.sides.some(({ column: from, width, rows }) => row < rows.length && column >= from - 1 && column < from - 1 + width);
-
-  /** The wheel is for what is under it. */
-  function wheel(step, column, row) {
-    const hit = settings.isOpen() ? undefined : hitAt(shown.hits, { row: row - 1, column: column - 1 }, "wheel");
-    if (!hit) return scroll(-step * WHEEL_ROWS);
-    hit.wheel(step);
-    redraw();
-  }
+  const { mouse, wheel } = createMouse({
+    selection, drag, navigation, redraw, widenTo, save, asked, scroll,
+    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small,
+  });
 
   function followSmall() {
     if (small === navigation.small()) return;
