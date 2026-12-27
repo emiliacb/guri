@@ -22,9 +22,8 @@ export function finderTree(app, { items, chosen }, seeking, from, notice) {
   const list = col({ key: "found", scroll: "y", maxh: 320, shrink: true, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => ({ ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] })) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: "start", gap }, enter: "menu", role: "dialog", label: "Go to or create", ...props }, inside)];
   if (!stays) return finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint), problem, list);
-  const tone = missing ? "bad" : "accent";
   return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
-    row({}, col({ radius: 6, glow: `${tone}/18` }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: tone, fill: missing ? MISSING : "raised" },
+    row({}, col({ radius: 6, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
       findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
     problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
 }
