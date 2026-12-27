@@ -27,6 +27,7 @@ import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
+import { savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
@@ -88,12 +89,20 @@ export function createPaths(guri) {
   /** What a bot can use, except the path that does it. */
   const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
 
+  /** A picture is of its person, or of a bot, but a bot only changes its own and the ones of the bots that it created. */
+  function needPicture(name, { person, bot, tool }) {
+    const agent = guri.agent(nameOf(name));
+    if (!agent) return; // editAgent() says it
+    if (!agent.model && (tool || agent.name !== person)) throw new Fatal(`only ${agent.name} can change their picture`, 403);
+    if (tool && agent.name !== bot && agent.creator !== bot) throw new Fatal("a bot only changes its own picture, and the ones of the bots that it created", 403);
+  }
+
   /**
-   * Changes what an agent has. A profile is of its person, or of a bot; a color is of who asks; a model is of a bot; and the status
+   * Changes what an agent has. A profile is of its person, or of a bot; a picture is a file that who asks can choose, as needPicture() says; a color is of who asks; a model is of a bot; and the status
    * and the place are the ones of the sidebar, for everybody.
    * @returns {Member} how it is now
    */
-  function editAgent({ name, profile, model, color, status, before }, who) {
+  function editAgent({ name, profile, picture, model, color, status, before }, who) {
     const { person, bot, tool } = who;
     const agent = guri.agent(nameOf(name));
     const hex = color && Bun.color(color, "hex");
@@ -106,7 +115,7 @@ export function createPaths(guri) {
     if (model && tool && agent.name !== bot) throw new Fatal("a bot only changes its own model", 403);
 
     guri.checkModel(model);
-    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile }, actorOf(who));
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -287,9 +296,9 @@ export function createPaths(guri) {
     },
     "POST /images": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
     "GET /images/:name": {
-      by: "person", params: ["name"], help: "an image that a message that you can read names, or a sticker that it has or that is yours",
+      by: "person", params: ["name"], help: "an image that a message that you can read names, a sticker that it has or that is yours, or the picture of somebody",
       run({ name }, { person }) {
-        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).search(`[image ${name}]`, { most: 1 }).length || seenBy(guri, person).messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
+        const seen = () => guri.agents().some(({ picture }) => picture === name) || guri.stickers.has(person, name) || seenBy(guri, person).search(`[image ${name}]`, { most: 1 }).length || seenBy(guri, person).messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
         if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
         return Bun.file(join(guri.images, name));
       },
@@ -302,15 +311,19 @@ export function createPaths(guri) {
       tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
       run({ name, model, profile }, who) {
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
-        guri.saveAgent({ name, model: model || null, password: null });
+        guri.saveAgent({ name, model: model || null, password: null, creator: actorOf(who) });
         editAgent({ name, profile }, who);
         return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
       },
     },
     "PATCH /agents/:name": {
-      by: "person bot", as: "profile", params: ["name", "profile?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed",
-      run(changes, who) {
-        const { name, profile } = editAgent(changes, who);
+      by: "person bot", as: "profile", params: ["name", "profile?", "picture?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created",
+      async run(changes, who) {
+        const { picture } = changes;
+        if (picture !== undefined) needPicture(changes.name, who);
+        const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
+        const { name, profile } = editAgent({ ...changes, picture: file }, who);
+        if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
         return `${name}: ${profile ?? "it has no profile"}`;
       },
     },

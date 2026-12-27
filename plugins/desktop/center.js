@@ -62,6 +62,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     leave: () => center.leave(),
     back: () => center.back(),
     profile: (name) => center.openProfile(name),
+    picture: (name) => window.send({ pick: { title: "Change picture", do: ["picture", name] } }),
+    animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
       const { author } = app.messages(state.channel).find((one) => one.id === id);

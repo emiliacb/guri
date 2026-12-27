@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, naming: any, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -35,9 +35,14 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
-const profileLines = ({ name, role, about }, width, { colorOf, leave }) => [{ rows: [
+const profileLines = ({ name, role, about, does }, width, { colorOf, leave, chosen, run, asked, small }) => [{ rows: [
   rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
   ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+] }, ...does.map(({ id, title }) => ({ index: id, rows: [
+  rowOf(" ", { text: paint(id === chosen ? 7 : 4, title), run: () => run(id) }),
+  ...(asked && id === "picture" ? [paint(36, ` ${asked.hint}`), ` ${lineRow(small, width - 2, "")}`] : []),
+] })), { rows: [
+  ...(does.length ? [""] : []),
   ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 

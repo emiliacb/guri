@@ -57,10 +57,11 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   }));
 }
 
-export function profileTree(app, { name, role, about }) {
+export function profileTree(app, { name, role, about, does }) {
   return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
     row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
+    does.length > 0 && row({ gap: 8 }, does.map(({ id, title }) => button(title, ["center", id, name], "", { small: true, key: id }))),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
