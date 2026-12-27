@@ -97,7 +97,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
         if (field) attend(field);
       }
       if (isNew(agents.node, "place", phone.matches)) (phone.matches ? header : about).after(agents.node);
-      agents.node.hidden = !page?.tabs;
+      agents.node.hidden = !page?.tabs || visible.right; // the right sidebar has them
       agents.update(page?.tabs ?? [], navigation.center.chosen() === "tabs");
       about.textContent = about.title = renaming ? "" : description ?? "";
       const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};

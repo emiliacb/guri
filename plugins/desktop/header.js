@@ -52,7 +52,7 @@ export function headerTree(app, { left, right, hasRight, news, center, naming, t
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
-    isBoard && agentTabs(app, tabs, onTabs, (room - (left ? 12 : LIGHTS) - 12) / 2),
+    isBoard && !right && agentTabs(app, tabs, onTabs, (room - (left ? 12 : LIGHTS) - 12) / 2),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
     hasRight && sideButton("right", right, news.right, "⌃⌘R"));
 }
