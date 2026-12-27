@@ -1,8 +1,8 @@
-/** The side of the gateway of a turn that runs in a machine with inside.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
+/** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["inside.js", "loop.js"];
+const FILES = ["in-machine.js", "loop.js"];
 
 /**
  * @param {import("./guri.js").Guri} guri
