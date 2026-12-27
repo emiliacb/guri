@@ -94,13 +94,12 @@ const ON_PURPOSE = {
   "preview isVideo: wui,desktop": "the card of Rubric reads it there",
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
-  "row only: tui": "src/center.js chooses the messages beside a row, and the other screens name them for themselves",
-  "menu is: tui": "it says how a screen can draw an option its own way, and the terminal draws each one as it is in the menu",
+  "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
-  "offers main: tui": "Cmd does not arrive to a terminal",
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
+  "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
   "action time: desktop,tui": "only the browser has a picker of date and time; the others have it written",
 };
 

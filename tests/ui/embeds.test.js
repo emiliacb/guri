@@ -44,22 +44,28 @@ const embeds = (where) => value(`[...document.querySelectorAll("${where} .embed"
 const BREAD = "Bread Water and Flour Oven Very hot, see #Bread";
 const SEEN = [BREAD, "Flour Of wheat Menu", "“Recipes#Cake” was not found"];
 
+test("a page that is opened by its address shows them too", async () => {
+  await value('location.hash = "#/channels/wiki/menu"');
+  await cdp("Page.reload"); // so nothing asked for the list of the pages before
+  await has(".wiki .embed", "Of wheat");
+});
+
 test("a page shows others where they are written, and one of them opens with its button", async () => {
   await click(".view-link", "Wiki");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await has(".wiki .embed", "Of wheat");
   expect(await embeds(".wiki .text")).toEqual(SEEN);
   expect(await value('document.querySelector(".wiki td").textContent')).toBe("Flour"); // there is no room for one
   await click(".wiki .embed .page-link", "#Bread");
   await has(".wiki h1", "Recipes");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await click(".wiki .embed > .open[title='Open Flour']");
   await has(".wiki h1", "Flour");
   expect(await embeds(".wiki .text")).toEqual([`Menu Today: ${BREAD} and Flour “Recipes#Cake” was not found a Flour`]);
 });
 
 test("the field of a page shows the same, and what changes in one is seen in the others", async () => {
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await mode("Live preview");
   const drawn = () => value('[...document.querySelectorAll(".writer .rubric-drawn")].map(({ shadowRoot }) => shadowRoot.firstChild.shadowRoot.querySelector(".text").innerText.replace(/\\s+/g, " ").trim())');
   await until(async () => (await drawn()).join() === SEEN.join(), "the field shows them");
@@ -68,7 +74,7 @@ test("the field of a page shows the same, and what changes in one is seen in the
   const [x, y] = await value('(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelectorAll(".writer .rubric-drawn")[1].shadowRoot.firstChild.shadowRoot.querySelector(".open").getBoundingClientRect())');
   for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
   await has(".wiki h1", "Flour");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await mode("Source");
   await until(async () => !(await drawn()).length, "the source shows none");
   await mode("Preview");
@@ -91,7 +97,7 @@ test("a message shows one, also while it is written, and its button opens it", a
 
 test("what is shown is as wide as a code of the page, and its own code is copied, also in the field", async () => {
   await value("navigator.clipboard.writeText = async (text) => { window.wrote = text; }");
-  await click("#left .links .open", "Guide");
+  await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
   const right = (node) => `Math.round(${node}.getBoundingClientRect().right)`;
   const [shown, code, words] = await value(`[${right('document.querySelector(".wiki .embed")')}, ${right('document.querySelector(".wiki .text > .code")')}, ${right('document.querySelector(".wiki .text > p")')}]`);
@@ -108,10 +114,9 @@ test("what is shown is as wide as a code of the page, and its own code is copied
 });
 
 test("the titles of a page that is shown inside another one are not titles of this one", async () => {
-  await click("#left .view-link .open", "Wiki");
   guri.create("wiki/meals", "emilia");
   guri.dispatch({ channel: guri.channelId("wiki/meals"), author: "emilia", content: { text: "## Monday\n\n![[Recipes]]" } });
-  await click("#left .links .open", "Meals");
+  await click("#left .row .open", "Meals");
   await has(".wiki .embed h2", "Oven");
   expect(await value('document.querySelector(".outline").hidden')).toBe(true);
   await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n## Friday");

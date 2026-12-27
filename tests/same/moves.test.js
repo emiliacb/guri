@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CLOSING, MOVING } from "./same.js";
-import { LEFT, RUNS, click, go, mouse, openBoth, options, press, section } from "./both.js";
+import { LEFT, RUNS, click, go, mouse, openBoth, options, press, section, view } from "./both.js";
 
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
@@ -33,8 +33,8 @@ const MOVES = {
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
   "the sidebar beside the conversation comes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
-  "the filters open": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
-  "the filters close": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
+  "the filters open": [[view("Board")], 200, click(".filter-button")],
+  "the filters close": [[view("Board")], 200, click(".filter-button")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };
@@ -51,7 +51,7 @@ const AT_ONCE = {
 /** Where the right sidebar goes over the conversation. */
 const NARROW = {
   "the sidebar comes": [[go("ideas")], 476, click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar goes": [[go("ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right h2", "", "move")], 476, click(".backdrop")],
+  "the sidebar goes": [[go("ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right .part-top", "", "move")], 476, click(".backdrop")],
 };
 
 /** The same with less motion, where it does not come from the side. */

@@ -59,7 +59,7 @@ test("a GIF moves, and for less motion it is still until it is pressed", async (
   };
   const bird = () => pictures().find(({ name }) => name.includes("moving.gif"));
   say(`![a bird](${at("/file/moving.gif")})`);
-  await until(bird, "the GIF");
+  await until(async () => (await desktop.ask({}), bird()), "the GIF"); // a frame, which says that it is near
   expect(await moves("window-gif.png")).toBe(true);
   await desktop.ask({ do: "still" });
   expect(await moves("window-gif-still.png")).toBe(false);

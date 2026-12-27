@@ -39,8 +39,9 @@ test("an operator becomes a piece, the words are marked, and Backspace takes it 
 
 test("with the wiki open, Search has only its pages until in:wiki is taken away", async () => {
   await guri.call("POST /wiki/pages", { name: "museums", text: "where to go when it rains" }, { person: "emilia" });
-  await sees("Wiki");
-  await press("row link GET /wiki");
+  await press("Wiki");
+  await sees("Museums");
+  await press(desktop.nodes().findLast(({ label, do: does }) => label === "Wiki" && does).key); // the page, below the title of its part
   await sees("Edited lately");
   await key("cmd+k");
   await sees("where to go when it rains");

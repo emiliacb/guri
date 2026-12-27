@@ -476,6 +476,29 @@ async function up(asker, seconds, again) {
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
 
+const WAITS = [300, 900, 1_800, 3_600, 7_200]; // seconds, that a screen offers
+const said = (seconds) => seconds % 3_600 ? `${Math.round(seconds / 60)} minutes` : `${seconds / 3_600} hour${seconds > 3_600 ? "s" : ""}`;
+
+/** GET /boat/settings, in the settings of the owner. */
+export function settings(_, who) {
+  const { idle_seconds: idle } = settingsOf(who);
+  return {
+    options: [{
+      name: "idle_seconds", type: "choice", title: "Waiting time of the computers", value: String(idle),
+      choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: said(seconds) })),
+      help: "How long the computer of an agent stays on when nobody writes to it, before it stops. A longer one costs more, and a shorter one spends more of the starts of the day",
+      change: { path: "PATCH /boat/settings", field: "idle_seconds" },
+    }],
+  };
+}
+
+export async function saveSettings({ idle_seconds: chosen }, who) {
+  const seconds = Number(chosen);
+  if (seconds !== settingsOf(who).idle_seconds && !WAITS.includes(seconds)) throw new Fatal(`the waiting time can be ${WAITS.join(", ")} seconds`, 400);
+  await who.call("config/save", { values: { idle_seconds: seconds } });
+  return {};
+}
+
 /** host/boat/room: what boat said last, and nothing before the first start. A tenth of the starts of a day is only for what a person just wrote. */
 export function room(_, who) {
   const { starts = [], day } = memoryOf(who.dir);

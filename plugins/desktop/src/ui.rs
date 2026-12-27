@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
+use crate::places::Places;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
@@ -64,6 +65,8 @@ pub struct Ui {
     /// The ones of the previews, which the field draws too.
     previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
+    /// Where the parts of the sidebars are.
+    pub places: Places,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
@@ -87,6 +90,10 @@ pub struct Ui {
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
+    /// How high each message that stays is, by its key.
+    pub heights: HashMap<String, f32>,
+    /// The keys of the ones that stay whose top is over the screen, and with "small " before it of the ones that are small.
+    pub moved: HashSet<String>,
     /// Which line of the page that was read stays where it is, and how far below the top of what will scroll.
     held: Option<(usize, f32)>,
 }
@@ -170,7 +177,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -261,6 +268,13 @@ impl Ui {
         }
     }
 
+    /// What to scroll to so that the node of `key` is seen.
+    fn place(&self, key: &str) -> String {
+        let around = format!("around {key}"); // the arrows name a message, and what stays is around it
+        let stays = [key, around.as_str()].into_iter().find(|key| self.heights.contains_key(*key));
+        stays.map_or_else(|| key.to_string(), |key| format!("place {key}"))
+    }
+
     /// The lines of the note that are headings.
     pub fn headings(&self) -> impl Iterator<Item = usize> {
         let note = &self.note.note;
@@ -320,6 +334,10 @@ impl Ui {
                 "part" => {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
+                    if value.as_str() == Some("root") {
+                        self.places.hear(&tree, self.by_keys);
+                        tx.request_poll();
+                    }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
@@ -409,12 +427,12 @@ impl Ui {
                         tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
                     }
                 },
-                "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "reveal" => tx.scroll_into_view(&self.place(value.as_str().unwrap_or(""))),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
                     tx.scroll_key_to(key, 12.0);
                 },
-                "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
+                "center" => tx.scroll_center_in_instant("under", self.place(value.as_str().unwrap_or(""))),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),
