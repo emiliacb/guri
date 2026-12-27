@@ -13,7 +13,7 @@ import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
-import { createLinkWords } from "./links.js";
+import { createLinkWords, markChosen } from "./links.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -145,9 +145,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
     return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
-  function complete({ word, space }) {
+  function complete({ word, space, post }) {
     drawer.chosen = 0;
     field.replace(words().typed, word + (space ? " " : ""));
+    markChosen(app, post);
   }
 
   /** The lists that go in the drawer. The first one that is open is there, and the words are when the others are not. */

@@ -1,6 +1,7 @@
 /** The text of a page while it can be written in its place: what is half written, who saves it and over what, and the names that complete a link. The browser loads this file too. */
 import { halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-import { createLinkWords, linkOf, linksIn } from "./links.js";
+import { withoutIds } from "./blocks.js";
+import { createLinkWords, linkOf, linksIn, markChosen } from "./links.js";
 import { isAddress } from "./markdown.js";
 import { linksFor } from "./words.js";
 
@@ -53,7 +54,7 @@ export function createWriting({ app, center, field, redraw }) {
   /** What was saved is what the field changes now, and what was written meanwhile goes over it. */
   async function settle(message, text) {
     const saved = await message.last();
-    if (saved.content.text !== text) return; // somebody else saved it after
+    if (withoutIds(saved.content.text) !== withoutIds(text)) return; // somebody else saved it after. The ids that others wrote meanwhile are in it too
     const half = halfIn(message);
     keepHalf(app, message.id);
     if (half && half.written !== text) keepHalf(app, saved.id, { from: versionsOf(saved), written: half.written });
@@ -84,7 +85,9 @@ export function createWriting({ app, center, field, redraw }) {
 
   function complete(i) {
     const { items, typed } = found();
-    if (items[i]) field.complete(typed, items[i].word);
+    if (!items[i]) return;
+    field.complete(typed, items[i].word);
+    markChosen(app, items[i].post);
   }
 
   return {

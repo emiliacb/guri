@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
+  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/mark", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
   "GET /wiki/pages": { "function": "listed", "by": "person", "params": ["of?"], "help": "the pages of the wiki, for a link to one, or what the one with that id says. It does not count as opened" },
   "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them" },
@@ -22,8 +22,9 @@
     "by": "person bot",
     "params": ["channel?", "text", "from?"],
     "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
-    "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too."
+    "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too. A ^id at the end of a block is where links go: leave it there."
   },
+  "POST /wiki/pages/mark": { "function": "mark", "by": "person", "params": ["channel", "source", "nth?", "id"], "help": "write the id of a block of a page at its end, so [[page#^id]] goes to it. source is what the block says, and nth which one it is of the ones that say the same. It is no version of the page" },
   "POST /wiki/pages/verify": {
     "function": "verify",
     "by": "person bot",

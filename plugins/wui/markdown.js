@@ -24,12 +24,12 @@ const DRAW = {
   code: ({ language, text }) => element("div", "code", language ? element("small", "", language) : "", element("pre", "wide", element("code", "", text)), copiedCode(text).trim() ? copyNode(copiedCode(text)) : ""),
   quote: ({ blocks }, previews) => element("blockquote", "", ...markdownNodes(blocks, previews)),
   rule: () => element("hr"),
-  list: ({ ordered, items }, previews) => element(ordered ? "ol" : "ul", "", ...items.map(({ mark, apart, blocks }) => {
+  list: ({ ordered, items }, previews) => element(ordered ? "ol" : "ul", "", ...items.map(({ mark, apart, blocks, id }) => {
     const nodes = markdownNodes(blocks, previews);
     const label = element("span", "mark", `${mark} `);
     if (blocks[0]?.type === "paragraph") nodes[0].prepend(label);
     else nodes.unshift(label);
-    return element("li", apart ? "apart" : "", ...nodes);
+    return Object.assign(element("li", apart ? "apart" : "", ...nodes), { block: id });
   })),
   table: ({ align, rows }, previews) => element("div", "wide", element("table", "", ...rows.map((cells, i) => element("tr", "", ...cells.map((spans, column) => {
     const cell = element(i ? "td" : "th", "", ...spanNodes(spans.map(({ preview, ...span }) => span), previews)); // there is no room for one
@@ -42,15 +42,16 @@ const DRAW = {
 export const markdownNodes = (content, previews) => (typeof content === "string" ? parseMarkdown(content) : content).map((block) => {
   const node = DRAW[block.type](block, previews);
   node.classList.toggle("apart", block.apart);
+  node.block = block.id;
   return node;
 });
 
-/** A message, with the images that the gateway says that it has, or its sticker. */
-export function messageNodes(app, { text, images = {}, sticker }, previews) {
+/** A message or, with the `parse` of one, a page, with the images that the gateway says that it has, or its sticker. */
+export function messageNodes(app, { text, images = {}, sticker }, previews, parse = parseMarkdown) {
   if (sticker) return [stickerNode(app, text, sticker)];
   const names = Object.keys(images);
-  if (!names.length) return markdownNodes(text, previews);
-  return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim(), previews));
+  if (!names.length) return markdownNodes(parse(text), previews);
+  return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(parse(piece.trim()), previews));
 }
 
 function linkNode(link, pages) {

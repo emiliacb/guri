@@ -2,6 +2,7 @@
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
+import { withoutIds } from "./blocks.js";
 import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
@@ -9,7 +10,7 @@ import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
-import { headingAt, isMissing, linkOf, linksIn, pagesOf, pagesPath } from "./links.js";
+import { isMissing, linkOf, linksIn, pagesOf, pagesPath, placeIn } from "./links.js";
 import { threadOf, when } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
 
@@ -89,7 +90,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
     const now = place.now ?? byId(app.messages(state.channel), place.message)?.content.text;
-    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
+    const rows = changesOf(log ?? [], now, place.restore && withoutIds).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
 
@@ -227,9 +228,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       queueMicrotask(redraw);
       return;
     }
-    const i = headingAt(page.body.text, wanted.heading);
+    const place = placeIn(page.body.text, wanted.heading);
     wanted = undefined;
-    if (i >= 0) [at, marked] = [`heading ${i}`, undefined];
+    if (place) [at, marked] = [place, undefined];
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -380,10 +381,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
-    /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
+    /** What has to be on the screen: the chosen one, or the heading or the block that was asked for, which is not chosen by that. */
     seen() {
       reach();
-      return chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined);
+      return chosen()?.id ?? (/^(heading|block) /.test(at) ? at : undefined);
     },
     takesLetters,
     open(path) {
