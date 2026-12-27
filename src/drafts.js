@@ -89,7 +89,14 @@ export async function useDraft(guri, name, version) {
     plugins.forgetOne(name);
     guri.readPaths();
     const code = await plugins.load(name);
-    for (const { path, plugin, function: run } of plugins.paths()) if (plugin === name && typeof code[run] !== "function") throw new Error(`${path} needs ${run}, and it does not export it`);
+    for (const { path, plugin, function: run } of plugins.paths()) {
+      if (plugin !== name) continue;
+      if (typeof code[run] !== "function") throw new Error(`${path} needs ${run}, and it does not export it`);
+      const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
+      if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
+    }
+    const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
+    if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
