@@ -1,6 +1,8 @@
 /** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. */
+import { createEdges } from "./edges.js";
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
+import { rest, slide } from "./motion.js";
 import { ON_ITS_SIDE } from "./phone.js";
 import "./sdk.js";
 
@@ -43,8 +45,26 @@ export function createSides({ chat, nodes, on }) {
     return [where, side];
   }));
 
+  function stop({ node }) {
+    rest(node);
+    node.classList.remove("leaving");
+    node.inert = false;
+  }
+
+  /** Beside the conversation, which is at once as wide as it will be, one that leaves goes over it. */
+  function go({ where, node }, comes) {
+    slide(node, where, comes, () => { // before the class, which changes what the percentages are of
+      node.hidden = !comes;
+      node.classList.remove("leaving");
+    });
+    node.classList.toggle("leaving", !comes);
+    node.inert = !comes;
+  }
+
   /** There is only one of each, which goes from one place to the other as it is. */
-  function put({ where, node, content, drawer, narrow }) {
+  function put(side) {
+    const { where, node, content, drawer, narrow } = side;
+    stop(side);
     if (narrow.matches) content.append(node);
     else {
       drawer.api.close();
@@ -53,6 +73,7 @@ export function createSides({ chat, nodes, on }) {
     }
   }
   for (const side of Object.values(sides)) put(side);
+  const edges = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
 
   const conversation = chat.querySelector("#conversation");
   const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, [data-phone] .agents") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
@@ -86,12 +107,14 @@ export function createSides({ chat, nodes, on }) {
       const side = sides[where];
       if (side.narrow.matches) side.open = !side.open;
       else {
+        side.goes = !on.byKeys();
         hidden[where] = seen[where]; // also one that is only there because it has the keys
         localStorage.setItem(KEPT, JSON.stringify(hidden));
       }
       if (!isVisible(side, false)) on.close();
       on.redraw();
     },
+    widen: edges.widen,
     /** Takes away the drawers. @returns {boolean} whether there was one */
     close() {
       const open = Object.values(sides).filter((side) => side.open);
@@ -108,7 +131,9 @@ export function createSides({ chat, nodes, on }) {
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused());
-        node.hidden = !narrow.matches && !is;
+        if (!narrow.matches && is !== side.is) (side.goes ? go : stop)(side, is);
+        [side.is, side.goes] = [is, false];
+        node.hidden = !narrow.matches && !is && !node.classList.contains("leaving");
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
         if (!narrow.matches || is === drawer.api.isOpen()) continue;
         drawer.physics = on.byKeys() ? INSTANT : undefined;
@@ -118,8 +143,10 @@ export function createSides({ chat, nodes, on }) {
         if (is && finger) content.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [finger], changedTouches: [finger] })); // as if it had begun on the drawer, which then follows it
         finger = undefined;
       }
+      seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      edges.follow(seen);
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
-      return seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      return seen;
     },
     isVisible: (where, focused) => isVisible(sides[where], focused),
   };

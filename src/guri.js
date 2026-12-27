@@ -210,7 +210,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
- * @property {"center"} [place] for a view: it is a link over the search, and opens in the centre. Without it, it is a tab of a sidebar
+ * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
  * @property {boolean} [tasks] for a view: it shows the tasks, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels

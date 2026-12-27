@@ -5,11 +5,11 @@
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
-import { isOff } from "./config.js";
+import { isOff, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
@@ -335,6 +335,21 @@ export function sizesIn(text, folder) {
   return found;
 }
 
+/** What a screen has on this computer for the next time that it opens. */
+function savedIn(path) {
+  let saved = {};
+  try { saved = JSON.parse(readFileSync(path, "utf8")); } catch {} // the first time there is nothing
+  return {
+    saved,
+    save(changes) {
+      try {
+        mkdirSync(dirname(path), { recursive: true });
+        writeWhole(path, `${JSON.stringify(Object.assign(saved, changes))}\n`);
+      } catch (error) { console.error(`could not save ${path}: ${error.message}`); }
+    },
+  };
+}
+
 /**
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
@@ -346,8 +361,8 @@ export async function openUi(name, dir, url) {
   const config = existsSync(join(dir, "config.json")) ? JSON.parse(readFileSync(join(dir, "config.json"), "utf8")) : {};
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
-  // `state` is what the plugin keeps when it is loaded again.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {} };
+  // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {
