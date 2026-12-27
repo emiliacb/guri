@@ -45,7 +45,7 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
       const sign = i ? element("span", "slash", "/") : isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
       if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: said })];
       const place = app.places().find((one) => one.name === path);
-      return [sign, place ? Object.assign(button("up", "up", text), { channel: place.id }) : element("span", "", text)];
+      return [sign, place ? Object.assign(button("up", "up", text), { channel: place.id, title: said }) : Object.assign(element("span", "", text), { title: said })]; // it can be cut
     });
   }
 
