@@ -258,3 +258,30 @@ test("the arrows go from one card to another and Enter opens it, and so does a c
   await until(() => value('location.hash === "#/channels/sales"'), "its address");
   expect(errors).toEqual([]);
 });
+
+test("the columns become narrower to fit, and under their minimum the next one is cut at the edge and the keys go to it", async () => {
+  Object.assign(columnOf, { 1: 0, 2: 3 });
+  await click(".view-link", "Board");
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(4)", "header");
+  await click(".filter-button", "Filters");
+  await has("#filters", "helper");
+  const seen = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false }).then(still);
+  /** How much of each column is inside of the board: 1 is all of it. */
+  const inside = () => value('(({ left, right }) => [...document.querySelectorAll(".board section")].map((one) => one.getBoundingClientRect()).map((one) => Math.round(100 * Math.max(0, Math.min(right, one.right) - Math.max(left, one.left)) / one.width) / 100))(document.querySelector("#center").getBoundingClientRect())');
+  for (const width of [1440, 1728]) {
+    await seen(width);
+    expect(await inside()).toEqual([1, 1, 1, 1]);
+  }
+  await seen(1280);
+  const [first, second, third, last] = await inside();
+  expect([first, second, last]).toEqual([1, 1, 0]);
+  expect(third).toBeWithin(0.3, 0.7);
+  expect(await value("document.documentElement.scrollWidth")).toBe(1280);
+  await press("ArrowDown");
+  await press("ArrowRight");
+  await has(".goal-card.chosen", "header");
+  await until(async () => (await inside())[3] === 1, "the last column comes into view");
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  expect(errors).toEqual([]);
+});
