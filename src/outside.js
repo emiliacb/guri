@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["in-machine.js", "loop.js"];
+/** The files of src that go into the machine, which build.js puts in the binaries. */
+export const SENT = ["in-machine.js", "loop.js"];
 
 /**
  * @param {import("./guri.js").Guri} guri
@@ -29,8 +30,8 @@ export async function turnInside(guri, path, open, who) {
     await guri.call("program/run", { command: sh(`cat > ${folder}/${n}.new && mv ${folder}/${n}.new ${folder}/${n}`), input: JSON.stringify({ value }), seconds: 30 }, inside).catch(() => {});
   }
 
-  const files = FILES.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
-  const command = sh([`mkdir ${folder}`, ...files, `exec node ${folder}/${FILES[0]}`].join(" && "));
+  const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
+  const command = sh([`mkdir ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
   try {
     const { code, errors } = await Promise.race([guri.call(path, { command, heard: (line) => void heard(line).catch(failed.reject) }, inside), failed.promise]);
     if (code !== 0) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
