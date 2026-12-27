@@ -54,7 +54,7 @@ From the source, guri goes on with the new code each time that it changes, if `g
 - `plugins/wui/sdk/` and `plugins/mcp/sdk/`: the only dependencies, [UI SDK](https://ui-sdk.dev) and the [client of MCP](https://ts.sdk.modelcontextprotocol.io), already made into the `sdk.js` of each plugin
 - `deploy/`: the image for a server, with `render.yaml` and `railway.json` for each platform
 - `skills/`: short guides, for you and for the bots
-- `tests/`: `bun test tests/unit`, `bun test tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test`. `PICTURES=<folder> bun test tests/same` compares the page with the desktop, element by element, in each state and at each instant of what moves. It needs a Mac with Chrome and the desktop built from the same code, which `guri desktop` says how to do, and nothing else can build it at the same time. It leaves the two pictures of each state in that folder, with what differs in a `.json`, and `tests/same/same.js` has the limits and what is known to differ
+- `tests/`: `bun test tests/unit`, `bun test --parallel=8 tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test --parallel=8`, which gives each file its own globals. `PICTURES=<folder> bun test tests/same` compares the page with the desktop, element by element, in each state and at each instant of what moves. It needs a Mac with Chrome and the desktop built from the same code, which `guri desktop` says how to do, and nothing else can build it at the same time. It leaves the two pictures of each state in that folder, with what differs in a `.json`, and `tests/same/same.js` has the limits and what is known to differ
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
 

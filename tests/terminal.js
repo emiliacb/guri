@@ -14,6 +14,8 @@ export function createTerminal(guri) {
   const opened = join(code, "opened"); // the last address, instead of the browser of who runs this
   const rows = new Map(); // what each one shows, by number
   const decoder = new TextDecoder(); // only one: a character can arrive in two parts
+  let typed = 0; // bytes
+  let done = 0; // the ones that the program did, as settled-terminal.js says
 
   const shown = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row)).join("\n");
   const chosen = () => [...rows.values()].flatMap((row) => [...row.matchAll(/\x1b\[7m ([^\x1b]*)/g)].map((match) => match[1].trim())).join();
@@ -72,14 +74,15 @@ export function createTerminal(guri) {
 
   /** tui draws whole rows: it goes to the start of one, cleans it and writes it. */
   function read(data) {
-    terminal.output += decoder.decode(data, { stream: true });
+    terminal.output = (terminal.output + decoder.decode(data, { stream: true })).replace(/\x1b\]7777;(\d+)\x07/g, (_, bytes) => { done = Number(bytes); return ""; });
     for (const [, row, text] of terminal.output.matchAll(/\x1b\[(\d+);1H\x1b\[0m\x1b\[2K(.*?)(?=\x1b\[\d+;\d+H|$)/gs)) rows.set(Number(row), text);
   }
 
   async function press(...keys) {
-    for (const key of keys) {
+    for (const key of keys) { // one at a time: an Escape and what follows would be one key
       terminal.screen.terminal.write(key);
-      await Bun.sleep(120); // an Escape and what follows would be one key
+      typed = Math.max(typed, done) + Buffer.byteLength(key); // a test can write to the screen without this
+      for (const end = performance.now() + 1_000; done < typed && performance.now() < end && terminal.screen.exitCode === null;) await Bun.sleep(1);
     }
   }
 
@@ -88,7 +91,8 @@ export function createTerminal(guri) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
     for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
-    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+    typed = done = 0;
+    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
     await until(() => plain(terminal.output).includes("Username"));
   }
 
@@ -98,6 +102,7 @@ export function createTerminal(guri) {
     await until(() => plain(terminal.output).includes("Password"));
     await press(`${PASSWORD}\r`);
     await sees("#sales");
+    await press("\x15"); // it erases nothing, and once it is done the screen has all that it asked for
   }
 
   const terminal = { output: "", screen: undefined, chooses, chosen, click, code, copied, drag, listed, open, opened, press, rows, seen, sees, shown, start, wheel };
