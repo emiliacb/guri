@@ -3,7 +3,7 @@ import { pagesOf, pagesPath } from "guri/ui";
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
-import { chatsRows, messageRows } from "./message.js";
+import { chatsRows, messageRows, opening } from "./message.js";
 import { safe } from "./text.js";
 
 /**
@@ -38,7 +38,7 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
       const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleOf(address); }, chosenCode);
       if (!child) codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
-      rows.push(...linked(own));
+      rows.push(...opening(linked(own), addresses, titleOf));
       if (addresses.size) shown.push({ addresses, start, end: rows.length });
       if (child) opened.push({ id, channel: child.id, start, end: rows.length });
       if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
