@@ -111,7 +111,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const found = foundItems();
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? name : `#${name}`);
-    const exists = view ? found.some(({ title }) => bare(title) === bare(name)) : known().some((one) => one.name === full);
+    const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
     const created = !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${full}`, help: "" }];

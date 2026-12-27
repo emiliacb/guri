@@ -26,7 +26,7 @@ const LINK = /https?:\/\/\S/i;
 const IMAGE = /\[image [^\]]*\]/;
 
 /** A name of a person or of a place as it is compared, with or without its sign. */
-const plain = (name) => bare(name.replace(/^[@#]/, "").replace(/\/$/, ""));
+export const plain = (name) => bare(name.replace(/^[@#]/, "").replace(/\/$/, ""));
 const isOpen = (state) => !["done", "archived"].includes(state);
 
 /** Whether a message is what the operators ask for, but not where it is. */

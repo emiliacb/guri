@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -278,8 +278,8 @@ function openChat(app) {
 
   const said = Object.assign(element("div", "unseen-text"), { role: "status" });
   document.body.append(said);
-  addEventListener("click", async ({ target }) => {
-    const node = target.closest(".copy-code");
+  addEventListener("click", async (event) => {
+    const node = event.composedPath()[0].closest?.(".copy-code"); // also in the shadow of what a field shows of another page
     if (!node || !await copied(node.code)) return;
     node.replaceChildren(icon("check"));
     said.textContent = "Copied";
@@ -374,7 +374,8 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    if (pagesPath(app)) field.completeWith(LINKS, createPagePreviews(app).options.request);
+    if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
+    createPagePreviews(app).update();
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];

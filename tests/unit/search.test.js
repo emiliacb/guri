@@ -110,6 +110,7 @@ test("an operator that is written becomes a piece, is completed from what is off
   const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki" }];
   const app = { state: {}, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
     call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
+  const call = app.call;
   const seeker = createSeeker({ app, go: (id) => went.push(id), redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   const chosen = () => seeker.drawer().items[seeker.drawer().chosen]?.title;
@@ -142,6 +143,15 @@ test("an operator that is written becomes a piece, is completed from what is off
   seeker.type("museums");
   await settled();
   expect([asked.at(-1), titles()]).toEqual(["in:wiki museums", ["No results", "Create museums"]]);
+  app.call = async () => [{ title: "Pages", items: [{ channel: 3, title: "Old pages", where: "Wiki" }] }]; // the header is not the page Pages
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("pages");
+  await settled();
+  expect(titles()).toEqual(["Pages", "Old pages", "Create pages"]);
+  app.call = call;
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
   seeker.drop();
   await settled();
   expect([asked.at(-1), seeker.asked().text, seeker.asked().pieces]).toEqual(["museums", "museums", []]);

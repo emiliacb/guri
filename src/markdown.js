@@ -196,8 +196,8 @@ function bodyOf(lines, raw, start, indent, inner) {
   return body.slice(0, size);
 }
 
-/** @returns {Block[]} */
-function blocksOf(raw, depth = 0) {
+/** @param {number[]} [starts] gets the line where each block starts @returns {Block[]} */
+function blocksOf(raw, depth = 0, starts = []) {
   const lines = raw.map(spaced);
   const blocks = [];
   let apart = false;
@@ -205,6 +205,7 @@ function blocksOf(raw, depth = 0) {
 
   function add(block) {
     blocks.push({ ...block, apart: apart && blocks.length > 0 });
+    starts.push(at);
     apart = false;
   }
 
@@ -269,13 +270,22 @@ function blocksOf(raw, depth = 0) {
   return blocks.map(({ lines: written, ...block }) => written ? { ...block, spans: spansOf(written.join("\n")) } : block);
 }
 
+const linesOf = (text) => text.replace(/\r/g, "").split("\n");
+
+/** The line where each block of parseMarkdown() starts. */
+export function startsOf(text) {
+  const starts = [];
+  blocksOf(linesOf(text), 0, starts);
+  return starts;
+}
+
 const known = new Map();
 
 /** @param {string} text @returns {Block[]} the same ones for the same text, so nobody can change them */
 export function parseMarkdown(text) {
   if (!known.has(text)) {
     if (known.size === KNOWN) known.clear();
-    known.set(text, blocksOf(text.replace(/\r/g, "").split("\n")));
+    known.set(text, blocksOf(linesOf(text)));
   }
   return known.get(text);
 }
