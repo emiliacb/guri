@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { givenBy } from "../../src/view.js";
 import { attendRoutines, createGuri as openGuri, settle } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
@@ -74,4 +75,53 @@ test("the person runs one now, and changes what it asks and when", async () => {
   expect(await change(guri, { id, first: "2029-01-01T09:00" })).toContain("has not passed");
   await change(guri, { id, text: "read the news", every: "1w", first: "2030-01-02T07:00" });
   expect(contents(guri)[0]).toMatchObject({ text: "@guri read the news", every: "1w", first: "2030-01-02T07:00:00.000Z" });
+});
+
+const fieldsOf = async (guri) => (await view(guri))[0].beside.actions[0];
+
+test("how often is read and written in words, and the short form works too", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  expect((await fieldsOf(guri)).fields[2].value).toBe("every day");
+  for (const [written, kept] of [["Every 2 hours", "2h"], ["every week", "1w"], ["every 30 minutes", "30m"], ["3d", "3d"], ["once", "once"]]) {
+    expect(await change(guri, { id, every: written })).toBe("");
+    expect(contents(guri)[0].every).toBe(kept);
+  }
+  expect(await change(guri, { id, every: "every minute" })).toContain("from 5m");
+});
+
+test("running more often does not write at once the time of today that passed", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1w x");
+  const [{ id }] = ofPath(guri, "routines");
+  await attend(guri, "2030-01-03T10:00");
+  const ran = inside(guri).length;
+  await change(guri, { id, every: "every day" });
+  await attend(guri, "2030-01-03T10:01");
+  expect(inside(guri)).toHaveLength(ran);
+  expect(contents(guri)[0].first).toBe("2030-01-04T09:00:00.000Z");
+});
+
+test("what the form sends: an hour alone is the next one here, and new line breaks count", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const edit = await fieldsOf(guri);
+  setSystemTime(new Date(2030, 0, 1, 10, 0));
+  const [, first] = edit.fields;
+  expect(givenBy(edit, { first: "09:00" }).first).toBe(new Date(2030, 0, 2, 9, 0).toISOString().slice(0, 16));
+  expect(givenBy(edit, { first: "11:30" }).first).toBe(new Date(2030, 0, 1, 11, 30).toISOString().slice(0, 16));
+  expect(givenBy(edit, { text: edit.fields[0].value, first: first.value, every: "every day" })).toEqual({ id: edit.input.id });
+  expect(givenBy(edit, { text: edit.fields[0].value.replace(" ", "\n") }).text).toBe("@guri\nx");
+});
+
+test("a finished one is removed, and its channel is not one of yours anymore", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 once call the bank");
+  await attend(guri, "2030-01-01T09:00");
+  const [row] = await view(guri);
+  const remove = row.beside.actions.at(-1);
+  expect(remove).toMatchObject({ title: "remove", path: "DELETE /routines/:id" });
+  await guri.call(remove.path, remove.input, { person: "emilia" });
+  expect(summaryOf(await view(guri))).toEqual([["call-the-bank", "Others", "No routine of yours writes here"]]);
 });

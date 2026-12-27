@@ -89,7 +89,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     const open = state.beside;
     if (!open || state.center || open.channel !== state.channel) return;
     const row = byId(app.view(open.path, true).items, open.id);
-    return row?.beside && { path: open.path, title: row.title, ...row.beside };
+    return row?.beside && { path: open.path, title: row.title, ...row.beside, hides: app.hides(open.channel) };
   }
 
   function openBeside(path, { id, beside: { channel, only } }) {
@@ -101,7 +101,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, given = {}) {
-    naming = { start: line(field.value), hint: field.title, fields: true, save: async (text) => {
+    const long = field.kind === "long";
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, save: async (text) => {
       given[field.name] = text;
       if (rest.length) return void askEach(rest, save, given);
       const wrong = await save(given);
@@ -355,6 +356,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     const open = beside();
     return [
       ...(open ? [{ id: "beside", does: open.actions.map((action) => ({ title: action.title, key: action.key, run: () => perform(open.path, action) })) }] : []),
+      ...(open?.hides ? [stop("whole", "shows the whole channel", () => { state.beside = undefined; })] : []),
       ...all.filter(({ message }) => message?.content.text && !message.content.child).map(({ message }) => stopOf(message)),
     ];
   }

@@ -118,21 +118,24 @@ export function createApp(where, { state, quit }) {
     return Boolean(messages?.has(id));
   }
 
-  function messagesOf(channel) {
+  /** All the messages of a channel that are here. */
+  function loadedOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
       for (const list of lists.values()) list.stale = true; // it can be of the channel
     }
     if (live) load(channel);
-    return onlyOf(memo(`messages ${channel}`, () => {
+    return memo(`messages ${channel}`, () => {
       const waiting = new Set(rows.work.get(channel)?.waiting);
       const messages = threads.get(channel)?.messages ?? new Map();
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
         .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
-    }), channel);
+    });
   }
+
+  const messagesOf = (channel) => onlyOf(loadedOf(channel), channel);
 
   /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
   function listOf(path, ask) {
@@ -319,6 +322,11 @@ export function createApp(where, { state, quit }) {
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
     /** Whether it is not known yet if a channel has messages. */
+    /** Whether the row that is beside a conversation leaves some of it out. */
+    hides(channel) {
+      const shown = new Set(messagesOf(channel).map(({ id }) => id));
+      return loadedOf(channel).some(({ id, content }) => content.text && !shown.has(id));
+    },
     loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
