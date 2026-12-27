@@ -61,7 +61,7 @@ nav { --rail: 18px; }
 .nested, .naming { margin-left: calc(min(var(--depth, 0), 1) * (var(--rail) - 10px) + var(--depth, 0) * 14px); }
 .nested { height: 28px; font-size: 13.5px; }
 .nested .open { height: 28px; padding-left: 14px; }
-.nested .open::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(10px - var(--depth) * 14px); width: calc(var(--depth) * 14px); background: repeating-linear-gradient(90deg, var(--strong) 0 1px, transparent 1px 14px); pointer-events: none; }
+:is(.nested .open, .naming)::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(10px - var(--depth) * 14px); width: calc(var(--depth) * 14px); background: repeating-linear-gradient(90deg, var(--strong) 0 1px, transparent 1px 14px); pointer-events: none; }
 .all, .all .open { height: 24px; }
 .all .open { gap: 6px; color: var(--faint); font-size: 12px; }
 .all .total { font-variant-numeric: tabular-nums; }
@@ -93,7 +93,7 @@ nav { --rail: 18px; }
 [data-by="keys"] .status .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 
-.naming { padding: 0 2px; }
+.naming { position: relative; padding: 0 2px; }
 
 .plain { height: 28px; margin-top: 14px; padding: 0 4px 0 8px; }
 .rows > .plain:first-child { margin-top: 0; }
@@ -114,10 +114,10 @@ nav { --rail: 18px; }
 .chat-line .news { margin: 0; }
 .job { height: auto; min-height: 48px; color: var(--text); }
 .job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }
-.about-job { flex: 1; min-width: 0; line-height: 1.35; }
+.about-job { flex: 1; min-width: 0; line-height: 19px; }
 .about-job b, .about-job small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .about-job b { font-weight: 500; }
-.about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; }
+.about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; line-height: 17px; }
 .job:has(.news) small { -webkit-line-clamp: 2; }
 .job .since { align-self: start; padding-top: 1px; color: var(--quiet); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .job .news { margin: 0; }
