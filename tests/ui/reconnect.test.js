@@ -108,6 +108,7 @@ test("with another code of the page it is loaded again, and never shows the empt
   guri.close();
   await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
   utimesSync(join(ROOT, "plugins", "wui", "page.js"), new Date(), new Date());
+  await Bun.sleep(1_500); // the server of the page opens again when its code changes, and a page that it is loading then would lose a file
   guri.close = serve(guri);
   await until(() => value('!window.old && Boolean(document.querySelector("#thread")?.textContent.includes("after the new code"))'), "it was loaded again", 10_000);
   expect(await value('sessionStorage.getItem("emptied")')).toBe(null);
