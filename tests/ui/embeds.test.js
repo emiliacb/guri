@@ -44,6 +44,12 @@ const embeds = (where) => value(`[...document.querySelectorAll("${where} .embed"
 const BREAD = "Bread Water and Flour Oven Very hot, see #Bread";
 const SEEN = [BREAD, "Flour Of wheat Menu", "“Recipes#Cake” was not found"];
 
+test("a page that is opened by its address shows them too", async () => {
+  await value('location.hash = "#/channels/wiki/menu"');
+  await cdp("Page.reload"); // so nothing asked for the list of the pages before
+  await has(".wiki .embed", "Of wheat");
+});
+
 test("a page shows others where they are written, and one of them opens with its button", async () => {
   await click(".view-link", "Wiki");
   await click("#left .open", "Menu");
