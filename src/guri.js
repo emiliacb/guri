@@ -38,7 +38,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, ownOf, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, isOff, ownOf, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -536,9 +536,8 @@ export class Guri extends Db {
   readConfig() {
     try {
       const config = JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8"));
-      this.config = { ...config, channels: config.channels ?? {} };
+      this.config = { ...config, channels: Object.fromEntries(Object.entries(config.channels ?? {}).map(([path, settings]) => [whole(path), settings])) }; // or one written by hand with other characters would not be private
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
-    this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
     const channels = JSON.stringify(this.config.channels);
     if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
     this.settled = channels;
@@ -937,6 +936,7 @@ export class Guri extends Db {
 }
 
 export { runProgram, sizesIn } from "./gateway.js";
+export { page } from "./page.js";
 export { excerptOf, hasAll, wordsIn } from "./search.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal };
+export { Fatal, readJson, writeWhole };

@@ -5,9 +5,9 @@
  *
  * Nothing here deletes a container or an image.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, WORKSPACE, cut, quote, ranOf, runProgram, scriptOf } from "guri";
+import { Fatal, WORKSPACE, cut, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -44,14 +44,14 @@ function containerOf(dir, key) {
 /** What is saved in the folder of the data: the id of this guri, which tells its containers from the ones of another one, and since when each one is on or asleep. */
 function memoryOf(dir) {
   const path = join(dir, "containers.json");
-  if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), containers: {} }));
-  return JSON.parse(readFileSync(path, "utf8"));
+  if (!existsSync(path)) writeWhole(path, JSON.stringify({ guri: crypto.randomUUID(), containers: {} }));
+  return readJson(path);
 }
 
 function remember(dir, key, state) {
   const memory = memoryOf(dir);
   if (memory.containers[key]?.state === state) return;
-  writeFileSync(join(dir, "containers.json"), JSON.stringify({ ...memory, containers: { ...memory.containers, [key]: { state, at: Date.now() } } }));
+  writeWhole(join(dir, "containers.json"), JSON.stringify({ ...memory, containers: { ...memory.containers, [key]: { state, at: Date.now() } } }));
 }
 
 /** By a hash, because "a-b" and "c" cannot get the one of "a" and "b-c". */
