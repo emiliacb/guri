@@ -12,8 +12,9 @@ use crate::ui::{number, say, string};
 
 pub const ROW: f32 = 32.0;
 pub const SPACE: f32 = 2.0;
-/// The header of a sidebar, which does not scroll.
-pub const TOP: f32 = 52.0;
+/// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
+const TOP: f32 = 52.0;
+const BARE: f32 = 10.0;
 /// At each side of what a sidebar has, and the line of its edge.
 pub const PAD: f32 = 8.0;
 pub const LINE: f32 = 1.0;
@@ -26,8 +27,6 @@ const START: f32 = 12.0;
 /// A button, and what is after it in a header.
 const BUTTON: f32 = 28.0;
 const GAP: f32 = 8.0;
-/// A button is this much wider than its icon at each side, and the icon is what is on a line.
-const OUT: f32 = 5.5;
 /// At each side of a conversation, at the least, and from its line to its texts. thread.js has the same.
 const EDGE: f32 = 20.0;
 const WORDS: f32 = 46.0;
@@ -197,6 +196,8 @@ pub struct Side {
     pub wide: f32,
     /// How much of it is out.
     pub out: Spring,
+    /// How much room the conversation gives it. While a part is in the hand this does not change.
+    pub give: Spring,
     /// Whether the conversation already left it its room.
     pub is_in: bool,
     /// The last one that there was, which is seen until it goes.
@@ -216,7 +217,7 @@ pub struct Side {
 
 impl Side {
     fn new() -> Self {
-        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]) }
+        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]) }
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
@@ -252,6 +253,8 @@ pub struct Places {
     pub last: Option<f64>,
     /// How wide the conversation is, if that is what is open.
     column: Option<f32>,
+    /// From the line of that column to the name in the header, which by default is where the texts of a conversation are.
+    words: f32,
     pub start_at: Live<[f32; 2]>,
     pub path_at: Live<[f32; 2]>,
     pub tools_at: Live<[f32; 2]>,
@@ -261,7 +264,7 @@ pub struct Places {
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, words: WORDS, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 
@@ -296,9 +299,11 @@ impl Places {
             let tree = node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().find(|one| string(one, "key") == name);
             let side = &mut self.sides[i];
             let wide = number(told.get("wide")).unwrap_or(side.wide);
-            if side.out.to == side.wide {
-                side.out.x += wide - side.wide;
-                side.out.to = wide;
+            for spring in [&mut side.out, &mut side.give] {
+                if spring.to == side.wide {
+                    spring.x += wide - side.wide;
+                    spring.to = wide;
+                }
             }
             (side.wide, side.open, side.over) = (wide, is(&told, "open"), is(&told, "over"));
             match tree {
@@ -310,6 +315,7 @@ impl Places {
             }
         }
         self.column = number(node.get("column"));
+        self.words = number(node.get("words")).unwrap_or(WORDS);
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
@@ -332,15 +338,16 @@ impl Places {
         }
     }
 
+    /// Where what scrolls in a sidebar starts.
+    pub fn top(&self, side: usize) -> f32 {
+        if side == 1 && !self.sides[1].over { BARE } else { TOP }
+    }
+
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
     pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
-        let Some(column) = self.column else {
-            let at = (left + START).max(LIGHTS);
-            return (at, at + BUTTON + GAP);
-        };
-        let line = left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE);
-        let at = (line - OUT).max(LIGHTS);
-        (at, (line + WORDS).max(at + BUTTON + GAP))
+        let at = (left + START).max(LIGHTS);
+        let name = self.column.map(|column| left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE) + self.words);
+        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP)))
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.

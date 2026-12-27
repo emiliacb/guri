@@ -1,6 +1,6 @@
 /** Changing what somebody wrote in a conversation, in its place. */
 import { canEdit, canKeep, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "/ui.js";
-import { button, element } from "./element.js";
+import { button, element, hide } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
 
@@ -10,11 +10,11 @@ export const editsNode = () => element("div", "edits", button("changes", "change
 export function updateEdits(node, message, app) {
   const { author, edited } = message;
   const [about, edit, keep] = node.children;
-  about.hidden = !edited;
+  hide(about, !edited);
   if (edited) about.textContent = editedBy(edited);
-  edit.hidden = !canEdit(message);
+  hide(edit, !canEdit(message));
   edit.ariaLabel = `Change what ${author} wrote`;
-  keep.hidden = !canKeep(app, message);
+  hide(keep, !canKeep(app, message));
   keep.ariaLabel = "Save this sticker";
   keep.title = "Save sticker";
 }
@@ -32,6 +32,7 @@ export function createEdits({ app, navigation, redraw, close }) {
       keepHalf(app, id);
       form.remove();
       body.classList.remove("writing");
+      body.closest(".message").classList.remove("changing");
       close();
     }, async save(text) {
       let problem;
@@ -47,6 +48,7 @@ export function createEdits({ app, navigation, redraw, close }) {
       return problem;
     } });
     body.classList.add("writing");
+    body.closest(".message").classList.add("changing");
     body.append(form);
     form.start();
   }

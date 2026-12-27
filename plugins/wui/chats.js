@@ -1,33 +1,49 @@
-/** The chats that were asked for in a conversation or in a page: one line for each one, with what it needs or does. */
+/** The channels that were opened in a conversation, and the chats that were asked for in a page. */
 import { lineOf, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
-import { isNew } from "./keep.js";
+import { isNew, keep } from "./keep.js";
 
 /** @param {any} place the channel of the chat */
-function lineNode({ name, progress }, app, act) {
+function lineNode({ id, name, progress }, app) {
   const says = plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined));
-  return button(act, `goal-line ${progress.state}`, avatar(app, progress.agent), element("b", "", name.split("/").at(-1)), element("small", "", says));
+  return Object.assign(button("run", `stop goal-line ${progress.state}`, avatar(app, progress.agent), element("b", "", name.split("/").at(-1)), element("small", "", says)), { stop: `chat ${id}` });
 }
 
 const drawnOf = ({ id, name, progress }, app) => [id, name, progress.state, progress.agent, app.colorOf(progress.agent), lineOf(progress)];
 
 /** The ones of a page. Each one is a `stop` of createCenter(). */
 export function drawChats(node, chats, app) {
-  if (isNew(node, "chats", chats.map((one) => drawnOf(one, app)))) node.replaceChildren(...chats.map((one) => Object.assign(lineNode(one, app, "run"), { className: `stop goal-line ${one.progress.state}`, stop: `chat ${one.id}` })));
+  if (isNew(node, "chats", chats.map((one) => drawnOf(one, app)))) node.replaceChildren(...chats.map((one) => lineNode(one, app)));
 }
 
-/**
- * The ones that were asked for together, below how many are done.
- * @param {{ chats: any[], text: string, picked: any, open: boolean }} card `picked` is the id of the message of the one that the keys chose
- */
-export function drawTogether(node, { chats, text, picked, open }, app) {
-  const alone = chats.length === 1;
-  if (isNew(node, "chats", [text, open, chats.map(({ content }) => drawnOf(content.child, app))])) {
-    const count = Object.assign(button("together", "together", text, icon("chevron-right", { size: 13 })), { ariaExpanded: String(open) });
-    const lines = chats.map(({ id, content: { child } }) => Object.assign(lineNode(child, app, "chat"), { channel: child.id, message: id }));
-    node.replaceChildren(...(alone ? [] : [count]), ...(alone || open ? [element("div", "goal-lines", ...lines)] : []));
-  }
-  for (const line of node.querySelectorAll(".goal-line")) line.classList.toggle("chosen", line.message === picked);
+const openedNode = () => element("div", "opened", button("opened", "opened-go", element("span", "opened-name", element("b"), element("span", "rest"), element("span", "news"), element("span", "arrow")), element("small")), Object.assign(button("turn", "icon-button", icon("chevron-down", { size: 14 })), { ariaLabel: "What it opened" }));
+
+/** The channels that were opened there: their line, and the list below it while it is open. */
+export function drawOpened(node, all, picked) {
+  keep(node, all, {
+    key: ({ id }) => id,
+    make: openedNode,
+    update(child, one) {
+      const { id, channel, title, rest = "", text = "", asks, waits, open, depth = 0, label } = one;
+      const [go, turn] = child.children;
+      const [named, says] = go.children;
+      const [name, others, dot, arrow] = named.children;
+      child.one = one;
+      child.classList.toggle("chosen", id === picked);
+      if (!isNew(child, "one", one)) return;
+      child.classList.toggle("asks", Boolean(asks));
+      child.style.setProperty("--depth", depth);
+      go.ariaLabel = label;
+      go.ariaExpanded = channel === undefined ? String(open) : null;
+      turn.hidden = channel === undefined || open === undefined;
+      turn.ariaExpanded = String(Boolean(open));
+      name.textContent = title;
+      others.textContent = rest;
+      dot.hidden = !waits;
+      says.textContent = text;
+      if (isNew(arrow, "icon", channel === undefined)) arrow.replaceChildren(icon(channel === undefined ? "chevron-down" : "chevron-right", { size: 14 }));
+    },
+  });
 }

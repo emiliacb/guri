@@ -10,7 +10,7 @@ const PLACES = [
   ["a message", [go("ideas"), mouse(".message", "maybe", "move")], [[".message .edit"]]],
   ["the menu of a channel", [go("ideas"), options], [[".menu .item", "Notify"], [".menu .item", "Rename"]]],
   ["where to go", [go("ideas"), click("button.place")], [[".popup .option", "sales"]]],
-  ["a card of chats", [go("website")], [[".together"]]],
+  ["the channels that were opened", [go("website")], [[".opened-go"]]],
   ["a message of a chat", [go("website"), mouse(".message", "", "move")], [[".message .icon-button"]]],
   ["the wiki", [view("Wiki")], [["#left .channel", "Lisbon"], ["#left .part-top", "Wiki"], [".page-link"], [".page-link.missing"], [".mode"], [".part .changed"], [".part .verify"]]],
   ["the board", [view("Board")], [[".goal-card"]]],

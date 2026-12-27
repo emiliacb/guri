@@ -97,7 +97,7 @@ fn main() {
     let spec = AppSpec::<Ui> {
         min_size: Some((760.0, 420.0)),
         families: ("system-ui", "Menlo"),
-        poll: Some(|ui: &mut Ui, clock, tx| ui.places.frame(clock, tx)),
+        poll: Some(|ui: &mut Ui, clock, tx| ui.frame(clock, tx)),
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };

@@ -115,6 +115,16 @@ impl Drawing<'_> {
         self.ui.parts.get(name).map_or_else(rune::el, |tree| self.node(tree))
     }
 
+    /// What is between the sidebars. With a long conversation building it takes more than a frame, so it stays as it is while a part is carried, or goes to its place. What is written is still seen.
+    fn said(&self) -> El {
+        let ui = self.ui;
+        ui.is_late.set(!ui.places.flies.is_empty());
+        if !ui.is_late.get() {
+            ui.builds.set(ui.builds.get() + 1);
+        }
+        rune::memo("said", (ui.builds.get(), ui.typed, ui.edits), || self.part("said"))
+    }
+
     fn font(&self, node: &Value) -> TextStyle {
         let size = number(node.get("size")).unwrap_or(14.0);
         let mut font = TextStyle::new(size, number(node.get("weight")).unwrap_or(400.0)).lh(number(node.get("line")).unwrap_or(size * 1.5)).tracking(size * number(node.get("track")).unwrap_or(0.0));
@@ -212,6 +222,7 @@ impl Drawing<'_> {
         }
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
+            "part" if string(node, "name") == "said" => return self.said(),
             "part" => self.part(string(node, "name")),
             "sides" => return self.sides(node),
             "places" => return self.places(node),

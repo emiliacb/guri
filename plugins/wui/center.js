@@ -72,12 +72,13 @@ export function createCenterPage({ node, app, navigation, on }) {
     }
   });
   node.append(log, body, note, files);
+  node.before(wiki.corner);
   node.addEventListener("scroll", wiki.mark, { passive: true });
   createCarry(node, center);
-  node.addEventListener("click", ({ target }) => {
+  const clicked = ({ target }) => {
     const pressed = target.closest("button");
     center.forget();
-    if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late")) on.close();
+    if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late, [contenteditable]")) on.close();
     if (pressed?.act === "back") {
       center.leave();
       on.redraw();
@@ -89,12 +90,14 @@ export function createCenterPage({ node, app, navigation, on }) {
     center.run(stop, pressed.key);
     if (!pressed.key) reveal(stop); // with one it does something where it is, which can be far from the start of what is chosen
     on.redraw();
-  });
+  };
+  for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
     /** @param {any} view what is in the place of the conversation, or nothing */
     update(view) {
       node.hidden = !view;
+      wiki.corner.hidden = view?.kind !== "pages" || !view.page;
       if (node.hidden) return;
       const isOver = view.kind === "log" || view.kind === "profile";
       if (!isOver && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
@@ -114,7 +117,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
-      for (const one of node.querySelectorAll(".stop")) one.classList.toggle("chosen", one.stop === chosen);
+      for (const one of [node, wiki.corner].flatMap((where) => [...where.querySelectorAll(".stop")])) one.classList.toggle("chosen", one.stop === chosen);
       const seen = center.seen();
       if (isNew(node, "chosen", seen)) reveal(seen);
     },
