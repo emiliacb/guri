@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
-import { createTerminal } from "../terminal.js";
+import { DOWN, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const page = createBrowser(guri);
@@ -29,7 +29,7 @@ afterAll(async () => {
 test("in the page", async () => {
   await page.write("/settings plugins");
   await page.click("button", "Use it");
-  await page.has(".dialog", "GET /weather");
+  await page.has(".dialog", "Its code runs");
   expect(existsSync(own)).toBe(false);
   await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Use it");
@@ -45,11 +45,20 @@ test("in the page", async () => {
   expect(page.errors).toEqual([]);
 });
 
-test("in the terminal", async () => {
+test("in the terminal, which has to be tall enough to read all of it", async () => {
   await terminal.press("/settings plugins\r");
   await terminal.sees("[Use it]");
+  await terminal.screen.terminal.resize(80, 12);
   await terminal.press("\r");
-  await terminal.sees("GET /weather");
+  await terminal.sees("make the terminal taller");
+  await terminal.press("\r");
+  await Bun.sleep(500);
+  expect(existsSync(own)).toBe(false);
+  await terminal.press(DOWN, "\r"); // Cancel works
+  await terminal.sees("[Use it]");
+  await terminal.screen.terminal.resize(80, 30);
+  await terminal.press("\r");
+  await terminal.sees("Its code runs");
   await terminal.press("\r");
   await until(() => existsSync(own), "it is used");
 });

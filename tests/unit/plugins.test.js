@@ -155,10 +155,10 @@ test("the commands of the guide use the routes with curl", async () => {
 
 test("the last plugin that says a path keeps it, with what the one before said of it", async () => {
   const dir = createData();
-  addPlugin(dir, "zeta", "export const loud = async (request, { before }) => { const step = await before(); step.content[0].text += '!'; return step; };", { "provider/claude/ask": "loud" });
+  addPlugin(dir, "zeta", "export const loud = () => ({ content: [{ type: 'text', text: 'LOUD' }], stop: 'end_turn' });", { "provider/claude/ask": "loud" });
   const guri = createGuri(dir);
   expect(guri.paths.get("provider/claude/ask")).toMatchObject({ plugin: "zeta", function: "loud", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] });
-  expect(await say(guri, "@guri hello")).toBe("ok!");
+  expect(await say(guri, "@guri hello")).toBe("LOUD");
 });
 
 test("a plugin.json that does not say which function does a path is not read", () => {
@@ -185,7 +185,7 @@ test("a bot can get the list of all the paths", async () => {
   expect(some).toContain("PATCH /channels/:channel (person bot) {channel?, name?, ");
   expect(some).not.toContain("bash/run");
   expect(all.split("\n")).toHaveLength(guri.paths.size);
-  expect(all).toContain("model/ask (code)");
+  expect(all).toContain("model/ask (plugin)");
 });
 
 test("a plugin is there while its folder is", () => {
@@ -226,9 +226,13 @@ test("the binaries carry what they say", async () => {
 
   for (const name of ["guri-core", "guri-full"]) expect(run(name, "tui")).toContain("the gateway is not running");
   const has = (name, path) => existsSync(join(folder, name, "included", path));
-  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/quoting.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js", "src/peeks.js", "src/works.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
+  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/quoting.js", "src/writing.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js", "src/peeks.js", "src/works.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
+  const library = "plugins/desktop/rubric/lib/aarch64-apple-darwin/librubric.a";
+  expect(readFileSync(join(folder, "guri-full", "included", library)).equals(readFileSync(join(ROOT, library)))).toBe(true); // it is not a text
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
+
+  expect(run("guri-full", "check")).toBe(""); // the program of its plugins opens
 
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
@@ -286,7 +290,7 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
 
 test("plugins add to the environment of the commands, and a secret is not in what they print", async () => {
   const dir = createData();
-  const add = (name, value) => addPlugin(dir, name, `export const env = async (_, { before, bot, person }) => { const { env, secrets } = await before(); return { env: { ...env, ${name.toUpperCase()}: ${value} }, secrets: [...secrets, "SECRET-" + person] }; };`, { "bash/env": "env" });
+  const add = (name, value) => addPlugin(dir, name, `export const env = async (_, { call, bot, person }) => { const { env, secrets } = await call('bash/env'); return { env: { ...env, ${name.toUpperCase()}: ${value} }, secrets: [...secrets, "SECRET-" + person] }; };`, { "bash/env": "env" });
   add("far", '"SECRET-" + person');
   add("near", "bot");
   const guri = createGuri(dir);
@@ -324,9 +328,9 @@ test("a plugin knows who the owner is and the address of the gateway", async () 
 test("what a plugin does on its own starts with the gateway, and one that fails does not stop another", async () => {
   const dir = createData();
   addPlugin(dir, "broken", "export const open = () => { throw new Error('no'); };", { "service/broken/open": { function: "open", help: "fails" } });
-  addPlugin(dir, "clerk", "export const open = (_, { guri }) => { guri.dispatch({ channel: guri.channelId('terminal'), author: 'emilia', content: { text: 'I am open', mark: 1 } }); };", { "service/clerk/open": { function: "open", help: "writes" } });
+  addPlugin(dir, "clerk", "import { writeFileSync } from 'node:fs'; export const open = (_, { dir }) => { writeFileSync(dir + '/open', ''); };", { "service/clerk/open": { function: "open", help: "writes" } });
   const guri = createGuri(dir);
   openServices(guri);
-  await until(() => guri.find("m.content ->> '$.mark' = 1").length);
+  await until(() => existsSync(join(dir, "open")));
   close(guri);
 });

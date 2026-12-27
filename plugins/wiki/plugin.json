@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Wiki", "help": "Pages that people and agents write together" },
+  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
   "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them" },
   "wiki/read": {
@@ -7,7 +7,7 @@
     "by": "bot",
     "params": ["channel?", "q?"],
     "help": "read a page of the wiki, or find the ones that have some words",
-    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\"."
+    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it or to verify it, and who verified it last. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\"."
   },
   "POST /wiki/pages": {
     "function": "create",
@@ -21,6 +21,17 @@
     "by": "person bot",
     "params": ["channel?", "text", "from?"],
     "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
-    "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed."
-  }
+    "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too."
+  },
+  "POST /wiki/pages/verify": {
+    "function": "verify",
+    "by": "person bot",
+    "params": ["channel?", "from"],
+    "help": "say that all that a page of the wiki says is still right, without changing it. from is the one that it had when you read it",
+    "call": "{channel, from}: says in your name that a page is up to date. Only after you checked everything that it says against where it comes from, like the code, the web or who knows it, and never because it only looks right. If something is wrong, save the page with it fixed. from is the one that wiki/read gave."
+  },
+  "GET /wiki/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "how long the verification of a page lasts" },
+  "PUT /wiki/settings": { "function": "saveSettings", "by": "owner", "params": ["days"], "help": "change how many days the verification of a page lasts, or 0 so it never expires" },
+  "GET /wiki/mode": { "function": "modeSettings", "by": "person", "settings": "profile", "help": "how you see a page when you open it" },
+  "PUT /wiki/mode": { "function": "saveMode", "by": "person", "params": ["mode"], "help": "choose how you see a page when you open it: source, live or preview" }
 }

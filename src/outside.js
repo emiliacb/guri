@@ -2,6 +2,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
+
+/** The host of a turn runs in the program of a plugin, so it cannot get a function: it sends each line here. */
+export const heardPath = { by: "plugin", params: ["listener", "line"], help: "give guri a line that the program of a turn wrote in its machine", run: ({ listener, line }) => listening.get(listener)?.(line) };
+
 /** The files of src that go into the machine, which build.js puts in the binaries. */
 export const SENT = ["follow.js", "in-machine.js", "loop.js"];
 const sh = (script) => ["/bin/sh", "-c", script];
@@ -43,10 +48,13 @@ export async function turnInside(guri, path, id, open, who) {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");
   });
+  const listener = crypto.randomUUID();
+  listening.set(listener, (line) => void heard(line).catch(failed.reject));
   try {
-    const { code, errors } = await Promise.race([guri.call(path, { command, heard: (line) => void heard(line).catch(failed.reject) }, inside), failed.promise, closing]);
+    const { code, errors } = await Promise.race([guri.call(path, { command, listener }, inside), failed.promise, closing]);
     if (!ended) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
   } finally {
+    listening.delete(listener);
     if (!guri.stopped || who.signal.aborted) over.abort();
     await Promise.allSettled(answers.values()); // so nothing of this one runs next to the one that comes after it
   }

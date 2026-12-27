@@ -1,13 +1,13 @@
 /**
  * What a tree is made of. draw.rs makes each node, and these are all the names that one can have:
- *   - t: row, col, text, field, icon, image, table, which has so many `columns`, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
+ *   - t: row, col, text, field, note, which is the field of Rubric, icon, image, table, which has so many `columns`, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
- *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
- *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and
- *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `edge` is the border with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
- *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, side, dim, left, right, line or card. The sidebars, left and right, only go if they are `there`, and what leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
+ *     `pin` with the distance to each side, `over` with the `key` that it goes next to, which is "selection" for where what is selected in the field of Rubric starts, and `scroll`: y, x, or end when it stays at its end.
+ *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, clips (what goes out of it is not seen), `group` with `hovered` and
+ *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `thick` is how wide the border is, `edge` the one with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
+ *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, side, dim, left, right, line or card. The sidebars, left and right, only go if they are `there`, and what leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right, and `lasts` the milliseconds that it takes) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
- *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, and that says it too) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (it went over `top`, or came back; `above` is which one it knows) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) shifts (the same up or `down`, for a row that a click also does something with). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
+ *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, and that says it too, also with the `place` between two cards where it goes, which is drawn as a line: `at` which one of its `column` it is, the key of what is lit `in` it, and whether it takes one of `any` column) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (all of it went over `top`, or came back; `above` is which one it knows) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) shifts (the same up or `down`, for a row that a click also does something with). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
@@ -45,23 +45,26 @@ export const dialog = (props, leave, ...children) => [
 ];
 
 /** A quiet text that does something, with a line below while the mouse is over it. */
-export const quietLink = (label, action, size, props) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text" }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
+export const quietLink = (label, action, size, props = {}) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text", ...(props.shrink && { wrap: true, shrink: true }) }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
 
 /** A square with an icon. */
-export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
+export const iconButton = (name, label, action, { size = 17, help = label, turn, color, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: color ?? "text", ...(color && { color }) }));
+
+export const ROW = 32; // how high each row and title of a sidebar is
+export const SPACE = 2; // between two of them
 
 /** A smaller one, in a row. */
 export const act = (name, label, action, props) => iconButton(name, label, action, { size: 15, w: 24, h: 24, radius: 6, ...props });
 
 const RAISED = "#f4f3f2|#302d29"; // `hover` over `raised`, because the program puts one in the place of the other
 
-/** A button with a text. `lead` goes before it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
-export const button = (label, action, kind = "", { small, lead, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
+/** A button with a text. `lead` goes before it and `after` after it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
+export const button = (label, action, kind = "", { small, lead, after, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
   const color = kind ? "onaccent" : ink;
   return row({
     ...(small ? { h: 26, px: 10, gap: 5, radius: 7 } : { h: 32, px: 13, gap: 7, radius: 8 }), center: true, sinks: true, role: "button", label, do: action, key: `button ${label}`, shadow: LOW,
     ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
-  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
+  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }), after);
 };
 
 /** What a message quotes, in a line. A click goes to it, if it is there. */
@@ -75,38 +78,35 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 
 const MOST = 14; // lines that are seen of a long field
 
-export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
+export const saveButtons = (save, cancel, helpkeys = ["Esc"]) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys, help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
 
 const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
-const fitNodes = (key, { fits = [], chosen }) => fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) }));
 
-/** What a long text is written in, without a box. `line` is how tall each line is. */
-const longText = (key, { label, value, size = 14, line, fits = [], chosen }, save, cancel) => {
-  const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
-  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing } };
-};
-
-/** Where a long text is written again, in the place where it is read. */
-export const longField = (key, { problem, ...what }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
-  field(key, { ...longText(key, what, save, cancel), py: 10, minh: Math.min(MOST, what.value.split("\n").length + 2) * what.line, maxh: MOST * what.line, fill: "back" }),
+/** Where a long text is written again, in the place where it is read. `line` is how tall each line is. */
+export const longField = (key, { label, value, size = 14, line, problem }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
+  field(key, { label, value, size, line, long: true, keys: { escape: cancel, "cmd+enter": save }, py: 10, minh: Math.min(MOST, value.split("\n").length + 2) * line, maxh: MOST * line, fill: "back" }),
   problemNode(problem),
-  row({ gap: 8, wide: true, end: true }, fitNodes(key, what), space(), saveButtons(save, cancel)));
+  row({ gap: 8, wide: true, end: true }, saveButtons(save, cancel)));
 
-/** The same for a page, which is only its text. What comes late, in lateNode(), has its room below from the start. */
-export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
-export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
+/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get. */
+export const noteField = (key, { label, fits, value }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
+  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write…" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
+
+/** What comes late while a page is written, over its end: what went wrong, or the pages that complete a link. */
+export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.length > 0) && row({ key: `late ${key}`, pin: [null, 0, 0, 0], minh: 42, px: 8, py: 8, gap: 8, flow: !problem, fill: "back" },
+  fits.length ? fits.map(({ title }, i) => button(title, [key, "complete", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) })) : col({ grow: 1, basis: 0, shrink: true }, problemNode(problem)));
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 32: 9, 34: 9 }; // the radius of each size
+const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 31: 9, 32: 9, 34: 9 }; // the radius of each size
 
-/** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart. */
+/** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
 export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
   const color = colorOf(app, known);
   const radius = isAgent(app, known) ? AVATARS[size] : size / 2;
   return row({ w: size, h: size, radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    { t: "image", name: `critter ${color} ${known}`, svg: critterOf(known, color), w: size, h: size, maxw: size, maxh: size, radius });
+    { t: "image", name: `critter ${color} ${known} ${size}`, svg: critterOf(known, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), w: size, h: size, maxw: size, maxh: size, radius });
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */

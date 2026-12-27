@@ -223,6 +223,8 @@ test("what is archived is seen while it has something new, and one that has all 
   sides.click("left", "/archive of a channel");
   expect(below().slice(0, 3)).toEqual(["#sales", "may", "s0"]);
   expect(below().slice(-4)).toEqual(["Archived", "old", "old/one", "old/two"]);
+  const depthOf = (title) => sides.sidebar("left").rows.find((row) => row.title === title).depth;
+  expect(depthOf("old")).toBe(depthOf("may")); // the title Archived is no level of its own
 });
 
 test("a subchannel that is left below the last one that is seen goes before the first one that is not", () => {

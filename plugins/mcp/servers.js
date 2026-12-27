@@ -37,11 +37,10 @@ export function find(dir, person, name) {
  * The person whose servers these are: who asked first, also when an agent gave the work to another one.
  * @param {boolean} [changing] then that person has to ask for it in this turn
  */
-export function personOf({ person, starter, tool, work }, changing = false) {
+export function personOf({ person, starter, tool, asked }, changing = false) {
   if (!tool) return person;
   if (!starter) throw new Fatal("an MCP server is only used for the person who added it, and no person asked for this");
-  const asked = work.rows.find((row) => row.asks);
-  if (changing && (!asked.person || asked.content.asked)) throw new Fatal("only its person can add or remove an MCP server, and they have to ask for it here");
+  if (changing && asked !== "person") throw new Fatal("only its person can add or remove an MCP server, and they have to ask for it here");
   return starter;
 }
 
