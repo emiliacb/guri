@@ -91,6 +91,8 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   expect(seen()).toBe("248,264");
   expect(await pull(248, 308)).toBe("308,264");
   expect(await pull(1300 - 264, 1300 - 324)).toBe("308,324");
+  await desktop.write("the field has the keys");
+  expect(desktop.state.window.field("draft").text).toBe("the field has the keys");
   desktop.stop();
   desktop.close();
   desktop.state = {};

@@ -480,7 +480,7 @@ impl Drawing<'_> {
                     Phase::Up => if drag.cancelled() { "back" } else { "up" },
                 };
                 say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "clicks": drag.clicks }));
-            }).cursor(Cursor::ResizeEw);
+            }).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
         }
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
