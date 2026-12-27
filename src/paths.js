@@ -406,7 +406,7 @@ export function createPaths(guri) {
     },
     "PATCH /channels/:channel": {
       by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "before?"],
-      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent. The one of a task is its column: to do, in progress, blocked or done, until something new happens in it",
+      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent. The one of a task is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts",
       call: `{channel?, name?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. The status of a task moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
       run({ channel, name, before, ...changes }, who) {

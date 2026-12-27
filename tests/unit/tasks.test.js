@@ -480,7 +480,7 @@ test("one from when no goal was needed opens and answers, and is not a task", as
   close(guri);
 });
 
-test("a task that is put in a column stays there until something new happens, and that starts and stops nothing", async () => {
+test("a task that is put in a column stays there until something new happens, and one that was done opens again", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
   provider.at = { "helper/emilia/one": ["Which one?", "And now?", [call("task/done", { result: "ok" })], "ok"], "helper/emilia/slow": [wait.promise] };
@@ -493,12 +493,13 @@ test("a task that is put in a column stays there until something new happens, an
   for (const column of ["to do", "in progress", "done"]) {
     move("one", column);
     expect(at("one")).toEqual([column, column === "done" ? "done" : "needs"]);
+    await rest();
   }
   expect(taskOf(guri, "helper/emilia/one").needs).toBeUndefined();
   move("one", "");
-  expect(at("one")).toEqual(["blocked", "needs"]);
-  move("slow", "done");
-  expect(at("slow")).toEqual(["done", "working"]); // it goes on
+  expect(at("one")).toEqual(["done", "done"]);
+  move("slow", "blocked");
+  expect(at("slow")).toEqual(["blocked", "working"]); // it goes on
   await rest();
   expect([provider.requests.length, texts(guri, "terminal")]).toEqual(before);
 

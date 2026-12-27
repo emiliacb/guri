@@ -17,13 +17,13 @@ const COLUMN = { needs: "blocked", working: "in progress", waiting: "blocked", d
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
-/** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
+/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
  * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
  * One is done when its goal was met, and archived when a person put it away, met or not: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task. A status with the
- * name of one puts it there until something new happens. That starts nothing, stops nothing and tells nobody, as archiving would.
+ * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
@@ -50,7 +50,7 @@ export function createTasks(guri) {
 
   /** The last thing that the agent said to end a turn. What it answers in one that is done leaves it done, unless it says another end. */
   function lastWord({ agent, rows }) {
-    const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed));
+    const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed || content.end));
     const end = said.findLast(({ content }) => content.end || content.failed);
     const last = said.at(-1);
     return last && end?.content.end?.done !== undefined ? end : last;
@@ -106,6 +106,7 @@ export function createTasks(guri) {
     if (!word) return row("waiting", "Not started", opening.at, { column: "to do" });
     const { text, failed, by, end } = word.content;
     if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
+    if (end?.reopened) return row("waiting", "Open again", word.at, { column: "in progress" });
     if (failed && by) return row("waiting", "Stopped", word.at, { column: "in progress" });
     const opened = [...known.values()].filter((one) => one.opening.content.task.from === channel && one.opening.author === agent && !isDone(one.channel) && !isArchived(one)).map((one) => one.channel);
     if (!failed && !end && opened.length) return after(opened, word.at);
@@ -122,8 +123,20 @@ export function createTasks(guri) {
     const row = stateOf(task);
     const [{ status }] = guri.sql("SELECT status FROM channels WHERE id = ?", channel);
     if (row.state === "archived" || !COLUMNS.includes(status)) return row;
-    if (row.state === "working" || (row.state === "done") === (status === "done")) return { ...row, column: status };
-    return { ...row, state: status === "done" ? "done" : "waiting", column: status, step: status === "done" ? "" : "Open again", result: status === "done" ? "" : undefined, needs: undefined };
+    return { ...row, column: status };
+  }
+
+  /** Somebody puts a task in a column. */
+  function put(channel, column, by) {
+    const task = known.get(channel);
+    if (isArchived(task)) return;
+    const { state } = stateOf(task);
+    if (column === "done" && state === "working" && guri.agent(by)?.model) throw new Fatal("its agent works in it now, and says with task/done that its goal is met");
+    if (column === "done" && state !== "done") guri.meet(task.agent, channel, by);
+    if (column !== "done" && lastWord(task)?.content.end?.done !== undefined) {
+      guri.amend(lastWord(task), by, { end: { done: null, reopened: true } });
+      read(channel);
+    }
   }
 
   /** What was put in a column goes where what happens says. */
@@ -203,7 +216,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, start, open, archive, startAnyway, placesOf,
+    next, rowOf, put, start, open, archive, startAnyway, placesOf,
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
@@ -217,7 +230,7 @@ export function createTasks(guri) {
       const task = known.get(channel);
       const ask = lastAsk(task);
       const endsTurn = author === task.agent && !content.child && !content.sent && (!content.system || content.failed);
-      if (id === ask.id || (endsTurn && !movedBy(task, ask.at))) release(channel);
+      if (id === ask.id || (endsTurn && (content.end?.done !== undefined || !movedBy(task, ask.at)))) release(channel);
     },
     isColumn: (status) => COLUMNS.includes(status),
   };
