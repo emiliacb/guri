@@ -112,13 +112,14 @@ test("a question is answered with the mouse, and with words", async () => {
 test("a conversation has how many of its tasks are done, and one line for each", async () => {
   await click("#goal .up", "Asked in #sales");
   await opens("#sales");
-  await click(".message .together", "1 of 4 done");
+  await click(".message .together", "1 of 5 done");
   await has(".task-line.needs", "Which price do people see first?");
   await has(".task-line.done", "Goal met");
   await click(".message .together");
   await gone(".task-line");
   await press("ArrowUp");
-  await has(".task-line.chosen", "texts");
+  await has(".task-line.chosen", "days");
+  await press("ArrowUp");
   await press("ArrowUp");
   await press("Enter", "\r");
   await opens("publish");
@@ -128,11 +129,17 @@ test("a conversation has how many of its tasks are done, and one line for each",
 
 test("one that failed says it and how to go on", async () => {
   const text = "The page did not open";
-  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } } });
   await has("#question", "helper could not go on");
   await click("#question .option", "Try again");
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
+});
+
+test("one that waits for a time says it, and nothing has to be done with it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await has("#right .job", "Waits until 31 Jan");
+  expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
 
 test("the one that works is stopped or archived in its row", async () => {

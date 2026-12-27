@@ -3,6 +3,7 @@
  * any screen draws it. The browser loads this file too.
  */
 
+import { whole } from "./places.js";
 import { when } from "./thread.js";
 
 /** The texts go in one line. */
@@ -39,9 +40,9 @@ const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
   title: line(title), drop,
-  cards: listed(cards, "cards").map(({ id, title: name, text, note, agent, mark, since, live, image, link, actions }) => {
+  cards: listed(cards, "cards").map(({ id, title: name, text, note, at, agent, mark, since, live, image, link, actions }) => {
     if (id === undefined || !line(name)) throw new Error("each card needs an id and a title");
-    return { id, title: line(name), text: line(text), note: line(note), agent, mark: Boolean(mark), since, live: Boolean(live), image, link: line(link), actions: actionsOf(actions) };
+    return { id, title: line(name), text: line(text), note: line(at ? `${note} ${when(at)}` : note), agent, mark: Boolean(mark), since, live: Boolean(live), image, link: line(link), actions: actionsOf(actions) };
   }),
 }));
 
@@ -53,7 +54,7 @@ const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, ti
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
 export function pageOf(pages, name) {
-  const word = name.trim().toLowerCase();
+  const word = whole(name.trim().toLowerCase());
   return pages.find(({ link }) => link === word) ?? pages.find(({ also }) => also.includes(word));
 }
 

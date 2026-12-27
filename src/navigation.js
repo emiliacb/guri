@@ -2,9 +2,12 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
+import { recentOf } from "./home.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
+import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
+import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
@@ -12,6 +15,7 @@ import { channelText } from "./thread.js";
 import { byId } from "./view.js";
 import { linksFor, wordsFor } from "./words.js";
 
+const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -27,10 +31,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
+ * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, menu, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, widen, menu, openSettings }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -39,24 +44,32 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main });
+  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
-  const seek = (start) => {
+  /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
+  const seek = (start, missing) => {
     release();
-    seeker.open(start);
+    seeker.open(start, { stays: start === undefined && state.channel === null, missing });
     redraw();
   };
   const sides = createSidebars({
     app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
+  const quoting = createQuoting({ app });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
-  app.onGoal = (place) => {
-    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, text.trim()).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+  app.onGoal = (place, stays) => {
+    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+    redraw();
+  };
+  const peek = createPeeks(app, redraw);
+  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
+  app.onGoal = (place, stays) => {
+    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
     redraw();
   };
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
@@ -65,7 +78,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function go(channel) {
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
-    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
+    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, to: undefined });
+  }
+
+  /** To the message that another one quotes, also if it is older than the ones that are here. */
+  async function find({ id, channel }) {
+    if (channel !== state.channel) go(channel);
+    if (await app.reach(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
+    redraw();
   }
 
   function warn({ message }) {
@@ -129,12 +149,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   // ─── What the keys do with the text ────────────────────────────────────────────────────────────
 
-  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
+  /** What a key does with the subchannels on the screen, or with the last conversations, which are below the text. Up selects one when nothing is typed, or Down. False if it is for the text. */
   function pressCard(key) {
-    const shown = cards();
+    const isBelow = state.channel === null;
+    const shown = isBelow ? recentOf(app, peek).flatMap(({ rows }) => rows.map(({ id }) => ({ id, channel: id }))) : cards();
     const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
-    picked = { up: shown.at(at < 0 ? -1 : Math.max(0, at - 1)), down: shown[at + 1] }[key]?.id;
+    if (at < 0 && (key !== (isBelow ? "down" : "up") || field.text() || !shown.length)) return false;
+    picked = { up: at < 0 ? shown.at(-1) : shown[isBelow ? at - 1 : Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
     if (key === "enter") go(shown[at].channel);
     return ["up", "down", "enter"].includes(key);
   }
@@ -150,14 +171,26 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return takes;
   }
 
-  /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
+  /** A Backspace with nothing written takes the quote away, and two leave the channel. Holding it down to erase a text does not. */
   function erase() {
     const held = Date.now() - erased.at < HELD_MS;
     erased.at = Date.now();
+    if (!field.text() && quoting.now()) {
+      if (!held) quoting.leave();
+      return true;
+    }
     erased.times = held || field.text() ? 0 : erased.times + 1;
     if (erased.times < 2 || state.channel === null) return false;
     go(null);
     return true;
+  }
+
+  /** Takes back a message that nobody read, and what it quoted is quoted again. @returns {Promise<string | undefined>} what it said */
+  async function takeBack(id) {
+    const { quote } = byId(app.messages(state.channel), id)?.content ?? {};
+    const taken = await edit("DELETE /messages/:id", { id });
+    if (taken && quote?.channel === state.channel) quoting.start(quote);
+    return taken?.text;
   }
 
   /** The last message of the person that still waits goes back to where it was written. False if there is none, or something is written. */
@@ -166,8 +199,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    app.call("DELETE /messages/:id", { id: last.id })
-      .then(({ text }) => field.set([text, field.text()].filter(Boolean).join("\n")), warn) // something can have been typed meanwhile
+    takeBack(last.id)
+      .then((text) => text && field.set([text, field.text()].filter(Boolean).join("\n"))) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;
   }
@@ -193,6 +226,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     else tell(waits ? "nothing else waits for you" : "there is no other conversation");
   };
 
+  /** Moves the edge of the sidebar that has the keys. */
+  const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
+
   const anywhere = new Map(Object.entries({
     "ctrl+k": () => { leave(); seek(""); },
     ...(hide && { "ctrl+b": hide }),
@@ -202,6 +238,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), { heading: "Keys", hint: "a key, or what it does", isKeys: true });
     } }),
     "alt+up": jump(-1), "alt+down": jump(1), "ctrl+p": jump(-1), "ctrl+n": jump(1), "alt+shift+up": jump(-1, true), "alt+shift+down": jump(1, true),
+    "alt+shift+left": pull("left"), "alt+shift+right": pull("right"),
     ...(openSettings && { "ctrl+t"() { release(); openSettings(); } }),
   }));
 
@@ -220,11 +257,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     else if (next !== "text") sides.enter(next);
   }
 
-  /** Escape goes back from where the keys are to the text, and there it stops the work. */
+  /** Escape goes back from where the keys are to the text, and there it takes the quote away or stops the work. */
   function escape() {
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
-    if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    if (inText && picked === undefined && quoting.now()) quoting.leave();
+    else if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
     release();
     drawer.hidden = true;
     return true;
@@ -234,7 +272,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
-    if (anywhere.has(key) && (isShortcut || key !== "?")) {
+    if (anywhere.has(key) && (isShortcut || !TYPED.has(key))) {
       anywhere.get(key)();
       return true;
     }
@@ -255,6 +293,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (key === "escape") return escape();
     }
     if (sides.isOpen()) return sides.press(key);
+    const { sticker, word } = (key === "ctrl+o" && words().choosing && words().items[drawer.chosen]) || {};
+    if (sticker) {
+      removeSticker(word.slice(1, -1));
+      return true;
+    }
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
@@ -280,6 +323,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
     if (question.shown()) return { part: "Question", ways: [...hints({ "up down": "choose", enter: "answers" }), { text: "or write yours" }] };
+    if (keys === "terminal" && /^:[^\s:]*$/.test(field.text())) return { part: "Stickers", ways: [...(words().choosing ? hints({ enter: "writes it", "ctrl+o": "removes it" }) : []), { text: "paste or drop an image here to make one" }] };
     const { goal, ...open } = byId(app.places(), state.channel) ?? {}; // its goal is over the conversation
     return { part: "Text", info: channelText(open), ways: shortcuts.hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
@@ -300,13 +344,41 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     try {
       const place = readPlace(text);
-      if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
-      if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
-      if (text) app.send(text, state.channel);
+      const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
+      if (state.channel === null && text && !place) {
+        if (!app.placeName(state.to)) {
+          field.set(text);
+          return seek(undefined, true);
+        }
+        go(state.to);
+        if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
+      }
+      if (text && !place && !text.startsWith("/") && !quoted && question.submit(text)) return redraw();
+      if (text) app.send(text, state.channel, quoted);
     } catch (error) {
       field.set(text);
       warn(error);
     }
+    redraw();
+  }
+
+  /** A sticker from the picker goes alone, and what is half written stays. While no conversation is open it goes to the place over the field, as a message does. */
+  function sendSticker(text) {
+    Object.assign(state, { notice: "", scroll: 0 });
+    if (state.channel === null) {
+      if (!field.text()) return submit(text);
+      if (!app.placeName(state.to)) return seek(undefined, true);
+      go(state.to);
+      if (question.shown()) return redraw();
+    }
+    app.send(text, state.channel, field.text() ? undefined : quoting.take());
+    redraw();
+  }
+
+  /** Asks before it. */
+  function removeSticker(name) {
+    drawer.chosen = 0;
+    sides.act(undefined, { title: "remove", confirm: `:${name}: goes away from your stickers, and the messages that have it keep it`, path: "DELETE /stickers/:name", input: { name } });
     redraw();
   }
 
@@ -352,6 +424,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       return taken;
     },
     submit,
+    sendSticker,
+    removeSticker,
     copy,
     seek,
     edit,
@@ -362,6 +436,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     cancel: secrets.cancel,
     done: () => done?.text,
     picked: () => picked,
+    /** What createPeeks() gives. */
+    peek,
+    /** What there is while no conversation is open, as recentOf() says. */
+    recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer: () => openList().shown(),
     sidebar: sides.sidebar,
@@ -370,6 +448,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     options: sides.options,
     center,
     question,
+    quoting,
+    /** A click on what a message quotes. */
+    find,
+    takeBack,
     editing,
     changes,
     shortcuts,
@@ -378,6 +460,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
+      if (state.channel === null && !app.placeName(state.to)) return "Message…";
       const { state: is } = byId(app.places(), state.channel)?.task ?? {};
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
     },

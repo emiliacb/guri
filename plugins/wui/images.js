@@ -3,6 +3,7 @@ import { element } from "./element.js";
 
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 const LARGEST = { width: 420, height: 320 }; // of one in a message
+const STICKER = 160;
 
 const addresses = new Map(); // of the ones that were asked for, by name
 
@@ -21,14 +22,14 @@ const seen = new IntersectionObserver((entries) => {
   }
 });
 
-/** It has its place before it arrives, and is only asked for when it comes into view. */
-export function pictureNode(app, name, [width, height], largest = LARGEST) {
-  const image = Object.assign(element("img"), { alt: "An image", draggable: false }); // a drag selects the text
+/** One of a message, which has its place before it arrives, and is only asked for when it comes into view. Without it there is its name. */
+export function pictureNode(app, name, [width, height], { alt = "An image", instead = `[image ${name}]`, largest = LARGEST } = {}) {
+  const image = Object.assign(element("img"), { alt, draggable: false }); // a drag selects the text
   const node = element("div", "picture", image);
 
   function fail() {
     addresses.delete(name);
-    node.replaceWith(element("p", "", `[image ${name}]`));
+    node.replaceWith(element("p", "", instead));
   }
   node.style.width = `${width * Math.min(1, largest.width / width, largest.height / height)}px`;
   node.style.aspectRatio = `${width} / ${height}`;
@@ -38,6 +39,13 @@ export function pictureNode(app, name, [width, height], largest = LARGEST) {
     try { image.src = await addresses.get(name); } catch { fail(); }
   };
   seen.observe(node);
+  return node;
+}
+
+/** @param {string} text its name between colons */
+export function stickerNode(app, text, file, side = STICKER) {
+  const node = pictureNode(app, file, [side, side], { alt: `Sticker ${text}`, instead: text });
+  node.className = "sticker";
   return node;
 }
 

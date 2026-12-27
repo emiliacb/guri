@@ -84,10 +84,10 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
-    tree({ view, title }, room) {
+    tree({ view, title }, room, moves) {
       if (view.kind === "pages") return pagesTree(app, view, { edits, naming: center.naming(), chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
-      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room) : listTree(view, center.chosen()));
+      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));
     },
   };
 }

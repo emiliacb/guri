@@ -100,7 +100,7 @@ test("they are answered with a click too, and with words", async () => {
 
 test("one that failed says it and how to go on, and one that is done says how to open it again", async () => {
   const text = "The page did not open";
-  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } } });
   await sees("1 Try again");
   await click("Try again", { after: "╭" });
   await until(() => answers.length === 1);
@@ -111,6 +111,11 @@ test("one that failed says it and how to go on, and one that is done says how to
   await sees("Archived: prices");
   await sees("Write to open it again");
   await sees("Nothing needs you.");
+});
+
+test("one that waits for a time says it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await until(() => /Waits until 31 Jan/.test(seen()), () => seen());
 });
 
 test("the one that works is stopped or archived in its row", async () => {

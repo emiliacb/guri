@@ -4,12 +4,12 @@ All the tasks that you have with your agents, whoever opened them, in four colum
 
 - **To do**: no agent has worked in it yet.
 - **In progress**: an agent works in it, or did and it is not over.
-- **Blocked**: it waits for your answer or for another task, or it failed. The card says for what.
+- **Blocked**: it waits for your answer, for another task or for a time, or it failed. The card says for what.
 - **Done**: its goal was met. Its agent said so, or you moved it here.
 
 The archived ones, done or not, are in no column: they are in Archived, at the bottom of the right sidebar.
 
-Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card never starts an agent nor stops one, not even to Done: one that was working goes on, and its card has the clock until it ends.
+Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card to Done says that its goal was met: its agent stops if it was working, and what waits for it starts. Moving it back opens it again, and its agent starts when you write in it. The other moves start and stop nothing.
 
 A card has the goal of its task and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. While it writes, and when it cannot, the card has the last message instead. Below is the last image or link that the agent sent.
 

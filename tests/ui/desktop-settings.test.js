@@ -10,7 +10,7 @@ beforeAll(async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   await desktop.open();
   await desktop.login();
-  await sees("No channel is open");
+  await desktop.isHome();
 });
 afterAll(() => desktop.stop());
 
@@ -20,7 +20,7 @@ test("they open from the menu of the person, and Escape goes back", async () => 
   await sees("How others see you here");
   expect(shown()).toContain("This guri");
   await key("escape");
-  await sees("No channel is open");
+  await desktop.isHome();
 });
 
 test("the arrows go to the next section", async () => {
