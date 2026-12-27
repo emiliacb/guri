@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf } from "./center.js";
@@ -181,10 +181,14 @@ function openScreen(app, attach, { saved, save }) {
     [small, turn] = [next, next?.turn];
   }
 
+  /** The part of a written time that the arrows move: the one of the cursor, and at its end the day. */
+  const partAt = (at) => at <= 4 ? "FullYear" : at <= 7 ? "Month" : at <= 10 || at >= 16 ? "Date" : at <= 13 ? "Hours" : "Minutes";
+
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = nameOf(part);
     if (small.long && (key === "up" || key === "down")) line = moveField(center, line, key === "up" ? -1 : 1);
+    else if (small.time && (key === "up" || key === "down")) line = { text: stepped(line.text, partAt(line.at), key === "up" ? 1 : -1), at: line.at };
     else if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);

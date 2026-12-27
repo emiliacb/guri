@@ -366,7 +366,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ enter: "goes on", escape: "cancels" }) };
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };

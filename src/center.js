@@ -108,7 +108,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, given = {}) {
     const long = field.kind === "long";
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, save: async (text) => {
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, save: async (text) => {
       given[field.name] = text;
       if (rest.length) return void askEach(rest, save, given);
       const wrong = await save(given);

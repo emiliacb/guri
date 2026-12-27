@@ -1,16 +1,20 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
-import { isLink, withoutSpaces } from "guri/ui";
+import { isLink, stepped, withoutSpaces } from "guri/ui";
 import { button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;
 
-function inputNode({ title, help, type, kind, value, choices, again }, i, last, chosen) {
+const PARTS = [["Date", "Day"], ["Hours", "Hour"], ["Minutes", "Min"]];
+/** The picker of a date and time: what is written in the field, a day, an hour or a minute before or after. */
+const picker = (i) => row({ gap: 5 }, PARTS.map(([part, name]) => row({ gap: 2 }, [-1, 1].map((by) => button(`${by < 0 ? "−" : "+"} ${name}`, ["form", "step", i, part, by], "", { small: true, key: `${part} ${by} ${i}` })))));
+
+function inputNode({ title, help, type, kind, value, choices, again, time }, i, last, chosen) {
   const label = again === "again" ? `${title}, again` : title;
   const input = type === "choice"
     ? row({ key: `choice ${i}`, h: 38, px: 12, radius: 9, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), icon("chevron-down", { size: 14 }))
     : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: last ? ["form", "save"] : ["focus", keyOf(i + 1)] }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"] } });
-  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
+  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, time !== undefined && picker(i), help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
 }
 
 /**
@@ -27,6 +31,10 @@ export function createForm({ window, redraw, focus, menu }) {
   }
 
   const does = {
+    step(i, part, by) {
+      window.write(keyOf(i), stepped(window.field(keyOf(i)).text, part, by));
+      redraw();
+    },
     cancel() {
       const { cancel } = form;
       close();
