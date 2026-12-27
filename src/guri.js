@@ -214,8 +214,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
- * wants. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[] }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
+ * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
+ * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
@@ -483,7 +483,9 @@ export class Guri extends Db {
     const other = this.agentIn(this.channelPath(id), person);
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
-    const { deadline } = clean;
+    const { deadline, goal } = clean;
+    if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
+    if (this.tasks.has(id) && this.tasks.isColumn(clean.status)) this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     this.editRow("channels", id, { ...clean, ...(!other && { before }) }, by);
     if (other) this.editRow("agents", other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name }, by);
@@ -640,14 +642,23 @@ export class Guri extends Db {
     this.onChange();
   }
 
-  /** @returns {number} the id of a new channel */
-  create(target, author, by = author) {
+  /**
+   * One inside the private conversation with an agent is a task, so it needs a goal. An agent opens those with POST /tasks.
+   * @returns {number} the id of a new channel
+   */
+  create(target, author, by = author, goal = "") {
     const path = this.pathOf(target, author);
     const inside = path.includes("/");
 
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
     if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
+    if (this.pair(path)?.some(({ model }) => model)) {
+      if (by !== author) throw new Fatal("a channel inside a private conversation is a task: open it with POST /tasks");
+      this.needAccounts(author, this.botsIn(path));
+      if (!goal.trim()) throw Object.assign(new Fatal("a channel inside the conversation with an agent needs a goal: what has to be true to end it", 400), { needs: "goal" });
+      return this.tasks.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)) }); // it is not a command
+    }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
@@ -790,6 +801,7 @@ export class Guri extends Db {
   /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a plugin that wrote it would do it again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
+    if (message?.content.task) throw new Fatal("a task needs what it was asked. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text'), log = NULL WHERE id = ?", id);

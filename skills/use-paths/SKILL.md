@@ -77,9 +77,9 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /channels/:channel/archive | person | Ends a task and stops it. Writing in it opens it again |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
-| POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
+| POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
-| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before |
+| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a task the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. It starts nothing and stops nothing |
 | GET /channels/:channel/log | person, bot | As the one of a message |
 | PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
 | GET /statuses | person | The ones that group the channels and the agents |
@@ -89,7 +89,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
-| GET /board | person | Their tasks in four columns, as the `task` of GET /channels says them. Of the plugin board |
+| GET /board | person | All their tasks in four columns: To do, In progress, Blocked and Done, as the `column` in the `task` of GET /channels says. Of the plugin board |
 | GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
 | POST /wiki/pages | person, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
 | PATCH /wiki/pages | person, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |

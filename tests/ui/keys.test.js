@@ -27,7 +27,7 @@ afterAll(() => terminal.screen.kill());
 function work(name, task) {
   const path = `guri/emilia/${name}`;
   tasks[path] = { by: "guri", agent: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
-  guri.create(path, "emilia", "guri");
+  guri.channelId(path);
   guri.onChange();
 }
 
@@ -84,7 +84,7 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await chooses("@guri/header");
   await press(ESCAPE);
   await click("Board");
-  await sees("Needs attention");
+  await sees("Blocked");
   await press("\x0b");
   await sees("channel or @agent");
   await press("sales\r");

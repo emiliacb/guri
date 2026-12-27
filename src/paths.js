@@ -391,18 +391,23 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel"], help: "create a channel, or one inside another like terminal/trip or @guri/trip",
-      call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
-      run({ channel, move }, who) {
+      by: "person bot", params: ["channel", "goal?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside the conversation with an agent is a task, which needs a goal, and the agent starts with it",
+      tool: { params: ["channel"] },
+      call: "{channel, move?}: creates a channel like terminal/trip, in your name. Inside a private conversation use POST /tasks. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
+      run({ channel, move, goal }, who) {
         if (!who.tool || move) checkScreen(who);
-        const id = guri.create(channel, personOf(who), actorOf(who));
+        if (!who.tool) {
+          const path = guri.pathOf(channel, who.person);
+          guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
+        }
+        const id = guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""));
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },
     "PATCH /channels/:channel": {
       by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "before?"],
-      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent",
-      call: `{channel?, name?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00.`,
+      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent. The one of a task is its column: to do, in progress, blocked or done, until something new happens in it",
+      call: `{channel?, name?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. The status of a task moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
       run({ channel, name, before, ...changes }, who) {
         const id = channelOf(channel, who);

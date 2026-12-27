@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { headOf, lasted, lineOf, withTasks, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
-const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
+const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", waits: [], ...task } });
 const places = [
   { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
   place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),

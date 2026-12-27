@@ -6,7 +6,8 @@ import { isNew, keep } from "./keep.js";
 import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 
-function updateCard(node, { title, text, note, agent, mark, since, live }, app) {
+function updateCard(node, { title, text, note, agent, mark, since, live, held }, app) {
+  node.classList.toggle("held", Boolean(held));
   if (!isNew(node, "card", [title, text, note, agent, agent && app.colorOf(agent), mark, live && since])) return;
   const end = live && since ? sinceNode(since) : mark ? newsDot() : "";
   node.replaceChildren(element("span", "line-one", agent ? avatar(app, agent) : "", element("b", "", title), end), ...(text ? [element("span", "goal", text)] : []), ...(note ? [element("span", "says", plainText(note))] : []));
@@ -16,6 +17,7 @@ function updateCard(node, { title, text, note, agent, mark, since, live }, app) 
 export function drawBoard(node, { columns, note }, app) {
   node.board ??= node.appendChild(element("div", "board"));
   node.board.hidden = Boolean(note);
+  node.board.classList.toggle("moves", columns.some(({ drop }) => drop));
   keep(node.board, columns, {
     key: ({ title }) => title,
     make: ({ title }) => element("section", "", element("h2", "", title, element("small")), element("div", "cards"), element("p", "quiet", "Nothing")),

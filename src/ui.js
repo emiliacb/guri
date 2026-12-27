@@ -194,12 +194,20 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
-  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. */
-  function visit(place) {
-    return gateway.call("GET /channels/:channel", { channel: place }).catch((error) => {
+  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
+  async function visit(place, goal) {
+    try {
+      return await gateway.call("GET /channels/:channel", { channel: place });
+    } catch (error) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
-      return gateway.call("POST /channels", { channel: place });
-    });
+    }
+    try {
+      return await gateway.call("POST /channels", { channel: place, goal });
+    } catch (error) {
+      if (error.needs !== "goal" || !app.onGoal) throw error;
+      app.onGoal(place);
+      return {};
+    }
   }
 
   async function follow({ join, id }) {
@@ -237,6 +245,7 @@ export function createApp(where, { state, quit }) {
     ways: [], // the other ways to log in, as waysOf() gives them
     /** @type {(path: string, input: object, on?: { show: (where: { url: string, give: (address: string) => void }) => void, signal: AbortSignal }) => Promise<any>} takes the person to the browser for one of those ways, and gives what it answered when they come back. A UI says how */
     goOut: undefined,
+    onGoal: undefined, // gets the place that needs a goal to be created
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
@@ -248,7 +257,7 @@ export function createApp(where, { state, quit }) {
     },
     call: gateway.call,
     /** Goes to a place, and creates it if there is none. It throws what the gateway says. */
-    visit: async (place) => follow(await visit(place)),
+    visit: async (place, goal) => follow(await visit(place, goal)),
     messages: messagesOf,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {

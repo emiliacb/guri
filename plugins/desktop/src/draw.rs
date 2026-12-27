@@ -1,7 +1,7 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
 use std::cell::Cell;
 
-use rune::rune_json::{Value, json};
+use rune::rune_json::{Value, json, parse_owned};
 use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
@@ -464,6 +464,29 @@ impl Drawing<'_> {
         }
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
+        }
+        if let Some(what) = node.get("carries").cloned() {
+            made = made.drag_payload(what.to_string()).drag_preview_opacity(0.95);
+        }
+        if let Some(what) = node.get("takes").cloned() {
+            let key = string(node, "key").to_string();
+            let mine = key.clone();
+            made = made.on_payload_hover(move |ui: &mut Ui, hover, _| {
+                if hover.over() {
+                    ui.over = key.clone();
+                } else if ui.over == key {
+                    ui.over.clear();
+                }
+            }).on_payload_drop_as(move |ui: &mut Ui, carried: &String, _, _| {
+                ui.over.clear();
+                let mut all = what.as_array().unwrap_or(&[]).to_vec();
+                all.push(parse_owned(carried).unwrap_or_default());
+                act(&Value::from(all));
+            });
+            if self.ui.over == mine {
+                let color = self.color("hover");
+                made = made.fill(color).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color, inset: false });
+            }
         }
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));

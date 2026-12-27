@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with.
+  -- conversation does not use this one, but the status of the agent it is with. In a task it is the column of the board where somebody
+  -- put it: to do, in progress, blocked or done. Something new in the task empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,

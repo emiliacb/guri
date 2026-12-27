@@ -25,8 +25,8 @@ test("it asks, the person answers with a click, and what it sends is in the conv
   await press("#sales\r", "@guri make the pages\r");
   await sees("1 of 2 done");
   await click("Board");
-  await sees("Needs attention");
-  await click("prices page", { after: "Needs attention" });
+  await sees("Blocked");
+  await click("prices page", { after: "Blocked" });
   await sees("Goal: the page has the prices");
   await click("Month");
   await until(() => guri.find("c.path = 'guri/emilia/prices page'").some(({ content }) => content.text?.includes("Month")));

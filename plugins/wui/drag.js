@@ -12,7 +12,7 @@ let moved = false;
 let frame;
 
 const boxOf = ({ target }) => {
-  const found = target.closest?.(SCROLLS);
+  const found = target.closest?.(".moves .task-card") ? undefined : target.closest?.(SCROLLS); // carry.js has the cards
   return found?.scrollWidth > found?.clientWidth ? found : undefined;
 };
 

@@ -60,21 +60,21 @@ export function lasted(ms, digits = 2) {
 }
 
 /**
- * The tasks that wait, with the next one to start first: each one goes after the ones that it waits for, and else the oldest goes first.
+ * The same tasks, where each one goes after the ones that it waits for. The rest stays in its order.
  * @param {any[]} places the ones with a task
  */
 export function inTurn(places) {
-  const waiting = new Map(places.filter(({ task }) => task.state === "waiting").map((place) => [place.id, place]));
+  const all = new Map(places.map((place) => [place.id, place]));
   const turns = new Map();
-  /** How many waiting tasks are before one, in its longest chain. */
+  /** How many of them are before one, in its longest chain. */
   function turnOf(id) {
     if (turns.has(id)) return turns.get(id);
     turns.set(id, 0); // tasks can wait for each other in a circle, through the ones that they opened
-    const turn = Math.max(0, ...waiting.get(id).task.waits.filter((one) => waiting.has(one)).map((one) => turnOf(one) + 1));
+    const turn = Math.max(0, ...all.get(id).task.waits.filter((one) => all.has(one)).map((one) => turnOf(one) + 1));
     turns.set(id, turn);
     return turn;
   }
-  return [...waiting.values()].sort((a, b) => turnOf(a.id) - turnOf(b.id) || a.id - b.id);
+  return places.toSorted((a, b) => turnOf(a.id) - turnOf(b.id));
 }
 
 /**
@@ -89,9 +89,8 @@ export function workOf(places, agents, { only, folded = true } = {}) {
   const bots = agents.filter(({ name, model }) => model || all.some(({ task }) => task.agent === name)).map(({ name }) => name);
   const current = bots.includes(only) ? only : undefined;
   const needy = (name) => all.some(({ task }) => task.agent === name && task.state === "needs");
-  const waiting = inTurn(all);
-  const rowsIn = (part) => (part === "waiting" ? waiting : all.filter(({ task }) => task.state === part)
-    .sort((a, b) => part === "done" ? b.task.since - a.task.since : a.task.since - b.task.since))
+  const rowsIn = (part) => inTurn(all.filter(({ task }) => task.state === part)
+    .sort((a, b) => part === "waiting" ? a.id - b.id : part === "done" ? b.task.since - a.task.since : a.task.since - b.task.since))
     .filter(({ task }) => !current || task.agent === current)
     .map((place) => ({ ...place, title: place.name.split("/").at(-1), text: lineOf(place.task), part, news: part === "needs" }));
   const archived = rowsIn("done");
