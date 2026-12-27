@@ -7,7 +7,7 @@ const places = [
   { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
   place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),
   place(4, "@claude/new header", { state: "working", step: "Using bash" }),
-  place(5, "@guri/publish it", { state: "waiting", step: "After new header" }),
+  place(5, "@guri/publish it", { state: "todo", step: "After new header" }),
   place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
   place(6, "@guri/texts", { state: "done", result: "four lines" }),
   place(7, "@guri/days", { state: "archived" }),
@@ -47,7 +47,7 @@ test("the tasks that one opened in a row are one card, with how many are done", 
 });
 
 test("a clock has seconds, and then minutes", () => {
-  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" })]).toEqual(["0s", "59s", "1m 05s", ""]);
+  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" }), lineOf({ state: "todo", step: "" })]).toEqual(["0s", "59s", "1m 05s", "", "Not started"]);
 });
 
 test("what waits has the next one to start first, whatever the order of its channels, also with one agent", () => {
@@ -59,8 +59,8 @@ test("what waits has the next one to start first, whatever the order of its chan
 });
 
 test("what waits for a time says it in the clock of who looks, and the next one is first", () => {
-  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waits until", until: new Date(2040, 0, day, 9, 5).getTime() });
-  expect(workOf([until(1, 31), until(2, 30)], agents).rows.map(({ text }) => text)).toEqual([expect.stringMatching(/^Waits until 30 Jan.* 09:05$/), expect.stringMatching(/^Waits until 31 Jan.* 09:05$/)]);
+  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waiting until", until: new Date(2040, 0, day, 9, 5).getTime() });
+  expect(workOf([until(1, 31), until(2, 30)], agents).rows.map(({ text }) => text)).toEqual([expect.stringMatching(/^Waiting until 30 Jan.* 09:05$/), expect.stringMatching(/^Waiting until 31 Jan.* 09:05$/)]);
 });
 
 test("the subchannels with a goal are at the right, also without a task, and no other one", () => {

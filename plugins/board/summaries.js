@@ -89,7 +89,7 @@ function shownIn(guri, messages) {
 function tell(guri, person, model, { id, goal, task: { state, step, until, needs, result } }, all) {
   const shown = shownIn(guri, all);
   const opening = all.find(({ content }) => content.task);
-  if (!model || needs || until || all.at(-1) === opening || (result && result.length <= SHORT)) return shown;
+  if (!model || needs || until || ["todo", "stopped"].includes(state) || all.at(-1) === opening || (result && result.length <= SHORT)) return shown;
 
   // Without the tool that it uses now, which would make another summary each time.
   const now = result ? `done: ${result}` : state === "working" ? "its agent is working" : step;
