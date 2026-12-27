@@ -140,6 +140,7 @@ export function createAttention(guri) {
       if (isBot && level === "all" && guri.modelOf(name)?.account) throw new Fatal(`@${name} answers with the account of who asks, so in a channel it only gets the messages that name it`);
       // For a bot what is already there is not new, or it would answer it when guri opens again.
       guri.sql("INSERT INTO seen (agent, channel, level, message) VALUES (?, ?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level, message = coalesce(excluded.message, message)", name, channel, level || null, isBot ? guri.lastId() : null);
+      if (guri.sealed) guri.locks.settle(); // a bot can read another channel now, or not anymore
       guri.onChange();
     },
 

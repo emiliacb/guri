@@ -37,7 +37,7 @@ function createWriter(guri) {
       if (stop !== "end_turn" || !text) throw new Error(`the model ended with ${stop}`);
       if (guri.stopped) return;
       const summary = { key, text: text.length > ROOM ? `${text.slice(0, ROOM - 1)}…` : text };
-      guri.sql("UPDATE messages SET content = jsonb_set(content, '$.summary', jsonb(?)) WHERE id = ?", JSON.stringify(summary), opening);
+      guri.alter(opening, { summary });
     } catch (error) {
       failed.set(channel, { key, at: Date.now() });
       if (!guri.stopped) console.error(`the summary of a chat: ${error.message}`);

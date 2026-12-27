@@ -60,7 +60,7 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "agents", "people", "plugins", "advanced"]);
+  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "agents", "people", "plugins", "advanced", "encryption"]);
   expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "agents"]);
   expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
   expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
