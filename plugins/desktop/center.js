@@ -39,6 +39,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
 
   async function run(action) {
     if (typeof action.open === "string") return window.send({ open: action.open });
+    if (action.save) return navigation.download(action.path, action.input);
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
     const address = action.open && addressOf(output?.open);

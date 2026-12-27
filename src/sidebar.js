@@ -50,6 +50,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {any} options.app
  * @param {(channel: number) => void} options.go opens a channel
  * @param {(path: string, input: object) => Promise<any>} options.edit asks the gateway for a change, and says what went wrong
+ * @param {(path: string, input: object) => Promise<any>} options.download brings the file that a path answers
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
  * @param {(channel: any) => { by?: Record<string, string> }} [options.peek] what createPeeks() gives
@@ -63,7 +64,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -275,6 +276,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (!stays) side = undefined;
     state.notice = "";
     if (typeof action.open === "string") return void opens()(action.open);
+    if (action.save) return void download(path, input);
     const show = action.open && opens(); // before the path answers: a browser opens a tab only while the press lasts
     edit(path, input).then((output) => {
       show?.(addressOf(output?.open));
