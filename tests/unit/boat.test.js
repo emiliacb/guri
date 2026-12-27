@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { readMachines } from "../../src/rows.js";
 import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
-import { PASSWORD, close, createData, createGuri, lastRead, provider, say, until } from "../setup.js";
+import { PASSWORD, close, createData, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
@@ -341,6 +341,27 @@ test("only its commands run in the machine if the settings say it, for all or fo
   expect(boat.commands.filter(({ command }) => command.includes("echo two"))).toEqual([]);
   expect(() => guri.call("PATCH /config", { in_machine: "moon" }, { person: "emilia" })).toThrow("agent, commands");
   close(guri);
+});
+
+test("a turn goes on in its machine while the gateway is closed, and its command runs once", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  provider.answers = [[["bash", { command: "echo x >> times; sleep 1.5; cat times" }]]];
+  guri.send("@guri run it", { channel: guri.channelId("terminal"), author: "emilia" });
+  await until(() => guri.find("m.content ->> '$.call' IS NOT NULL").length);
+  await until(() => existsSync(join(boat.boxes[0].home, "workspace", "times")));
+  await guri.stop();
+  close(guri);
+  await guri.plugins.forget();
+
+  const other = createOn({}, guri.dir);
+  provider.answers = ["done"];
+  other.pump();
+  await settle(other);
+  expect(other.find("m.content ->> '$.text' IS NOT NULL").at(-1).content.text).toBe("done");
+  expect(provider.requests.at(-1).messages.at(-1).content[0].content).toBe("x");
+  close(other);
 });
 
 test("stopping a turn ends its program and its command in the machine", async () => {

@@ -77,12 +77,12 @@ export function createWork(guri) {
   /** Runs the loop of a turn in the machine of the bot, or here with only its commands there. */
   async function turn(bot, work, signal, at) {
     const who = whoOf(bot, work, signal);
-    const answers = answersOf(at);
-    const answer = async (what, input) => answers[what](input);
-    at.there ??= (at.whole && await guri.hosts.turnOf(who)) || "";
-    if (at.there) return void await turnInside(guri, at.there, answer, who);
+    const answer = following(at);
+    const first = work.rows.find(({ content }) => content.blocks);
+    at.there ??= ((first ? first.content.inside : at.whole) && await guri.hosts.turnOf(who)) || "";
+    if (at.there) return void await turnInside(guri, at.there, askedIn(work.rows).id, answer, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
-    await loop(answer, (program) => guri.call("program/run", program, who));
+    await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
   }
 
   const giveUp = (bot, work, { message }) => say(bot, work, { text: `${bot} could not finish: ${message}`, system: true, failed: true });
@@ -102,52 +102,55 @@ export function createWork(guri) {
     }
   }
 
-  /** What the loop of a turn asks for, as loop.js says. What is already done is not done again. */
-  function answersOf(at) {
+  /**
+   * Goes on with a turn until a command of the bot has to run, which loop() in loop.js does. What is already done is not done again.
+   * @returns {(done: { id: string, text: string, failed?: boolean } | undefined, known: boolean) => Promise<{ id: string, program: import("./loop.js").Command } | undefined>} `known`
+   * is whether a command that had begun is still the one that the loop has to run, and if not it was interrupted
+   */
+  function following(at) {
     const { bot, look, next, signal } = at;
-    const commands = new Map(); // by the id of the call, the ones that the loop runs
-    const openIn = (work, id) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ call, row }) => row?.content.result === undefined && (!id || call.id === id));
+    const openIn = (work) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ row }) => row?.content.result === undefined);
     const finish = (work, { call, row }, { text, failed, ...after }) => {
       const later = Object.keys(after).length > 0;
       say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, row);
     };
-    const begin = (work, { call }) => ({ call, row: say(bot, work, { call: call.id }) }); // saved before it runs, so a crash in the middle leaves a trace that it had started
-    const toolOf = ({ call }) => guri.usable("bot").find(({ as }) => as === call.name);
 
-    return {
-      async step() {
+    return async (done, known) => {
+      signal.throwIfAborted();
+      const ended = done && openIn(next()).find(({ call, row }) => row && call.id === done.id); // also while the gateway closes, because it was done
+      if (ended) finish(next(), ended, { text: done.text, failed: done.failed });
+
+      for (;;) {
         const work = look();
-        for (const one of openIn(work)) if (one.row && !commands.has(one.call.id)) finish(work, one, { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true });
-        if (work?.type === "step") await trying(at, step);
-        const now = next();
-        return now?.type === "tool" ? openIn(now).map((one) => ({ id: one.call.id, runs: toolOf(one)?.path === "bash/run" && !toolOf(one).plugin })) : undefined;
-      },
-      async tool({ id }) {
-        const work = look();
-        const [one] = openIn(work, id);
+        if (work?.type === "step") {
+          await trying(at, step);
+          if (next()?.type !== "tool") return;
+          continue;
+        }
+        const [one] = openIn(work);
         if (!one) return;
-        const begun = begin(work, one);
-        const outcome = await run("bot", one.call.name, one.call.input, work, bot, signal);
+        const { call } = one;
+        const tool = guri.usable("bot").find(({ as }) => as === call.name);
+        const isCommand = tool?.path === "bash/run" && !tool.plugin;
+        if (one.row && !(known && isCommand)) {
+          finish(work, one, { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true });
+          continue;
+        }
+        const begun = { call, row: one.row ?? say(bot, work, { call: call.id }) }; // saved before it runs, so a crash in the middle leaves a trace that it had started
+        if (!isCommand) {
+          const outcome = await run("bot", call.name, call.input, work, bot, signal);
+          signal.throwIfAborted();
+          finish(work, begun, outcome);
+          continue;
+        }
+        let program;
+        try { program = await commandOf(guri, inputOf(tool.params, call.input).command, whoOf(bot, work, signal)); } catch ({ message }) {
+          finish(work, begun, { text: `Error: ${message}`, failed: true });
+          continue;
+        }
         signal.throwIfAborted();
-        finish(work, begun, outcome);
-      },
-      async begin({ id }) {
-        const work = look();
-        const [one] = openIn(work, id);
-        if (!one || commands.has(id)) return commands.get(id)?.program;
-        const begun = begin(work, one);
-        try {
-          commands.set(id, await commandOf(guri, inputOf(toolOf(one).params, one.call.input).command, whoOf(bot, work, signal)));
-        } catch ({ message }) { finish(work, begun, { text: `Error: ${message}`, failed: true }); }
-        signal.throwIfAborted();
-        return commands.get(id)?.program;
-      },
-      async result({ id, ran, error }) {
-        signal.throwIfAborted();
-        const work = next(); // also while the gateway closes, because it was done
-        const [one] = openIn(work, id);
-        if (one) finish(work, one, error === undefined ? { text: commands.get(id).said(ran) } : { text: `Error: ${error}`, failed: true });
-      },
+        return { id: call.id, program };
+      }
     };
   }
 
@@ -201,7 +204,7 @@ export function createWork(guri) {
     move(work, after);
   }
 
-  async function step(bot, work, signal) {
+  async function step(bot, work, signal, { there }) {
     const limit = guri.setting("max_steps", guri.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { ...askers(work.rows), bot, channel: work.channel };
@@ -209,7 +212,7 @@ export function createWork(guri) {
     const began = first ? first.content.began ?? first.at : Date.now();
     const { content, stop, text } = await ask(bot, work.channel, work.rows, signal, began);
     signal.throwIfAborted();
-    if (stop === "tool_use") return void say(bot, work, { blocks: content, began: first ? undefined : began });
+    if (stop === "tool_use") return void say(bot, work, { blocks: content, ...(!first && { began, inside: there ? true : undefined }) });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
     const reply = endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();

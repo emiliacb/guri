@@ -18,6 +18,7 @@ import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
 import { loginPaths } from "./logins.js";
+import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
@@ -489,8 +490,8 @@ export function createPaths(guri) {
     "bash/run": {
       by: "bot", as: "bash", params: ["command"], help: "Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.",
       async run({ command }, who) {
-        const { program, said } = await commandOf(guri, command, who);
-        return said(await guri.call("program/run", program, who));
+        const { hide, ...program } = await commandOf(guri, command, who);
+        return textOf(await guri.call("program/run", program, who), { ...program, hide });
       },
     },
 

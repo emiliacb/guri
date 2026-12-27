@@ -92,6 +92,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
+ *   - `inside`: comes with the first `blocks` of a turn, if all of it runs in the machine of the bot: it goes on there when the gateway opens again.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
  *   - `open`: comes with what a bot does in its turn. The messages up to `read` that it still has to answer in other channels: it is done with the rest.
  *   - `after`: comes with a `result`. What has to happen when the turn ends, and not in the middle of it.
@@ -109,6 +110,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
+ * @property {boolean} [inside]
  * @property {string} [call]
  * @property {string} [result]
  * @property {boolean} [failed]
