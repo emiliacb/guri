@@ -42,11 +42,13 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   await emilia.ask(`POST /channels/${idOf("trip/hotel")}/archive`);
   await emilia.ask(`DELETE /channels/${idOf("slow")}/turn`);
   await emilia.ask(`PATCH /channels/${idOf("check")}`, { name: "colors" });
-  await has([[], ["slow"], ["after", "colors", "trip"], ["page", "trip/hotel"]]);
+  await has([[], ["slow"], ["after", "colors", "trip"], ["page"]]);
   expect((await emilia.ask("GET /board")).columns[1].cards[0].note).toBe("Stopped");
 
   await emilia.ask(`PATCH /channels/${idOf("colors")}`, (await emilia.ask("GET /board")).columns[0].drop.input);
-  await has([["colors"], ["slow"], ["after", "trip"], ["page", "trip/hotel"]]);
+  await has([["colors"], ["slow"], ["after", "trip"], ["page"]]);
+  await emilia.ask(`POST /channels/${idOf("page")}/archive`);
+  await has([["colors"], ["slow"], ["after", "trip"], []]);
   await settle(guri);
 });
 
