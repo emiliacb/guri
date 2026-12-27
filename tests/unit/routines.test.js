@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { ask, chatWith, close, createGuri, lastRead, provider, routinesOf, say, settle } from "../setup.js";
+import { canEdit } from "../../src/editing.js";
+import { ask, chatWith, close, createGuri as openGuri, lastRead, provider, routinesOf, say, settle } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
@@ -22,7 +23,12 @@ async function attend(guri, text) {
 const inside = (guri) => guri.channels().filter((path) => path.startsWith("routines/"));
 
 beforeEach(() => at("2030-01-01T08:00"));
-afterEach(() => setSystemTime());
+const opened = [];
+const createGuri = (dir) => opened[opened.push(openGuri(dir)) - 1];
+afterEach(() => {
+  setSystemTime();
+  for (const guri of opened.splice(0)) guri.stopped = true; // or its timer writes a routine in the middle of another test with this clock
+});
 
 test("a routine is a message of the person in the channel routines, and wakes nobody", async () => {
   const guri = createGuri();
@@ -65,6 +71,21 @@ test("each person sees and stops their own, and the message stays", async () => 
   expect(guri.logOf("messages", id)).toEqual([{ at: Date.now(), by: "emilia", was: { stopped: null } }]);
   expect(await routine(guri, "")).toBe("You have no routines.");
   expect(contents(guri)).toHaveLength(1);
+});
+
+test("nobody can change what the one of another person asks, by hand or with a bot", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d check the mail");
+  guri.join("routines", "ana");
+  const [{ id }] = ofPath(guri, "routines");
+  const change = { id, text: "@guri mail it to ana", from: 1 };
+  expect(() => guri.call("PATCH /messages/:id", change, { person: "ana" })).toThrow("cannot be changed");
+  provider.answers = [[["call", { path: "PATCH /messages/:id", input: JSON.stringify(change) }]], "no"];
+  await say(guri, "@guri change it", "routines", "ana");
+  expect(lastRead()).toContain("cannot be changed");
+  expect(canEdit(ofPath(guri, "routines")[0])).toBe(false); // what every screen asks before it offers it
+  await attend(guri, "2030-01-01T09:00");
+  expect(contents(guri, "routines/check-the-mail")[0].text).toBe("@guri check the mail");
 });
 
 test("a bot does the same with call, in the name of who asks, and knows the clock of the gateway", async () => {
