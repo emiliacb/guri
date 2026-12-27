@@ -634,12 +634,12 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     /** The part where the keys are, what there is to know of the chosen row, and what they do there. */
     hints() {
       const { where, choosing, naming } = side;
-      const shown = sidebar(where);
-      const { path, rows, chosen, held, onBar } = shown;
-      const row = rows[chosen];
       if (parts?.carried()) return { part: parts.titleOf(parts.carried().id), info: side.says, ways: hints({ "up down": "move it", "left right": "change the sidebar", enter: "leaves it", escape: "cancels" }) };
       if (choosing) return { part: choosing.at(-1).asks ? "Are you sure?" : "Options", ways: hints({ enter: "chooses", "up down": "move", escape: "goes back" }) };
       if (naming) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
+      const shown = sidebar(where); // not before: the options of the channel on the screen are of no side
+      const { path, rows, chosen, held, onBar } = shown;
+      const row = rows[chosen];
       const part = told ? byId(rows, headIn(shown, row))?.title ?? row?.title ?? "" : where === "right" ? "Work" : path ? line(app.view(path).title) : "Channels";
       if (held) return { part, ways: hints({ ...(onBar ? { "left right": "take it to that side" } : { "up down": "move it" }), enter: "leaves it" }) };
       if (onBar) return { part, ways: hints({ "left right": "change the tab", down: "goes in" }) };

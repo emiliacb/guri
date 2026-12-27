@@ -93,6 +93,7 @@ test("a card goes to another column with the keys, and with the mouse", async ()
 });
 
 test("a page is written where it is read, and its links go to other pages, or make them", async () => {
+  await click("Wiki"); // its title shows the pages
   await opens("Wiki");
   await sees("Nothing here yet.");
   await reads("Wiki");
@@ -115,7 +116,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
   await reads("Lisbon trip");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki"); // the first page, below the title
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
@@ -123,7 +124,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
 });
 
 test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   await click("Edit");
   await sees("Writing Wiki");
@@ -131,7 +132,7 @@ test("what is half written in a page waits out of the screen, so v verifies what
   await sees("half");
   await click("   Lisbon trip"); // the row of the left
   await reads("Lisbon trip");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   expect(seen()).not.toContain("half");
   const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
@@ -157,7 +158,7 @@ test("[[ completes the name of a page while one is written", async () => {
 });
 
 test("a new page gets its name in the list of the pages", async () => {
-  await click("+", { after: "Board" });
+  await click("+", { after: "Board" }); // of the title of the wiki
   await press("museums\r");
   await reads("Museums");
   await click("Edit");
@@ -195,7 +196,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("Tiles\r");
   await reads("Tiles");
   await until(() => !seen().includes("Museums"));
-  await press("\x0f", DOWN, DOWN);
+  await press("\x0f", DOWN, DOWN, DOWN);
   await chooses("New page inside…");
   await press("\r");
   await sees("Enter creates it");
@@ -203,11 +204,11 @@ test("a page gets another name, and one inside it, from its options", async () =
   await until(() => seen().includes("Wiki/Tiles/Blue"));
   await click("Tiles", { after: "Board" });
   await reads("Tiles");
-  await press("\x0f", DOWN, DOWN, DOWN);
+  await press("\x0f", DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename…");
   await press("\r", "museums\r");
   await reads("Museums");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await reads("Wiki");
   await press("\x0f");
   await sees("New page inside…");

@@ -4,15 +4,15 @@ import { arranged, changed, sidePartsOf } from "../../src/arrangement.js";
 import { createSidebars } from "../../src/sidebar.js";
 
 const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
-const lists = {
+const LISTS = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
   "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
 };
-let views, app, sides, did, told, me, asked, answers;
+let views, lists, app, sides, did, told, me, asked, answers;
 
 beforeEach(() => {
-  views = VIEWS;
+  [views, lists] = [VIEWS, { ...LISTS }];
   [did, told, asked] = [[], [], []];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
@@ -51,6 +51,13 @@ test("each part has its title and what it lists, and only what can be seen is as
   expect(asked).toContain("GET /notes");
   sides.click("left", "part GET /board");
   expect(did.at(-1)).toBe("view GET /board");
+});
+
+test("the first page of a wiki where nobody wrote yet opens its view", () => {
+  lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
+  sides.click("left", "part GET /wiki");
+  sides.click("left", "first GET /wiki");
+  expect([titles().slice(1, 3), did.at(-1)]).toEqual([["Wiki", "Wiki"], "view GET /wiki"]);
 });
 
 test("a view that opens alone gives its few rows as a tab, and a tab comes to the front unfolded", () => {
@@ -185,6 +192,11 @@ test("the keys choose what goes in a sidebar without anything, and Escape gives 
   sides.enter("right");
   sides.press("enter");
   expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Agents", "Agents", "right"]);
+});
+
+test("the options of the conversation on the screen are of no side", () => {
+  sides.menu(undefined, 5);
+  expect([sides.hints().part, sides.question().items[0].title]).toEqual(["Options", "Open"]);
 });
 
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {

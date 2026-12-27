@@ -363,7 +363,7 @@ function openScreen(app, attach, { saved, save }) {
     ];
     const host = app.host(state.channel ?? state.to);
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
-    const did = drag.part() || navigation.parts.carried() ? undefined : undo.now();
+    const did = drag.part() || focused?.list.says ? undefined : undo.now();
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (state.notice) status.push(notice(state.notice));

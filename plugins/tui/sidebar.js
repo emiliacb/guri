@@ -154,13 +154,14 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   }
 
   const lines = [];
+  let root; // the channel that has all the list of its part, which stays over it, and the rows `from` there `to` its end
   const ends = []; // of the lists that have more to ask for, how many rows there are until there
   const countOf = (some) => some.flatMap((line) => line.rows).length;
 
   /** What a part has below its title. The row after it makes it taller. */
   function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort }, first) {
     const shift = (titled ? 0 : 1) - Math.min(...own.map(({ depth = 0 }) => depth));
-    const says = note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : [];
+    const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
     const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
@@ -186,6 +187,9 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const isHere = followed >= first && followed < first + heads.length;
     lines.push(placed({ index: isHere ? followed : first, rows: [title] }, { ids, is: "before" }));
     if (!folded) lines.push(...bodyOf(group, first + heads.length));
+    const back = group.rows.findIndex((row) => row.back);
+    const at = back < 0 ? -1 : lines.findIndex(({ index }) => index === first + heads.length + back);
+    if (at >= 0) root = { row: lines[at].rows[0], from: countOf(lines.slice(0, at)), to: countOf(lines) - 1 };
   });
   if (goesHere && !taken.near) underlineLast(lines);
   if (!groups.length) lines.push({ rows: [paint(90, fit(taken ? " Leave it here" : " Nothing here", inner))] });
@@ -193,7 +197,15 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : [""] }, { ids: groups[0]?.ids, is: "before" });
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
   const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index, 0) : []);
-  const list = scrolled(lines, Math.max(0, height - head.length - foot.length), follow, place);
+  const room = Math.max(0, height - head.length - foot.length);
+  const isOver = () => root && root.from < place.top && place.top < root.to;
+  let list = scrolled(lines, room, follow, place);
+  const chosenAt = lines.findIndex(({ index }) => index === followed);
+  if (isOver() && countOf(lines.slice(0, chosenAt)) === place.top) {
+    place.top--;
+    list = scrolled(lines, room, follow, place);
+  }
+  if (isOver()) list = list.with(0, root.row);
   if (ends.some((end) => place.top + list.length > end - 3)) grow();
   const filler = Array(Math.max(0, height - head.length - list.length - foot.length)).fill(blank);
   return [...head, ...list, ...filler, ...foot].slice(0, height).map((row) => {
