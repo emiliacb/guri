@@ -45,7 +45,7 @@ export function createWork(guri) {
     turns.filter(({ free }) => free).forEach(begin);
     const next = () => {
       const now = seated();
-      const hasRoom = ({ host }) => now.filter((turn) => turn.host === host).length < (guri.rooms[host] ?? Infinity);
+      const hasRoom = ({ host }) => now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host] ?? Infinity);
       return inOrder(turns.filter((turn) => !working.has(turn.key) && hasRoom(turn)), now)[0];
     };
     let turn = next();

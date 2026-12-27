@@ -93,8 +93,11 @@ export function createHosts(guri) {
       return before ? api.ofMessage(before) : usual(starter, path);
     },
 
-    /** How many turns there can be at once in each one that has a limit, by its name. */
-    rooms: async () => Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})]))),
+    /** @type {Record<string, number | undefined>} how many turns there can be at once in each one that has a limit, as it said last */
+    rooms: {},
+    async readRooms() {
+      api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
+    },
 
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {

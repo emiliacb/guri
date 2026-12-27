@@ -35,7 +35,8 @@ function shownOf(guri, content, reads) {
 /** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
 export async function readMachines(guri) {
   try {
-    [guri.machines, guri.rooms] = await Promise.all([guri.call("agent/machines"), guri.hosts.rooms()]);
+    guri.machines = await guri.call("agent/machines");
+    await guri.hosts.readRooms();
     guri.pump();
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
