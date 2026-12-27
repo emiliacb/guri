@@ -176,6 +176,16 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   expect(mark()).toBe(true);
 });
 
+test("Right on the title of a part that is open goes into it, and Left folds it", () => {
+  const folded = () => sides.sidebar("left").rows.find(({ id }) => id === "part channels").folded;
+  sides.enter("left", "part channels");
+  sides.press("right");
+  expect([folded(), chosen("left") === "Channels"]).toEqual([false, false]);
+  sides.enter("left", "part channels");
+  sides.press("left");
+  expect(folded()).toBe(true);
+});
+
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
   expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Agents", "Put all as at first"]]);

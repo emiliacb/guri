@@ -357,7 +357,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** What Right does: it shows what a row has inside, and then goes there. */
   function goInside(row) {
-    if (row.does) open(row);
+    if (row.apart === "part" && row.front && row.folded === false) side.id = nextStop(sidebar(side.where), 1);
+    else if (row.does) open(row);
     else if (!opened(row) && (row.more || row.header)) unfold(row, true);
     else if (row.more) side.id = sidebar(side.where).rows.find(({ parent }) => parent === row.id).id;
   }
