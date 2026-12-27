@@ -47,6 +47,8 @@ export function createHosts(guri) {
     return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
   }
 
+  const inChannel = (person, { id, path }) => guri.tasks.hostOf(id) ?? usual(person, path);
+
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name);
@@ -69,8 +71,13 @@ export function createHosts(guri) {
     of, find, titleOf, usual, check, hostOf, forTasks, keepOut,
 
     /** Where what a person writes in a channel runs if they do not choose: a task goes on where it is. */
-    inChannel: (person, { id, path }) => guri.tasks.hostOf(id) ?? usual(person, path),
-    used: (person, name) => last.set(person, name),
+    inChannel,
+    /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
+    choose(name, person, channel) {
+      const host = name ? check(String(name), person) : inChannel(person, channel);
+      last.set(person, host);
+      return host;
+    },
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
 

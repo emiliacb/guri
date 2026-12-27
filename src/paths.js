@@ -20,11 +20,12 @@ import { loginPaths } from "./logins.js";
 import { seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
+import { stickersPaths } from "./stickers.js";
 import { tasksPaths } from "./tasks.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
-const IMAGE = /^[0-9a-f]{16}\.jpg$/;
+const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
 
 /**
@@ -212,12 +213,18 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text", "host?"], help: "write in a channel. From a person, what starts with / is a command, and host is where what it asks for runs, of the ones in their row of GET /agents",
+      by: "person bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text, host }, who) {
+      run({ channel, text, quote, thread, host }, who) {
+        if (!who.tool && thread) {
+          const above = guri.enter(channel, who.person);
+          guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote, host });
+          return { join, id: guri.lastId() };
+        }
         if (!who.tool) {
-          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
-          return { id: guri.send(String(text), { channel, author: who.person, host }).id };
+          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
+          return { id: guri.send(String(text), { channel, author: who.person, quote, host }).id };
         }
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
@@ -257,14 +264,15 @@ export function createPaths(guri) {
     },
     "POST /images": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
     "GET /images/:name": {
-      by: "person", params: ["name"], help: "an image that a message that you can read names",
+      by: "person", params: ["name"], help: "an image that a message that you can read names, or a sticker that it has or that is yours",
       run({ name }, { person }) {
-        const named = IMAGE.test(name) && existsSync(join(guri.images, name)) && seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0", `[image ${name}]`).length;
-        if (!named) throw new Fatal("there is no image with that name", 404);
+        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0 OR m.content ->> '$.sticker' = ?", `[image ${name}]`, name).length;
+        if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
         return Bun.file(join(guri.images, name));
       },
     },
 
+    ...stickersPaths(guri, messageOf),
     "GET /agents": { by: "person", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
       by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
@@ -390,11 +398,16 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel"], help: "create a channel, or one inside another like terminal/trip or @guri/trip",
-      call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
-      run({ channel, move }, who) {
+      by: "person bot", params: ["channel", "goal?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside the conversation with an agent is a task, which needs a goal, and the agent starts with it",
+      tool: { params: ["channel"] },
+      call: "{channel, move?}: creates a channel like terminal/trip, in your name. Inside a private conversation use POST /tasks. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
+      run({ channel, move, goal }, who) {
         if (!who.tool || move) checkScreen(who);
-        const id = guri.create(channel, personOf(who), actorOf(who));
+        if (!who.tool) {
+          const path = guri.pathOf(channel, who.person);
+          guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
+        }
+        const id = guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""));
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },
@@ -450,7 +463,7 @@ export function createPaths(guri) {
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(row, true), 500)).join("\n") || "Nothing.";
+        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
       },
     },
     "message/read": {

@@ -83,7 +83,7 @@ test("a question leaves the field on the screen, and its options are read whole"
   tasks[path] = { agent: "guri", by: "guri", from: null, state: "needs", step: "", since: Date.now(), result: "", needs: { id: 7, failed: false, text: "Which price goes first?", questions: [
     { text: "Which price do people see first, the one of each month or the one of the whole year?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages like this one do, because it looks cheaper to who sees it for the first time" }, { title: "Year, with the discount for who pays the whole of it when it begins" }, { title: "Both" }] },
   ] } };
-  guri.create(path, "emilia", "guri");
+  guri.channelId(path);
   guri.editChannel(guri.channelId(path), { goal: "the page has the prices" });
   guri.onChange();
   await openSide("right");
@@ -338,7 +338,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await has("#left");
   await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
   await has("#left .view-link", "Dates");
-  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,find,list,me");
+  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,find,me");
   expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
   await value('document.querySelector("#left .list").scrollTop = 0');
   await clickOn("#left .channel .open", "place-0", "right");
@@ -405,7 +405,7 @@ test("the views, the search and the person are at the bottom of the left sidebar
   await tap("#left .hide");
   await gone("#left");
   await size(1300, 760);
-  await until(async () => await order() === "links,find,list,me", "a wide page has them where they were");
+  await until(async () => await order() === "links,list,find,me", "a wide page has them where they were");
   await has("#left .view-link", "Dates");
   await size(390, 760);
   await gone("#left");
@@ -429,7 +429,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
 
 test("the archived are at the foot of the right sidebar, open or not", async () => {
   tasks["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "done", step: "", since: Date.now(), result: "it is there", needs: null };
-  guri.create("guri/emilia/old", "emilia", "guri");
+  guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");
   await has("#right .top b", "Agents");
@@ -502,7 +502,7 @@ test("a board has the same row below its header, which goes back to it on a wide
 test("the buttons of the sidebars and the three dots are big on a phone, and do not touch each other", async () => {
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
-  expect(await sizes("#header .icon-button")).toEqual(Array(3).fill("44,44,24"));
+  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,22", "44,44,24", "44,44,24"]);
   const [more, side] = [await boxOf("#header .more button"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");

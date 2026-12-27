@@ -3,6 +3,7 @@
  * any screen draws it. The browser loads this file too.
  */
 
+import { whole } from "./places.js";
 import { when } from "./thread.js";
 
 /** The texts go in one line. */
@@ -53,7 +54,7 @@ const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, ti
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
 export function pageOf(pages, name) {
-  const word = name.trim().toLowerCase();
+  const word = whole(name.trim().toLowerCase());
   return pages.find(({ link }) => link === word) ?? pages.find(({ also }) => also.includes(word));
 }
 

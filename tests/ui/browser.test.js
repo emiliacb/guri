@@ -4,7 +4,7 @@ import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, click, clickOn, close, errors, has, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -26,11 +26,7 @@ test("it only answers to its own page", async () => {
 
 test("it asks for the password", async () => {
   await login();
-  expect(await value('document.querySelector(".empty").innerText')).toContain("No channel is open");
-  await write("hello");
-  await until(() => value('document.querySelector(".toasts").innerText.includes("go to a channel first")'), "the notice");
-  expect(await value('document.querySelector("#field").value')).toBe("hello");
-  await value('document.querySelector("#field").value = ""');
+  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["#", "Message…"]);
   await write("#terminal");
   await until(async () => (await place()).includes("#terminal"), "#terminal is open");
 });
@@ -106,7 +102,7 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   for (let i = 0; i < 9; i++) await press("Backspace");
   expect(await place()).toContain("#terminal");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("Backspace"); }
-  await until(async () => (await place()).includes("no channel"), "no channel is open");
+  await until(isHome, "no channel is open");
   await until(async () => (await rows("left")).startsWith("sales,terminal"), "the channels");
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/empty.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
   await write("#terminal");
@@ -213,7 +209,8 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 });
 
 test("the private conversations have what is inside below them too", async () => {
-  guri.create("@guri/plan", "emilia");
+  guri.channelId("guri/emilia/plan");
+  guri.onChange();
   await write("@guri");
   await shows("direct", "ana,guri,·plan,helper");
   await press("ArrowLeft");
@@ -474,7 +471,7 @@ test("who was invited chooses their password at the door", async () => {
   await cdp("Input.insertText", { text: "carl" });
   await value('document.querySelector("#door input[type=password]").focus()');
   await write("the password of carl");
-  await until(async () => (await place())?.includes("no channel"), "the chat");
+  await until(isHome, "the chat");
   expect(await value("location.hash + location.search")).toBe("");
   expect((await guri.sessions.open({ name: "carl", password: "the password of carl" })).token).toHaveLength(43);
 });

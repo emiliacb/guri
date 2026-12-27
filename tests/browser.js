@@ -40,7 +40,8 @@ export function createBrowser(guri, more = []) {
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
   };
   const place = () => value('document.querySelector("#where")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
-  const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
+  const opens = (name) => until(async () => (await place()).endsWith(name) && !await isHome(), `${name} is open`);
+  const isHome = () => value('Boolean(document.querySelector(".home"))');
 
   async function press(key, text) {
     await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
@@ -120,7 +121,7 @@ export function createBrowser(guri, more = []) {
     await cdp("Input.insertText", { text: "emilia" });
     await value('document.querySelector("#door input[type=password]").focus()');
     await write(PASSWORD);
-    await until(async () => (await place()).includes("no channel"), "the chat");
+    await until(isHome, "the chat");
   }
 
   async function close() {
@@ -130,5 +131,5 @@ export function createBrowser(guri, more = []) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, errors, gone, has, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write };
+  return { boxOf, cdp, click, clickOn, close, errors, gone, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write };
 }

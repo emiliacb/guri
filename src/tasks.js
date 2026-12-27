@@ -1,6 +1,6 @@
 /**
- * The tasks: channels with a goal, where one agent does one thing for a person, inside their private conversation. An agent opens one for
- * another one, or for itself, and the result goes back once, as a message, to the channel where it was asked.
+ * The tasks: channels with a goal, where one agent does one thing for a person, inside their private conversation. Every channel there is one.
+ * The person opens it, or an agent for another one or for itself, and then the result goes back once, as a message, to the channel where it was asked.
  *
  * There is nothing to keep of a task but its messages. The first one, with `task`, is what it was asked, and what each state is comes
  * from there and from the last thing that its agent said: with `end` it said how it ended.
@@ -19,6 +19,14 @@ const SKIP = "Archive and skip it";
  * What a screen shows of a task. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, and `waits` the tasks that it waits for.
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, host?: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
+
+/** The path of a new channel inside another one, whose name is the first words of a text. */
+export function pathFrom(guri, above, text, other = "task") {
+  const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
+  let path = `${above}/${words}`;
+  for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
+  return path;
+}
 
 /** @param {import("./guri.js").Guri} guri */
 export function createTasks(guri) {
@@ -107,6 +115,20 @@ export function createTasks(guri) {
     guri.dispatch({ channel: from, author: agent, content: { text: `The task ${nameOf(channel)}, with the goal "${goal}", ${how}`, ended: channel, sent: true, asked: id } });
   }
 
+  /** Makes a task: a channel, with what has to be done in it. The one above has to be there. */
+  function start(path, author, goal, { text, from, waits = [], ...sent }) {
+    // Together, so closing in the middle does not leave a channel without what has to be done in it.
+    const channel = guri.db.transaction(() => {
+      const id = guri.channelId(path);
+      guri.sql("UPDATE channels SET goal = ? WHERE id = ?", goal, id);
+      guri.dispatch({ channel: from, author, content: { text: "opened a task", child: id } });
+      guri.dispatch({ channel: id, author, content: { text, ...sent, task: { from, waits } } });
+      return id;
+    })();
+    guri.pump();
+    return channel;
+  }
+
   function open({ agent, goal, text, name, waits = [], host: wanted }, who) {
     const { bot, starter, channel: from, work } = who;
     const doer = String(agent ?? bot).replace(/^@/, "");
@@ -118,23 +140,12 @@ export function createTasks(guri) {
     const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
     if (wrong !== undefined) throw new Fatal(`${wrong} is not a task that it can wait for`);
     const { id: asked } = askedIn(work.rows);
-    if (guri.attention.causesOf({ content: { asked } }).filter(({ content }) => content.task).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
+    if ([...guri.attention.causesOf({ content: { asked } })].filter(({ content }) => content.task).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
 
-    const words = String(name ?? goal).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? "task";
     const above = guri.pathOf(`@${doer}`, starter);
-    let path = `${above}/${words}`;
-    for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
-    // Together, so closing in the middle does not leave a channel without what has to be done in it.
-    const channel = guri.db.transaction(() => {
-      guri.channelId(above);
-      const id = guri.channelId(path);
-      guri.sql("UPDATE channels SET goal = ? WHERE id = ?", String(goal), id);
-      guri.dispatch({ channel: from, author: bot, content: { text: "opened a task", child: id } });
-      guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true, asked, host, task: { from, waits: before } } });
-      return id;
-    })();
-    guri.pump();
-    return { channel, path };
+    const path = pathFrom(guri, above, String(name ?? goal));
+    guri.channelId(above);
+    return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host }), path };
   }
 
   function archive(channel, person, how = "archived") {
@@ -149,7 +160,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, open, archive, placesOf,
+    next, rowOf, start, open, archive, placesOf,
     has: (channel) => known.has(channel),
     /** Where it runs now. Nothing if the channel is not a task. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
