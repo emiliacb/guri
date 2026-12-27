@@ -111,7 +111,7 @@ const STATES = {
   "a filter that the mouse is over": [view("Board"), mouse(".choice", "helper", "move")],
   "a board with a filter, and the days of another": [view("Board"), click(".choice", "guri"), click(".choice", "Between two dates")],
   "a board where nothing fits": [view("Board"), click(".date:not(.out)", "10"), click(".date:not(.out)", "20")],
-  "a board with its filters closed": [view("Board"), click("#header .filter-bar .link"), click(".filter-button"), click(".choice", "Needs you"), click(".filter-button")],
+  "a board with its filters closed": [view("Board"), click("#header .filter-bar .link"), click(".choice", "Needs you"), click(".filter-button")],
   "a board without its filters": [view("Board"), click("#header .filter-bar .link")],
   "the text of a page that the keys chose": [view("Wiki"), above],
   "a page that is written": [view("Wiki"), ...writes("Live preview")],
