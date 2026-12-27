@@ -32,8 +32,11 @@ impl Drawing<'_> {
             let inside = children(centre).iter().enumerate().map(|(i, child)| self.node(child).live_offset(if i == 0 { &places.path_at } else { &places.mid_at }));
             made = made.child(rune::col().key("centre").pin(room(left), Some(0.0), room(right), Some(0.0)).children(inside));
         }
+        if places.sides.iter().any(|side| side.over) {
+            made = made.child(rune::el().key("veil").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(Color::srgb(0).alpha(0.32)).live_opacity(&places.veil).inert());
+        }
         if let Some(behind) = child(node, "behind") {
-            made = made.child(self.node(behind).live_opacity(&places.veil));
+            made = made.child(self.node(behind));
         }
         for (i, side) in places.sides.iter().enumerate() {
             let Some(tree) = &side.tree else { continue };
@@ -199,7 +202,8 @@ impl Drawing<'_> {
             Some(icon) => rune::icon(icon, 13.0).color(self.color("quiet")).pin(Some(0.0), Some(0.0), None, None).live_rotation(&part.seen.turn),
             None => rune::el(),
         };
-        let mut made = rune::el().pin(Some(x - 4.0), Some(0.0), None, None).w(34.0).h(ROW).inert();
+        let beside = if count.is_some() && is(front, "news") { 5.0 } else { 0.0 }; // the dot of what is new is there
+        let mut made = rune::el().pin(Some(x - 4.0 + beside), Some(0.0), None, None).w(34.0).h(ROW).inert();
         if let Some(count) = count {
             made = made.child(rune::text(count).font(TextStyle::new(12.0, 500.0).lh(18.0).features("'tnum' 1")).color(self.color("quiet")).pin(Some(0.0), Some(7.0), None, None).live_opacity(&part.seen.folded));
         }

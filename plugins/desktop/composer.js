@@ -22,7 +22,7 @@ function wordsNode(app, { items, chosen }) {
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when the left sidebar has them, and how `wide` it can be
+ * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be
  */
 export function composerTree(app, { written, words, waiting, busyWith, far, hint, quoted, over, ways = [], away, wide }) {
   const { state } = app;
