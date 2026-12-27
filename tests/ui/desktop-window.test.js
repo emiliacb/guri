@@ -112,19 +112,52 @@ check("what is written goes over a text that was selected", async () => {
   expect(window.field("name").text).toBe("ok");
 });
 
-check("what scrolls says when its end is far, and each row when it goes over the top", async () => {
-  const draw = (first) => window.show("root", col({ key: "rows", wide: true, tall: true, scroll: "end", scrolled: ["scrolled"] }, Array.from({ length: 20 }, (_, i) => col({ key: `row ${i}`, h: 50, passed: ["passed", i], top: 0, above: i < first }))));
-  draw(0);
+check("what scrolls says when its end is far", async () => {
+  window.show("root", col({ key: "rows", wide: true, tall: true, scroll: "end", scrolled: ["scrolled"] }, Array.from({ length: 20 }, (_, i) => col({ key: `row ${i}`, h: 50 }))));
   await act({}); // it is drawn
-  await until(() => heard.some(({ act: said }) => said?.[0] === "passed" && said[1] === 11));
-  expect(heard).toContainEqual({ act: ["passed", 11], above: true });
-  expect(heard).not.toContainEqual({ act: ["passed", 12], above: true });
   expect(heard).not.toContainEqual({ act: ["scrolled"], far: true });
-  draw(12);
   window.send({ center: "row 5" });
   await act({});
   await until(() => heard.some(({ far }) => far));
-  await until(() => heard.some(({ act: said, above }) => said?.[1] === 11 && above === false));
+});
+
+check("a click on what stays goes to it only when it is small at the top, and before that to what is there", async () => {
+  const face = col({ key: "small one", h: 66, fill: "back", role: "button", label: "a: said" });
+  const stays = { key: "1", small: 66, top: 0, do: ["go"], face };
+  const rows = Array.from({ length: 12 }, (_, i) => col({ key: `row ${i}`, h: 50 }));
+  window.show("root", col({ key: "under", wide: true, tall: true, scroll: "y" }, col({ h: 40 }), col({ key: "exchange" }, col({ key: "one", stays }, button("Under", ["under"], { h: 40 })), rows)));
+  await act({}); // it is drawn
+  expect(await act({ do: "click", key: "button Under" })).toContainEqual({ act: ["under"] });
+  await act({ do: "wheel", x: 300, y: 200, by: -300 });
+  await act({});
+  expect(await act({ do: "click", key: "small one" })).toContainEqual({ act: ["go"] });
+  window.send({ center: "one" });
+  await act({});
+  expect(await act({ do: "click", key: "button Under" })).toContainEqual({ act: ["under"] });
+});
+
+check("a small face is there only from where it is seen, and not for a message that was passed or is shown again by its name", async () => {
+  const stays = { key: "1", small: 66, top: 0, do: ["go"], face: col({ key: "small two", h: 66, fill: "back", role: "button", label: "a: said" }) };
+  const rows = (name, length) => Array.from({ length }, (_, i) => col({ key: `${name} ${i}`, h: 50 }));
+  const message = col({ key: "around two", stays }, col({ h: 100 }), button("Band", ["band"], { h: 40 }), col({ h: 60 }));
+  window.show("root", col({ key: "under", wide: true, tall: true, scroll: "y" }, col({ h: 40 }), col({ key: "exchange two" }, message, rows("answer", 8)), rows("after", 20)));
+  await act({}); // it is drawn
+  const wheel = async (by) => {
+    await act({ do: "wheel", x: 300, y: 200, by });
+    await act({});
+  };
+  const face = async () => (await act({ do: "click", key: "small two" })).every(({ missing }) => !missing);
+  await wheel(-60);
+  expect(await face()).toBe(false);
+  await wheel(-100);
+  expect(await face()).toBe(true);
+  await wheel(-100);
+  window.send({ reveal: "two" });
+  await act({});
+  await act({});
+  expect(await face()).toBe(false);
+  await wheel(-900);
+  expect(await face()).toBe(false);
 });
 
 check("what the mouse selected arrives when it is copied, with the texts that it has", async () => {

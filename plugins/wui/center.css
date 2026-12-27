@@ -90,7 +90,7 @@
 .badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
 [data-by="keys"] .filter-bar .chosen { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--text); }
 
-#conversation { overflow-x: clip; } /* the panel comes from its edge */
+#conversation:has(> .filters:not([hidden])) { overflow-x: clip; } /* the panel comes from its edge. Without it nothing is cut, because the header is out of here while a sidebar moves */
 .filters { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: 248px; overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
 .filtering #center { margin-left: 248px; }
 .filters section + section { margin-top: 12px; }
@@ -150,9 +150,13 @@
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
-@media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+@media (hover: hover) and (pointer: fine) {
+  .whose .agent { min-width: 36px; height: 36px; border-radius: 9px; }
+  .whose .agent .avatar { width: 30px; height: 30px; }
+  .agent:hover:not([aria-pressed="true"]) { background: var(--hover); }
+}
 [data-phone] {
-  .agents { gap: 16px; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 8px 10px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }

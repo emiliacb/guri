@@ -59,6 +59,16 @@ test("the agents at the right leave the work of one there, and not in the board"
   await has("#right", "header");
 });
 
+test("with less motion the filters only come and go", async () => {
+  const moves = () => value('document.querySelector("#filters").getAnimations().flatMap((one) => one.effect.getKeyframes()).map(({ transform, opacity }) => [transform, opacity].join(" ")).join()');
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await value('document.querySelector(".filter-button").click()');
+  await until(async () => await moves() === "none 0,none 1", "it comes");
+  await value('document.querySelector(".filter-button").click()');
+  await gone("#filters");
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+});
+
 test("the filters open beside the columns, say how many are on, and are the ones of the person", async () => {
   await click(".filter-button", "Filters");
   await click("#filters .choice", "helper");

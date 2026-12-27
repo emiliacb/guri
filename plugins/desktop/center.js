@@ -38,6 +38,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   async function run(action) {
+    if (action.open) return window.send({ open: action.open });
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
     if (Number.isInteger(output?.join)) navigation.open(output.join);

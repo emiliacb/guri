@@ -84,6 +84,7 @@ test("a board has its columns, and the arrows go through them", async () => {
 
 test("a page is created, written and changed where it is read", async () => {
   await press("Wiki");
+  await press("More of Wiki");
   await press("New page");
   await write("Lisbon trip");
   await key("enter");

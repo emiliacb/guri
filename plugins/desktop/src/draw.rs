@@ -1,4 +1,7 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+mod sides;
+mod table;
+
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
@@ -6,14 +9,14 @@ use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Ea
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
-mod table;
-
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
 use crate::reading;
 use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
+
+mod sticky;
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
@@ -42,6 +45,8 @@ struct Drawing<'a> {
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let dark = cx.system_dark();
     let width = cx.window_width();
+    ui.places.size.set([width, cx.window_size().1]);
+    ui.places.calm.set(cx.system_reduced_motion());
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
@@ -202,9 +207,16 @@ impl Drawing<'_> {
     }
 
     fn node(&self, node: &Value) -> El {
+        if let Some(how) = node.get("stays") {
+            return self.stays(node, how);
+        }
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
             "part" => self.part(string(node, "name")),
+            "sides" => return self.sides(node),
+            "places" => return self.places(node),
+            "start" => return self.start(node),
+            "tools" => return self.tools(node),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
@@ -236,7 +248,7 @@ impl Drawing<'_> {
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
         let inside = if is(node, "group") { Drawing { chosen: (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys, group: string(node, "key"), ..*self } } else { Drawing { ..*self } };
-        made.children(children(node).iter().map(|child| inside.node(child)))
+        made.children(children(node).iter().flat_map(|child| inside.place(child).into_iter().chain([inside.node(child)])))
     }
 
     fn lay(&self, node: &Value, mut made: El) -> El {
@@ -473,16 +485,6 @@ impl Drawing<'_> {
             made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {
                 if y < ui.seen[1] + NEAR && y + high > -NEAR && !was.replace(true) {
                     act(&what);
-                }
-                tx.live_only();
-            });
-        }
-        if let Some(what) = node.get("passed").cloned() {
-            let (top, was) = (number(node.get("top")).unwrap_or(0.0), Cell::new(is(node, "above")));
-            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, _, h], tx| {
-                let above = y + h <= top;
-                if was.replace(above) != above {
-                    say(json!({ "act": what.clone(), "above": above }));
                 }
                 tx.live_only();
             });
