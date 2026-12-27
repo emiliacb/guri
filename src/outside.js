@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { RELEASE } from "./nono.js";
+import { CLEAN } from "./shell.js";
 
 const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
 
@@ -54,8 +55,7 @@ export async function turnInside(guri, id, open, who) {
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
   files.push(`echo ${Buffer.from(JSON.stringify(RELEASE)).toString("base64")} | base64 -d > ${folder}/nono.json`);
-  const clean = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset NODE_OPTIONS'; // no program here is one that an agent put somewhere
-  const command = sh(`${clean}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && ")}`);
+  const command = sh(`${CLEAN}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && ")}`);
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");

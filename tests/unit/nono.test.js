@@ -94,6 +94,8 @@ test("a program that gets a key is not one that the agent can write", async () =
   const ran = (command, more) => guri.call("host/boat/run", { command: [command], seconds: 30, home: ["HOME"], ...more }, at(guri));
   boat.program("asked", "#!/bin/sh\necho of the system");
   expect(await ran("asked")).toMatchObject({ output: "of the system\n", code: 0 });
+  boat.program("housed", '#!/bin/sh\necho "$HOME"');
+  expect((await ran("housed")).output).toMatch(/^\/var\/tmp\/guri-home-/);
   const [box] = boat.boxes;
   writeFileSync(join(box.home, "planted"), "#!/bin/sh\necho $KEY", { mode: 0o755 });
   const refused = await ran(join(box.home, "planted"), { env: { KEY: "real-key" } });

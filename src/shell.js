@@ -27,7 +27,8 @@ const LATE_MS = 1_000; // what the news of the start of a command can take
 export function scriptOf({ command, input, seconds, maxChars, home }, place = WORKSPACE, theirs = false) {
   const guarded = theirs && Boolean(home);
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
-  const own = home && `${guarded ? `${CLEAN}; ${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
+  // In the machine of an agent its commands can write /tmp, so this home, with the settings of a program that gets a key, is not there.
+  const own = home && `${guarded ? `${CLEAN}; ${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
   // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
   const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map((word, at) => guarded && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
   return {
