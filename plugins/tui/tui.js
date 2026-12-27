@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { createApp, createNavigation, machineLines, threadOf, withTasks, withoutSpaces } from "guri/ui";
+import { createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, roomOf } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
@@ -28,7 +28,9 @@ const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
-const SIDEBAR = { left: 24, right: 30 }; // columns
+const STEP = 2; // columns that a key moves the edge of a sidebar
+const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
+const DOUBLE_MS = 500; // between two clicks
 const PLACE_FIELD = 36; // columns
 const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
@@ -47,10 +49,10 @@ const copy = (text) => new Promise((done, fail) => {
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, goOut, openTerminal and state
+ * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, goOut, openTerminal, state, saved and save
  * @returns {Promise<() => void>} closes the screen
  */
-export async function open({ url, unix, image, goOut, openTerminal, state }) {
+export async function open({ url, unix, image, goOut, openTerminal, state, saved, save }) {
   const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
   if (!state.app) {
     const terminal = openTerminal();
@@ -61,10 +63,10 @@ export async function open({ url, unix, image, goOut, openTerminal, state }) {
     state.app = app;
   } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text);
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save });
 }
 
-function openScreen(app, attach) {
+function openScreen(app, attach, { saved, save }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -79,6 +81,9 @@ function openScreen(app, attach) {
   let selection; // while the mouse drags, and then the screen stays still
   let pressed; // what the mouse is on, until it lets it go
   let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`
+  let edge; // the sidebar whose edge the mouse has
+  let still = 0; // when an edge was let go without moving it
+  const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the subchannels on the screen, as messages
   let thread;
@@ -106,6 +111,10 @@ function openScreen(app, attach) {
     whole: true,
     keys: "terminal",
     hide: () => toggle(focusedSide() ?? "left"),
+    widen(where, step) {
+      widenTo(where, widthOf(where).now + step * STEP);
+      save({ widths: asked });
+    },
     openSettings: (section) => settings.open(section),
   });
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
@@ -133,10 +142,12 @@ function openScreen(app, attach) {
   /** The left button does what is under it, or leaves the keys for the text. A drag selects, and letting it go copies. */
   function mouse(button, column, row, released) {
     const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
+    if (edge && (button === 32 || released)) return pull(at.column, released);
     if (button === 2 && released) hitAt(shown.hits, at, "menu")?.menu();
     const point = { row: at.row, column: Math.max(0, at.column - shown.left) };
     if (button === 0 && !released) {
       pressed = hitAt(shown.hits, at, "run");
+      edge = hitAt(shown.hits, at, "edge")?.edge;
       if (small && !pressed?.keeps) navigation.leave();
       if (!isOnSide(at)) selection = { from: point, to: point, moved: false };
     } else if (selection && (button === 32 || released)) {
@@ -153,6 +164,27 @@ function openScreen(app, attach) {
       else if (!moved && pressed) pressed.run();
       else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
       pressed = undefined;
+    }
+    redraw();
+  }
+
+  /** As wide as it is asked for, if it can be. False if it already was. */
+  function widenTo(where, wanted) {
+    const { least, now, most } = widthOf(where);
+    const width = Math.max(least, Math.min(wanted, most));
+    if (width === now) return false;
+    asked[where] = width;
+    return true;
+  }
+
+  /** The edge of a sidebar goes with the mouse, and two clicks on it give back the first width. */
+  function pull(column, released) {
+    if (widenTo(edge, edge === "left" ? column + 1 : (stdout.columns || 80) - column)) still = -Infinity;
+    if (released) {
+      if (Date.now() - still < DOUBLE_MS) asked[edge] = undefined;
+      still = still < 0 ? 0 : Date.now();
+      edge = undefined;
+      save({ widths: asked });
     }
     redraw();
   }
@@ -206,6 +238,9 @@ function openScreen(app, attach) {
   const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
   /** Whether a side is always there, next to the conversation. */
   const isBeside = (where) => fits(where) && !state.hidden[where];
+  /** One that is over the conversation leaves nothing to it. */
+  const widthOf = (where) => widthsOf(COLUMNS, asked, isBeside(where) ? stdout.columns || 80 : Infinity, { left: isBeside("left"), right: isBeside("right") })[where];
+  const taken = (where) => isBeside(where) ? widthOf(where).now : 0;
   const focusedSide = () => ["left", "right"].find((where) => navigation.sidebar(where).focused);
 
   /** Shows or hides a side. Without room it is only seen while it has the keys. */
@@ -242,7 +277,7 @@ function openScreen(app, attach) {
   /** An arrow while a message is written again goes to another of its rows, and not to what was sent before. */
   function type(key, part) {
     if (!editing.now() || (key !== "up" && key !== "down")) return keys.write(part);
-    const width = (stdout.columns || 80) - (isBeside("left") ? SIDEBAR.left : 0) - (isBeside("right") ? SIDEBAR.right : 0);
+    const width = (stdout.columns || 80) - taken("left") - taken("right");
     editor.cursor = moveIn({ text: editor.line.replaceAll(NEWLINE, "\n"), at: editor.cursor }, key === "up" ? -1 : 1, writesPage() ? roomOf(width) : width - Bun.stringWidth(labelOf(app.placeName(state.channel)))).at;
     redraw();
   }
@@ -257,8 +292,8 @@ function openScreen(app, attach) {
       shown = { rows: rows.map(textOf), hits: hitsOf(rows), messages: [], sides: [], left: 0, cursor: "" };
       return show();
     }
-    const left = isBeside("left") ? SIDEBAR.left : 0;
-    const width = columns - left - (isBeside("right") ? SIDEBAR.right : 0);
+    const left = taken("left");
+    const width = columns - left - taken("right");
     const height = stdout.rows || 24;
     const work = app.work(state.channel);
     since = work ? since || Date.now() : 0;
@@ -333,7 +368,7 @@ function openScreen(app, attach) {
     const visible = view ? centerRows(view, width, room, {
       chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing,
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
-    const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(SIDEBAR[where], columns), list: navigation.sidebar(where, isBeside(where)) }));
+    const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
     const news = navigation.news();
     const status = [

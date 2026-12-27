@@ -147,6 +147,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
 
   return all.map((row) => {
     const filled = row === "" ? " ".repeat(inner) : row;
-    return where === "left" ? rowOf(filled, paint(90, "│")) : rowOf(paint(90, "│"), filled);
+    const line = { text: paint(90, "│"), edge: where };
+    return where === "left" ? rowOf(filled, line) : rowOf(line, filled);
   });
 }

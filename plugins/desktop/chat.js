@@ -3,20 +3,21 @@ import { canEdit, createNavigation, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
+import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
+import { FLOATING, act, col, edge, icon, part, row, text } from "./elements.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
-import { WIDTH, leftTree } from "./left.js";
+import { leftTree } from "./left.js";
 import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
 import { HOME, recentTree, underTop } from "./recent.js";
-import { RIGHT, rightTree } from "./right.js";
+import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
@@ -26,10 +27,10 @@ const ASKED_MS = 1000; // a board that opens shows what it had, until it has wha
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string } }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, address }) {
+export function createChat({ app, window, image, address, saved, save }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -43,8 +44,9 @@ export function createChat({ app, window, image, address }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const work = createWork(app, redraw);
+  const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
@@ -159,17 +161,18 @@ export function createChat({ app, window, image, address }) {
     if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
     if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
     list = lists;
+    edges.follow({ left: seen, right });
     drawClocks();
-    const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
+    const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
     const goal = !center.isAlone() && goalTree(app);
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
-      right && col({ key: "right", w: RIGHT, tall: true, enter: "right", there }, part("right"))),
+      right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
@@ -198,7 +201,7 @@ export function createChat({ app, window, image, address }) {
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machinesTree(app));
-    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow(), moves()));
+    window.show("right", rightTree(app, navigation.sidebar("right"), edges.width("right"), isNarrow(), moves()));
   }
 
   function redraw() {
@@ -357,6 +360,7 @@ export function createChat({ app, window, image, address }) {
       navigation.copy(selectedText(app, more, app.messages(channel)), copier);
       if (!navigation.small()) focus = "draft"; // the text took the keys
     } else if (name === "paste") attach(() => images.paste(data));
+    else if (name === "width") edges.pull(id, more);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;
