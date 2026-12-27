@@ -13,7 +13,7 @@ use rune::rune_json::{Value, json};
 use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
 use chord::chord;
-use rubric_window::field;
+use rubric_window::{HAS_CORE, field};
 use ui::{NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
@@ -93,5 +93,5 @@ fn main() {
     handle.update(move |ui, _| ui.handle = Some(own));
     listen(handle);
     rune_notify::on_click(|click| say(json!({ "act": ["told", click.get("channel").and_then(|id| id.parse::<i64>().ok())] })));
-    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS }))).run();
+    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE }))).run();
 }

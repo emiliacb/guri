@@ -6,7 +6,7 @@ use std::io::Write;
 use crate::base64;
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
-use rubric_window::markdown;
+use rubric_window::{HAS_CORE, markdown};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
@@ -219,7 +219,7 @@ impl Ui {
                         let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
                         Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
                     };
-                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, light: of(false), dark: of(true), ..Theme::default() };
+                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, light: of(false), dark: of(true), ..Theme::default() };
                 }
                 "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
                     match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
@@ -235,7 +235,7 @@ impl Ui {
                     }
                 },
                 "set" => self.set(value),
-                "note" => {
+                "note" if HAS_CORE => {
                     self.note.note = Note::new(string(value, "text"));
                     self.note.hint = "Write…".into();
                     self.note.scroller = value.get("within").and_then(Value::as_str).map(str::to_string);

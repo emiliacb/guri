@@ -1,5 +1,5 @@
 /** What the keys do in a conversation and around it, the same way in every screen. The browser loads this file too. */
-import { MODES, createCenter } from "./center.js";
+import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
 import { recentOf } from "./home.js";
@@ -29,13 +29,14 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} options.redraw everything
  * @param {boolean} [options.whole] for createSidebars()
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
+ * @param {any[]} [options.modes] for createCenter()
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, widen, menu, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, main, hide, widen, menu, openSettings }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -59,7 +60,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes: keys === "terminal" ? MODES.filter(({ name }) => name !== "live") : MODES });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);

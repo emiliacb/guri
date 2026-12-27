@@ -103,6 +103,7 @@
 .part .changed:disabled { cursor: default; text-decoration: none; }
 .late { display: flex; position: sticky; bottom: calc(8px - var(--under)); align-self: end; align-items: center; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
 .late:not(:has(.fits > *, .problem:not(:empty))), .late .problem:has(+ .fits > *) { visibility: hidden; }
+.wiki article:not(:has(.writable, .writing)) .writer[data-empty] ~ .late:not(:has(.problem:not(:empty))) { display: none; } /* or its room is over what says that there is nothing */
 .late .problem:has(+ .fits > *) { position: absolute; }
 .late .problem { margin: 0; }
 .wiki article:has(.writable) > .note-center:not(.problem) { display: none; }

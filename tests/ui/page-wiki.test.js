@@ -347,6 +347,20 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   await has(".about .verify");
 });
 
+test("the text from before is not verified while somebody else saves the page", async () => {
+  const isSeen = () => value('document.querySelector(".verify").checkVisibility()');
+  const channel = guri.channelId("wiki/many lines");
+  await writes();
+  expect(await isSeen()).toBe(true);
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "theirs", from: page.body.from }, { person: "emilia" });
+  await until(async () => !await isSeen(), "Verify goes away");
+  await value("document.activeElement.blur()");
+  await until(isSeen, "Verify comes back");
+  expect(await written()).toBe("theirs");
+  await mode("Preview");
+});
+
 test("a press on a link in live preview goes to its page or opens its address, and never runs it", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "links", text: "[run](javascript:window.ran=1)\n\n[data](data:text/html,hello)\n\n[there](https://there.example/)\n\n[[Prices]]" }, { person: "emilia" });

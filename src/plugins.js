@@ -10,7 +10,7 @@ import { readJson } from "./config.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
-/** @type {Record<string, string> | undefined} the files inside a binary, by path. build.js defines FILES */
+/** @type {Record<string, string | { base64: string }> | undefined} the files inside a binary, by path. build.js defines FILES */
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
@@ -39,11 +39,12 @@ export class Plugins {
     this.root = PACKED ? join(dir, "included") : join(import.meta.dir, "..");
     this.included = join(this.root, "plugins");
     for (const folder of [this.own, this.drafts]) mkdirSync(folder, { recursive: true });
-    for (const [path, text] of Object.entries(PACKED ?? {})) {
+    for (const [path, packed] of Object.entries(PACKED ?? {})) {
       const file = join(this.root, path);
-      if (existsSync(file) && readFileSync(file, "utf8") === text) continue;
+      const bytes = typeof packed === "string" ? Buffer.from(packed) : Buffer.from(packed.base64, "base64");
+      if (existsSync(file) && readFileSync(file).equals(bytes)) continue;
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
+      writeFileSync(file, bytes);
     }
   }
 

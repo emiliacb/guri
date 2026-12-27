@@ -55,13 +55,13 @@ export const act = (name, label, action, props) => iconButton(name, label, actio
 
 const RAISED = "#f4f3f2|#302d29"; // `hover` over `raised`, because the program puts one in the place of the other
 
-/** A button with a text. `lead` goes before it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
-export const button = (label, action, kind = "", { small, lead, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
+/** A button with a text. `lead` goes before it and `after` after it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
+export const button = (label, action, kind = "", { small, lead, after, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
   const color = kind ? "onaccent" : ink;
   return row({
     ...(small ? { h: 26, px: 10, gap: 5, radius: 7 } : { h: 32, px: 13, gap: 7, radius: 8 }), center: true, sinks: true, role: "button", label, do: action, key: `button ${label}`, shadow: LOW,
     ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
-  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
+  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }), after);
 };
 
 /** What a message quotes, in a line. A click goes to it, if it is there. */
@@ -85,9 +85,9 @@ export const longField = (key, { label, value, size = 14, line, problem }, save,
   problemNode(problem),
   row({ gap: 8, wide: true, end: true }, saveButtons(save, cancel)));
 
-/** The field of Rubric. `fits` are the pages that complete a link, whose keys it does not get. */
-export const noteField = (key, { label, fits }) => col({ wide: true, maxw: 600, minh: 72 },
-  { t: "note", key, label, keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
+/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get. */
+export const noteField = (key, { label, fits, value }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
+  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write…" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
 
 /** What comes late while a page is written, over its end: what went wrong, or the pages that complete a link. */
 export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.length > 0) && row({ key: `late ${key}`, pin: [null, 0, 0, 0], minh: 42, px: 8, py: 8, gap: 8, flow: !problem, fill: "back" },

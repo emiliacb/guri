@@ -85,7 +85,7 @@ export function createWriting({ app, center, field, redraw }) {
   }
 
   return {
-    /** Follows the page on the screen, in the mode in which it is seen. `text` is what it says with what is half written, `isOpen` whether the field is there instead, and `hasKeys` whether it has the keys. */
+    /** Follows the page on the screen, in the mode in which it is seen. `text` is what it says with what is half written, `isOpen` whether the field is there instead, `hasKeys` whether it has the keys, and `isStale` whether somebody saved the page and the field still has the text from before. */
     update(message, mode) {
       const { id, content } = message;
       if (now && now.message.id !== id) drop();
@@ -99,7 +99,7 @@ export function createWriting({ app, center, field, redraw }) {
       }
       const { items } = isOpen ? found() : { items: [] };
       if (chosen >= items.length) chosen = 0;
-      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
+      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), isStale: Boolean(now) && now.seen !== versionsOf(message), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
     },
     /** The person changed what is in the field. */
     wrote() {
@@ -141,7 +141,7 @@ export function createWriting({ app, center, field, redraw }) {
     /** Gives the keys to the field, after the next draw if it is not there yet. In Preview it goes to a mode with a field. */
     start() {
       starts = true;
-      if (center.shown().page.mode === "preview") center.show(now?.mode ?? "live");
+      if (center.shown().page.mode === "preview") center.show(now?.mode ?? center.modes.findLast(({ name }) => name !== "preview").name);
       redraw();
     },
     /** The page is not on the screen anymore. */

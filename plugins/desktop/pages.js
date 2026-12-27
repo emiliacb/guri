@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { MODES } from "guri/ui";
-import { around, button, col, dot, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
@@ -9,7 +9,7 @@ import { NOTE } from "./writer.js";
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
 
-const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 104, help: "How you see this page", helpkeys: ["M"] });
+const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 116, center: false, between: true, after: icon("chevron-down", { size: 12 }), help: "How you see this page", helpkeys: ["M"] });
 
 /** The text, where each heading is something to go to. */
 function bodyNodes(app, { text: message }, text, chosen) {
@@ -24,11 +24,11 @@ function bodyNodes(app, { text: message }, text, chosen) {
 /** What the page says, or the field where it is `written`. */
 function textNodes(app, page, { written, chosen }) {
   const { body, about } = page;
-  const { isOpen, isHalf, text: words, fits } = written;
+  const { isOpen, isHalf, isStale, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
-    isOpen ? noteField(NOTE, { label: page.title, fits }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
-    body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true, help: "What it said before" }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), quietLink("Verify", ["center", "follow", "text", "v"], 12.5, { help: "Say that all of it is still right" })))));
+    isOpen ? noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
+    body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true, help: "What it said before" }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), !isStale && quietLink("Verify", ["center", "follow", "text", "v"], 12.5, { help: "Say that all of it is still right" })))));
 }
 
 /**

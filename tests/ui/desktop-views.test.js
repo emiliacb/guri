@@ -262,3 +262,31 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await saves();
   expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
 });
+
+test("the text from before is not verified while somebody else saves the page", async () => {
+  await writes();
+  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel: page.channel, text: "theirs", from: page.body.from }, { person: "emilia" });
+  await until(() => !desktop.nodes().some(({ label }) => label === "Verify"));
+  await desktop.hear({ within: false });
+  await sees("Verify");
+  expect(desktop.text("note")).toBe("theirs");
+});
+
+test("a window without Rubric has Source and Preview, and its own field", async () => {
+  await mode("Preview");
+  const { SPEAKS } = await import("../../plugins/desktop/window.js");
+  await desktop.hear({ ready: true, speaks: SPEAKS, rubric: false });
+  await press("mode");
+  expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
+  await press("Source");
+  await desktop.hear({ act: ["center", "enter"] });
+  await until(() => focus() === "note");
+  expect(desktop.nodes().find(({ key: name }) => name === "note")).toMatchObject({ t: "field", value: "theirs" });
+  await write(" and [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
+  await key("enter");
+  await saves();
+  await sees("theirs and ");
+  expect(guri.find("m.content ->> '$.text' = 'theirs and [[Lisbon trip]]'")).toHaveLength(1);
+});

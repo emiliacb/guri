@@ -1,6 +1,7 @@
 /** The program that draws. It hears a line of JSON for each thing to show, and says one for each thing that the person does. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { MODES } from "guri/ui";
 import { bundled } from "./bundle.js";
 
 const HERE = import.meta.dir;
@@ -12,7 +13,7 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-const SPEAKS = 5; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 5; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
 
 /**
@@ -37,12 +38,18 @@ export function createWindow(send) {
     onSay: (_said) => {},
     onEnd: () => {},
     width: Infinity, // until the program says it
+    hasRubric: true, // until the program says that there is none for this computer
+    modes: [...MODES], // the ones that a page has here
     send,
     /** Gets what the program says. */
     hear(said) {
       if (said.ready && said.speaks !== SPEAKS) {
         console.error(`this is another version of the window: ${HOW_TO_BUILD}`);
         return window.onEnd();
+      }
+      if (said.rubric === false) {
+        window.hasRubric = false;
+        window.modes.splice(window.modes.findIndex(({ name }) => name === "live"), 1); // the navigation has this list already
       }
       if (said.width !== undefined) window.width = said.width;
       if (said.is !== undefined && said.is !== notes) return;

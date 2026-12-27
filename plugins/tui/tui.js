@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, columnsAt, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
@@ -103,6 +103,7 @@ function openScreen(app, attach, { saved, save }) {
       set: (text) => keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
+    modes: MODES.filter(({ name }) => name !== "live"),
     copier: copy,
     redraw: refresh,
     whole: true,

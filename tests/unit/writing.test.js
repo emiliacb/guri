@@ -88,9 +88,11 @@ test("a page that somebody else saves is drawn again, but not while it has the k
   draw();
   expect(field.value).toBe("eleven");
   field.start();
+  expect(draw().isStale).toBe(false);
   change("twelve");
-  draw();
-  expect(field.value).toBe("eleven");
+  expect([draw().isStale, field.value]).toEqual([true, "eleven"]); // nobody saw what a click on Verify would sign
+  field.keys = false;
+  expect([draw().isStale, field.value]).toEqual([false, "twelve"]);
 });
 
 test("the keys choose a page that completes a link, and nothing else", () => {

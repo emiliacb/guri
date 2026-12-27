@@ -5,7 +5,10 @@ import { combinationOf } from "./shortcuts.js";
 let loaded;
 
 /** Only who writes a page waits for it. The core is inside the script, because the page only lets it come from there. */
-const load = () => loaded ??= import("./rubric.js").then(async ({ core, createEditor }) => ({ createEditor, core: await WebAssembly.compile(Uint8Array.from(atob(core), (letter) => letter.charCodeAt(0))) }));
+const load = () => loaded ??= import("./rubric.js").then(async ({ core, createEditor }) => ({ createEditor, core: await WebAssembly.compile(Uint8Array.from(atob(core), (letter) => letter.charCodeAt(0))) })).catch((error) => {
+  loaded = undefined; // the next page tries again
+  throw error;
+});
 
 /** @param {{ wrote: () => void, press: (key: string) => boolean, follow: (link: string) => void, fail: (problem: string) => void, redraw: () => void }} on */
 export function createWriter(on) {

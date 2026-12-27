@@ -3,9 +3,9 @@ import { pagesTree } from "./pages.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
- * @param {{ app: any, navigation: any, menu: any, form: any, edits: any, writing: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, navigation, menu, form, edits, writing, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, edits, writing, redraw }) {
   const { state } = app;
   const { center } = navigation;
   const find = (id) => {
@@ -83,7 +83,7 @@ export function createCenter({ app, navigation, menu, form, edits, writing, redr
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room, moves) {
-      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && writing.update(view.page.text, view.page.mode), chosen: center.chosen() });
+      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));

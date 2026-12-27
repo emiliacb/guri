@@ -1,6 +1,6 @@
 import { inField } from "guri/ui";
 
-/** The field where a page is written, which is the one of Rubric in rubric/. The program has it, and what it says comes through here. */
+/** The field where a page is written, which is the one of Rubric in rubric/, or one as the others where there is none for the computer. The program has it, and what it says comes through here. */
 export const NOTE = "note"; // its name, as in ui.rs
 
 /** @param {{ window: any, focus: (key: string) => void, within: () => string }} options `within` gives the key of what scrolls around it */
@@ -11,7 +11,8 @@ export function createWriter({ window, focus, within }) {
   return {
     open(text, marks) {
       isOpen = true;
-      window.openNote(NOTE, text, marks, within());
+      if (window.hasRubric) window.openNote(NOTE, text, marks, within());
+      else window.write(NOTE, text);
     },
     close() {
       isOpen = hasKeys = false;
@@ -25,11 +26,18 @@ export function createWriter({ window, focus, within }) {
     isReady: () => isOpen,
     hasKeys: () => hasKeys,
     text: () => window.field(NOTE).text,
-    /** The program counts each line break as one letter. */
-    before: () => inField(window.field(NOTE).text).slice(0, window.field(NOTE).before),
+    before() {
+      const { text, before } = window.field(NOTE);
+      return window.hasRubric ? inField(text).slice(0, before) : inField(text.slice(0, before)); // Rubric counts each line break as one letter
+    },
     complete(typed, word) {
-      const { before, n } = window.field(NOTE);
-      window.send({ put: { from: before - typed.length, to: before, text: word, n } });
+      const { text, before, n } = window.field(NOTE);
+      const from = before - typed.length;
+      if (window.hasRubric) window.send({ put: { from, to: before, text: word, n } });
+      else {
+        window.write(NOTE, text.slice(0, from) + word + text.slice(before), from + word.length);
+        window.onSay({ typed: NOTE });
+      }
       focus(NOTE);
     },
     /** The keys went to it, or away from it. */
