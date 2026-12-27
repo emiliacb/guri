@@ -175,7 +175,7 @@ impl Places {
             seen.press.set(part.press.x);
             seen.alpha.set(part.alpha.x);
             seen.head.set(part.head.x);
-            seen.body.set(1.0 - part.fold.x);
+            seen.body.set(if part.group.open { 1.0 - part.fold.x } else { 0.0 });
             seen.folded.set(part.fold.x);
             seen.turn.set(-std::f32::consts::FRAC_PI_2 * part.fold.x);
             seen.coming.set(part.tab.x);

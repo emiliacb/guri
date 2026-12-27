@@ -122,6 +122,19 @@ if (findProgram()) {
     expect(on("right")).not.toContain("Favorites");
   });
 
+  test("what the keys do has no movement", async () => {
+    await key("left");
+    await until(async () => nodes().some(({ t, ring, label }) => t === "head" && ring && label === "Channels") || !(await key("up")));
+    await key(" ");
+    for (const [arrow, side, name] of [["up", "left", "Channels"], ["right", "right", "Channels"]]) {
+      await key(arrow);
+      await until(() => on(side).some((one) => one.includes(name)));
+      expect([arrow, (await ask({ frames: 1 })).moves]).toEqual([arrow, false]);
+    }
+    await key("escape");
+    await key("escape");
+  });
+
   test("a sidebar without parts has a door in the header, which brings back what is hidden", async () => {
     await hear({ act: ["options", "part agents", undefined, "right"], x: 1000, y: 60 });
     await press("Hide");

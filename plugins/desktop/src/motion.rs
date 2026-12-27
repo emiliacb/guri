@@ -15,6 +15,11 @@ pub fn still(made: El) -> El {
     made.motion(Spring::NONE).hover_motion_within(Anim::INSTANT, Anim::INSTANT)
 }
 
+/// It and what is in it are there, or are not, without the fade that Rune does by itself.
+pub fn at_once(made: El) -> El {
+    made.transition(Transition::none()).child_exit(Transition::none()).child_exit_motion(Anim::INSTANT)
+}
+
 /// How something opens and closes. What the keys open is there at once.
 pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let grows = |x, y| Transition::scale_anchor(0.97, Vec2::new(x, y));

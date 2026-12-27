@@ -5,6 +5,7 @@ use rune::{Align, Color, Cursor, El, ScrollFade, ScrollSpec, Shadow, TextStyle, 
 use super::{Drawing, children, is};
 use crate::hand::{catches, grabs, pulls};
 use crate::fly::Fly;
+use crate::motion::at_once;
 use crate::places::{AIR, LIGHTS, PAD, Part, ROW, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
@@ -26,7 +27,7 @@ impl Drawing<'_> {
     pub(super) fn sides(&self, node: &Value) -> El {
         let places = &self.ui.places;
         let [left, right] = &places.sides;
-        let mut made = rune::row().key("beside").w_full().h_full().clip_rounded(0.0);
+        let mut made = at_once(rune::row()).key("beside").w_full().h_full().clip_rounded(0.0);
         if let Some(centre) = child(node, "centre") {
             let room = |side: &Side| Some(if side.is_in { side.wide } else { 0.0 });
             let inside = children(centre).iter().enumerate().map(|(i, child)| self.node(child).live_offset(if i == 0 { &places.path_at } else { &places.mid_at }));
@@ -63,12 +64,12 @@ impl Drawing<'_> {
         let side = &places.sides[i];
         let mine = |part: &&Part| part.group.side == i;
         let parts = places.gone.iter().filter(mine).map(|part| self.group(part, true)).chain(places.parts.iter().filter(mine).map(|part| self.group(part, false)));
-        let end = rune::el().key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("side")).live_offset(&side.end_at).inert();
+        let end = at_once(rune::el()).key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("side")).live_offset(&side.end_at).inert();
         let borders = places.parts.iter().filter(mine).filter(|part| part.group.open && part.group.titled && !part.is_hole && places.hand.is_none()).map(|part| self.border(part));
-        let list = rune::el().key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
+        let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
             .on_drag(grabs(i)).focusable(false).preserve_focus_on_press(true).cursor(if places.hand.is_some() { Cursor::Grabbing } else { Cursor::Default });
-        let list = rune::col().w_full().px(PAD).child(list);
-        rune::col().key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(PAD)).child(list)
+        let list = at_once(rune::col()).w_full().px(PAD).child(list);
+        at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(PAD)).child(list)
             .on_scroll_offset_state(move |ui: &mut Ui, at, tx: &mut Tx| {
                 ui.places.scrolled(i, at.offset[1], at.viewport[1]);
                 tx.live_only();
@@ -77,20 +78,20 @@ impl Drawing<'_> {
 
     fn group(&self, part: &Part, is_gone: bool) -> El {
         let ui = self.ui;
-        let made = rune::el().key(format!("place {}", part.key)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(ROW + if part.shown > 0.0 { SPACE + part.shown } else { 0.0 }).live_offset(&part.seen.at);
+        let made = at_once(rune::el()).key(format!("place {}", part.key)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(ROW + if part.shown > 0.0 { SPACE + part.shown } else { 0.0 }).live_offset(&part.seen.at);
         if part.is_hole {
             return made;
         }
         let held = ui.places.held.as_deref().filter(|id| part.group.has(id));
         let is_held = held.is_some() && part.group.ids.len() == 1;
         let side = self.color("side");
-        let mut inside = rune::col().w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]).child(self.head(part));
+        let mut inside = at_once(rune::col()).w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]).child(self.head(part));
         if is_held {
             inside = inside.radius(PAD).fill(self.color("raised")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("raised"), inset: false })
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = rune::col().key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y().live_opacity(&part.seen.body);
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y().live_opacity(&part.seen.body);
             if let Some(tree) = ui.parts.get(&format!("body {}", part.group.front)) {
                 body = body.child(self.node(tree));
             }
@@ -103,9 +104,9 @@ impl Drawing<'_> {
                     tx.live_only();
                 });
             }
-            inside = inside.child(rune::el().h(SPACE).w_full()).child(body);
+            inside = inside.child(at_once(rune::el()).h(SPACE).w_full()).child(body);
         }
-        let made = made.fill(side).live_opacity(&part.seen.alpha).child(rune::el().fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
+        let made = made.fill(side).live_opacity(&part.seen.alpha).child(at_once(rune::el()).fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
         if is_gone { made.inert() } else if is_held || held.is_some() { made.paint_order(1) } else { made }
     }
 
@@ -116,7 +117,7 @@ impl Drawing<'_> {
         let Some(front) = group.heads.iter().find(|head| string(head, "id") == group.front) else { return rune::el() };
         let key = string(front, "key");
         let inside = Drawing { chosen: is_chosen, group: key, ..*self };
-        let mut made = rune::row().key(format!("head {}", part.key)).w_full().h(ROW).items_center().hover_group_pointer().cursor(Cursor::Grab).live_opacity(&part.seen.head);
+        let mut made = at_once(rune::row()).key(format!("head {}", part.key)).w_full().h(ROW).items_center().hover_group_pointer().cursor(Cursor::Grab).live_opacity(&part.seen.head);
         if !group.titled {
             let here = is(front, "here");
             made = self.row(front, made.radius(PAD).hover_fill(self.color(if here { "selected" } else { "glance" })));
@@ -142,12 +143,12 @@ impl Drawing<'_> {
     }
 
     fn tail(&self, inside: &Drawing<'_>, tail: Value) -> El {
-        let made = rune::row().pin(None, Some(0.0), Some(4.0), Some(0.0)).items_center();
+        let made = at_once(rune::row()).pin(None, Some(0.0), Some(4.0), Some(0.0)).items_center();
         if tail.is_null() || self.ui.places.hand.is_some() { made } else { made.child(inside.node(&tail)) }
     }
 
     fn name(&self, head: &Value, color: &str) -> El {
-        rune::text(string(head, "label").to_string()).font(title_font()).color(self.color(color)).truncate()
+        at_once(rune::text(string(head, "label").to_string())).font(title_font()).color(self.color(color)).truncate()
     }
 
     /// What says what a title is, and what the second button of the mouse does on it. A click is heard by what has all the titles.
@@ -167,14 +168,14 @@ impl Drawing<'_> {
         let is_pressed = self.ui.places.pressed.as_ref().is_some_and(|(id, _)| *id == tab.id);
         let is_held = is_many && self.ui.places.held.as_deref() == Some(tab.id.as_str());
         let color = if is_coming || is_pressed || is_held || (is_many && is_front) { "text" } else if is_many { "faint" } else { "quiet" };
-        let made = rune::row().key(string(head, "key").to_string()).pin(Some(tab.x), Some(0.0), None, None).w(tab.w).h(ROW).items_center().center().hover_group_pointer();
+        let made = at_once(rune::row()).key(string(head, "key").to_string()).pin(Some(tab.x), Some(0.0), None, None).w(tab.w).h(ROW).items_center().center().hover_group_pointer();
         let mut made = if tab.is_icon {
             made.child(self.icon(head, 15.0, color)).help(string(head, "label").to_string())
         } else {
             made.child(self.name(head, color).group_color(self.color("text")))
         };
         if is(head, "news") {
-            made = made.child(rune::el().pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("accent")).role("status").label("Something new"));
+            made = made.child(at_once(rune::el()).pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("accent")).role("status").label("Something new"));
         }
         if is(head, "ring") && self.ui.by_keys {
             made = made.radius(PAD).border(2.0, self.color("accent"));
@@ -189,7 +190,7 @@ impl Drawing<'_> {
 
     fn icon(&self, head: &Value, size: f32, color: &str) -> El {
         match self.ui.icons.get(string(head, "icon")) {
-            Some(icon) => rune::icon(icon, size).color(self.color(color)),
+            Some(icon) => at_once(rune::icon(icon, size)).color(self.color(color)),
             None => rune::el().size(size, size),
         }
     }
@@ -199,17 +200,17 @@ impl Drawing<'_> {
         let count = number(front.get("count")).filter(|_| part.group.ids.len() == 1).map(|count| (count as i64).to_string());
         let wide = count.as_ref().map_or(0.0, |count| rune::text::content_widths(count, &[], TextStyle::new(12.0, 500.0)).1.ceil() + 4.0);
         let sign = || match self.ui.icons.get("chevron-down") {
-            Some(icon) => rune::icon(icon, 13.0).color(self.color("quiet")).pin(Some(0.0), Some(0.0), None, None).live_rotation(&part.seen.turn),
+            Some(icon) => at_once(rune::icon(icon, 13.0)).color(self.color("quiet")).pin(Some(0.0), Some(0.0), None, None).live_rotation(&part.seen.turn),
             None => rune::el(),
         };
         let beside = if count.is_some() && is(front, "news") { 5.0 } else { 0.0 }; // the dot of what is new is there
-        let mut made = rune::el().pin(Some(x - 4.0 + beside), Some(0.0), None, None).w(34.0).h(ROW).inert();
+        let mut made = at_once(rune::el()).pin(Some(x - 4.0 + beside), Some(0.0), None, None).w(34.0).h(ROW).inert();
         if let Some(count) = count {
-            made = made.child(rune::text(count).font(TextStyle::new(12.0, 500.0).lh(18.0).features("'tnum' 1")).color(self.color("quiet")).pin(Some(0.0), Some(7.0), None, None).live_opacity(&part.seen.folded));
+            made = made.child(at_once(rune::text(count)).font(TextStyle::new(12.0, 500.0).lh(18.0).features("'tnum' 1")).color(self.color("quiet")).pin(Some(0.0), Some(7.0), None, None).live_opacity(&part.seen.folded));
         }
-        let shown = if is_chosen { rune::el().opacity(1.0) } else { rune::el().group_opacity(0.0, 1.0) };
+        let shown = if is_chosen { at_once(rune::el()).opacity(1.0) } else { at_once(rune::el()).group_opacity(0.0, 1.0) };
         let at = |made: El| made.pin(Some(wide.max(2.0)), Some(9.5), None, None).size(13.0, 13.0);
-        made.child(at(shown).child(sign())).child(at(rune::el()).live_opacity(&part.seen.folded).child(sign()))
+        made.child(at(shown).child(sign())).child(at(at_once(rune::el())).live_opacity(&part.seen.folded).child(sign()))
     }
 
     /// An icon and a name, as the row of a view.
@@ -227,7 +228,7 @@ impl Drawing<'_> {
         let is_on = self.ui.places.pull.as_ref().is_some_and(|pull| pull.key == part.key);
         let line = rune::el().pin(Some(PAD), Some(AIR / 2.0 - 2.0), Some(PAD), None).h(2.0).radius(1.0).fill(self.color("strong"));
         let line = if is_on { line } else { line.group_opacity(0.0, 1.0) };
-        rune::row().key(format!("size {}", part.group.front)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(AIR - SPACE).live_offset(&part.seen.border).hover_group_pointer().cursor(Cursor::ResizeNs).child(line)
+        at_once(rune::row()).key(format!("size {}", part.group.front)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(AIR - SPACE).live_offset(&part.seen.border).hover_group_pointer().cursor(Cursor::ResizeNs).child(line)
             .on_drag(pulls(part.group.front.clone())).focusable(false).preserve_focus_on_press(true)
     }
 
@@ -239,7 +240,7 @@ impl Drawing<'_> {
         let is_titled = is(&fly.head, "list");
         let head = rune::row().w_full().h(ROW).items_center();
         let head = if is_titled { head.child(self.name(&fly.head, "quiet").pin(Some(PAD), Some(7.0), None, None)) } else { self.row(&fly.head, head) };
-        let mut card = corner(rune::el()).w(fly.wide).h(ROW).origin(0.0, 0.0).live_offset(&fly.card.at).live_scale(&fly.card.scale).live_opacity(&fly.card.alpha).child(head);
+        let mut card = at_once(corner(rune::el())).w(fly.wide).h(ROW).origin(0.0, 0.0).live_offset(&fly.card.at).live_scale(&fly.card.scale).live_opacity(&fly.card.alpha).child(head);
         if let Some(tree) = self.ui.parts.get(&format!("body {}", fly.id)) {
             let rows = children(tree);
             for (i, top, high, alpha) in &fly.rows {
@@ -249,8 +250,8 @@ impl Drawing<'_> {
             }
         }
         let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
-        let pill = corner(rune::row()).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(self.name(&fly.head, "text").align(Align::Center));
-        let made = corner(rune::el()).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
+        let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(self.name(&fly.head, "text").align(Align::Center));
+        let made = at_once(corner(rune::el())).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
         let made = made.child(shade.inert()).child(back.inert()).child(card.inert()).child(pill.inert());
         if fly.fades.is_some() {
             return made.inert();
