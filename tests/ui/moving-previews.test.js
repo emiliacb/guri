@@ -5,7 +5,7 @@ import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, login, open, opens, value, write } = createBrowser(guri, ["--host-resolver-rules=MAP garden.example 127.0.0.1", "--autoplay-policy=no-user-gesture-required"]); // only the browser of the test goes there
+const { cdp, click, close, errors, has, login, open, opens, value, write } = createBrowser(guri, ["--host-resolver-rules=MAP garden.example 127.0.0.1", "--autoplay-policy=no-user-gesture-required"]); // only the browser of the test goes there
 const say = (text) => guri.send(text, { channel: "sales", author: "ana" });
 const timesOf = (path) => asked.filter((one) => one.path === path).length;
 const shows = (expression, wanted) => {
@@ -68,11 +68,11 @@ test("a video of a page of the wiki has its player too, where it is read and whe
   await guri.call("POST /wiki/pages", { name: "films", text: `![clip](${at("/file/clip.webm?page")})\n\nthe end` }, { person: "emilia" });
   await click(".view-link", "Wiki");
   await click("#left .links .row .open", "Films");
-  for (const how of ["Preview", "Live preview"]) {
-    await click(".mode");
-    await click(".menu .item", how);
-    await shows(`[...document.querySelectorAll(".part a.preview, .part .rubric-card")].filter((one) => one.checkVisibility()).flatMap((one) => [...(one.shadowRoot ?? one).querySelectorAll("video")]).map((video) => [video.controls, video.preload, video.readyState, Math.round(video.getBoundingClientRect().height) > 150, Boolean(video.closest("a[href]"))])`, [[true, "none", 0, true, false]]);
-  }
+  const players = () => shows(`[...document.querySelectorAll(".part a.preview, .part .rubric-card")].filter((one) => one.checkVisibility()).flatMap((one) => [...(one.shadowRoot ?? one).querySelectorAll("video")]).map((video) => [video.controls, video.preload, video.readyState, Math.round(video.getBoundingClientRect().height) > 150, Boolean(video.closest("a[href]"))])`, [[true, "none", 0, true, false]]);
+  await players();
+  await click(".mode"); // Edit
+  await has(".mode", "Done");
+  await players();
 });
 
 test("nothing was refused by the page", () => expect(errors).toEqual([]));
