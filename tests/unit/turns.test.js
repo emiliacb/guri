@@ -3,6 +3,8 @@ import { decide } from "../../src/turns.js";
 import { addPlugin, close, createData, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const never = () => new Promise(() => {});
+/** The ones of this run: one that was cut in the middle can have left its own. */
+const sleeping = (time) => Bun.spawnSync(["pgrep", "-f", `^sleep ${time}`]).stdout.toString().trim().split("\n").filter(Boolean);
 const write = (guri, text, channel = "guri/emilia", author = "emilia") => guri.send(text, { channel, author });
 const stop = (guri, person = "emilia", channel = "guri/emilia") => guri.call("DELETE /channels/:channel/turn", { channel }, { person });
 const texts = (guri, channel = "guri/emilia") => guri.find("c.path = ? AND m.content ->> '$.text' IS NOT NULL", channel).map(({ content }) => content.text);
@@ -32,12 +34,13 @@ test("stopping a bot that thinks ends its turn, and what waited goes next, all t
 
 test("stopping a command kills it with its children, and the ones after it do not start", async () => {
   const guri = createGuri();
-  provider.answers = [[["bash", { command: "sleep 79.5 & sleep 79.6" }], ["bash", { command: "touch started" }]]];
+  const own = `79.${String(process.pid).padStart(6, "0")}`;
+  provider.answers = [[["bash", { command: `sleep ${own}1 & sleep ${own}2` }], ["bash", { command: "touch started" }]]];
   write(guri, "run it");
-  await Bun.sleep(150);
+  await until(() => sleeping(own).length === 2);
   stop(guri);
   await settle(guri);
-  expect(Bun.spawnSync(["pgrep", "-f", "sleep 79"]).stdout.toString()).toBe("");
+  expect(sleeping(own)).toEqual([]);
   expect(provider.requests).toHaveLength(1);
   provider.answers = [[["bash", { command: "ls" }]], "nothing"];
   expect(await say(guri, "and now?", "guri/emilia")).toBe("nothing");
@@ -49,13 +52,13 @@ test("stopping a command kills it with its children, and the ones after it do no
 
 test("stopping an agent that is a program kills it", async () => {
   const dir = createData();
-  addPlugin(dir, "runner", "export const ask = (_, { call }) => call('program/run', { command: ['sleep', '79.7'], seconds: 9, home: ['HOME'] });", { about: { uses: ["program/run"] }, "agent/runner/ask": { function: "ask", help: "runs" } });
+  const own = `79.${String(process.pid).padStart(6, "0")}3`;
+  addPlugin(dir, "runner", `export const ask = (_, { call }) => call('program/run', { command: ['sleep', '${own}'], seconds: 9, home: ['HOME'] });`, { about: { uses: ["program/run"] }, "agent/runner/ask": { function: "ask", help: "runs" } });
   const guri = createGuri(dir);
-  const running = () => Bun.spawnSync(["pgrep", "-f", "sleep 79.7"]).stdout.toString();
   write(guri, "hello", "runner/emilia");
-  await until(running);
+  await until(() => sleeping(own).length);
   stop(guri, "emilia", "runner/emilia");
-  await until(() => !running());
+  await until(() => !sleeping(own).length);
   await settle(guri);
   expect(texts(guri, "runner/emilia").at(-1)).toBe("emilia stopped runner.");
 });
