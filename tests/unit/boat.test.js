@@ -43,7 +43,7 @@ test("what a bot asks another one is done in the machine of the person who began
 test("without its setting the plugin does nothing", () => {
   boat = openBoat();
   const guri = createGuri();
-  expect([...guri.paths.values()].filter(({ plugin, key }) => plugin === "boat" || key?.name === "boat-api-key")).toEqual([]);
+  expect([...guri.paths.values()].filter(({ plugin, key }) => plugin === "boat" || key?.name === "boat-api-key").map(({ path }) => path)).toEqual(["boat/reset"]);
   close(guri);
 });
 

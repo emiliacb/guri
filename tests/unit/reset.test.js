@@ -1,5 +1,6 @@
+import { Database } from "bun:sqlite";
 import { test, expect } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../src/server.js";
 import { PASSWORD, client, close, createData, createGateway, newPort, openGuri, provider, until } from "../setup.js";
@@ -121,6 +122,33 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   close(guri);
 });
 
+test("what a plugin that is off kept goes too, and what waited is in the copy", async () => {
+  const gateway = open();
+  const { guri } = gateway;
+  const emilia = await client(guri).login("emilia");
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { mcp: { enabled: false } } });
+  guri.readPaths();
+  writeFileSync(join(guri.dir, "mcp.json"), JSON.stringify([{ person: "emilia", name: "mine", url: "http://x" }, { person: "ana", name: "hers", url: "http://y" }]));
+  const held = (folder) => {
+    const db = new Database(join(folder, "whatsapp.db"));
+    try { return db.query("SELECT text FROM held").all(); } finally { db.close(); }
+  };
+  const db = new Database(join(guri.dir, "whatsapp.db"), { create: true });
+  db.exec("CREATE TABLE messages (id TEXT PRIMARY KEY, person TEXT NOT NULL, at INTEGER NOT NULL, event TEXT); CREATE TABLE held (id INTEGER PRIMARY KEY, person TEXT NOT NULL, text TEXT NOT NULL); INSERT INTO held (person, text) VALUES ('1', 'late')");
+  db.close();
+
+  const { text } = await emilia.ask("POST /reset", { name: "emilia" });
+  expect(text).not.toContain("A plugin kept");
+  const copy = join(guri.dir, "before-reset");
+  expect(read(guri.dir, "mcp.json").map(({ name }) => name)).toEqual(["mine"]);
+  expect(held(guri.dir)).toEqual([]);
+  expect(held(copy)).toEqual([{ text: "late" }]);
+  expect(statSync(copy).mode & 0o777).toBe(0o700);
+  await until(() => gateway.restarts === 1);
+  guri.close();
+  close(guri);
+});
+
 test("a failure in the middle leaves everything", async () => {
   const gateway = await open();
   const { guri } = gateway;
@@ -129,12 +157,15 @@ test("a failure in the middle leaves everything", async () => {
   guri.saveConfig(guri.config = { ...guri.config, channels: { terminal: { private: true } } });
   const config = readFileSync(join(guri.dir, "config.json"), "utf8");
   writeFileSync(join(guri.dir, "bridges.json"), "not JSON");
+  mkdirSync(join(guri.dir, "workspace"), { recursive: true });
+  writeFileSync(join(guri.dir, "workspace", "notes.txt"), "of an agent");
   await expect(emilia.ask("POST /reset", { name: "emilia" })).rejects.toThrow();
   await until(() => gateway.restarts === 1);
   expect(guri.find("m.content ->> '$.text' = 'hello'")).toHaveLength(1);
   expect(guri.agent("ana")).toBeDefined();
   expect(guri.channels()).toContain("terminal");
   expect(readFileSync(join(guri.dir, "config.json"), "utf8")).toBe(config);
+  expect(readFileSync(join(guri.dir, "workspace", "notes.txt"), "utf8")).toBe("of an agent");
   guri.close();
   close(guri);
 });

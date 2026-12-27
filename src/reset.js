@@ -2,13 +2,13 @@
  * Start from zero: what was said, and who else was there, goes. The owner stays, with their settings. The gateway opens again right
  * after, so nothing of before stays in memory. A screen knows that it happened by `first` in the hello of its stream.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
+import { RESET } from "./programs.js";
 
-const RESET = /^[^/ ]+\/reset$/; // what a plugin has to take away what it keeps of channels, and of people and agents that are gone
 const FOLDERS = ["images", "workspace"];
 const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
@@ -17,6 +17,12 @@ function copyOf(dir) {
   let path = join(dir, "before-reset");
   for (let i = 2; existsSync(path); i++) path = join(dir, `before-reset-${i}`);
   return path;
+}
+
+/** So a power cut after the delete does not leave a copy that was only in memory. */
+function sync(path) {
+  const file = openSync(path, "r");
+  try { fsyncSync(file); } finally { closeSync(file); }
 }
 
 /** The ones that other services keep, which only their owner can delete. */
@@ -37,7 +43,7 @@ export function resetOption(guri) {
   };
 }
 
-/** Copies the database and the files that are rewritten, then changes the ones of the core. The database, all or none. */
+/** Copies the database and the files that are rewritten, takes the folders there, then changes the ones of the core. The database and the folders, all or none. */
 function wipe(guri, owner, copy) {
   const { dir } = guri;
   mkdirSync(copy, { mode: 0o700 });
@@ -51,8 +57,8 @@ function wipe(guri, owner, copy) {
   const before = readFileSync(path, "utf8");
   const config = JSON.parse(before);
   let links;
-
-  guri.db.transaction(() => {
+  const moved = [];
+  const change = guri.db.transaction(() => {
     for (const table of ["seen", "messages", "channels", "invites"]) guri.sql(`DELETE FROM ${table}`);
     guri.sql("DELETE FROM sessions WHERE agent <> ?", owner);
     guri.sql("DELETE FROM agents WHERE name NOT IN (?, ?)", owner, BOT);
@@ -70,7 +76,23 @@ function wipe(guri, owner, copy) {
     guri.config = config;
     guri.save({ id: message, channel, author: BOT, content: { text: `This guri started from zero. A copy of what was here before is in ${copy}.${machinesOf(guri)}`, system: true } });
     links = existsSync(guri.bridges.path) && guri.bridges.read().links.filter((link) => link.person === owner).map((link) => ({ ...link, channel }));
-  })();
+  });
+
+  try {
+    // Before the delete: a gateway that ends in the middle must not leave the files of before to the new agents.
+    for (const folder of FOLDERS) {
+      if (!existsSync(join(dir, folder))) continue;
+      renameSync(join(dir, folder), join(copy, folder));
+      moved.push(folder);
+    }
+    for (const file of readdirSync(copy, { withFileTypes: true })) if (file.isFile()) sync(join(copy, file.name));
+    sync(copy);
+    sync(dir);
+    change();
+  } catch (error) {
+    for (const folder of moved) renameSync(join(copy, folder), join(dir, folder));
+    throw error;
+  }
   // Only once the database changed: with the old channels back, a config without them would make the private ones public.
   writeConfig(path, config, before);
   if (links) writeWhole(guri.bridges.path, JSON.stringify({ links, sent: {} }, null, 2), 0o600);
@@ -88,12 +110,11 @@ async function reset(guri, name, person) {
     await stopped;
     const copy = copyOf(guri.dir);
     wipe(guri, owner, copy);
-    for (const folder of FOLDERS) if (existsSync(join(guri.dir, folder))) renameSync(join(guri.dir, folder), join(copy, folder));
 
     const agents = [owner, BOT, ...guri.models.flatMap(({ agent }) => agent ?? [])];
     const failed = [];
     for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
-      await guri.call(path, { owner, agents }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
+      await guri.call(path, { owner, agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
