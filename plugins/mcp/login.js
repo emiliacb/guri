@@ -6,13 +6,12 @@
  * done until whoever is there has read whose guri gets their account and says that it is right.
  */
 import { randomBytes } from "node:crypto";
-import { Fatal } from "guri";
+import { Fatal, page } from "guri";
 import { fetchFor } from "./remote.js";
 import { saveSecret, waiting } from "./secret.js";
 
 const LOGIN_MS = 10 * 60_000;
 const QUIET = { debug() {}, info() {}, warn() {}, error() {}, log() {} }; // it would print what the server answers
-const PAGE = { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const newId = () => randomBytes(24).toString("base64url");
 
 /** @typedef {{ client?: object, tokens?: object }} Account what is kept for a server: who guri is there, and what lets it in */
@@ -93,14 +92,7 @@ export function optionsOf(who, server, account, onSecret) {
 
 // ─── The browser ─────────────────────────────────────────────────────────────────────────────────
 
-const page = (title, body, status = 200) => new Response(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
-<style>:root { color-scheme: light dark } body { max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem; font: 16px/1.5 system-ui }</style>
-<h1>${title}</h1>
-${body}
-</html>
-`, { status, headers: PAGE });
-const gone = () => page("This login is over", "<p>It was done already, or too much time passed. Ask guri again for a link.</p>", 410);
+const gone = () => page("This login is over", "<p>It was done already, or too much time passed. Ask guri again for a link.</p>", { status: 410 });
 const pending = (dir, field, value) => value ? [...logins].find((login) => login.dir === dir && login[field] === value && login.until > Date.now()) : undefined;
 
 /** GET /mcp/login/:id. A bot writes this link and not the one of the server, which is so long that it could change it. */
@@ -121,7 +113,7 @@ export async function callback({ state, code, iss, sure }, { dir }) {
     try {
       const { StreamableHTTPClientTransport } = await import("./sdk.js");
       await new StreamableHTTPClientTransport(new URL(server.url), { authProvider: provider, fetch: fetchFor(server.near) }).finishAuth(found.back);
-    } catch { return page("It did not work", `<p>${name} did not let guri in. Ask guri again for a link.</p>`, 502); } // what went wrong is in words of the server
+    } catch { return page("It did not work", `<p>${name} did not let guri in. Ask guri again for a link.</p>`, { status: 502 }); } // what went wrong is in words of the server
     return page("Done", `<p>${Bun.escapeHTML(person)} can use ${name} in guri now. Close this page and go back there.</p>`);
   }
   if (!code) {
