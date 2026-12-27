@@ -27,6 +27,18 @@ test("any image is one of 512 by 512, with nothing behind", async () => {
   expect(new Set(rows).size).toBeGreaterThan(2); // and not all of them
 });
 
+test("one with a lot in it is as small as WhatsApp and Telegram take", async () => {
+  const side = 512;
+  const bmp = Buffer.alloc(54 + side * side * 3);
+  for (let at = 54, n = 1; at < bmp.length; at++) bmp[at] = (n = n * 48271 % 2147483647) >> 8;
+  bmp.write("BM");
+  for (const [at, number] of [[2, bmp.length], [10, 54], [14, 40], [18, side], [22, side]]) bmp.writeUInt32LE(number, at);
+  bmp.writeUInt16LE(1, 26);
+  bmp.writeUInt16LE(24, 28);
+  const { sticker } = await emilia.ask("POST /stickers", { data: bmp.toString("base64"), name: "noise" });
+  expect((await (await emilia.raw(`GET /images/${sticker}`)).arrayBuffer()).byteLength).toBeLessThanOrEqual(100_000);
+});
+
 test("of one that moves it is the first frame, and what is not an image is not one", async () => {
   const moving = (await movingOf(discOf(64, 40, [20, 90, 200]))).toString("base64");
   expect((await emilia.ask("POST /stickers", { data: moving, name: "moves" })).name).toBe("moves");
@@ -35,9 +47,9 @@ test("of one that moves it is the first frame, and what is not an image is not o
 });
 
 test("each person has theirs: nobody else gets one, or its picture, and no channel says it", async () => {
-  expect((await emilia.ask("GET /stickers")).map(({ name }) => name)).toEqual(["moves", "my-wave"]);
+  expect((await emilia.ask("GET /stickers")).map(({ name }) => name)).toEqual(["moves", "noise", "my-wave"]);
   expect(await ana.ask("GET /stickers")).toEqual([]);
-  expect((await emilia.ask("GET /agents")).find(({ name }) => name === "emilia").stickers).toHaveLength(2);
+  expect((await emilia.ask("GET /agents")).find(({ name }) => name === "emilia").stickers).toHaveLength(3);
   expect((await ana.ask("GET /agents")).find(({ name }) => name === "emilia").stickers).toBeUndefined();
   expect([await imageOf(emilia, wave.sticker), await imageOf(ana, wave.sticker)]).toEqual([200, 404]);
   expect(await emilia.ask("GET /messages")).toEqual([]);
