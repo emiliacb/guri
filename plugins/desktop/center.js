@@ -111,7 +111,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** The row that is open next to the conversation, if there is one. */
     beside(narrow) {
       const open = center.beside();
-      return open && besideTree(open, center.chosen() === "beside", narrow);
+      return open && besideTree(open, center.chosen(), narrow);
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,

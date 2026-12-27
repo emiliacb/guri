@@ -65,15 +65,17 @@ export function profileTree(app, { name, role, about }) {
 }
 
 /** The data of the row that is open. Where there is no room it goes over the conversation, and not beside it. */
-export function besideTree({ about, groups, actions }, isChosen, narrow) {
+export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
   const fact = ([name, value], i) => row({ key: `fact ${i}`, middle: false, gap: 12, wide: true }, col({ w: 96 }, text(name, { size: 13, color: "quiet", wrap: true })), text(value, { size: 13, wrap: true, tabular: true, grow: 1, basis: 0, shrink: true }));
   const inside = [
     row({}, button("Back", ["center", "back"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
     text(about, { size: 15, line: 21, weight: 600, wrap: true, anywhere: true, role: "heading", lines: narrow ? 2 : 6 }),
     row({ gap: 6, flow: true, wide: true }, actions.map(({ title, key }) => button(titled(title), ["center", "follow", "beside", key], "", { small: true, key: `${title} beside` }))),
+    hides && col({ key: "not all", gap: 6, wide: true }, text("Not all of this channel is shown.", { size: 13, color: "quiet", wrap: true }),
+      row({}, button("Show the whole channel", ["center", "follow", "whole"], "", { small: true, key: "whole channel" }))),
     groups.map(({ title, facts, empty }, i) => col({ key: `group ${i}`, gap: 5, wide: true, ...(title && { pt: 8 }) }, title && text(title, { size: 12, weight: 600, color: "quiet" }), facts.length ? facts.map(fact) : text(empty, { size: 13, color: "quiet", wrap: true }))),
   ];
-  return col({ key: "about it", scroll: "y", gap: 10, pad: 16, ...(narrow ? { wide: true, h: 230, sides: [0, 0, 1, 0] } : { w: 300, minw: 300, tall: true, sides: [0, 1, 0, 0] }), ...(isChosen && { ring: true }) }, inside);
+  return col({ key: "about it", scroll: "y", gap: 10, pad: 16, ...(narrow ? { wide: true, h: 230, sides: [0, 0, 1, 0] } : { w: 300, minw: 300, tall: true, sides: [0, 1, 0, 0] }), ...(["beside", "whole"].includes(chosen) && { ring: true }) }, inside);
 }
 
 /** One line for each change, which opens to what there was before. */

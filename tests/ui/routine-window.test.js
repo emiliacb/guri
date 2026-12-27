@@ -42,3 +42,15 @@ test.skipIf(!findProgram())("Tab reaches its actions, and Back goes to the list"
   await until(() => !shown().includes("Last runs"));
   await sees("Paused");
 });
+
+test.skipIf(!findProgram())("it says that not all of the channel is there, and opens the whole of it", async () => {
+  await addRoutine(guri, { text: "water the plants" }); // never written yet, so both are only in the channel of the plugin
+  await desktop.press("row link GET /routines");
+  await sees("water the plants");
+  await key("down");
+  await key("enter");
+  await sees("Not all of this channel is shown.");
+  await tabTo("whole channel");
+  await key("enter");
+  await until(() => !shown().includes("Last runs"));
+});
