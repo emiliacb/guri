@@ -7,7 +7,7 @@
     "by": "bot",
     "params": ["channel?", "q?"],
     "help": "read a page of the wiki, or find the ones that have some words",
-    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages."
+    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\"."
   },
   "POST /wiki/pages": {
     "function": "create",
