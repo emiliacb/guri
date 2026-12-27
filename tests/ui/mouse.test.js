@@ -68,7 +68,7 @@ test("what is over the conversation goes up, finds a channel and shows or hides 
   await sees("Enter renames it · Escape cancels");
   await press(ESCAPE);
   expect(place()).not.toContain("@emilia"); // it is always the same person
-  await click("#terminal", { after: "no messages yet" });
+  await click("#terminal", { after: " emilia " });
   await sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await press(ESCAPE);
   await click("…", { after: "◧" });

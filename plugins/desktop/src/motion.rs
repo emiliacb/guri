@@ -45,7 +45,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     let curve = |to: Anim| if ui.by_keys { Anim::INSTANT } else { to };
     let slow = Curve::tween(0.15, Easing::EASE).preserve_reduced_easing();
     match string(node, "enter") {
-        "line" => made = made.frame_motion(curve(out(0.12).into())), // as long as what folds takes to close
+        "line" => made = made.frame_motion(curve(out(number(node.get("lasts")).unwrap_or(150.0) / 1000.0).into())),
         "card" => made = made.frame_motion(curve(out(0.2).into())).matched(string(node, "key")).matched_motion(curve(out(0.2).into())),
         _ => {}
     }

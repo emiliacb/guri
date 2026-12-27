@@ -17,16 +17,21 @@ function bodyOf(app, shift, { rows, note, failed, isShort, isOpen, front }, { ro
   return drawn;
 }
 
+const openedBefore = new Map(); // how many rows of each list were open, the last time
+
 /** One place of a sidebar: a part, or some that are together. `body` is shown apart, so the program still has it while the part folds. */
 function groupNode(app, shift, group, list, side, isList) {
   const { ids, heads, front, titled, folded, most } = group;
-  const rows = folded ? [] : bodyOf(app, shift, group, list, side, heads.find(({ front: isFront }) => isFront).icon);
+  const drawn = folded ? [] : bodyOf(app, shift, group, list, side, heads.find(({ front: isFront }) => isFront).icon);
+  const opened = group.rows.filter((one) => one.unfolded || (one.header && !one.folded)).length;
+  const rows = opened < openedBefore.get(front) ? drawn.map((one) => ({ ...one, lasts: 120 })) : drawn; // what folds closes sooner than a row changes its place
+  openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
     t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), favors: shift.favors(head.of), news: head.news, count: head.count, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
     here: list.rows.indexOf(head) === list.current, ring: list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
   const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
-  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, opened: group.rows.filter((one) => one.unfolded || (one.header && !one.folded)).length, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
+  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, opened, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
 }
 
 /**
