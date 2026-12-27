@@ -85,11 +85,13 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
-test("closing it closes both processes", async () => {
+test("closing it closes both processes, and the program of the plugins ends after them", async () => {
+  const alive = (command = "") => Bun.spawnSync(["pgrep", "-f", main + command]).stdout.toString();
   gateway.kill();
   expect(await gateway.exited).toBe(0);
   expect(connect({ unix }).call("GET /health")).rejects.toThrow("not running");
-  expect(Bun.spawnSync(["pgrep", "-f", main]).stdout.toString()).toBe("");
+  expect(alive(" (run-)?gateway")).toBe("");
+  await until(() => !alive(), "the program of the plugins hears that the gateway is not there"); // nobody waits for it
 });
 
 test("the check leaves the data as it was, and says what is wrong", () => {
