@@ -129,15 +129,15 @@ function computerOf({ dir, bot, channel, starter, person }) {
 }
 
 /** Copies or brings back the files of a computer, and says in one line to its person if it cannot, once while it is the same. */
-function work(computer, who, what, pass) {
+function work(computer, who, what, pass, failed = `the files of the computer of ${who.bot} were not ${what === "copy" ? "copied" : "brought back"}`) {
   const job = async () => {
     const run = (program) => who.call("program/run", program, pass);
     await filesOf({ settings: who.settings, key: who.key, dir: who.dir, run })[what](who);
-    computer.said = undefined;
+    if (what === "copy") computer.said = undefined;
     return true;
   };
   computer.last = computer.last.then(job).catch(async (error) => {
-    const text = `Files: the files of the computer of ${who.bot} were not ${what === "copy" ? "copied" : "brought back"}: ${error.message.replace(/https?:\/\/\S+/g, "…").slice(0, 150)}`;
+    const text = `Files: ${failed}: ${error.message.replace(/https?:\/\/\S+/g, "…").slice(0, 150)}`;
     if (text !== computer.said) await who.call("plugin/notice", { text, mine: true }, pass).catch(() => {});
     computer.said = text;
     return false;
@@ -160,11 +160,20 @@ async function copyLater(computer, who) {
   }
 }
 
+/** agent/closing: a last copy before a computer stops, of what was written since the one before. */
+export async function closing({ last }, who) {
+  if (!who.host || who.host === "here") return {};
+  const computer = computerOf(who);
+  const failed = last ? `the computer of ${who.bot} stops without a copy of its last files` : `the computer of ${who.bot} stays on to try again, because its files could not be copied`;
+  const copied = await work(computer, who, "back", undefined, failed) && await work(computer, who, "copy", undefined, failed);
+  return copied ? { done: true } : { failed: true };
+}
+
 /** program/run: the programs of an agent run as always, after its computer has its files. */
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
   // The computer of the gateway is the one of its owner, and is never copied nor written. A program with a home of its own has a secret.
-  if (!who.host || who.host === "here" || program.home) return through(program);
+  if (!who.host || who.host === "here" || program.home || program.command[2] === MACHINE) return through(program); // the last is a copy of its own
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
   let ran = await through(guarded);
