@@ -1,48 +1,48 @@
-/** A row of the left sidebar that the mouse takes to another place, or holds over the title of the private conversations to pin it. */
-import { HOLD_MS, canPin } from "guri/ui";
-import { heightsOf, placesOf } from "./left.js";
+/** A row of a sidebar that the mouse takes to another place of its part: a channel, a conversation with somebody or a favorite. */
+import { ROW, SPACE } from "./elements.js";
 
 const LEAST = 4; // points, before it is not a click
+const MIDDLE = ROW / 2;
 
-/** @param {{ navigation: any, redraw: () => void }} options */
-export function createShift({ navigation, redraw }) {
-  let carried; // the row by its `id`, how far `by` it is, the one that it is `over`, and while it is on the title the `timer` that says if it `pins`
-  const places = () => placesOf(navigation.sidebar("left").rows);
+/** Whether the person gives it its place. */
+export const hasPlace = (row) => row.apart === "favorite" || !(row.does || row.apart || row.header || row.back || row.bottom || row.part || row.view || row.naming);
 
-  function follow(id, by) {
-    const all = places();
-    const at = all.findIndex((one) => one.id === id);
-    if (at < 0 || all[at].empty) return;
-    const { tops, title } = heightsOf(all, navigation.sidebar("left").rows.some(({ back }) => back));
-    const middle = ({ top, height }) => top + height / 2;
-    const mine = middle(tops[at]) + by;
-    const below = tops.findIndex((one, i) => i !== at && middle(one) > mine);
-    const { timer, pins } = carried ?? {};
-    const isThere = Math.abs(by) < tops[at].height / 2; // still in its own place
-    carried = { id, by, over: isThere ? at : below < 0 ? all.length : below, timer, pins };
-    const isOver = canPin(all[at]) && !all[at].pinned && mine >= title.top && mine < title.top + title.height;
-    if (isOver === Boolean(timer)) return;
-    clearTimeout(timer);
-    carried.pins = false;
-    carried.timer = isOver ? setTimeout(() => { carried.pins = true; redraw(); }, HOLD_MS) : undefined;
+/** @param {{ sidebar: (side: string) => any, click: (side: string, id: any, how: { index: number }) => void }} navigation */
+export function createShift(navigation) {
+  let carried; // the row by its `id`, how far `by` it is, and the `next` one if it is left there, or the `last` one that it goes after
+
+  function follow(side, id, by) {
+    const rows = navigation.sidebar(side).groups.map((group) => group.rows).find((all) => all.some((row) => row.id === id)) ?? [];
+    const middle = (row) => rows.indexOf(row) * (ROW + SPACE) + MIDDLE;
+    const all = rows.filter(hasPlace);
+    const own = all.find((row) => row.id === id);
+    carried = undefined;
+    if (!own) return; // it went away
+    const [mine, first, last] = [own, all[0], all.at(-1)].map(middle);
+    const next = Math.abs(by) < MIDDLE ? own : all.find((row) => row !== own && middle(row) > mine + by);
+    carried = { id, by: Math.max(first - mine, Math.min(last - mine, by)), next: next?.id, last: all.at(-1).id }; // out of the part it is not seen
   }
 
-  function drop(id) {
-    const { over, pins } = carried;
-    const { rows } = navigation.sidebar("left");
-    const next = places()[over];
-    navigation.click("left", id, { pins, index: next ? rows.indexOf(next) : rows.length });
+  function drop(side, { id, next, last }) {
+    const { rows } = navigation.sidebar(side);
+    const at = rows.findIndex((row) => row.id === (next ?? last));
+    if (at >= 0) navigation.click(side, id, { index: next === undefined ? at + 1 : at });
   }
 
   return {
-    now: () => carried,
+    /** How a row is drawn meanwhile: how far it is `carried`, and the end that is `marked` with a line. */
+    of({ id }) {
+      if (!carried) return {};
+      if (id === carried.id) return { carried: carried.by };
+      return { marked: carried.next === id ? "before" : carried.next === undefined && carried.last === id ? "after" : undefined };
+    },
     /** @param {{ step: string, down: number }} how the program says: down, move, up, or back if the system took the mouse away */
-    move(id, { step, down }) {
-      if (step === "move" && (carried || Math.abs(down) > LEAST)) follow(id, down);
-      if (step === "up" && carried) drop(id);
+    move(side, id, { step, down }) {
+      if (step === "move" && (carried || Math.abs(down) > LEAST)) follow(side, id, down);
       if (step === "move") return;
-      clearTimeout(carried?.timer);
+      const left = carried;
       carried = undefined;
+      if (step === "up" && left) drop(side, left);
     },
   };
 }

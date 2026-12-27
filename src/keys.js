@@ -40,7 +40,9 @@ export const KEYS = {
     { keys: "left", does: "closes it" },
     { keys: "enter", does: "opens" },
     { keys: "space", does: "opens and stays", short: "stays" },
-    { keys: "master", does: "takes a channel, and the arrows move it" },
+    { keys: "master", does: "takes a channel, a favorite or a part, by its title, and the arrows move it" },
+    { keys: "+ -", does: "show more or fewer rows of a part, on its title", terminal: true },
+    { keys: "ctrl+z", does: "undoes the last change of the parts, for some seconds", terminal: true },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
     { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true },
     { name: "edge-right", keys: "alt+shift+right", does: "moves its edge to the right", sidebar: true },
@@ -165,7 +167,7 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSide
     /**
      * The list of ? as the items of a drawer, with a `header` for each part, and only the ones that say what is written.
      * @param {string} text
-     * @param {{ master: string, press: (key: string) => void }} options `master` is the key that takes a channel
+     * @param {{ master: string, press: (key: string) => void }} options `master` is the key that takes what the arrows move
      */
     listOf(text, { master, press }) {
       const word = text.trim().toLowerCase();

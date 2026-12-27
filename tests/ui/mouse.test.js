@@ -33,9 +33,9 @@ const place = () => seen().split("\n").at(-1);
 test("the left sidebar does with the mouse what it does with the keys", async () => {
   await press("#terminal\r");
   await until(() => listed().includes("trip"));
-  await click("▾", { after: "#terminal" });
+  await click("▾", { after: "#sales" });
   await until(() => !listed().includes("trip"));
-  await click("▸", { after: "#terminal" });
+  await click("▸", { after: "#sales" });
   await until(() => listed().includes("trip"));
   await click("#sales");
   await until(() => place().includes("#sales"));

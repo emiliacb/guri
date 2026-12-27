@@ -4,7 +4,8 @@
  * imports none of them.
  *
  * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
- * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts. A program opens with the first request, and again with the next one if it died: that is an error
+ * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts: its `who.signal` ends with either,
+ * and its `who.signal.stopped` only with the DELETE, so what has to go on while the gateway is closed can tell them apart. A program opens with the first request, and again with the next one if it died: that is an error
  * that can pass, so the bot asks again.
  *
  * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
@@ -221,7 +222,7 @@ export function servePlugins(plugins, unix) {
           const { input, who, gateway } = await request.json();
           stopped.signal.throwIfAborted();
           const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
-          const output = await run(input, { ...who, signal: AbortSignal.any([request.signal, stopped.signal]), call });
+          const output = await run(input, { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call });
           if (!(output instanceof Response)) return Response.json(output ?? null);
           output.headers.set(PAGE, "1");
           return output;
