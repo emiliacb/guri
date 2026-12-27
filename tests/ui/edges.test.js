@@ -77,12 +77,12 @@ test("a narrow page has its drawers as always, without edges", async () => {
 test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the next window has that width", async () => {
   const desktop = createDesktop(guri, undefined, ["1300", "700"]);
   const seen = () => ["left", "right"].map((key) => desktop.nodes().find((node) => node.key === key).w).join();
-  const pull = async (x, to) => {
-    await desktop.ask({ do: "down", x, y: 300 });
-    await desktop.ask({ do: "move", x: to, y: 300 });
+  const pull = async (x, to, y = 300) => {
+    await desktop.ask({ do: "down", x, y });
+    await desktop.ask({ do: "move", x: to, y });
     await desktop.ask({});
     const now = seen();
-    await desktop.ask({ do: "up", x: to, y: 300 });
+    await desktop.ask({ do: "up", x: to, y });
     return now;
   };
   await desktop.open();
@@ -99,9 +99,10 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   await desktop.open();
   await until(() => desktop.nodes().some((node) => node.key === "left"));
   expect(seen()).toBe("308,324");
-  expect(await pull(308, 10)).toBe("200,324");
+  expect(await pull(308, 298, 20)).toBe("298,324"); // where the window is dragged too
+  expect(await pull(298, 10)).toBe("200,324");
   await desktop.ask({ do: "hold" }); // or half a second goes by after each click
-  for (let i = 0; i < 2; i++) await desktop.ask({ do: "drag", x: 200, y: 300, tox: 200, toy: 300 });
+  for (const tox of [200, 201]) await desktop.ask({ do: "drag", x: 200, y: 300, tox, toy: 300 }); // a hand moves a bit in a click
   await desktop.ask({ do: "go on" });
   await until(() => seen() === "248,324", seen);
   desktop.stop();

@@ -17,10 +17,10 @@ export function createEdges({ window, saved, save }) {
     pull(where, { step, by, clicks }) {
       const { least, now, most } = widths[where];
       if (step === "down") from = { now, asked: asked[where] };
-      if (step === "down" && clicks === 2) asked[where] = undefined;
+      if (step === "back") asked[where] = from.asked;
+      else if (clicks === 2) asked[where] = undefined;
       else if (step === "move" && by) asked[where] = Math.max(least, Math.min(from.now + (where === "left" ? by : -by), most));
-      else if (step === "back") asked[where] = from.asked;
-      else if (step === "up") save({ widths: asked });
+      if (step === "up") save({ widths: asked });
     },
   };
 }
