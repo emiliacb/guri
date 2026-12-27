@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
@@ -48,7 +48,9 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes: window.modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
+  const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
+  const modes = modesHere();
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
   const edges = createEdges({ window, saved, save });
@@ -408,6 +410,7 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   function hear(said, isFocused) {
     focused = isFocused !== false;
+    if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
     if (said.typed === "find") navigation.type(said.text);
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);

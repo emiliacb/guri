@@ -1,7 +1,6 @@
 /** The program that draws. It hears a line of JSON for each thing to show, and says one for each thing that the person does. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { MODES } from "guri/ui";
 import { bundled } from "./bundle.js";
 
 const HERE = import.meta.dir;
@@ -39,7 +38,6 @@ export function createWindow(send) {
     onEnd: () => {},
     width: Infinity, // until the program says it
     hasRubric: true, // until the program says that there is none for this computer
-    modes: [...MODES], // the ones that a page has here
     send,
     /** Gets what the program says. */
     hear(said) {
@@ -47,10 +45,7 @@ export function createWindow(send) {
         console.error(`this is another version of the window: ${HOW_TO_BUILD}`);
         return window.onEnd();
       }
-      if (said.rubric === false) {
-        window.hasRubric = false;
-        window.modes.splice(window.modes.findIndex(({ name }) => name === "live"), 1); // the navigation has this list already
-      }
+      if (said.rubric === false) window.hasRubric = false;
       if (said.width !== undefined) window.width = said.width;
       if (said.is !== undefined && said.is !== notes) return;
       if (said.typed !== undefined) fields.set(said.typed, { text: said.text, before: said.before, n: said.n });
