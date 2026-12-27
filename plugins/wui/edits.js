@@ -12,11 +12,11 @@ export function updateEdits(node, message, app) {
   const [about, edit, keep] = node.children;
   about.hidden = !edited;
   if (edited) about.textContent = editedBy(edited);
-  if (edited) about.title = "What it said before";
   edit.hidden = !canEdit(message);
   edit.ariaLabel = `Change what ${author} wrote`;
   keep.hidden = !canKeep(app, message);
-  keep.ariaLabel = keep.title = "Save this sticker";
+  keep.ariaLabel = "Save this sticker";
+  keep.title = "Save sticker";
 }
 
 /** @param {{ app: any, navigation: any, redraw: () => void, close: () => void }} options `close` gives the keys back */

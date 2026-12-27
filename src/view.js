@@ -46,10 +46,10 @@ const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = 
   }),
 }));
 
-/** The tree in one list, each page with its `depth`, and `where` it is: the titles of the ones that it is inside of. */
-const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, also = [], inside = [] }) => {
+/** The tree in one list, each page with its `depth`, its `version`, which is another one when what it says changes, and `where` it is: the titles of the ones that it is inside of. */
+const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, version, also = [], inside = [] }) => {
   if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
-  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), also, depth: above.length, where: line(title) === root ? "" : [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), version, also, depth: above.length, where: line(title) === root ? "" : [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
 });
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */

@@ -151,7 +151,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 [data-phone] .find { display: none; }
 @media (max-width: 759.98px) {
   .find { display: none; }
-  :root:not([data-phone]) .short { display: revert; }
+  :root:not([data-phone]) .short { display: inline-grid; }
 }
 @media (hover: hover) and (pointer: fine) { .find:hover { border-color: var(--strong); } }
 
@@ -186,8 +186,8 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #header .icon-button { border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
   #header .joined { display: flex; flex: none; gap: 2px; }
   #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
-  #header .joined > :first-child .icon-button { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
-  #header .joined > :not([hidden], :has(~ :not([hidden]))) .icon-button { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
+  #header .joined > :first-child { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
+  #header .joined > :not([hidden], :has(~ :not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); --words: 44px; } }
 @media (pointer: coarse) {
@@ -207,7 +207,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 /* ─── A page in the place of the conversation ─── */
 
-.paged :is(#goal, #view, #question, #waiting, #where, #tools) { display: none; }
+.paged :is(#goal, #view, #question, #waiting, #where, #under) { display: none; }
 .reading #view { display: none; }
 .silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
 .page { flex: 1; min-height: 0; overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }

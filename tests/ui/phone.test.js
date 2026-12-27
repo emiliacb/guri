@@ -148,7 +148,7 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   expect((await boxOf("#box")).bottom).toBeLessThanOrEqual(420); // also with a long draft
   await value('(() => { const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
   await keyboard(300, 2); // a page that somebody made bigger with two fingers
-  expect((await boxOf("#box")).bottom).toBeGreaterThan(400);
+  expect((await boxOf("footer")).bottom).toBeGreaterThan(400);
   await keyboard(760);
   await until(async () => (await boxOf("#box")).bottom > 700, "the page has all its height again");
   await value("delete visualViewport.height, delete visualViewport.scale");
@@ -322,7 +322,7 @@ test("the title of a change that takes two lines has its room", async () => {
   await guri.editChannel(guri.channelId("sales"), { description: "what we sell" }, "somebody-with-a-very-long-name-that-goes-on");
   guri.onChange();
   await visit("sales");
-  await tap("#header .more button");
+  await tap("#header .more");
   await tap(".menu .item", "Changes");
   await has(".change .open", "somebody");
   expect(await value('(({ offsetHeight, firstChild, lastChild }) => offsetHeight - lastChild.offsetHeight)(document.querySelector(".change .open"))')).toBeGreaterThanOrEqual(12);
@@ -449,7 +449,7 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
   await Bun.sleep(100);
   expect(await value('Boolean(document.querySelector(".keys"))')).toBe(false);
-  await tap("#header .more button"); // now the page is used with the keys, which is when it said them
+  await tap("#header .more"); // now the page is used with the keys, which is when it said them
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await has(".menu .item", "Rename…");
   expect(await value('[...document.querySelectorAll("kbd, .ways, .item small")].some((one) => one.checkVisibility())')).toBe(false);
@@ -502,7 +502,7 @@ test("the buttons of the sidebars and the three dots are big on a phone, and do 
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
   expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,24", "44,44,22", "44,44,24"]);
-  const [more, side] = [await boxOf("#header .more button"), await boxOf('#header [aria-label="Show the right sidebar"]')];
+  const [more, side] = [await boxOf("#header .more"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");
   expect(new Set(await sizes("#left [aria-label='What to do with it']"))).toEqual(new Set(["44,44,24"]));

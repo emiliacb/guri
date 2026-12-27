@@ -1,10 +1,11 @@
-/** The links from a text to a page: [[page]], [[page#heading]] and [[page#heading|words]]. The browser loads this file too. */
-import { parseMarkdown } from "./markdown.js";
+/** The links from a text to a page: [[page]], [[page#heading]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
+import { parseMarkdown, startsOf } from "./markdown.js";
 import { bare } from "./places.js";
 import { pageOf, readView } from "./view.js";
 
-const LINK = /\[\[([^[\]\n]+)\]\]/;
+const LINK = /!?\[\[([^[\]\n]+)\]\]/;
 const EACH = new RegExp(LINK, "g");
+const EMBED = /!\[\[([^[\]\n]+)\]\]/;
 const CODE_OR_LINK = new RegExp(`(?<!\`)(\`+)(?!\`)[^]*?(?<!\`)\\1(?!\`)|${LINK.source}`, "g");
 const MOST = 50; // options at once
 
@@ -30,8 +31,11 @@ export function linksIn(text) {
   return links;
 }
 
+const split = (text, at) => text.split(at).map((part, i) => i % 2 ? linkOf(part) : part).filter(Boolean);
 /** A text without code in its pieces, each one a string or a link. */
-export const splitLinks = (text) => text.split(LINK).map((part, i) => i % 2 ? linkOf(part) : part).filter(Boolean);
+export const splitLinks = (text) => split(text, LINK);
+/** The same, where the other links are in the strings. */
+export const splitEmbeds = (text) => split(text, EMBED);
 
 /** A text as it is read, with the words of its links. */
 export const withoutLinks = (text) => text.replace(EACH, (_, inside) => linkOf(inside).words);
@@ -44,6 +48,16 @@ const isSame = (one, other) => bare(linkable(one)) === bare(linkable(other));
 
 /** Which one of the headings of a text a link goes to, or -1. */
 export const headingAt = (text, heading) => headingsOf(text).findIndex(({ title }) => isSame(title, heading));
+
+/** What is under a heading of a text, with it, up to the next one that is as high, and which one `at` is. Nothing if it is not there. */
+export function sectionOf(text, heading) {
+  const at = headingAt(text, heading);
+  if (at < 0) return undefined;
+  const starts = startsOf(text);
+  const headings = parseMarkdown(text).flatMap(({ type, level }, i) => type === "heading" ? [{ level, start: starts[i] }] : []);
+  const end = headings.find(({ level }, i) => i > at && level <= headings[at].level)?.start;
+  return { at, text: text.split("\n").slice(headings[at].start, end).join("\n").trimEnd() };
+}
 
 /** The path of the view that has the pages, if a plugin has one. */
 export const pagesPath = (app) => app.views().find(({ kind }) => kind === "pages")?.path;

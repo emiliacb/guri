@@ -12,7 +12,7 @@ const names = async (text) => {
   await write(text);
 };
 const mode = async (name) => {
-  await click("#header .more button");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -64,7 +64,7 @@ test("a page is written in its place, and is read with its links", async () => {
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await names("prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");
@@ -350,7 +350,7 @@ test("what is read of a page that is scrolled stays where it was when it is writ
     return all.filter(([name, at]) => name && at >= top + height / 4 - 2)[0]; // the first that the title and the bar will not cover
   })()`);
   const before = await placed();
-  await value('document.querySelector("#header .more button").click()'); // the mouse would scroll to it
+  await value('document.querySelector("#header .more").click()'); // the mouse would scroll to it
   await has(".menu .item", "Live preview");
   await value('[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes("Live preview")).click()');
   await gone(".menu");
@@ -367,7 +367,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
   await click('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await Bun.sleep(300); // the drawer takes no click while it comes
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await has("#left .links .small");
   await names("in a drawer");
   await title("In a drawer");
@@ -495,7 +495,7 @@ test("a page has one button to write it and to read it again, and the ways to se
   await click(".mode");
   await has(".part.writable .rubric");
   await has(".mode", "Done");
-  await click("#header .more button");
+  await click("#header .more");
   expect(await value('[...document.querySelectorAll(".menu .item[aria-checked=true]")].map((one) => one.textContent).join()')).toContain("Live preview");
   await press("Escape");
   await gone(".menu");
