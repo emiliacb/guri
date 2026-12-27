@@ -213,12 +213,13 @@ test("one that failed can be tried again or skipped, and what waited for it goes
   const one = idOf(guri, "helper/emilia/one");
   await open(guri, [{ name: "two", waits: [one] }]);
   const failed = taskOf(guri, "helper/emilia/one");
-  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Skip it" }] }] } });
-  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Skip it"] }, person)).toEqual({});
+  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } });
+  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Archive and skip it"] }, person)).toEqual({});
   await settle(guri);
   expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "done", result: "" });
   expect(taskOf(guri, "helper/emilia/two").needs.text).toBe("two started");
   expect(texts(guri, "terminal").at(-1)).toBe("I asked for it"); // it woke nobody
+  expect(guri.logOf("channels", one)).toEqual([{ at: expect.any(Number), by: "emilia", was: { skipped: false } }]);
   close(guri);
 });
 

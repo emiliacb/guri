@@ -1,6 +1,7 @@
 //! The window of guri. The plugin starts it, writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
 mod base64;
 mod chord;
+mod drag;
 mod draw;
 mod headless;
 mod motion;

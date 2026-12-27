@@ -89,5 +89,5 @@ export function lineRow({ text, at, selected }, width, hint = "") {
   let room = width - Bun.stringWidth(shown.join("") + under);
   const rest = after.filter((segment) => (room -= Bun.stringWidth(segment)) >= 0).join("");
   const space = " ".repeat(Math.max(0, width - Bun.stringWidth(shown.join("") + under + rest)));
-  return `${shown.join("")}\x1b[7m${under}\x1b[27m${text ? rest : `\x1b[90m${rest}\x1b[39m`}${space}`;
+  return `${shown.join("")}\x1b[7m${under}\x1b[27m${text || !rest ? rest : `\x1b[90m${rest}\x1b[39m`}${space}`;
 }

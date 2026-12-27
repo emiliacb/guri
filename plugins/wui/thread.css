@@ -128,3 +128,4 @@
   .changed { min-height: 40px; }
 }
 @media (hover: none) { .message:not(.again) .edit { opacity: 1; pointer-events: auto; } } /* the others show it once they are touched */
+@media (hover: none) { .message .edits .edit.keep { opacity: 1; pointer-events: auto; } }

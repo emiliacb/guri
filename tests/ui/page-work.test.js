@@ -127,7 +127,7 @@ test("a conversation has how many of its tasks are done, and one line for each",
 
 test("one that failed says it and how to go on", async () => {
   const text = "The page did not open";
-  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } } });
   await has("#question", "helper could not go on");
   await click("#question .option", "Try again");
   await until(() => answers.length === 1);
