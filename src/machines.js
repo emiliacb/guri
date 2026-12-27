@@ -1,4 +1,5 @@
 /** What the machines of the agents do, in the words that every screen shows. It says "computer", for who never heard of machines. */
+import { when } from "./thread.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -15,6 +16,16 @@ export function machineText({ bot, state, at = Date.now(), text, again }) {
   if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
   const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;
   return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - at) / 1_000))}s`);
+}
+
+/**
+ * Why a turn did not start yet: for the model, or for a computer of a `place`. `before` is how many go first, `began` when the oldest one that works there did, and `until` when there can be another computer.
+ * @typedef {{ place?: string, before: number, began?: number, until?: number }} Queued
+ * @param {Queued} queued
+ */
+export function queueText({ place, before, began, until }) {
+  if (until) return `${place} starts no more computers for now · next at ${when(until)}`;
+  return [`Waiting for ${place ? "a computer" : "the model"}`, before && `${before} before`, began && `the one ahead began ${inTime(Math.max(1, Date.now() - began))} ago`].filter(Boolean).join(" · ");
 }
 
 /**

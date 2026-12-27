@@ -7,8 +7,9 @@ import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
 import { loop } from "./loop.js";
+import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
-import { askedIn, callsOf } from "./turns.js";
+import { askedIn, callsOf, wroteIn } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
@@ -17,6 +18,9 @@ const INTERRUPTED = { text: "Error: it was interrupted halfway and may have been
 const ERROR_CHARS = 1_000; // of what the program of an agent says when it fails
 const WHOLE = "whole"; // instead of the id of a command, the program that does the whole turn
 const RETRY_MS = [5_000, 30_000, 120_000];
+const SEATS = 8; // turns at once when guri opens. It is about what the smallest plan of a provider takes
+const GROW_MS = 60_000;
+const HOLD_MS = 600_000; // a timer does not count while the computer sleeps
 
 /** @typedef {import("./guri.js").Work} Work */
 /** @typedef {import("./guri.js").Seen} Seen */
@@ -31,28 +35,90 @@ function toolSpec(path) {
 /** @param {import("./guri.js").Guri} guri */
 export function createWork(guri) {
   const fixed = new Map(); // what a provider gets in every step of the turn of each bot in each channel, with the `id` of the message that asked it
+  const order = createOrder(guri);
+  /** @type {Map<string, import("./order.js").Turn>} the ones that work, by the key of their state */
+  const working = new Map();
+  let seats = SEATS; // how many turns can ask the models at once
+  let halved = 0; // when a model last said that they were too many
+  let growing;
+  let waking;
+  /** @type {import("./order.js").Turn[]} */
+  let left = []; // the turns that wait
+  let queue; // why each one does, once somebody asks
 
-  /** Makes every bot attend what it has pending. */
+  const seated = () => [...working.values()].filter(({ free }) => !free);
+
+  const hasRoom = ({ host, wrote }, now) => wrote || now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
+
+  /** Starts what each bot has pending, as many turns as there is room for. */
   function pump() {
+    if (guri.stopped) return;
     guri.chats.wake();
-    for (const [key, state] of guri.states) if (guri.chats.next(state)) guri.jobs.set(key, Promise.resolve(guri.jobs.get(key)).then(() => attend(key)));
+    const turns = order.waiting((key) => working.has(key));
+    turns.filter(({ free }) => free).forEach(begin);
+    let until;
+    const next = () => {
+      const now = seated();
+      left = turns.filter((turn) => !working.has(turn.key));
+      const heldUntil = guri.hosts.holds(left, now);
+      until = Math.min(...left.map(heldUntil).filter((time) => time > Date.now()));
+      return inOrder(left.filter((turn) => hasRoom(turn, now) && !(heldUntil(turn) > Date.now())), now)[0];
+    };
+    let turn = next();
+    for (; turn && seated().length < seats; turn = next()) begin(turn);
+    queue = undefined;
+    if (turn) growing ??= setTimeout(grow, GROW_MS);
+    clearTimeout(waking);
+    if (until < Infinity) waking = setTimeout(() => guri.call("agent/machines/refresh"), Math.min(until - Date.now(), HOLD_MS)); // it calls pump()
+  }
+
+  /** Why a turn waits. It counts the others and says nothing else of them, because they can be of other people. @returns {import("./machines.js").Queued} */
+  function queueOf(key) {
+    queue ??= queueNow();
+    return queue.get(key) ?? { before: 0 };
+  }
+
+  function queueNow() {
+    const now = seated();
+    const heldUntil = guri.hosts.holds(left, now);
+    const before = {};
+    return new Map(inOrder(left, now).map((turn) => {
+      const { key, host } = turn;
+      const until = heldUntil(turn);
+      const place = until > Date.now() || !hasRoom(turn, now) ? guri.hosts.find(host)?.title ?? host : undefined;
+      if (until > Date.now() && until < Infinity) return [key, { place, before: 0, until }];
+      before[place] = (before[place] ?? -1) + 1;
+      return [key, { place, before: before[place], began: place && Math.min(...now.filter((one) => one.host === host).map(({ began }) => began)) }];
+    }));
+  }
+
+  /** While somebody waits only for the models, one more turn can ask them. */
+  function grow() {
+    growing = undefined;
+    if (seated().length >= seats) seats++;
+    pump();
+  }
+
+  function begin(turn) {
+    working.set(turn.key, { ...turn, began: Date.now() }); // at once, or the next pump() would start it again
+    guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)));
   }
 
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
   async function stop() {
+    clearTimeout(growing);
+    clearTimeout(waking);
     guri.stopping.resolve();
     guri.stopped = true;
     await Promise.all(guri.jobs.values());
   }
 
-  /** Does the turns of a bot in a channel, one after another, until it has nothing left there. */
+  /** Decides, acts and decides again until a bot ends its turn. What else it has to do waits for its place again. */
   async function attend(key) {
     const { bot, channel } = guri.states.get(key);
     const next = () => guri.chats.next(guri.states.get(key));
-    let worked = false;
 
-    for (let work = next(); work && !guri.stopped; work = next()) {
-      worked = true;
+    for (let work = next(); work && !guri.stopped; work = askedIn(guri.states.get(key).turn) ? next() : undefined) {
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));
@@ -76,7 +142,19 @@ export function createWork(guri) {
     }
     guri.turns.delete(key);
     fixed.delete(key);
-    if (worked && !guri.stopped && guri.chats.has(channel)) pump(); // only now it can be done, and others can wait for it
+    working.delete(key);
+    if (guri.stopped) return;
+    pump(); // others can wait for it, or for what it did
+    guri.onChange();
+  }
+
+  /** What the bots of a channel do, or will do when there is room, and how to stop each thing. */
+  function turnsIn(id) {
+    return [...guri.states].filter(([, { channel }]) => channel === id).flatMap(([key, state]) => {
+      const turn = guri.turns.get(key);
+      const work = turn?.work ?? guri.chats.next(state);
+      return work ? [{ work, stop: (by) => turn ? turn.stop.abort(by) : cutShort(state.bot, work, by) }] : [];
+    });
   }
 
   /** Runs the loop of a turn in the machine of the bot, or here with only its commands there. */
@@ -100,9 +178,12 @@ export function createWork(guri) {
     const cut = new Promise((done) => signal.addEventListener("abort", done));
     for (const wait of [...RETRY_MS, undefined]) {
       const work = look();
+      if (!work) return; // they took it back while it waited
+      const began = Date.now();
       try { return await act(bot, work, signal, at); } catch (error) {
         signal.throwIfAborted();
         if (guri.stopped) throw error;
+        if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
         guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
         await Promise.race([Bun.sleep(wait), guri.stopping.promise, cut]);
@@ -239,24 +320,31 @@ export function createWork(guri) {
   function meet(bot, channel, by) {
     const turn = guri.turns.get(stateKey(bot, channel));
     if (turn) return void Object.assign(turn, { met: true }).stop.abort(by);
+    const work = guri.chats.next(guri.stateOf(bot, channel));
+    if (work) closeCalls(bot, work, by);
     say(bot, { channel, read: guri.lastId() }, met(by));
     pump();
   }
 
-  /** Ends a turn that a person, or the agent that opened the chat, stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
-  function cutShort(bot, work, by) {
+  /** Every tool that a turn asked for needs a result, or no provider takes the conversation again. */
+  function closeCalls(bot, work, by) {
     const { turn } = guri.stateOf(bot, work.channel);
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
       if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${by} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
     }
-    if (guri.turns.get(stateKey(bot, work.channel)).met) say(bot, { ...work, read: guri.lastId() }, met(by));
+  }
+
+  /** Ends a turn that a person, or the agent that opened the chat, stopped. */
+  function cutShort(bot, work, by) {
+    closeCalls(bot, work, by);
+    if (guri.turns.get(stateKey(bot, work.channel))?.met) say(bot, { ...work, read: guri.lastId() }, met(by));
     else say(bot, work, { text: `${by} stopped ${bot}.`, system: true, failed: true, by });
   }
 
   /** Who a turn is for, as a Who has it. */
   function askers(rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked?.starter, host: asked?.host };
+    return { person: asked?.author, starter: asked?.starter, host: asked?.host, wrote: Boolean(wroteIn(rows)) };
   }
 
   const whoOf = (bot, work, signal) => ({ ...askers(work.rows), bot, tool: true, channel: work.channel, work, signal });
@@ -468,5 +556,5 @@ export function createWork(guri) {
     "Use agent, profile, clear, compact and quit, and in call the paths that create, join or rename a channel, only when a person asks you to. People have few /commands, so they ask you for the rest: channels, statuses, profiles, the settings of config.json and the color of their name. What is only theirs they do themselves on their screen, with /settings: their password, their accounts, writing from another service, and for the owner the people and the plugins.",
   ].filter(Boolean).join("\n\n");
 
-  return { pump, stop, meet, run, ask };
+  return { pump, stop, meet, run, ask, turnsIn, queueOf, isWorking: (key) => working.has(key) };
 }

@@ -26,10 +26,9 @@ test("a stream starts with who it is for and every row that they see, and then o
   const first = screen.events.map(({ event }) => event);
   expect([first[0], first.at(-1)]).toEqual(["hello", "ready"]);
   expect(screen.of("hello")).toEqual([{ person: "emilia", owner: true, master: "m", screen: expect.any(Number), last: guri.lastId() }]);
-  expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "status", "view", "ready"])); // no message from before
+  expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "view", "ready"])); // no message from before
   expect(screen.of("channel")).toEqual(await screen.ask("GET /channels"));
   expect(screen.of("agent")).toEqual(await screen.ask("GET /agents"));
-  expect(screen.of("status")).toEqual(await screen.ask("GET /statuses"));
   expect(screen.of("agent").map(({ id, access, account }) => [id, access, account])).toEqual([["guri", false, undefined], ["emilia", true, undefined], ["ana", true, undefined]]);
 
   const count = screen.events.length;
@@ -43,7 +42,7 @@ test("a stream starts with who it is for and every row that they see, and then o
   const after = screen.events.slice(count);
   expect(after.filter(({ event }) => event === "message").map(({ id: sent, data }) => [sent, data.id, data.author, data.content.text])).toEqual([[id, id, "emilia", "@guri hello"], [id + 1, id + 1, "guri", "hi"]]);
   expect(after.filter(({ event }) => event === "channel").map(({ data }) => [data.path, data.status, data.count])).toEqual([["terminal", "working", 2], ["terminal", undefined, 3]]);
-  expect(new Set(after.map(({ event }) => event))).toEqual(new Set(["channel", "work", "message"])); // the agents and the statuses did not change
+  expect(new Set(after.map(({ event }) => event))).toEqual(new Set(["channel", "work", "message"])); // the agents did not change
 });
 
 test("after a cut a stream gets what it missed, and nothing twice", async () => {

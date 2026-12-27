@@ -29,6 +29,7 @@ const MAX_ERRORS = 1_000;
 const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does not say when
 const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
 const DAY_MS = 86_400_000;
+const OTHERS = 0.9; // of the starts of a day, what can go to what no person just wrote
 const LATE_MS = 1_000; // what the news of the start of a command can take
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
@@ -43,6 +44,7 @@ const REASONS = {
   trial_compute_limit_reached: `the trial of boat ended. Whoever has the account has to choose a plan at ${DASHBOARD}`,
   limit_reached: "too many computers are on at the same time for the plan of boat",
   rate_limited: "the starts of the plan of boat are used up for now",
+  kept: "the last starts of the day in boat are only for what a person just wrote",
 };
 const EXPIRED = "the files of the one before are gone, because nobody used it for weeks";
 const DELETED = "the one before was deleted in boat, with its files";
@@ -56,8 +58,8 @@ const DELETED = "the one before was deleted in boat, with its files";
  */
 const machines = new Map();
 /**
- * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has. `blind` if its key cannot read how many are left.
- * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, refused?: { error: Error & { code: string }, until: number } }>}
+ * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has. `blind` if its key cannot read how many are left, and `room` is how many machines can be on at once.
+ * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, room?: number, refused?: { error: Error & { code: string }, until: number } }>}
  */
 const accounts = new Map();
 const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
@@ -84,7 +86,7 @@ function accountOf(who) {
   return accounts.get(name);
 }
 
-/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, and the starts of the last day with why each one was. */
+/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, the starts of the last day with why each one was, and the limit of the `day` with how many `others` made with the same account. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
   if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
@@ -213,7 +215,7 @@ function countStart({ who, cause }, day) {
   const at = Date.now();
   const memory = memoryOf(who.dir);
   const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
-  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts }));
+  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
   console.log(`boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in ${who.guri.channelPath(who.channel)}`);
 }
 
@@ -223,6 +225,13 @@ function refuse({ queue, refused: { error, until } }, one) {
   if (until <= one.end) return;
   queue.splice(queue.indexOf(one), 1);
   one.reject(Object.assign(new Error(error.message), error, { wait: until - Date.now() }));
+}
+
+/** The turns with a machine that sleeps are held before they begin, and this is for the ones that never had one. */
+function keepStarts(who, day) {
+  if (!day || day.used < Math.floor(day.limit * OTHERS)) return;
+  const first = memoryOf(who.dir).starts?.find(({ at }) => at > Date.now() - DAY_MS);
+  throw Object.assign(new Error("boat: the last starts of the day are for people (kept)"), { passing: true, reason: REASONS.kept, wait: first ? first.at + DAY_MS - Date.now() : 600_000 });
 }
 
 async function startAll(account) {
@@ -235,7 +244,7 @@ async function startAll(account) {
       await Bun.sleep(wait);
       continue;
     }
-    const one = queue.find(({ who }) => !who.starter || who.starter === who.person) ?? queue[0]; // what a person wrote goes before what a bot asked for
+    const one = queue.find(({ who }) => who.wrote) ?? queue[0]; // what a person just wrote goes before what a bot or a routine asked for
     try {
       one.who.signal?.throwIfAborted();
       if (Date.now() > one.end) throw Object.assign(new Error("boat took too long"), { passing: true });
@@ -245,7 +254,9 @@ async function startAll(account) {
         one.who.guri.onNotice(undefined, NO_LIMITS, one.who.guri.owner());
         return {};
       });
+      account.room = limits.maxActiveSandboxes;
       checkStarts(limits);
+      if (one.who.wrote === false) keepStarts(one.who, limits.starts?.day);
       if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
       const made = await one.act();
       countStart(one, limits.starts?.day);
@@ -411,6 +422,15 @@ function up(who, seconds, again) {
 }
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
+
+/** host/boat/room: what boat said last, and nothing before the first start. A tenth of the starts of a day is only for what a person just wrote. */
+export function room(_, who) {
+  const { starts = [], day } = memoryOf(who.dir);
+  const own = starts.filter(({ at }) => at > Date.now() - DAY_MS);
+  const { room: turns } = accountOf(who);
+  if (!day || !own.length) return { turns };
+  return { turns, starts: Math.floor(day.limit * OTHERS) - day.others - own.length, again: own[0].at + DAY_MS, next: own.at(-1).at + DAY_MS / day.limit };
+}
 
 /** host/boat/wake. It starts no machine: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {
