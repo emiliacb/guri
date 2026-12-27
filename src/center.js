@@ -60,6 +60,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
+  let went; // the title that was gone to, until the arrows move again
   let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
   let naming; // the field for the name of a new page
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
@@ -268,7 +269,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
     ...(listsTitles && outline.length ? [stop("outline", "goes to the titles", () => { at = "heading 0"; by = "keys"; })] : []),
-    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; marked = undefined; })),
+    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = went = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
@@ -363,6 +364,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    went: () => went,
     /** The title that is read, from the last one that `passed` the top of the screen. At the end of the page, where the ones below cannot go up, it is the one that was asked for, or the last. */
     reading(passed, count, isEnd, isScrolled) {
       const asked = String(at).startsWith("heading ") ? Number(at.slice("heading ".length)) : -1;
@@ -456,6 +458,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         return true;
       }
       if (STEP[key] || ACROSS[key]) {
+        went = undefined;
         const base = from ?? byId(all, at) ?? first(all);
         const to = !from && (STEP[key] || base?.column !== undefined) ? base : base && next(all, base, key);
         if (!to && !hasInput() && ACROSS[key]) return; // for the sidebars

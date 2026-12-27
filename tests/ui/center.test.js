@@ -262,6 +262,41 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("museums 0.");
 });
 
+test("the titles of a page are at its right, or behind a row over its text, and the read one is marked", async () => {
+  const channel = guri.channelId("wiki/museums");
+  /** Saves it from outside, and comes back to it. */
+  const save = async (text) => {
+    await press("#sales\r");
+    await goes("#sales");
+    await guri.call("PATCH /wiki/pages", { channel, text, from: (await guri.call("GET /wiki", { channel }, { person: "emilia" })).page.body.from }, { person: "emilia" });
+    await press("#wiki/museums\r");
+  };
+  const before = (await guri.call("GET /wiki", { channel }, { person: "emilia" })).page.body.text;
+  const lines = (name) => Array.from({ length: 30 }, (_, i) => `${name} ${i}.`).join("\n\n");
+  await save("# Alone\n\nmuseums 0.");
+  await sees("Alone");
+  expect(seen()).not.toContain("On this page");
+  await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
+  await sees("On this page");
+  await click("Old", { after: "On this page" });
+  await sees("▎Old");
+  await click("New", { after: "▎Old" });
+  await sees("▎New");
+  await sees("new 3.");
+  terminal.screen.terminal.resize(70, 24);
+  await sees("≡ On this page");
+  expect(seen()).not.toContain("▎New");
+  await click("≡ On this page");
+  await sees("▎New");
+  await press(UP);
+  await press("\r");
+  await until(() => !seen().includes("▎Old")); // the list is not needed any more
+  await sees("old 3.");
+  terminal.screen.terminal.resize(160, 24);
+  await sees("▎Old");
+  await save(before);
+});
+
 test("the pages are found by what they say", async () => {
   await press("/");
   await sees("Enter goes");
