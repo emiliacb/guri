@@ -97,6 +97,8 @@ export function seenBy(guri, person) {
     const host = guri.hosts.inChannel(person, row);
     if (hosts.length > 1 || !guri.hosts.find(host)) row.host = host;
   }
+  const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
+  const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
   const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
@@ -110,7 +112,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },

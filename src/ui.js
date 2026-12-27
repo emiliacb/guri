@@ -12,7 +12,7 @@ import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
 export { addressOf, pageOf, stepped } from "./view.js";
 
-export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
+export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
@@ -300,7 +300,7 @@ export function createApp(where, { state, quit }) {
   async function follow({ join, id }, stays) {
     if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
     if (!join) return;
-    if (stays) return void (state.to = join);
+    if (stays) return app.aim(join);
     moves++;
     await load(join);
     move(join);
@@ -329,6 +329,12 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
+    aim(channel) {
+      if (state.hosts[""]) state.hosts[channel] = state.hosts[""];
+      delete state.hosts[""];
+      state.to = channel;
+    },
     onStartOver: () => {}, // a UI leaves what it has open, and what is written in it
     /** @type {"" | "again" | "lost"} whether there is a gateway, and how long it has not been there */
     link: "",
@@ -355,6 +361,7 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
+    download: gateway.download,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
@@ -375,12 +382,13 @@ export function createApp(where, { state, quit }) {
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
     machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
     /**
-     * Where what is written in a channel runs: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
+     * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
      * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
      */
     host(channel) {
-      const name = state.hosts[channel] ?? rows.channel.get(channel)?.host;
-      const { hosts = [] } = app.me();
+      const { hosts = [], host: usual } = app.me();
+      const there = channel == null ? usual : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
+      const name = there && (state.hosts[channel ?? ""] ?? there);
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
@@ -391,7 +399,7 @@ export function createApp(where, { state, quit }) {
       const { hosts } = app.me();
       return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
         if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
-        state.hosts[channel] = one.name;
+        state.hosts[channel ?? ""] = one.name;
         tell("");
       } }));
     },
@@ -420,7 +428,7 @@ export function createApp(where, { state, quit }) {
     /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
-      const host = state.hosts[channel];
+      const host = app.host(channel) && state.hosts[channel];
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };

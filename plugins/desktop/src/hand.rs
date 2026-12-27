@@ -212,7 +212,11 @@ impl Places {
         self.groups.iter().filter(|group| group.side == side).map(|group| group.ids.iter().map(String::as_str).filter(|one| *one != id).collect::<Vec<_>>()).filter(|ids| !ids.is_empty()).collect()
     }
 
-    /// From above to below in a part: its edge is above it, its title is together with it, and the rest is below it. The sums are without what is carried, so what moves away does not change the answer.
+    fn favors(&self, id: &str) -> bool {
+        self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "favors"))
+    }
+
+    /// From above to below in a part: its edge is above it, its title is together with it, and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are without what is carried, so what moves away does not change the answer.
     fn spot_in(&self, side: usize, id: &str, center: f32, joins: bool) -> Spot {
         let at = center - self.top(side) + self.sides[side].at;
         let rest = self.rest_of(side, id);
@@ -222,6 +226,16 @@ impl Places {
             let titled = ids.len() > 1 || part.group.heads.iter().any(|head| string(head, "id") == ids[0] && crate::draw::is(head, "list"));
             let top = y + before.map_or(0.0, |before| if titled || before { AIR } else { SPACE });
             let size = part.size();
+            if joins && ids.contains(&"favorites") && self.favors(id) {
+                if at < top + ROW * 0.3 {
+                    return Spot { side, i, join: false };
+                }
+                if at < top + size + ROW * 0.9 {
+                    return Spot { side, i, join: true };
+                }
+                (y, before) = (top + size, Some(titled));
+                continue;
+            }
             if at < top + if joins { ROW * 0.72 } else { (size + ROW) / 2.0 } {
                 return Spot { side, i, join: false };
             }
@@ -251,7 +265,8 @@ impl Places {
             if to.side == side && [-KEEP, KEEP].iter().any(|by| self.spot_in(side, &id, center + by, true) == to) {
                 return None;
             }
-            match spot.join && !is_slow {
+            let is_favorite = self.favors(&id) && self.rest_of(side, &id).get(spot.i).is_some_and(|ids| ids.contains(&"favorites"));
+            match spot.join && !is_slow && !is_favorite {
                 true if to.side == side => None,
                 true => Some(Spot { join: false, ..spot }),
                 false => Some(spot),

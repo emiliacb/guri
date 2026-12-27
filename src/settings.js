@@ -232,7 +232,7 @@ function people(guri) {
         text(`person.${name}`, "Owner", "Who opened this guri for the first time. They cannot lose their access", { value: `@${name}` }),
       ] : [
         action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm, change: inviting({ name }) }),
-        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
+        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
       ],
     })))] },
   ];

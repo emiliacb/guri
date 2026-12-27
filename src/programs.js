@@ -165,6 +165,7 @@ export function createPrograms(guri) {
         late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
       };
       more.signal?.addEventListener("abort", stop);
+      const { removed, since } = guri.sessions.accessOf(starter ?? person);
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
@@ -188,7 +189,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
-          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);

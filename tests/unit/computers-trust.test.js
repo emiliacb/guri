@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { connect as connectTo } from "../../src/client.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
 import { PASSWORD, close, createGateway, until } from "../setup.js";
@@ -77,7 +78,8 @@ test("a person who loses their access loses their computer, and what runs there 
   expect(await refused(guri, computer.token)).toEqual([401, 401]);
   expect(readFileSync(join(guri.dir, "computers.json"), "utf8")).not.toContain("ana");
   await expect(guri.call("POST /computers", { code, name: "again" })).rejects.toThrow("not valid");
-  await until(() => computer.said.some((text) => text.includes("was disconnected")));
+  await until(() => computer.said.some((text) => text.includes("was disconnected") && text.includes("are turned off")));
+  expect(computer.there.boxes().map((box) => computer.there.isOn(box))).toEqual([false]);
   computer.stop();
   Bun.spawnSync(["pkill", "-f", late]);
   end(guri);
@@ -127,6 +129,10 @@ test("a new password disconnects the computers of that person, at once or when t
   expect(await again.say([])).toBe(200);
   await Promise.all([mine.close(), hers.close(), again.close()]);
   end(guri);
+});
+
+test("a gateway that is not reached says why", async () => {
+  await expect(connectTo({ url: "http://127.0.0.1:1" }).call("GET /health")).rejects.toThrow("could not reach the gateway at http://127.0.0.1:1: ");
 });
 
 test("starting from zero ends the computers of the other people", async () => {

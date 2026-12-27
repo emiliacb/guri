@@ -2,6 +2,7 @@
 import { createWriting } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
+import { renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
@@ -13,7 +14,9 @@ import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
 
-const CLOSED = "guri.titles-closed"; // there while the person has the titles closed
+const CLOSED = "guri.titles-closed";
+const BESIDE = 840;
+const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side // there while the person has the titles closed
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
@@ -79,6 +82,12 @@ export function createWiki(app, navigation, on) {
   titles.classList.toggle("closed", isClosed);
   let outline = [];
   let read = 0;
+  let sheet; // the page that is drawn
+  /** The buttons of the page and the list of its titles, in the corner of its place, where nothing moves them. */
+  const opener = named(button("outline", "button small-button outline-button", icon("list", { size: 16 })), "On this page");
+  const turn = button("mode", "button small-button mode");
+  const turnHint = withHint(turn, "Edit");
+  const corner = element("div", "corner", element("div", "turns", turnHint, withHint(opener, "On this page")), titles);
 
   const titleNode = ({ title, depth }, i) => {
     const node = Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
@@ -89,32 +98,41 @@ export function createWiki(app, navigation, on) {
   /** The titles of the text, as it is seen: in the field or read. */
   function headings() {
     const isWritten = field.isReady() && center.shown()?.page?.mode !== "preview";
-    return isWritten ? field.headings() : [...titles.parentNode?.querySelectorAll(".text > .stop") ?? []];
+    return isWritten ? field.headings() : [...sheet?.querySelectorAll(".text > .stop") ?? []];
   }
 
-  const isBeside = () => getComputedStyle(titles).getPropertyValue("--beside") === "1";
+  const isBeside = () => corner.classList.contains("beside");
 
-  /** Says in the button of the titles what it does here. */
+  /** Says in the button of the titles what it does here, and gives the list its room. */
   function showButton() {
-    const opener = titles.parentNode?.querySelector(".outline-button");
-    if (!opener) return;
+    const page = sheet?.closest(".page");
+    if (!page) return;
+    const beside = page.clientWidth >= BESIDE;
+    corner.classList.toggle("beside", beside);
+    page.toggleAttribute("data-listed", beside && !isClosed && outline.length > 0);
     opener.hidden = !outline.length;
-    opener.ariaPressed = isBeside() ? String(!isClosed) : null;
-    opener.ariaHasPopup = isBeside() ? null : "menu";
+    opener.ariaPressed = beside ? String(!isClosed) : null;
+    opener.ariaHasPopup = beside ? null : "menu";
   }
 
   function toggleTitles() {
+    const keep = holdPlace(sheet.querySelector(".text"), sheet.querySelector(".writer"));
+    const was = sheet.getBoundingClientRect().left;
     isClosed = !isClosed;
     if (isClosed) localStorage.setItem(CLOSED, "");
     else localStorage.removeItem(CLOSED);
     titles.classList.toggle("closed", isClosed);
     showButton();
+    keep();
+    if (corner.closest('[data-by="keys"]') || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: 180, easing: getComputedStyle(sheet).getPropertyValue("--ease-out") };
+    sheet.animate([{ transform: `translateX(${was - sheet.getBoundingClientRect().left}px)` }, { transform: "none" }], timing);
+    if (!isClosed) titles.animate([{ opacity: 0 }, { opacity: 1 }], timing);
   }
-
   /** Marks the title that is read. */
   function mark() {
     showButton();
-    const page = titles.closest(".page");
+    const page = sheet?.closest(".page");
     const all = page && !titles.hidden ? headings() : [];
     if (!all.length) return;
     const top = page.getBoundingClientRect().top + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + 48; // under what stays over the text
@@ -138,19 +156,39 @@ export function createWiki(app, navigation, on) {
     Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
 
   function pageNode() {
-    const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
-    const opener = named(button("outline", "button small-button outline-button", icon("list", { size: 16 })), "On this page");
-    const acts = element("div", "page-acts stop", saves, element("div", "turns", withHint(opener, "On this page"), button("mode", "button small-button mode")));
+    const saves = element("div", "saves page-acts", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
-    acts.stop = body.stop = "text";
+    saves.stop = body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
     archived.stop = "restore";
     const bar = createPageBar(field);
-    const header = Object.assign(element("header", "", element("h1"), acts, bar.node), { bar });
+    const heading = element("h1");
+    const header = Object.assign(element("header", "", bar.node, heading, saves), { bar, heading, saves });
+    retitles(heading);
     new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
     return element("div", "", header, archived, body);
+  }
+
+  /** The title is changed in its place while the page is written: Enter or leaving it saves, and Escape leaves it as it was. */
+  function retitles(heading) {
+    let was;
+    let channel;
+    heading.addEventListener("focus", () => { [was, channel] = [heading.textContent, app.state.channel]; });
+    heading.addEventListener("keydown", (event) => {
+      event.stopPropagation(); // they are not shortcuts
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.preventDefault();
+      if (event.key === "Escape") heading.textContent = was;
+      heading.blur();
+    });
+    heading.addEventListener("blur", async () => {
+      const name = heading.textContent.trim();
+      if (name === was) return;
+      if (!name || !await renameOf(app, channel, navigation.edit).save(name)) heading.textContent = was;
+      on.redraw();
+    });
   }
 
   function drawPage(node, { text: message, title, mode, body: { edited }, about, archived: gone }, pages) {
@@ -166,11 +204,22 @@ export function createWiki(app, navigation, on) {
     body.classList.toggle("writing", isHalf);
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
-    top.querySelector(".saves").classList.toggle("needed", isHalf);
-    const turn = top.querySelector(".mode");
-    turn.textContent = mode === "preview" ? "Edit" : "Done";
+    // On a phone they are in the free part of the line of the buttons, and take no room under the title.
+    for (const other of corner.querySelectorAll(":scope > .saves")) if (other !== top.saves) other.remove();
+    const slot = PHONE.matches ? corner : top;
+    if (top.saves.parentNode !== slot) slot.append(top.saves);
+    top.saves.classList.toggle("needed", isHalf);
+    const name = mode === "preview" ? "Edit" : "Done"; // only Edit is understood as an icon alone
+    if (turn.ariaLabel !== name || !turn.firstChild) {
+      turn.ariaLabel = name;
+      turn.replaceChildren(mode === "preview" ? icon("edit", { size: 16 }) : name);
+      turnHint.payload = { text: name };
+    }
     turn.hidden = Boolean(gone); // an archived page is not saved
-    top.firstChild.textContent = title;
+    const renames = mode !== "preview" && !gone && renamesHere(app.placeName(app.state.channel), app.views());
+    if (renames) top.heading.setAttribute("contenteditable", "plaintext-only");
+    else top.heading.removeAttribute("contenteditable");
+    if (document.activeElement !== top.heading) top.heading.textContent = title;
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
     body.message = message;
@@ -187,16 +236,17 @@ export function createWiki(app, navigation, on) {
   }
 
   return {
+    corner,
     headings,
     mark,
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
         node.wiki = element("div", "wiki", element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists")));
-        node.wiki.append(titles);
         node.replaceChildren(node.wiki);
         new ResizeObserver(mark).observe(node.wiki.firstChild);
       }
+      sheet = node.wiki;
       const [article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
       const [open, , chats, doing, lists] = article.children;
@@ -208,6 +258,7 @@ export function createWiki(app, navigation, on) {
       titles.hidden = !outline.length;
       if (isNew(titles, "rows", outline)) list.replaceChildren(...outline.map(titleNode));
       drawChats(chats, page?.chats ?? [], app);
+      showButton();
       requestAnimationFrame(mark);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);

@@ -8,7 +8,7 @@ import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { list, run, turn } from "./containers.js";
+import { list, run, stopAll, turn } from "./containers.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -16,6 +16,7 @@ const REQUEST_MS = 60_000;
 const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway takes 16 MB and a character can be 6 bytes
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
+const ENDING_MS = 10_000; // for the jobs to end before their containers are turned off
 
 /** join/ui/open. @returns {Promise<() => void>} what closes it */
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
@@ -27,6 +28,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   const open = crypto.randomUUID();
   /** @type {Map<string, { stop: AbortController, n: number, muted?: boolean }>} */
   const jobs = new Map();
+  const working = new Set();
   let events = []; // that the gateway does not have yet
   let sending;
 
@@ -113,7 +115,10 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
         for (const part of parts.filter((one) => one.startsWith("data: "))) {
           const order = JSON.parse(part.slice(6));
           if (order.stop) jobs.get(order.stop)?.stop.abort(new Error("it was stopped"));
-          else work(order);
+          else {
+            const done = work(order).finally(() => working.delete(done));
+            working.add(done);
+          }
         }
       }
     } finally { clearTimeout(timer); }
@@ -127,7 +132,9 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       if (error.status === 401) {
         renameSync(saved, `${saved}.old`);
         for (const { stop } of jobs.values()) stop.abort(error);
-        return print("This computer was disconnected in the settings of guri. To add it again, run this with a new code.");
+        await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
+        const left = await stopAll(whoOf()).then(() => "The containers of the agents here are turned off, with their files.", ({ message }) => `Turn off the containers of the agents here yourself: ${message}`);
+        return print(`This computer was disconnected in the settings of guri. ${left} To add it again, run this with a new code.`);
       }
       if (Date.now() - began > MAX_WAIT_MS) tries = 0;
       const wait = Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);

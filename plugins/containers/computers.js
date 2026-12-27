@@ -115,7 +115,7 @@ export async function remove({ computer: id }, who) {
   if (!found) throw new Fatal("you do not have that computer", 404);
   disconnect(who.dir, [found]);
   await changed(who);
-  return { text: `${found.name} is disconnected. The containers of the agents are still in it, turned off.` };
+  return { text: `${found.name} is disconnected. The containers of the agents stay in it, with their files: guri join turns them off there as soon as it hears of this, or when it runs there again.` };
 }
 
 /** person/removed */

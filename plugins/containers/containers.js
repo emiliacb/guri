@@ -200,6 +200,16 @@ export async function reset(_, who) {
   writeWhole(join(who.dir, "containers.json"), JSON.stringify({ ...memory, containers: {} }));
 }
 
+/** Turns off the containers of all the agents. */
+export async function stopAll(who) {
+  for (const key of Object.keys(memoryOf(who.dir).containers)) {
+    const { code, errors = "" } = await ask(who, ["stop", nameOf(who.dir, key)]);
+    if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
+    clearTimeout(containerOf(who.dir, key).idle);
+    remember(who.dir, key, "asleep");
+  }
+}
+
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
 export function list(_, who) {
   const saved = memoryOf(who.dir).containers;
