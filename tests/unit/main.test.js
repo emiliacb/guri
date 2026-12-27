@@ -10,6 +10,7 @@ import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, unti
 const code = newFolder();
 const dir = createData();
 const main = join(code, "src", "main.js");
+const ORPHAN = join(ROOT, "tests", "orphan.js");
 const unix = join(dir, "guri.sock");
 let gateway;
 let screen;
@@ -41,7 +42,7 @@ beforeAll(async () => {
     return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "paths.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
-  gateway = Bun.spawn([process.execPath, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   for (const stream of [gateway.stdout, gateway.stderr]) (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
   await enter();
 });
@@ -90,7 +91,7 @@ test("the check leaves the data as it was, and says what is wrong", () => {
   expect(printed).toContain("The gateway is running");
 });
 
-const openIn = (folder, env) => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", folder], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
+const openIn = (folder, env) => Bun.spawn([process.execPath, "--preload", ORPHAN, join(ROOT, "src", "main.js"), "run-gateway", "--dir", folder], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
 
 test("without a terminal, the first person is who has the last invitation that was printed", async () => {
   const fresh = createData();
