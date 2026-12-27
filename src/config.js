@@ -88,6 +88,13 @@ export function setKeys(guri, person, name, keys) {
   return warningOf(mine, name);
 }
 
+/**
+ * The private conversations that a person pinned or moved, by the id of the channel: whether it is `pinned`, and when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
+ * @returns {Record<string, { pinned?: boolean, at?: number }>}
+ */
+export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
+export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
+
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
 /** Whether config.json turns a plugin off, without a word of what it has in there. */

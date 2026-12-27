@@ -112,6 +112,21 @@ test("the last private conversation goes first, by hand until the next message, 
   expect(await ask(guri, "PATCH /channels/:channel", { pinned: true }, "music")).toContain("only the conversation");
 });
 
+test("the pin and the order of a private conversation are of each person, and only true pins it", async () => {
+  const guri = createChannels();
+  const id = guri.channelId("ana/emilia");
+  const pins = (person) => guri.channelsOf(person).filter(({ pinned }) => pinned).map(({ path }) => path);
+  const sets = (pinned) => ask(guri, "PATCH /channels/:channel", { channel: String(id), pinned });
+  await sets(true);
+  expect([pins("emilia"), pins("ana")]).toEqual([["ana/emilia"], []]);
+  guri.enter("@guri", "ana");
+  guri.editChannel(id, { before: null }, "ana");
+  expect(guri.channelsOf("ana").map(({ path }) => path).filter((path) => path.includes("/"))).toEqual(["guri/ana", "ana/emilia"]);
+  expect(pins("emilia")).toEqual(["ana/emilia"]);
+  await sets("false");
+  expect(pins("emilia")).toEqual([]);
+});
+
 test("renaming a channel takes its messages, what is inside and its settings", async () => {
   const guri = createChannels();
   for (const path of ["a_b", "a_b/in", "a_b/in/deep", "axb", "axb/in"]) guri.create(path, "emilia");

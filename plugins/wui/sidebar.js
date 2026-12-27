@@ -261,10 +261,10 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   }
 
   function ask(event) {
+    if (letGo()) return event.preventDefault();
     const { row } = event.target.closest(".row") ?? {};
     if (!row || row.page || row.naming || row.empty || row.header) return;
     event.preventDefault();
-    held = undefined;
     on.menu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
   }
 

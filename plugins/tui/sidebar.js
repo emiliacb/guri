@@ -78,11 +78,11 @@ function taskRows({ title, text, news, part, agent, task, color }, { chosen, cur
   ];
 }
 
-const heading = (title, width, ...end) => rowOf({ text: paint(90, fit(` ${title}`, width - 1 - end.length * 2)), pins: title !== SECTIONS.channels.title }, ...end);
+const heading = (title, width, { end = [], pins } = {}) => rowOf({ text: paint(90, fit(` ${title}`, width - 1 - end.length * 2)), pins }, ...end);
 
 /** The channels, and below them who the person writes to. Each part has what finds or creates one more. */
 function channelLines(items, width, seek, hold) {
-  const section = ({ title, start }) => ({ rows: [heading(title, width, { text: paint(90, "+ "), run: () => seek(start) })] });
+  const section = ({ title, start }) => ({ rows: [heading(title, width, { end: [{ text: paint(90, "+ "), run: () => seek(start) }], pins: start === SECTIONS.direct.start })] });
   const first = items.findIndex(({ row }) => row.name.startsWith("@"));
   const cut = first < 0 ? items.length : first;
   return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section({ ...SECTIONS.direct, ...(hold && { title: hold.pins ? "Let go to pin" : "Hold to pin…" }) }), ...items.slice(cut)];

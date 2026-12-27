@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
+import { HOLD_MS } from "../../src/options.js";
 import { createGateway, until } from "../setup.js";
 import { DOWN, LEFT, UP, createTerminal } from "../terminal.js";
 
@@ -77,9 +78,37 @@ test("in the page one that is held over the title is pinned, and it is not when 
   expect(order()).toBe("ana guri helper");
 });
 
+test("a right click in the middle of a drag ends it", async () => {
+  await reset();
+  await shows("direct", "guri,ana,helper");
+  await still();
+  const start = await boxOf("helper");
+  await mouse("mousePressed", start);
+  await mouse("mouseMoved", { ...start, y: start.y - 8 });
+  const there = { ...start, y: await titleAt() };
+  await mouse("mouseMoved", there);
+  await has(".row.holding", "helper");
+  await mouse("mousePressed", there, "right");
+  expect(await value('document.querySelector("#left :is(.dragged, .holding, .pins)")?.className ?? ""')).toBe("");
+  await mouse("mouseReleased", there, "right");
+  await mouse("mouseReleased", there);
+  await Bun.sleep(100);
+  expect(order()).toBe("guri ana helper");
+});
+
+test("one that is dragged past the end is out of the pinned ones, also when all of them are", async () => {
+  await reset();
+  for (const name of ["helper", "ana", "guri"]) guri.editChannel(guri.enter(`@${name}`, "emilia"), { pinned: true }, "emilia");
+  await shows("direct", "guri,ana,helper");
+  await still();
+  await drag("guri", (await boxOf("helper")).y + 40);
+  await isOrder("ana! helper! guri");
+});
+
 test("the menu and the keys do the same", async () => {
   await reset();
   await shows("direct", "guri,ana,helper");
+  await still();
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, await boxOf("ana"), "right");
   await click(".menu .item", "Pin");
   await isOrder("ana! guri helper");
@@ -108,6 +137,12 @@ test("in the terminal the mouse does it too", async () => {
   await terminal.sees("Hold to pin…");
   await terminal.sees("Let go to pin");
   await terminal.press(`\x1b[<0;${to}m`);
+  await isOrder("guri! ana helper");
+  const needs = at("Needs attention");
+  await terminal.press(`\x1b[<0;${at("@helper")}M`, `\x1b[<32;${needs}M`);
+  await Bun.sleep(HOLD_MS + 100);
+  expect(terminal.seen()).not.toMatch(/Hold to pin|Let go to pin/);
+  await terminal.press(`\x1b[<0;${needs}m`);
   await isOrder("guri! ana helper");
 });
 

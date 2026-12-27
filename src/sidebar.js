@@ -250,7 +250,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const row = byId(rows, id);
     if (side || (row?.view && !row.header)) enter(where, id);
     if (pins) pin(row, true);
-    else if (index !== undefined && row && !row.view && !row.apart) place(rows, row, index);
+    else if (index !== undefined && row && !row.view && !row.apart) drop(rows, row, index);
     else if (row) open(row, { clicked: true, action });
   }
 
@@ -260,13 +260,23 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const pin = ({ id }, pinned, more) => edit("PATCH /channels/:channel", { channel: id, pinned, ...more });
   const beforeOf = (row) => ({ before: row && !row.empty ? row.id : null });
 
-  /** Puts a channel before the row at an index, or at the end, among the ones of its level. The pinned ones stay over the others, and one that is taken out of there is not pinned anymore. */
-  function place(all, row, to) {
+  /** Where the row at an index is among the ones of its level, and how many of those are pinned. */
+  function levelAt(all, row, to) {
     const rows = siblings(all, row);
-    const pins = rows.filter(({ pinned }) => pinned).length;
-    const index = rows.filter((one) => all.indexOf(one) < to).length;
+    return { rows, pins: rows.filter(({ pinned }) => pinned).length, index: rows.filter((one) => all.indexOf(one) < to).length };
+  }
+
+  /** Leaves a channel before the row at an index, or at the end. One that is taken out of the pinned ones is not pinned anymore, and past the last of all it is out, also when all of them are pinned. */
+  function drop(all, row, to) {
+    const { rows, pins, index } = levelAt(all, row, to);
+    if (row.pinned && (index > pins || index === rows.length || to < all.indexOf(rows[0]))) pin(row, false, beforeOf(rows[Math.max(index, pins)]));
+    else place(all, row, to);
+  }
+
+  /** Puts a channel before the row at an index, or at the end, among the ones of its level. The pinned ones stay over the others. */
+  function place(all, row, to) {
+    const { rows, pins, index } = levelAt(all, row, to);
     if (!canMove(row)) return;
-    if (row.pinned && (index > pins || to < all.indexOf(rows[0]))) return void pin(row, false, beforeOf(rows[Math.max(index, pins)]));
     const at = row.pinned ? index : Math.max(index, pins);
     if (rows[at] !== row && rows[at - 1] !== row) edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at]) });
   }
