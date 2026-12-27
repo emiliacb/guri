@@ -9,6 +9,8 @@ export const saidIn = ({ said, content }) => said ?? content.text;
 export const isCommand = (message) => message.person && !message.content.quiet && saidIn(message).startsWith("/");
 /** Who started a turn, and with what. */
 export const askedIn = (rows) => rows.find((row) => row.asks);
+/** The last message of a turn that a person just wrote. What a routine sends is of a person too, but it says what `asked` it. */
+export const wroteIn = (rows) => rows.findLast((row) => row.asks && row.person && row.content.asked === undefined);
 
 /** @returns {State} the one of a bot that knows nothing of a channel yet */
 export const emptyState = (bot, channel) => ({ bot, channel, summary: "", past: [], turn: [], waiting: [] });

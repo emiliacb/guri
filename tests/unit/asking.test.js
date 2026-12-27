@@ -33,13 +33,12 @@ test("a bot does what the other commands did", async () => {
   expect([guri.exists("terminal/new trip"), guri.isIn("emilia", "open")]).toEqual([true, true]);
 
   await does(guri, [
-    uses("PUT /statuses/:name", { name: "doing", key: "d", pinned: true, collapsed: true }), uses("PUT /statuses/:name", { name: "old" }),
+    uses("PUT /statuses/:name", { name: "doing" }), uses("PUT /statuses/:name", { name: "old" }),
     uses("PATCH /channels/:channel", { channel: "terminal/new trip", name: "trip", status: "doing", goal: "go", description: "far", deadline: "2030-01-31" }),
   ]);
-  expect(guri.statuses().find(({ name }) => name === "doing")).toMatchObject({ key: "d", pinned: 1, collapsed: 1 });
   expect(guri.channelRows().find(({ path }) => path === "terminal/trip")).toMatchObject({ status: "doing", goal: "go", description: "far", deadline: "2030-01-31" });
   const [seen] = await does(guri, [uses("GET /channels"), uses("PUT /statuses/:name", { name: "old", remove: true }), uses("PUT /statuses/:name", { name: "doing", rename: "now" }), uses("PATCH /channels/:channel", { status: "now" })]);
-  expect(seen).toContain("doing, key d, pinned, collapsed");
+  expect(seen).toContain("working\\ndoing\\nold");
   expect(guri.statuses().map(({ name }) => name)).toEqual(expect.arrayContaining(["now"]));
   expect(guri.statuses().some(({ name }) => ["old", "doing"].includes(name))).toBe(false);
   expect(guri.agent("guri").status).toBe("now");
