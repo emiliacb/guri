@@ -5,7 +5,9 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loop } from "./loop.js";
 
@@ -15,6 +17,7 @@ const folder = process.argv[2];
 const running = new Set();
 let last = 0;
 
+/** Asks what is next, or tells something in the middle of a program that does the whole turn. */
 async function ask(done) {
   const n = ++last;
   const file = join(folder, String(n));
@@ -51,6 +54,51 @@ function run({ command: [name, ...args], env, seconds, maxChars }) {
   });
 }
 
+/** The address where the program of an agent finds the tools of guri, with MCP. Each one runs in the gateway. */
+async function serve(tools) {
+  const methods = {
+    initialize: ({ protocolVersion }) => ({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "guri", version: "1" } }),
+    ping: () => ({}),
+    "tools/list": () => ({ tools: tools.map(({ name, description, input_schema: inputSchema }) => ({ name, description, inputSchema })) }),
+    async "tools/call"({ name: tool, arguments: input = {} }) {
+      const { text, failed } = await ask({ tool, input });
+      return { content: [{ type: "text", text }], isError: failed };
+    },
+  };
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request.setEncoding("utf8")) body += chunk;
+    if (request.method !== "POST") return response.writeHead(405).end();
+    const { id, method, params } = JSON.parse(body);
+    if (id === undefined) return response.writeHead(202).end();
+    const answer = methods[method] ? { result: await methods[method](params) } : { error: { code: -32601, message: `${method} is not here` } };
+    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, ...answer }));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return `http://127.0.0.1:${server.address().port}/`;
+}
+
+/** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
+async function runWhole({ command: [name, ...args], env, input, only, tools, maxChars }) {
+  const url = await serve(tools);
+  const program = spawn(name, args.map((arg) => arg.replaceAll("{tools}", url)), { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
+  ended.catch(() => {}); // it can fail while a line is told
+  running.add(program);
+  let output = "";
+  program.stderr.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-maxChars); });
+  program.stdin.on("error", () => {}).end(input);
+  for await (const line of createInterface({ input: program.stdout })) {
+    if (!line.startsWith("{") || !only.includes(JSON.parse(line).type)) continue;
+    if (!(await ask({ line })).stop) continue;
+    kill(program);
+    break;
+  }
+  const code = await ended;
+  running.delete(program);
+  return { output, code };
+}
+
 /** What the gateway answered and nobody read can have a token of the environment of a command. */
 function end(code) {
   rmSync(folder, { recursive: true, force: true });
@@ -61,6 +109,6 @@ process.on("SIGTERM", () => {
   running.forEach(kill);
   end(143);
 });
-await loop(ask, run);
+await loop(ask, (program) => program.tools ? runWhole(program) : run(program));
 process.stdout.write('{"over":true}\n');
 end(0); // what a command left in the background does not keep it here

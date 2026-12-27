@@ -169,6 +169,14 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * with `stop` as "tool_use". To end it is "end_turn", or "refusal" if it will not answer. It throws a Fatal if trying again is useless, with `badAccount` if it is because of the account.
  * @typedef {(request: { key?: string, account?: string, model: string, system: string, messages: ChatMessage[], tools: object[], effort: string, maxTokens: number, seconds: number }, who: Who) => Promise<{ content: Block[], stop: string }>} Ask
  */
+/**
+ * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
+ * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and `read` gets the ones whose `type` is in
+ * `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer.
+ * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string }, who: Who) => {
+ *   program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] },
+ *   read: (line: any) => { blocks?: Block[], results?: { id: string, text: string, failed?: boolean }[], end?: string } }} Whole
+ */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
 
@@ -373,11 +381,11 @@ export class Guri extends Db {
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
     this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [new RegExp(`^${path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), path]);
-    /** @type {{ name: string, path: string, agent?: string, account?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
+    /** @type {{ name: string, path: string, agent?: string, account?: Path, turn?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
     this.models = [...paths.values()].flatMap(({ path, models }) => {
       const [, kind, name] = path.match(ASK) ?? [];
       const agent = kind === "agent" ? name : undefined;
-      return (kind ? models ?? [agent].filter(Boolean) : []).map((model) => ({ name: model, path, agent, account: paths.get(path.replace(/ask$/, "account")) }));
+      return (kind ? models ?? [agent].filter(Boolean) : []).map((model) => ({ name: model, path, agent, account: paths.get(path.replace(/ask$/, "account")), turn: paths.get(path.replace(/ask$/, "turn")) }));
     });
   }
 

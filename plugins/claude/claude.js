@@ -58,6 +58,14 @@ function toPrompt(messages) {
   }));
 }
 
+function problemOf(text) {
+  const problem = cut(text || "it did not answer", 300);
+  if (/ 401 /.test(problem)) return Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
+  return new Fatal(`Claude Code: ${problem}`);
+}
+
+const inputOf = (messages) => `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`;
+
 /** @type {import("guri").Ask} */
 export async function askCode({ account, system, messages, tools, effort, seconds }, { call }) {
   const calls = { type: "array", items: { type: "object", properties: { name: { enum: tools.map(({ name }) => name) }, input: { type: "object" } }, required: ["name", "input"] } };
@@ -68,7 +76,7 @@ export async function askCode({ account, system, messages, tools, effort, second
       "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
       "--append-system-prompt", `${system}\n\n${CODE_PROMPT}\n${JSON.stringify(tools)}`,
     ],
-    input: `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`,
+    input: inputOf(messages),
     env: { CLAUDE_CODE_OAUTH_TOKEN: account },
     maxChars: 1_000_000, // only the last line is read
     home: ["HOME", "CLAUDE_CONFIG_DIR"], // empty, so there is no login to find in the real one or in the keychain, or another key to use
@@ -77,11 +85,46 @@ export async function askCode({ account, system, messages, tools, effort, second
 
   const last = output.trim().split("\n").at(-1);
   const { is_error: failed, result, structured_output: step } = last.startsWith("{") ? JSON.parse(last) : {};
-  if (failed || !step) {
-    const problem = cut(errors.trim() || result || "it did not answer", 300);
-    if (/ 401 /.test(problem)) throw Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-    throw new Fatal(`Claude Code: ${problem}`);
-  }
+  if (failed || !step) throw problemOf(errors.trim() || result);
   const used = step.calls.map(({ name, input }) => ({ type: "tool_use", id: `call_${crypto.randomUUID().slice(0, 8)}`, name, input }));
   return { content: [...(step.text ? [{ type: "text", text: step.text }] : []), ...used], stop: used.length ? "tool_use" : "end_turn" };
+}
+
+const OWN = "mcp__guri__";
+const WHOLE_PROMPT = `You work from guri, a chat, with your own tools and with the ones of guri, whose names begin here with ${OWN}: its read is ${OWN}read. To run a command use your own Bash. The person reads only the last text that you write.`;
+
+/** A whole turn of Claude Code in the machine of the agent. @type {import("guri").Whole} */
+export function runCode({ account, system, messages, effort }) {
+  let said = [];
+  return {
+    program: {
+      command: [
+        "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--effort", effort,
+        "--permission-mode", "bypassPermissions", "--tools", "Bash,Read,Edit,Write,WebFetch,WebSearch", // what asks, waits or opens agents is of guri
+        "--mcp-config", JSON.stringify({ mcpServers: { guri: { type: "http", url: "{tools}" } } }), "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
+        "--append-system-prompt", `${system}\n\n${WHOLE_PROMPT}`,
+      ],
+      input: inputOf(messages),
+      env: { CLAUDE_CODE_OAUTH_TOKEN: account, MCP_TOOL_TIMEOUT: String(86_400_000), ENABLE_TOOL_SEARCH: "false" },
+      hide: [account],
+      only: ["assistant", "user", "result"],
+    },
+    read({ type, message, parent_tool_use_id: inner, is_error: failed, result }) {
+      if (type === "result") {
+        if (failed) throw problemOf(result);
+        return { end: result ?? "" };
+      }
+      if (inner || !Array.isArray(message.content)) return {}; // of an agent that it opened
+      if (type === "user") {
+        const results = message.content.filter((block) => block.type === "tool_result").map(({ tool_use_id: id, content, is_error }) => ({ id, failed: is_error, text: typeof content === "string" ? content : (content ?? []).map((block) => block.text ?? `[${block.type}]`).join("\n") }));
+        return { results };
+      }
+      said.push(...message.content.filter((block) => block.type === "text").map(({ text }) => ({ type: "text", text })));
+      const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name: name.replace(OWN, ""), input }));
+      if (!uses.length) return {};
+      const blocks = [...said, ...uses];
+      said = [];
+      return { blocks };
+    },
+  };
 }

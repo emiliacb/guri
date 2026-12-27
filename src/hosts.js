@@ -72,10 +72,11 @@ export function createHosts(guri) {
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
-    /** The path that runs a whole turn in the host of a bot, or nothing if it only runs programs, or if the machine of the bot is not on: only a command starts it. */
-    async turnOf(who) {
+    /** The path that runs a whole turn in the host of a bot, or nothing if it only runs programs, or if the machine of the bot is not on: only a command starts it, or a bot that is a program (`starts`). */
+    async turnOf(who, starts) {
       const path = `host/${hostOf(who)}/turn`;
       if (!guri.paths.has(path) || !check(hostOf(who), personOf(who))) return;
+      if (starts) return path;
       const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
       return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who)) ? path : undefined;
     },

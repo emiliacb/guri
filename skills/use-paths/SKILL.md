@@ -108,8 +108,9 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines, agent/machines/refresh | code | What the machine of each bot does, and that it changed |
-| model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
+| model/ask | code | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
+| agent/<name>/turn | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own. `Whole` in src/guri.js says what it returns |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |

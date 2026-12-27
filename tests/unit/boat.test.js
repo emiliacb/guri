@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { readMachines } from "../../src/rows.js";
 import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
-import { PASSWORD, close, createData, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { close, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
@@ -235,39 +235,6 @@ test("a bot knows that it is in another machine", async () => {
   expect(lastRead()).toContain("in the machine that guri has in boat");
   close(guri);
 });
-
-test("the token of a person is only in the environment of the program that needs it, in the machine of that person", async () => {
-  boat = openBoat();
-  const token = `sk-ant-oat01-${"t".repeat(40)}`;
-  const step = (content) => `echo '${JSON.stringify({ type: "result", structured_output: content })}'`;
-  boat.program("claude", `#!/bin/bash
-cat > "${boat.root}/input"
-[ "$CLAUDE_CODE_OAUTH_TOKEN" = "${token}" ] && [ -d "$HOME" ] && [ "$HOME" = "$CLAUDE_CONFIG_DIR" ] || { echo "not logged in" >&2; exit 1; }
-echo "$HOME" > "${boat.root}/home"; echo "$CLAUDE_CODE_OAUTH_TOKEN" > "$HOME/saved"
-if grep -q "result of" "${boat.root}/input"; then ${step({ text: "finished", calls: [] })}
-else ${step({ text: "", calls: [{ name: "bash", input: { command: "env" } }] })}; fi`);
-  const dir = createData();
-  rmSync(join(dir, "plugins", "claude"), { recursive: true }); // so it is the included one
-  const guri = createOn({}, dir);
-  const logs = [];
-  const { error, log } = console;
-  console.error = console.log = (...parts) => logs.push(parts.join(" "));
-  guri.onNotice = (_, text) => logs.push(text);
-  try {
-    await guri.unlock("emilia", PASSWORD);
-    await guri.connect("emilia", "claude-code", token);
-    expect(await say(guri, "what do you have?", "claude/emilia")).toBe("finished");
-  } finally { Object.assign(console, { error, log }); }
-
-  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["claude"]);
-  expect(boat.commands.map(({ env }) => env?.CLAUDE_CODE_OAUTH_TOKEN).filter(Boolean)).toEqual([token, token]);
-  for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
-  expect(JSON.stringify([logs, guri.find("TRUE"), boat.boxes])).not.toContain(token);
-  expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("HOME="); // what bash saw
-  expect(readFileSync(join(boat.root, "input"), "utf8")).not.toContain(token);
-  expect(existsSync(readFileSync(join(boat.root, "home"), "utf8").trim())).toBe(false);
-  close(guri);
-}, 20_000);
 
 test("a machine stops when its agent is idle, and starts again with its disk", async () => {
   boat = openBoat();

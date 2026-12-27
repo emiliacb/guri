@@ -13,6 +13,8 @@ import { askedIn, callsOf } from "./turns.js";
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
 const CUT_CHARS = 200_000; // of a turn that was cut, for the next one, which has to fit too
+const ERROR_CHARS = 1_000; // of what the program of an agent says when it fails
+const WHOLE = "whole"; // instead of the id of a command, the program that does the whole turn
 const RETRY_MS = [5_000, 30_000, 120_000];
 
 /** @typedef {import("./guri.js").Work} Work */
@@ -79,10 +81,11 @@ export function createWork(guri) {
   /** Runs the loop of a turn in the machine of the bot, or here with only its commands there. */
   async function turn(bot, work, signal, at) {
     const who = whoOf(bot, work, signal);
-    const open = (until) => following({ ...at, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
+    const { id } = askedIn(work.rows);
+    const open = (until) => following({ ...at, id, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
     const first = work.rows.find(({ content }) => content.blocks);
-    at.there ??= ((first ? first.content.inside : at.whole) && await guri.hosts.turnOf(who)) || "";
-    if (at.there) return void await turnInside(guri, at.there, askedIn(work.rows).id, open, who);
+    at.there ??= ((first ? first.content.inside : at.whole) && await guri.hosts.turnOf(who, Boolean(guri.modelOf(bot).turn))) || "";
+    if (at.there) return void await turnInside(guri, at.there, id, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
@@ -115,19 +118,24 @@ export function createWork(guri) {
     const { bot, look, next, signal } = at;
     const openIn = (work) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ row }) => row?.content.result === undefined);
     const finish = (work, { call, row }, { text, failed, ...after }) => {
-      const later = Object.keys(after).length > 0;
-      say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, row);
+      say(bot, work, { call: call.id, result: withLater(text, after), failed, after: Object.keys(after).length ? after : undefined }, row);
     };
     const isCommand = ({ name }) => guri.usable("bot").some(({ as, path, plugin }) => as === name && path === "bash/run" && !plugin);
 
+    const whole = guri.modelOf(bot).turn && at.there ? wholeOf(at, openIn, finish) : undefined;
+
     return async (done, known) => {
       signal.throwIfAborted();
+      if (done?.line) return whole.hear(done.line);
+      if (done?.tool) return whole.use(done);
+      if (done?.id === WHOLE && whole.isOver(done)) return;
       const ended = done && openIn(next()).find(({ call, row }) => row && call.id === done.id && isCommand(call)); // also while the gateway closes, because it was done
       if (ended) finish(next(), ended, { text: done.text, failed: done.failed });
 
       for (;;) {
         const work = look();
         if (work?.type === "step") {
+          if (whole && !isFull(work)) return { id: WHOLE, program: await whole.open(work) };
           await trying(at, step);
           if (next()?.type !== "tool") return;
           continue;
@@ -154,6 +162,68 @@ export function createWork(guri) {
         signal.throwIfAborted();
         return { id: call.id, program };
       }
+    };
+  }
+
+  const withLater = (text, after) => Object.keys(after).length ? `${text}\n[it applies when this answer ends]` : text;
+
+  /** The turn of an agent whose program does all of it in its machine, with tools of its own. What it does is saved as the steps of any other one. */
+  function wholeOf(at, openIn, finish) {
+    const { bot, look, next, signal, id } = at;
+    const isMine = (work) => work && askedIn(work.rows).id === id;
+    const used = new Map(); // what the tools of guri did, by how it asked for them, until it says that it got it
+    const nameOf = (name, input) => `${name} ${JSON.stringify(input)}`;
+    let agent;
+
+    async function open(work) {
+      const who = whoOf(bot, work, signal);
+      const began = beganIn(work) ?? Date.now();
+      const { env, secrets } = await guri.call("bash/env", {}, who);
+      const { history, tools, ...request } = await requestOf(bot, work.channel, work.rows, began, who);
+      const { program, read } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true }, who);
+      const hide = [...secrets, ...program.hide];
+      const mine = guri.usable("bot").filter(({ path, plugin }) => path === "bash/run" && !plugin).map(({ as }) => as); // it has its own
+      agent = { read, hide, began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
+      return agent.program;
+    }
+
+    return {
+      open,
+      /** @returns {Promise<{ stop: boolean }>} whether it did all that one answer can have */
+      async hear(line) {
+        if (!isMine(look())) return {}; // it ended before
+        if (!agent) await open(look()); // the gateway opened again in the middle
+        const { blocks, results = [], end } = agent.read(JSON.parse(agent.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), line)));
+        const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));
+        if (isNew) {
+          saveStep(bot, look(), blocks, at.there, agent.began);
+          for (const block of blocks) if (block.type === "tool_use") say(bot, look(), { call: block.id });
+        }
+        for (const result of results) {
+          const one = openIn(look()).find(({ call }) => call.id === result.id);
+          if (!one) continue;
+          const key = nameOf(one.call.name, one.call.input);
+          finish(look(), one, used.get(key) ?? { text: result.text, failed: result.failed });
+          used.delete(key);
+        }
+        const work = look();
+        if (end !== undefined) conclude(bot, work, end);
+        return { stop: end === undefined && work.type === "step" && isFull(work) };
+      },
+      async use({ tool, input }) {
+        const outcome = await run("bot", tool, input, look(), bot, signal);
+        signal.throwIfAborted();
+        used.set(nameOf(tool, input), outcome);
+        const { text, failed, ...after } = outcome;
+        return { text: withLater(text, after), failed };
+      },
+      /** Whether its answer ended the turn. If it has to go on without the program, it is because it did too much. */
+      isOver({ text }) {
+        const work = next();
+        if (!isMine(work)) return true;
+        if (!isFull(work)) throw new Error(`the program of ${bot} ended without an answer: ${text}`);
+        return false;
+      },
     };
   }
 
@@ -207,19 +277,31 @@ export function createWork(guri) {
     move(work, after);
   }
 
+  /** Whether a turn did all that one answer can have. */
+  const isFull = ({ rows, steps, channel }) => steps >= guri.setting("max_steps", guri.channelPath(channel)) || rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0) >= TURN_CHARS;
+
+  /** When a turn began, if it has a step. */
+  function beganIn({ rows }) {
+    const first = rows.find((row) => row.content.blocks);
+    return first && (first.content.began ?? first.at);
+  }
+
+  const saveStep = (bot, work, blocks, there, began) => say(bot, work, { blocks, ...(!work.steps && { began, inside: there ? true : undefined }) });
+
   async function step(bot, work, signal, { there }) {
-    const size = work.rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0);
-    const isCut = work.steps >= guri.setting("max_steps", guri.channelPath(work.channel)) || size >= TURN_CHARS;
-    const isChat = guri.chats.has(work.channel);
-    const who = { ...askers(work.rows), bot, channel: work.channel };
-    const first = work.rows.find((row) => row.content.blocks);
-    const began = first ? first.content.began ?? first.at : Date.now();
-    const { content, stop, text } = await (isCut ? lastWords(bot, work, signal, began, isChat) : ask(bot, work.channel, work.rows, signal, began));
+    const isCut = isFull(work);
+    const began = beganIn(work) ?? Date.now();
+    const { content, stop, text } = await (isCut ? lastWords(bot, work, signal, began, guri.chats.has(work.channel)) : ask(bot, work.channel, work.rows, signal, began));
     signal.throwIfAborted();
-    if (stop === "tool_use" && !isCut) return void say(bot, work, { blocks: content, ...(!first && { began, inside: there ? true : undefined }) });
+    if (stop === "tool_use" && !isCut) return void saveStep(bot, work, content, there, began);
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
-    const reply = isCut ? text : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
+    conclude(bot, work, isCut ? text : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim(), isCut);
+  }
+
+  /** The answer of a bot, which ends its turn. */
+  function conclude(bot, work, reply, isCut) {
+    const isChat = guri.chats.has(work.channel);
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
@@ -290,10 +372,12 @@ export function createWork(guri) {
   async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
-    const now = toChat(rows.map((row) => wholeAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
-    const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...now] }, who);
+    const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...nowOf(rows, began)] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
+
+  /** What a provider gets of a turn: it does what each one asked in their own words, not in the ones of who changed them. */
+  const nowOf = (rows, began) => toChat(rows.map((row) => wholeAt(row, began, row.author)), false, guri.images);
 
   /** A message with the text that it had at a time, or with the last one of an author until then. */
   function textAt(row, time = Date.now(), by) {

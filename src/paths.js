@@ -510,18 +510,20 @@ export function createPaths(guri) {
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
     "model/ask": {
-      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
+      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds", "whole?"], help: "the next step of a bot, from the provider or the agent that has its model, or with whole how to run all of its turn, as Whole in guri.js says",
       /** With the key or the account that its path says it needs. */
-      async run({ model, ...request }, who) {
+      async run({ model, whole, ...request }, who) {
         const payer = who.starter ?? who.person;
-        const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
+        const { path, account, turn } = guri.models.find(({ name }) => name === model) ?? {};
         if (!path) throw new Fatal(`no provider offers the model ${model}`);
         const { key } = guri.paths.get(path);
-        return guri.call(path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(payer, model, who.bot) }, who).catch((error) => {
+        const failed = (error) => {
           if (error.badAccount) delete guri.unlocked.get(payer)?.accounts[model]; // so the next message asks for another one
           if (error.badAccount) guri.onSettings();
           throw error;
-        });
+        };
+        const answer = await guri.call(whole ? turn.path : path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(payer, model, who.bot) }, who).catch(failed);
+        return whole ? { ...answer, read: (line) => { try { return answer.read(line); } catch (error) { return failed(error); } } } : answer;
       },
     },
   };
