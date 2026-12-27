@@ -58,8 +58,8 @@ function blockNode(app, block, key) {
 const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
 
 /** It has its place before it arrives, and is its name if it cannot be read. */
-function imageNode(app, name, [width, height], key) {
-  const scale = Math.min(1, LARGEST.width / width, LARGEST.height / height);
+export function imageNode(app, name, [width, height], key, largest = LARGEST) {
+  const scale = Math.min(1, largest.width / width, largest.height / height);
   return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: 10, fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, maxw: WIDEST }) };
 }
 
