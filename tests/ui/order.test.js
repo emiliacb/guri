@@ -103,6 +103,12 @@ test("one that is dragged past the end is out of the pinned ones, also when all 
   await still();
   await drag("guri", (await boxOf("helper")).y + 40);
   await isOrder("ana! helper! guri");
+  guri.editChannel(guri.enter("@guri", "emilia"), { pinned: true }, "emilia");
+  await shows("direct", "guri,ana,helper");
+  await still();
+  await drag("helper", (await boxOf("helper")).y + 6);
+  await Bun.sleep(100);
+  expect(order()).toBe("guri! ana! helper!");
 });
 
 test("the menu and the keys do the same", async () => {
@@ -138,6 +144,11 @@ test("in the terminal the mouse does it too", async () => {
   await terminal.sees("Let go to pin");
   await terminal.press(`\x1b[<0;${to}m`);
   await isOrder("guri! ana helper");
+  const [own, other] = [at("@helper"), at("@ana")];
+  await terminal.press(`\x1b[<0;${own}M`, `\x1b[<32;${other}M`, `\x1b[<2;${other}M`, `\x1b[<2;${other}m`, `\x1b[<0;${other}m`);
+  await Bun.sleep(100);
+  expect([order(), terminal.seen().includes("Unpin")]).toEqual(["guri! ana helper", false]);
+  expect(terminal.seen()).not.toContain("Notify me of");
   const needs = at("Needs attention");
   await terminal.press(`\x1b[<0;${at("@helper")}M`, `\x1b[<32;${needs}M`);
   await Bun.sleep(HOLD_MS + 100);

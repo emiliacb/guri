@@ -18,7 +18,8 @@ export function createShift({ navigation, redraw }) {
     const mine = middle(tops[at]) + by;
     const below = tops.findIndex((one, i) => i !== at && middle(one) > mine);
     const { timer, pins } = carried ?? {};
-    carried = { id, by, over: below < 0 ? all.length : below, timer, pins };
+    const isThere = Math.abs(by) < tops[at].height / 2; // still in its own place
+    carried = { id, by, over: isThere ? at : below < 0 ? all.length : below, timer, pins };
     const isOver = canPin(all[at]) && !all[at].pinned && mine >= title.top && mine < title.top + title.height;
     if (isOver === Boolean(timer)) return;
     clearTimeout(timer);

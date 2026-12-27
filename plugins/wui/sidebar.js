@@ -304,13 +304,14 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     }
     const all = placed();
     const below = all.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
-    held.index = below < 0 ? all.length : below;
+    const isThere = Math.abs(clientY - held.y) < held.node.offsetHeight / 2; // still in its own place
+    held.index = isThere ? all.indexOf(held.node) : below < 0 ? all.length : below;
     held.node.classList.add("dragged");
     const title = canPin(held.node.row) && !held.node.row.pinned && [...rows.children].find(({ row }) => row.section === "direct").getBoundingClientRect();
     holdOver(Boolean(title) && clientY >= title.top && clientY < title.bottom);
     held.node.style.transform = `translateY(${clientY - held.y}px)`;
     for (const [i, one] of all.entries()) {
-      one.classList.toggle("before", !held.timer && i === held.index);
+      one.classList.toggle("before", !held.timer && i === held.index && one !== held.node);
       one.classList.toggle("after", !held.timer && i === all.length - 1 && held.index === all.length);
     }
   });
