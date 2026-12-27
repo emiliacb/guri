@@ -13,8 +13,8 @@ export const PORT = 4821;
 const MAX_BODY = 16 * 1024 * 1024; // of a request: an image, mostly
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
 const HEADERS = {
-  // blob: is for the images of the messages, which a page asks for with its token
-  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  // blob: is for the images of the messages, which a page asks for with its token. A video of a link is read from where it is
+  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
@@ -54,6 +54,11 @@ function filesOf(plugins, { plugin, browser }) {
   return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
 }
 
+/** What changes when a file of the page does. */
+function codeOf(plugins, page) {
+  return `"${Bun.hash([...filesOf(plugins, page)].map(([path, file]) => `${path} ${Bun.file(file).lastModified} ${Bun.file(file).size}`).join("\n"))}"`;
+}
+
 /**
  * @param {object} options
  * @param {string} options.listen the address and the port, like 127.0.0.1:4821
@@ -78,7 +83,8 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
     const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || origins.includes(origin));
     const file = known && page && request.method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
-    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, "content-type": TYPES[extname(file)] } }) : await api(request, from);
+    const code = pathname === "/" && file ? { etag: codeOf(plugins, page) } : {}; // the page asks for it to know if it has to be loaded again
+    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } }) : await api(request, from);
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }

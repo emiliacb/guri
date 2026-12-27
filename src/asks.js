@@ -3,7 +3,8 @@ const SAYS = [
   ["spend your key with a model, as often as it wants", "model/ask"],
   ["do anything that your bots can do", "path/call"],
   ["run commands on the computer of the gateway", "bash/run", "program/run"],
-  ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again"],
+  ["say when the computers of your bots stop, and have them stopped", "agent/stops", "agent/closing"],
+  ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again", "later/change"],
   ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
   ["replace the sentence of a chat", "chat/summary"],
   ["replace the texts in its own channel", "own/keep"],
@@ -20,7 +21,7 @@ const SAYS = [
   ["send notices to the owner", "plugin/notice"],
   ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],
   ["add and remove stickers and images", "POST /stickers", "DELETE /stickers/:name", "POST /images"],
-  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "session/quit"],
+  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PATCH /sidebars", "PUT /sidebars", "session/quit"],
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
 export const QUIET = ["secret/read", "chat/read", "own/read", "message/read", "message/recall", "later/list", "agent/heard", "agent/working", "model/offered", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];

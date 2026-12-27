@@ -1,17 +1,18 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
-use crate::base64;
+use crate::places::Places;
+use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
 use rubric_window::{HAS_CORE, markdown, options};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
-use rune::{AppHandle, Color, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+use rune::{AppHandle, Color, El, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
 /// A text that the person writes.
 pub struct Field {
@@ -52,14 +53,20 @@ pub struct Ui {
     is: u64,
     edits: u64,
     pub parts: HashMap<String, Value>,
+    /// What the fields show of other pages, by whether it is the draft and the path.
+    embeds: HashMap<(bool, String), Value>,
     pub fields: HashMap<String, Field>,
     /// The ones that the plugin forgot, while a tree still shows them: what closes is drawn with them.
     pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
+    /// The pictures that were pressed to move.
+    pub played: HashSet<String>,
     /// The ones of the previews, which the field draws too.
     previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
+    /// Where the parts of the sidebars are.
+    pub places: Places,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
@@ -83,6 +90,10 @@ pub struct Ui {
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
+    /// How high each message that stays is, by its key.
+    pub heights: HashMap<String, f32>,
+    /// The keys of the ones that stay whose top is over the screen, and with "small " before it of the ones that are small.
+    pub moved: HashSet<String>,
     /// Which line of the page that was read stays where it is, and how far below the top of what will scroll.
     held: Option<(usize, f32)>,
 }
@@ -166,7 +177,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -196,6 +207,9 @@ impl HasField for Ui {
     fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
         say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
     }
+    fn drawn(&self, path: &str, is_dark: bool) -> Option<El> {
+        self.embeds.get(&(self.shows_draft, path.to_string())).map(|tree| draw::embed(self, tree, is_dark))
+    }
     fn text_changed(&mut self, _: &mut Tx) {
         if self.shows_draft {
             self.typed += 1;
@@ -217,6 +231,11 @@ fn has_field(node: &Value, name: &str) -> bool {
 }
 
 impl Ui {
+    /// Whether a key is for the list of the field, which has it before the plugin.
+    pub fn is_choosing(&self, name: &str) -> bool {
+        matches!(name, "escape" | "enter" | "tab" | "up" | "down") && options::is_seen(self.field())
+    }
+
     /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
     pub fn color(&self, name: &str, dark: bool) -> Color {
         let (name, percent) = name.split_once('/').map_or((name, None), |(name, percent)| (name, percent.parse::<f32>().ok()));
@@ -249,12 +268,23 @@ impl Ui {
         }
     }
 
-    /// The key of the line of a heading of the note.
-    fn heading(&self, at: usize) -> Option<String> {
+    /// What to scroll to so that the node of `key` is seen.
+    fn place(&self, key: &str) -> String {
+        let around = format!("around {key}"); // the arrows name a message, and what stays is around it
+        let stays = [key, around.as_str()].into_iter().find(|key| self.heights.contains_key(*key));
+        stays.map_or_else(|| key.to_string(), |key| format!("place {key}"))
+    }
+
+    /// The lines of the note that are headings.
+    pub fn headings(&self) -> impl Iterator<Item = usize> {
         let note = &self.note.note;
         let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
-        let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
-        Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+        (0..note.lines.len()).filter(move |line| note.look(*line, None).style & is_heading != 0)
+    }
+
+    /// The key of the line of a heading of the note.
+    fn heading(&self, at: usize) -> Option<String> {
+        Some(format!("{NOTE}/lines/{}", self.note.note.lines[self.headings().nth(at)?].id))
     }
 
     /// Tells the plugin which formats has what is selected in the field, when that changes.
@@ -304,9 +334,17 @@ impl Ui {
                 "part" => {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
+                    if value.as_str() == Some("root") {
+                        self.places.hear(&tree, self.by_keys);
+                        tx.request_poll();
+                    }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
+                }
+                "embed" => {
+                    let key = (value.get("draft").and_then(Value::as_bool) == Some(true), string(value, "path").to_string());
+                    self.embeds.insert(key, value.get("tree").cloned().unwrap_or_default());
                 }
                 "theme" => {
                     self.light = colors(value.get("light"));
@@ -315,7 +353,7 @@ impl Ui {
                         let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
                         Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
                     };
-                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, light: of(false), dark: of(true), ..Theme::default() };
+                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, radius: 12.0, light: of(false), dark: of(true), ..Theme::default() };
                     let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
                     self.draft.theme = Theme { height: 1.5, widest: f32::INFINITY, light: raised(false), dark: raised(true), ..self.note.theme };
                 }
@@ -325,7 +363,7 @@ impl Ui {
                         Err(error) => eprintln!("the icon {name}: {error:?}"),
                     }
                 },
-                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data")),
+                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data"), string(&message, "still")),
                 "keys" => self.keys = value.clone(),
                 "menu" => if let Some(handle) = &self.handle {
                     if let Err(error) = handle.set_menu(bar_of(value)) {
@@ -341,7 +379,7 @@ impl Ui {
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
                     self.edits = 0;
                 }
-                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(&mut self.note, &value.to_string()) {
+                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(if value.get("draft").and_then(Value::as_bool) == Some(true) { &mut self.draft } else { &mut self.note }, &value.to_string()) {
                     eprintln!("the plugin of the field: {error}");
                 },
                 "answer" => if let Ok(number) = string(value, "number").parse() {
@@ -389,12 +427,12 @@ impl Ui {
                         tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
                     }
                 },
-                "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "reveal" => tx.scroll_into_view(&self.place(value.as_str().unwrap_or(""))),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
                     tx.scroll_key_to(key, 12.0);
                 },
-                "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
+                "center" => tx.scroll_center_in_instant("under", self.place(value.as_str().unwrap_or(""))),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),
@@ -406,11 +444,16 @@ impl Ui {
         }
     }
 
-    fn image(&mut self, name: &str, data: &str) {
+    /// One that moves has a `still` too, which is drawn for less motion and in the fields.
+    fn image(&mut self, name: &str, data: &str, still: &str) {
         if let Some(cache) = &self.cache {
             let image = cache.load(base64::decode(data));
+            let still = (!still.is_empty()).then(|| cache.load(base64::decode(still)));
             if name.starts_with("preview ") {
-                self.previews.borrow_mut().insert(name.to_string(), image.clone());
+                self.previews.borrow_mut().insert(name.to_string(), still.clone().unwrap_or_else(|| image.clone()));
+            }
+            if let Some(still) = still {
+                self.images.insert(format!("still {name}"), still);
             }
             self.images.insert(name.to_string(), image);
         }

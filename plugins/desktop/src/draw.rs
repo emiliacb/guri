@@ -1,15 +1,22 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+mod sides;
+mod table;
+
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
-use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
+use crate::reading;
+use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
+
+mod sticky;
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
@@ -38,20 +45,28 @@ struct Drawing<'a> {
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let dark = cx.system_dark();
     let width = cx.window_width();
+    ui.places.size.set([width, cx.window_size().1]);
+    ui.places.calm.set(cx.system_reduced_motion());
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
     ui.tell_formats();
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
+    let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
-    cx.help_look(drawing.tooltip());
+    cx.help_look(tooltip(ui, dark, drawing.less));
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+}
+
+/// What a field of Rubric shows of another page.
+pub fn embed(ui: &Ui, tree: &Value, dark: bool) -> El {
+    Drawing { ui, note: &Cell::new(None), dark, chosen: false, group: "", less: true, clicks: false }.node(tree)
 }
 
 fn children(node: &Value) -> &[Value] {
@@ -96,25 +111,6 @@ impl Drawing<'_> {
         self.ui.color(name, self.dark)
     }
 
-    fn tooltip(&self) -> HelpLook {
-        HelpLook::system(self.dark)
-            .fill(self.color("raised"))
-            .ink(self.color("text"))
-            .ring(1.0, self.color("line"))
-            .radius(7.0)
-            .padding(10.0, 5.0)
-            .font(TextStyle::new(12.5, 400.0).lh(18.0))
-            .max_width(Some(320.0))
-            .keycaps(Color::srgb(0).alpha(0.0), self.color("quiet"), TextStyle::new(11.5, 400.0).lh(18.0), false)
-            .keycap_shape(18.0, 0.0, 0.0, 0.0, 7.0)
-            .shadows([Shadow { x: 0.0, y: 4.0, blur: 14.0, spread: 0.0, color: Color::srgb(0).alpha(0.14), inset: false }])
-            .margin(8.0)
-            .delay(0.6)
-            .on_focus(true)
-            .skip_delay(0.4)
-            .fade(0.125, 0.125, if self.less { 1.0 } else { 0.97 })
-    }
-
     fn part(&self, name: &str) -> El {
         self.ui.parts.get(name).map_or_else(rune::el, |tree| self.node(tree))
     }
@@ -148,7 +144,7 @@ impl Drawing<'_> {
                 span = span.color(self.color(color));
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
-                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(5.0)));
+                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0)));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
@@ -203,49 +199,24 @@ impl Drawing<'_> {
         if name == NOTE {
             made = made.on_focus_change(|_: &mut Ui, is_focused, _: &mut Tx| say(json!({ "within": is_focused })));
         }
+        if let Some(what) = node.get("blur").cloned() { made = made.on_focus_change(move |_: &mut Ui, is_focused, _: &mut Tx| if !is_focused { act(&what) }); }
         if let Some(what) = node.get("submit").cloned() {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
         made
     }
 
-    /// The rows of a table, with each column as wide as in a browser: its longest word, and a part of the room that is left, as large as what it needs to be in one line.
-    fn rows(&self, node: &Value) -> (GridTrack, Vec<El>) {
-        let rows = children(node).chunks(number(node.get("columns")).map_or(1, |columns| columns.max(1.0) as usize));
-        let mut widths = vec![(0.0_f32, 0.0_f32); rows.clone().next().map_or(0, <[Value]>::len)];
-        for cells in rows.clone() {
-            for (cell, width) in cells.iter().zip(&mut widths) {
-                let (least, most) = self.widths(cell);
-                *width = (width.0.max(least), width.1.max(most));
-            }
-        }
-        let (least, most) = widths.iter().fold((0.0, 0.0), |(least, most), one| (least + one.0, most + one.1));
-        let row = |cells: &[Value]| rune::row().children(cells.iter().zip(&widths).map(|(cell, (least, most))| self.node(cell).grow(most - least).flex_basis(*least).min_w(*least)));
-        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), rows.map(row).collect())
-    }
-
-    /// Of a cell: with its longest word, and in one line or as wide as it can be.
-    fn widths(&self, cell: &Value) -> (f32, f32) {
-        let Some(written) = children(cell).first() else { return (0.0, 0.0) };
-        let size = number(written.get("size")).unwrap_or(14.0);
-        let (mut text, mut spans, mut side) = (String::new(), Vec::new(), number(cell.get("pr")).unwrap_or(0.0));
-        for run in written.get("runs").and_then(Value::as_array).unwrap_or(&[]) {
-            let from = text.len();
-            text.push_str(string(run, "s"));
-            spans.push(span_of(run, from, text.len(), size));
-            if run.get("fill").is_some() {
-                side += size * CODE_SIDE * 2.0;
-            }
-        }
-        let (word, line) = rune::text::content_widths(&text, &spans, self.font(written));
-        let least = if is(written, "anywhere") { 0.0 } else { word + side }.max(number(cell.get("minw")).unwrap_or(0.0));
-        (least, (line + side).min(450.0).max(least))
-    }
-
     fn node(&self, node: &Value) -> El {
+        if let Some(how) = node.get("stays") {
+            return self.stays(node, how);
+        }
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
             "part" => self.part(string(node, "name")),
+            "sides" => return self.sides(node),
+            "places" => return self.places(node),
+            "start" => return self.start(node),
+            "tools" => return self.tools(node),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
@@ -263,7 +234,8 @@ impl Drawing<'_> {
                 None => rune::el().size(size, size),
             },
             "image" => {
-                let image = self.ui.images.get(string(node, "name"));
+                let still = self.held(node).then(|| self.ui.images.get(&format!("still {}", string(node, "name")))).flatten();
+                let image = still.or_else(|| self.ui.images.get(string(node, "name")));
                 if let (Some(_), Some(name)) = (image.and_then(Image::error), node.get("instead")) {
                     return self.node(name);
                 }
@@ -277,7 +249,7 @@ impl Drawing<'_> {
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
         let inside = if is(node, "group") { Drawing { chosen: (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys, group: string(node, "key"), ..*self } } else { Drawing { ..*self } };
-        made.children(children(node).iter().map(|child| inside.node(child)))
+        made.children(children(node).iter().flat_map(|child| inside.place(child).into_iter().chain([inside.node(child)])))
     }
 
     fn lay(&self, node: &Value, mut made: El) -> El {
@@ -334,6 +306,9 @@ impl Drawing<'_> {
         }
         if let Some(corners) = node.get("radius").and_then(Value::as_array) {
             made = made.corners([0, 1, 2, 3].map(|i| number(corners.get(i)).unwrap_or(0.0)));
+        }
+        if node.get("radius").is_some() && !is(node, "round") {
+            made = made.continuous_corners();
         }
         if let Some(at) = node.get("pin").and_then(Value::as_array) {
             let side = |i: usize| number(at.get(i));
@@ -439,6 +414,12 @@ impl Drawing<'_> {
         if is(node, "drag") { made.window_drag() } else if is(node, "drags") { made.hit() } else { made }
     }
 
+    /// A picture that moves, still until it is pressed for who asked for less motion.
+    fn held(&self, node: &Value) -> bool {
+        let name = string(node, "name");
+        self.less && string(node, "t") == "image" && !self.ui.played.contains(name) && self.ui.images.contains_key(&format!("still {name}"))
+    }
+
     fn press(&self, node: &Value, mut made: El) -> El {
         if let Some(role) = node.get("role").and_then(Value::as_str) {
             // Rune keeps the role for as long as the app runs, and these are all of them.
@@ -460,9 +441,13 @@ impl Drawing<'_> {
             return made.disabled(true);
         }
         if let Some(what) = node.get("do").cloned() {
+            let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
             made = made.on_press(move |ui: &mut Ui| {
                 ui.by_keys = false;
-                act(&what);
+                match &held {
+                    Some(name) => { ui.played.insert(name.clone()); }
+                    None => act(&what),
+                }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
@@ -508,6 +493,7 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
+        made = reading::spied(made, node);
         if let Some(what) = node.get("nears").cloned() {
             let was = Cell::new(false);
             made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {
@@ -517,19 +503,9 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
-        if let Some(what) = node.get("passed").cloned() {
-            let (top, was) = (number(node.get("top")).unwrap_or(0.0), Cell::new(is(node, "above")));
-            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, _, h], tx| {
-                let above = y + h <= top;
-                if was.replace(above) != above {
-                    say(json!({ "act": what.clone(), "above": above }));
-                }
-                tx.live_only();
-            });
-        }
         if let Some(keys) = node.get("keys").cloned() {
-            made = made.on_key_preview(move |_: &mut Ui, event: &KeyEvent, _: &mut Tx| {
-                let Some(what) = chord(event, None).and_then(|name| keys.get(&name).cloned()) else { return false };
+            made = made.on_key_preview(move |ui: &mut Ui, event: &KeyEvent, _: &mut Tx| {
+                let Some(what) = chord(event, None).filter(|name| !ui.is_choosing(name)).and_then(|name| keys.get(&name).cloned()) else { return false };
                 act(&what);
                 true
             });

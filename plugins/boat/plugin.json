@@ -1,9 +1,13 @@
 {
-  "about": { "title": "Boat", "help": "A Linux machine of its own for each agent", "uses": ["agent/heard", "agent/machines/refresh", "agent/working", "pass/keep", "plugin/notice"], "loses": "The agents that run in it do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "fields": ["url", "type", "idle_seconds"] },
+  "about": { "title": "Boat", "help": "A Linux machine of its own for each agent", "uses": ["agent/heard", "agent/machines/refresh", "agent/stops", "agent/working", "config/save", "pass/keep", "plugin/notice"], "loses": "The agents that run in it do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "fields": ["url", "type", "idle_seconds"] },
   "host/boat/run": { "function": "run", "title": "Boat", "help": "run a program for a bot in its machine", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "host/boat/wake": { "function": "wake", "help": "get the machine of a bot ready", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "host/boat/turn": { "function": "turn", "help": "run a turn of a bot in its machine", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "host/boat/room": { "function": "room", "help": "how many agents can work in Boat at once", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "host/boat/stop": { "function": "stop", "help": "stop the machine of a bot, if it does nothing", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "host/boat/stay": { "function": "stay", "help": "keep the machine of a bot on for longer", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "GET /boat/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "how long the computers of the agents wait before they stop", "when": "boat" },
+  "PATCH /boat/settings": { "function": "saveSettings", "by": "owner", "params": ["idle_seconds"], "help": "choose how many seconds the computers of the agents wait before they stop", "when": "boat" },
   "host/boat/list": { "function": "list", "help": "what the machine of each bot does", "when": "boat" },
   "host/boat/place": { "function": "place", "help": "what a bot has to know of its machine", "when": "boat" }
 }

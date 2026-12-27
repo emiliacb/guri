@@ -39,9 +39,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, sidebarsOf, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
+import { setFavorite } from "./arranging.js";
 import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { renameConfig } from "./old-config.js";
@@ -173,6 +174,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * brings: one step, with the same shapes for all of them. `key` is the one that the path says it needs, and `account` the one of who asks
  * if there is a path `account` next to it. It gets the conversation whole each time, and never runs the tools: it returns the ones it wants
  * with `stop` as "tool_use". To end it is "end_turn", or "refusal" if it will not answer. It throws a Fatal if trying again is useless, with `badAccount` if it is because of the account.
+ * A provider with a `key` can also have provider/<name>/request, which returns the `{ url, headers, body }` of a POST that asks it, and provider/<name>/response, which gets the
+ * `{ status, body }` that it was answered and returns or throws what `ask` would: then the request can leave from the machine of an agent.
  * @typedef {(request: { key?: string, account?: string, model: string, system: string, messages: ChatMessage[], tools: object[], effort: string, maxTokens: number, seconds: number }, who: Who) => Promise<{ content: Block[], stop: string }>} Ask
  */
 /**
@@ -197,7 +200,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { pinned?: boolean, at?: number }>> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -236,8 +239,10 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
- * @property {boolean} [chats] for a view: it shows the chats, so the screens ask for it again when one changes
+ * @property {string} [short] for a view: the path that gives a few rows of it, as a list, for a sidebar. A list and the pages are their own
+ * @property {boolean} [chats] it shows the chats, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
+ * @property {string} [in] for a view: the word of its operator, like wiki in in:wiki. With it a search has only what the path `<view>/search` finds, which gets no words to list all of it, and it is put already while the view is open
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */
 
@@ -252,16 +257,22 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, last?: number, needs?: boolean, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
-/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
+/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
- * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
- * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
+ * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
+ * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
+ * With `beside`, a click on the row opens the conversation of its `channel` with the rest next to it: `about` whole, `groups` of
+ * [name, value] and its own `actions`. There the messages are the ones between each two ids of `only`, without the second for the ones
+ * that go on, and the ones that come later.
+ * @typedef {{ id: string | number, title: string, text?: string | any[], count?: number, status?: string, inside?: ViewRow[], actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
  */
 /**
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
- * `confirm` what to ask them before.
- * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string }} ViewAction
+ * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
+ * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
+ * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
+ * @typedef {{ title: string, path?: string, open?: string | true, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -425,7 +436,7 @@ export class Guri extends Db {
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
-    .map(({ path, view, kind = "list", icon, place, channel }) => ({ path, title: view, kind, icon, place, channel }));
+    .map(({ path, view, kind = "list", icon, place, channel, short, in: word }) => ({ path, title: view, kind, icon, place, channel, short, in: word }));
 
   // The agents and the settings
 
@@ -517,6 +528,13 @@ export class Guri extends Db {
     if (account) throw Object.assign(new Fatal(`connect your ${account.title} account first, in the accounts of your settings`), { account });
   }
 
+  /** A text or a value without the keys of the gateway, which a command in a machine can have printed, or a provider in an error. */
+  clean(value) {
+    const keys = Object.values(this.keys).filter((key) => key?.length >= 8);
+    const hide = (text) => keys.reduce((rest, key) => rest.replaceAll(key, "[a secret]"), text);
+    return typeof value === "string" ? hide(value) : JSON.parse(JSON.stringify(value), (_, one) => typeof one === "string" ? hide(one) : one);
+  }
+
   /** The account of a person for a model. When the gateway has just opened it waits for them to be connected again. */
   async accountOf(person, model, bot) {
     const isLocked = () => this.agent(person).subscriptions[model] && !this.unlocked.has(person);
@@ -544,17 +562,18 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `pinned`, for the conversation with an agent. Its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), `favorite`, for any channel, and `pinned`, for the conversation with an agent. Its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, pinned, ...changes }, person, by = person) {
+  editChannel(id, { status, before, pinned, favorite, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
-    if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && this.pair(path) && path.split("/").length > 2) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && !this.pair(path) && path.includes("/") && this.agent(by)?.model) throw new Fatal(`only a person can leave ${path} without a goal`, 400);
     const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
@@ -562,6 +581,7 @@ export class Guri extends Db {
     if (isColumn) this.chats.put(id, clean.status, by);
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
+    if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (pinned !== undefined) this.pin(id, pinned === true, person);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
@@ -569,8 +589,8 @@ export class Guri extends Db {
     this.onChange();
   }
 
-  /** Puts a private conversation over all the others of a person, the last one first, or gives it back to them. */
-  pin(id, pinned, person) { setTalks(this, person, { [id]: pinned ? { pinned, at: Date.now() } : undefined }); }
+  /** For a screen without Favorites: they are its pinned conversations, and the last one goes first. */
+  pin(id, pinned, person) { setFavorite(this, person, id, pinned, sidebarsOf(this.config, person).favorites.find((one) => one !== id)); }
 
   /** Puts a private conversation before another one of its level, or at the end, among the ones that are pinned or among the ones that are not. */
   placeTalk(id, before, person) {
@@ -580,8 +600,9 @@ export class Guri extends Db {
     const others = all.filter((one) => one !== talk && this.pair(one.path) && levelOf(one.path, person) === level && one.pinned === talk.pinned);
     const at = others.findIndex((one) => one.id === before);
     others.splice(at < 0 ? others.length : at, 0, talk);
+    if (talk.pinned) return setFavorite(this, person, id, true, before);
     const now = Date.now();
-    setTalks(this, person, Object.fromEntries(others.map((one, i) => [one.id, { pinned: one.pinned, at: now - i }])));
+    setTalks(this, person, Object.fromEntries(others.map((one, i) => [one.id, { at: now - i }])));
   }
 
   /** The agent that a person has a private conversation with, if the channel is one and not one inside it. */
@@ -594,6 +615,7 @@ export class Guri extends Db {
   channelsOf(person) {
     const agents = this.agents().map(({ name }) => name);
     const mine = talksOf(this.config, person);
+    const { favorites } = sidebarsOf(this.config, person);
     const counts = this.attention.countsOf(person);
     const [talks, rest] = [[], []];
     for (const row of this.channelRows()) (/^[^/]+\//.test(row.path) && row.path.split("/", 2).every((name) => agents.includes(name)) ? talks : rest).push(row);
@@ -601,7 +623,7 @@ export class Guri extends Db {
     for (const { id, path } of [...talks, ...rest]) for (let at = path; at !== "/"; at = this.chats.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
     const known = talks.map((row) => {
       const other = this.agentIn(row.path, person);
-      return { ...row, last: times.get(row.path), position: mine[row.id]?.at, ...(other && { status: other.status, pinned: mine[row.id]?.pinned === true || undefined }), nth: agents.indexOf(other?.name) };
+      return { ...row, last: times.get(row.path), position: other && favorites.includes(row.id) ? -favorites.indexOf(row.id) : mine[row.id]?.at, ...(other && { status: other.status, pinned: favorites.includes(row.id) || undefined }), nth: agents.indexOf(other?.name) };
     }).sort((a, b) => a.nth - b.nth);
     const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person)).values()];
     const inside = [...Map.groupBy(rest.map((row) => ({ ...row, last: times.get(row.path) })), ({ path }) => parentOf(path))].flatMap(([above, level]) => above === "/" ? level : byActivity(level));
@@ -927,6 +949,6 @@ export class Guri extends Db {
 
 export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
-export { excerptOf, hasAll, wordsIn } from "./search.js";
+export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, readJson, writeWhole };

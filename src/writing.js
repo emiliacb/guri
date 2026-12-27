@@ -1,6 +1,6 @@
 /** The text of a page while it can be written in its place: what is half written, who saves it and over what, and the names that complete a link. The browser loads this file too. */
 import { halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-import { linksIn } from "./center.js";
+import { createLinkWords, linkOf, linksIn } from "./links.js";
 import { isAddress } from "./markdown.js";
 import { linksFor } from "./words.js";
 
@@ -10,8 +10,8 @@ const versionsOf = ({ edited }) => edited.versions;
  * What a screen has to write in.
  * @typedef {{
  *   open: (text: string, marks: boolean, label: string) => void, close: () => void, show: (marks: boolean) => void, start: () => void,
- *   isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, complete: (typed: string, word: string) => void
- * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, and `start` gives it the keys
+ *   isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
+ * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, `completes` says if the field offers the pages of a link itself, and `start` gives it the keys
  */
 
 /** @param {{ app: any, center: any, field: Field, redraw: () => void }} options `center` is the one of createNavigation() */
@@ -19,6 +19,7 @@ export function createWriting({ app, center, field, redraw }) {
   const { state } = app;
   const problems = {}; // what went wrong the last time that each page was saved
   const saving = new Set();
+  const optionsFor = createLinkWords(app, redraw);
   let now; // the page that the field has
   let starts = false; // whether the field gets the keys when it is there
   let chosen = 0; // of the pages that fit
@@ -47,7 +48,7 @@ export function createWriting({ app, center, field, redraw }) {
   center.follows((message) => now?.message.id === message.id && field.isReady() && now.seen !== versionsOf(message));
 
   /** The pages that complete the link where the cursor is. */
-  const found = () => passed || !field.hasKeys() ? { items: [] } : linksFor(center.shown()?.pages ?? [], inField(field.text()), field.before().length);
+  const found = () => passed || field.completes?.() || !field.hasKeys() ? { items: [] } : linksFor(optionsFor, inField(field.text()), field.before().length);
 
   /** What was saved is what the field changes now, and what was written meanwhile goes over it. */
   async function settle(message, text) {
@@ -128,7 +129,7 @@ export function createWriting({ app, center, field, redraw }) {
     complete,
     /** Goes to what a link in the field says: a page, or an address for `open`. The field gives any, also one that would run something. */
     follow(link, open) {
-      if (now && linksIn(field.text()).includes(link)) center.follow(link);
+      if (now && linksIn(field.text()).some(({ to }) => to === linkOf(link).to)) center.follow(link);
       else if (isAddress(link)) open(link);
       redraw();
     },
@@ -143,7 +144,7 @@ export function createWriting({ app, center, field, redraw }) {
     /** Gives the keys to the field, after the next draw if it is not there yet. In Preview it goes to a mode with a field. */
     start() {
       starts = true;
-      if (center.shown().page.mode === "preview") center.show(now?.mode ?? center.modes.findLast(({ name }) => name !== "preview").name);
+      if (center.shown().page.mode === "preview") center.show(center.shown().page.writes);
       redraw();
     },
     /** The page is not on the screen anymore. */

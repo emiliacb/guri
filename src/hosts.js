@@ -15,6 +15,7 @@ import { readMachines } from "./rows.js";
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
 const ROOM = /^host\/([^/]+)\/room$/;
+const TRIES = 3; // of what is done before a computer stops
 
 /** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
 
@@ -74,13 +75,17 @@ export function createHosts(guri) {
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
-    /** The path that runs a whole turn in the host of a bot, or nothing if it only runs programs, or if the machine of the bot is not on: only a command starts it, or a bot that is a program (`starts`). */
-    async turnOf(who, starts) {
+    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs. */
+    turnOf(who) {
       const path = `host/${hostOf(who)}/turn`;
-      if (!guri.paths.has(path) || !check(hostOf(who), personOf(who))) return;
-      if (starts) return path;
+      return guri.paths.has(path) && check(hostOf(who), personOf(who)) ? path : undefined;
+    },
+
+    /** Whether a bot can run a whole turn in a machine of its host that is on now. */
+    async awake(who) {
+      if (!guri.paths.has(`host/${hostOf(who)}/turn`)) return false;
       const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
-      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who)) ? path : undefined;
+      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who));
     },
 
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
@@ -115,9 +120,13 @@ export function createHosts(guri) {
       api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
     },
 
-    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, if only its commands run there, so its host says no when it asks for it. */
     holds(waiting, working) {
-      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const wakes = (turn) => {
+        const mine = guri.machines.filter((one) => one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+        const isWhole = guri.paths.has(`host/${turn.host}/turn`) && guri.setting("in_machine", guri.channelPath(turn.channel)) === "agent"; // it starts its machine, also if it has none yet
+        return isWhole ? !mine.some(({ state }) => state === "on") : mine.some(({ state }) => state !== "on");
+      };
       const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
       const [need, starting] = [needy(waiting), needy(working)];
       const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
@@ -139,6 +148,40 @@ export function createHosts(guri) {
 export function hostsPaths(guri) {
   const workspace = join(guri.dir, "workspace");
   const isGone = (who) => !guri.hosts.find(guri.hosts.hostOf(who));
+  const closings = new Map(); // by the computer of a bot, the timer to its stop and how many times what is done before failed
+  const closingOf = ({ bot, channel, starter, person }) => {
+    const key = `${bot}/${channel}/${starter ?? person}`;
+    if (!closings.has(key)) closings.set(key, { tries: 0 });
+    return closings.get(key);
+  };
+  /** Does what is done before a computer stops. After the last try it stops all the same: a computer that stays on is paid for. */
+  async function beforeStop(one, who) {
+    one.closing = true;
+    const last = one.tries >= TRIES - 1;
+    let ran;
+    try {
+      ran = await guri.call("agent/closing", { last }, who);
+    } catch {
+      ran = { failed: true };
+    }
+    const { done, failed } = ran;
+    one.closing = false;
+    one.tries = failed && !last ? one.tries + 1 : 0;
+    return { done, failed, stop: !failed || last };
+  }
+  function stopLater(one, who, seconds, again) {
+    clearTimeout(one.timer);
+    one.timer = setTimeout(async () => {
+      if (guri.stopped) return;
+      const { done, failed, stop } = await beforeStop(one, who);
+      const host = (what, input) => guri.paths.get(`host/${who.host}/${what}`)?.run(input, who);
+      // With nothing done before, the host stops it when it always does.
+      if (!stop) {
+        await host("stay", { seconds: again });
+        stopLater(one, who, again, again);
+      } else if (done || failed) await host("stop", {});
+    }, seconds * 1_000).unref();
+  }
   async function ask(what, input, who) {
     const name = guri.hosts.hostOf(who);
     const path = guri.paths.get(`host/${name}/${what}`);
@@ -152,6 +195,22 @@ export function hostsPaths(guri) {
       /** `Program` in gateway.js says what it takes. */
       run: (program, who) => ask("run", program, who),
     },
+    "agent/stops": {
+      by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
+      async run({ seconds, again = seconds, bot, channel, person }, who) {
+        const its = bot ? { bot, channel, person, host: who.host } : { person: who.person, starter: who.starter, bot: who.bot, channel: who.channel, host: who.host };
+        const one = closingOf(its);
+        if (one.closing) return { stop: false }; // also what is done before asks the computer for things
+        if (seconds) {
+          stopLater(one, its, seconds, again);
+          return {};
+        }
+        const { stop } = await beforeStop(one, its);
+        if (stop) clearTimeout(one.timer); // if it stays on, it is tried again when it was going to stop
+        return { stop };
+      },
+    },
+    "agent/closing": { by: "plugin", params: ["last?"], help: "a computer is going to stop: what a plugin does before says {done} or {failed}", run: () => ({}) },
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => ask("wake", {}, who) },
     "agent/machines": {

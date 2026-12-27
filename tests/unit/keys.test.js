@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { findKey } from "../../src/gateway.js";
-import { ROOT, until } from "../setup.js";
+import { ROOT, newPort, until } from "../setup.js";
 
 const WANTED = { name: "far-key", title: "Far", url: "https://example.com", env: "FAR_KEY_FOR_TESTS" };
 const { secrets } = Bun;
@@ -51,7 +51,7 @@ test("the first person can be created where there is no keychain", async () => {
   const preload = join(dir, "preload.js");
   writeFileSync(preload, "const fail = async () => { throw new Error('no keychain'); }; Bun.secrets = { get: fail, set: fail };");
   let output = "";
-  const gateway = Bun.spawn([process.execPath, "--preload", preload, join(ROOT, "src", "main.js"), "run-gateway", "--dir", dir], { terminal: { cols: 130, rows: 24, data: (_, data) => { output += new TextDecoder().decode(data); } }, env: { ...process.env, ANTHROPIC_API_KEY: "FROM-ENV" } });
+  const gateway = Bun.spawn([process.execPath, "--preload", preload, join(ROOT, "src", "main.js"), "run-gateway", "--dir", dir], { terminal: { cols: 130, rows: 24, data: (_, data) => { output += new TextDecoder().decode(data); } }, env: { ...process.env, ANTHROPIC_API_KEY: "FROM-ENV", GURI_LISTEN: `127.0.0.1:${newPort()}` } });
   for (const [label, line] of [["Username:", "emilia"], ["Password:", "secret"], ["Again:", "secret"]]) {
     await until(() => output.includes(label), label);
     gateway.terminal.write(`${line}\r`);

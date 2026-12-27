@@ -1,8 +1,23 @@
 /** What the addresses of a page and of a message show, drawn by Rubric where the page is written and where it is read. */
-import { addressIn, createPreviews, leadsToPicture, previewPath } from "/ui.js";
+import { addressIn, completeLink, createPreviews, embedAsked, leadsToPicture, previewPath, wordsAsked } from "/ui.js";
 import { element } from "./element.js";
+import { createDrawn } from "./embeds.js";
 
 const NEAR = 1_000; // pixels out of the screen
+const VIDEO = /\.(?:mp4|m4v|webm|mov)(?:[?#]|$)/i; // one that looks like a video has its space before, as a picture
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const stills = new Map(); // by the address of a still picture, the one that moves, which takes its place when it is pressed
+
+addEventListener("click", (event) => {
+  const [image] = event.composedPath();
+  const moves = stills.get(image.src);
+  if (!moves) return;
+  event.preventDefault(); // it does not follow its link yet
+  event.stopPropagation();
+  image.src = moves;
+  image.classList.remove("still");
+  image.removeAttribute("title");
+}, true);
 
 let rubric; // what draws them
 
@@ -15,17 +30,35 @@ export function createPagePreviews(app) {
 
 function create(app) {
   const pictures = new Set(); // the addresses of what arrived, and the only ones that are loaded
+  function keep(type, data) {
+    const address = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
+    pictures.add(address);
+    return address;
+  }
   const previews = createPreviews(app, {
     prepare(_, { picture, ...card }) {
       if (!picture) return card;
-      const { type, data, width, height } = picture;
-      const address = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
-      pictures.add(address);
+      const { type, data, still, width, height } = picture;
+      let address = keep(type, data);
+      if (still && calm.matches) {
+        const moves = address;
+        address = keep("image/webp", still);
+        stills.set(address, moves);
+      }
       return { ...card, picture: address, width, height };
     },
   });
-  /** What createEditor() needs to show them. */
-  const options = { request: (_, path) => previews.ask(addressIn(path)), picture: (address) => pictures.has(address) ? address : null };
+  /** What createEditor() needs to show them, and to complete the links. */
+  const options = {
+    request(_, path) {
+      const [words, embed] = [wordsAsked(path), embedAsked(path)];
+      if (embed !== undefined) return Promise.resolve({ title: embed, isDrawn: true });
+      if (words !== undefined) return completeLink(app, words);
+      return previews.ask(addressIn(path)).then((card) => card?.plays ? { ...card, isDrawn: true } : card); // Rubric has no player
+    },
+    picture: (address) => pictures.has(address) ? address : null,
+    drawn: (path) => drawnOf(path),
+  };
   let cards;
 
   function link(node, words) {
@@ -33,11 +66,30 @@ function create(app) {
     node.replaceChildren(words);
   }
 
+  /** The player of the browser, which asks for nothing until it is played. */
+  function player(address, words = address) {
+    const video = Object.assign(element("video"), { controls: true, preload: "none", src: address, ariaLabel: words });
+    video.setAttribute("part", "video"); // a card of Rubric has its own styles
+    video.onerror = () => video.replaceWith(newLink(address, words));
+    return video;
+  }
+
+  /** What is in the place of a card that Rubric does not draw. */
+  const drawnOf = (path, where) => embedAsked(path) === undefined ? player(addressIn(path)) : drawn.node(path, where);
+
   function draw(node, words, address) {
     const card = previews.known(address);
     node.classList.add("rubric");
     if (card === null) link(node, words);
-    else if (card?.isPicture) node.replaceChildren(rubric.drawPicture({ src: card.picture, width: card.width, height: card.height }, words, () => link(node, words)));
+    else if (card?.plays) {
+      node.removeAttribute("href"); // a press on it is of the player
+      node.replaceChildren(player(address, words));
+    }
+    else if (card?.isPicture) {
+      const image = rubric.drawPicture({ src: card.picture, width: card.width, height: card.height }, words, () => link(node, words));
+      if (stills.has(card.picture)) Object.assign(image, { className: `${image.className} still`, title: "Press to play" });
+      node.replaceChildren(image);
+    }
     else node.replaceChildren(cards.draw(previewPath(address), words, address));
   }
 
@@ -51,11 +103,16 @@ function create(app) {
     if (isKnown || !node.classList.contains("frame")) draw(node, words, address);
     if (isKnown) return;
     const card = await previews.ask(address);
-    if (!card || card.isPicture || node.classList.contains("frame")) change(() => draw(node, words, address));
+    if (!card || card.isPicture || card.plays || node.classList.contains("frame")) change(() => draw(node, words, address));
   }
 
-  return {
+  const all = {
     options,
+    /** Of the field of a page. */
+    inPage: { ...options, drawn: (path) => drawnOf(path, { inPage: true }) },
+    /** Goes to a page, from what is shown of another one. */
+    follow: (_link) => {},
+    update: () => drawn.update(),
     /** Of a page that is read: a link, until there is something to show. */
     node(address, words) {
       const node = newLink(address, words);
@@ -88,6 +145,7 @@ function create(app) {
       }
 
       return {
+        all,
         hasLinks: true,
         node(address, words) {
           const node = newLink(address, words);
@@ -97,7 +155,7 @@ function create(app) {
             return node;
           }
           node.classList.add("waits");
-          node.classList.toggle("frame", leadsToPicture(address));
+          node.classList.toggle("frame", leadsToPicture(address) || VIDEO.test(address));
           node.load = () => show(node, words, address, (change) => arrive(node, change)).then(() => node.classList.remove("waits"));
           near.observe(node);
           return node;
@@ -105,4 +163,6 @@ function create(app) {
       };
     },
   };
+  const drawn = createDrawn(app, all);
+  return all;
 }

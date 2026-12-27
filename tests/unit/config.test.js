@@ -28,7 +28,7 @@ test("the names that nobody reads are told to the owner without their values, an
   const text = JSON.stringify({
     agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "here", bash: ["SECRET"] },
     channels: { terminal: { bash: true, effort: "high" }, bash: true, trip: "SECRET", nowhere: {} },
-    talks: { ana: { 3: { pinned: true, at: 5 } } },
+    talks: { ana: { 3: { at: 5 } } }, sidebars: { ana: { favorites: [3] } },
     plugins: { board: { summaries: "off" }, boat: { type: "small", size: "SECRET", enabled: true }, lamp: { any: 1 }, nothing: {}, claude: false },
     shortcuts: { move_key: "m", master_key: "m", people: { ana: { search: "main+f", find: "SECRET" } } },
   });
@@ -44,12 +44,12 @@ test("the names that nobody reads are told to the owner without their values, an
 });
 
 test("the settings give the private conversations and the shortcuts of who asks, and of nobody else", async () => {
-  Object.assign(guri.config, { talks: { emilia: { 1: { pinned: true } }, ana: { 2: { pinned: true } } }, shortcuts: { people: { emilia: { search: "main+y" }, ana: { search: "main+u" } } } });
+  Object.assign(guri.config, { talks: { emilia: { 1: { at: 1 } }, ana: { 2: { at: 1 } } }, sidebars: { emilia: { favorites: [1] }, ana: { favorites: [2] } }, shortcuts: { people: { emilia: { search: "main+y" }, ana: { search: "main+u" } } } });
   const whose = async (who) => {
-    const { talks, shortcuts } = JSON.parse((await guri.call("GET /config", {}, who)).split("\nnames there")[0]);
-    return [Object.keys(talks ?? {}), Object.keys(shortcuts.people ?? {})];
+    const { talks, sidebars, shortcuts } = JSON.parse((await guri.call("GET /config", {}, who)).split("\nnames there")[0]);
+    return [Object.keys(talks ?? {}), Object.keys(sidebars ?? {}), Object.keys(shortcuts.people ?? {})];
   };
-  expect(await whose({ person: "emilia" })).toEqual([["emilia"], ["emilia"]]);
-  expect(await whose({ bot: "guri", tool: true, starter: "ana", channel: guri.channelId("terminal") })).toEqual([["ana"], ["ana"]]);
-  expect(await whose({ person: "nobody" })).toEqual([[], []]);
+  expect(await whose({ person: "emilia" })).toEqual([["emilia"], ["emilia"], ["emilia"]]);
+  expect(await whose({ bot: "guri", tool: true, starter: "ana", channel: guri.channelId("terminal") })).toEqual([["ana"], ["ana"], ["ana"]]);
+  expect(await whose({ person: "nobody" })).toEqual([[], [], []]);
 });

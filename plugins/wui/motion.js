@@ -52,8 +52,28 @@ const place = (node) => {
   return { x, y };
 };
 
-/** A sidebar comes from its edge or goes back to it. With less motion it fades. */
+/** Whether the person asked for less motion. */
+export const isCalm = () => calm.matches;
+
+const SIDE = 200; // milliseconds
+
+/** A sidebar comes from its edge or goes back to it. */
 export function slide(node, side, comes, done) {
-  const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(${side === "left" ? "-100%" : "100%"})` }, { duration: 200 }];
+  const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(${side === "left" ? "-100%" : "100%"})` }, { duration: SIDE }];
   move(node, comes ? away : {}, comes ? {} : away, { ...how, done });
+}
+
+/**
+ * Takes where some nodes are seen across the page, before a sidebar changes the width between the two, and says how to send them from
+ * there to where they are after it, at the pace of the sidebar. The page is laid out once, so nothing is wrapped again while it moves.
+ * @param {HTMLElement[]} nodes
+ * @returns {() => void}
+ */
+export function shift(nodes) {
+  const seen = nodes.map((node) => node.getBoundingClientRect().left);
+  return () => {
+    nodes.forEach(rest);
+    const by = nodes.map((node, i) => seen[i] - node.getBoundingClientRect().left); // all of them before the first one moves
+    nodes.forEach((node, i) => { if (by[i]) move(node, { transform: `translateX(${by[i]}px)` }, {}, { duration: SIDE }); });
+  };
 }

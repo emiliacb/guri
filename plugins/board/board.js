@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { FIRST, checkedOf, inTurn } from "guri/ui";
+import { FIRST, checkedOf, inTurn, seenOf } from "guri/ui";
 import { OFF, chosen, tellAll } from "./summaries.js";
 
 /** The chats of the person who looks, as cards in columns. The core has all that there is to know of them, in the `progress` of each channel. */
@@ -26,15 +26,28 @@ export async function saveFilters(change, who) {
   let checked;
   try { checked = checkedOf(change); } catch ({ message }) { throw new Fatal(message, 400); }
   chosenBy(who, checked);
-  await who.call("view/refresh", { path: "GET /board" });
+  for (const path of ["GET /board", "GET /board/short"]) await who.call("view/refresh", { path });
   return {};
 }
+
+/** When something last happened in a chat, with the `last` of its messages. */
+const lastOf = ({ progress }, last = 0) => Math.max(progress.since, last);
 
 export async function board(_, who) {
   const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
   const told = await tellAll(found, who);
-  const chats = found.map((chat) => ({ ...chat, last: Math.max(chat.progress.since, told.get(chat.id).last ?? 0) })).sort((a, b) => b.last - a.last || b.id - a.id);
+  const chats = found.map((chat) => ({ ...chat, last: lastOf(chat, told.get(chat.id).last) })).sort((a, b) => b.last - a.last || b.id - a.id);
   return { kind: "board", title: "Board", filters: { chosen: chosenBy(who), path: "PUT /board/filters" }, columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id))) })) };
+}
+
+/** GET /board/short, with the chats that the filters of the person leave. It asks no model for summaries: a sidebar can show it all day. */
+export async function short(_, who) {
+  const mine = chosenBy(who);
+  const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
+  const read = mine.active === FIRST.active ? [] : await who.call("chat/read", { channels: found.map(({ id }) => id) });
+  const last = new Map(read.map(({ channel, messages }) => [channel, messages.at(-1)?.at]));
+  const chats = seenOf(found.map((chat) => ({ ...chat, agent: chat.progress.agent, needs: chat.progress.state === "needs", last: lastOf(chat, last.get(chat.id)) })), mine);
+  return { rows: Object.entries(COLUMNS).map(([column, title]) => ({ id: column, title, count: chats.filter(({ progress }) => progress.column === column).length })) };
 }
 
 export async function settings(_, { call, settings }) {

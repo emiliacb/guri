@@ -23,15 +23,15 @@
 </head>
 <body>
   <main id="chat" hidden>
-    <nav id="left" aria-label="Channels and direct messages">
+    <nav id="left" aria-label="Left sidebar">
       <div class="top"></div>
-      <div class="tabs"></div>
       <div class="list"></div>
     </nav>
     <section id="conversation">
       <header id="header"></header>
       <div id="goal" hidden></div>
       <div id="center" class="page" hidden></div>
+      <aside id="beside" aria-label="About it" hidden></aside>
       <div id="view">
         <div id="scroll" tabindex="-1"><div id="thread"></div></div>
         <button id="latest" type="button" class="button" hidden>Latest messages</button>
@@ -39,18 +39,16 @@
       <footer>
         <section id="question" aria-label="What the agent asks" hidden></section>
         <div id="where"></div>
-        <div id="waiting" hidden></div>
         <div id="box">
           <div id="quoting" hidden></div>
           <textarea id="field" rows="1" aria-label="Message" autocomplete="off" spellcheck="false" enterkeyhint="send"></textarea>
-          <div id="tools"></div>
         </div>
+        <div id="under"></div>
       </footer>
       <div id="recent" hidden></div>
     </section>
-    <nav id="right" aria-label="The work of the agents">
-      <div class="top"><b>Agents</b></div>
-      <div class="tabs"></div>
+    <nav id="right" aria-label="Right sidebar">
+      <div class="top"></div>
       <div class="list"></div>
     </nav>
   </main>

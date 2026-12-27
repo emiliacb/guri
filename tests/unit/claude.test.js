@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { runProgram } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
-import { askApi, askCode, readAccount } from "../../plugins/claude/claude.js";
+
+const { askApi, askCode, readAccount } = await import("../../plugins/claude/claude.js"); // it imports "guri", which gateway.js has to register first
 
 const REQUEST = { key: "k", account: "sk-ant-oat01-test", model: "sonnet", system: "You are guri", messages: [{ role: "user", content: "hello" }], tools: [{ name: "bash" }], effort: "medium", maxTokens: 100, seconds: 5 };
 const { fetch } = globalThis;

@@ -6,7 +6,7 @@ import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { createWiki } from "./wiki.js";
 
 function itemNode({ header }) {
@@ -47,7 +47,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   const body = element("div", "view-body");
   const log = element("div", "view-body"); // over the other one, where something can be half written
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
-  const wiki = createWiki(app, navigation, on);
+  const wiki = createWiki(app, navigation, { ...on, reveal });
   const draw = { ...DRAW, pages: wiki.draw };
   let shown; // what is there
   let below; // what `body` has
@@ -55,11 +55,12 @@ export function createCenterPage({ node, app, navigation, on }) {
   /** Shows a thing that was chosen. A heading of a page goes to the top, with what is below it. */
   function reveal(id) {
     const isHeading = String(id).startsWith("heading ");
-    const chosen = (isHeading && wiki.heading(Number(id.slice("heading ".length)))) || [...node.querySelectorAll(isHeading ? ".text .stop" : ".stop")].find(({ stop }) => stop === id);
+    const chosen = isHeading ? wiki.headings()[Number(id.slice("heading ".length))] : [...node.querySelectorAll(".stop")].find(({ stop }) => stop === id);
     chosen?.scrollIntoView({ block: isHeading ? "start" : "nearest", inline: "nearest" });
   }
 
   node.append(log, body, note);
+  node.addEventListener("scroll", wiki.mark, { passive: true });
   createCarry(node, center);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");

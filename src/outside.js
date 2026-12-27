@@ -40,7 +40,7 @@ export async function turnInside(guri, path, id, open, who) {
     if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
     const next = await answers.get(n);
     // It is there whole or not at all. If the host fails, the program asks again.
-    await guri.call("program/run", { command: sh(`cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
+    await guri.call("program/run", { command: sh(`umask 077; cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
   }
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);

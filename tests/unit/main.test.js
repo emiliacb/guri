@@ -42,7 +42,8 @@ beforeAll(async () => {
     return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "paths.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
-  gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  // Never the port of the real one, or it would take it while that one is opening again.
+  gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
   for (const stream of [gateway.stdout, gateway.stderr]) (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
   await enter();
 });
@@ -84,11 +85,13 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
-test("closing it closes both processes", async () => {
+test("closing it closes both processes, and the program of the plugins ends after them", async () => {
+  const alive = (command = "") => Bun.spawnSync(["pgrep", "-f", main + command]).stdout.toString();
   gateway.kill();
   expect(await gateway.exited).toBe(0);
   expect(connect({ unix }).call("GET /health")).rejects.toThrow("not running");
-  expect(Bun.spawnSync(["pgrep", "-f", main]).stdout.toString()).toBe("");
+  expect(alive(" (run-)?gateway")).toBe("");
+  await until(() => !alive(), "the program of the plugins hears that the gateway is not there"); // nobody waits for it
 });
 
 test("the check leaves the data as it was, and says what is wrong", () => {

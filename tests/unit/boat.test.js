@@ -58,6 +58,7 @@ test("without machines of their own, only the owner can run programs", async () 
 test("each agent that runs something gets a machine, and only those", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   guri.saveAgent({ name: "nobody", model: "sonnet", password: null });
   await say(guri, "/help");
   await say(guri, "/compact", "guri/emilia");
@@ -138,13 +139,27 @@ test("too many starts wait for their turn, or say when it can be tried again", a
   close(guri);
 });
 
+test("a command whose connection is cut is ended there, so it does not run next to the one that is sent again", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const command = `sleep 78.${process.pid}`;
+  boat.drop = (sent) => sent.includes(command) && !sent.includes("ps -ewwo");
+  await expect(runs(guri, command)).rejects.toThrow("Boat cut the connection");
+  await until(() => !Bun.spawnSync(["pgrep", "-f", `^${command}`]).stdout.toString(), "it ends");
+  close(guri);
+});
+
 test("when boat fails the bot answers all the same", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   boat.fail = () => ({ status: 402, code: "billing_required", message: "there is no money left" });
   expect(await say(guri, "@guri hello")).toBe("ok");
   await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
+  delete guri.config.defaults.in_machine; // with all of it in its machine
+  guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "";
   expect(await say(guri, "@guri hello")).toBe("guri could not finish: Boat cannot be used now: the Boat API key is missing");
   await expect(wake(guri)).rejects.toThrow("API key is missing");
@@ -160,6 +175,12 @@ test("checking the code with the plugin on asks nothing to boat", async () => {
   expect(boat.requests).toEqual([]);
   close(guri);
 });
+
+/** With only the commands in the machine, so what does not need one goes on without it. */
+function inCommands(guri) {
+  guri.config.defaults.in_machine = "commands";
+  guri.saveConfig(guri.config);
+}
 
 /** What a bot reads after some commands. */
 async function bash(guri, commands, bot = "guri") {
@@ -205,6 +226,7 @@ test("the machine never sends more output than what is kept", async () => {
 test("a command never runs on this machine when boat fails", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   const mark = join(guri.dir, "mark");
   const run = () => {
     provider.answers = [[["bash", { command: `touch ${mark}` }]], "done"];
@@ -215,7 +237,8 @@ test("a command never runs on this machine when boat fails", async () => {
   boat.fail = ({ path }) => path.endsWith("/commands") ? { status: 500, code: "internal", message: "broken" } : undefined;
   expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: broken (internal)"]);
   boat.fail = () => undefined;
-  await wake(guri); // from here the whole turn is there
+  delete guri.config.defaults.in_machine; // from here the whole turn is there
+  guri.saveConfig(guri.config);
   provider.requests.length = 0;
   boat.fail = ({ body }) => body?.detached ? { status: 400, code: "invalid", message: "broken" } : undefined;
   expect(await run()).toBe("guri could not finish: Boat: broken (invalid)");
@@ -426,5 +449,19 @@ test("why a machine does not start is said with what to do", async () => {
   boat.fail = () => undefined;
   await runs(guri, "true");
   expect(states(seen).at(-1)).toBe("on");
+  close(guri);
+});
+
+test("the owner chooses in the settings how long a computer waits before it stops", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const emilia = { person: "emilia" };
+  const [option] = (await guri.call("GET /boat/settings", {}, emilia)).options;
+  expect([option.value, option.choices.map(({ title }) => title)]).toEqual(["1800", ["5 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"]]);
+  await expect(guri.call("PATCH /boat/settings", { idle_seconds: "7" }, emilia)).rejects.toThrow("the waiting time can be");
+  await guri.call("PATCH /boat/settings", { idle_seconds: "900" }, emilia);
+  expect(guri.config.plugins.boat.idle_seconds).toBe(900);
+  await wake(guri);
+  expect(boat.boxes[0].ttlSeconds).toBe(900);
   close(guri);
 });

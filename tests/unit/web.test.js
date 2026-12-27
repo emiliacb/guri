@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
 
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 const guri = createGateway();
 const closing = [() => guri.close()];
@@ -36,7 +36,7 @@ test("the gateway gives the page of the UI for the browser, with only its files 
   const page = await fetch(guri.url);
   expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);
   expect(await page.text()).toContain("/plugins/wui/page.js");
-  for (const file of ["/ui.js", "/client.js", "/navigation.js", "/keys.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/quoting.js", "/writing.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/who.js", "/peeks.js", "/works.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/rubric.js", "/plugins/wui/rubric.css", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
+  for (const file of ["/ui.js", "/client.js", "/navigation.js", "/keys.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/quoting.js", "/writing.js", "/links.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/who.js", "/peeks.js", "/works.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/rubric.js", "/plugins/wui/rubric.css", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
   for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
   const api = await fetch(`${guri.url}/health`);
   expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
