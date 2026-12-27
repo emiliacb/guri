@@ -133,6 +133,7 @@ test("the pages are found by what they say", async () => {
   await key("/");
   await write("grilled");
   await sees("Fish Grilled Bread");
+  await sees("Pages");
   await key("enter");
   await sees("On this page");
   await press("lisbon trip");

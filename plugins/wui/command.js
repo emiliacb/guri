@@ -18,6 +18,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
   const command = element("ui-command", "", element("div", "seek", icon("search", { size: 15 }), element("ui-command-input", "", input)), ...between, list);
   let asked; // what the list is for
   let typed;
+  let given; // the one that was chosen here, and not by who uses it
 
   command.setAttribute("filter", "false");
   command.setAttribute("auto-highlight", "false");
@@ -43,9 +44,10 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
         command.query = now.start;
         input.focus({ preventScroll: true });
         input.setSelectionRange(/[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
-      } else if (typed === now.text && list.querySelector("[aria-selected=true]")) return; // what a search found comes later
+      } else if (typed === now.text && ![undefined, given].includes(list.querySelector("[aria-selected=true]")?.value)) return; // what a search found comes later
       [asked, typed] = [now, now.text];
-      command.value = items[chosen] ? keyOf(items[chosen]) : null;
+      given = items[chosen] ? keyOf(items[chosen]) : null;
+      if (command.value !== given) command.value = given;
     },
   };
 }

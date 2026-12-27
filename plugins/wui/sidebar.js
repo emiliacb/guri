@@ -6,7 +6,7 @@ import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { createFoot } from "./foot.js";
 import { icon } from "./icon.js";
-import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
+import { jobNode, partNode, talkNode, updateJob, updateTalk, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
 import { glide, rest } from "./motion.js";
 import { phone } from "./phone.js";
@@ -15,6 +15,9 @@ import "./sdk.js";
 
 const CHANNELS = "channels"; // the value of the first tab, which has no path
 const DRAGGED = 4; // pixels, before it is not a click
+
+/** What is below a row that folds it. */
+const isFolded = ({ part }, _, rows) => rows.some((row) => row.header && row.part === part);
 
 const keyOf = ({ naming, id }) => naming ?? id;
 
@@ -98,6 +101,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
   const rows = element("div", "rows");
   const links = element("div", "links");
+  const talk = element("div", "chat-over"); // over the list, which moves
   const archive = element("div", "archive");
   const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
   const foot = agents ? undefined : createFoot({ nav: list.parentNode, go: openView });
@@ -110,6 +114,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   list.append(note, rows);
   tabs.before(links);
   if (agents) tabs.append(agents.node);
+  if (agents) list.before(talk);
   if (agents) list.after(archive);
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +162,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         node.lastChild.hidden = !row.news;
       },
     });
-    for (const node of [...links.children, ...list.parentNode.querySelectorAll(".find, .me")]) node.classList.toggle("chosen", (node.row?.id ?? { find: "search", me: "me" }[node.act]) === all[chosen]?.id);
+    for (const node of [...links.children, list.parentNode.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
   }
 
   /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
@@ -170,7 +175,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       const next = items.findIndex((row, i) => i > at && row.depth <= depth);
       items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming, depth: depth + 1 });
     }
-    if (where === "right") return withParts(items);
+    if (where === "right") return withParts(items.filter((...row) => !isFolded(...row)));
     if (path) return items;
     const first = rows.find(({ name }) => name.startsWith("@"));
     return [SECTIONS[0], ...items.toSpliced(first ? items.indexOf(first) : items.length, 0, SECTIONS[1])];
@@ -193,7 +198,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     const how = {
       key: keyOf,
       make(row) {
-        if (row.heading || row.says) return partNode(row);
+        if (row.heading) return partNode(row);
+        if (row.part === "chat") return talkNode();
         if (row.part && !row.header && where === "right") return jobNode();
         if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding.small() ? adding : navigation));
         return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
@@ -209,13 +215,15 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         node.classList.toggle("held", at >= 0 && at === shown.chosen && shown.held);
         node.firstChild.ariaCurrent = isOpen ? "page" : null;
         if (row.header) updateHeader(node, row);
+        else if (row.part === "chat") updateTalk(node, row);
         else if (node.classList.contains("job")) updateJob(node, row, app);
         else updateChannel(node, row, app);
       },
     };
     keep(rows, itemsOf(shown), { ...how, moves });
     if (agents) {
-      const archived = shown.rows.filter(({ part }) => part === "archived");
+      const archived = shown.rows.filter(isFolded);
+      keep(talk, shown.rows.filter(({ part }) => part === "chat"), how);
       const go = isNew(archive, "rows", archived.map(keyOf)) && moves ? glide(new Map([[archive, archive]])) : undefined;
       keep(archive, archived, how);
       go?.(new Map([[archive, archive]]));
@@ -268,7 +276,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     on.menu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
   }
 
-  for (const region of [list, archive]) {
+  for (const region of [talk, list, archive]) {
     region.addEventListener("click", press);
     region.addEventListener("contextmenu", ask);
   }

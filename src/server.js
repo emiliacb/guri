@@ -167,7 +167,7 @@ export async function answer(guri, request, enter) {
     if (output instanceof Response) return output;
     return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
   } catch (error) {
-    return json({ error: error.message, account: error.account, needs: error.needs, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? 400);
+    return json({ error: error.message, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? 400);
   }
 }
 

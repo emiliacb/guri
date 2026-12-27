@@ -39,17 +39,17 @@ function work(all) {
 }
 
 test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
-  await has("#right", "Nothing needs you.");
+  await has("#right", "No tasks yet");
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
-    publish: { agent: "guri", state: "waiting", step: "After header" },
+    publish: { agent: "guri", state: "todo", step: "After header" },
     texts: { agent: "guri", state: "done", result: "four lines" },
     days: { agent: "guri", state: "archived" },
   });
   await has("#right .job", "Which price do people see first?");
   await has("#right .job .since", "1m 0");
-  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "Waiting", "publish", "Done", "texts", "Archived1"]);
+  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "To do1", "Done1", "Archived1"]);
 });
 
 test("a tab leaves the tasks of an agent, and the archived ones are opened", async () => {
@@ -60,6 +60,23 @@ test("a tab leaves the tasks of an agent, and the archived ones are opened", asy
   await has("#right .archive .job", "days");
   await click("#right .archive .open", "Archived");
   await gone("#right .archive .job");
+});
+
+test("the chat of an agent is over its tasks, which stay when it is open", async () => {
+  guri.dispatch({ channel: guri.channelId("helper/emilia"), author: "helper", content: { text: "the prices are in the page" } });
+  await click("#right .agent[title='The work of helper']");
+  await has("#right .chat-line b", "helper");
+  await has("#right .chat-line small", "the prices are in the page");
+  expect(await value('[...document.querySelectorAll("#right .chat-line :is(b, small)")].every((one) => one.clientWidth > 30)')).toBe(true);
+  await click("#right .chat-line .open");
+  await opens("helper");
+  await has("#right .chat-line.current", "helper");
+  await has("#left .current", "helper");
+  await has("#right .job", "prices");
+  await click("#right .agent", "All");
+  await gone("#right .chat-line");
+  await write("#sales");
+  await opens("#sales");
 });
 
 test("the keys choose a task and open it, and the tabs over them", async () => {
@@ -137,8 +154,9 @@ test("one that failed says it and how to go on", async () => {
 });
 
 test("one that waits for a time says it, and nothing has to be done with it", async () => {
-  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await has("#right .job", "Waits until 31 Jan");
+  work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await click("#right .archive .open", "Waiting");
+  await has("#right .job", "Waiting until 31 Jan");
   expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
 
