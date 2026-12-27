@@ -476,8 +476,13 @@ export class Guri extends Db {
     for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
       try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
-    if (this.sealed) this.locks.unlock(person, key);
+    if (this.sealed) this.openLocks(person, key);
     this.unlocked.set(person, { key, accounts });
+  }
+
+  openLocks(person, key) {
+    this.locks.unlock(person, key);
+    this.chats.load();
   }
 
   /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost: a plugin still waits for its secret. */
@@ -489,7 +494,7 @@ export class Guri extends Db {
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
     if (this.sealed && this.unlocked.has(person)) this.locks.repass(person, key);
-    else if (this.sealed) this.locks.unlock(person, key);
+    else if (this.sealed) this.openLocks(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 

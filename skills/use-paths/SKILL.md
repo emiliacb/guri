@@ -130,7 +130,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
 | model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
-| chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |
+| chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones with an agent that who asks can read, and keeping there the sentence that says what the chat does |
 | model/read | code | model, line, said. What a line that the program of a whole turn wrote says |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/guri.js says what they return |
@@ -144,7 +144,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A chat with an agent that has a goal says how it is in `progress`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Progress in src/chats.js says it.
+A chat says how it is in `progress`: its `agent`, which is who is in charge and can be a person, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, in `on` who has to do something for it to go on, if somebody has to, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Between two people `offered` is the agent that proposed it, if one did, and what they write changes nothing of it: only its paths do. Progress in src/chats.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 

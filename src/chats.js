@@ -5,10 +5,13 @@
  *
  * There is nothing to keep of a chat but its messages. The first one, the one that opens(), is what it was asked, and what each state is comes
  * from there and from the last thing that its agent said: with `end` it said how it ended, or until when it waits.
+ *
+ * Between two people it is the same, with one of them in the place of the agent: people-chats.js says how it is then.
  */
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
+import { isPutAway, lastMove, peoplesState } from "./people-chats.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
@@ -19,15 +22,16 @@ const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waitin
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
-/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number }} End how an agent said that its chat ended, or the time that it waits for */
-/** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `agent` is who is in charge, an agent or a person, and `rows` are its messages with a text */
+/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only a person says that they `started` */
+/** @typedef {{ channel: number, agent: string, asker?: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `agent` is who is in charge, an agent or a person, `rows` are its messages with a text, and `asker` is the other one between two people */
 /**
  * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
  * What is todo or waiting goes on alone: the first has not started, and the other waits for a time or for the chats that it opened. What was stopped only goes on when somebody writes in it.
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it needs the person, waits or was stopped. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, queued?: import("./machines.js").Queued, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
+ * `on` is who has to do something for it to go on, if somebody has to, and `offered` the agent that proposed one between people, which gets its result.
+ * @typedef {{ agent: string, by: string, on?: string, offered?: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, queued?: import("./machines.js").Queued, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
@@ -43,14 +47,22 @@ export function createChats(guri) {
   /** @type {Map<number, Chat>} by channel */
   const known = new Map();
   let timer;
+  let looked = Date.now(); // the last time that wake() did
 
   /** Reads again the messages of a channel, if it is a chat. */
   function read(channel) {
     const rows = guri.find("c.id = ? AND m.content ->> '$.text' IS NOT NULL", channel);
     const opening = rows.find(opens);
-    if (opening) known.set(channel, { channel, agent: opens(opening).to ?? guri.botsIn(opening.path)[0], opening, rows });
+    if (!opening) return;
+    const { to } = opens(opening);
+    const pair = guri.pair(opening.path) ?? [];
+    known.set(channel, { channel, agent: to ?? guri.botsIn(opening.path)[0], asker: to && (pair.find(({ name }) => name !== to)?.name ?? to), opening, rows });
   }
-  for (const { channel } of guri.sql(`SELECT DISTINCT channel FROM messages WHERE content -> '$.${SAVED}' IS NOT NULL`)) read(channel);
+  /** Reads the chats that it could not read before. In a sealed database, one between people is closed until one of them logs in. */
+  function load() {
+    for (const { channel } of guri.sql(`SELECT DISTINCT channel FROM messages WHERE content -> '$.${SAVED}' IS NOT NULL`)) if (!known.has(channel)) read(channel);
+  }
+  load();
 
   /** The channels that a bot opened inside another one. */
   const byBots = new Set(guri.sql("SELECT m.content ->> '$.child' AS id FROM messages m JOIN agents a ON a.name = m.author WHERE m.content ->> '$.child' IS NOT NULL AND a.model IS NOT NULL").map(({ id }) => id));
@@ -63,7 +75,7 @@ export function createChats(guri) {
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
-  const isArchived = (chat) => lastAsk(chat).id <= (chat.opening.content.archived?.id ?? 0);
+  const isArchived = (chat) => chat.asker ? isPutAway(chat) : lastAsk(chat).id <= (chat.opening.content.archived?.id ?? 0);
 
   /** What stopped a chat, until a person writes in it, also before if it was not read yet, or whoever opened it sends it something. What the chats that it opened send waits. */
   function stopOf({ opening, rows }) {
@@ -77,6 +89,7 @@ export function createChats(guri) {
 
   /** The last thing that the agent said to end a turn. What it answers in one that is done, or that waits for a time, leaves it so, unless it says another end. */
   function lastWord(chat) {
+    if (chat.asker) return lastMove(chat);
     const { agent, rows } = chat;
     const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed || content.end));
     const end = said.findLast(({ content }) => content.end || content.failed);
@@ -88,6 +101,7 @@ export function createChats(guri) {
   function isDone(channel) {
     const chat = known.get(channel);
     if (isArchived(chat)) return chat.opening.content.archived.as === "done";
+    if (chat.asker) return lastMove(chat)?.content.end.done !== undefined;
     return !decide(guri.stateOf(chat.agent, channel)) && lastWord(chat)?.content.end?.done !== undefined;
   }
   const isSkipped = (channel) => isArchived(known.get(channel)) && known.get(channel).opening.content.archived.as === "skipped";
@@ -116,19 +130,23 @@ export function createChats(guri) {
   /** How many chats cannot start because one does not go on, also through others. */
   function behind(channel) {
     const found = new Set([channel]);
-    for (const one of found) for (const chat of known.values()) if (!isArchived(chat) && heldBy(chat, guri.stateOf(chat.agent, chat.channel)).includes(one)) found.add(chat.channel);
+    for (const one of found) for (const chat of known.values()) if (!chat.asker && !isArchived(chat) && heldBy(chat, guri.stateOf(chat.agent, chat.channel)).includes(one)) found.add(chat.channel);
     const count = found.size - 1;
     return count ? ` · ${count} ${count === 1 ? "chat" : "chats"} after it` : "";
   }
 
   /** What happens in a chat, without where somebody put it. */
   function stateOf(chat) {
-    const { channel } = chat;
-    const { agent, opening } = chat;
+    const { agent, channel, opening } = chat;
     const { archived } = opening.content;
-    const { from } = opens(opening);
+    const { from, offered } = opens(opening);
+    if (chat.asker) {
+      const { state, ...more } = peoplesState(chat);
+      return { agent, by: opening.author, from, offered, state, column: COLUMN[state], waits: [], ...more };
+    }
     const host = guri.hosts.label(guri.hosts.ofMessage(lastAsk(chat)));
-    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
+    const on = guri.pair(opening.path)?.find(({ model }) => !model)?.name;
+    const row = (state, step, since, more) => ({ agent, by: opening.author, ...(state === "needs" && { on }), from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
     if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
 
     const stop = stopOf(chat);
@@ -174,6 +192,7 @@ export function createChats(guri) {
   /** Somebody puts a chat in a column. */
   function put(channel, column, by) {
     const chat = known.get(channel);
+    if (chat.asker) return putPeoples(chat, column, by);
     if (isArchived(chat)) return;
     const { state } = stateOf(chat);
     if (column === "done" && state === "working" && guri.agent(by)?.model) throw new Fatal("its agent works in it now, and says with chat/done that its goal is met");
@@ -182,6 +201,15 @@ export function createChats(guri) {
       guri.amend(lastWord(chat), by, { end: { done: null, reopened: true } });
       read(channel);
     }
+  }
+
+  /** The same between people. Only who is in charge starts by moving it: for the other one it is only where they want to see it. */
+  function putPeoples(chat, column, by) {
+    const { state } = stateOf(chat);
+    const say = (does, end) => guri.dispatch({ channel: chat.channel, author: by, content: { text: `${by} ${does}.`, system: true, end } });
+    if (column === "done") return state === "done" ? undefined : say("moved it to Done", { done: "" });
+    if (["done", "archived"].includes(state)) say("opened it again", { reopened: true });
+    if (column === "in progress" && by === chat.agent && state !== "working") say("started", { started: true });
   }
 
   /** What was put in a column goes where what happens says. */
@@ -337,25 +365,28 @@ export function createChats(guri) {
     guri.onChange();
   }
 
-  /** Wakes the agents of the chats whose time came, also while the gateway was closed. The ones that work are looked at when they end. */
+  /** Wakes the agents of the chats whose time came, also while the gateway was closed, and shows the people theirs. The ones that work are looked at when they end. */
   function wake() {
     clearTimeout(timer);
     const now = Date.now();
-    const waiting = [...known.values()].filter((chat) => !isArchived(chat) && !decide(guri.stateOf(chat.agent, chat.channel)))
+    const waiting = [...known.values()].filter((chat) => !chat.asker && !isArchived(chat) && !decide(guri.stateOf(chat.agent, chat.channel)))
       .map((chat) => ({ ...chat, word: lastWord(chat), until: untilOf(chat, lastWord(chat)) })).filter(({ word, until }) => until && word.at >= guri.sessions.accessOf(guri.attention.starterOf(word)).since); // not for who had that name before
     for (const { channel, agent, word, until } of waiting) {
       if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this chat waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
     }
-    const next = Math.min(...waiting.map(({ until }) => until).filter((until) => until > now));
+    const theirs = [...known.values()].filter((chat) => chat.asker && !isArchived(chat)).flatMap((chat) => lastMove(chat)?.content.end.until ?? []);
+    if (theirs.some((until) => until > looked && until <= now)) guri.onChange();
+    looked = now;
+    const next = Math.min(...[...waiting.map(({ until }) => until), ...theirs].filter((until) => until > now));
     if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));
   }
 
   return {
-    next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake, load,
     has: (channel) => known.has(channel),
     isByBot: (channel) => byBots.has(channel),
-    /** Where it runs now. Nothing if the channel is not a chat. */
-    hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
+    /** Where it runs now. Nothing if the channel is not a chat with an agent. */
+    hostOf: (channel) => known.has(channel) && !known.get(channel).asker ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
     /** How each chat that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((opens(known.get(channel)?.opening)?.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
     isNear, checkOpen, checkChain, openingOf: (channel) => known.get(channel)?.opening,
@@ -367,6 +398,10 @@ export function createChats(guri) {
       if (!content[SAVED] && (!known.has(channel) || content.text === undefined)) return;
       read(channel);
       const chat = known.get(channel);
+      if (chat.asker) {
+        if (content[SAVED] || content.end) release(channel);
+        return;
+      }
       const ask = lastAsk(chat);
       const endsTurn = author === chat.agent && !content.child && !content.sent && (!content.system || content.failed);
       if (id === ask.id || (endsTurn && (content.end?.done !== undefined || !movedBy(chat, ask.at)))) release(channel);
