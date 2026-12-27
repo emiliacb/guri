@@ -45,6 +45,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(path: string, input: object) => Promise<any>} options.edit asks the gateway for a change, and says what went wrong
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
+ * @param {(channel: any) => { by?: Record<string, string> }} [options.peek] what createPeeks() gives
  * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
  * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
  * @param {(options: any) => void} [options.askPage] ask() of the center
@@ -52,7 +53,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -122,8 +123,19 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
   ];
 
-  /** The right of a whole screen: the tasks of the agent of a tab, which is in `state.only`. Each row says its `part`. */
-  const work = () => ({ ...workOf(app.places(), app.agents(), { only: state.only, folded: state.folded.archived }), note: "", failed: false, isOpen: ({ id }) => !state.center && id === state.channel });
+  /** The conversation with an agent, over its tasks: the same one that is at the left, with the last thing that the agent said there. */
+  function talkWith(agent) {
+    const name = `@${agent}`;
+    const place = app.places().find((one) => one.name === name) ?? { id: name, name, empty: true };
+    return { ...place, title: agent, part: "chat", unseen: app.unseen(place.id), text: place.count ? peek(place).by?.[agent] ?? "" : "No messages yet" };
+  }
+
+  /** The right of a whole screen: the tasks of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
+  function work() {
+    const { tabs, rows } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const agent = tabs.find(({ current }) => current).path;
+    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no tasks yet` : "No tasks yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
+  }
 
   /**
    * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
@@ -170,7 +182,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function near(step, waits) {
     const { items, isOpen } = channels();
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { folded: false }).rows.filter(hasTask)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(hasTask)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && (!waits || (hasTask(one) ? one.task.state === "needs" : isNew(one))))?.id;

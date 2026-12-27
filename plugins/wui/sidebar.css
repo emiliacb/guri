@@ -96,9 +96,15 @@ nav:not(.drawer > nav) .hide { display: none; }
 
 #right .tabs { flex: none; padding: 0 10px 6px; border-bottom: 1px solid var(--line); }
 #right:not(.drawer > nav) .top { display: none; }
-#right:not(.drawer > nav) .tabs { padding-top: 9px; }
+#right:not(.drawer > nav) .tabs { padding-block: 2px 3px; }
 #right .agents { max-width: none; }
 #right .list { padding-top: 8px; }
+.chat-over:not(:empty) { flex: none; border-bottom: 1px solid var(--line); background: var(--raised); }
+.row.chat-line { height: 40px; border-radius: 0; color: var(--text); }
+.chat-line .open { height: 100%; padding: 0 18px; border-radius: 0; }
+.chat-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.chat-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 12.5px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.chat-line .news { margin: 0; }
 .job { height: auto; min-height: 48px; color: var(--text); }
 .job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }
 .about-job { flex: 1; min-width: 0; line-height: 1.35; }
@@ -138,7 +144,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { display: none; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
-  .row.channel:hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
+  .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
   :is(.act, .start):hover { background: var(--hover); color: var(--text); }
   .find:hover { border-color: var(--strong); }
@@ -190,6 +196,8 @@ nav:not(.drawer > nav) .hide { display: none; }
   #right .agents { padding: 8px 24px; }
   #right .agent .news { box-shadow: 0 0 0 2px var(--side); }
   #right .list { padding-top: 0; }
+  .row.chat-line { height: 48px; }
+  .chat-line .open { padding: 0 24px; }
   .archive:not(:empty) { position: sticky; bottom: 0; margin-top: auto; padding: 6px 12px max(12px, var(--low)); background: var(--side); }
 
   .foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex: none; justify-content: center; gap: 8px; margin-top: auto; padding: 10px 14px max(20px, var(--low)); border: 0; pointer-events: none; }

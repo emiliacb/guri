@@ -494,7 +494,7 @@ test("a board has the same row below its header, which goes back to it on a wide
   await has('#conversation > .agents .agent[aria-pressed="true"]', "G");
   await tap("#conversation > .agents .agent");
   await size(1300, 760);
-  await has("#header .agent", "All");
+  await has("#right .agent", "All");
   await size(390, 760);
   await visit("sales");
 });
