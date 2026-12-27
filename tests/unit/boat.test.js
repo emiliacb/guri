@@ -189,17 +189,18 @@ async function bash(guri, commands, bot = "guri") {
 }
 
 test("the commands of a bot run in its machine, with the same limits and texts", async () => {
+  const own = String(process.pid).padStart(6, "0"); // another run of this at the same time has its own sleeps
   boat = openBoat();
   const guri = createOn();
   Object.assign(guri.config.defaults, { bash_seconds: 2, bash_chars: 3_000 });
   guri.saveConfig(guri.config);
-  const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", "echo begins; sleep 77.7 & sleep 77.8", "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", "sleep 78.1 >/dev/null 2>&1 & echo left"]);
+  const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", `echo begins; sleep 77.${own}1 & sleep 77.${own}2`, "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", `sleep 78.${own} >/dev/null 2>&1 & echo left`]);
   expect(results[0]).toMatch(/guri\/workspace\n\[ended with code 3\]$/);
   expect(results.slice(1, 5)).toEqual(["it's mine", "(no output)", "out\nerr", "begins\n[stopped after 2 s]"]);
   expect(results[5]).toMatch(/^\[long output: this is only the end\]\nx+\nEND$/);
   expect(results[6]).toBe("left");
-  expect(Bun.spawnSync(["pgrep", "-f", "sleep 77"]).stdout.toString()).toBe("");
-  expect(Bun.spawnSync(["pkill", "-f", "sleep 78.1"]).exitCode).toBe(0); // in the background it goes on
+  expect(Bun.spawnSync(["pgrep", "-f", `sleep 77.${own}`]).stdout.toString()).toBe("");
+  expect(Bun.spawnSync(["pkill", "-f", `sleep 78.${own}`]).exitCode).toBe(0); // in the background it goes on
   expect(existsSync(join(guri.dir, "workspace"))).toBe(false);
 
   expect(await bash(guri, ["cat note; ls"], "helper")).toEqual(["cat: note: No such file or directory"]);

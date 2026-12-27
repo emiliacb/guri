@@ -26,6 +26,12 @@ async function answer(text) {
   await cdp("Input.insertText", { text });
   await value('document.activeElement.closest("form").requestSubmit()');
 }
+/** As if nobody had come in yet. */
+async function withoutOwner(work) {
+  const { owner } = guri;
+  guri.owner = () => undefined;
+  try { await work(); } finally { guri.owner = owner; }
+}
 const linked = (person) => guri.logins.of(person, "google")?.name ?? "";
 
 async function openTerminal(...args) {
@@ -121,6 +127,11 @@ test("who opens an invitation chooses a password and links their account in one 
   const { code } = guri.sessions.invite("bea");
   await write("/quit");
   await has("#door button", "Log in with Google");
+  await withoutOwner(async () => {
+    await cdp("Page.navigate", { url: "about:blank" });
+    await cdp("Page.navigate", { url: `${PAGE}/#invite=${code}` });
+    await has("#door p", "You are the first one here");
+  });
   await cdp("Page.navigate", { url: "about:blank" });
   await cdp("Page.navigate", { url: `${PAGE}/#invite=${code}` });
   await has("#door button", "Choose it and link Google");
@@ -245,6 +256,14 @@ test("an invitation is not taken as a username in the terminal", async () => {
   await terminal.says("To log in with your account of Google too");
   expect(plain(terminal.output)).not.toMatch(/Password:|Invitation:/);
 });
+
+test("the desktop says to the first person that they choose their username", () => withoutOwner(async () => {
+  const desktop = createDesktop(guri);
+  await desktop.open();
+  await desktop.hear({ act: ["focus", "name"] });
+  await desktop.write(`${PAGE}/#invite=${"x".repeat(43)}`);
+  await desktop.sees("You are the first one here");
+}));
 
 test("who has an invitation pastes it in the desktop, chooses a password and links their account", async () => {
   google.account = { sub: "5005", email: "ada@example.com" };
