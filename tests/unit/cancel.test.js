@@ -43,7 +43,7 @@ test("an agent cancels a chain that it opened when the person asks, none of it s
   write(guri, "@guri cancel them");
   await settle(guri);
   const rows = JSON.parse(provider.requests[1].messages.at(-1).content[0].content).channels.filter(({ task }) => task);
-  expect(rows.map(({ id, task }) => [id, task.state, task.waits]).sort(([a], [b]) => a - b)).toEqual([[ids[0], "done", []], [ids[1], "working", []], [ids[2], "waiting", [ids[0], ids[1]]], [ids[3], "waiting", [ids[2]]]]);
+  expect(rows.map(({ id, task }) => [id, task.state, task.waits]).sort(([a], [b]) => a - b)).toEqual([[ids[0], "done", []], [ids[1], "working", []], [ids[2], "todo", [ids[0], ids[1]]], [ids[3], "todo", [ids[2]]]]);
   expect(lastRead()).toContain("Archived.");
   expect(provider.requests).toHaveLength(3); // the three of this turn
   for (const name of ["one", "busy", "two", "three"]) expect([name, taskOf(guri, `helper/emilia/${name}`)]).toMatchObject([name, { state: "archived", step: "by guri" }]);
@@ -132,7 +132,7 @@ test("a task that is cancelled takes the open ones that it opened with it, and t
     await rest();
     guri.create(`@helper/${top}/hers`, "emilia", "emilia", "it is hers");
     await rest();
-    expect(states(middle, low, over, later)).toEqual(["waiting", "working", "done", "waiting"]);
+    expect(states(middle, low, over, later)).toEqual(["waiting", "working", "done", "todo"]);
     await cancel(idOf(guri, path(top)));
     await settle(guri);
     expect(states(top, middle, low, over, later, `${top}/hers`)).toEqual(["archived", "archived", "archived", "done", "archived", "needs"]);
