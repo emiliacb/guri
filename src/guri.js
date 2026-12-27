@@ -519,7 +519,7 @@ export class Guri extends Db {
     const { deadline, goal } = clean;
     if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
     const isColumn = this.tasks.has(id) && this.tasks.isColumn(clean.status);
-    if (isColumn) this.editStatus(clean.status, {});
+    if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (pinned !== undefined && !other) throw new Fatal("only the conversation with an agent can be pinned", 400);
     if (isColumn) this.tasks.put(id, clean.status, by);
@@ -528,6 +528,7 @@ export class Guri extends Db {
     if (pinned !== undefined) this.pin(id, pinned === true, person);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelRows().filter((row) => !this.pair(row.path)));
+    this.refreshViewOf(path);
     this.onChange();
   }
 

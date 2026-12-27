@@ -42,6 +42,25 @@ test("a page is one text, which is saved whole over the version that was read", 
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
 });
 
+test("an archived page, and the ones inside it, are only in the list of archived ones until it is brought back", async () => {
+  const old = await create("old plans");
+  const inside = await create("notes", old);
+  await save(inside, "the secret word is walrus");
+  await emilia.ask(`PATCH /channels/${old}`, { status: "archived" });
+  const home = await read();
+  expect(home.pages.map(({ name }) => name)).not.toContain("old plans");
+  expect(home.page.lists.find(({ title }) => title === "Archived").rows).toEqual([{ title: "Old plans", link: "old plans" }]);
+  expect(await emilia.ask("GET /wiki/search?q=walrus")).toEqual([]);
+  expect((await read(inside)).page).toMatchObject({ archived: old, body: { text: "the secret word is walrus" } });
+  expect([await create("old plans"), await create("notes")]).toEqual([old, inside]); // a link to one opens it, and makes no other one
+  expect(await call("wiki/read", {})).toContain("Archived: wiki/old plans");
+  expect(await call("wiki/read", { channel: "wiki/old plans/notes" })).toStartWith("It is archived.");
+  await expect(call("POST /wiki/pages", { name: "old plans" })).rejects.toThrow("Bring it back first");
+  await call("PATCH /channels/:channel", { channel: "wiki/old plans", status: "" });
+  expect((await read(inside)).page.archived).toBeUndefined();
+  expect((await read()).pages.map(({ name }) => name)).toContain("old plans");
+});
+
 test("a command is not a part of a page", async () => {
   const page = await create("commands");
   guri.sql("INSERT INTO messages (channel, author, content, at) VALUES (?, 'emilia', jsonb(?), 1)", page, JSON.stringify({ text: "/clear" }));

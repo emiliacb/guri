@@ -83,11 +83,14 @@ export function createWiki(app, navigation, on) {
     const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit", "Edit"));
     const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
     acts.stop = body.stop = "text";
-    return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
+    const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
+    archived.stop = "restore";
+    return element("div", "", element("header", "", element("h1"), acts), archived, element("details", "outline", element("summary", "", "On this page")), body);
   }
 
-  function drawPage(node, { text: message, title, body: { edited }, changed, outline }, pages) {
-    const [top, short, body] = node.children;
+  function drawPage(node, { text: message, title, body: { edited }, changed, outline, archived: gone }, pages) {
+    const [top, archived, short, body] = node.children;
+    archived.hidden = !gone;
     const [about, text] = body.children;
     const { content } = message;
     top.firstChild.textContent = title;

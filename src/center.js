@@ -161,6 +161,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   async function create(name, inside) {
     const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
+    redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
   }
 
@@ -182,7 +183,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }));
 
   /** What there is to choose in the page that is open. */
-  const stopsIn = ({ title, text, body, outline, tasks, lists }) => [
+  const stopsIn = ({ title, text, body, outline, tasks, lists, archived }) => [
+    ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
