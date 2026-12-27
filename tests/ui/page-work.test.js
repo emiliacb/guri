@@ -112,13 +112,14 @@ test("a question is answered with the mouse, and with words", async () => {
 test("a conversation has how many of its tasks are done, and one line for each", async () => {
   await click("#goal .up", "Asked in #sales");
   await opens("#sales");
-  await click(".message .together", "1 of 4 done");
+  await click(".message .together", "1 of 5 done");
   await has(".task-line.needs", "Which price do people see first?");
   await has(".task-line.done", "Goal met");
   await click(".message .together");
   await gone(".task-line");
   await press("ArrowUp");
-  await has(".task-line.chosen", "texts");
+  await has(".task-line.chosen", "days");
+  await press("ArrowUp");
   await press("ArrowUp");
   await press("Enter", "\r");
   await opens("publish");

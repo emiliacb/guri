@@ -61,22 +61,23 @@ test("one that failed says what went wrong, and is skipped", async () => {
   await sees("What waits for it goes on without it");
   await key("2");
   await press("Board");
-  await until(() => inColumn("Done").includes("publish"));
+  await until(() => !inColumn("Blocked").includes("publish"));
+  expect(inColumn("Done")).not.toContain("publish"); // it is archived
 });
 
 test("a card goes to another column with the mouse and with the keys, and starts nothing", async () => {
   const nodes = (key) => desktop.nodes().find((node) => node.key === key);
-  const { carries } = desktop.nodes().find(({ carries, label }) => carries && label === "publish");
+  const { carries } = desktop.nodes().find(({ carries, label }) => carries && label === "page");
   const count = provider.requests.length;
   await desktop.hear({ act: [...nodes("column To do").takes, carries] }); // what the program says when it is left there
-  await until(() => inColumn("To do").includes("publish"));
-  expect(inColumn("Done")).not.toContain("publish");
+  await until(() => inColumn("To do").includes("people can buy"));
+  expect(inColumn("Done")).not.toContain("people can buy");
   await key("right");
   await key("left");
   await until(() => desktop.nodes().find((node) => node.key === `card ${carries}`).ring);
   for (const name of ["m", "right", "right", "escape"]) await key(name);
-  expect(inColumn("To do")).toContain("publish");
+  expect(inColumn("To do")).toContain("people can buy");
   for (const name of ["m", "right", "right", "enter"]) await key(name);
-  await until(() => inColumn("Blocked").includes("publish"));
+  await until(() => inColumn("Blocked").includes("people can buy"));
   expect(provider.requests).toHaveLength(count);
 });

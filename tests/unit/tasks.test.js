@@ -291,7 +291,7 @@ test("what waits for a task that was archived and not done asks the person, and 
   slow.resolve([call("task/done", {})]);
   await settle(guri);
   const before = count();
-  expect(taskOf(guri, two)).toMatchObject({ state: "needs", column: "blocked", needs: { text: "Not done, only archived: one", questions: [{ options: [{ title: "Go on anyway" }] }] } });
+  expect(taskOf(guri, two)).toMatchObject({ state: "needs", column: "blocked", needs: { text: "Go on without one?", questions: [{ options: [{ title: "Go on anyway" }] }] } });
 
   write(guri, "wait, I need it", one);
   await settle(guri);
