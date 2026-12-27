@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { headOf, lasted, lineOf, withTasks, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
-const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
+const place = (id, name, task) => ({ id, name, goal: "done", task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
 const places = [
   { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
   place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),
@@ -55,4 +55,15 @@ test("what waits has the next one to start first, whatever the order of its chan
   const titles = (shown) => workOf(chain, agents, shown).rows.filter(({ part }) => part === "waiting").map(({ title }) => title);
   expect(titles()).toEqual(["outline", "draft", "rubric"]);
   expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
+});
+
+test("the subchannels with a goal are at the right, also without a task, and no other one", () => {
+  const all = [
+    { id: 1, name: "@guri/emilia/ideas" }, { ...place(2, "@guri/emilia/chat", { state: "needs" }), goal: "" },
+    { id: 3, name: "@guri/emilia/trip", goal: "all\nis booked" }, { id: 4, name: "#sales/campaign", goal: "it is live" }, { id: 5, name: "#sales", goal: "sell" },
+  ];
+  const { tabs, rows } = workOf(all, agents);
+  expect(rows.map(({ title, part, text, agent }) => [title, part, text, agent])).toEqual([["trip", "goals", "all is booked", "guri"], ["campaign", "goals", "it is live", undefined]]);
+  expect(tabs.some(({ news }) => news)).toBe(false);
+  expect(workOf(all, agents, { only: "guri" }).rows.map(({ title }) => title)).toEqual(["trip"]);
 });
