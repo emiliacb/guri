@@ -67,7 +67,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await write("searches");
   await until(() => !shown().includes("Shows or hides"));
   await key("enter");
-  await until(() => desktop.nodes().some((node) => node.label === "Go to or create" && node.role === "dialog"));
+  await until(() => desktop.nodes().some((node) => node.label === "Search or create" && node.role === "dialog"));
   await key("escape");
 });
 
@@ -139,13 +139,13 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   await press("section shortcuts");
   await press("⌘K: Searches");
   await sees("Press the keys…");
-  expect(barKeys("Go to or Create…")).toBe("");
+  expect(barKeys("Search…")).toBe("");
   await key("a");
   await sees("a shortcut is a letter");
   await key("cmd+y");
   await sees("⌘Y");
   expect(guri.config.keys.emilia).toEqual({ search: "main+y" });
-  expect(barKeys("Go to or Create…")).toBe("cmd+y");
+  expect(barKeys("Search…")).toBe("cmd+y");
   await press("⌘Y: Searches");
   await key("escape");
   await until(() => !shown().includes("Press the keys…"));

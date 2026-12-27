@@ -247,14 +247,16 @@ test("the headings of a page go to their place, and below it is who links to it"
 
 test("the pages are found by what they say", async () => {
   await press("/");
-  await sees("words in the pages");
+  await sees("Enter goes");
   await press("near the museums");
-  await sees("│ Lisbon trip  …");
+  await sees("Lisbon trip");
+  await sees("Pages");
   await press("\r");
   await sees("On this page");
-  await click("Search the pages");
+  await click("⌕ Search");
   await press("nowhere at all");
-  await sees("No page has that");
+  await sees("Create #nowhere at all");
+  expect(seen()).not.toContain("Lisbon trip  ");
   await press(ESCAPE);
   await press("#wiki/museums\r");
   await sees("museums 0.");

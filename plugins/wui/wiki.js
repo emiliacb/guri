@@ -111,11 +111,10 @@ export function createWiki(app, navigation, on) {
         const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
         const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
         tree.ariaLabel = "Pages";
-        const find = Object.assign(button("run", "find stop", icon("search", { size: 15 }), element("span", "", "Search the pages…"), element("kbd", "", "/")), { stop: "search" });
-        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
+        node.wiki = element("div", "wiki", tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
         node.replaceChildren(node.wiki);
       }
-      const [, tree, article] = node.wiki.children;
+      const [tree, article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
       const [open, , tasks, doing, lists] = article.children;
       const { page, pages } = view;

@@ -49,16 +49,14 @@ test("the button to log in can be reached on a phone that is on its side, with t
   await gone("#left");
 });
 
-test("the search of the sidebar stays when the drawer leaves", async () => {
-  for (const from of [".find", '[aria-label="Go to or create a channel"]']) {
-    await openSide("left");
-    await tap(`#left ${from}`);
-    await gone("#left");
-    await Bun.sleep(300); // it closed a moment after the drawer
-    await has(".places .option", "sales");
-    await tap("#header h1");
-    await gone(".places");
-  }
+test("the field of a new channel stays when the drawer leaves", async () => {
+  await openSide("left");
+  await tap('#left [aria-label="Go to or create a channel"]');
+  await gone("#left");
+  await Bun.sleep(300); // it closed a moment after the drawer
+  await has(".places .option", "sales");
+  await tap("#header h1");
+  await gone(".places");
 });
 
 test("with the keyboard open the lists fit above it, with what is written in sight", async () => {
@@ -338,7 +336,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await has("#left");
   await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
   await has("#left .view-link", "Dates");
-  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,find,me");
+  expect(await value('[...document.querySelectorAll("#left :is(.links, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,me");
   expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
   await value('document.querySelector("#left .list").scrollTop = 0');
   await clickOn("#left .channel .open", "place-0", "right");
@@ -374,15 +372,15 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   await gone("#left");
 });
 
-test("the views, the search and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
+test("the views and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
   await visit("sales");
   await openSide("left");
   await has("#left .here", "Channels");
   await value('document.querySelector("#left").scrollTop = 9999');
   const last = await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom');
-  for (const selector of ["#left .here", "#left .find", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
-  const order = () => value('[...document.querySelectorAll("#left :is(.links, .find, .list, .here, .me)")].map((one) => one.className).join()');
-  expect(await order()).toBe("links,list,here,find,me"); // the links are not seen
+  for (const selector of ["#left .here", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
+  const order = () => value('[...document.querySelectorAll("#left :is(.links, .list, .here, .me)")].map((one) => one.className).join()');
+  expect(await order()).toBe("links,list,here,me"); // the links are not seen
 
   expect(await value('document.querySelector("#left .here").ariaLabel')).toBe("Channels, go to a view");
   guri.create("dates", "emilia");
@@ -405,7 +403,7 @@ test("the views, the search and the person are at the bottom of the left sidebar
   await tap("#left .hide");
   await gone("#left");
   await size(1300, 760);
-  await until(async () => await order() === "links,list,find,me", "a wide page has them where they were");
+  await until(async () => await order() === "links,list,me", "a wide page has them where they were");
   await has("#left .view-link", "Dates");
   await size(390, 760);
   await gone("#left");
@@ -419,7 +417,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await tap(".menu .item", "Rename…");
   await has("#left .naming .small");
   await size(390, 420);
-  await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .find")).top, "the field is in sight");
+  await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .me")).top, "the field is in sight");
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await gone("#left .naming");
   await size(390, 760);

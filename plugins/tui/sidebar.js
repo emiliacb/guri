@@ -132,7 +132,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
     return { row, index, rows: isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const isFoot = ({ row }) => ["search", "me"].includes(row.apart) || (row.part && row.header && row.folded);
+  const isFoot = ({ row }) => row.apart === "me" || (row.part && row.header && row.folded);
   const isHead = ({ row }) => row.link;
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 

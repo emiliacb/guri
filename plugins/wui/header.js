@@ -7,6 +7,7 @@ import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { phone } from "./phone.js";
+import { signs } from "./shortcuts.js";
 import { newsDot } from "./sidebar.js";
 import { withHint } from "./tooltip.js";
 
@@ -29,11 +30,13 @@ export function createHeader({ header, goal, app, navigation, on }) {
   });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it", "⌃O");
   more.classList.add("more");
-  const find = withHint(button("search", "icon-button", icon("search", { size: 22 })), "Go to or create…");
+  const find = withHint(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
+  find.classList.add("short");
+  const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].show, title, about, agents.node, element("div", "joined", find, more, sides[1].show));
+  header.append(sides[0].show, title, about, agents.node, field, element("div", "joined", find, more, sides[1].show));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -64,6 +67,8 @@ export function createHeader({ header, goal, app, navigation, on }) {
   });
 
   return {
+    /** The one of the search that is seen, if there is one. */
+    find: () => [field, find.firstElementChild].find((one) => one.offsetWidth),
     rename(id) {
       naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
     },
@@ -79,7 +84,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
-      find.hidden = !phone.matches; // a wide page has it in the sidebar
+      field.lastElementChild.textContent = signs(navigation.shortcuts.hintsOf("Anywhere", "search")[0].text.split(" ")[0]);
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, show, text, key } of sides) {
@@ -92,9 +97,9 @@ export function createHeader({ header, goal, app, navigation, on }) {
         show.payload = { text: hint, key: visible[where] ? undefined : key };
       }
       if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
-        const field = renaming && smallField(renaming, naming);
-        title.replaceChildren(...(field ? [field] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
-        if (field) attend(field);
+        const small = renaming && smallField(renaming, naming);
+        title.replaceChildren(...(small ? [small] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
+        if (small) attend(small);
       }
       if (isNew(agents.node, "place", phone.matches)) (phone.matches ? header : about).after(agents.node);
       agents.node.hidden = !page?.tabs;

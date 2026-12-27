@@ -116,6 +116,6 @@ export function avatar(app, name, size = 20, props) {
 export const stickerNode = (name, file, side, props) => ({ t: "image", name: file, maxw: side, maxh: side, label: `Sticker ${name}`, instead: text(name, { cut: true, maxw: side }), ...props });
 
 /** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
-export const choiceNode = (app, { title, help, place, sticker, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
-  sticker ? stickerNode(title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
-  text(place ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true }), text(help, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
+export const choiceNode = (app, { title, help, place, sticker, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, icon(place ? "plus" : own ?? "hash", { size: 15 })),
+  text(place || own ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));

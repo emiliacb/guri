@@ -118,7 +118,6 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const around = (rows) => [
     ...app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) })),
     ...rows,
-    { id: "search", apart: "search", name: "", title: "Go to or create…", says: "finds a channel, a person or an agent", does: () => seek("") },
     { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
   ];
 
@@ -132,7 +131,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
    * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
-   * With `whole` there are rows `apart` of the others: each `link`, the `search` and `me`.
+   * With `whole` there are rows `apart` of the others: each `link` and `me`.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -231,14 +230,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else if (row.more) side.id = sidebar(side.where).rows.find(({ parent }) => parent === row.id).id;
   }
 
-  /** What Enter, Space and a click do with a row. Only Space `stays` there, but the search always takes the keys. */
+  /** What Enter, Space and a click do with a row. Only Space `stays` there. */
   function open(row, { stays, clicked, action = 0 } = {}) {
     const { id, does, view, header, more, actions = [] } = row;
     if (header || (view && clicked && more && !actions[action])) unfold(row, !opened(row));
     else if (actions[action]) act(view, actions[action], stays || action > 0);
     else if (view) goInside(row);
     else {
-      if (!stays || row.apart === "search") side = undefined;
+      if (!stays) side = undefined;
       if (does) does(clicked);
       else go(id);
     }

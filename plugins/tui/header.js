@@ -11,12 +11,12 @@ const TOGGLES = { left: "◧", right: "◨" };
  * @param {any[]} places
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, views: any[], chosen?: any, choose: (agent?: string) => void, sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `chosen` what the keys chose in the center
+ * @param {{ view?: any, views: any[], chosen?: any, choose: (agent?: string) => void, sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `chosen` what the keys chose in the center
  */
-export function headerRow(places, channel, width, { view, views, chosen, sides, go, seek, menu, toggle, choose }) {
+export function headerRow(places, channel, width, { view, views, chosen, sides, go, seek, search, menu, toggle, choose }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
-  const end = [...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
+  const end = [{ text: paint(90, width < 60 ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
   let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
