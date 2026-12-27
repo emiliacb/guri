@@ -35,7 +35,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** What is written is looked for everywhere, but not when it starts as a name, or when it only says who the next message goes to. */
   const wordsOf = ({ list, stays, text }) => list || stays || /^[@#]/.test(text) ? "" : text.trim();
-  const kindOf = ({ name, task }) => task ? "Tasks" : /^@[^/]+$/.test(name) ? app.agents().find((one) => one.name === name.slice(1))?.model ? "Agents" : "People" : "Channels";
+  const kindOf = ({ name, progress }) => progress ? "Chats" : /^@[^/]+$/.test(name) ? app.agents().find((one) => one.name === name.slice(1))?.model ? "Agents" : "People" : "Channels";
   const group = (title, id, all) => [{ id, title, help: "", header: true }, ...all];
 
   /** One that the gateway found: a message, or a channel with something of a plugin. */

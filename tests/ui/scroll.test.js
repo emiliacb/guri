@@ -83,7 +83,6 @@ test("a code fades to the side, and the mouse selects its text", async () => {
 });
 
 test("the mouse drags a code and a table from where they have no text", async () => {
-  await value('Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text) => { (window.copied ??= []).push(text); return Promise.resolve(); } } })');
   guri.send(`\`\`\`\nshort\n${"long(); ".repeat(60)}\n\`\`\`\n\n| ${Array.from({ length: 30 }, (_, i) => `column ${i}`).join(" | ")} |\n|${"---|".repeat(30)}`, { channel: guri.channelId("sales"), author: "emilia" });
   await has("#thread table", "column 29");
   const last = (what) => `[...document.querySelectorAll("#thread ${what}")].at(-1).closest(".wide")`;
@@ -101,8 +100,7 @@ test("the mouse drags a code and a table from where they have no text", async ()
   await value(`${code}.scrollTo({ left: 0 })`);
   await drag({ x: inCode.x, y: inCode.y + 20 }, -80);
   expect(await value(`[${code}.scrollLeft, ${code}.classList.contains("draggable")].join()`)).toBe("0,false");
-  expect(await value("window.copied?.length")).toBe(1);
-  expect(await value("window.copied[0]")).toContain("long");
+  expect(await value("String(getSelection())")).toContain("long");
 });
 
 test("the left sidebar of a phone fades under its bar, and at the top when it goes down", async () => {
@@ -185,6 +183,7 @@ test("what is let go while it moves goes on a little, but not with less motion",
 });
 
 test("the board goes with the mouse without opening a card, and says so only when there is more", async () => {
+  await size(1500, 760);
   await click("#left .view-link .open", "Board");
   await has(".goal-card");
   await mouse("mouseMoved", await middle(".goal-card"), "none");

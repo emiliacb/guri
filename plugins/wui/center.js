@@ -1,8 +1,10 @@
 /** What is in the place of the conversation: what a view of a plugin shows. What there is, and what the keys do, is in createCenter(). */
+import { avatar } from "./avatar.js";
 import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
+import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./sidebar.js";
 import { createWiki } from "./wiki.js";
@@ -32,6 +34,12 @@ const DRAW = {
     } });
   },
 };
+
+function drawProfile(node, { name, role, about }, app) {
+  node.changes = undefined; // or the changes would not be drawn here again
+  node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))), element("p", "about", about));
+}
 
 /** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */
 export function createCenterPage({ node, app, navigation, on }) {
@@ -72,18 +80,19 @@ export function createCenterPage({ node, app, navigation, on }) {
     update(view) {
       node.hidden = !view;
       if (node.hidden) return;
-      const isLog = view.kind === "log";
-      if (!isLog && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
+      const isOver = view.kind === "log" || view.kind === "profile";
+      if (!isOver && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
         Object.assign(body, { list: undefined, board: undefined, wiki: undefined });
         body.replaceChildren();
       }
       if (view.kind !== "pages") node.append(note);
-      [log.hidden, body.hidden] = [!isLog, isLog];
+      [log.hidden, body.hidden] = [!isOver, isOver];
       if (shown?.path !== view.path || shown?.page?.channel !== view.page?.channel) node.scrollTop = 0;
       shown = view;
-      if (!isLog) below = view;
+      if (!isOver) below = view;
       node.className = `page of-${view.kind}`;
-      if (isLog) drawChanges(log, view);
+      if (view.kind === "log") drawChanges(log, view);
+      else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
       note.textContent = view.note;
