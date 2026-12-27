@@ -78,9 +78,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
- *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for.
- *   - `archived`: comes with a `task`. A person ended it when `id` was the last message.
- *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
+ *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for. A person started it `anyway` then, without them.
+ *   - `archived`: comes with a `task`. A person put it away when `id` was the last message, `as` done, or as skipped, so what waits for it goes on, or as neither.
+ *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person. With a `system` text, somebody moved the task to Done.
  *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
@@ -114,8 +114,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
- * @property {{ from: number, waits: number[] }} [task]
- * @property {{ id: number, at: number }} [archived]
+ * @property {{ from: number, waits: number[], anyway?: number }} [task]
+ * @property {{ id: number, at: number, as?: "done" | "skipped" }} [archived]
  * @property {import("./tasks.js").End} [end]
  * @property {number} [from]
  */
@@ -499,8 +499,10 @@ export class Guri extends Db {
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
     if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
-    if (this.tasks.has(id) && this.tasks.isColumn(clean.status)) this.editStatus(clean.status, {});
+    const isColumn = this.tasks.has(id) && this.tasks.isColumn(clean.status);
+    if (isColumn) this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
+    if (isColumn) this.tasks.put(id, clean.status, by);
     this.editRow("channels", id, { ...clean, ...(!other && { before }) }, by);
     if (other) this.editRow("agents", other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name }, by);
     this.onChange();
@@ -573,7 +575,7 @@ export class Guri extends Db {
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const { author: by, content } = this.tasks.openingOf(channel) ?? {};
     const asked = this.agent(by)?.model ? `${by} asked for this task in ${this.channelPath(content.task.from)}. Finish here, and with POST /messages in call send to the channel ${content.task.from} only what ${by} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked, "What this task waited for": this.tasks.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
   }
 

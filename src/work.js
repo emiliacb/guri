@@ -68,13 +68,24 @@ export function createWork(guri) {
     if (worked && !guri.stopped && guri.tasks.has(channel)) pump(); // only now it can be done, and others can wait for it
   }
 
+  const met = (by) => ({ text: `${by} moved it to Done.`, system: true, end: { done: "" } });
+
+  /** Somebody says that the goal of a task was met. What was written before that needs no answer. */
+  function meet(bot, channel, by) {
+    const turn = guri.turns.get(stateKey(bot, channel));
+    if (turn) return void Object.assign(turn, { met: true }).stop.abort(by);
+    say(bot, { channel, read: guri.lastId() }, met(by));
+    pump();
+  }
+
   /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
   function cutShort(bot, work, person) {
     const { turn } = guri.stateOf(bot, work.channel);
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
       if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
     }
-    say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
+    if (guri.turns.get(stateKey(bot, work.channel)).met) say(bot, { ...work, read: guri.lastId() }, met(person));
+    else say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
   }
 
   /** Who a turn is for, as a Who has it. */
@@ -265,5 +276,5 @@ export function createWork(guri) {
   ].filter(Boolean).join("\n\n");
 
   const does = { command, step, tool };
-  return { pump, stop, run, ask };
+  return { pump, stop, meet, run, ask };
 }

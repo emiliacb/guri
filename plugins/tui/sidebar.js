@@ -91,7 +91,7 @@ function taskLines(items, width) {
   const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ part, inside }) => part === "needs" || inside.length);
   return parts.flatMap(({ part, inside }, i) => [
     ...(i ? [{ rows: [""] }] : []),
-    ...(part === "done" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
+    ...(part === "archived" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
     ...inside,
     ...(inside.length ? [] : [{ rows: [paint(90, fit(" Nothing needs you.", width - 1))] }]),
   ]);

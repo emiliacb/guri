@@ -31,7 +31,7 @@ test("it asks, the person answers with a click, and what it sends is in the conv
   await click("Month");
   await until(() => guri.find("c.path = 'guri/emilia/prices page'").some(({ content }) => content.text?.includes("Month")));
   await settle(guri);
-  await sees("Goal met, archived");
+  await sees("Goal met");
   await click("Asked in #sales");
   await sees("All done");
   await sees("All of it is there");

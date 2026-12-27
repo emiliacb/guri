@@ -86,7 +86,7 @@ export function addTasks(guri, tasks) {
   const { rowOf } = guri.tasks;
   guri.tasks.rowOf = (id) => {
     const task = tasks[guri.channelPath(id)];
-    return task ? { waits: [], from: null, column: { working: "in progress", done: "done" }[task.state] ?? "blocked", ...task } : rowOf(id);
+    return task ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", waiting: "blocked" }[task.state], ...task } : rowOf(id);
   };
   const answers = globalThis.answersForTests = [];
   addPlugin(guri.dir, "tasks", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {

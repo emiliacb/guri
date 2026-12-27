@@ -428,7 +428,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
 });
 
 test("the archived are at the foot of the right sidebar, open or not", async () => {
-  tasks["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "done", step: "", since: Date.now(), result: "it is there", needs: null };
+  tasks["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "archived", step: "", since: Date.now(), result: "it is there", needs: null };
   guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");

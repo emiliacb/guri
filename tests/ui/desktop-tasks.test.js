@@ -11,7 +11,7 @@ const called = addTasks(guri, tasks);
 /** A task as the gateway says it. */
 function put(name, task) {
   const path = name.replace("@guri/", "guri/emilia/");
-  tasks[path] = { agent: "guri", by: "emilia", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...tasks[path], ...task };
+  tasks[path] = { agent: "guri", by: "emilia", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], ...tasks[path], ...task };
   guri.onChange();
 }
 const question = (text, more) => ({ text, why: "", many: false, options: [{ title: "Month", note: "What most do" }, { title: "Year" }], ...more });
@@ -34,12 +34,14 @@ test("the right says that nothing needs the person until there is a task", () =>
 test("each task is in its part, and not at the left", async () => {
   put("@guri/prices", { state: "needs", needs: { id: 7, text: "**Which** price?", questions: [question("Which price?"), question("Which ones?", { many: true, why: "It changes the page." })] } });
   put("@guri/texts", { state: "working", step: "Reading the notes" });
-  put("@guri/photos", { state: "done", result: "six" });
+  put("@guri/photos", { state: "archived", result: "six" });
   await sees("Reading the notes");
   for (const title of ["Needs attention", "Which price?", "Working now", "Archived"]) expect(shown()).toContain(title);
   expect(shown()).not.toContain("photos");
   await press("work archived");
-  await sees("Goal met");
+  await sees("Goal met, archived");
+  put("@guri/photos", { state: "done" });
+  await until(() => shown().includes("Done") && !shown().includes("Archived"));
   await press("agent guri");
   expect(shown()).toContain("Which price?");
   await press("agent all");
@@ -144,7 +146,7 @@ test("the ones that were asked for together say how many are done", async () => 
 
 test("one that is over says so, and how to open it again", async () => {
   await press("photos: Goal met");
-  await sees("Goal met, archived: six photos");
+  await sees("Goal met: six photos");
   expect(desktop.nodes().find((node) => node.key === "draft").hint).toBe("Write to open it again");
 });
 

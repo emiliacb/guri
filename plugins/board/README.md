@@ -5,9 +5,11 @@ All the tasks that you have with your agents, whoever opened them, in four colum
 - **To do**: no agent has worked in it yet.
 - **In progress**: an agent works in it, or did and it is not over.
 - **Blocked**: it waits for your answer or for another task, or it failed. The card says for what.
-- **Done**: its agent said that it ended, or you archived it.
+- **Done**: its goal was met. Its agent said so, or you moved it here.
 
-Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card never starts an agent nor stops one, not even to Done: one that was working goes on, and its card has the clock until it ends.
+The archived ones, done or not, are in no column: they are in Archived, at the bottom of the right sidebar.
+
+Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card to Done says that its goal was met: its agent stops if it was working, and what waits for it starts. Moving it back opens it again, and its agent starts when you write in it. The other moves start and stop nothing.
 
 The link Board opens it, and a card opens its task. The newest are first, and one that waits goes after the ones that it waits for.
 
