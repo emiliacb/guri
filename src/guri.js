@@ -319,6 +319,8 @@ export class Guri extends Db {
   unlocked = new Map();
   /** @type {import("./rows.js").Machine[]} what agent/machines said last */
   machines = [];
+  /** @type {Record<string, number | undefined>} how many turns there can be at once in each host, if it has a limit */
+  rooms = {};
   stopped = false;
   stopping = Promise.withResolvers();
   /** the API keys, by the name that the path that needs each one gives it */

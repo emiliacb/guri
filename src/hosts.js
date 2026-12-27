@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -13,6 +13,7 @@ import { readMachines } from "./rows.js";
 
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
+const ROOM = /^host\/([^/]+)\/room$/;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
 
@@ -91,6 +92,9 @@ export function createHosts(guri) {
       const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
       return before ? api.ofMessage(before) : usual(starter, path);
     },
+
+    /** How many turns there can be at once in each one that has a limit, by its name. */
+    rooms: async () => Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})]))),
 
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {

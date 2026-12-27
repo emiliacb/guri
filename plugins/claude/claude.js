@@ -34,7 +34,7 @@ export async function askApi({ key, model, system, messages, tools, effort, maxT
 
   if (response.status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
   const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (response.ok || response.status >= 500 || [408, 409, 429].includes(response.status));
-  throw new (passing ? Error : Fatal)(`Claude answered ${response.status}: ${cut(error?.message ?? "something I do not understand", 300)}`);
+  throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${response.status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && response.status === 429 });
 }
 
 /** The token in what a person pasted to connect their account. A terminal can cut it in lines. */
@@ -80,7 +80,7 @@ export async function askCode({ account, system, messages, tools, effort, second
   if (failed || !step) {
     const problem = cut(errors.trim() || result || "it did not answer", 300);
     if (/ 401 /.test(problem)) throw Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-    throw new Fatal(`Claude Code: ${problem}`);
+    throw Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) });
   }
   const used = step.calls.map(({ name, input }) => ({ type: "tool_use", id: `call_${crypto.randomUUID().slice(0, 8)}`, name, input }));
   return { content: [...(step.text ? [{ type: "text", text: step.text }] : []), ...used], stop: used.length ? "tool_use" : "end_turn" };

@@ -1,5 +1,8 @@
 /** What the machines of the agents do, in the words that every screen shows. It says "computer", for who never heard of machines. */
 
+/** What a turn does while there is no room for it. */
+export const QUEUED = "Waiting for others to end";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const ORDER = ["failed", "starting", "waking", "on"];

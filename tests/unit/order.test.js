@@ -35,13 +35,13 @@ test("the order comes from the messages, so it is the same when guri opens again
   guri.dispatch({ channel: guri.channelId("guri/emilia"), author: "emilia", content: { text: "every day", asked } });
   guri.create("@guri/two", "emilia", "emilia", "two");
   guri.send("mine", { channel: "guri/ana", author: "ana" });
-  const order = createOrder(guri).waiting();
+  const order = inOrder(createOrder(guri).waiting(() => false));
   const mine = order.filter(({ person }) => person === "emilia").map(({ key }) => guri.channelPath(guri.states.get(key).channel));
   expect(mine).toEqual(["guri/emilia/two", "guri/emilia/one", "guri/emilia"]);
   expect(order.findIndex(({ person }) => person === "ana")).toBeLessThan(2);
   await close(guri);
   const again = createGuri(dir);
   again.stopped = true;
-  expect(createOrder(again).waiting()).toEqual(order);
+  expect(inOrder(createOrder(again).waiting(() => false))).toEqual(order);
   await close(again);
 });

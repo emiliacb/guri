@@ -9,6 +9,7 @@
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
+import { QUEUED } from "./machines.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
@@ -130,6 +131,7 @@ export function createChats(guri) {
     if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
+    if (work && !guri.isWorking(stateKey(agent, channel))) return row("todo", QUEUED, startOf(askedIn(work.rows)));
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
     const held = heldBy(chat, state);
     const running = held.filter((one) => !isArchived(known.get(one)));
@@ -252,10 +254,10 @@ export function createChats(guri) {
 
   /** An agent stops a chat that it opened, as a person stops a turn. */
   async function stop(named, who) {
-    const { agent, channel } = openedBy(named, who);
-    const turn = guri.turns.get(stateKey(agent, channel));
+    const { channel } = openedBy(named, who);
+    const [turn] = guri.turnsIn(channel);
     if (!turn) throw new Fatal(`${guri.channelPath(channel)} is not working now`);
-    turn.stop.abort(who.bot);
+    turn.stop(who.bot);
     await Bun.sleep(0); // so its turn ended, and what is sent to it now comes after
     return stopOf(known.get(channel)) ? "Stopped. What it did is still there." : "It stopped what it was doing, and goes on with what a person had written in it.";
   }

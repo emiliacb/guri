@@ -30,10 +30,11 @@ function shownOf(guri, content, reads) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
 
-/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
+/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
 export async function readMachines(guri) {
   try {
-    guri.machines = await guri.call("agent/machines");
+    [guri.machines, guri.rooms] = await Promise.all([guri.call("agent/machines"), guri.hosts.rooms()]);
+    guri.pump();
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
@@ -46,8 +47,8 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, and the messages that still wait.
- * @returns {{ id: number, bot?: string, type?: string, tool?: string, busy?: boolean, waiting: number[] }[]} by channel
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or that it is `queued` until others end, and the messages that still wait.
+ * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: boolean, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
@@ -57,8 +58,9 @@ function workRows(guri) {
     const work = guri.chats.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
-    if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });
-    row.busy ||= work.type !== "command";
+    const queued = !guri.isWorking(key) || undefined;
+    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued });
+    row.busy ||= !queued && work.type !== "command";
   }
   return [...rows.values()];
 }
