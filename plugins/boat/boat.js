@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, cut } from "guri";
+import { Fatal, WORKSPACE, cut, linesTo, quote, ranOf, scriptOf } from "guri";
 
 /** What "boat" can change in config.json. */
 const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
@@ -29,7 +29,6 @@ const MAX_ERRORS = 1_000;
 const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does not say when
 const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
 const DAY_MS = 86_400_000;
-const LATE_MS = 1_000; // what the news of the start of a command can take
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
@@ -158,15 +157,9 @@ async function execute(who, id, { command, env, input, seconds, maxChars = Infin
     if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
     if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
     if (type === "error") throw problem({ code: error, message, retryable });
-    if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
+    if (type === "exit") return ranOf(ran, exitCode, began, seconds);
   }
   throw new Error("boat cut the connection before the command ended. It may have been done: check it before you do it again");
-}
-
-/** Ends a program with its children, by the `mark` in its arguments. Boat goes on with a command that nobody listens to, and its API only stops the ones that it runs in the background. */
-async function kill(who, id, mark) {
-  const groups = `ps -ewwo pgid=,args= | awk '/^ *[0-9]+ \\/bin\\/bash -c "[$]@".* ${mark} / { print $1 }'`;
-  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, seconds: SPARE_SECONDS });
 }
 
 // ─── The starts ──────────────────────────────────────────────────────────────────────────────────
@@ -447,8 +440,7 @@ export function list(_, { dir, call }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
-const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
@@ -460,25 +452,21 @@ export async function run(program, who) {
   }
 }
 
-async function runThere({ command, env, input, seconds, maxChars, home }, who) {
+async function runThere(program, who) {
+  const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("boat takes 5 MB for a program, and this conversation with its images is bigger");
-  const limit = Math.min(seconds, MAX_SECONDS);
-  const place = home
-    ? `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
-    : IN_WORKSPACE;
-  const mark = `run-${crypto.randomUUID()}`;
-  // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
-  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
-  const script = `/bin/bash -c ${quote(`${place}; ${maxChars ? `${program} | tail -c ${maxChars * 4}; exit \${PIPESTATUS[0]}` : program}`)}`;
+  const limit = Math.min(program.seconds, MAX_SECONDS);
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE);
+  const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
     const id = await up(who, limit + SPARE_SECONDS, tries > 1);
     who.signal?.throwIfAborted();
     let ended = false;
-    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, mark).catch(() => {}); }; // again, because it can be about to start
+    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await execute(who, id, { command: bash(end), seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
     who.signal?.addEventListener("abort", stop);
     try {
-      return await execute(who, id, { command: script, env, input, seconds: limit, maxChars });
+      return await execute(who, id, { command: bash(script), env, input, seconds: limit, maxChars });
     } catch (error) {
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
@@ -497,7 +485,8 @@ export async function turn({ command, heard }, who) {
   const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
-  let [line, errors, cuts, ended, code] = ["", "", 0, false];
+  const pass = linesTo(heard);
+  let [errors, cuts, ended, code] = ["", 0, false];
   const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
   who.signal?.addEventListener("abort", stop);
   if (who.signal?.aborted) stop(); // while it was starting
@@ -510,11 +499,7 @@ export async function turn({ command, heard }, who) {
       up(who, TURN_SECONDS).catch(() => {}); // if boat does not answer now, it is asked with the next line
       if (type === "exit") return exitCode ?? KILLED;
       if (type === "stderr") errors = (errors + data).slice(-MAX_ERRORS);
-      if (type === "stdout") {
-        const lines = (line + data).split("\n");
-        line = lines.pop();
-        lines.forEach(heard);
-      }
+      if (type === "stdout") pass(data);
       if (type === "stdout" || type === "stderr") next[`${type}Offset`] = nextOffset;
     }
   }

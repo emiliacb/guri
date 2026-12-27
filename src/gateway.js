@@ -15,6 +15,7 @@ import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
+import { linesTo } from "./shell.js";
 import { callsOf } from "./turns.js";
 import { serveWeb } from "./web.js";
 
@@ -31,9 +32,10 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
  * @property {string[]} command and its arguments. Anybody on the machine can read them, so a secret only goes in `env` or `input`
  * @property {Record<string, string>} [env]
  * @property {string} [input]
- * @property {number} seconds after them it is stopped, with its children
+ * @property {number} [seconds] after them it is stopped, with its children
  * @property {number} [maxChars] how many to keep, from the end
  * @property {string[]} [home] with it the program is not one of the bot, but one that has a secret: it gets nothing else of the environment, and these variables name an empty folder that goes away when it ends. The commands of the bot should not be able to see it
+ * @property {(line: string) => void} [heard] gets each line of the output while it runs, instead of keeping it
  */
 /** @typedef {{ output: string, errors: string, code?: number, stopped?: number }} Ran `stopped` is after how many seconds, if it did not end */
 /** @typedef {{ ask: Ask, close: () => void }} Terminal `ask` ends the process when there is nothing left to read, but not because of `close` */
@@ -72,7 +74,7 @@ export function toChat(rows, finished, images) {
  * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}
  */
-export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
+export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home, heard }, { folder, secrets, signal }) {
   if (!Bun.which(command[0], { PATH: process.env.PATH })) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
@@ -85,13 +87,15 @@ export async function runProgram({ command, env, input, seconds, maxChars = Infi
     if (empty) rmSync(empty, { recursive: true, force: true });
   };
   const ran = { output: "", errors: "" };
-  const read = async (stream, name) => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) ran[name] = (ran[name] + chunk).slice(-maxChars); };
+  const keep = (name) => (chunk) => { ran[name] = (ran[name] + chunk).slice(-maxChars); };
+  const read = async (stream, add) => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) add(chunk); };
 
   process.once("exit", kill);
   signal?.addEventListener("abort", kill);
   if (signal?.aborted) kill();
   try {
-    const ended = await Promise.race([Promise.all([proc.exited, read(proc.stdout, "output"), read(proc.stderr, "errors")]), Bun.sleep(seconds * 1_000)]);
+    const all = Promise.all([proc.exited, read(proc.stdout, heard ? linesTo(heard) : keep("output")), read(proc.stderr, keep("errors"))]);
+    const ended = await (seconds ? Promise.race([all, Bun.sleep(seconds * 1_000)]) : all);
     if (!ended) kill();
     return { ...ran, ...(ended ? { code: ended[0] } : { stopped: seconds }) };
   } finally {

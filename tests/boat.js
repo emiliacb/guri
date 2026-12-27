@@ -9,11 +9,13 @@ import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
 import { createData, createGuri } from "./setup.js";
 
-const TIMEOUT = `#!/usr/bin/perl
+/** The one of Linux, which is the first of a group with what it runs. */
+export const TIMEOUT = `#!/usr/bin/perl
 my (undef, undef, $seconds, @command) = @ARGV;
+setpgrp;
 my $pid = fork;
-if (!$pid) { setpgrp; exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
-$SIG{ALRM} = sub { kill KILL => -$pid };
+if (!$pid) { exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
+$SIG{ALRM} = sub { kill KILL => -$$ };
 alarm $seconds;
 waitpid $pid, 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);

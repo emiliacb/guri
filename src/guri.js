@@ -897,6 +897,7 @@ export class Guri extends Db {
   }
 }
 
-export { sizesIn } from "./gateway.js";
+export { runProgram, sizesIn } from "./gateway.js";
 export { excerptOf, hasAll, wordsIn } from "./search.js";
+export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal };

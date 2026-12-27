@@ -60,9 +60,9 @@ test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });
 
-test("only the plugin that has the machines names them, and it does not know who answers for the bots", () => {
+test("only the plugin of a service of machines names it, and no host knows who answers for the bots", () => {
   expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
-  expect(wrong(files.filter(({ path }) => path.startsWith("plugins/boat/")), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|containers)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
 test("a plugin that is not a UI does not know any", () => {
