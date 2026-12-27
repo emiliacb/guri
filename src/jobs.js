@@ -2,6 +2,7 @@
  * The work of the agents, as the right sidebar shows it. A task is a channel with `task`, which the gateway computes: here it is only put in
  * its part. The browser loads this file too.
  */
+import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
@@ -16,7 +17,7 @@ export const isMet = (task) => isOver(task) && task.result !== undefined;
 const endOf = (task) => task.state === "done" ? "Goal met" : isMet(task) ? "Goal met, archived" : "Archived";
 
 /** The second line of a task: what it asks, what is being done or how it ended. */
-export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.step) ?? "";
+export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.until ? `${task.step} ${when(task.until)}` : task.step) ?? "";
 
 /**
  * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
@@ -91,7 +92,7 @@ export function workOf(places, agents, { only, folded = true } = {}) {
   const current = bots.includes(only) ? only : undefined;
   const needy = (name) => all.some(({ task }) => task.agent === name && task.state === "needs");
   const rowsIn = (part) => inTurn(all.filter(({ task }) => task.state === part)
-    .sort((a, b) => part === "waiting" ? a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
+    .sort((a, b) => part === "waiting" ? (a.task.until ?? 0) - (b.task.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
     .filter(({ task }) => !current || task.agent === current)
     .map((place) => ({ ...place, title: place.name.split("/").at(-1), text: lineOf(place.task), part, news: part === "needs" }));
   const archived = rowsIn("archived");

@@ -57,3 +57,8 @@ test("what waits has the next one to start first, whatever the order of its chan
   expect(titles()).toEqual(["outline", "draft", "rubric"]);
   expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
 });
+
+test("what waits for a time says it in the clock of who looks, and the next one is first", () => {
+  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waits until", until: new Date(2040, 0, day, 9, 5).getTime() });
+  expect(workOf([until(1, 31), until(2, 30)], agents).rows.map(({ text }) => text)).toEqual([expect.stringMatching(/^Waits until 30 Jan.* 09:05$/), expect.stringMatching(/^Waits until 31 Jan.* 09:05$/)]);
+});
