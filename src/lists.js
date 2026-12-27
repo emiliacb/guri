@@ -1,5 +1,5 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
-import { frontOf, isFolded, moved } from "./arrangement.js";
+import { changed, frontOf, isFolded } from "./arrangement.js";
 import { pageRows } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
@@ -19,9 +19,10 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {(channel: number) => void} options.go
  * @param {(path: string) => void} options.view
  * @param {any} [options.pages]
+ * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, centerOpen }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
@@ -44,7 +45,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   function agents() {
     const { tabs, rows, note, isOpen } = work();
-    const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs };
+    const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs, stays: true, does() {} };
     return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress?.state)).length, news: app.places().some((one) => isChat(one) && calls(one)) };
   }
 
@@ -80,11 +81,11 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** A view that opens in the center alone has only its title. The parts that are lists have what they list, and so does any other one that is a tab. */
   const hasBody = (part, ids) => part.list || part.kind === "pages" || ids.length > 1 || byId(app.views().map((one) => ({ ...one, id: one.path })), part.id).place !== "center";
 
-  /** The page that gets a name has to be seen, also when the person hid its part. */
+  /** The page or the channel that gets a name has to be seen, also when the person hid its part or another tab is in front of it. */
   function placesNow() {
     const now = parts.now();
-    const naming = pages?.naming() && parts.all().find(({ kind }) => kind === "pages")?.id;
-    return { naming, now: naming && now.hidden.flat().includes(naming) ? moved(now, naming, { side: "left", i: now.left.length }) : now };
+    const naming = (pages?.naming() && parts.all().find(({ kind }) => kind === "pages")?.id) || renaming();
+    return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
 
   function groupOf(ids, now, visible, naming) {

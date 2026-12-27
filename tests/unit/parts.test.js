@@ -4,15 +4,15 @@ import { arranged, changed, sidePartsOf } from "../../src/arrangement.js";
 import { createSidebars } from "../../src/sidebar.js";
 
 const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
-const lists = {
+const LISTS = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
   "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
 };
-let views, app, sides, did, told, me, asked, answers;
+let views, lists, app, sides, did, told, me, asked, answers;
 
 beforeEach(() => {
-  views = VIEWS;
+  [views, lists] = [VIEWS, { ...LISTS }];
   [did, told, asked] = [[], [], []];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
@@ -32,7 +32,7 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), shortcuts: { hintsOf: () => [] },
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
     pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });
@@ -51,6 +51,13 @@ test("each part has its title and what it lists, and only what can be seen is as
   expect(asked).toContain("GET /notes");
   sides.click("left", "part GET /board");
   expect(did.at(-1)).toBe("view GET /board");
+});
+
+test("the first page of a wiki where nobody wrote yet opens its view", () => {
+  lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
+  sides.click("left", "part GET /wiki");
+  sides.click("left", "home GET /wiki");
+  expect([titles().slice(1, 3), did.at(-1)]).toEqual([["Wiki", "Wiki"], "view GET /wiki"]);
 });
 
 test("a view that opens alone gives its few rows as a tab, and a tab comes to the front unfolded", () => {
@@ -160,6 +167,66 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   expect([mark(), sides.news()]).toEqual([false, { left: true, right: false }]);
   sides.click("left", "part channels");
   expect(mark()).toBe(true);
+});
+
+test("Right goes from a title to what it has, and only Left folds it", () => {
+  sides.enter("left", "part channels");
+  sides.press("right");
+  expect([chosen(), sides.hints().part]).toEqual(["#sales", "Channels"]);
+  sides.press("left");
+  sides.press("left");
+  sides.press("right");
+  expect(did.map((one) => one.split(" ").at(-1))).toEqual(['{"part":"channels","folded":true}', '{"part":"channels","folded":false}']);
+  sides.enter("right", "whose work");
+  sides.press("enter");
+  sides.press("ctrl+o");
+  expect([sides.hints().ways, sides.question(), did.length]).toEqual([[{ text: "← → change the tab" }], undefined, 2]);
+});
+
+test("the keys choose what goes in a sidebar without anything, and Escape gives them up", () => {
+  run("right", "part agents", "Hide");
+  sides.enter("right");
+  expect(sides.question()).toMatchObject({ items: [{ title: "Show Agents" }, { title: "Put all as at first" }], chosen: 0 });
+  sides.press("escape");
+  expect(sides.isOpen()).toBe(false);
+  sides.enter("right");
+  sides.press("enter");
+  expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Agents", "Agents", "right"]);
+});
+
+test("a channel that gets another name is seen, wherever its part is", () => {
+  const field = (where) => sides.sidebar(where).groups.flatMap(({ front, folded, rows }) => rows.some(({ naming }) => naming) ? [`${front} ${folded}`] : []).join();
+  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename…")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
+  sides.click("left", "part channels");
+  expect(asks()).toEqual(["left", "channels false", "zoo"]);
+  sides.close();
+  run("left", "part channels", "To the right sidebar");
+  run("right", "part channels", "Move up");
+  run("right", "part channels", "Together with Agents");
+  sides.click("right", "part agents");
+  expect(asks()).toEqual(["right", "channels false", "zoo"]);
+  sides.close();
+  expect(sides.sidebar("right").groups[0].front).toBe("agents");
+  for (const where of ["left", "right"]) for (const { ids } of sides.sidebar(where).groups) for (const id of ids) run(where, `part ${id}`, "Hide");
+  expect(asks()).toEqual(["left", "channels false", "zoo"]);
+  sides.leaveName();
+  expect(sides.sidebar("left").groups).toEqual([]);
+});
+
+test("+ and - on a title that is unfolded ask for more or fewer rows", () => {
+  sides.enter("left", "part channels");
+  expect(sides.hints().ways).toContainEqual({ text: "+ - more or fewer rows" });
+  sides.press("+");
+  sides.press("-");
+  sides.press("left");
+  sides.press("+");
+  expect(did.filter((one) => one.startsWith("resize"))).toEqual(["resize channels 1", "resize channels -1"]);
+  expect(sides.isOpen()).toBe(true);
+});
+
+test("the options of the conversation on the screen are of no side", () => {
+  sides.menu(undefined, 5);
+  expect([sides.hints().part, sides.question().items[0].title]).toEqual(["Options", "Open"]);
 });
 
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {

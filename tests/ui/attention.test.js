@@ -97,7 +97,7 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   const level = () => guri.attention.levels("emilia", "sales").alerts;
   await terminal.press("#sales\r", LEFT);
   await terminal.chooses("#sales");
-  await terminal.press("\x0f", DOWN, DOWN);
+  await terminal.press("\x0f", DOWN, DOWN, DOWN);
   await terminal.chooses("Notify me of");
   await terminal.press("\r");
   await terminal.sees("✓ As usual: only what is for me");
