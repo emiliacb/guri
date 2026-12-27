@@ -41,11 +41,11 @@ test("a conversation says its goal, and a task where it was asked", () => {
 });
 
 test("the tasks that one opened in a row are one card, with how many are done", () => {
-  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a task", child: { id, task: { state, ...(state === "done" && { result: "" }) } } } } });
+  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a chat", child: { id, task: { state, ...(state === "done" && { result: "" }) } } } } });
   const said = (list) => withTasks(list).map(({ type, text, tasks }) => type === "tasks" ? [text, tasks.length] : type);
   const other = { type: "message", message: { id: 9, author: "guri", content: { text: "hello" } } };
   expect(said([card(1, "guri", "done"), card(2, "guri", "working"), other, card(3, "guri", "done"), card(4, "guri", "done"), card(5, "claude", "needs"), { type: "reply" }]))
-    .toEqual([["1 of 2 done", 2], "message", ["All done", 2], ["opened a task", 1], "reply"]);
+    .toEqual([["1 of 2 done", 2], "message", ["All done", 2], ["opened a chat", 1], "reply"]);
 });
 
 test("a clock has seconds, and then minutes", () => {

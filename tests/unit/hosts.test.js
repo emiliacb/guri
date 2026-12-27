@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
-import { addPlugin, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
 const FAR = `export const run = ({ command }, { person, starter, bot }) => { globalThis.ranForTests.push([bot, starter ?? person, command.at(-1).split("\\n").at(-1)].join(" ")); if (globalThis.farFails) throw new Error("far is closed"); return { output: "from far", errors: "", code: 0 }; };
@@ -144,7 +144,7 @@ test("messages for two places are two turns", async () => {
 test("a task runs where who opens it says, or where it is itself, and says it", async () => {
   createFar();
   provider.at = { "guri/emilia/one": ["done"], "guri/emilia/two": ["done"], "guri/emilia/three": [[["bash", { command: "echo from here" }]], "done"] };
-  const open = (name, host) => ["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name, host }) }];
+  const open = (name, host) => chatWith({ goal: "it is done", text: "do it", name, host });
   provider.answers = [[open("one", "far"), open("two")], "sent"];
   await post("do it", "here", "emilia", "guri/emilia");
   await settle(guri);
@@ -171,7 +171,7 @@ test("a bot that is somewhere else does not change what is asked for in the comp
 test("what a task sends goes back to where it was opened, and what is written in it goes on where it is", async () => {
   createFar();
   provider.at = { "guri/emilia/one": [[["bash", { command: "in the task" }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia", text: "look at it" }) }]], "sent", [["bash", { command: "more" }]], "done", [["bash", { command: "again" }]], "done"] };
-  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name: "one", host: "far" }) }]], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
+  provider.answers = [[chatWith({ goal: "it is done", text: "do it", name: "one", host: "far" })], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
   await post("do it", "here", "emilia", "guri/emilia");
   await until(() => existsSync(mark()));
   await settle(guri);

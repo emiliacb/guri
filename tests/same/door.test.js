@@ -37,7 +37,7 @@ const STATES = {
     const { guri } = both;
     for (const name of ["draws", "waits"]) {
       tasks[`guri/emilia/${name}`] = { agent: "guri", by: "guri", from: guri.channelId("sales"), state: name === "draws" ? "working" : "waiting", step: "", since: Date.now(), waits: [], result: "" };
-      guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+      guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
     }
   }, click(LEFT, "sales")],
 };

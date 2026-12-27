@@ -1,7 +1,7 @@
 /** Choosing where what a person asks for runs, next to where they write, in the page, on a phone and in the terminal. What runs is in tests/unit/hosts.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createData, createGateway, provider, until } from "../setup.js";
+import { addPlugin, chatWith, createData, createGateway, provider, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const dir = createData();
@@ -95,7 +95,7 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
 test("a task says where it runs", async () => {
   const end = Promise.withResolvers();
   provider.at = { "guri/emilia/prices": [end.promise] };
-  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "the prices are in a list", text: "do it", name: "prices" }) }]], "I will do it."];
+  provider.answers = [[chatWith({ goal: "the prices are in a list", text: "do it", name: "prices" })], "I will do it."];
   await write("@guri find the prices");
   await has("#thread .task-line", "Working now · Far server");
   await has("#right .row", "Thinking · Far server");

@@ -33,7 +33,7 @@ function work(all) {
     const isNew = !guri.exists(path);
     const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
-    if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child } });
+    if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child } });
   }
   guri.onChange();
 }

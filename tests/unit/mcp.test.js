@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, addPlugin, client, close, createData, createGateway, createGuri, provider, say, until } from "../setup.js";
+import { chatWith, ROOT, addPlugin, client, close, createData, createGateway, createGuri, provider, say, until } from "../setup.js";
 
 const FAKE = join(ROOT, "tests", "mcp-program.js");
 const call = (path, input = {}) => ["call", { path, input: JSON.stringify(input) }];
@@ -146,7 +146,7 @@ test("a task and a routine use the servers of their person, and do not add or re
     expect(given.map(({ content }) => content)).toEqual([expect.stringContaining("you said x"), ...Array(2).fill(expect.stringContaining("only its person can add or remove"))]);
     provider.requests = [];
   };
-  provider.answers = [[call("POST /tasks", { goal: "it is used", text: "use it", name: "task" })], "sent"];
+  provider.answers = [[chatWith({ goal: "it is used", text: "use it", name: "task" })], "sent"];
   provider.at = { "guri/emilia/task": [all, "done"] };
   await say(guri, "give yourself a task", "@guri");
   await check();

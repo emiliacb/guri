@@ -6,7 +6,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { KNOWN, compare, failing } from "./same.js";
-import { createGateway, provider, routinesOf, until } from "../setup.js";
+import { chatWith, createGateway, provider, routinesOf, until } from "../setup.js";
 
 const HEIGHT = 900;
 const SILENT_MS = 45_000; // after these client.js says that the gateway stopped, and the page loads again, so its timer is never held
@@ -15,7 +15,7 @@ const SILENT_MS = 45_000; // after these client.js says that the gateway stopped
 export const RUNS = Boolean(process.env.PICTURES && findProgram());
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
-const task = (agent, name, goal, waits = []) => call("POST /tasks", { agent, name, goal, text: goal, waits });
+const task = (agent, name, goal, waits = []) => chatWith({ agent, name, goal, text: goal, waits });
 
 async function createDemo() {
   const guri = createGateway();
@@ -33,9 +33,9 @@ async function createDemo() {
       "The texts are ready, in four lines.",
     ],
     "claude/emilia/new header": [new Promise(() => {})],
-    "claude/emilia/prices page": [[call("task/ask", { questions: [{ text: "Which price do people see first?", why: "It changes the order of the whole page.", options: [{ title: "Month", note: "What most pages like this one do" }, { title: "Year", note: "Two months free, but the number looks big" }] }] })], "The page is ready but for one thing."],
+    "claude/emilia/prices page": [[call("chat/ask", { questions: [{ text: "Which price do people see first?", why: "It changes the order of the whole page.", options: [{ title: "Month", note: "What most pages like this one do" }, { title: "Year", note: "Two months free, but the number looks big" }] }] })], "The page is ready but for one thing."],
     "helper/emilia/test on phones": [new Promise(() => {})],
-    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("task/done", { result: "Four lines, ready" })]), "ok"],
+    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("chat/done", { result: "Four lines, ready" })]), "ok"],
   };
   await guri.call("POST /messages", { channel: "website", text: "@guri make the new home and the `/prices` page, and publish them" }, { person: "emilia" });
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the tasks are shared out");

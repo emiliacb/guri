@@ -79,6 +79,9 @@ export function addViews(guri) {
   guri.onChange();
 }
 
+/** What an agent writes to open a chat with another one, or with guri. */
+export const chatWith = ({ agent = "guri", name, ...more }) => ["call", { path: "POST /channels", input: JSON.stringify({ channel: `@${agent}${name ? `/${name}` : ""}`, ...more }) }];
+
 /** Channels that are tasks, with a goal as all of them have, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
 export function addTasks(guri, tasks) {
   const { channelRows } = guri;

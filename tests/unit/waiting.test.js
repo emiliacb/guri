@@ -1,7 +1,7 @@
 /** The tasks that wait for a time, with a clock that each test moves. */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
-import { close, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const person = { person: "emilia" };
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
@@ -20,13 +20,13 @@ function create(dir) {
 }
 /** guri opens the task of helper. */
 async function open(guri) {
-  provider.at.terminal = [[call("POST /tasks", { agent: "helper", text: "do page", goal: "page is there", name: "page" })], "I asked for it"];
+  provider.at.terminal = [[chatWith({ agent: "helper", text: "do page", goal: "page is there", name: "page" })], "I asked for it"];
   write(guri, "@guri do it", "terminal");
   await settle(guri);
 }
 
 const page = "helper/emilia/page";
-const waitFor = (until) => [call("task/wait", { until })];
+const waitFor = (until) => [call("chat/wait", { until })];
 /** The clock of the gateway gets there, and it looks. */
 async function at(guri, time) {
   setSystemTime(new Date(time));
@@ -48,7 +48,7 @@ async function waiting(answers = [], agent = "helper") {
 }
 
 test("a task that waits for a time needs nobody, and goes on then in the same place until it ends", async () => {
-  for (const [end, state] of [[call("task/done", { result: "R" }), "done"], [call("task/failed", { why: "no" }), "needs"]]) {
+  for (const [end, state] of [[call("chat/done", { result: "R" }), "done"], [call("chat/failed", { why: "no" }), "needs"]]) {
     const guri = await waiting([[call("POST /messages", { channel: "sales", text: "news" }), end], "ok"]);
     guri.create("sales", "emilia");
     expect(taskOf(guri, page)).toMatchObject({ state: "waiting", column: "blocked", step: "Waiting until", until: Date.parse("2030-01-01T09:00Z"), waits: [] });
@@ -58,7 +58,7 @@ test("a task that waits for a time needs nobody, and goes on then in the same pl
     await at(guri, "2030-01-01T09:00Z");
     expect(taskOf(guri, page)).toMatchObject({ state });
     expect(taskOf(guri, page).until).toBeUndefined();
-    expect(texts(guri, page)).toEqual(["do page", "later", "The time that this task waited for came. Go on with it.", "ok"]);
+    expect(texts(guri, page)).toEqual(["do page", "later", "The time that this chat waited for came. Go on with it.", "ok"]);
     expect(texts(guri, "sales")).toEqual(["news"]); // it can do what it could before
     await at(guri, "2030-01-01T10:00Z");
     expect(provider.requests).toHaveLength(before + 2);
@@ -67,7 +67,7 @@ test("a task that waits for a time needs nobody, and goes on then in the same pl
 });
 
 test("its own timer wakes it, also with an agent that spends accounts", async () => {
-  const guri = await waiting([[call("task/done", {})], "ok"], "mine");
+  const guri = await waiting([[call("chat/done", {})], "ok"], "mine");
   expect(taskOf(guri, page).state).toBe("waiting");
   setSystemTime(new Date("2030-01-01T08:59:59.900Z"));
   guri.pump();
@@ -91,7 +91,7 @@ test("a time that passed while the gateway was closed wakes it once", async () =
 });
 
 test("a person can write before the time: it still waits, unless its agent says another end, or they archive it or move it to Done", async () => {
-  const guri = await waiting(["at nine", [call("task/done", {})], "ok"]);
+  const guri = await waiting(["at nine", [call("chat/done", {})], "ok"]);
   write(guri, "when?", page);
   await settle(guri);
   expect(taskOf(guri, page).state).toBe("waiting");
@@ -143,7 +143,7 @@ test("one that waits again and again has to ask the person in the end", async ()
 test("a time is in UTC or says its zone, and one that passed or is not whole is not taken", async () => {
   setSystemTime(new Date("2030-01-01T08:00Z"));
   const guri = create();
-  const run = (until) => guri.call("task/wait", { until }, { channel, work: { rows: [{ ...guri.find("c.id = ?", channel)[0], asks: true }] } });
+  const run = (until) => guri.call("chat/wait", { until }, { channel, work: { rows: [{ ...guri.find("c.id = ?", channel)[0], asks: true }] } });
   await open(guri);
   const channel = guri.channelId(page);
   for (const time of ["2030-01-01T09:00", "2030-01-01 09:00Z", "2030-01-01T06:00-03:00"]) expect(run(time).end).toEqual({ until: Date.parse("2030-01-01T09:00Z") });

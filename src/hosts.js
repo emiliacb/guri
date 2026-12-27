@@ -136,7 +136,7 @@ export function hostsPaths(guri) {
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forTasks(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);
-        return { text: others.length ? `${text}\n\nYou run in the host ${guri.hosts.hostOf(who)}, and a task that you open runs there too, unless you give it another one: ${others.join(", ")}. If one fails tell the person, and do not go on in another one before they say so.` : text, commands };
+        return { text: others.length ? `${text}\n\nYou run in the host ${guri.hosts.hostOf(who)}, and a chat that you open runs there too, unless you give it another one: ${others.join(", ")}. If one fails tell the person, and do not go on in another one before they say so.` : text, commands };
       },
     },
 

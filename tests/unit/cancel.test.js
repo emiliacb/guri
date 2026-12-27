@@ -1,7 +1,7 @@
 /** The tasks that an agent archives, when the person who asked for them does not want them anymore. */
 import { expect, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
-import { close, createGuri, lastRead, provider, settle } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, settle } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 const write = (guri, text, channel = "terminal", author = "emilia") => guri.send(text, { channel, author });
@@ -23,7 +23,7 @@ function create(dir) {
 }
 /** Writes to guri, which opens tasks and ends its turn. */
 async function open(guri, tasks, { channel = "terminal", author = "emilia" } = {}) {
-  provider.at[channel] = [tasks.map((task) => call("POST /tasks", { agent: "helper", text: `do ${task.name}`, goal: `${task.name} is there`, ...task })), "I asked for it", ...(provider.at[channel] ?? [])];
+  provider.at[channel] = [tasks.map((task) => chatWith({ agent: "helper", text: `do ${task.name}`, goal: `${task.name} is there`, ...task })), "I asked for it", ...(provider.at[channel] ?? [])];
   write(guri, "@guri do it", channel, author);
   await rest();
 }
@@ -59,7 +59,7 @@ test("an agent cancels a chain that it opened when the person asks, none of it s
 
 test("an agent only archives what it opened for the person who asks, all or nothing", async () => {
   const guri = create();
-  provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", name: "part" })], "on its way"], "helper/emilia/part": ["Which part?"] };
+  provider.at = { "helper/emilia/big": [[chatWith({ agent: "helper", goal: "part", text: "a part", name: "part" })], "on its way"], "helper/emilia/part": ["Which part?"] };
   await open(guri, [{ name: "mine" }, { name: "big" }]);
   await open(guri, [{ name: "hers" }], { author: "ana" });
   guri.create("@guri/trip", "emilia", "emilia", "it is booked");
@@ -71,7 +71,7 @@ test("an agent only archives what it opened for the person who asks, all or noth
     provider.at["guri/emilia"] = [archive([mine, other]), "no"];
     write(guri, "cancel them", "guri/emilia");
     await settle(guri);
-    expect(lastRead()).toContain(`${other} is not the id of a task that you opened for emilia`);
+    expect(lastRead()).toContain(`${other} is not the id of a chat that you opened for emilia`);
   }
   provider.at["helper/emilia/big"] = [[send("terminal", "cancel it")], "ok"];
   provider.at.terminal = [archive(mine), "no"];
@@ -115,7 +115,7 @@ test("in a channel with more people an agent only finds the tasks that it opened
 
 test("a task that is cancelled takes the open ones that it opened with it, and theirs, and one that is done takes none", async () => {
   const guri = create();
-  const task = (name, more) => call("POST /tasks", { goal: name, text: name, name, ...more });
+  const task = (name, more) => chatWith({ agent: "helper", goal: name, text: name, name, ...more });
   const path = (name) => `helper/emilia/${name}`;
   const states = (...names) => names.map((name) => taskOf(guri, path(name)).state);
   const never = new Promise(() => {});
@@ -125,7 +125,7 @@ test("a task that is cancelled takes the open ones that it opened with it, and t
     await rest();
   }], ["b", (id) => guri.call("POST /channels/:channel/archive", { channel: id }, person)]]) {
     const [middle, low, over, later] = ["middle", "low", "over", "later"].map((name) => `${top} ${name}`);
-    provider.at = { [path(top)]: [[task(middle), task(over)], "on its way"], [path(middle)]: [[task(low)], "on its way"], [path(low)]: [never], [path(over)]: [[call("task/done", { result: "R" })], "ok"] };
+    provider.at = { [path(top)]: [[task(middle), task(over)], "on its way"], [path(middle)]: [[task(low)], "on its way"], [path(low)]: [never], [path(over)]: [[call("chat/done", { result: "R" })], "ok"] };
     await open(guri, [{ name: top }]);
     provider.at[path(top)] = [[task(later, { waits: [idOf(guri, path(middle))] })], "ok"];
     write(guri, "one more", path(top));
@@ -140,7 +140,7 @@ test("a task that is cancelled takes the open ones that it opened with it, and t
     expect(taskOf(guri, path(low)).step).toBe(top === "a" ? "by guri" : "");
   }
 
-  provider.at = { [path("c")]: [[task("c low"), call("task/done", {})], "ok"], [path("c low")]: ["Which one?"] };
+  provider.at = { [path("c")]: [[task("c low"), call("chat/done", {})], "ok"], [path("c low")]: ["Which one?"] };
   await open(guri, [{ name: "c" }]);
   await settle(guri);
   guri.call("POST /channels/:channel/archive", { channel: idOf(guri, path("c")) }, person);

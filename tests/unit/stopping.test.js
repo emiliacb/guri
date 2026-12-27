@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { openBoat } from "../boat.js";
-import { close, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 let boat;
 let guri;
@@ -19,7 +19,7 @@ const LEAVES = `85.${process.pid}`; // the process id tells its programs from th
 const PAGE = "helper/emilia/page";
 const person = { person: "emilia" };
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
-const task = (name, more) => call("POST /tasks", { agent: "helper", goal: `${name} is there`, text: `do ${name}`, name, ...more });
+const task = (name, more) => chatWith({ agent: "helper", goal: `${name} is there`, text: `do ${name}`, name, ...more });
 const stop = (channel = PAGE) => call("DELETE /channels/:channel/turn", { channel });
 const ask = (text, channel = PAGE) => call("POST /channels/:channel/questions", { channel, text });
 const send = (channel, text) => call("POST /messages", { channel, text });
@@ -71,7 +71,7 @@ test.each(["this computer", "a machine of boat"])("an agent stops its task in th
   expect(taskOf(PAGE)).toMatchObject({ column: "blocked", step: "Stopped by guri · 1 task after it" });
   expect(texts(PAGE).slice(-2)).toEqual(["what were you doing?", "I was writing the note"]);
 
-  provider.at[PAGE] = [[["bash", { command: "cat note" }], call("task/done", { result: "R" })], "ok"];
+  provider.at[PAGE] = [[["bash", { command: "cat note" }], call("chat/done", { result: "R" })], "ok"];
   await does([send(PAGE, "go on")]);
   await until(() => taskOf(PAGE).state === "done");
   const { messages } = provider.requests.findLast((one) => JSON.stringify(one.messages).includes("go on"));
@@ -129,7 +129,7 @@ test("nothing but a person or who opened it wakes a stopped task, also after gur
 
 test("a stopped task says how many go after it, also after another one, and they start when it is done", async () => {
   create();
-  provider.at = { [PAGE]: [never(), [call("task/done", {})], "ok"] };
+  provider.at = { [PAGE]: [never(), [call("chat/done", {})], "ok"] };
   await does([task("page")]);
   await does([task("next", { waits: [guri.channelId(PAGE)] })]);
   await does([task("last", { waits: [guri.channelId("helper/emilia/next")] })]);
@@ -156,7 +156,7 @@ test("a question is one answer in words, whatever the agent of the task tries", 
   await does([task("page")]);
   await does([stop()]);
   const before = provider.requests.length;
-  provider.at[PAGE] = [[["bash", { command: "touch asked" }], call("task/done", {}), send("terminal", "x")]];
+  provider.at[PAGE] = [[["bash", { command: "touch asked" }], call("chat/done", {}), send("terminal", "x")]];
   expect(await does([ask("are you done?")])).toEqual(["Error: helper did not answer in words"]);
   expect(provider.requests).toHaveLength(before + 3); // two of guri and one of helper
   expect(taskOf(PAGE).step).toBe("Stopped by guri");
@@ -186,19 +186,19 @@ test("only the agent that opened a task stops it, from where it did, for who it 
   provider.at = { [PAGE]: [[stop("terminal"), stop(PAGE)], never()] };
   await does([task("page")]);
   const own = guri.find("c.path = ? AND m.content ->> '$.result' IS NOT NULL", PAGE).map(({ content }) => content.result);
-  expect(own).toEqual([expect.stringContaining("not a task that you opened"), expect.stringContaining("not a task that you opened")]);
+  expect(own).toEqual([expect.stringContaining("not a chat that you opened"), expect.stringContaining("not a chat that you opened")]);
   expect(await does([stop(), ask("?")], "ana")).toEqual([expect.stringContaining("private"), expect.stringContaining("private")]);
-  expect(await does([ask("?")])).toEqual([expect.stringContaining("only a task that is stopped")]);
+  expect(await does([ask("?")])).toEqual([expect.stringContaining("only a chat that is stopped")]);
   provider.at["guri/emilia"] = [[stop()], "ok"];
   guri.send("stop it", { channel: "guri/emilia", author: "emilia" });
   await until(() => !provider.at["guri/emilia"].length);
-  expect(lastRead()).toContain("not a task that you opened from here");
+  expect(lastRead()).toContain("not a chat that you opened from here");
   expect(taskOf(PAGE).state).toBe("working");
 
   await does([stop()]);
   expect(await does([stop()])).toEqual([expect.stringContaining("is not working now")]);
   guri.call("POST /channels/:channel/archive", { channel: "@helper/page" }, person);
-  expect(await does([ask("?")])).toEqual([expect.stringContaining("only a task that is stopped")]);
+  expect(await does([ask("?")])).toEqual([expect.stringContaining("only a chat that is stopped")]);
 });
 
 test("a person who had written something when the agent stopped the task is answered", async () => {

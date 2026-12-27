@@ -168,7 +168,7 @@ export function createTasks(guri) {
     const task = known.get(channel);
     if (isArchived(task)) return;
     const { state } = stateOf(task);
-    if (column === "done" && state === "working" && guri.agent(by)?.model) throw new Fatal("its agent works in it now, and says with task/done that its goal is met");
+    if (column === "done" && state === "working" && guri.agent(by)?.model) throw new Fatal("its agent works in it now, and says with chat/done that its goal is met");
     if (column === "done" && state !== "done") guri.meet(task.agent, channel, by);
     if (column !== "done" && lastWord(task)?.content.end?.done !== undefined) {
       guri.amend(lastWord(task), by, { end: { done: null, reopened: true } });
@@ -207,7 +207,7 @@ export function createTasks(guri) {
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
       guri.sql("UPDATE channels SET goal = ? WHERE id = ?", goal, id);
-      guri.dispatch({ channel: from, author, content: { text: "opened a task", child: id } });
+      guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, task: { from, waits } } });
       return id;
     })();
@@ -215,29 +215,37 @@ export function createTasks(guri) {
     return channel;
   }
 
-  function open({ agent, goal, text, name, waits = [], host: wanted }, who) {
+  /** Where a channel that a bot wants goes, and its name. A conversation alone, like @helper, has none: it is made of the goal. */
+  function placeIn(wanted, person) {
+    const names = String(wanted).split("/");
+    const at = Math.max(names[0].startsWith("@") ? 1 : 2, names.length - 1);
+    return { above: guri.pathOf(names.slice(0, at).join("/"), person), name: names.slice(at).join("/") };
+  }
+
+  /** Whether a channel that a bot wants is inside the conversation with an agent. */
+  const isInside = (wanted, person) => Boolean(guri.pair(placeIn(wanted, person).above)?.some(({ model }) => model));
+
+  function open({ channel, goal, text = goal, waits = [], host: wanted }, who) {
     const { bot, starter, channel: from, work } = who;
-    const doer = String(agent ?? bot).replace(/^@/, "");
-    if (!starter) throw new Fatal("only what a person asked for can have tasks");
-    if (!guri.agent(doer)?.model) throw new Fatal(`there is no bot called ${doer}`);
-    guri.needAccounts(starter, [doer]);
+    if (!starter) throw new Fatal("only what a person asked for can have chats");
+    if (!String(goal ?? "").trim()) throw new Fatal("a chat with an agent needs a goal: what has to be true to end it");
+    const { above, name } = placeIn(channel, starter);
+    guri.enter(above, starter);
+    guri.needAccounts(starter, guri.botsIn(above));
     const host = guri.hosts.forTask(wanted, who);
     const before = [...new Set([waits].flat().map(Number))];
     const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
-    if (wrong !== undefined) throw new Fatal(`${wrong} is not a task that it can wait for`);
+    if (wrong !== undefined) throw new Fatal(`${wrong} is not a chat that it can wait for`);
     const { id: asked } = askedIn(work.rows);
     checkChain(asked);
 
-    const above = guri.pathOf(`@${doer}`, starter);
-    const path = pathFrom(guri, above, String(name ?? goal));
-    guri.channelId(above);
-    return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host }), path };
+    return start(pathFrom(guri, above, name || String(goal)), bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
   }
 
   /** A task that the bot of a turn opened from there. */
   function openedBy(named, { bot, channel, starter, person }) {
     const task = known.get(guri.enter(named, starter ?? person));
-    if (task?.opening.author !== bot || fromOf(task.channel) !== channel) throw new Fatal(`${named} is not a task that you opened from here`);
+    if (task?.opening.author !== bot || fromOf(task.channel) !== channel) throw new Fatal(`${named} is not a chat that you opened from here`);
     return task;
   }
 
@@ -254,7 +262,7 @@ export function createTasks(guri) {
   /** What the agent of a stopped task answers to the one that opened it: once, without tools and without a turn of its own, so it wakes nobody. */
   async function question(named, text, who) {
     const { agent, channel, ...task } = openedBy(named, who);
-    if (isArchived(task) || !stopOf(task)) throw new Fatal("only a task that is stopped answers. Stop it first");
+    if (isArchived(task) || !stopOf(task)) throw new Fatal("only a chat that is stopped answers. Stop it first");
     const { id: asked } = askedIn(who.work.rows);
     checkChain(asked);
     const say = (author, said) => guri.dispatch({ channel, author, content: { text: said, sent: true, quiet: true, asked } });
@@ -293,7 +301,7 @@ export function createTasks(guri) {
   function archiveOwn(channels, { bot, person }) {
     if (guri.agent(person).model) throw new Fatal("only a person can ask for that", 403);
     const wrong = channels.find((one) => !isOpenedBy(Number(one), bot, person));
-    if (wrong !== undefined) throw new Fatal(`${wrong} is not the id of a task that you opened for ${person}`);
+    if (wrong !== undefined) throw new Fatal(`${wrong} is not the id of a chat that you opened for ${person}`);
     archive(channels.map(Number), person, { by: bot });
     return "Archived.";
   }
@@ -319,14 +327,14 @@ export function createTasks(guri) {
     const waiting = [...known.values()].filter((task) => !isArchived(task) && !decide(guri.stateOf(task.agent, task.channel)))
       .map((task) => ({ ...task, word: lastWord(task), until: untilOf(task, lastWord(task)) })).filter(({ until }) => until);
     for (const { channel, agent, word, until } of waiting) {
-      if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this task waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
+      if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this chat waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
     }
     const next = Math.min(...waiting.map(({ until }) => until).filter((until) => until > now));
     if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));
   }
 
   return {
-    next, rowOf, put, start, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
     /** Where it runs now. Nothing if the channel is not a task. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
@@ -376,47 +384,39 @@ function answerOf(questions, answers) {
 export function tasksPaths(guri) {
   /** An end is of the task where the bot is, and it counts when its answer ends. */
   const ending = (read) => (input, { channel, work }) => {
-    if (!guri.tasks.has(channel)) throw new Error("this channel is not a task: say it in your answer");
+    if (!guri.tasks.has(channel)) throw new Error("this channel is not a chat with a goal: say it in your answer");
     const end = read(input, work);
     return { text: end.until ? `Saved: it goes on at ${new Date(end.until).toLocaleString("sv")} in the clock of this computer.` : "Saved.", end };
   };
   const taskOf = (named, person) => {
     const channel = guri.enter(named, person);
-    if (!guri.tasks.has(channel)) throw new Fatal("that channel is not a task", 400);
+    if (!guri.tasks.has(channel)) throw new Fatal("that channel is not a chat with an agent", 400);
     return channel;
   };
 
   return {
-    "POST /tasks": {
-      by: "bot", params: ["goal", "text", "agent?", "name?", "waits?", "host?"], help: "open a task for an agent",
-      call: '{goal, text, agent?, name?, waits?, host?}: opens a task for an agent, or for yourself without one, in a channel of its own that the person who asks sees. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. name has to be understood alone, in a list with many others: in up to five words and 40 characters, say what is done and about what, with the topic of a pull request and not only its number, like "review login redirect fix". waits has the ids of the tasks that have to be done before, like [12]. host is where its commands run, if you have more than one place: without it, where yours do. Nothing comes back by itself: if you need something from it, say in text what its agent has to send you. End your answer and do not wait for it.',
-      run(input, who) {
-        const { channel, path } = guri.tasks.open(input, who);
-        return `Opened ${path}, with the id ${channel}.`;
-      },
-    },
     "POST /channels/:channel/questions": {
-      by: "bot", params: ["channel", "text"], help: "ask something to a task that you opened and stopped",
-      call: "{channel, text}: asks the agent of a task that you opened and stopped, like what it was doing and what is missing. It answers here at once, and stays stopped.",
+      by: "bot", params: ["channel", "text"], help: "ask something in a chat that you opened and stopped",
+      call: "{channel, text}: asks the agent of a chat that you opened and stopped, like what it was doing and what is missing. It answers here at once, and stays stopped.",
       run: ({ channel, text }, who) => guri.tasks.question(channel, String(text), who),
     },
-    "task/done": { by: "bot", params: ["result?"], help: "say that the goal of a task is met", call: "{result}: in a task, says that its goal is met. result is what the person sees in its card. It goes to nobody else.", run: ending(({ result = "" }) => ({ done: String(result) })) },
-    "task/failed": { by: "bot", params: ["why"], help: "say that a task could not be done", call: "{why}: in a task, says that you cannot meet its goal, and why. The person decides what to do.", run: ending(({ why }) => ({ failed: String(why) })) },
-    "task/ask": {
-      by: "bot", params: ["questions"], help: "ask the person something in a task",
-      call: "{questions: [{text, why?, many?, options: [{title, note?}]}]}: in a task, asks the person what you need to go on. Give options when you can: they can always write another answer. many lets them choose more than one. End your answer after it.",
+    "chat/done": { by: "bot", params: ["result?"], help: "say that the goal of a chat is met", call: "{result}: in a chat with a goal, says that its goal is met. result is what the person sees in its card. It goes to nobody else.", run: ending(({ result = "" }) => ({ done: String(result) })) },
+    "chat/failed": { by: "bot", params: ["why"], help: "say that the goal of a chat cannot be met", call: "{why}: in a chat with a goal, says that you cannot meet its goal, and why. The person decides what to do.", run: ending(({ why }) => ({ failed: String(why) })) },
+    "chat/ask": {
+      by: "bot", params: ["questions"], help: "ask the person something in a chat",
+      call: "{questions: [{text, why?, many?, options: [{title, note?}]}]}: in a chat with a goal, asks the person what you need to go on. Give options when you can: they can always write another answer. many lets them choose more than one. End your answer after it.",
       run: ending(({ questions }) => ({ questions: questionsOf(questions) })),
     },
-    "task/wait": {
-      by: "bot", params: ["until"], help: "wait for a time in a task, and go on then",
-      call: "{until}: in a task that cannot go on before a time, waits for it, and then you are woken in this same channel to go on. until is in UTC, like 2027-01-31T09:00: turn the time of the person into it. The person has nothing to do meanwhile. End your answer after it.",
+    "chat/wait": {
+      by: "bot", params: ["until"], help: "wait for a time in a chat, and go on then",
+      call: "{until}: in a chat with a goal that cannot go on before a time, waits for it, and then you are woken in this same channel to go on. until is in UTC, like 2027-01-31T09:00: turn the time of the person into it. The person has nothing to do meanwhile. End your answer after it.",
       run: ending(({ until }, { rows }) => {
         guri.tasks.checkChain(askedIn(rows).id);
         return { until: timeOf(until) };
       }),
     },
     "POST /channels/:channel/answers": {
-      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a task asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
+      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
       run({ channel: named, id, answers, host }, { person }) {
         const channel = taskOf(named, person);
         const { needs } = guri.tasks.rowOf(channel);
@@ -428,8 +428,8 @@ export function tasksPaths(guri) {
       },
     },
     "POST /channels/:channel/archive": {
-      by: "person bot", params: ["channel"], help: "put a task away, done or not, and stop it if it was working. One that is not done takes the open tasks that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
-      call: "{channel}: cancels tasks that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
+      by: "person bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
+      call: "{channel}: cancels chats that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
       run: ({ channel }, who) => who.tool ? guri.tasks.archiveOwn([channel].flat(), who) : guri.tasks.archive([taskOf(channel, who.person)], who.person) ?? {},
     },
   };

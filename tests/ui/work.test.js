@@ -132,7 +132,7 @@ test("the one that works is stopped or archived in its row", async () => {
 test("the tasks that were opened together are one card, and a click or the arrows open one", async () => {
   for (const [name, state] of [["maps", "done"], ["words", "working"]]) {
     work({ [name]: { agent: "guri", state, result: "ready" } });
-    guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+    guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
   }
   await press("#sales\r");
   await sees("1 of 2 done");
