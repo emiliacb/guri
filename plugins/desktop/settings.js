@@ -2,7 +2,7 @@
 import { createPanel, isLink, saidApart, when } from "guri/ui";
 import { CORNER, LOW, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
-import { LIGHTS } from "./left.js";
+import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
 const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };

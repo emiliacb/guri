@@ -6,7 +6,7 @@ import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { createWiki } from "./wiki.js";
 
 function itemNode({ header }) {

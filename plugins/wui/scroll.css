@@ -12,7 +12,7 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --fade: 24px; }
-  :where(#scroll, #recent, .page, .list, .tree, .options, #door, #field, ui-toast-title, [data-phone] .views) {
+  :where(#scroll, #recent, .page, .list, .options, #door, #field, ui-toast-title, [data-phone] .views) {
     --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
     mask: var(--down);
     animation: fade-start linear both, fade-end linear both;
@@ -20,7 +20,7 @@
     animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
     scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
   }
-  :where(.agents, .bar, .formats, .dialog code, .wide:not(.places), .of-board) {
+  :where(.agents, .formats, .dialog code, .wide:not(.places), .of-board) {
     --fade: 16px;
     scroll-padding-inline: var(--fade);
     --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
@@ -41,7 +41,7 @@
   #field { --fade: 12px; }
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
-  :where(.menu, .dialog, .archive:not(:empty), #question, .stays .options)::before, :where(.menu, .dialog, .archive:not(:empty), #question, .stays .options)::after {
+  :where(.menu, .dialog, #question, .stays .options)::before, :where(.menu, .dialog, #question, .stays .options)::after {
     content: "";
     position: sticky;
     z-index: 1;
@@ -52,43 +52,26 @@
     animation-timeline: scroll(nearest y);
     animation-range: 0px var(--fade);
   }
-  :where(.menu, .dialog, .archive, #question, .stays .options)::before { /* the margins leave it without a height of its own */
+  :where(.menu, .dialog, #question, .stays .options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
     background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
   }
-  :where(.menu, .dialog, .archive, #question, .stays .options)::after {
+  :where(.menu, .dialog, #question, .stays .options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
     background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
     animation-name: fade-end;
     animation-range: calc(100% - var(--fade)) 100%;
   }
-  :where(.menu, .dialog, .archive, #question) { scroll-padding-block: var(--fade); }
-  #right .archive { --ground: var(--side); }
+  :where(.menu, .dialog, #question) { scroll-padding-block: var(--fade); }
   .menu, .stays .options { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
-  .archive { --above: 6px; --beside: 10px; --below: 8px; }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 
   [data-phone] {
     .menu { --above: 8px; --beside: 8px; --below: 8px; }
-    .archive { --beside: 12px; --below: max(12px, var(--low)); }
-    .drawer nav { /* what stays at its foot does not fade */
-      mask: linear-gradient(transparent, #000 var(--fade-start));
-      animation: fade-start linear both;
-      animation-timeline: scroll(self y);
-      animation-range: 0px var(--fade);
-    }
-    .drawer :is(.list, .tree) { mask: none; }
-    .foot::before, .drawer .archive:not(:empty) {
-      animation: fade-end linear both;
-      animation-timeline: scroll(nearest y);
-      animation-range: calc(100% - var(--fade)) 100%;
-    }
-    .foot::before { --fade: 96px; content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: var(--fade); background: linear-gradient(to top, var(--side), transparent var(--fade-end)); }
-    .drawer .archive { box-shadow: 0 calc(var(--fade-end) / -2) calc(var(--fade-end) / 2) var(--side); }
   }
 }
 

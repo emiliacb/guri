@@ -1,6 +1,6 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
 import { CORNER, FLOATING, button, choiceNode, col, icon, iconButton, quoteNode, row, text } from "./elements.js";
-import { WIDE, WORDS } from "./thread.js";
+import { WORDS } from "./thread.js";
 
 /** The corners of a box, clockwise from the top left one. The one at the bottom left is as the one at the bottom right. */
 const CORNERS = (topLeft, topRight, bottom) => [topLeft, topRight, bottom, bottom];
@@ -13,9 +13,9 @@ function wordsNode(app, { items, chosen }) {
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide?: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when the left sidebar has them, and how `wide` it can be
+ * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be
  */
-export function composerTree(app, { written, words, waiting, far, hint, quoted, over, ways = [], away, wide = WIDE }) {
+export function composerTree(app, { written, words, waiting, far, hint, quoted, over, ways = [], away, wide }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);
   const host = app.host(state.channel ?? state.to);

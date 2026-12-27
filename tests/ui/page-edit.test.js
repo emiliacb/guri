@@ -24,7 +24,7 @@ afterAll(async () => {
 
 test("a page has one button to write it and to read it again, and the ways to see it are with its options", async () => {
   await click(".view-link", "Wiki");
-  await click("#left .links .row .open", "Prices");
+  await click("#left .row .open", "Prices");
   await has(".wiki h1", "Prices");
   await has(".mode", "Edit");
   await click(".mode");
@@ -41,7 +41,7 @@ test("a page has one button to write it and to read it again, and the ways to se
 });
 
 test("an archived page has no way to write it with its options either", async () => {
-  await click("#left .links .row .open", "Old news");
+  await click("#left .row .open", "Old news");
   await has(".wiki h1", "Old news");
   await archive("wiki/old news");
   await has(".wiki .archived");

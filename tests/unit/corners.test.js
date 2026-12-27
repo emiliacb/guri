@@ -2,7 +2,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORNER } from "../../plugins/desktop/elements.js";
+import "../setup.js";
+
+const { CORNER } = await import("../../plugins/desktop/elements.js"); // setup.js says first what guri/ui is
 
 test("the window and the page have the same corners", () => {
   const css = readFileSync(join(import.meta.dir, "..", "..", "plugins", "wui", "page.css"), "utf8");

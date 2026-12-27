@@ -39,9 +39,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
+ * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
+ * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, opens }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -64,7 +66,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    app, go, edit, redraw, adds, told, resize, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -294,7 +296,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
    */
   function turn(step) {
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: true };
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right") };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -335,7 +337,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
         turn(step);
         return true;
       }
-      if (key === "escape") return escape();
+      if (key === "escape" && !(sides.isOpen() && sides.parts?.carried())) return escape();
     }
     if (sides.isOpen()) return sides.press(key);
     const { sticker, word } = (key === "ctrl+o" && words().choosing && words().items[drawer.chosen]) || {};
@@ -503,6 +505,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     drawer: () => openList().shown(),
     /** What createSidebars() says of a side. */
     sidebar: sides.sidebar,
+    parts: sides.parts,
+    alone: sides.alone,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
