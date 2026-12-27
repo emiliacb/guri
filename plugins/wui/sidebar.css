@@ -76,7 +76,7 @@ nav { --rail: 18px; }
 .root .back { position: relative; margin-left: 6px; }
 .root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--ground); }
 .end { height: 400px; margin-top: -400px; pointer-events: none; } /* what is seen near the end, so more of the list comes before it */
-.rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; border: 0; }
+.rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
 .turn .icon { transition: transform 150ms var(--ease-out); }
@@ -101,9 +101,9 @@ nav { --rail: 18px; }
 
 /* ─── The work of the agents ─── */
 
-#right .tabs { flex: none; padding: 0 10px 6px; border-bottom: 1px solid var(--line); }
+#right .tabs { flex: none; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 #right:not(.drawer > nav) .top { display: none; }
-#right:not(.drawer > nav) .tabs { padding-block: 2px 3px; }
+#right:not(.drawer > nav) .agent { height: 39px; } /* with the air of .tabs and its line, as tall as the header of the center */
 #right .agents { max-width: none; }
 #right .list { padding-top: 8px; }
 .chat-over:not(:empty) { flex: none; border-bottom: 1px solid var(--line); background: var(--raised); }
@@ -123,7 +123,7 @@ nav { --rail: 18px; }
 .job .news { margin: 0; }
 .old .avatar { opacity: 0.55; }
 .old b { color: var(--quiet); }
-.archive:not(:empty) { flex: none; max-height: 38dvh; overflow: hidden auto; padding: 6px 10px 8px; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.archive:not(:empty) { flex: none; max-height: 38dvh; overflow: hidden auto; padding: 6px 10px 8px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .archive .status { margin-top: 0; }
 
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: var(--floating); }
