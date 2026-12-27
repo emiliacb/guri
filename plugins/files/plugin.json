@@ -1,0 +1,4 @@
+{
+  "about": { "title": "Files", "help": "Keeps a copy of the computer of each agent in a bucket, and brings it back to a new one", "needs": ["endpoint", "bucket", "access_key_id"], "fields": ["endpoint", "bucket", "access_key_id", "region", "pause", "seconds"] },
+  "GET /files": { "function": "settings", "by": "owner", "help": "where the key of the copies of the computers is", "settings": "plugins", "when": "files" }
+}
