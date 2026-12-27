@@ -57,7 +57,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       await Bun.sleep(0); // so what is said at once goes together
       let size = 0;
       const last = events.findIndex((one, i) => (size += JSON.stringify(one).length) > MAX_CHARS && i);
-      const now = last < 0 ? events : events.slice(0, last);
+      const now = events.slice(0, last < 0 ? undefined : last); // a copy, because more can be said while it goes
       const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
