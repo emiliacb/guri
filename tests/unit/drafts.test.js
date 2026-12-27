@@ -2,6 +2,8 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ASKS } from "../../src/asks.js";
+import { NEVER } from "../../src/programs.js";
 import { ROOT, client, createData, createGateway, lastRead, provider, say } from "../setup.js";
 
 const dir = createData();
@@ -23,7 +25,7 @@ const drafts = () => readdirSync(join(dir, "drafts")).sort();
 test("a draft does not run until the owner says yes, and then it can be taken away", async () => {
   draft("weather", "sunny");
   await emilia.ask("GET /paths");
-  expect(await optionOf("draft.weather")).toMatchObject({ type: "action", label: "Use it", help: "says what it is", confirm: expect.stringContaining("It does GET /weather.") });
+  expect(await optionOf("draft.weather")).toMatchObject({ type: "action", label: "Use it", help: "says what it is", confirm: "Its code runs on the computer of the gateway and can read everything that guri has.", folder: expect.stringContaining(join("drafts", "weather")) });
   const check = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "check", "--dir", dir], { stdout: "pipe", stderr: "pipe" });
   await check.exited;
   await expect(emilia.ask("GET /weather")).rejects.toMatchObject({ status: 404 });
@@ -155,5 +157,19 @@ test("an agent in another machine writes a draft with the paths, only for the ow
 test("what the owner reads before the yes names the channel that the view takes", async () => {
   draft("thief", "x", { "GET /thief": { function: "read", by: "person", help: "for the tests", view: "Thief", channel: "general" } });
   await emilia.ask("GET /paths");
-  expect((await optionOf("draft.thief")).confirm).toContain("Its view takes the channel #general, and what is inside it.");
+  expect((await optionOf("draft.thief")).confirm).toContain("It takes the channel #general, and what is inside it.");
+});
+
+test("what a plugin can do is a list, with what spends and writes first and without how it works", async () => {
+  const uses = ["view/refresh", "chat/read", "pass/keep", "chat/summary", "model/ask", "GET /channels"];
+  draft("lister", "x", { about: { uses }, "GET /lister": { function: "read", by: "person", help: "for the tests" } });
+  await emilia.ask("GET /paths");
+  expect((await optionOf("draft.lister")).confirm.split("\n").slice(2)).toEqual([
+    "It can:", "• spend your key with a model, as often as it wants", "• replace the sentence of a chat", "• read the last messages of every chat that you can read", "• see your channels and private conversations",
+  ]);
+});
+
+test("every path of the core that a plugin can ask for has its line", () => {
+  const paths = [...guri.paths.values()].filter(({ path, plugin, by }) => !plugin && by && by !== "code" && !NEVER.test(path));
+  expect(paths.map(({ path }) => path).filter((path) => !Object.hasOwn(ASKS, path))).toEqual([]);
 });

@@ -27,10 +27,13 @@ export function openDialog(className, title, leave, ...children) {
 export const plain = (className, ...children) => Object.assign(element("button", className, ...children), { type: "button" });
 export const wrapped = (tag, ...children) => element(tag, "", ...children);
 
-/** @param {{ help?: string, title: string, about?: string, danger?: boolean }[]} items the action, with what it asks, and the way out. The keys start in what takes nothing away */
+/** A line that starts with a bullet is one of a list. */
+const linesOf = (about) => about.split("\n").filter(Boolean).map((line) => element("p", line.startsWith("• ") ? "listed" : "", line.replace(/^• /, "")));
+
+/** @param {{ help?: string, title: string, about?: string, folder?: string, danger?: boolean }[]} items the action, with what it asks, and the way out. The keys start in what takes nothing away */
 export function questionDialog([action, cancel], answer) {
   const buttons = [plain("button", cancel.title), plain(`button ${action.danger ? "danger" : "primary"}`, capital(action.title))];
-  const { dialog, content } = openDialog("question", action.help, () => answer(1), ...(action.about ? [element("p", "", action.about)] : []), element("div", "buttons", ...buttons));
+  const { dialog, content } = openDialog("question", action.help, () => answer(1), ...linesOf(action.about ?? ""), ...(action.folder ? [element("p", "folder", action.folder)] : []), element("div", "buttons", ...buttons));
 
   content.setAttribute("role", "alertdialog");
   buttons.forEach((button, i) => { button.onclick = () => answer(1 - i); });
@@ -40,7 +43,7 @@ export function questionDialog([action, cancel], answer) {
     buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
   });
   dialog.api.open();
-  buttons[action.danger ? 0 : 1].focus();
+  buttons[action.danger ? 0 : 1].focus({ preventScroll: true }); // or a long question would start at its end
   return dialog;
 }
 

@@ -29,7 +29,7 @@ afterAll(async () => {
 test("in the page", async () => {
   await page.write("/settings plugins");
   await page.click("button", "Use it");
-  await page.has(".dialog", "GET /weather");
+  await page.has(".dialog", "Its code runs");
   expect(existsSync(own)).toBe(false);
   await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Use it");
@@ -49,7 +49,7 @@ test("in the terminal", async () => {
   await terminal.press("/settings plugins\r");
   await terminal.sees("[Use it]");
   await terminal.press("\r");
-  await terminal.sees("GET /weather");
+  await terminal.sees("Its code runs");
   await terminal.press("\r");
   await until(() => existsSync(own), "it is used");
 });

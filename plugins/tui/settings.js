@@ -111,9 +111,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   }
 
   /** Runs it after a yes, if there is something to ask. What takes something away starts in the no. */
-  function sure({ title, confirm, label, danger }, run) {
+  function sure({ title, confirm, folder, label, danger }, run) {
     if (!confirm) return run();
-    ask({ type: "choose", title, text: confirm, at: danger ? 1 : 0, choices: [{ title: label, danger, run }, { title: "Cancel", run: () => { dialog = undefined; } }] });
+    ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run }, { title: "Cancel", run: () => { dialog = undefined; } }] });
   }
 
   /** Asks for the fields, one after the other, and gives what was written by its name, with what to ask again if it is wrong. */
@@ -257,6 +257,10 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   const words = (text, room, color, margin = " ") => text ? wrap(clean(text), room).map((row) => `${margin}${color ? paint(color, row.trim()) : row.trim()}`) : [];
 
+  /** A line that starts with a bullet is one of a list, and goes on below its own text. */
+  const linesOf = (text, room) => (text ?? "").split("\n").flatMap((line) => !line.startsWith("• ") ? (line ? words(line, room) : [""])
+    : words(line.slice(2), room - 2, undefined, "").map((row, i) => ` ${i ? " " : "•"} ${row}`));
+
   function optionRows({ title, option, item }, room, isChosen) {
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
@@ -265,13 +269,16 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   }
 
   function dialogRows(room, height) {
-    const { type, title, text, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
+    const { type, title, text, folder, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
     const wrong = problem ? ["", ...words(problem, room, 31)] : [];
     const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
     if (type === "answer") return [...head, ...words(text, room, failed && 31)];
     if (type === "keys") return [...head, ...words(`Press the new combination. Now it is ${shortcuts.textOf(now)}`, room), ...wrong];
     if (type === "choose") {
-      const above = [...head, ...words(text, room), ...(text ? [""] : [])];
+      const above = [...head, ...linesOf(text, room), ...(text ? [""] : []), ...(folder ? [...words(folder, room, 90), ""] : [])];
+      const most = Math.max(1, height - wrong.length - Math.min(choices.length, 4)); // or what is chosen would be out of the screen
+      const cut = words("… make the terminal taller to read all of it", room, 33);
+      if (above.length > most) above.splice(Math.max(0, most - cut.length), Infinity, ...cut);
       const size = Math.max(1, height - above.length - wrong.length);
       const first = Math.max(0, Math.min(at - Math.floor(size / 2), choices.length - size));
       const list = choices.slice(first, first + size).map((one, i) => {
