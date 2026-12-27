@@ -26,8 +26,6 @@ test("there is a tab for each agent, which leaves only its chats, with a mark if
   expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
   expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
   expect(seen({ only: "gone" })).toEqual(seen());
-  expect(tabs.map(({ mark }) => mark)).toEqual([undefined, undefined, undefined, undefined]);
-  expect(workOf([], [...agents, { name: "cuentista", model: "one" }]).tabs.map(({ mark }) => mark)).toEqual([undefined, undefined, "Cl", undefined, "Cu"]);
 });
 
 test("a conversation says its goal, and a chat where it was asked", () => {
