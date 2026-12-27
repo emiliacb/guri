@@ -1,6 +1,6 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitLinks } from "guri/ui";
-import { col, row, stickerNode, text } from "./elements.js";
+import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitLinks } from "guri/ui";
+import { col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
@@ -65,6 +65,17 @@ function tableNode(app, { rows, align }, key) {
   return { ...col({ scroll: "x", drags: true, key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
 }
 
+/** The button has its own column, so no text goes below it, also one that is scrolled. */
+function codeNode(app, { language, text: code }, key) {
+  const copy = copiedCode(code);
+  const button = `${key} copy`;
+  return row({ wide: true, middle: false, group: true, fill: "raised", border: "line", radius: 10, py: 1 },
+    col({ grow: 1, basis: 0, shrink: true },
+      language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
+      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
+    copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", app.state?.copied === button ? "Copied" : "Copy", ["code", button, copy], { size: 14, key: button })));
+}
+
 function blockNode(app, block, key) {
   if (block.type === "paragraph") return withPreviews(app, block.spans, key);
   if (block.type === "heading") {
@@ -73,9 +84,7 @@ function blockNode(app, block, key) {
   }
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
-  if (block.type === "code") return col({ wide: true, fill: "raised", border: "line", radius: 10, py: 1 },
-    block.language && text(block.language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-    col({ scroll: "x", drags: true, key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })));
+  if (block.type === "code") return codeNode(app, block, key);
   if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
