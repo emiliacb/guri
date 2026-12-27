@@ -1,0 +1,201 @@
+/* Rubric 37ee836, MIT (rubric/LICENSE). Made by rubric/build.js */
+.rubric {
+  --rubric-accent: light-dark(#2563eb, #7aa7ff);
+  --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
+  --rubric-back: light-dark(#fff, #1c1c1c);
+  --rubric-fill: light-dark(#f2f2f2, #262626);
+  --rubric-line: light-dark(#dcdcdc, #3a3a3a);
+  --rubric-cursor: var(--rubric-accent);
+  --rubric-selection: color-mix(in srgb, var(--rubric-accent) 30%, transparent);
+  --rubric-radius: 8px;
+  --rubric-picture-height: 480px;
+  --rubric-card-height: 6.2em;
+  --rubric-card-width: 34em;
+  --rubric-card-fill: var(--rubric-back);
+  --rubric-time-picture: 200ms;
+  --rubric-time-peek: 150ms;
+  --rubric-time-press: 120ms;
+  caret-color: var(--rubric-cursor);
+  overflow: auto;
+  outline: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rubric ::selection { background: var(--rubric-selection); }
+
+/* The only part is always drawn, so a small field has its own height from the start. */
+.rubric > div:not(:only-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100lh;
+}
+
+/* It takes no place, so the cursor and the text are where they would be without it. */
+.rubric.rubric-empty::before {
+  content: attr(data-hint);
+  float: left;
+  height: 0;
+  color: var(--rubric-quiet);
+  pointer-events: none;
+}
+
+.rubric .rubric-hidden {
+  display: none;
+}
+
+/* A line where everything hides keeps its height, and a place for the mouse. */
+.rubric .rubric-blank .rubric-hidden {
+  display: inline;
+  color: transparent;
+}
+
+/* A picture is in the last of its marks, so it is seen while they hide. */
+.rubric .rubric-hidden:has(> img) { display: inline; font-size: 0; }
+.rubric img {
+  width: min(100%, var(--rubric-picture-height) * var(--width) / var(--height));
+  aspect-ratio: var(--width) / var(--height);
+  object-fit: scale-down;
+  object-position: left;
+  vertical-align: top;
+  transition: opacity var(--rubric-time-picture) cubic-bezier(0.23, 1, 0.32, 1);
+}
+.rubric img.rubric-sized { width: min(100%, var(--width) * 1px, var(--rubric-picture-height) * var(--width) / var(--height)); }
+.rubric :not(.rubric-hidden) > img { display: block; }
+.rubric img.rubric-late { opacity: 0; }
+
+/* The card of a link has the same height while it is waited for, so nothing moves when it arrives. */
+.rubric-card {
+  display: flex;
+  box-sizing: border-box;
+  width: min(100%, var(--rubric-card-width));
+  height: var(--rubric-card-height);
+  margin: 0.3em 0;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--rubric-line);
+  border-radius: var(--rubric-radius);
+  background: var(--rubric-card-fill);
+  cursor: pointer;
+  user-select: none;
+  white-space: normal;
+  transition: scale var(--rubric-time-press) cubic-bezier(0.23, 1, 0.32, 1);
+}
+.rubric-card:active { scale: 0.98; }
+.rubric-card::part(words) { flex: 1; min-width: 0; padding: 0.6em 0.9em; line-height: 1.4; }
+.rubric-card::part(title), .rubric-card::part(text) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
+.rubric-card::part(title) { -webkit-line-clamp: 1; font-weight: 600; }
+.rubric-card::part(text) { -webkit-line-clamp: 2; margin-top: 0.2em; color: var(--rubric-quiet); font-size: 0.88em; }
+.rubric-card::part(picture) { max-width: 40%; height: 100%; object-fit: scale-down; background: var(--rubric-fill); }
+.rubric-card::part(play) {
+  position: absolute;
+  right: 0.7em;
+  bottom: 0.7em;
+  width: 0;
+  height: 0;
+  border: solid transparent;
+  border-width: 0.45em 0 0.45em 0.8em;
+  border-left-color: #fff;
+  filter: drop-shadow(0 0 2px #000);
+}
+.rubric-card.rubric-arrived::part(words), .rubric-card.rubric-arrived::part(picture) { animation: rubric-arrive var(--rubric-time-picture) cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes rubric-arrive { from { opacity: 0; } }
+
+/* The card of a link that is among other words. It grows out of its link, and goes away faster than it comes. */
+.rubric-peek {
+  position: fixed;
+  inset: auto;
+  width: min(var(--rubric-card-width), 100vw);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0;
+  transition: opacity calc(var(--rubric-time-peek) * 0.6) cubic-bezier(0.23, 1, 0.32, 1), display var(--rubric-time-peek) allow-discrete, overlay var(--rubric-time-peek) allow-discrete;
+}
+.rubric-peek:popover-open {
+  opacity: 1;
+  transition: opacity var(--rubric-time-peek) cubic-bezier(0.23, 1, 0.32, 1), scale var(--rubric-time-peek) cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style { .rubric-peek:popover-open { opacity: 0; scale: 0.97; } }
+@media (prefers-reduced-motion: reduce) { .rubric-peek, .rubric-card { scale: 1 !important; } }
+.rubric-peek .rubric-card { width: 100%; margin: 0.3em 0; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
+
+/* What is completed. It is out of the note, and gets the colors and the font of it. */
+.rubric-options {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(24em, 100vw);
+  max-height: 16em;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--rubric-line);
+  border-radius: var(--rubric-radius);
+  background: var(--rubric-back);
+  color: inherit;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  cursor: default;
+}
+.rubric-options > div { display: flex; gap: 1em; justify-content: space-between; padding: 0.15em 0.6em; border-radius: 5px; }
+.rubric-options > div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rubric-options small { flex: none; max-width: 40%; color: var(--rubric-quiet); }
+.rubric-options > [aria-selected="true"] { background: var(--rubric-fill); }
+@media (hover: hover) { .rubric-options > div:hover { background: var(--rubric-fill); } }
+/* The size goes on the line and not on its words, so the line keeps its height when its marks hide. */
+.rubric {
+  --markdown-heading-1: 1.6em;
+  --markdown-heading-2: 1.4em;
+  --markdown-heading-3: 1.2em;
+  --markdown-heading-4: 1.1em;
+  --markdown-heading-5: 1em;
+  --markdown-heading-6: 0.9em;
+  --markdown-code-font: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.rubric :is(.rubric-heading-1, .rubric-heading-2, .rubric-heading-3, .rubric-heading-4, .rubric-heading-5, .rubric-heading-6) { font-weight: 650; line-height: 1.5; }
+.rubric .rubric-heading-1 { font-size: var(--markdown-heading-1); }
+.rubric .rubric-heading-2 { font-size: var(--markdown-heading-2); }
+.rubric .rubric-heading-3 { font-size: var(--markdown-heading-3); }
+.rubric .rubric-heading-4 { font-size: var(--markdown-heading-4); }
+.rubric .rubric-heading-5 { font-size: var(--markdown-heading-5); }
+.rubric .rubric-heading-6 { font-size: var(--markdown-heading-6); }
+
+.rubric .rubric-bold { font-weight: 650; }
+.rubric .rubric-italic { font-style: italic; }
+.rubric .rubric-strike { text-decoration: line-through; }
+.rubric .rubric-link { color: var(--rubric-accent); cursor: pointer; }
+.rubric :is(.rubric-mark, .rubric-number, .rubric-task, .rubric-bullet) { color: var(--rubric-quiet); }
+.rubric .rubric-done:not(.rubric-task) { color: var(--rubric-quiet); text-decoration: line-through; }
+
+.rubric .rubric-quote { border-left: 3px solid var(--rubric-line); padding-left: 0.8em; }
+
+.rubric .rubric-fence { background: var(--rubric-fill); padding: 0 0.8em; }
+.rubric .rubric-fence:not(.rubric-fence + .rubric-fence) { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+.rubric .rubric-fence:not(:has(+ .rubric-fence)) { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.rubric :is(.rubric-fence, .rubric-code) { font-family: var(--markdown-code-font); }
+/* Its own height would move the line. */
+.rubric .rubric-code { background: var(--rubric-fill); border-radius: 4px; font-size: 0.88em; line-height: 1; }
+
+.rubric .rubric-rule.rubric-blank { background: linear-gradient(var(--rubric-line), var(--rubric-line)) center / 100% 1px no-repeat; }
+
+/* While its marks hide, each line is a row and each "|" the space between two cells, so the browser gives a column the same width in all of them. */
+.rubric .rubric-header { font-weight: 650; }
+.rubric .rubric-bar { color: var(--rubric-quiet); }
+.rubric .rubric-table:has(> .rubric-bar.rubric-hidden) { display: table-row; overflow-wrap: break-word; }
+.rubric .rubric-table .rubric-bar.rubric-hidden { display: table-cell; min-width: 1.2em; max-width: 1.2em; overflow: hidden; white-space: nowrap; color: transparent; }
+.rubric .rubric-table .rubric-bar.rubric-hidden:first-child { min-width: 0; max-width: 0; }
+.rubric .rubric-table:has(> .rubric-bar.rubric-hidden):not(:has(> .rubric-bar:first-child))::before { content: ""; display: table-cell; }
+.rubric .rubric-table.rubric-rule .rubric-mark.rubric-hidden { display: inline; font-size: 0; line-height: 0; }
+
+/* A bullet and a box are drawn over the letters that they stand for, in a place of the same width, so nothing moves when these are seen. */
+.rubric :is(.rubric-bullet, .rubric-task) { display: inline-block; width: 0.7em; text-align: center; white-space: pre; }
+.rubric .rubric-task { width: 1.25em; }
+.rubric :is(.rubric-bullet, .rubric-task).rubric-hidden { display: inline-block; position: relative; color: transparent; }
+.rubric :is(.rubric-bullet, .rubric-task).rubric-hidden::before { content: ""; position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.rubric .rubric-bullet.rubric-hidden::before { width: 0.3em; height: 0.3em; border-radius: 50%; background: var(--rubric-quiet); }
+.rubric .rubric-task.rubric-hidden::before { width: 0.9em; height: 0.9em; box-sizing: border-box; border: 1.5px solid var(--rubric-quiet); border-radius: 4px; }
+.rubric .rubric-task.rubric-done.rubric-hidden::before { border-color: var(--rubric-accent); background: var(--rubric-accent); }
+.rubric .rubric-task.rubric-done.rubric-hidden::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.25em; height: 0.45em; border: solid light-dark(#fff, #111); border-width: 0 2px 2px 0; translate: -50% -60%; rotate: 45deg; }
