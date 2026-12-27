@@ -265,7 +265,9 @@ impl Ui {
 
     /// What to scroll to so that the node of `key` is seen.
     fn place(&self, key: &str) -> String {
-        if self.heights.contains_key(key) { format!("place {key}") } else { key.to_string() }
+        let around = format!("around {key}"); // the arrows name a message, and what stays is around it
+        let stays = [key, around.as_str()].into_iter().find(|key| self.heights.contains_key(*key));
+        stays.map_or_else(|| key.to_string(), |key| format!("place {key}"))
     }
 
     /// The key of the line of a heading of the note.

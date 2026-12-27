@@ -21,18 +21,31 @@ impl Drawing<'_> {
         let held = cut > 0.0 && !tall && !is(how, "swaps");
 
         let measured = key.clone();
-        let said = self.lay(node, rune::col()).on_layout(move |ui: &mut Ui, [.., high]: [f32; 4]| {
-            ui.heights.insert(measured.clone(), high);
+        let said = self.lay(node, rune::col()).on_layout_tx(move |ui: &mut Ui, [.., high]: [f32; 4], tx| {
+            if ui.heights.insert(measured.clone(), high) == Some(high) {
+                tx.live_only();
+            }
         });
         let said = said.children(children(node).iter().map(|child| self.node(child)));
 
-        let at = key.clone();
-        let top = number(how.get("top")).unwrap_or(0.0);
+        // It begins to be seen where the one of the page does.
+        let from = if tall { (cut - 60.0).max(0.0) } else { cut * 0.7 };
+        let [at, small_at, face_at] = [key.clone(), format!("small {key}"), format!("face {key}")];
+        let flags = [at.clone(), small_at.clone(), face_at.clone()];        let top = number(how.get("top")).unwrap_or(0.0);
         let mut made = rune::col().key(format!("stays {key}")).w_full().sticky_top_showing(small.min(full)).fill(self.color("back"));
         made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, ..]: [f32; 4], tx| {
-            let mut set = |moved: bool, key: &str| if moved { ui.moved.insert(key.to_string()) } else { ui.moved.remove(key) };
-            let changed = [set(y < top - 0.5, &at), set(y <= top - cut + 0.5, &format!("small {at}"))];
-            if changed == [false; 2] {
+            // One that was passed has no face: a button for each would be found by who does not see it.
+            let seen = y + full > top;
+            let mut changed = false;
+            for (flag, is_so) in flags.iter().zip([y < top - 0.5, y <= top - cut + 0.5, y <= top - from.max(0.5)]) {
+                if ui.moved.contains(flag) != (seen && is_so) {
+                    changed = true;
+                    if !ui.moved.remove(flag) {
+                        ui.moved.insert(flag.clone());
+                    }
+                }
+            }
+            if !changed {
                 tx.live_only();
             }
         });
@@ -42,17 +55,16 @@ impl Drawing<'_> {
             made = made.clip_y();
         }
 
-        // Not before it moves: over it, even unseen, it takes the mouse from the message.
-        let Some(face) = how.get("face").filter(|_| self.ui.moved.contains(&key) || self.ui.moved.contains(&format!("small {key}"))) else { return made };
+        // Not before it is seen: over the message, even unseen, it takes the mouse from it. One with nothing to cut is small as soon as it is at the top.
+        let is_due = if cut > 0.0 { self.ui.moved.contains(&face_at) } else { self.ui.moved.contains(&at) || self.ui.moved.contains(&small_at) };
+        let Some(face) = how.get("face").filter(|_| is_due) else { return made };
         let mut face_of = self.node(face);
-        if let Some(what) = how.get("do").cloned().filter(|_| self.ui.moved.contains(&format!("small {key}"))) {
+        if let Some(what) = how.get("do").cloned().filter(|_| self.ui.moved.contains(&small_at)) {
             face_of = face_of.on_press(move |_: &mut Ui| act(&what)).cursor(Cursor::Pointer);
         }
         if cut <= 0.0 {
             return made.child(face_of.pin(Some(0.0), Some(0.0), Some(0.0), None).stuck_reveal(1.0));
         }
-        // It begins to be seen where the one of the page does.
-        let from = if tall { (cut - 60.0).max(0.0) } else { cut * 0.7 };
         made.child(rune::col().pin(Some(0.0), Some(from), Some(0.0), None).h(small).sticky_top(0.0).child(face_of.stuck_reveal(cut - from)))
     }
 

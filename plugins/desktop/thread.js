@@ -66,7 +66,8 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
-  const passes = isAsked(message) && !edits.isOn(message) && { stays: staying(app, message, again, top) };
+  const asked = isAsked(message); // apart from what is before, edited or not: else it is mounted again
+  const passes = { asked, ...(asked && !edits.isOn(message) && { stays: staying(app, message, again, top) }) };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") })), ring, words));
   return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, alone ? undefined : faded(faceNode(`face ${id}`, author, avatar(app, author, 34))), ring,
     faded(row({ gap: 8, baseline: true, middle: false }, alone ? text("guri", { size: 14, line: 18.9, weight: 500, color: "quiet" }) : faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
@@ -103,7 +104,7 @@ function emptyNode(app) {
 function sections(nodes) {
   const all = [];
   for (const node of nodes) {
-    if (node.stays || !all.length) all.push([]);
+    if (node.asked || !all.length) all.push([]);
     all.at(-1).push(node);
   }
   return all.map((inside) => col({ key: `exchange ${inside[0].key}`, wide: true }, inside));
