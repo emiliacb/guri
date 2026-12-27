@@ -93,8 +93,7 @@ test("a card goes to another column with the keys, and with the mouse", async ()
 });
 
 test("a page is written where it is read, and its links go to other pages, or make them", async () => {
-  await click("Wiki"); // its title shows the pages
-  await opens("Wiki");
+  await click("Wiki"); // one click opens it, with its pages
   await sees("Nothing here yet.");
   await reads("Wiki");
   await press("xyz"); // there is nowhere to write
