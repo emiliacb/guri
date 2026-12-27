@@ -64,7 +64,7 @@ test("a page is written in its place, and is read with its links", async () => {
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await names("prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");
@@ -175,13 +175,13 @@ test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
   await type("for the lisbon");
-  await has(".option", "Prices");
+  await until(() => value('[...document.querySelectorAll(".places .option:has(mark)")].map((one) => one.children[1].textContent).join() === "Prices"'), "only that page is found"); // all of them are listed before
   await press("Enter");
   await title("Prices");
   await click(".find");
   await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "No results,Create nowhere at all"'), "there is none, and with the wiki open it would be a page");
   await press("Escape");
   await click("#left .links .row .open", "Lisbon trip");
   await click("#left .links .row .open", "Where to eat");
@@ -367,7 +367,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
   await click('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await Bun.sleep(300); // the drawer takes no click while it comes
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await has("#left .links .small");
   await names("in a drawer");
   await title("In a drawer");

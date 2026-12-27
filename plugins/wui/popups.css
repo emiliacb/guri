@@ -12,6 +12,7 @@
   transform-origin: var(--transform-origin);
   transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
 }
+.tooltip:empty { display: none; }
 .tooltip kbd { margin-left: 8px; }
 .tooltip:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
 .tooltip[data-instant] { transition-duration: 0ms; }
@@ -63,6 +64,20 @@
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
 .seek .icon:last-child { display: none; }
+.seek:has(.piece) .small { flex: 1 1 0; width: auto; min-width: 120px; }
+.seek ui-command-input { flex: 1; min-width: 0; }
+.seek:has(.piece) { flex-wrap: wrap; }
+.pieces { display: contents; }
+.piece { display: inline-flex; align-items: center; gap: 4px; height: 24px; max-width: 100%; padding: 0 6px 0 8px; border-radius: 6px; background: var(--hover); color: var(--text); font-size: 13px; }
+.piece span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.piece:hover { background: var(--selected); }
+.piece .icon:last-child { display: block; color: var(--quiet); }
+/* The operators are a row of pieces over what is found, and not one more list after it. */
+.options:has(.operator) { display: flex; flex-wrap: wrap; align-content: start; column-gap: 4px; }
+.options:has(.operator) > * { width: 100%; }
+.places .options > .operator { width: auto; }
+.operator :is(.icon, small) { display: none; }
+.options mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
 /* While no conversation is open its field is where the place was, and red if a message was sent without one. */
 .stays { width: 230px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .stays ui-command { display: grid; gap: 6px; }

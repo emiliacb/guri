@@ -32,13 +32,14 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
+ * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, adds }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -54,12 +55,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
+    const word = start === "" ? app.views().find(({ path }) => path === center.shown()?.path)?.in : undefined; // only the whole search, of what is open
     if (start?.inside) seeker.openInside(start.inside);
-    else seeker.open(start, { stays: start === undefined && state.channel === null, missing });
+    else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    app, go, edit, redraw, adds, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   /** What copies the page of a channel, while it is the one that is open. */
@@ -432,10 +434,18 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     type: seeker.type,
     /** The mouse is over one of what fits. */
     near: seeker.near,
+    /** Takes away an operator of the search, or the last one. */
+    drop: seeker.drop,
   }).map(([name, run]) => [name, (...what) => { run(...what); redraw(); }]));
 
   const api = {
     ...drawn,
+    /** Tab in the search. @returns {boolean} whether it completed an operator */
+    complete() {
+      const isDone = seeker.complete();
+      if (isDone) redraw();
+      return isDone;
+    },
     /**
      * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text

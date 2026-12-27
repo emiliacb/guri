@@ -67,7 +67,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await write("searches");
   await until(() => !shown().includes("Shows or hides"));
   await key("enter");
-  await until(() => desktop.nodes().some((node) => node.label === "Search or create" && node.role === "dialog"));
+  await until(() => desktop.nodes().some((node) => node.label === "Search" && node.role === "dialog"));
   await key("escape");
 });
 

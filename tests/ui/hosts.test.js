@@ -26,7 +26,7 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const named = (name) => until(() => value(`document.querySelector("#tools .host").getAttribute("aria-label") === "${name}"`), name);
+const named = (name) => until(() => value(`document.querySelector("#under .host").getAttribute("aria-label") === "${name}"`), name);
 const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
@@ -44,13 +44,13 @@ afterAll(async () => {
 });
 
 test("with only one place there is nothing to choose, and with more it is next to where they write", async () => {
-  const seen = () => value('document.querySelector("#tools .host").checkVisibility()');
+  const seen = () => value('document.querySelector("#under .host").checkVisibility()');
   expect(await seen()).toBe(false);
   await shot("web-one");
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
-  await click("#tools .host");
+  await click("#under .host");
   await has(".menu .item", "Gateway computer");
   await shot("web-open");
   await click(".menu .item", "Gateway computer");
@@ -75,7 +75,7 @@ test("the keys choose it too, and one that cannot be used says why", async () =>
   await press("ArrowDown");
   await press("Enter", "\r");
   await runsIn("Far server");
-  await click("#tools .host");
+  await click("#under .host");
   await click(".menu .item", "Shut server");
   await until(() => value('document.body.innerText.includes("Shut server cannot be used now: the key of shut is missing")'), "why");
   await runsIn("Far server");
@@ -88,8 +88,9 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   await write("#sales");
   await opens("#sales");
   await named("Shut server cannot be used now");
-  const colorOf = (button) => value(`getComputedStyle(document.querySelector("#tools ${button}")).color`);
-  expect(await colorOf(".host")).not.toBe(await colorOf(".icon-button:not(.host)"));  await write("good morning");
+  const colorOf = (button) => value(`getComputedStyle(document.querySelector("${button}")).color`);
+  expect(await colorOf("#under .host")).not.toBe(await colorOf("#box .add"));
+    await write("good morning");
   await wrote("good morning", "shut");
   usual("far");
   await runsIn("Far server");
@@ -116,9 +117,9 @@ test("on a phone", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await runsIn("Far server");
-  expect(await value('document.querySelector("#tools .host").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
+  expect(await value('document.querySelector("#under .host").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
   await shot("phone-closed");
-  await click("#tools .host");
+  await click("#under .host");
   await has(".menu .item", "Far server");
   await has(".menu .item", "Shut server · cannot be used now");
   await shot("phone-open");

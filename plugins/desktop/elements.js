@@ -48,7 +48,7 @@ export const dialog = (props, leave, ...children) => [
 export const quietLink = (label, action, size, props = {}) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text", ...(props.shrink && { wrap: true, shrink: true }) }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
 
 /** A square with an icon. */
-export const iconButton = (name, label, action, { size = 17, help = label, turn, color, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: color ?? "text", ...(color && { color }) }));
+export const iconButton = (name, label, action, { size = 17, turn, color, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, do: action, ...props }, icon(name, { size, turn, lit: color ?? "text", ...(color && { color }) }));
 
 export const ROW = 32; // how high each row and title of a sidebar is
 export const SPACE = 2; // between two of them
@@ -78,7 +78,7 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 
 const MOST = 14; // lines that are seen of a long field
 
-export const saveButtons = (save, cancel, helpkeys = ["Esc"]) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys, help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
+export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change" }), button("Save", save, "primary", { small: true, key: "save the change" }));
 
 const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
 
