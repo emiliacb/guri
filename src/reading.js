@@ -15,7 +15,7 @@ export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !a
 export function channelOf(guri, plugin) {
   const paths = guri.plugins.paths().filter(({ channel }) => channel);
   const mine = paths.find((one) => one.plugin === plugin)?.channel;
-  if (!mine || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
+  if (!mine || mine.includes("/") || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
   return mine;
 }
 
@@ -67,8 +67,9 @@ export function readingPaths(guri) {
         const person = personOf(who);
         const home = guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
         if (name === undefined) return { id: home };
-        const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
-        if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400);
+        const above = inside ? guri.pathOf(inside, person) : root;
+        if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
+        if (inside) guri.enter(inside, person);
         const path = `${above}/${String(name).trim().toLowerCase()}`;
         const made = !guri.exists(path);
         return { id: made ? guri.create(path, person, who.tool ? who.bot : person) : guri.join(path, person), path, made };
