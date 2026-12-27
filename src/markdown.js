@@ -262,5 +262,12 @@ export function parseMarkdown(text) {
   return known.get(text);
 }
 
+/** The titles of a text, each with how far inside it is. One alone says nothing that the title of the page does not say. */
+export function outlineOf(text) {
+  const headings = parseMarkdown(text).filter(({ type }) => type === "heading");
+  const top = Math.min(...headings.map(({ level }) => level));
+  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
+}
+
 /** One line without the marks of Markdown, for where there is only room for a text. */
 export const plainText = (text) => text.replace(/!?\[([^[\]\n]*)\]\(((?:https?:\/\/|mailto:)[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/gi, (_, words, address) => words.trim() || address).replace(/^\s*(?:#{1,6}|>|[-*]|```\w*)\s|\*\*|`/gm, "").replace(/\s+/g, " ").trim();

@@ -8,6 +8,7 @@ import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
+import { outlineOf } from "./markdown.js";
 import { threadOf, when } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
 
@@ -55,7 +56,7 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -182,7 +183,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text: textOf(path, page), chats } }, page.body.text.length];
+      const text = textOf(path, page);
+      const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
@@ -264,6 +267,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
+    ...(listsTitles && outline.length ? [stop("outline", "goes to the titles", () => { at = "heading 0"; by = "keys"; })] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
@@ -359,6 +363,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    /** The title that is read, from the last one that `passed` the top of the screen. At the end of the page, where the ones below cannot go up, it is the one that was asked for, or the last. */
+    reading(passed, count, isEnd, isScrolled) {
+      const asked = String(at).startsWith("heading ") ? Number(at.slice("heading ".length)) : -1;
+      return !isEnd ? passed : asked >= passed && asked < count ? asked : isScrolled ? count - 1 : passed;
+    },
     /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
     seen: () => chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined),
     takesLetters,

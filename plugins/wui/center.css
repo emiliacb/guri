@@ -141,7 +141,7 @@
 
 /* ─── A page of the wiki ─── */
 
-.of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
+.of-pages { container-type: inline-size; --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
 .wiki { max-width: 760px; margin-inline: auto; } /* or the lines are too long to read */
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
@@ -181,7 +181,23 @@
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
-article .outline { display: none; }
+.outline { position: sticky; bottom: calc(12px - var(--under)); display: flex; justify-content: flex-end; pointer-events: none; }
+.outline[hidden] { display: none; }
+.outline ui-tooltip-trigger { pointer-events: auto; }
+.outline-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--quiet); box-shadow: var(--shadow); }
+.outline h2, .outline-list { display: none; }
+@container (min-width: 840px) {
+  .of-pages .wiki { display: grid; grid-template-columns: minmax(0, 1fr) 190px; column-gap: 28px; max-width: 900px; } /* the column is there also with no titles, so the text stays in its place */
+  .outline { top: 0; bottom: auto; flex-direction: column; justify-content: flex-start; align-self: start; max-height: calc(100vh - 160px); pointer-events: auto; }
+  .outline ui-tooltip-trigger { display: none; }
+  .outline h2 { display: block; margin: 0 0 6px 12px; color: var(--quiet); font-size: 12px; font-weight: 600; }
+  .outline-list { display: block; position: relative; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+  [data-by="keys"] .wiki:has(.outline:not([hidden])) .text > .stop.chosen { outline: none; } /* the list has the ring */
+}
+.outline-title { display: block; width: 100%; height: auto; padding: 4px 8px 4px calc(10px + var(--depth, 0) * 12px); border-left: 2px solid var(--line); border-radius: 0 6px 6px 0; color: var(--quiet); font-size: 13px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.outline .reading .outline-title { border-left-color: var(--text); color: var(--text); }
+[data-by="keys"] .outline .chosen .outline-title { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .outline-title:hover, .outline-button:hover { color: var(--text); } }
 .wiki .text > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 12px; }
 .wiki .text .stop { scroll-margin-top: 16px; }
 [data-by="keys"] .text .stop.chosen:not(.page-link) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -198,8 +214,6 @@ article .outline { display: none; }
 .wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
   .of-pages { --over: 20px; --under: 20px; padding-inline: 14px; }
-  article .outline:not([hidden]) { display: block; }
-  .outline summary { padding: 10px 0; color: var(--quiet); }
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
   .page-acts { flex-direction: row-reverse; justify-content: space-between; margin: 10px 0 6px; }

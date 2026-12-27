@@ -101,12 +101,12 @@ export function createWriter(on) {
       const { note } = now.editor;
       now.editor.replace(note.head - new TextEncoder().encode(typed).length, note.head, word);
     },
-    /** The line of a heading. */
-    heading(i) {
+    /** The line of each heading. */
+    headings() {
       const { note } = now.editor;
       const lines = now.root.querySelectorAll(":scope > div > div");
       const isHeading = (style) => note.styles.some((name, bit) => name.startsWith("heading") && style & 1 << bit);
-      return note.look(0, note.lines.length, null).flatMap(({ style }, at) => isHeading(style) ? [lines[at]] : [])[i];
+      return note.look(0, note.lines.length, null).flatMap(({ style }, at) => isHeading(style) ? [lines[at]] : []);
     },
   };
 }
