@@ -68,7 +68,7 @@ export function openBucket() {
       return xml(`<ListBucketResult><IsTruncated>${found.length > page.length}</IsTruncated>${page.map((one) => `<Contents><Key>${safe(one)}</Key><LastModified>${objects.get(one).at}</LastModified><Size>${objects.get(one).bytes.length}</Size></Contents>`).join("")}</ListBucketResult>`);
     }
     if (method === "PUT") {
-      objects.set(key, { bytes: body, at: new Date().toISOString() });
+      objects.set(key, { bytes: body, at: new Date().toISOString(), type: request.headers.get("content-type") ?? "application/octet-stream" });
       return new Response(null, { headers: { etag: `"${createHash("md5").update(body).digest("hex")}"` } });
     }
     if (method === "DELETE") {
@@ -77,7 +77,7 @@ export function openBucket() {
     }
     const found = objects.get(key);
     if (!found) return no(404, "NoSuchKey");
-    const headers = { etag: `"${createHash("md5").update(found.bytes).digest("hex")}"`, "last-modified": new Date(found.at).toUTCString(), "content-type": "application/octet-stream" };
+    const headers = { etag: `"${createHash("md5").update(found.bytes).digest("hex")}"`, "last-modified": new Date(found.at).toUTCString(), "content-type": found.type };
     if (method === "HEAD") return new Response(null, { headers: { ...headers, "content-length": String(found.bytes.length) } });
     const bytes = Buffer.from(found.bytes);
     if (kind === "damage") bytes[bytes.length >> 1] ^= 1;

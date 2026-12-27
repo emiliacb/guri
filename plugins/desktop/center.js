@@ -1,5 +1,5 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { placeBefore } from "guri/ui";
+import { addressOf, placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
 import { OVER, pageKey, pagesTree } from "./pages.js";
@@ -38,9 +38,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   async function run(action) {
-    if (action.open) return window.send({ open: action.open });
+    if (typeof action.open === "string") return window.send({ open: action.open });
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
+    const address = action.open && addressOf(output?.open);
+    if (address) window.send({ open: address });
     if (Number.isInteger(output?.join)) navigation.open(output.join);
     app.refresh(path);
   }
