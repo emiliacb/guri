@@ -39,9 +39,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, sidebarsOf, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
+import { setFavorite } from "./arranging.js";
 import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { renameConfig } from "./old-config.js";
@@ -187,7 +188,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { pinned?: boolean, at?: number }>> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -534,11 +535,11 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `pinned`, for the conversation with an agent. Its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), `favorite`, for any channel, and `pinned`, for the conversation with an agent. Its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, pinned, ...changes }, person, by = person) {
+  editChannel(id, { status, before, pinned, favorite, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
@@ -552,6 +553,7 @@ export class Guri extends Db {
     if (isColumn) this.chats.put(id, clean.status, by);
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
+    if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (pinned !== undefined) this.pin(id, pinned === true, person);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
@@ -559,8 +561,8 @@ export class Guri extends Db {
     this.onChange();
   }
 
-  /** Puts a private conversation over all the others of a person, the last one first, or gives it back to them. */
-  pin(id, pinned, person) { setTalks(this, person, { [id]: pinned ? { pinned, at: Date.now() } : undefined }); }
+  /** For a screen without Favorites: they are its pinned conversations, and the last one goes first. */
+  pin(id, pinned, person) { setFavorite(this, person, id, pinned, sidebarsOf(this.config, person).favorites.find((one) => one !== id)); }
 
   /** Puts a private conversation before another one of its level, or at the end, among the ones that are pinned or among the ones that are not. */
   placeTalk(id, before, person) {
@@ -570,8 +572,9 @@ export class Guri extends Db {
     const others = all.filter((one) => one !== talk && this.pair(one.path) && levelOf(one.path, person) === level && one.pinned === talk.pinned);
     const at = others.findIndex((one) => one.id === before);
     others.splice(at < 0 ? others.length : at, 0, talk);
+    if (talk.pinned) return setFavorite(this, person, id, true, before);
     const now = Date.now();
-    setTalks(this, person, Object.fromEntries(others.map((one, i) => [one.id, { pinned: one.pinned, at: now - i }])));
+    setTalks(this, person, Object.fromEntries(others.map((one, i) => [one.id, { at: now - i }])));
   }
 
   /** The agent that a person has a private conversation with, if the channel is one and not one inside it. */
@@ -584,6 +587,7 @@ export class Guri extends Db {
   channelsOf(person) {
     const agents = this.agents().map(({ name }) => name);
     const mine = talksOf(this.config, person);
+    const { favorites } = sidebarsOf(this.config, person);
     const counts = this.attention.countsOf(person);
     const [talks, rest] = [[], []];
     for (const row of this.channelRows()) (/^[^/]+\//.test(row.path) && row.path.split("/", 2).every((name) => agents.includes(name)) ? talks : rest).push(row);
@@ -591,7 +595,7 @@ export class Guri extends Db {
     for (const { id, path } of [...talks, ...rest]) for (let at = path; at !== "/"; at = this.chats.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
     const known = talks.map((row) => {
       const other = this.agentIn(row.path, person);
-      return { ...row, last: times.get(row.path), position: mine[row.id]?.at, ...(other && { status: other.status, pinned: mine[row.id]?.pinned === true || undefined }), nth: agents.indexOf(other?.name) };
+      return { ...row, last: times.get(row.path), position: other && favorites.includes(row.id) ? -favorites.indexOf(row.id) : mine[row.id]?.at, ...(other && { status: other.status, pinned: favorites.includes(row.id) || undefined }), nth: agents.indexOf(other?.name) };
     }).sort((a, b) => a.nth - b.nth);
     const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person)).values()];
     const inside = [...Map.groupBy(rest.map((row) => ({ ...row, last: times.get(row.path) })), ({ path }) => parentOf(path))].flatMap(([above, level]) => above === "/" ? level : byActivity(level));
