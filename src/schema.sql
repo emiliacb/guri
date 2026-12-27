@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "guri could not finish: ...", "system": true, "failed": true}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
+  --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/
+  --   {"sticker": "0123456789abcdef.webp", "name": "wave"}      one that a person has, to send it. Only they see it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away

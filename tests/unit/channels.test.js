@@ -96,8 +96,25 @@ test("renaming a channel takes its messages, what is inside and its settings", a
   expect(guri.channelPath(id)).toBe("trip/in");
   expect(guri.find("c.id = ?", id).map(({ content }) => content.text)).toContain("remember");
   expect(guri.isPrivate("trip/in")).toBe(true);
-  expect(() => guri.join("trip/in", "ana")).toThrow("there is no channel");
+  expect(() => guri.join("trip/in", "ana")).toThrow("#trip/in is private");
   expect(guri.find("m.content ->> '$.child' = ?", id)[0].path).toBe("trip");
+});
+
+test("a private channel only says its name, and not what is inside or who has it", async () => {
+  const guri = createChannels();
+  guri.create("a/plan", "emilia");
+  guri.create("b/plan", "emilia");
+  guri.config.channels = { ...guri.config.channels, a: { private: true, bots: ["guri"] }, gone: { private: true } };
+  guri.editChannel(guri.channelId("a"), { goal: "SECRET" });
+  const said = (target, enter = guri.enter) => { try { enter.call(guri, target, "ana"); } catch ({ message, status }) { return [status, message]; } };
+  const how = "is private. Only the owner of guri can open it to others, in config.json";
+  for (const target of ["a", "#a", "a/plan", "#a/nothing"]) for (const enter of [guri.enter, guri.join]) expect(said(target, enter)).toEqual([403, `#a ${how}`]);
+  for (const path of ["a", "a/plan"]) expect(said(guri.channelId(path))).toEqual([403, `that channel ${how}`]);
+  expect(said("gone")).toEqual([404, "there is no channel #gone"]);
+  expect(said("b/plan")[1]).toStartWith("you are not in #b/plan");
+  expect(guri.channelsOf("ana").filter(({ path }) => guri.isIn("ana", path)).map(({ path }) => path)).not.toContain("a");
+  guri.addMember("a", "ana");
+  expect(guri.enter("a/plan", "ana")).toBe(guri.channelId("a/plan"));
 });
 
 test("some names cannot be changed, or used", () => {

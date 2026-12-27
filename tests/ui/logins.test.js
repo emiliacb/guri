@@ -10,7 +10,7 @@ import { createTerminal, plain } from "../terminal.js";
 const google = createGoogle();
 const guri = createGateway(dataWith(google, { url: PAGE }));
 const browser = createBrowser(guri);
-const { cdp, login, opens, place, value, write } = browser;
+const { cdp, isHome, login, opens, place, value, write } = browser;
 const terminals = [];
 
 guri.keys = { "google-client-secret": SECRET };
@@ -89,13 +89,13 @@ test("in the page an account that nobody linked says so, and one is linked in th
 test("then it logs in, and the accounts of the person ask for the password only once", async () => {
   await guri.connect("emilia", "mine", "token-SECRET");
   await value('location.hash = ""');
-  await until(async () => (await place())?.includes("no channel"), "the chat");
+  await until(isHome, "the chat");
   await value('document.querySelector("#field").focus()');
   await write("/quit");
   await has("#door button", "Log in with Google");
   await click("Log in with Google");
   await choose();
-  await until(async () => (await place())?.includes("no channel"), "the chat");
+  await until(isHome, "the chat");
   guri.unlocked.clear(); // as when the gateway opens again
   await write("#terminal");
   await opens("#terminal");
@@ -234,7 +234,7 @@ test("who has an invitation links their account in the terminal too", async () =
   }
   await cdp("Page.navigate", { url: await terminal.address() });
   await choose();
-  await terminal.sees("No channel is open");
+  await terminal.sees("Message…");
   expect(linked("leo")).toBe("leo@example.com");
   expect(terminal.output).not.toContain("a password of leo");
 }, 30_000);

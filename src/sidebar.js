@@ -5,7 +5,7 @@
  */
 
 import { awayOptions, levelOptions } from "./alerts.js";
-import { hasTask, workOf } from "./jobs.js";
+import { hasGoal, hasTask, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
@@ -60,6 +60,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   state.sides ??= {}; // where the person took each view, by its path
 
   const isNew = ({ id }) => app.unseen(id) > 0;
+  /** A task that is at the right, and so not with the conversations. */
+  const isTask = (place) => hasTask(place) && hasGoal(place);
   const isCenter = ({ place: at }) => Boolean(view) && at === "center";
   /** A list whose place is the centre is also a tab, while the channel that it keeps is there. */
   const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
@@ -74,7 +76,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const known = withPeople(app).sort((a, b) => isDirect(a) - isDirect(b));
     const here = app.placeName(state.channel);
     if (state.channel !== null && !byId(known, state.channel)) known.push({ id: state.channel, name: here });
-    const all = known.filter((one) => !keeperOf(one) && !(whole && hasTask(one))); // those are in their own view
+    const all = known.filter((one) => !keeperOf(one) && !(whole && isTask(one))); // those are in their own view
     const items = all.map((item) => {
       const parent = all.findLast(({ name }) => item.name.startsWith(`${name}/`));
       return { ...item, title: item.name.slice(parent ? parent.name.length + 1 : 0), parent: parent?.id };
@@ -113,8 +115,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
   const around = (rows) => [
     ...app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) })),
-    { id: "search", apart: "search", name: "", title: "Go to or create…", says: "finds a channel, a person or an agent", does: () => seek("") },
     ...rows,
+    { id: "search", apart: "search", name: "", title: "Go to or create…", says: "finds a channel, a person or an agent", does: () => seek("") },
     { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
   ];
 
@@ -166,7 +168,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function near(step, waits) {
     const { items, isOpen } = channels();
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { folded: false }).rows] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { folded: false }).rows.filter(hasTask)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && (!waits || (hasTask(one) ? one.task.state === "needs" : isNew(one))))?.id;
@@ -210,7 +212,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     state.notice = "";
     edit(path, input).then((output) => {
       if (Number.isInteger(output?.join)) go(output.join);
-      app.refresh(view);
+      if (view) app.refresh(view);
     });
   }
 
@@ -280,7 +282,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   /** Where an arrow goes from where the keys are, in the order in which it is seen: the tabs are over the list. */
   function nextStop({ tabs, rows }, step) {
     const stops = rows.map(({ id }) => id);
-    if (tabs.length) stops.splice(rows.findLastIndex(({ apart }) => apart && apart !== "me") + 1, 0, BAR);
+    if (tabs.length) stops.splice(rows.findLastIndex(({ link }) => link) + 1, 0, BAR);
     return stops[(stops.indexOf(side.id) + step + stops.length) % stops.length];
   }
 
@@ -396,8 +398,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
-      const at = app.places().filter((one) => isNew(one) && !(whole && hasTask(one))).map((one) => state.sides[keeperOf(one)?.path] ?? "left");
-      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some(({ task }) => task?.state === "needs")) };
+      const at = app.places().filter((one) => isNew(one) && !(whole && isTask(one))).map((one) => state.sides[keeperOf(one)?.path] ?? "left");
+      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some((one) => isTask(one) && one.task.state === "needs")) };
     },
     press,
     choose,

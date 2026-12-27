@@ -1,8 +1,8 @@
 /** Where the mouse can press. What is drawn says it: a row can have parts that do something, and a whole area can take the wheel. */
 
 /**
- * What a place does: `run` with a click, `menu` with the other button and `wheel` with a step up or down. One that `keeps` the small field that is open does not close it.
- * @typedef {{ run?: () => void, menu?: () => void, wheel?: (step: number) => void, keeps?: boolean }} Does
+ * What a place does: `run` with a click, `edge` the sidebar that a drag makes wider, `menu` with the other button and `wheel` with a step up or down. One that `keeps` the small field that is open does not close it.
+ * @typedef {{ run?: () => void, edge?: "left" | "right", menu?: () => void, wheel?: (step: number) => void, keeps?: boolean }} Does
  * @typedef {Does & { top: number, bottom: number, from: number, to: number }} Hit from a row and a column to the ones after the last
  * @typedef {string | { text: string, hits: (Does & { from: number, to: number })[] }} Row
  */

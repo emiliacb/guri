@@ -1,5 +1,7 @@
-/** What scrolls to the side also goes with the mouse: it follows it, and goes on a little when it is let go. */
-const SCROLLS = ".agents, .of-board, .bar";
+/** What scrolls to the side also goes with the mouse: it follows it, and goes on a little when it is let go. The mouse selects the text of a table or a code, so they only go from where they have none. */
+const READ = ".wide";
+const SCROLLS = `.agents, .of-board, .bar, .fits, .dialog code, ${READ}`;
+const NEAR = { x: 6, y: 3 }; // px around a letter where a selection can begin
 const CLICK = 5; // px that a hand moves in a click
 const REST = 100; // ms still before it is let go, after which it does not go on
 const GLIDE = 200; // ms in which the speed goes down to a third
@@ -11,9 +13,19 @@ let speed = 0; // px in a ms
 let moved = false;
 let frame;
 
-const boxOf = ({ target }) => {
-  const found = target.closest?.(SCROLLS);
-  return found?.scrollWidth > found?.clientWidth ? found : undefined;
+/** Whether there is a letter there. The browser says the nearest one, which can be far. */
+function isText({ clientX: x, clientY: y }) {
+  const { offsetNode: node, offset } = document.caretPositionFromPoint?.(x, y) ?? {};
+  if (node?.nodeType !== Node.TEXT_NODE) return !document.caretPositionFromPoint;
+  const around = document.createRange();
+  around.setStart(node, Math.max(0, offset - 1));
+  around.setEnd(node, Math.min(node.length, offset + 1));
+  return [...around.getClientRects()].some(({ left, right, top, bottom }) => x > left - NEAR.x && x < right + NEAR.x && y > top - NEAR.y && y < bottom + NEAR.y);
+}
+
+const boxOf = (event) => {
+  const found = event.target.closest?.(SCROLLS);
+  return found?.scrollWidth > found?.clientWidth && !(found.matches(READ) && isText(event)) ? found : undefined;
 };
 
 function glide(node, left, before = performance.now()) {
@@ -31,19 +43,24 @@ function release() {
   box = undefined;
 }
 
-addEventListener("pointerover", (event) => {
+const mark = (event) => {
   if (event.pointerType === "mouse") event.target.closest?.(SCROLLS)?.classList.toggle("draggable", Boolean(boxOf(event)));
-});
+};
+addEventListener("pointerover", mark);
 addEventListener("pointerdown", (event) => {
   cancelAnimationFrame(frame);
   moved = false;
   release();
-  if (event.pointerType !== "mouse" || event.button || event.ctrlKey) return;
+  if (event.pointerType !== "mouse" || event.button || event.ctrlKey || event.shiftKey) return;
   box = boxOf(event);
+  if (box?.matches(READ)) getSelection().empty();
   speed = 0;
   at = { x: event.clientX, from: event.clientX, left: box?.scrollLeft, time: event.timeStamp };
 }, { capture: true });
-addEventListener("pointermove", ({ clientX: x, timeStamp: time, pointerId, buttons }) => {
+addEventListener("mousedown", (event) => { if (box?.matches(READ)) event.preventDefault(); }, { capture: true }); // or it would select what the mouse goes over
+addEventListener("pointermove", (event) => {
+  const { clientX: x, timeStamp: time, pointerId, buttons } = event;
+  if (!buttons && event.target.closest?.(READ)) mark(event);
   if (!box) return;
   if (!buttons) return release();
   if (!moved && Math.abs(x - at.from) < CLICK) return;
