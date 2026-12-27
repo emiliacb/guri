@@ -160,8 +160,8 @@ test("a turn goes on in the computer while the gateway is closed", async () => {
 
   const other = createGateway(guri.dir, new URL(guri.url).port);
   provider.answers = ["done"];
-  await until(async () => await helps(other) === "Connected", "it is back", 6_000);
-  other.pump();
+  other.pump(); // before the computer is back
+  await until(() => provider.requests.at(-1)?.messages.at(-1).content[0]?.content === "x", "it went on", 8_000);
   await settle(other);
   expect(other.find("m.content ->> '$.text' IS NOT NULL").at(-1).content.text).toBe("done");
   expect(provider.requests.at(-1).messages.at(-1).content[0].content).toBe("x");

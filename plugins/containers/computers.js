@@ -20,12 +20,12 @@ const AWAY_MS = 180_000; // that an agent waits for a computer that is away
 const STOP_MS = 10_000; // for a job to end when it is told to
 const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 
-/** @typedef {{ id: string, name: string, person: string, hash: string, at: number }} Computer `at` is when it was last here */
+/** @typedef {{ id: string, name: string, person: string, hash: string, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
 /** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number, tries: number }>} */
 const codes = new Map();
-/** What this process knows of each computer, by its id. `send` is there while it is connected. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, machines: any[], arrived: PromiseWithResolvers<void> }>} */
+/** What this process knows of each computer, by its id. `send` is there while it is connected. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
@@ -44,8 +44,20 @@ function save(dir, changes) {
 }
 
 function linkOf(id) {
-  if (!links.has(id)) links.set(id, { jobs: new Map(), machines: [], arrived: Promise.withResolvers() });
+  if (!links.has(id)) links.set(id, { jobs: new Map(), arrived: Promise.withResolvers() });
   return links.get(id);
+}
+
+/** Changes what is saved of a computer. */
+const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
+
+/** Keeps what the containers of a computer do. It is also saved, so a gateway that opens again knows which turns can be running there before the computer is back. */
+function keep(dir, id, machines) {
+  const link = linkOf(id);
+  if (JSON.stringify(link.machines) === JSON.stringify(machines)) return false;
+  update(dir, id, { machines });
+  link.machines = machines;
+  return true;
 }
 
 function changed({ guri, call }) {
@@ -125,7 +137,7 @@ function hear(link) {
 }
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
-export async function stream({ token, open, jobs }, who) {
+export async function stream({ token, open, jobs, machines }, who) {
   const { id } = computerOf(who.dir, token);
   const link = linkOf(id);
   link.cut?.();
@@ -143,8 +155,8 @@ export async function stream({ token, open, jobs }, who) {
         try { to.close(); } catch {}
         for (const job of link.jobs.values()) job.late = setTimeout(() => job.fail(lostIn(who.dir, id)), job.patience).unref();
         if (who.guri.stopped) return;
-        const { computers } = memoryOf(who.dir);
-        save(who.dir, { computers: computers.map((one) => one.id === id ? { ...one, at: Date.now() } : one) });
+        keep(who.dir, id, (link.machines ?? []).map((one) => ({ ...one, state: "asleep" }))); // what runs there does not run for guri
+        update(who.dir, id, { at: Date.now() });
         changed(who);
       };
       Object.assign(link, { send, cut });
@@ -161,6 +173,7 @@ export async function stream({ token, open, jobs }, who) {
     cancel: () => cut(),
   });
   hear(link);
+  keep(who.dir, id, machines);
   link.arrived.resolve();
   await changed(who);
   return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
@@ -178,10 +191,7 @@ export async function results({ token, events, machines }, who) {
   const { id } = computerOf(who.dir, token);
   const link = linkOf(id);
   hear(link);
-  if (JSON.stringify(link.machines) !== JSON.stringify(machines)) {
-    link.machines = machines;
-    await who.call("agent/machines/refresh");
-  }
+  if (keep(who.dir, id, machines)) await who.call("agent/machines/refresh");
   const unknown = new Set();
   for (const { job: name, n, line, ran, error } of events) {
     const job = link.jobs.get(name);
@@ -258,11 +268,8 @@ export const runFar = (program, who) => giveTo(who, false, Object.fromEntries(PR
 /** host/computer/turn */
 export const turnFar = ({ command, heard }, who) => giveTo(who, true, { command }, { patience: AWAY_MS, heard });
 
-/** host/computer/list. What is in a computer that is away does not run for guri. */
-export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person }) => {
-  const { send, machines = [] } = links.get(id) ?? {};
-  return machines.filter((one) => one.person === person).map((one) => send ? one : { ...one, state: "asleep" });
-});
+/** host/computer/list */
+export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ person, machines = [] }) => machines.filter((one) => one.person === person));
 
 /** host/computer/place */
 export function placeFar(_, who) {

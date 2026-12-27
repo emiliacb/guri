@@ -89,7 +89,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   async function listen() {
     const silent = new AbortController();
     const waiting = new Set([...jobs.keys(), ...events.map(({ job }) => job)]);
-    const response = await ask("/computers/stream", { token, open, jobs: [...waiting] }, silent.signal);
+    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines() }, silent.signal);
     let timer;
     const heard = () => {
       clearTimeout(timer);
