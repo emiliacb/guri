@@ -74,7 +74,7 @@ test("a screen gets who wrote it and the start of what it says now, and again wh
   const answer = await emilia.ask("POST /messages", { channel: "@guri", text: "two", quote: id });
   const shown = async () => (await emilia.ask("GET /messages?channel=@guri")).find((message) => message.id === answer.id).content.quote;
   expect(await shown()).toEqual({ id, channel: guri.channelId("guri/emilia"), author: "emilia", text: "y".repeat(300) });
-  expect(guri.find("m.id = ?", answer.id)[0].content).toEqual({ text: "two", quote: id });
+  expect(guri.find("m.id = ?", answer.id)[0].content).toEqual({ text: "two", quote: id, host: "here" });
 
   await emilia.listen();
   const told = () => emilia.of("message").filter((message) => message.id === answer.id).at(-1)?.content.quote;

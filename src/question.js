@@ -35,7 +35,7 @@ export function createQuestion({ app, field, edit }) {
     Object.assign(mine, { at: mine.at + 1, marked: [], chosen: 0 });
     if (mine.at < needs.questions.length) return true;
     mine.sent = true;
-    if (await edit("POST /channels/:channel/answers", { channel, id: needs.id, answers: mine.given })) return true;
+    if (await edit("POST /channels/:channel/answers", { channel, id: needs.id, answers: mine.given, host: state.hosts[channel] })) return true;
     Object.assign(mine, { sent: false, at: needs.questions.length - 1 }); // what went wrong is said, and the other answers stay
   }
 
