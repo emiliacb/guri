@@ -1,4 +1,4 @@
-/* Rubric 9eb45e6b4faac8efeaaa6d2560ff523c821f3de6, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -81,6 +81,8 @@
   transition: scale var(--rubric-time-press) cubic-bezier(0.23, 1, 0.32, 1);
 }
 .rubric-card:active { scale: 0.98; }
+/* What the program draws is as high as it is. */
+.rubric-card.rubric-drawn { display: block; width: auto; height: auto; overflow: visible; scale: 1; border: 0; border-radius: 0; background: none; cursor: auto; }
 .rubric-card::part(words) { flex: 1; min-width: 0; padding: 0.6em 0.9em; line-height: 1.4; }
 .rubric-card::part(title), .rubric-card::part(text) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
 .rubric-card::part(title) { -webkit-line-clamp: 1; font-weight: 600; }

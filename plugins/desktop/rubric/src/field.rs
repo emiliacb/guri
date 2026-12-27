@@ -1,4 +1,4 @@
-// Rubric 9eb45e6b4faac8efeaaa6d2560ff523c821f3de6, MIT (LICENSE). Made by build.js
+// Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -106,6 +106,10 @@ pub trait HasField: 'static {
     fn pictures_given(&mut self, _number: u64, _pictures: Vec<Given>, _tx: &mut Tx) {}
     /// A plugin is asked. The app gives what it answers with `options::answered` and the same number.
     fn request(&mut self, _number: u64, _method: &str, _path: &str, _body: &str, _tx: &mut Tx) {}
+    /// What the app draws for the path of a card that said `isDrawn`. Without it the card is as any other one.
+    fn drawn(&self, _path: &str, _is_dark: bool) -> Option<El> {
+        None
+    }
 }
 
 /// Does `f`, and tells the app if the text changed.
@@ -526,7 +530,7 @@ fn go_to_line<S: HasField>(field: &mut Field, down: bool, extend: bool, tx: &mut
     let with_pictures = if down { Some(line) } else { line.checked_sub(1) };
     let shown = with_pictures.map_or(Vec::new(), |line| field.shown(line, &field.note.look(line, field.near())));
     let height: f32 = shown.iter().filter(|shown| !shown.is_away).map(|shown| if let What::Picture(picture) = &shown.what { field.draw_picture(picture).0[1] } else { 0.0 }).sum();
-    let height = height + with_pictures.map_or(0, |line| field.cards_below(line).len()) as f32 * cards::height(field);
+    let height = height + with_pictures.map_or(0.0, |line| field.cards_below(line).iter().map(|below| cards::height(field, below)).sum());
     tx.text_at_in(field.key, x, y, true, move |state: &mut S, hit, _| {
         let found = hit.filter(|hit| (hit.rect()[1]..hit.rect()[1] + hit.rect()[3]).contains(&y));
         state.field_mut().before = found.and_then(|hit| state.field().byte_of(hit.key()?, hit.offset()));
@@ -648,6 +652,7 @@ struct Places {
     to: (usize, usize),
     /// By the first line of each table. They are measured when one of its lines is drawn.
     columns: RefCell<HashMap<usize, Rc<Vec<f32>>>>,
+    is_dark: bool,
 }
 
 /// What Rune needs to draw the words of some pieces.
@@ -782,7 +787,8 @@ fn columns(field: &Field, index: usize, places: &Places, colors: &Colors) -> Rc<
     columns
 }
 
-fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colors) -> El {
+fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) -> El {
+    let field = state.field();
     let note = &field.note;
     let look = note.look(index, field.near());
     let whole = field.style_of(&look, colors);
@@ -840,7 +846,7 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
         let across = rune::el().h(1.0).fill(colors.line).pin(Some(0.0), Some(height / 2.0), Some(0.0), None);
         return rune::col().w_full().child(line).child(across);
     }
-    let cards: Vec<El> = field.cards_below(index).into_iter().map(|below| cards::draw::<S>(field, below, colors, false)).collect();
+    let cards: Vec<El> = field.cards_below(index).into_iter().map(|below| cards::below(state, below, colors, places.is_dark)).collect();
     let near: Vec<El> = near.iter().filter_map(|shown| if let What::Picture(picture) = &shown.what { Some(field.draw_picture(picture).1) } else { None }).collect();
     if near.is_empty() && cards.is_empty() { line } else { rune::col().w_full().child(line).children(near).children(cards) }
 }
@@ -862,7 +868,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
     let theme = field.theme;
     let colors = if cx.system_dark() { theme.dark } else { theme.light };
     let note = &field.note;
-    let places = Places { cursor: note.place_of(note.head), from: note.place_of(note.selected().start), to: note.place_of(note.selected().end), columns: RefCell::default() };
+    let places = Places { cursor: note.place_of(note.head), from: note.place_of(note.selected().start), to: note.place_of(note.selected().end), columns: RefCell::default(), is_dark: cx.system_dark() };
     let rows = rune::col().key("lines").w_full().on_layout(|state: &mut S, [_, top, width, _]| {
         let field = state.field_mut();
         if field.top != top {
@@ -873,7 +879,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
         note.lines.len(),
         theme.size * theme.height,
         |state: &S, index| state.field().note.lines[index].id.to_string().into(),
-        move |state: &S, index| line::<S>(state.field(), index, &places, &colors),
+        move |state: &S, index| line(state, index, &places, &colors),
     );
     let place = rune::col().key(field.key).w_full();
     let place = match (&field.scroller, field.limit) {
