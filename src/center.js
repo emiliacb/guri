@@ -8,6 +8,7 @@ import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
+import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { headingAt, isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath } from "./links.js";
 import { threadOf, when } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
@@ -49,9 +50,10 @@ function aboutOf({ changed, verified }) {
  * @param {any} options.changes what createChanges() has
  * @param {any[]} [options.modes] the ones of MODES that the screen has
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
+ * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, listsTitles = false }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -277,6 +279,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
+  const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];
   const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({
     id, column, does: actions.map((action, i) => ({ title: action.title, key: action.key, run: () => act(path, action, i > 0) })),
   }));
@@ -293,6 +296,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
+    ...(mode === "source" ? [] : codeStops(body.text, "page")),
     ...[...new Set(linksIn(body.text).map(({ to }) => to))].map((to) => stop(`link ${to}`, `goes to ${to}`, () => follow(to))),
     ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
     ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link)))),
@@ -321,7 +325,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     const view = shown();
     if (view) return STOPS[view.kind](view);
     const all = state.channel === null ? [] : threadOf(app.messages(state.channel), false);
-    return all.filter(({ message }) => message?.content.text && !message.content.child).map(({ message }) => stopOf(message));
+    return all.filter(({ message }) => message?.content.text && !message.content.child).flatMap(({ message }) => [...codeStops(message.content.text, message.id), stopOf(message)]); // the message is still the last one
   }
 
   /** Whether a stop is a card that can go to another column. */

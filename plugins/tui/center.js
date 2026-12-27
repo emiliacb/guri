@@ -4,7 +4,7 @@ import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow } from "./line.js";
-import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
+import { codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, naming: any, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, naming: any, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -151,11 +151,14 @@ function headingCounter() {
 function bodyLines({ body }, width, on) {
   const { text, links } = markLinks(body.text);
   const starts = headingsAt(text, width, on.titleOf);
+  const codes = codeRows(text, width, on.titleOf);
+  const code = String(on.chosen).startsWith("code page ") ? Number(on.chosen.split(" ")[2]) : undefined;
   let next = 0;
-  return linkRows(markdownRows(text, width, false, on.titleOf), links, on).map((row, i) => {
+  return linkRows(markdownRows(text, width, false, on.titleOf, false, code), links, on).map((row, i) => {
     const heading = starts.includes(i) ? next++ : undefined;
-    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen);
-    return { index: isChosen ? on.chosen : undefined, heading, rows: [rowOf(" ", row)] };
+    const at = codes.findIndex(({ start, end }) => i >= start && i < end);
+    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code);
+    return { index: isChosen ? on.chosen : undefined, heading, rows: [rowOf(" ", at < 0 ? row : { text: textOf(row), run: () => on.choose(`code page ${at}`) })] };
   });
 }
 

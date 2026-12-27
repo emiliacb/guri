@@ -55,7 +55,9 @@ test("lists inside lists, with their numbers as they were written and their boxe
 });
 
 test("a code keeps its spaces, and is one before it is closed", () => {
-  expect(parseMarkdown("```js\n  a\n\n\tb\n```")).toEqual([{ type: "code", language: "js", text: "  a\n\n  b", apart: false }]);
+  expect(parseMarkdown("```js\n  a\n\n\tb\n```")).toEqual([{ type: "code", language: "js", text: "  a\n\n\tb", apart: false }]);
+  const tabbed = "```\n\ta\tb\n```";
+  for (const text of [tabbed, tabbed.replace(/^/gm, "> "), tabbed.replace(/^/gm, ">").replace(">```", "> ```").replace(/>```$/, "> ```"), `- x\n\n${tabbed.replace(/^/gm, "  ")}`, `-\tx\n\n${tabbed.replace(/^/gm, "   ")}`]) expect(words(parseMarkdown(text))).toEndWith("\ta\tb");
   expect(parseMarkdown("````\n```\nx\n```\n````")).toMatchObject([{ text: "```\nx\n```" }]);
   expect(parseMarkdown("text\n```py\nopen")).toMatchObject([{ type: "paragraph" }, { type: "code", language: "py", text: "open" }]);
   const [list, after] = parseMarkdown("- a\n  ```\nout\n  ```\nafter **x**");

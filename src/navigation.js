@@ -68,7 +68,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", listsTitles: keys === "terminal" });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
@@ -114,12 +114,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   }
 
-  /** Copies with the function of the plugin, if there is one, and says so for a moment. */
+  /** Copies with the function of the plugin, if there is one, and says so for a moment. @returns {Promise<true | undefined>} if it was copied */
   async function copy(text, run) {
     if (!text.trim() || !run) return;
     try {
       await run(text);
       tell("copied", 2_000);
+      return true;
     } catch ({ message }) { warn({ message: `could not copy: ${message}` }); }
   }
 
