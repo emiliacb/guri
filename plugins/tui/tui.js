@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { EMPTY, createApp, createNavigation, machineLines, threadOf, withTasks, withoutSpaces } from "guri/ui";
+import { createApp, createNavigation, machineLines, threadOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, roomOf } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
@@ -16,6 +16,7 @@ import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, tasksRows } from "./message.js";
 import { nameOf } from "./pressed.js";
+import { recentRows } from "./recent.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
@@ -265,7 +266,8 @@ function openScreen(app, attach) {
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
     const view = center.shown();
-    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.titleOf(state.channel));
+    const field = small?.place && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
+    const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n").trim()), cancel: () => editing.cancel() };
@@ -328,10 +330,9 @@ function openScreen(app, attach) {
       return { ...one, start: one.start + by, end: one.end + by };
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
-    const centered = EMPTY.map((text, i) => paint(i ? 90 : 1, " ".repeat(Math.max(0, Math.floor((width - text.length) / 2))) + fit(text, Math.min(width, text.length))));
     const visible = view ? centerRows(view, width, room, {
       chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing,
-    }) : state.channel === null ? [...centered, ...Array(Math.floor(room / 2)).fill("")].slice(0, room) : [...pinned, ...all.slice(top + pinned.length, end)];
+    }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(SIDEBAR[where], columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
     const news = navigation.news();

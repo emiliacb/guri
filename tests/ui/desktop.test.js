@@ -28,7 +28,7 @@ test("a wrong password says so, and the right one opens the channels", async () 
   await Bun.sleep(1_000); // the gateway does not take another one before
   await write(PASSWORD);
   await key("enter");
-  await sees("No channel is open");
+  await desktop.isHome();
   for (const name of ["Channels", "sales", "Direct messages", "ana", "helper"]) expect(shown()).toContain(name);
 });
 
@@ -36,7 +36,7 @@ test("the session is in the keychain, and the next window opens with it", async 
   const [token] = desktop.secrets.kept.values();
   const other = createDesktop(guri, desktop.secrets);
   await other.open();
-  await other.sees("No channel is open");
+  await other.isHome();
   expect(token).toBeString();
   expect(JSON.stringify([other.sent, desktop.sent])).not.toContain(token);
   await other.stop();

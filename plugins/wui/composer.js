@@ -46,17 +46,18 @@ export function createComposer({ where, tools, field, app, work, on }) {
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const name = app.titleOf(state.channel);
+      const name = app.titleOf(state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
       if (isNew(place, "name", name)) {
-        place.replaceChildren(element("span", "", name || "no channel"), icon("chevron-down", { size: 13 }));
+        place.replaceChildren(element("span", "", name || "#"), icon("chevron-down", { size: 13 }));
         place.classList.toggle("none", !name);
+        place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }
-      field.placeholder = name ? asks || `Message ${name}` : "Go to a channel to write in it";
+      field.placeholder = asks || `Message ${name}`;
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);
       if (!isNew(send, "act", [stops, waits])) return;
