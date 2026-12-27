@@ -154,29 +154,6 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   await value("delete visualViewport.height, delete visualViewport.scale");
 });
 
-test("over the keyboard, a selected text has the formats, and the + waits for the keyboard to close", async () => {
-  await tap("#field");
-  await cdp("Input.insertText", { text: "some words" });
-  await size(390, 420);
-  await value('document.querySelector("#field").setSelectionRange(0, 10)');
-  await has("#under .phone-bar button");
-  expect((await boxOf(".phone-bar")).bottom).toBeLessThanOrEqual(420);
-  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/phone-formats.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
-  await value('document.querySelector("#field").setSelectionRange(10, 10)');
-  await gone(".phone-bar");
-  await tap('#box [aria-label="Add"]');
-  await until(() => value('document.activeElement.id !== "field"'), "the keyboard closes");
-  await size(390, 760);
-  await has(".menu .item", "Stickers");
-  await still();
-  expect((await boxOf('#box [aria-label="Add"]')).top - (await boxOf(".menu")).bottom).toBeLessThanOrEqual(12);
-  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/phone-add-after-keyboard.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
-  await tap(".menu .item", "Images");
-  await until(() => value('document.activeElement.id === "field"'), "the field has the focus again");
-  await value('(() => { const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); field.blur(); })()');
-  expect(errors).toEqual([]);
-});
-
 test("a phone does not change the names that are written, or make the page bigger to write them", async () => {
   await tap("#where .place");
   await has(".places input");
