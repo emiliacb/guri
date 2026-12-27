@@ -53,6 +53,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...(!shows && !header && !row.empty && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: unfolded ? "▾" : "▸", run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: "▴" }] : []),
+    ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"│ ".repeat(depth)}`; // one for each level, below the sign of the first one
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
@@ -150,10 +151,12 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
     if (row.back) return { row, index, rows: [rootRow(row, how, width, does(row, index), seek)] };
     if (row.bottom) return { row, index, rows: [itemRow(row, how, width, { ...does(row, index), wheel: (step) => { below.top += step * 3; } })] };
-    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
+    const starts = row.starts ? [paint(90, fit(` ${row.starts}`, inner))] : [];
+    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [...starts, itemRow({ ...row, color }, how, width, does(row, index))] };
   });
   const isFoot = ({ row }) => row.apart === "me";
-  const isHead = ({ row }) => row.link || row.part === "chat";
+  const hasPages = rows.some(({ apart }) => apart === "page"); // and then the links move with the list, to have the pages below theirs
+  const isHead = ({ row }) => (row.link && !hasPages) || row.part === "chat";
   const root = items.find(({ row }) => row.back);
   const archived = items.filter(({ row }) => row.bottom);
   const middle = items.filter((item) => !isHead(item) && !isFoot(item) && item !== root && !archived.includes(item));
@@ -169,7 +172,9 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   const followed = chosen >= 0 ? chosen : current;
   const follow = { index: followed, id: rows[followed]?.id };
   const bottom = [...scrolled(archived, Math.max(3, Math.floor(height / 3)), follow, below), ...(root ? [rule] : []), ...items.filter(isFoot).flatMap((item) => item.rows)];
-  const lines = where === "right" ? partLines(middle, width) : path || root ? middle : channelLines(middle, width, seek, dragged?.hold);
+  const linked = middle.filter(({ row }) => row.link || row.apart === "page"); // over the title of the channels
+  const places = middle.filter((item) => !linked.includes(item));
+  const lines = where === "right" ? partLines(middle, width) : [...linked, ...(linked.length ? [{ rows: [""] }] : []), ...(path || root ? places : channelLines(places, width, seek, dragged?.hold))];
   const list = scrolled(lines, Math.max(0, height - head.length - bottom.length), follow, place);
   const size = lines.flatMap((one) => one.rows).length;
   if (isShort && place.top + list.length > size - 3) grow();

@@ -7,7 +7,7 @@ const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
-  await has(".pages .small");
+  await has("#left .links .small");
   await value('document.activeElement.select?.()');
   await write(text);
 };
@@ -41,23 +41,23 @@ test("a page is written in its place, and is read with its links", async () => {
   await opens("Lisbon trip");
   await has(".lists", "Links to this page");
   expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
-  await click(".pages .row", "Home");
+  await click("#left .view-link .open", "Wiki");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click(".pages [aria-label='New page']");
+  await click("#left .links ui-tooltip-trigger button");
   await names("prices");
   await title("Prices");
-  await click(".pages .row", "Lisbon trip");
+  await click("#left .links .row .open", "Lisbon trip");
   await title("Lisbon trip");
-  await click(".pages .row.current .open");
-  await click(".pages .row.current [aria-label='What to do with this page']");
+  await click("#left .links .row.current .open");
+  await click("#left .links .row.current [aria-label='What to do with it']");
   await click(".menu .item", "New page inside…");
   await names("museums");
   await title("Museums");
-  await click(".pages .row.current .open");
-  await click(".pages .row.current [aria-label='What to do with this page']");
+  await click("#left .links .row.current .open");
+  await click("#left .links .row.current [aria-label='What to do with it']");
   await click(".menu .item", "Rename…");
   await names("where to eat");
   await title("Where to eat");
@@ -99,10 +99,10 @@ test("a page is changed where it is, with its changes", async () => {
 test("what is half written in a page waits there while another one is open", async () => {
   await click(".part-edit");
   await type("Closed in autumn");
-  await click(".pages .row", "Lisbon trip");
+  await click("#left .links .row .open", "Lisbon trip");
   await title("Lisbon trip");
   await gone("textarea.part, .part textarea");
-  await click(".pages .row", "Where to eat");
+  await click("#left .links .row .open", "Where to eat");
   await title("Where to eat");
   await click(".part-edit");
   await click(".page-acts button", "Save");
@@ -132,14 +132,15 @@ test("the headings of a page go to their place, and below it is who links to it"
   };
   const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
   await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
-  await click(".pages .row", "Prices");
-  await click(".pages .outline .open", "Hotel");
+  await click("#left .links .row .open", "Prices");
+  await click("#left .links .row .open", "Hotel");
   const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
   await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
-  await click(".pages .row", "Lisbon trip");
+  await click("#left .links .row .open", "Lisbon trip");
   await click(".linked", "For the Lisbon trip");
   await title("Prices");
-  await click(".pages .row", "Where to eat");
+  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .links .row .open", "Where to eat");
   await title("Where to eat");
 });
 
@@ -155,7 +156,8 @@ test("the pages are found by what they say", async () => {
   await type("nowhere at all");
   await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
   await press("Escape");
-  await click(".pages .row", "Where to eat");
+  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .links .row .open", "Where to eat");
   await title("Where to eat");
 });
 
@@ -172,17 +174,19 @@ test("a chat that was asked for in a page is at its end until it is done", async
 
 test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
-  await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await press("ArrowLeft"); // to the pages, which are at the left
+  await until(async () => { await press("ArrowDown"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
   await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
   await click(".menu .item", "Rename…");
-  await until(() => value('document.querySelector(".pages .small")?.value === "lisbon trip"'), "its name");
+  await until(() => value('document.querySelector("#left .links .small")?.value === "lisbon trip"'), "its name");
   await press("Escape");
-  await gone(".pages .small");
-  await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await gone("#left .links .small");
+  await press("ArrowLeft");
+  await until(async () => { await press("ArrowDown"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
-  await has(".part.chosen");
+  await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
   await press("e");
   await has(".part textarea");
   await type("to write");
@@ -193,7 +197,7 @@ test("the keys are in the page", async () => {
 });
 
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
-  await click(".pages .row", "Lisbon trip");
+  await click("#left .links .row .open", "Lisbon trip");
   await title("Lisbon trip");
   await click(".part-edit");
   await type("See [[wher");
@@ -230,14 +234,13 @@ const seen = () => value(`(() => {
 })()`);
 
 test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
   const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
   const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });
-  await has(".pages .row", String(width));
-  await until(async () => { await press("ArrowDown"); return value(`document.querySelector(".pages .chosen")?.textContent.startsWith("${width}")`); }, "the page is chosen");
-  await press("Enter");
+  await click("#left .links .row .open", String(width));
   await title(String(width));
-  await has(".part.chosen");
+  await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
   const read = await seen();
   await press("e");
   await has(".part textarea");
@@ -257,12 +260,12 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
 });
 
 test("the names that fit do not move a long page", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
-  await has(".pages .row", "Many lines");
-  await until(async () => { await press("ArrowDown"); return value(`document.querySelector(".pages .chosen")?.textContent.startsWith("Many")`); }, "the page is chosen");
-  await press("Enter");
+  await click("#left .links .row .open", "Many lines");
   await title("Many lines");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
   await press("e");
   await has(".part textarea");
   await value(`document.querySelector(".part textarea").setSelectionRange(350, 350)`);

@@ -266,7 +266,7 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,

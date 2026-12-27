@@ -10,6 +10,7 @@ import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canPin, canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
+import { pageRows } from "./pages.js";
 import { byId, channelIn, line, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
@@ -57,7 +58,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, pages, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -156,9 +157,20 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     };
   }
 
+  const centerOpen = () => state.center?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
+
+  /** The link of a view that opens in the center. While a wiki is open, its pages go below it. */
+  function linkRows({ path, title, icon, kind }) {
+    const link = { id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) };
+    if (kind !== "pages" || centerOpen() !== path || !pages) return [link];
+    const { pages: all = [], page } = app.view(path, true);
+    const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
+    return [{ ...link, adds: pages.add }, ...pageRows(app, { pages: all, outline, naming: pages.naming(), run: pages.run })];
+  }
+
   /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
   const around = (rows) => [
-    ...app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) })),
+    ...app.views().filter(isCenter).flatMap(linkRows),
     ...rows,
     { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
   ];
@@ -199,8 +211,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       const named = at(({ id }) => id === side.naming.id);
       rows.splice(named < 0 ? rows.length : named, 1, { id: NAMING, name: "", title: "", naming: side.naming });
     }
-    const center = state.center?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
-    const current = rows.findLastIndex((row) => center ? row.link === center : !row.header && !row.naming && !row.apart && isOpen(row));
+    const center = centerOpen();
+    const current = rows.findLastIndex((row) => center ? row.link === center || (row.apart === "page" && row.id === state.channel) : !row.header && !row.naming && !row.apart && isOpen(row));
     const found = at(({ id }) => id === side?.id);
     const onBar = focused && tabs.length > 0 && (side.id === BAR || (found < 0 && rows.every(({ apart }) => apart)));
     const first = at(({ header, apart, part }) => part || (!header && !apart));
@@ -387,6 +399,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const where = shown ?? "left";
     const row = shown ? rowIn(where, id) : rowOf(id);
     if (row?.apart === "me") return mine();
+    if (row?.adds) return [[{ title: "New page", is: "create", run: row.adds }]];
     if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);

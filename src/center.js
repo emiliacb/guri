@@ -227,8 +227,6 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     list: ({ rows, path }) => stopsOf(rows, path),
     board: ({ columns, path }) => [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ pages, page }) => [
-      ...pages.map(({ channel, link }) => stop(`page ${channel}`, "opens it", () => follow(link), { channel })),
-      stop("new", "makes a new page", () => ask()),
       ...(page ? stopsIn(page) : []),
     ],
   };
@@ -287,8 +285,6 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
-    /** The channel of the page that is chosen in the list of pages. */
-    page: () => chosen()?.channel,
     open(path) {
       const view = app.views().find((one) => one.path === path);
       at = held = undefined;

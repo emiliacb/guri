@@ -41,8 +41,9 @@ export function heightsOf(places, root = false) {
 }
 
 /** What opens in the center. */
-const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], group: true },
-  row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet", lit: "text" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }));
+const linkRow = ({ id, title, icon: sign, news, adds }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], group: true },
+  row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet", lit: "text" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }),
+  adds && act("plus", "New page", ["adds"], { key: "new page" }));
 
 /** A row below the one that it is inside of, with a line for each level that comes from the icon of the first one. */
 const nested = ({ id, depth }, node) => row({ key: `inside ${id}`, enter: "line", pl: 8 + depth * STEP, wide: true },
@@ -67,7 +68,7 @@ function channelRow(app, item, { current, chosen, carried, marked, ground = "sid
   const look = current ? "selected" : "hover";
   const node = row({
     key: `row ${id}`, ...(!depth && { enter: "line" }), h: heightOf(item), pl: depth ? 14 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
-    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], shifts: ["shift", id] }),
+    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
     ...(carried && { y: carried.by, fill: "raised", shadow: FLOATING }),
   },
   marked && col({ pin: marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),
@@ -78,6 +79,13 @@ function channelRow(app, item, { current, chosen, carried, marked, ground = "sid
   !carried && row({ pin: [depth ? 2 : 4, fresh ? 23 : 4, null, null], radius: 6, fill: ground, hovered: true }, row({ radius: 6, fill: look }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] }))),
   fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return depth ? nested(item, node) : node;
+}
+
+/** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. They scroll if they are many. */
+function links(app, rows, how) {
+  const items = rows.filter(({ apart }) => apart === "link" || apart === "page");
+  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: 30, pl: 8, pt: 8, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
+  return col({ key: "links", px: 10, pb: 10, wide: true, ...(items.some(({ apart }) => apart === "page") && { scroll: "y", maxh: 420 }) }, items.map(draw));
 }
 
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen @param {any} [carried] the row that the mouse has, as shift.js says */
@@ -92,7 +100,7 @@ export function leftTree(app, { rows, current, chosen, isShort }, width, moves, 
   const bottom = rows.filter((one) => one.bottom);
   return col({ key: "left", w: width, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
     row({ h: 52, pl: LIGHTS - 8, pr: 10, wide: true, drag: true }, row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", help: "Go to the start screen", helpkeys: [home], do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 }))),
-    col({ px: 10, pb: 10, wide: true }, rows.filter(({ apart }) => apart === "link").map((item) => linkRow(item, how(item)))),
+    links(app, rows, how),
     root ? row({ grow: 1, basis: 0, px: 4, wide: true, middle: false }, col({ key: "block", grow: 1, basis: 0, tall: true, radius: 10, fill: BLOCK },
       col({ px: 6, pt: 4, wide: true }, rootRow(root, how(root))),
       list(`channels in ${root.id}`, { grow: 1, basis: 0, pb: 10, ...(isShort && { scrolled: ["grow"], far: true }) }, places.map(draw)),
