@@ -35,7 +35,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * What it answers can have a `text` to show and a `copy` to copy. An invitation or a code is not said again, so the text stays until the person closes it.
  * @typedef {{ path: string, input?: Record<string, any>, field?: string }} Change
  */
-/** @typedef {{ value: any, title: string, color?: string }} Choice */
+/** @typedef {{ value: any, title: string, color?: string, help?: string }} Choice `help` is only shown in a field, while it is the chosen one */
 /** @typedef {{ name: string, title: string, type: "write" | "secret" | "choice", help?: string, value?: any, choices?: Choice[], optional?: boolean, again?: boolean }} Field with `again` it is written twice */
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
@@ -213,10 +213,13 @@ async function agents(guri, who) {
   return [{ options: [guri.can(who, "owner") && defaultOption(guri, "host")] }, { options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
     const to = (field) => change("PATCH /agents/:name", { name }, field);
     const canChange = guri.can(who, "admin");
+    const isAccepted = guri.people.isAccepted(name);
+    const note = isAccepted ? undefined : "It does not run on the computer of the gateway until the owner accepts this profile";
     return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
       !canChange ? text(`agent.${name}.model`, "Model", "Only an admin changes it", { value: model }) : choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }),
       text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: color ?? "the usual one" }),
-      !canChange ? text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { value: about ?? "It has none" }) : write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", change: to("profile") }),
+      !canChange ? text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { value: about ?? "It has none", note }) : write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", note, change: to("profile") }),
+      !isAccepted && guri.can(who, "owner") && action(`agent.${name}.accept`, "Accept its profile", "Read it first: with it the agent can run commands on the computer of the gateway, as you", { label: "Accept", change: change("PATCH /agents/:name", { name, profile: about ?? "" }) }),
       ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
     ] };
   })))] }];
@@ -227,9 +230,10 @@ const ROLE_HELP = { admin: "Does what a member does, changes the agents, the plu
 function people(guri, { person: me }) {
   const isOwner = me === guri.owner();
   const roles = (isOwner ? ["admin", "member", "guest"] : ["member", "guest"]).map((value) => ({ value, title: value[0].toUpperCase() + value.slice(1) }));
-  const help = roles.map(({ value, title }) => `${title}: ${ROLE_HELP[value]}`).join(". ");
   const risk = "Whoever is not a guest can make an agent run commands. Invite only who you trust with that";
-  const confirm = guri.sealed ? `${risk}. If they had a password before, ${ALONE}` : risk;
+  const invited = roles.map((one) => ({ ...one, help: one.value === "guest" ? ROLE_HELP.guest : `${ROLE_HELP[one.value]}. Invite only who you trust to run commands` }));
+  const lost = guri.sealed ? `If they had a password before, ${ALONE}` : undefined;
+  const confirm = [risk, lost].filter(Boolean).join(". ");
   const inviting = (input) => change("POST /invites", input);
   const isOfView = (path) => guri.views().some(({ channel }) => channel && `${path}/`.startsWith(`${channel}/`));
   const places = guri.channelsOf(me).filter(({ path }) => !guri.isPrivate(path) && !isOfView(path) && guri.isIn(me, path));
@@ -249,9 +253,9 @@ function people(guri, { person: me }) {
   }
 
   return [
-    { options: [action("people.invite", "Invite somebody", "A link that works once, for a day. Who opens it chooses their password", { label: "Invite", confirm, fields: [
+    { options: [action("people.invite", "Invite somebody", "A link that works once, for a day. Who opens it chooses their password", { label: "Invite", confirm: lost, fields: [
       { name: "name", title: "Their name", help: "Without one, they choose it", type: "write", optional: true },
-      { name: "role", title: "Their role", help, type: "choice", value: "member", choices: roles },
+      { name: "role", title: "Their role", type: "choice", value: "member", choices: invited },
     ], change: inviting() })] },
     { options: [list("people", "People", guri.agents().filter(({ model }) => !model).map((one) => ({
       name: one.name, title: `@${one.name}`, help: `${guri.people.givenTo(one.name)}${one.password ? "" : ", cannot log in"}`, color: one.color ?? undefined, options: optionsOf(one),

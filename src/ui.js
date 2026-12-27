@@ -54,6 +54,8 @@ export const LINK = { again: "Connecting again…", lost: "Could not connect to 
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
   const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
+  /** The places of the person, as a channel can use them. */
+  const placesOf = (channel) => (app.me().hosts ?? []).map((one) => one.name === rows.channel.get(channel)?.shut ? { ...one, missing: "you have not accepted the profile of its agent. Read it in the settings, in Agents" } : one);
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
@@ -381,16 +383,16 @@ export function createApp(where, { state, quit }) {
      */
     host(channel) {
       const name = state.hosts[channel] ?? rows.channel.get(channel)?.host;
-      const { hosts = [] } = app.me();
+      const hosts = placesOf(channel);
       const found = hosts.find((one) => one.name === name);
-      return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+      return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
     /** All of them, as options to choose one. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
-      const { hosts } = app.me();
-      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
+      const hosts = placesOf(channel);
+      return [...hosts, ...(hosts.some(({ name }) => name === now.name) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one.name === now.name && !one.missing, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
         if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
         state.hosts[channel] = one.name;
         tell("");

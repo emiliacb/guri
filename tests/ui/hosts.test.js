@@ -163,3 +163,22 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   setFar(undefined);
   await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
 }, 60_000);
+
+test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
+  const why = "Gateway computer cannot be used now: you have not accepted the profile of its agent";
+  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
+  guri.onChange();
+  await named("Gateway computer cannot be used now");
+  await click("#under .host");
+  await has(".menu .item", "Gateway computer · cannot be used now");
+  await browser.still();
+  await click(".menu .item", "Gateway computer · cannot be used now");
+  await until(() => value(`document.body.innerText.includes("${why}")`), "why");
+  await terminal.sees("Gateway computer ▾");
+  await terminal.click("Gateway computer ▾");
+  await terminal.click("cannot be used now");
+  await terminal.sees("you have not accepted");
+  guri.people.accept("guri", "emilia");
+  guri.onChange();
+  await until(() => !terminal.seen().includes("computer ▾"), "nothing to choose");
+}, 30_000);

@@ -42,8 +42,20 @@ export function createPeople(guri) {
     for (const { id } of guri.channelRows()) for (const { work, stop } of guri.turnsIn(id)) if ((askedIn(work.rows).starter ?? askedIn(work.rows).author) === name) stop(by);
   }
 
+  /**
+   * Whether the owner wrote or accepted the profile that a bot has now, or nobody did. What it says is in its prompt, so until then it does not
+   * reach the computer of the gateway: who wrote it would run commands there as the owner. A person needs nothing.
+   */
+  function isAccepted(name) {
+    const agent = guri.agent(name);
+    if (!agent?.model) return true;
+    const last = guri.logOf("agents", name).findLast(({ was }) => "profile" in was || "accepted" in was);
+    return (last?.by ?? agent.creator ?? guri.owner()) === guri.owner();
+  }
+
   return {
-    roleOf, givenTo, check, leaves, stopFor, isGuest,
+    roleOf, givenTo, check, leaves, stopFor, isGuest, isAccepted,
+    accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
     /** Whether every guest who reads a channel reads another one too: what an agent says in the first can come from the second. */
@@ -54,6 +66,7 @@ export function createPeople(guri) {
       if (!guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role))) return;
       leaves(before);
       if (isOver(before, role)) stopFor(name, by);
+      if (role === "guest") guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?", name);
       guri.sessions.onClose(guri.sessions.list(name).map(({ id }) => id)); // their screens connect again, and ask for all that they can see
       guri.onSettings();
       guri.onChange();

@@ -14,7 +14,8 @@ function inputNode({ title, help, type, kind, value, choices, again, time }, i, 
   const input = type === "choice"
     ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), icon("chevron-down", { size: 14 }))
     : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: last ? ["form", "save"] : ["focus", keyOf(i + 1)] }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"] } });
-  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, time !== undefined && picker(i), help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
+  const said = choices?.find((one) => one.value === chosen)?.help ?? help;
+  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, time !== undefined && picker(i), said && again !== "again" && text(said, { size: 12.5, color: "quiet", wrap: true }));
 }
 
 /**

@@ -53,3 +53,17 @@ test("one that cannot be used says so, and its computer is red", async () => {
   expect(button.in[0]).toMatchObject({ color: "bad" });
   expect(nodes().find(({ label }) => label === "Add").in[0]).toMatchObject({ color: "quiet" });
 });
+
+test("an agent with a profile that the owner has not accepted says it there", async () => {
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, host: "here" } });
+  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
+  guri.onChange();
+  await press("@guri");
+  await until(() => nodes().find(({ label }) => label === "Gateway computer cannot be used now"), "it says so");
+  await press("host");
+  await press("Gateway computer · cannot be used now");
+  await sees("you have not accepted the profile of its agent");
+  guri.people.accept("guri", "emilia");
+  guri.onChange();
+  await runsIn("Gateway computer");
+});

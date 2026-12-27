@@ -97,7 +97,8 @@ export function seenBy(guri, person) {
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    if (hosts.length > 1 || !guri.hosts.find(host)) row.host = host;
+    row.shut = guri.hosts.shutFor(person, row.path);
+    if (hosts.length > 1 || !guri.hosts.find(host) || row.shut === host) row.host = host;
   }
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
@@ -114,7 +115,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },

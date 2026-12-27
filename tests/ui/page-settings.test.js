@@ -184,9 +184,13 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await go("People");
   await click("#page .setting button", "Invite");
   await type("bea");
+  await has(".dialog", "Invite only who you trust");
+  await value('(() => { const select = document.querySelector(".dialog select"); select.selectedIndex = 2; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  await has(".dialog", "Only talks in the channels where you add them");
+  expect(await value('document.querySelector(".dialog").textContent.includes("Invite only who you trust")')).toBe(false);
   await click(".dialog button", "Invite");
   await has(".dialog code a[target=_blank]", "#invite=");
-  await has(".dialog .said-whole", "For bea, as member, once and for a day. They will");
+  await has(".dialog .said-whole", "For bea, as guest, once and for a day. They will");
   await click(".dialog button", "Done");
   await gone(".dialog");
   await has("#page .setting", "@bea");

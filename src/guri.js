@@ -667,7 +667,7 @@ export class Guri extends Db {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
-    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
+    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name) && this.people.isAccepted(name)).map(({ name, profile }) => [name, profile]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
     const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";

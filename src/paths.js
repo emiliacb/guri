@@ -9,12 +9,9 @@
  * never from the input, and each path checks what they can do: what a person reads and changes is decided here, never by a screen.
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
-import { keep } from "./gateway.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -28,7 +25,7 @@ import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
-import { savePicture } from "./pictures.js";
+import { picturesPaths, savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
@@ -39,7 +36,6 @@ import { chatsPaths } from "./chats.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
-const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
 
 /**
@@ -146,6 +142,7 @@ export function createPaths(guri) {
 
     guri.checkModel(model);
     guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
+    if (profile !== undefined && agent.model && !tool && guri.can(who, "owner")) guri.people.accept(agent.name, person); // also if it is the same text
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -313,22 +310,13 @@ export function createPaths(guri) {
         if (who.tool) return guri.chats.stop(channel, who);
         const id = channelOf(channel, who);
         const here = guri.turnsIn(id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
-        const mine = here.filter(({ author, person }) => !person || author === who.person || guri.can(who, "admin"));
-        if (here.length && !mine.length) throw new Fatal(`only ${here[0].author} can stop it`, 403);
+        const mine = here.filter(({ starter, author }) => (starter ?? author) === who.person || guri.can(who, "admin"));
+        if (here.length && !mine.length) throw new Fatal("only an admin, or who asked for it, can stop it", 403);
         for (const { stop } of mine) stop(who.person);
         guri.pump();
       },
     },
-    "POST /images": { by: "guest", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
-    "GET /images/:name": {
-      by: "guest", params: ["name"], help: "an image that a message that you can read names, a sticker that it has or that is yours, or the picture of somebody",
-      run({ name }, { person }) {
-        const seen = () => guri.agents().some(({ picture }) => picture === name) || guri.stickers.has(person, name) || seenBy(guri, person).search(`[image ${name}]`, { most: 1 }).length || seenBy(guri, person).messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
-        if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
-        return Bun.file(join(guri.images, name));
-      },
-    },
-
+    ...picturesPaths(guri),
     ...stickersPaths(guri, messageOf),
     "GET /agents": { by: "guest", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
@@ -345,6 +333,7 @@ export function createPaths(guri) {
       by: "guest bot", as: "profile", params: ["name", "profile?", "picture?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created",
       async run(changes, who) {
         const { picture } = changes;
+        if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
         const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
         const { name, profile } = editAgent({ ...changes, picture: file }, who);

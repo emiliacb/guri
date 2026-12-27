@@ -196,8 +196,10 @@ test("a person is invited and removed", async () => {
   await go("people");
   await press("\r", "bea\r");
   await chooses("✓ Member");
-  await press(DOWN, "\r");
   await sees("Invite only who you trust");
+  await press(DOWN);
+  await sees("Only talks in the channels where you add them");
+  expect(shown()).not.toContain("Invite only who you trust");
   await press("\r");
   await sees("For bea, as guest, once and for a day");
   await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));

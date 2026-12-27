@@ -353,12 +353,12 @@ export function createWork(guri) {
   }
 
   /** Who a turn is for, as a Who has it. */
-  function askers(rows) {
+  function askers(bot, rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked?.starter, host: asked?.host, wrote: Boolean(wroteIn(rows)) };
+    return { person: asked?.author, starter: asked?.starter, host: guri.hosts.ofTurn(bot, rows), wrote: Boolean(wroteIn(rows)) };
   }
 
-  const whoOf = (bot, work, signal) => ({ ...askers(work.rows), bot, tool: true, channel: work.channel, work, signal });
+  const whoOf = (bot, work, signal) => ({ ...askers(bot, work.rows), bot, tool: true, channel: work.channel, work, signal });
 
   /** With a `row` it updates that message. */
   function say(bot, { channel, read }, content, row) {
@@ -422,7 +422,7 @@ export function createWork(guri) {
     const text = `[Added by guri: you did as many steps as one answer can have, and you cannot use more tools in it. Say in one short message what is done and what is left.${isChat ? " You go on from there when they tell you to" : ""}]`;
     const { stop, text: words } = await ask(bot, channel, [...rows, { ...askedIn(rows), asks: false, edited: undefined, content: { text } }], signal, began, inside).catch((error) => {
       signal.throwIfAborted();
-      const { person, starter } = askers(rows);
+      const { person, starter } = askers(bot, rows);
       guri.onNotice(channel, `${bot}: ${error.message}`, starter ?? person);
       return { stop: "error", text: "" };
     });
@@ -452,7 +452,7 @@ export function createWork(guri) {
    * @returns {Promise<Outcome>}
    */
   async function run(by, name, input, work, bot, signal) {
-    const who = { ...askers(work.rows), bot, tool: by === "bot", channel: work.channel, work, signal };
+    const who = { ...askers(bot, work.rows), bot, tool: by === "bot", channel: work.channel, work, signal };
     const found = guri.usable(who).find((one) => (who.tool ? one.as : one.slash) === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
     try {
@@ -477,7 +477,7 @@ export function createWork(guri) {
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
   async function ask(bot, channel, rows, signal, began, inside) {
-    const who = { ...askers(rows), bot, channel, signal };
+    const who = { ...askers(bot, rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who, inside);
     const send = await senderFor(guri, channel, who);
     const { content, stop } = await guri.call("model/ask", { ...request, send, messages: [...history, ...nowOf(rows, began)] }, who);
