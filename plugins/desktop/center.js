@@ -1,6 +1,10 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
+import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { pagesTree } from "./pages.js";
+import { col, row } from "./elements.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
+
+const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
 
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
@@ -8,10 +12,28 @@ import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 export function createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw }) {
   const { state } = app;
   const { center } = navigation;
+  let was; // the board that was drawn and whether its panel was open
+  let slides = 0; // until when the panel comes or goes
   const find = (id) => {
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
   };
+
+  const calendar = () => center.shown().filters.groups.flatMap(({ rows }) => rows).find((one) => one.calendar)?.calendar;
+
+  /** A board, with the panel of its filters beside it, or over it where there is no room. */
+  function boardWith(view, room, moves) {
+    const { path, filters } = view;
+    const draw = (width) => boardTree(app, view, center.chosen(), width, moves, view.note && filters?.on > 0 && clearButton());
+    if (!filters) return draw(room);
+    if (was?.path === path && was.open !== filters.open) slides = performance.now() + SLIDES_MS;
+    was = { path, open: filters.open };
+    const there = performance.now() > slides;
+    const by = isBeside(filters, room) ? PANEL : 0;
+    return row({ key: `filtered ${path}`, grow: 1, basis: 0, wide: true, middle: false, cuts: there, clips: true },
+      col({ key: "filtered", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: SLIDES_MS, pr: by }, draw(room - by)),
+      filters.open && panelTree(app, filters, center.chosen(), there, !by));
+  }
 
   async function run(action) {
     const { path } = center.shown();
@@ -34,8 +56,14 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
     },
     fold: (id) => center.run(id),
-    /** Leaves a card in the column of that number. */
-    move: (to, id) => center.move(id, to),
+    /** Leaves a card, which was `at` a place of a column, in the column `to`, before the one that is `below` there, or after all of them. */
+    move(to, { id, column, at }, below = Infinity) {
+      const { length } = center.shown().columns[to].cards;
+      const place = Math.min(below, length) - (column === to && at < below ? 1 : 0);
+      center.move(id, to, center.takesPlace(id, to) ? place : undefined);
+    },
+    day: (day) => calendar()?.pick(day),
+    turn: (months) => calendar()?.turn(months),
     run(id, i) {
       const { title, actions } = find(id);
       if (actions[i]) ask(title, actions[i]);
@@ -44,11 +72,11 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
     enter() {
       const id = center.chosen();
       if (id === undefined) return;
-      if (center.covers() && !state.center.log) does.run(id, 0);
+      if (center.covers() && !state.center.log && find(id)) does.run(id, 0);
       else if (state.center?.log) does.fold(id);
       else if (id === "text") writing.start();
       else if (edits.startOn(id)) center.rest();
-      else does.follow(id);
+      else center.run(id, undefined, true);
     },
     /** To a page, a link of a page or a chat, or another thing that can be done with it, by its key. */
     follow: (id, key) => center.run(id, key),
@@ -75,10 +103,16 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
-      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
+      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
       if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
       return center.covers() ? pressed : { ...found };
+    },
+    /** The key of what the arrows chose. */
+    chosen() {
+      const id = center.chosen();
+      const { columns, rows } = center.shown() ?? {};
+      return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows && !state.center?.log ? `row ${id}` : id;
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
@@ -86,7 +120,9 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined });
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
-      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));
+      return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
+    /** What goes over it, in the header. */
+    bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
 }

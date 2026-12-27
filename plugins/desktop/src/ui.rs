@@ -53,6 +53,8 @@ pub struct Ui {
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
+    /// Which place of a list the mouse is over with a card, by its column, its side and its number, and between which cards it would go, if it would move.
+    pub line: Option<((u64, String, u64), Option<u64>)>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
@@ -127,7 +129,7 @@ impl Default for Ui {
         let mut note = field::Field::new(NOTE, "", style_of);
         let own = previews.clone();
         note.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
-        Self { note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
+        Self { note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
     }
 }
 
