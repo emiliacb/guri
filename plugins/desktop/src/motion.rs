@@ -81,7 +81,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
         made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into())); // also in a list that is there at once
     }
     if let Some(x) = number(node.get("x")) {
-        made = made.offset(x, 0.0).offset_motion(curve(out(0.18).into()));
+        made = made.offset(x, 0.0).offset_motion(curve(out(number(node.get("lasts")).unwrap_or(180.0) / 1000.0).into()));
     }
     if let Some(y) = number(node.get("y")) {
         made = made.offset(0.0, y).offset_motion(Anim::INSTANT).paint_order(1);

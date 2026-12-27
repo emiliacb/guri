@@ -1,4 +1,4 @@
-// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
+// Rubric 2e368ffcf218096e9fb0dc2dfccfde61a05bdab8, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -57,6 +57,8 @@ pub struct Field {
     pub(crate) width: f32,
     /// Where the cursor was drawn, in the window.
     pub(crate) cursor: [f32; 4],
+    /// Where the byte was drawn where what is selected starts, if the cursor is not there.
+    start: (usize, [f32; 4]),
     /// The side where the up and down keys go, while no other key is pressed.
     column: Option<f32>,
 }
@@ -135,6 +137,16 @@ pub fn replace<S: HasField>(state: &mut S, from: usize, to: usize, text: &str, t
     });
 }
 
+/// Gives a style to what is selected, or takes it away if all of it has it: "bold", "italic", "strike", "code", "link", "picture", "heading-1" to "-6", "text" for no heading, "bullet", "number", "task", "quote", "fence", "table" or "rule".
+/// Without a selection it is for the word or the line where the cursor is, or for what is written next. It can be undone at once.
+pub fn format<S: HasField>(state: &mut S, style: &str, tx: &mut Tx) -> bool {
+    state.field().composed.is_empty() && edit(state, tx, |field, tx| {
+        field.note.format(style);
+        field.changed(tx);
+        true
+    })
+}
+
 /// Another line, which goes on with a list, as Enter makes it when the app does not take it. Answers whether it did: what is composed has the key.
 pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
     state.field().composed.is_empty() && edit(state, tx, |field, tx| {
@@ -146,7 +158,7 @@ pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
 
 impl Field {
     pub fn new(key: &'static str, text: &str, styler: Styler) -> Self {
-        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], column: None }
+        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
     }
 
     /// Another text, as when a message was sent: nothing of the one before can be undone.
@@ -171,6 +183,19 @@ impl Field {
         self.options.close();
         self.note.select(head, head);
         self.changed(tx);
+    }
+
+    /// Where what is selected starts, in the window, to show something over it. There is none while the mouse is selecting more.
+    pub fn selected_at(&self) -> Option<[f32; 4]> {
+        let selected = self.note.selected();
+        let is_ready = self.is_focused && self.held.is_none() && self.composed.is_empty() && !selected.is_empty();
+        is_ready.then(|| if self.start.0 == selected.start && self.note.head != selected.start { self.start.1 } else { self.cursor })
+    }
+
+    /// The names of the styles that all that is selected has, as `format` has them.
+    pub fn now(&self) -> impl Iterator<Item = &str> {
+        let now = self.note.now();
+        self.styles.iter().enumerate().filter(move |(i, _)| now & 1 << i != 0).map(|(_, name)| name.as_str())
     }
 
     /// The app shows another field in its place, and Rune says nothing more of this one.
@@ -618,6 +643,8 @@ struct Words {
     highlights: Vec<TextHighlight>,
     signs: Vec<(usize, Sign)>,
     cursor: usize,
+    /// Where what is selected starts, if it is in this line.
+    start: Option<usize>,
 }
 
 impl Words {
@@ -637,7 +664,7 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
     let cursor_at = places.cursor.1;
     let low = if places.from.0 < index { 0 } else if places.from.0 == index { places.from.1 } else { usize::MAX };
     let high = if places.to.0 > index { usize::MAX } else if places.to.0 == index { places.to.1 } else { 0 };
-    let mut words = Words { text: String::new(), spans: Vec::new(), struck: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0 };
+    let mut words = Words { text: String::new(), spans: Vec::new(), struck: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0, start: None };
     for piece in pieces {
         let mut style = Style { size: 1.0, ..whole.clone() };
         field.change(piece.style, colors, &mut style);
@@ -677,6 +704,9 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
         }
         let (low, high) = (low.max(piece.from), high.min(piece.from + piece.size));
         if low < high {
+            if places.from.0 == index {
+                words.start.get_or_insert(from + low - piece.from);
+            }
             words.highlights.push(TextHighlight::new(from + low - piece.from..from + high - piece.from, colors.selection.unwrap_or(colors.accent.alpha(0.3))).radius(0.0));
         }
     }
@@ -751,7 +781,7 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
     }
     let is_blank = !pieces.is_empty() && pictures.is_empty() && pieces.iter().all(|piece| piece.hides);
     let mut words = words(field, &pieces, &whole, index, places, colors);
-    let (signs, cursor) = (std::mem::take(&mut words.signs), words.cursor);
+    let (signs, cursor, start) = (std::mem::take(&mut words.signs), words.cursor, words.start);
 
     let shows_cursor = places.cursor.0 == index && field.is_focused;
     if shows_cursor {
@@ -769,9 +799,16 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
         let ([width, height], drawn) = field.draw_picture(picture);
         line = line.inline(at, InlineBox::new(width, height).align(InlineAlign::TextTop), drawn);
     }
+    // As high as its line, so that this is seen whole. In small letters that would make the line higher.
+    let tall = if size < theme.size { height - 2.0 } else { height };
+    if let Some(start) = start.filter(|_| field.is_focused && note.head != note.selected().start) {
+        let place = rune::el().key("start").size(0.0, tall).on_layout(|state: &mut S, rect| {
+            let field = state.field_mut();
+            field.start = (field.note.selected().start, rect);
+        });
+        line = line.inline(start, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
+    }
     if shows_cursor {
-        // It is as high as its line, so that this is seen whole. In small letters that would make the line higher.
-        let tall = if size < theme.size { height - 2.0 } else { height };
         let place = rune::el().key("cursor").size(0.0, tall).ime_cursor().on_layout(|state: &mut S, rect| state.field_mut().cursor = rect);
         line = line.inline(cursor, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
     }

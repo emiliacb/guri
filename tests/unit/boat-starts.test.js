@@ -21,7 +21,7 @@ test("nobody starts a machine while the plan has no start left, and what a perso
   await until(() => seen.at(-1)?.[0].again);
   const ofPerson = wake(guri);
   await until(() => seen.at(-1)?.length === 2);
-  expect(lines(seen)[0]).toMatch(/^Starting the computer of \w+ for this channel: the starts of the plan of boat are used up for now\. It tries again in \ds$/);
+  expect(lines(seen)[0]).toMatch(/^Starting the computer of \w+ for this channel: the starts of the plan of Boat are used up for now\. It tries again in \ds$/);
   await Bun.sleep(300);
   expect(sentTo("/limits")).toHaveLength(1);
   expect(boat.boxes).toHaveLength(0);
@@ -37,11 +37,11 @@ test("a start that is paid apart is never made, and it says until when", async (
   const guri = createOn();
   const seen = watch(guri);
   boat.limits = { nextStartDollars: 0.03, startWindowFull: { window: "hour", freesAt: new Date(Date.now() + 1_800_000).toISOString() } };
-  await expect(wake(guri)).rejects.toThrow(/the machine of guri did not start: boat: the plan has no start left \(rate_limited\)\. It can be tried again in 1[78]\d\d s/);
+  await expect(wake(guri)).rejects.toThrow(/the machine of guri did not start: Boat: the plan has no start left \(rate_limited\)\. It can be tried again in 1[78]\d\d s/);
   await expect(wake(guri, "helper")).rejects.toThrow("no start left");
   expect(sentTo("/limits")).toHaveLength(1);
   expect(boat.boxes).toHaveLength(0);
-  expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of boat are used up for now. Write to @guri again in 30 min");
+  expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of Boat are used up for now. Write to @guri again in 30 min");
   close(guri);
 });
 
@@ -80,7 +80,7 @@ test("with too many machines at once, the one that was used least recently and d
   const busy = Promise.all([runs(guri, "sleep 1", "helper"), runs(guri, "sleep 1")]);
   const waits = runs(guri, "true", "guri", "guri/emilia");
   await until(() => seen.at(-1)?.[0].again);
-  expect(lines(seen)[0]).toContain("too many computers are on at the same time for the plan of boat. It tries again in");
+  expect(lines(seen)[0]).toContain("too many computers are on at the same time for the plan of Boat. It tries again in");
   const calls = boat.requests.length;
   await Bun.sleep(700);
   expect(boat.requests).toHaveLength(calls);
@@ -125,7 +125,7 @@ test("with a key that cannot read the limits the machines start, the owner is to
   await wake(guri);
   await wake(guri, "helper");
   expect(boat.boxes).toHaveLength(2);
-  expect(notices).toEqual([[guri.owner(), expect.stringContaining("boat could charge the ones over the plan")]]);
+  expect(notices).toEqual([[guri.owner(), expect.stringContaining("Boat could charge the ones over the plan")]]);
   refused = true;
   await expect(wake(guri, "guri", "guri/emilia")).rejects.toThrow("It can be tried again in 3600 s");
   const calls = boat.requests.filter(({ method }) => method === "POST").length;

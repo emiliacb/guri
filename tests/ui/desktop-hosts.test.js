@@ -7,11 +7,16 @@ const dir = createData();
 addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "", code: 0 }); export const place = () => ({ text: "far", commands: "far away" });', {
   "host/far/run": { function: "run", title: "Far server", help: "run it far", when: "far" }, "host/far/place": { function: "place", help: "how far is", when: "far" },
 });
+addPlugin(dir, "shut", 'export const run = () => ({ output: "", errors: "", code: 0 }); export const place = () => ({ text: "shut", commands: "none" });', {
+  "host/shut/run": { function: "run", title: "Shut server", help: "run it shut", when: "shut", key: { name: "shut-key", title: "key of shut", url: "https://example.com", env: "SHUT_KEY" } }, "host/shut/place": { function: "place", help: "how shut is", when: "shut" },
+});
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
-const { key, press, sees, shown, write } = desktop;
+const { key, press, sees, shown, write, nodes } = desktop;
+const runsIn = (place) => until(() => nodes().some(({ label }) => label === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
+  guri.create("sales", "emilia");
   await desktop.open();
   await desktop.login();
   await press("#terminal");
@@ -23,12 +28,12 @@ test("where it runs is next to where they write, only when there is more than on
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far: {} } });
   guri.readPaths();
   guri.onChange();
-  await sees("Far server");
+  await runsIn("Far server");
   await press("host");
-  await sees("Run it in");
+  expect(shown()).not.toContain("Run it in");
   await press("Gateway computer");
-  await until(() => !shown().includes("Run it in"));
-  await sees("Gateway computer");
+  await until(() => !shown().includes("Far server"), "the menu is closed");
+  await runsIn("Gateway computer");
   await write("hello");
   await key("enter");
   await until(() => guri.find("m.author = 'emilia'").at(-1)?.content.host === "here", "it was sent there");
@@ -37,4 +42,14 @@ test("where it runs is next to where they write, only when there is more than on
   await press("Run it in");
   await press("Far server");
   await until(() => !shown().includes("Gateway computer"), "the other one");
+});
+
+test("one that cannot be used says so, and its computer is red", async () => {
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, shut: {} }, defaults: { ...guri.config.defaults, host: "shut" } });
+  guri.readPaths();
+  guri.onChange();
+  await press("#sales");
+  const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
+  expect(button.in[0]).toMatchObject({ color: "bad" });
+  expect(nodes().find(({ label }) => label === "Stickers").in[0]).toMatchObject({ color: "quiet" });
 });

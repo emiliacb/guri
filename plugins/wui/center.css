@@ -42,9 +42,12 @@
 [data-by="keys"] .goal-card.held { box-shadow: 0 6px 18px #0000002e; }
 @media (hover: hover) and (pointer: fine) { .goal-card:hover { border-color: var(--strong); } }
 .board section { border-radius: 14px; transition: background-color 120ms ease-out; }
-.board section.over { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
+.board section.aimed { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
 .goal-card.taken { opacity: 0.35; }
 .goal-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
+:is(.line-over, .line-under) { position: relative; }
+.line-over::before, .line-under::after { content: ""; position: absolute; inset: -6px 2px auto; height: 2px; border-radius: 1px; background: var(--accent); }
+.line-under::after { inset: auto 2px -6px; }
 .of-board.carrying .board { align-items: stretch; }
 .of-board.carrying { cursor: grabbing; scroll-snap-type: none; user-select: none; -webkit-user-select: none; }
 @media (max-width: 759.98px) {
@@ -56,16 +59,79 @@
   .board section { scroll-snap-align: start; }
 }
 
+/* ─── Its filters ─── */
+
+.filter-bar { display: flex; flex: none; align-items: center; gap: 4px; }
+.filter-bar .seen { padding-right: 4px; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.filter-bar .link { height: 32px; }
+.filter-button { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; color: var(--quiet); }
+.filter-button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
+.badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
+[data-by="keys"] .filter-bar .chosen { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--text); }
+
+#conversation { overflow-x: clip; } /* the panel comes from its edge */
+.filters { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: 248px; overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
+.filtering #center { margin-left: 248px; }
+.filters section + section { margin-top: 12px; }
+.filters h2 { padding: 8px 8px 4px; color: var(--quiet); font-size: 12px; font-weight: 600; }
+.choice { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; color: var(--quiet); }
+.choice[aria-checked="true"] { color: var(--text); }
+.choice .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice small { display: block; margin-top: -2px; padding-bottom: 5px; overflow: hidden; color: var(--quiet); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+.choice:has(small) .name { padding-top: 5px; }
+.choice .count { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tick { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--strong); border-radius: 5px; color: var(--on); }
+[role="radio"] .tick { border-radius: 50%; }
+[aria-checked="true"] > .tick { border-color: var(--accent); background: var(--accent); }
+[role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--back); }
+[aria-checked="false"] > .tick .icon { visibility: hidden; }
+[data-by="keys"] .choice.chosen { background: var(--selected); color: var(--text); }
+.calendar { padding: 4px 2px 6px; }
+.month { display: flex; align-items: center; height: 32px; padding-left: 6px; }
+.month b { flex: 1; font-size: 13px; font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: center; }
+.days span { color: var(--faint); font-size: 11.5px; line-height: 24px; }
+.date { height: 30px; border-radius: 8px; text-align: center; }
+.date.out { color: var(--faint); }
+.date[aria-current] { font-weight: 700; text-decoration: underline 1px; text-underline-offset: 2.5px; }
+.date.within { border-radius: 0; background: var(--selected); }
+.date.within:nth-child(7n + 1) { border-radius: 8px 0 0 8px; }
+.date.within:nth-child(7n) { border-radius: 0 8px 8px 0; }
+.date.limit:nth-child(n) { border-radius: 8px; background: var(--accent); color: var(--on); }
+.date.at { outline: 2px solid var(--text); outline-offset: -2px; }
+.of-board .note-center .button { margin-left: 10px; color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
+  .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
+}
+.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); border: 0; background: none; }
+.drawer.sheet { flex-direction: column; width: 100%; max-height: min(80dvh, 100dvh - 60px); padding: 0; border-radius: 22px 22px 0 0; background: var(--raised); }
+.sheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 6px; border-radius: 2px; background: var(--strong); }
+.sheet [role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--raised); }
+@media (max-width: 759.98px), (pointer: coarse) {
+  .filter-button { width: 40px; height: 40px; justify-content: center; padding: 0; }
+  .filter-button > span:not(.badge) { display: none; }
+  .filter-button .badge { position: absolute; top: 0; right: 0; }
+  .filter-bar .link { height: 40px; }
+  .choice { min-height: 44px; font-size: 16px; }
+  .choice .count, .choice small { font-size: 13px; }
+  .filters h2 { font-size: 13px; }
+  .date { height: 42px; font-size: 15px; }
+  .month { height: 44px; }
+}
+[data-phone] .filter-button { width: 44px; height: 44px; border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); }
+[data-phone] .filter-button .icon { --size: 21px !important; }
+
 /* ─── Whose work it is ─── */
 
-.agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
+.agents { position: relative; display: flex; flex: none; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 [data-phone] {
-  .agents { gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
@@ -87,8 +153,8 @@
 .page-acts { display: flex; gap: 8px; }
 .page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
 .mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
-.wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
-.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: 64px; }
+.wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
+.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 24px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }

@@ -7,8 +7,10 @@ import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createDraft } from "./draft.js";
+import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, element } from "./element.js";
+import { createFilters } from "./filters.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
@@ -90,6 +92,7 @@ function openChat(app) {
   let shown; // the address of what is on the screen, and its `channel` and `center`
 
   const field = createDraft(area);
+  const selected = followSelected(field);
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
@@ -261,6 +264,7 @@ function openChat(app) {
 
   const address = createAddress(redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
+  const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
@@ -279,16 +283,12 @@ function openChat(app) {
     on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
-    header, goal, app, navigation,
+    header, goal, app, navigation, filters: filters.bar,
     on: {
       side: sides.toggle,
       search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
-      },
-      only(agent) {
-        state.only = agent;
-        redraw();
       },
       redraw,
     },
@@ -297,7 +297,7 @@ function openChat(app) {
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
+    on: { place: (from) => goTo(from), host: (from) => openMenu("", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
@@ -352,12 +352,14 @@ function openChat(app) {
     chat.classList.toggle("paged", Boolean(view && covers));
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
+    selected.update();
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
     document.getElementById("recent").hidden = !isHome;
     if (isHome) recent.update();
     over.update(view);
+    filters.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;

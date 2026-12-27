@@ -13,10 +13,14 @@ The archived ones, done or not, are in no column: they are in Archived, at the b
 
 Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in its chat: you write in it, or its agent answers. Moving a card to Done says that its goal was met: its agent stops if it was working, and what waits for it starts. Moving it back opens it again, and its agent starts when you write in it. The other moves start and stop nothing.
 
+Filters, over the columns, opens a panel with what you want to see: the chats of some agents, the ones with something said in some days, or only the ones that need you. There you also choose the order: the last activity first, by name or by hand. Drag a card inside its column to order it by hand, or take it with `m` and use ↑ ↓. A new chat is at the top of that order.
+
+What you choose is yours: it is kept in `board.json`, in the folder of the data, by the name of each person, and only your screens get it.
+
 A card has the goal of its chat and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. Without one, the card says how the chat is, like what its agent does now or its result, and one that needs you always shows its question. Below is the last image or link that the agent sent.
 
 The summaries spend the key of this guri. One is written only when there is something new in a chat and somebody is looking at the board, three at a time, and it is kept with the chat. In the settings, in Plugins, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
 
-The link Board opens it, and a card opens its chat. The newest are first, and one that waits goes after the ones that it waits for.
+The link Board opens it, and a card opens its chat. By their last activity, the newest are first, and one that waits goes after the ones that it waits for.
 
 You open a chat with a name and a goal, like `@guri/trip`, and any agent opens one when you ask it for something that takes work. With the plugin off the chats go on as always, and only the columns are not there.

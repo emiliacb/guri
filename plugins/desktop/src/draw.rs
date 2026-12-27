@@ -41,6 +41,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
+    ui.tell_formats();
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
@@ -320,6 +321,7 @@ impl Drawing<'_> {
                     "mid" => made.align(Align::Center),
                     "right" => made.align(Align::End),
                     "cut" => made.truncate(),
+                    "clips" => made.clip_rounded(0.0),
                     _ => made,
                 };
             }
@@ -341,7 +343,8 @@ impl Drawing<'_> {
             made = made.anchored_backdrop(key.to_string()).hover_passes_below();
         }
         if let Some(over) = node.get("over") {
-            made = made.anchored(string(over, "key").to_string(), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
+            let (key, side, align, gap) = (string(over, "key"), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
+            made = if key == "selection" { made.anchored_rect(self.ui.selected.get(), side, align, gap) } else { made.anchored(key.to_string(), side, align, gap) };
             made = made.on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         let (made, fade) = match string(node, "scroll") {
@@ -369,7 +372,7 @@ impl Drawing<'_> {
             made = made.color(ink);
         }
         if let Some(line) = color("border") {
-            made = made.border(1.0, line);
+            made = made.border(number(node.get("thick")).unwrap_or(1.0), line);
         }
         if let Some(line) = color("focused") {
             made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
@@ -487,7 +490,7 @@ impl Drawing<'_> {
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
-        made = drag::drag(node, made, self.ui, self.color("hover"));
+        made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
