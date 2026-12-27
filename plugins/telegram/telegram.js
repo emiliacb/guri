@@ -7,7 +7,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { Fatal } from "guri";
 
-/** What "telegram" can change in config.json. */
+/** What "plugins.telegram" can change in config.json. */
 const SETTINGS = { url: "https://api.telegram.org" };
 const REQUEST_MS = 30_000;
 const POLL_SECONDS = 50;

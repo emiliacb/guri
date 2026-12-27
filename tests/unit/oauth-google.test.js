@@ -43,7 +43,7 @@ afterAll(() => {
 });
 
 test("without a client ID there is nothing of it, and without its secret it says so", async () => {
-  const none = createGuri(dataWith(google, {}, { "oauth-google": undefined }));
+  const none = createGuri(dataWith(google, null));
   expect([...none.paths.values()].filter(({ plugin, by }) => plugin === "oauth-google" && by !== "owner")).toEqual([]);
   expect(none.logins.ways()).toEqual([]);
   close(none);
@@ -151,7 +151,7 @@ test("a gateway that is far away needs https, and the one of a web on a server a
   far.close();
 
   const near = open({}, { url: "http://server:4821", proxies: ["127.0.0.1"] }, newPort());
-  const ask = (address) => client(`http://${near.config.listen}`).ask(WAY, { port: 5_000 }, { "x-forwarded-for": address });
+  const ask = (address) => client(`http://${near.config.server.listen}`).ask(WAY, { port: 5_000 }, { "x-forwarded-for": address });
   await refuses(ask("10.0.0.7"), 409, "with https"); // its browser would look for the gateway on its own computer
   expect((await ask("127.0.0.1")).ticket).toBeString();
   near.close();
@@ -200,7 +200,7 @@ test("in the settings it is linked with the password and taken away, and the pas
 
 test("the settings say each step to the owner, with its link and the exact addresses, and what is missing", async () => {
   const ID = "123-abc.apps.googleusercontent.com";
-  const none = createGateway(dataWith(google, {}, { "oauth-google": undefined }), newPort());
+  const none = createGateway(dataWith(google, null), newPort());
   none.opened = none.config;
   const [emilia, ana] = [await client(none).login("emilia"), await client(none).login("ana")];
   const optionsOf = async () => {
@@ -221,7 +221,7 @@ test("the settings say each step to the owner, with its link and the exact addre
   await refuses(emilia.ask("PUT /logins/google/client", { id: "GOCSPX-SECRET" }), 400, "that is the client secret");
   await refuses(emilia.ask("PUT /logins/google/client", { id: "abc" }), 400, "ends in");
   await emilia.ask("PUT /logins/google/client", { id: ` ${ID} ` });
-  expect(none.config["oauth-google"]).toMatchObject({ client_id: ID });
+  expect(none.config.plugins["oauth-google"]).toMatchObject({ client_id: ID });
   expect((await optionsOf()).missing.help).toBe("The client secret (step 6)");
   expect(none.logins.ways()).toEqual([]); // until the gateway opens again
 

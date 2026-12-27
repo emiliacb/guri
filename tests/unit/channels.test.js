@@ -47,7 +47,7 @@ test("the statuses have an order, a key and a pin", async () => {
   expect(guri.statuses().map(({ name, key, pinned }) => [name, key, pinned])).toEqual([["working", null, 1], ["done", null, 0], ["todo", "d", 0], ["doing", null, 0]]);
   await ask(guri, "PUT /statuses/:name", { name: "todo", key: null });
   expect(guri.statuses().every(({ key }) => key === null)).toBe(true);
-  expect(() => guri.editStatus("todo", { key: "m" })).toThrow("master key");
+  expect(() => guri.editStatus("todo", { key: "m" })).toThrow("moves the rows");
 });
 
 test("deleting a status keeps its channels", async () => {

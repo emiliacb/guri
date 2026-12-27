@@ -109,15 +109,15 @@ test("what Google says when it fails has no token, and no message has one", asyn
 test("with machines of their own for the agents, none of them gets anything of the account", async () => {
   const boat = openBoat();
   guri.keys["boat-api-key"] = "boat_test";
-  guri.saveConfig(guri.config = { ...guri.config, boat: { url: boat.url } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, boat: { url: boat.url } } });
   guri.opened = guri.config;
   guri.readPaths();
   expect(await use(guri, SEARCH)).toContain("for emilia");
   await guri.call("bash/run", { command: "true" }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal") });
   expect(boat.boxes).toHaveLength(1);
   expect(JSON.stringify([boat.requests, boat.commands])).not.toMatch(/ACCESS-|REFRESH-|GOCSPX|for emilia|google/);
-  const { boat: _, ...others } = guri.config;
-  guri.saveConfig(guri.config = guri.opened = others);
+  const { boat: _, ...plugins } = guri.config.plugins;
+  guri.saveConfig(guri.config = guri.opened = { ...guri.config, plugins });
   guri.readPaths();
   boat.close();
 });
