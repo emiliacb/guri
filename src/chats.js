@@ -20,7 +20,7 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number }} End how an agent said that its chat ended, or the time that it waits for */
-/** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `rows` are its messages with a text */
+/** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `agent` is who is in charge, an agent or a person, and `rows` are its messages with a text */
 /**
  * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
  * What is todo or waiting goes on alone: the first has not started, and the other waits for a time or for the chats that it opened. What was stopped only goes on when somebody writes in it.
@@ -48,7 +48,7 @@ export function createChats(guri) {
   function read(channel) {
     const rows = guri.find("c.id = ? AND m.content ->> '$.text' IS NOT NULL", channel);
     const opening = rows.find(opens);
-    if (opening) known.set(channel, { channel, agent: guri.botsIn(opening.path)[0], opening, rows });
+    if (opening) known.set(channel, { channel, agent: opens(opening).to ?? guri.botsIn(opening.path)[0], opening, rows });
   }
   for (const { channel } of guri.sql(`SELECT DISTINCT channel FROM messages WHERE content -> '$.${SAVED}' IS NOT NULL`)) read(channel);
 
@@ -56,8 +56,10 @@ export function createChats(guri) {
   const byBots = new Set(guri.sql("SELECT m.content ->> '$.child' AS id FROM messages m JOIN agents a ON a.name = m.author WHERE m.content ->> '$.child' IS NOT NULL AND a.model IS NOT NULL").map(({ id }) => id));
 
   const fromOf = (channel) => opens(known.get(channel)?.opening)?.from;
-  /** The bot that a chat sends messages to: the one that opened it, or the one of the channel where a person did. */
-  const openerOf = (message) => message.person ? guri.botsIn(guri.channelPath(opens(message).from))[0] : message.author;
+  /** Whether nobody but people is in a private conversation. */
+  const isPeoples = (path) => Boolean(guri.pair(path)?.every(({ model }) => !model));
+  /** The bot that a chat sends messages to, and that can write in it: the one that opened it, or the one of the channel where a person did. Between people only the one that offered it, or any bot of that channel could write in what is theirs. */
+  const openerOf = (message) => !message.person ? message.author : isPeoples(message.path) ? opens(message).offered : guri.botsIn(guri.channelPath(opens(message).from))[0];
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
@@ -207,14 +209,14 @@ export function createChats(guri) {
     if (guri.attention.isTooLong({ content: { asked } })) throw new Fatal(`${MAX_CHAIN} turns of agents led to this one. Ask the person before you go on`);
   }
 
-  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. */
-  function start(path, author, goal, { text, from, waits = [], ...sent }) {
+  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. */
+  function start(path, author, goal, { text, from, waits = [], to, offered, ...sent }) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
       guri.startGoal(id, goal);
       guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
-      guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits } } });
+      guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits, to, offered } } });
       return id;
     })();
     guri.pump();
@@ -239,7 +241,7 @@ export function createChats(guri) {
     guri.needAccounts(starter, guri.botsIn(above));
     const host = guri.hosts.forChat(wanted, who);
     const before = [...new Set([waits].flat().map(Number))];
-    const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
+    const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)) || (isPeoples(guri.channelPath(one)) && openerOf(known.get(one).opening) !== bot));
     if (wrong !== undefined) throw new Fatal(`${wrong} is not a chat that it can wait for`);
     const { id: asked } = askedIn(work.rows);
     checkChain(asked);

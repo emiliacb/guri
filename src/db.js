@@ -15,7 +15,7 @@ export const WORKING = "working";
 
 /** The name that what a chat is opened with has in its first message, in chat.db. */
 export const SAVED = "task";
-/** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. The others have nothing. */
+/** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. Between people, `to` is the one in charge of it, and `offered` the bot that proposed it. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
 /** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
