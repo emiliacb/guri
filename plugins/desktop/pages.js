@@ -28,7 +28,7 @@ function textNodes(app, page, { form, chosen }) {
 /**
  * @param {any} app
  * @param {any} view what is shown() in the center
- * @param {{ edits: any, naming: any, chosen?: string }} how `naming` is the name that is being written, and `chosen` what the keys are on
+ * @param {{ edits: any, chosen?: string }} how `chosen` is what the keys are on
  */
 export function pagesTree(app, { pages, page, ...view }, { edits, chosen }) {
   const { state } = app;

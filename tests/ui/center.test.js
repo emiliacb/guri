@@ -266,6 +266,11 @@ test("in a narrow terminal a page has all the width, and the columns one below t
   terminal.rows.clear();
   terminal.screen.terminal.resize(80, 24);
   await until(() => seen().includes("the tile one"));
+  await press("\x0f");
+  await click("New page inside…");
+  await sees("Routines"); // the field is in the left bar, which there is no room for
+  await press("small\r");
+  await sees("◧ Wiki/Museums/Small");
   await click("◧");
   await click("Board");
   await sees("Which one do people see first?");

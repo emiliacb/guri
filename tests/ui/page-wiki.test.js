@@ -261,6 +261,17 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   expect(await seen()).toEqual(read);
 });
 
+test("a narrow window shows the drawer while a new page gets its name in it", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await click('#header [aria-label="Show the left sidebar"]');
+  await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
+  await Bun.sleep(300); // the drawer takes no click while it comes
+  await click("#left .links ui-tooltip-trigger button");
+  await has("#left .links .small");
+  await names("in a drawer");
+  await title("In a drawer");
+});
+
 test("the names that fit do not move a long page", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });

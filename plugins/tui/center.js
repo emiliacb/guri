@@ -149,7 +149,7 @@ function pageLines(view, width, on) {
  * @returns {import("./hits.js").Row[]}
  */
 export function centerRows(view, width, height, on) {
-  const at = on.naming ? "field" : on.writing ? "cursor" : on.chosen;
+  const at = on.writing ? "cursor" : on.chosen;
   const followed = { index: at, id: on.writing ? `cursor ${on.writing.at}` : at };
   if (String(on.place.id).startsWith("cursor ") !== Boolean(on.writing)) on.place.id = followed.id; // to open and to close the text leaves the page where it is
   const lines = {

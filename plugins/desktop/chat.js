@@ -128,7 +128,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   /** The one that has the keys is always seen. */
-  const isSeen = (where) => navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]);
+  const isSeen = (where) => navigation.sidebar(where).focused || navigation.sidebar(where).asks || (where === "right" && isNarrow() ? over : !state.hidden[where]);
 
   const moves = () => performance.now() < changed + MOVES_MS;
 

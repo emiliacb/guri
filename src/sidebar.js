@@ -165,7 +165,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (kind !== "pages" || centerOpen() !== path || !pages) return [link];
     const { pages: all = [], page } = app.view(path, true);
     const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
-    return [{ ...link, adds: pages.add }, ...pageRows(app, { pages: all, outline, naming: pages.naming(), run: pages.run })];
+    return [{ ...link, adds: pages.add }, ...pageRows(app, { top: link.id, pages: all, outline, naming: pages.naming(), run: pages.run })];
   }
 
   /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
@@ -217,7 +217,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const onBar = focused && tabs.length > 0 && (side.id === BAR || (found < 0 && rows.every(({ apart }) => apart)));
     const first = at(({ header, apart, part }) => part || (!header && !apart));
     const chosen = focused && !onBar ? [found, current, first, 0].find((one) => one >= 0) : -1;
-    return { tabs, path, focused, onBar, note, failed, rows, isShort, current, held: focused && Boolean(side.held), chosen };
+    const asks = rows.some((row) => row.naming); // a side with a field has to be seen
+    return { tabs, path, focused, asks, onBar, note, failed, rows, isShort, current, held: focused && Boolean(side.held), chosen };
   }
 
   const rowIn = (where, id) => byId(sidebar(where).rows, id);
@@ -390,7 +391,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (shown.isShort && step > 0 && (after?.bottom || after?.apart)) grow();
     const { tabs, rows } = sidebar(side.where);
     const stops = rows.map(({ id }) => id);
-    if (tabs.length) stops.splice(rows.findLastIndex(({ link }) => link) + 1, 0, BAR);
+    if (tabs.length) stops.splice(rows.findLastIndex(({ apart }) => apart === "link" || apart === "page") + 1, 0, BAR);
     return stops[(stops.indexOf(side.id) + step + stops.length) % stops.length];
   }
 

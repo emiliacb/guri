@@ -30,9 +30,9 @@ function withField(rows, naming) {
 
 /**
  * @param {any} app
- * @param {{ pages: any[], outline: { title: string, depth: number }[], naming: any, run: (id: string) => void }} view the first of the `pages` is the one of the link, `naming` is the name that is being written, and `run` goes to a heading
+ * @param {{ top: string, pages: any[], outline: { title: string, depth: number }[], naming: any, run: (id: string) => void }} view `top` is the row of the link, the first of the `pages` is the one of that link, `naming` is the name that is being written, and `run` goes to a heading
  */
-export function pageRows(app, { pages: [, ...pages], outline, naming, run }) {
+export function pageRows(app, { top, pages: [, ...pages], outline, naming, run }) {
   const { state } = app;
   const way = new Set([...wayTo(pages, state.channel), ...wayTo(pages, naming?.inside)]);
   const isOpen = (id) => {
@@ -46,10 +46,12 @@ export function pageRows(app, { pages: [, ...pages], outline, naming, run }) {
     const more = pages[i + 1]?.depth > depth;
     const unfolded = more && isOpen(id);
     folded = more && !unfolded ? depth : Infinity;
-    rows.push({ ...byId(app.places(), id), id, name: app.placeName(id) ?? "", title, apart: "page", depth: depth + 1, more, unfolded, unseen: app.unseen(id), news: false });
+    const parent = rows.findLast((one) => one.depth <= depth)?.id ?? top;
+    rows.push({ ...byId(app.places(), id), id, parent, name: app.placeName(id) ?? "", title, apart: "page", depth: depth + 1, more, unfolded, unseen: app.unseen(id), news: false });
   }
+  const parent = rows.some(({ id }) => id === state.channel) ? state.channel : top;
   const headings = outline.map(({ title, depth }, i) => ({
-    id: `heading ${i}`, apart: "page", name: "", title, depth: depth + 1, outline: true, empty: true, ...(!i && { starts: "On this page" }), says: "goes to it", does: () => run(`heading ${i}`),
+    id: `heading ${i}`, parent, apart: "page", name: "", title, depth: depth + 1, outline: true, empty: true, ...(!i && { starts: "On this page" }), says: "goes to it", does: () => run(`heading ${i}`),
   }));
   return [...withField(rows, naming), ...headings];
 }

@@ -198,13 +198,15 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
 
   /** What is over the channels and below them, which the keys choose too. */
   function drawApart({ rows: all, chosen, current }) {
-    keep(links, all.filter(({ apart }) => apart === "link" || apart === "page"), {
+    const how = {
       key: keyOf,
       make(row) {
+        if (row.tree) return element("div", "tree");
         if (row.naming) return element("div", "row naming", smallField(row.naming, navigation));
         return row.apart === "link" ? linkNode(row) : channelNode();
       },
       update(node, row) {
+        if (row.tree) return keep(node, row.tree, how); // only the pages scroll, between the views that are over and below them
         const at = all.indexOf(row);
         node.row = row;
         node.style.setProperty("--depth", row.depth ?? 0);
@@ -222,8 +224,12 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         node.querySelector(".news").hidden = !row.news;
         updateAdd(node, row.adds);
       },
-    });
-    for (const node of [...links.children, nav.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
+    };
+    const views = all.filter(({ apart }) => apart === "link");
+    const pages = all.filter(({ apart }) => apart === "page");
+    if (pages.length) views.splice(views.findIndex(({ adds }) => adds) + 1, 0, { id: "tree", tree: pages });
+    keep(links, views, how);
+    for (const node of [...links.querySelectorAll(".view-link"), nav.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
     const field = links.querySelector(".small");
     if (field && field !== naming) attend(field);
     naming = field;
@@ -446,6 +452,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     chosen: () => nav.querySelector(".chosen:not(.tab)"),
     row: () => shown?.rows[shown.chosen],
     focused: () => Boolean(shown?.focused),
+    /** Whether it has a field for a name, and then it has to be seen. */
+    asks: () => Boolean(shown?.asks),
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);

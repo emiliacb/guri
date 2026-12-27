@@ -226,9 +226,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     ].filter(Boolean) })),
     list: ({ rows, path }) => stopsOf(rows, path),
     board: ({ columns, path }) => [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
-    pages: ({ pages, page }) => [
-      ...(page ? stopsIn(page) : []),
-    ],
+    pages: ({ page }) => page ? stopsIn(page) : [],
   };
 
   /** @returns {Stop[]} */

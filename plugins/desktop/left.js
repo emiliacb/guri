@@ -81,11 +81,14 @@ function channelRow(app, item, { current, chosen, carried, marked, ground = "sid
   return depth ? nested(item, node) : node;
 }
 
-/** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. They scroll if they are many. */
+/** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. Only the pages scroll if they are many. */
 function links(app, rows, how) {
   const items = rows.filter(({ apart }) => apart === "link" || apart === "page");
   const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: 30, pl: 8, pt: 8, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
-  return col({ key: "links", px: 10, pb: 10, wide: true, ...(items.some(({ apart }) => apart === "page") && { scroll: "y", maxh: 420 }) }, items.map(draw));
+  const pages = items.filter(({ apart }) => apart === "page");
+  const views = items.filter(({ apart }) => apart === "link").map(draw);
+  if (pages.length) views.splice(items.findIndex(({ adds }) => adds) + 1, 0, col({ key: "tree", wide: true, scroll: "y", maxh: 360 }, pages.map(draw)));
+  return col({ key: "links", px: 10, pb: 10, wide: true }, views);
 }
 
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen @param {any} [carried] the row that the mouse has, as shift.js says */
