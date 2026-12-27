@@ -238,7 +238,7 @@ test("in the terminal each option does what it says", async () => {
   await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
   await terminal.sees("New channel inside…");
-  await terminal.press(DOWN, "\r");
+  await terminal.press(DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));
@@ -247,7 +247,7 @@ test("in the terminal each option does what it says", async () => {
 test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
   await terminal.press("#sales\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
   await terminal.sees("#terminal/old trip");
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);

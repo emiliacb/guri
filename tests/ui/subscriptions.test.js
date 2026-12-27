@@ -13,7 +13,7 @@ const levels = () => guri.attention.agentsIn("sales");
 const isNow = (level) => until(() => levels().helper === level, () => `${level}, and not ${levels().helper}`);
 const isIn = (path) => until(() => guri.isIn("emilia", path), `emilia is in ${path}`);
 
-/** A picture of the page and of the terminal, with SHOTS as the folder. */
+/** A picture of the page, with SHOTS as the folder. */
 async function shot(name) {
   if (!process.env.SHOTS) return;
   await browser.still();
@@ -70,12 +70,12 @@ test("in the terminal the same", async () => {
   await terminal.press("\r");
   await terminal.sees("✓ All messages");
   text("terminal-level");
-  await terminal.click("Nothing");
+  await terminal.click("Nothing", { after: "Only when named" });
   await isNow("nothing");
   await terminal.press("\x0f");
   await terminal.click("Subscribe an agent");
   await terminal.sees("@mine");
-  await terminal.click("@helper", { after: "│ @mine" }).catch(() => terminal.press("\r"));
+  await terminal.press("\r"); // helper is the first one
   await isNow("mentions");
 });
 
