@@ -6,8 +6,6 @@ const PICTURE = 44; // pixels, the height of one that stays
 
 const STATES = ["tall", "cut", "moves", "worded"]; // what read() finds of a message that stays
 
-export const isAsked = (message) => Boolean(message?.person && !message.content.child);
-
 /** Puts these children in a node, in this order, and no others. */
 function lay(parent, children) {
   const kept = new Set(children); // what leaves goes first, or all that is after it would be put again, and lose its focus
@@ -139,6 +137,7 @@ export function createTurns(scroll, messages) {
     },
     /** @param {any[]} blocks @param {{ make: (block: any) => HTMLElement, update: (node: HTMLElement, block: any) => void }} how */
     draw(blocks, { make, update }) {
+      const focused = messages.contains(document.activeElement) ? document.activeElement : null;
       const next = new Map();
       const turns = [];
       const changed = [];
@@ -148,7 +147,7 @@ export function createTurns(scroll, messages) {
         const before = node.textContent;
         update(node, block);
         if (node.cut !== undefined && node.textContent !== before) changed.push(node);
-        const asked = block.type === "message" && isAsked(block.message);
+        const asked = Boolean(block.asks);
         node.classList.toggle("asked", asked);
         for (const name of STATES) node.classList.toggle(name, Boolean(asked && node.kept?.includes(name))); // update() writes the classes anew
         if (asked) sizes.observe(node);
@@ -164,6 +163,8 @@ export function createTurns(scroll, messages) {
         return sections.get(key);
       });
       lay(messages, drawn);
+      // A field can change its section, when the message that heads it is deleted, and a node that moves loses the focus.
+      if (focused && document.activeElement !== focused && focused.isConnected) focused.focus({ preventScroll: true });
       measure(changed);
       for (const [key, section] of sections) if (!section.parentElement) sections.delete(key);
     },

@@ -14,13 +14,13 @@
 .empty p { max-width: 44ch; color: var(--quiet); text-wrap: balance; white-space: pre-line; }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 
-.message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; padding-top: 14px; font-size: 15px; }
+.message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 calc(var(--words) - 34px); padding-top: 14px; font-size: 15px; }
 .message.again { padding-top: 10px; }
 .who { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; line-height: 1.35; }
 .who b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .message time { user-select: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .who small { font-size: 12px; user-select: none; }
-.face { min-width: 0; border-radius: 9px; cursor: pointer; }
+.face { min-width: 0; border-radius: var(--corner); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .face:hover b { text-decoration: underline; } .face:hover .avatar { filter: brightness(1.08); } }
 .message.again .side time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
 .text { overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-wrap; }
@@ -28,13 +28,15 @@
 .system .text, .system .who b { color: var(--quiet); }
 .system .who b { font-weight: 500; }
 .text > :not(.code, .wide, .card, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
+.text:has(> p > .embed:not(.quiet)) { container-type: inline-size; }
+.text > p > .embed:not(.quiet) { width: 100cqw; } /* and another page can have them */
 @media (hover: hover) and (pointer: fine) { .message.again:not(.stuck):hover .side time { visibility: visible; } }
 [data-by="keys"] .message.again.chosen:not(.stuck) .side time { visibility: visible; }
 .message .preview { --rubric-picture-height: min(236px, 236 / 420 * (100vw - 75px)); } /* as PICTURE in previews.js of the core, and on a phone what is beside it is 75 pixels */
 .message .preview img { max-width: 420px; }
 .message .preview.waits { display: inline-block; width: 100%; min-height: 6.8em; vertical-align: top; } /* as high as a card with the space around it */
 .message .preview.frame { display: inline-block; width: min(100%, 420px); min-height: var(--rubric-picture-height); vertical-align: top; }
-.message .preview.frame:not(:has(> img)) { border-radius: 10px; background: var(--hover); color: transparent; text-decoration: none; }
+.message .preview.frame:not(:has(> img)) { border-radius: var(--corner-large); background: var(--hover); color: transparent; text-decoration: none; }
 
 /* ─── The one that stays at the top ─── */
 
@@ -104,7 +106,7 @@
 /* ─── What was changed ─── */
 
 .body { position: relative; }
-.changed { max-width: 100%; margin-top: 2px; border-radius: 4px; color: var(--quiet); font-size: 12px; text-align: left; }
+.changed { max-width: 100%; margin-top: 2px; border-radius: var(--corner-mark); color: var(--quiet); font-size: 12px; text-align: left; }
 .edit { position: absolute; top: -4px; right: 0; --icon-button: 26px; background: var(--back); }
 .versions { display: grid; justify-items: start; gap: 10px; }
 .versions:not(:empty) { margin: 8px 0 4px; }
@@ -114,8 +116,11 @@
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
-.body:has(.edit:not([hidden])) .message-acts { right: 26px; }
-.body.writing .message-acts, .message-acts .more { display: none; }
+.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
+.message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
+.message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
+.message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -22px; } /* or they are over its button to copy */
 :is(.edit, .message-acts):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .changed:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -125,7 +130,7 @@
 
 .quoted { display: -webkit-box; max-width: 600px; margin: 2px 0 3px; padding-left: 9px; overflow: hidden; border-left: 2px solid var(--strong); color: var(--quiet); font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
 .quoted[hidden] { display: none; }
-.answers { display: flex; align-items: center; gap: 5px; margin-top: 3px; border-radius: 4px; color: var(--quiet); font-size: 13px; }
+.answers { display: flex; align-items: center; gap: 5px; margin-top: 3px; border-radius: var(--corner-mark); color: var(--quiet); font-size: 13px; }
 .answers[hidden] { display: none; }
 .quoted b { font-weight: 600; }
 .quoted:disabled { cursor: default; }
@@ -135,8 +140,8 @@
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .exchange:first-child > .day:first-child { margin-top: 0; }
 
-.card { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(100%, 540px); margin: -5px 0; padding: 7px 10px 7px 0; border-radius: 10px; color: var(--quiet); font-size: 14px; white-space: normal; }
-.elbow { align-self: start; flex: none; width: 16px; height: 13px; margin-left: 4px; border: solid var(--strong); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 7px; }
+.card { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(100%, 540px); margin: -5px 0; padding: 7px 10px 7px 0; border-radius: var(--corner-large); color: var(--quiet); font-size: 14px; white-space: normal; }
+.elbow { align-self: start; flex: none; width: 16px; height: 13px; margin-left: 4px; border: solid var(--strong); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 var(--corner-small); }
 .inside { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .line-one { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .line-one strong { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -148,22 +153,22 @@
 .stack .avatar { width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--back); }
 .stack .avatar + .avatar { margin-left: -4px; }
 .card > .icon { margin-left: 8px; }
-.tag { padding: 0 6px; border-radius: 5px; background: var(--hover); }
+.tag { padding: 0 6px; border-radius: var(--corner-mark); background: var(--hover); }
 .picked .card { background: var(--hover); box-shadow: inset 0 0 0 2px var(--accent); }
 @media (hover: hover) and (pointer: fine) { .card:hover { background: var(--hover); } }
 
-[data-by="keys"] .message.chosen .body:not(.writing) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 5px; }
+[data-by="keys"] .message.chosen .body:not(.writing) { border-radius: var(--corner-mark); outline: 2px solid var(--accent); outline-offset: 5px; }
 
 /* ─── The chats that were asked for ─── */
 
 .text > .goal-lines { max-width: 480px; }
-.together { display: flex; align-items: center; gap: 5px; border-radius: 6px; color: var(--quiet); font-size: 14px; }
+.together { display: flex; align-items: center; gap: 5px; border-radius: var(--corner-small); color: var(--quiet); font-size: 14px; }
 .together .icon { transition: transform 150ms var(--ease-out); }
 .together[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .goal-lines { margin: 4px -8px 0; white-space: normal; }
 .goal-lines:empty { display: none; }
-.goal-line { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 8px; border-radius: 8px; font-size: 14px; text-align: left; }
-.goal-line .avatar { flex: none; width: 18px; height: 18px; border-radius: 6px; }
+.goal-line { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 8px; border-radius: var(--corner); font-size: 14px; text-align: left; }
+.goal-line .avatar { flex: none; width: 18px; height: 18px; }
 .goal-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .goal-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .goal-line.needs small { color: var(--accent); }
@@ -178,7 +183,7 @@
 
 /* ─── The work of an agent ─── */
 
-.machines { display: grid; gap: 4px; padding: 14px 0 0 46px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
+.machines { display: grid; gap: 4px; padding: 14px 0 0 var(--words); color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .machines:empty { display: none; }
 
 .work { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 14px; }
@@ -188,18 +193,18 @@
 
 #latest { position: absolute; bottom: 10px; left: 50%; border-radius: 16px; translate: -50% 0; }
 
-@media (max-width: 759.98px) {
-  .message { gap: 0 10px; }
-}
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
   .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
+  .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -20px; }
+  .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -40px; }
   .changed, .answers { min-height: 40px; }
+  .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 80px; } /* its two buttons are always there, and cover nothing */
   .quoted { -webkit-line-clamp: 2; }
 }
 @media (hover: none) { /* one button for all of it. The messages without a name show it once they are touched */
-  .message .edit, .message-acts button:not(.more) { display: none; }
-  .message-acts .more { display: inline-grid; }
+  .message .edit, .message:not(.waiting) .message-acts button:not(.more) { display: none; }
+  .message:not(.waiting) .message-acts .more { display: inline-grid; }
   .body:has(.edit:not([hidden])) .message-acts { right: 0; }
-  #thread .message:not(.again) .message-acts { opacity: 1; pointer-events: auto; }
+  #thread :is(.message:not(.again), .message.waiting) .message-acts { opacity: 1; pointer-events: auto; }
 }

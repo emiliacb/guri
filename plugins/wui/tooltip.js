@@ -20,7 +20,7 @@ export function addTooltip() {
   content.setAttribute("side-offset", "6");
   tooltip.addEventListener("payloadchange", ({ detail }) => {
     const { text = "", key } = detail.value ?? {};
-    content.replaceChildren(text, ...(key ? [element("kbd", "", key)] : []));
+    content.replaceChildren(...(text ? [text] : []), ...(key ? [element("kbd", "", key)] : []));
   });
   document.body.append(tooltip);
 }

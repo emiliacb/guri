@@ -27,9 +27,11 @@ import { serveWeb } from "./web.js";
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
 const ROOMS_MS = 2_000;
-const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
+export const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
+const KILL_MS = 20;
+const KILLS = 20; // of a program that is stopped, at most
 
 /** @typedef {(label: string, secret?: boolean) => Promise<string>} Ask */
 /**
@@ -88,8 +90,14 @@ export async function runProgram({ command, env, input, seconds, maxChars = Infi
 
   mkdirSync(folder, { recursive: true });
   const proc = Bun.spawn(command, { cwd: empty ?? folder, env: { ...given, ...env }, stdin: input === undefined ? "ignore" : new Blob([input]), stdout: "pipe", stderr: "pipe", detached: true });
+  let isEmpty = false; // then the number of the group can be of another one
+  const killAll = (times) => {
+    if (isEmpty) return;
+    try { process.kill(-proc.pid, "SIGKILL"); } catch { isEmpty = true; } // the minus sign includes its children
+    if (!isEmpty && times > 1) setTimeout(killAll, KILL_MS, times - 1); // in macOS a child that was starting can be left alive
+  };
   const kill = () => {
-    try { process.kill(-proc.pid, "SIGKILL"); } catch {} // the minus sign includes its children, and they can have ended
+    killAll(KILLS);
     if (empty) rmSync(empty, { recursive: true, force: true });
   };
   const ran = { output: "", errors: "" };

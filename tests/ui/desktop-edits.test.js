@@ -22,6 +22,7 @@ afterAll(() => desktop.stop());
 test("a message is changed in its place, and the one from before is kept", async () => {
   await press(`change ${id}`);
   expect([desktop.focus(), text()]).toEqual(["edit", "the first price"]);
+  expect(desktop.nodes().some(({ key }) => key === `exchange around message ${id}`)).toBe(true); // else it is mounted again, and can jump
   await write(" is ten");
   await key("cmd+enter");
   await sees("edited by emilia, ");
@@ -245,10 +246,22 @@ test("one of somebody else that waits for the agent is changed too", async () =>
   await guri.call("POST /messages", { channel: "sales", text: "@guri begin" }, { person: "ana" });
   await sees("Thinking");
   await guri.call("POST /messages", { channel: "sales", text: "@guri and then this" }, { person: "ana" });
-  await sees("Waits");
-  await press("Edit");
+  await sees("and then this");
+  await press(desktop.nodes().findLast(({ label }) => label === "Change what ana wrote").key);
   await write(" too");
   await key("cmd+enter");
   await sees("@guri and then this too");
-  await sees("Waits");
+});
+
+test("what waits is below what the agent does, and is taken back or removed from there", async () => {
+  await guri.call("POST /messages", { channel: "sales", text: "@guri and last" }, { person: "emilia" });
+  await sees("and last");
+  expect(shown().indexOf("and last")).toBeGreaterThan(shown().indexOf("Thinking"));
+  expect(desktop.nodes().some(({ label }) => label === "Waits, emilia: @guri and last")).toBe(true);
+  await press("Edit");
+  await until(() => desktop.state.window.field("draft").text === "@guri and last", "it is in the field");
+  await key("enter");
+  await sees("Thinking");
+  await press("Remove");
+  await until(() => !shown().includes("and last"), "it is gone");
 });

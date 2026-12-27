@@ -4,6 +4,7 @@
  * for the window, the test.
  */
 const LIMIT_MS = 300; // of an answer that a test holds back
+const MOVES_MS = 1_500; // of the parts of the sidebars, which go to their place
 const real = globalThis.fetch;
 let gateway; // the last one that the screen talked to
 let asked = 0;
@@ -35,5 +36,7 @@ globalThis.settled = async () => {
     if (gateway) await real(gateway[0], { ...gateway[1], signal: AbortSignal.timeout(LIMIT_MS) }).catch(() => {}); // the events that the gateway sent before this answer are here with it
     await turn();
   }
-  if (globalThis.requestAnimationFrame) await new Promise(requestAnimationFrame); // what the page does with its new sizes
+  if (!globalThis.requestAnimationFrame) return;
+  do await new Promise(requestAnimationFrame); // what the page does with its new sizes
+  while (document.documentElement.matches(".parts-move:not(.carries)") && performance.now() < end + MOVES_MS);
 };

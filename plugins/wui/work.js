@@ -4,9 +4,8 @@
  * agents in one channel, when a turn really started and whether it failed go here too when the gateway sends them.
  */
 import { createWork, workTexts } from "/ui.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
-import { withHint } from "./tooltip.js";
 
 const PAUSE_MS = 500; // after a turn ends, so a second click on Stop is not for what comes next
 
@@ -38,7 +37,7 @@ export function workNode(stop) {
   const text = element("span", "doing");
   const time = element("span", "lasted");
   const end = button("stop", "button small-button", icon("stop", { size: 13 }), "Stop");
-  const node = element("div", "work", workMark(), text, time, withHint(end, "Stop what it is doing", "Esc"));
+  const node = element("div", "work", workMark(), text, time, named(end, "Stop what it is doing"));
 
   end.addEventListener("click", stop);
   return {

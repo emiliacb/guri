@@ -5,15 +5,15 @@ import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, unfold, value } = createBrowser(guri);
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
 const page = async (name, text) => {
   await guri.call("POST /wiki/pages", { name, text }, { person: "emilia" });
-  await click("#left .links .row .open", name[0].toUpperCase() + name.slice(1));
+  await click("#left .row .open", name[0].toUpperCase() + name.slice(1));
   await has(".wiki h1", name[0].toUpperCase() + name.slice(1));
 };
 const CARDS = '[...document.querySelectorAll(".part .rubric-card")].filter((one) => one.checkVisibility()).map(({ shadowRoot }) => shadowRoot.textContent)';
@@ -28,7 +28,8 @@ beforeAll(async () => {
   await guri.call("POST /wiki/pages", { name: "first", text: "nothing" }, { person: "emilia" });
   await open();
   await login();
-  await click(".view-link", "Wiki");
+  await unfold("Wiki");
+  await click("#left .row .open", "Wiki");
 }, 30_000);
 afterAll(close);
 

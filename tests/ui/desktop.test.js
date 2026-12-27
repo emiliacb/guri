@@ -99,16 +99,11 @@ test("the old messages are drawn when the person gets near them", async () => {
   await press("#terminal");
 });
 
-test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
-  const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
-  const asked = desktop.nodes().filter(({ passed }) => passed);
-  expect(pinned()).toBeUndefined();
-  await desktop.hear({ act: asked[0].passed, above: true });
-  await until(() => pinned() === "emilia: @guri show me the plan");
-  await press("pinned");
-  expect(said("center")).toBe(asked[0].key);
-  await desktop.hear({ act: asked[0].passed, above: false });
-  await until(() => !pinned());
+test("the message of a person stays at the top, and what it does when small goes to it", async () => {
+  const asked = desktop.nodes().find(({ stays }) => stays);
+  expect(asked.stays.face.label).toBe("emilia: @guri show me the plan");
+  await desktop.hear({ act: asked.stays.do });
+  expect(said("center")).toBe(asked.key);
 });
 
 test("Enter sends, and what the agent does is seen until it answers", async () => {
@@ -162,7 +157,8 @@ test("the field over everything finds a channel, and creates one", async () => {
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");
-  await press("new channels");
+  await press("more channels");
+  await press("New channel…");
   await write("garden");
   await sees("Create #garden");
   await key("enter");
@@ -187,7 +183,7 @@ test("an image is attached to what is written", async () => {
   await key("enter");
   await until(() => said("image"));
   expect(said("data")).toBe(desktop.image);
-  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 10, fill: "hover" });
+  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 12, fill: "hover" });
 });
 
 test("an image that the gateway does not give is drawn as one that cannot be read", async () => {

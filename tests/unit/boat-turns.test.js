@@ -22,11 +22,9 @@ test("a turn runs whole in the machine, and goes on without doing anything twice
   boat = openBoat();
   const guri = createOn();
   provider.answers = [RUN, RUN, "ok"];
-  expect(await say(guri, "@guri hello")).toBe("ok"); // its machine is not on, so it begins here and ends here
-  expect(boat.commands.some(({ detached }) => detached)).toBe(false);
-  provider.requests.length = 0;
-  expect(await say(guri, "@guri hello")).toBe("ok"); // also without commands
+  expect(await say(guri, "@guri hello")).toBe("ok"); // its machine is not on, and the message starts it
   expect(boat.commands.filter(({ detached }) => detached)).toHaveLength(1);
+  provider.requests.length = 0;
   provider.answers = [[["bash", { command: "echo x >> times; sleep 0.5; cat times" }], ["config", {}]], "done"];
   const said = say(guri, "@guri run it");
   await until(() => guri.find("m.content ->> '$.call' IS NOT NULL").length);
@@ -34,7 +32,7 @@ test("a turn runs whole in the machine, and goes on without doing anything twice
   expect(await said).toBe("done");
   const [ran, config] = provider.requests.at(-1).messages.at(-1).content;
   expect([ran.content, config.content.includes("bash_seconds")]).toEqual(["x", true]);
-  expect(provider.requests).toHaveLength(3);
+  expect(provider.requests).toHaveLength(2);
   close(guri);
 }, 20_000);
 

@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const MAC = process.platform === "darwin";
 /** A letter with the key that an app of this computer uses for its own, and what it does there without a bar. */
@@ -22,7 +22,7 @@ const on = (bar) => value(`[...document.querySelectorAll("${bar} [aria-pressed=t
 const written = () => value('[...document.querySelectorAll(".writer > .rubric > div > div")].map((line) => line.textContent).join("\\n")');
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -65,7 +65,7 @@ test("the short bar is only where something is seen selected, and next to the fi
   expect([await value("document.activeElement.ariaLabel"), await isSeen()]).toEqual(["Bold", true]);
   await press("Tab");
   await gone(".selected-bar");
-  expect(await value('Boolean(document.activeElement.closest("#tools"))')).toBe(true);
+  expect(await value('Boolean(document.activeElement.closest("#box .send"))')).toBe(true);
 });
 
 test("the rest is in a menu, which gives the keys and the selection back, and is undone at once", async () => {
@@ -116,8 +116,9 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 });
 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
-  await click("#left .view-link .open", "Wiki");
-  await has(".mode", "Preview");
+  await unfold("Wiki");
+  await click("#left .row .open", "Wiki");
+  await has(".mode", "Edit");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
   await mode("Live preview");
@@ -221,8 +222,11 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
   await key("cmd+b");
   await sees("Direct messages");
-  await push("Wiki");
-  await push("mode");
+  const links = () => nodes().filter(({ label, do: does }) => label === "Wiki" && does);
+  await until(() => links().length > 1, "the page is below the title of its part");
+  await push(links().at(-1).key);
+  await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
+  await push("channel options");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");
   const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
@@ -236,7 +240,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await push("Small title");
   await ask({ do: "write", text: "?" }); // the menu gives the keys back too
   await ends("> ## line 39!?");
-  await push("mode");
+  await push("channel options");
   await push("Source");
   const signs = typed.note.split("**").length;
   await key("ctrl+x");
@@ -244,7 +248,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await key("alt+shift+left");
   await key("cmd+b");
   await until(() => typed.note.split("**").length > signs, () => typed.note);
-  await push("mode");
+  await push("channel options");
   await push("Preview");
   await until(() => !bar("formats"), "no bar where it is only read");
   desktop.close();

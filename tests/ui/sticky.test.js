@@ -82,6 +82,25 @@ test("the next one pushes it out, and it is never there twice", async () => {
   expect(await value('[...document.querySelectorAll("#conversation *")].filter((one) => !one.children.length && one.textContent === "a question 0.").length')).toBe(1);
 });
 
+test("of several in a row the first one stays, also with a quiet line between them", async () => {
+  guri.create("row", "emilia");
+  const talk = (author, content) => guri.dispatch({ channel: guri.channelId("row"), author, content });
+  talk("emilia", { text: "the first of three" });
+  talk("emilia", { text: "the second" });
+  talk("guri", { text: "emilia stopped guri.", system: true });
+  talk("emilia", { text: "the third" });
+  talk("guri", { text: paragraphs(30, "one answer for all") });
+  await write("#row");
+  await opens("#row");
+  await still();
+  expect(await value('[...document.querySelectorAll("#thread .message.asked .text")].map((one) => one.textContent)')).toEqual(["the first of three"]);
+  await past("the first of three", 400);
+  expect((await places("the first of three")).small).toBe(true);
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
 test("a click on the small one goes to its place", async () => {
   await past("a question", 400);
   const at = await value(`(({ x, y }) => ({ x: x + 20, y: y + 8 }))(${stays("a question")}.querySelector(".text").getBoundingClientRect())`);
@@ -159,6 +178,29 @@ test("a field that is open keeps the keys when something before it goes away", a
   guri.onChange({ id: first, channel });
   await gone(".message .text", "the first one");
   expect(await value("document.activeElement.tagName + document.activeElement.value")).toBe("TEXTAREAthe second one");
+  await press("Escape");
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
+test("an answer that is changed keeps the keys and what was selected when the message over it goes away", async () => {
+  guri.create("answers", "emilia");
+  const channel = guri.channelId("answers");
+  guri.send("an earlier question", { channel, author: "emilia" });
+  const { id } = guri.send("the question over it", { channel, author: "emilia" });
+  guri.dispatch({ channel, author: "guri", content: { text: "its answer" } });
+  await write("#answers");
+  await opens("#answers");
+  await has(".message .text", "its answer");
+  await click(".message .text", "its answer");
+  await click(".message:hover .edit");
+  await has(".message textarea");
+  await value('document.activeElement.setSelectionRange(4, 10)');
+  guri.sql("DELETE FROM messages WHERE id = $id", { id });
+  guri.onChange({ id, channel });
+  await gone(".message .text", "the question over it");
+  expect(await value("((field) => [field.tagName, field.value.slice(field.selectionStart, field.selectionEnd)])(document.activeElement)")).toEqual(["TEXTAREA", "answer"]);
   await press("Escape");
   await write("#sales");
   await opens("#sales");

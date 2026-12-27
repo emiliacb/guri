@@ -67,7 +67,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await write("searches");
   await until(() => !shown().includes("Shows or hides"));
   await key("enter");
-  await until(() => desktop.nodes().some((node) => node.label === "Search or create" && node.role === "dialog"));
+  await until(() => desktop.nodes().some((node) => node.label === "Search" && node.role === "dialog"));
   await key("escape");
 });
 
@@ -216,7 +216,7 @@ test.skipIf(!findProgram())("the mouse drags the agents, and only a click choose
   const click = () => wide.ask({ do: "click", key: "agent agent-7" });
   await click(); // it is further than the edge
   for (let times = 0; times < 2; times++) {
-    await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
+    await wide.ask({ do: "drag", x: 1250, y: 106, tox: 1090, toy: 106 });
     for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
   }
   expect(chosen()).toBe("agent all");

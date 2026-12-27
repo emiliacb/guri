@@ -10,7 +10,7 @@ import { KEYS, changed, warningOf } from "./keys.js";
 /** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
   host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
-  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there while that machine is on, or always only its commands. The rest is where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
+  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there, which starts it with the message, or only its commands. The rest is where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 100, title: "Steps", help: "The most that an agent does for one answer. Then it stops and says what is left", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
@@ -20,7 +20,7 @@ export const DEFAULTS = {
   bash_chars: { first: 25_000, title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
 };
 
-/** What config.json can say, besides the shortcuts and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
+/** What config.json can say, besides the shortcuts, the sidebars and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
 export const FIELDS = {
   server: ["listen", "url", "proxies", "web"],
   defaults: ["bots", "private", ...Object.keys(DEFAULTS)],
@@ -109,11 +109,24 @@ export function setKeys(guri, person, name, keys) {
 }
 
 /**
- * The private conversations that a person pinned or moved, by the id of the channel: whether it is `pinned`, and when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
- * @returns {Record<string, { pinned?: boolean, at?: number }>}
+ * The private conversations that a person moved, by the id of the channel: when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
+ * @returns {Record<string, { at?: number }>}
  */
 export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
 export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
+
+/**
+ * What a person chose for their sidebars: the `places` of the parts, as arrangement.js says, and their `favorites`, channels by id.
+ * @returns {{ places?: any, favorites: number[] }}
+ */
+export function sidebarsOf({ sidebars }, person) {
+  const { places, favorites } = sidebars?.[person] ?? {};
+  return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter(Number.isInteger))] : [] };
+}
+export function setSidebars(guri, person, values) {
+  changeConfig(guri, (config) => { config.sidebars = { ...config.sidebars, [person]: { ...config.sidebars?.[person], ...values } }; });
+  guri.onChange();
+}
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
@@ -195,7 +208,7 @@ export function unknownIn(config, guri) {
   /** The ones of an object that are not known, or itself if it is not one. */
   const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
   return [
-    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks"]),
+    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks", "sidebars"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
     ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),

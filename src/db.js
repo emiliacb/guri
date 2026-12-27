@@ -79,6 +79,7 @@ export class Db {
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
+    for (const column of ["picture", "creator"]) this.addColumn("agents", column, "TEXT");
     /** Whether the messages are sealed, as sealed.js says. Only the owner makes them so, with convert() of locks.js. */
     this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
     try {
@@ -103,6 +104,11 @@ export class Db {
     this.locks.key = key;
   }
 
+  /** Adds a column that a table of before does not have. */
+  addColumn(table, column, type) {
+    if (!this.sql(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`, column).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+
   /** Whether a channel decides who reads it apart from the one above, as a private one does. */
   fenced() { return false; }
   /** Whether the gateway opens a channel with nobody there, as it does where a bot reads. */
@@ -115,7 +121,7 @@ export class Db {
     return this.db.query(query).all(...values);
   };
   /** @returns {Member[]} in their order */
-  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
+  agents = () => this.sql("SELECT name, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
     .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
   /** @returns {Member | undefined} */
   agent = (name) => this.agents().find((agent) => agent.name === name);
@@ -153,13 +159,13 @@ export class Db {
    * @param {{ after?: number, before?: number, most?: number }} [which]
    * @returns {Message[]} oldest first
    */
-  search(wanted, channels, { after = 0, before = Number.MAX_SAFE_INTEGER, most = 50 } = {}) {
+  search(wanted, channels, { after = 0, before = Number.MAX_SAFE_INTEGER, most = 50, test } = {}) {
     const words = String(wanted).toLowerCase();
     const isFound = typeof wanted === "function" ? wanted : ({ text }) => text.toLowerCase().includes(words);
     const found = [];
     for (const row of this.db.query(`${MESSAGES} WHERE m.channel IN (SELECT value FROM json_each(?)) AND m.id > ? AND m.id < ? AND m.content ->> '$.text' <> '' ORDER BY m.id DESC`).iterate(JSON.stringify(channels), after, before)) {
       const message = this.messageOf(row);
-      if (!message.content.closed && isFound(message.content) && found.push(message) === most) break;
+      if (!message.content.closed && isFound(message.content) && (!test || test(message)) && found.push(message) === most) break;
     }
     return found.reverse();
   }
