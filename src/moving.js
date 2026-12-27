@@ -1,15 +1,57 @@
-/** Where the rows of a sidebar go when they are moved, among the ones of their level. The browser loads this file too. */
+/** Where the rows of a sidebar go when they are moved: among the ones of their level, or to the favorites and out of them. The browser loads this file too. */
+import { byId, titleOf } from "./view.js";
+
 const isDirect = ({ name }) => name.startsWith("@");
 const siblings = (rows, row) => rows.filter((one) => row.apart ? one.apart === row.apart : !one.apart && !one.part && !one.view && !one.does && !one.header && one.parent === row.parent && isDirect(one) === isDirect(row));
 const beforeOf = (row) => ({ before: row && !row.empty ? row.id : null });
 
 /**
  * @param {object} options
+ * @param {any} options.app
+ * @param {any} options.parts what createParts() gives
  * @param {(path: string, input: object) => Promise<any>} options.edit
+ * @param {(did: { text: string, undo?: () => void }) => void} options.told
  * @param {() => any[]} options.channels all of them, also the ones that are behind Show all
  */
-export function createMoving({ edit, channels }) {
-  const canMove = (row) => row.apart === "favorite" || (!row.does && !row.back && !row.bottom && !row.apart && !row.part && !row.view && !row.empty);
+export function createMoving({ app, parts, edit, told, channels }) {
+  let carried; // the channel of the row that the mouse has, and whether it was `over` Favorites, which opens then
+
+  const favorites = () => app.me().sidebars?.favorites ?? [];
+  const after = (channel) => favorites()[favorites().indexOf(channel) + 1] ?? null;
+  const sayOf = (channel) => titleOf(app.views(), byId(app.places(), channel)?.name ?? String(channel));
+  const add = (channel, before) => edit("PATCH /sidebars", { favorite: channel, before: before === null ? null : String(before) });
+  const remove = (channel) => edit("PATCH /channels/:channel", { channel, favorite: false });
+
+  /** The channel that would be a favorite if this row is one, or nothing if it cannot be. */
+  function channelOf({ id, apart, of, channel, name, empty, naming, header, view, does }) {
+    if (apart === "favorite") return channel;
+    if (apart === "part") return ofPart(of);
+    if (naming || header || view || ["whose", "me"].includes(apart)) return undefined;
+    return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
+  }
+  /** The first page of a wiki. */
+  function ofPart(id) {
+    const view = app.views().find(({ path }) => path === id);
+    return view?.channel && app.places().find(({ name }) => name === `#${view.channel}`)?.id;
+  }
+
+  /** Puts a channel in the favorites before another one, or at the end. */
+  function favor(channel, before) {
+    const isOne = favorites().includes(channel);
+    if (isOne && (before === channel || before === after(channel))) return;
+    add(channel, before);
+    if (parts.places().folded.favorites) parts.change({ part: "favorites", folded: false });
+    if (!isOne) told({ text: `${sayOf(channel)} is in your favorites`, undo: () => remove(channel) });
+  }
+
+  function takeOut(channel) {
+    const next = after(channel);
+    remove(channel);
+    told({ text: `${sayOf(channel)} is not in your favorites`, undo: () => add(channel, next) });
+  }
+
+
+  const canMove = (row) => row.apart === "favorite" || (!row.does && !row.header && !row.naming && !row.back && !row.bottom && !row.apart && !row.part && !row.view && !row.empty);
 
   /** The first one after a row that is behind Show all, because leaving something below the last one that is seen does not take it there. */
   function hiddenAfter(row) {
@@ -29,6 +71,29 @@ export function createMoving({ edit, channels }) {
 
   return {
     canMove, drop,
+    /** Whether the mouse can take a row somewhere. */
+    canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
+    /** What makes the first page of a part a favorite, if it has one that is not. */
+    favors(part) {
+      const channel = ofPart(part);
+      return channel && !favorites().includes(channel) ? () => favor(channel, null) : undefined;
+    },
+    /** The mouse takes a row. */
+    take(row) { carried = { channel: channelOf(row), over: false }; },
+    /** It is over Favorites, which stays open until the row is left. @returns {boolean} whether it opens now */
+    over() {
+      if (carried?.channel === undefined || carried.over) return false;
+      return carried.over = true;
+    },
+    isOver: () => Boolean(carried?.over),
+    /** It is left in the favorites, `before` another one or null for the end, or `out` of them, or as it was. */
+    leave({ before, out } = {}) {
+      const { channel } = carried ?? {};
+      carried = undefined;
+      if (channel === undefined) return;
+      if (before !== undefined) favor(channel, before);
+      else if (out && favorites().includes(channel)) takeOut(channel);
+    },
     /** Moves a row over the one before it, or below the next one. */
     step(rows, row, by) {
       const same = siblings(rows, row);

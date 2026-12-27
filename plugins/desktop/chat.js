@@ -67,6 +67,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen });
   const shift = createShift(navigation);
+  const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
@@ -386,6 +387,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.choose("right", path || undefined);
       navigation.close();
     },
+    ...shift.does,
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
     opened: (id, to) => navigation.pressOpened({ id, channel: to }),
     turn: navigation.turnOpened,
@@ -484,7 +486,6 @@ export function createChat({ app, window, image, address, saved, save }) {
       focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
-    else if (name === "shift") shift.move(id, words, more);
     else if (name === "preview") previews.ask(id);
     else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
@@ -522,13 +523,13 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   const clock = setInterval(() => {
-    if (places.areMoving()) return;
+    if (isMoving()) return;
     drawClocks();
     if (center.isLive()) redraw();
   }, 500);
 
   /** What the agents do while a part is carried is drawn when it is in its place. */
-  app.onChange = () => { if (!places.areMoving()) redraw(); };
+  app.onChange = () => { if (!isMoving()) redraw(); };
   app.onStartOver = () => {
     for (const one of [form.close, edits.leave, writing.leave, naming.leave, stickers.leave]) one();
     settings.act("leave");

@@ -79,7 +79,7 @@ test("a card goes to another column with the mouse and with the keys, and starts
 
 test("the filters open beside the columns, and a card that is left between two others orders them by hand", async () => {
   const node = (key) => desktop.nodes().find((one) => one.key === key);
-  const names = () => desktop.nodes().filter(({ carries }) => carries).map(({ label }) => label);
+  const names = () => desktop.nodes().filter(({ carries }) => carries?.to === "center").map(({ label }) => label);
   const kept = async () => (await guri.call("GET /board", {}, { person: "emilia" })).filters.chosen;
   for (const name of ["first", "second"]) guri.create(`guri/emilia/${name}`, "emilia", "emilia", `${name} is done`);
   await until(() => names().includes("second"));

@@ -75,8 +75,8 @@ pub struct Ui {
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
-    /// Which place of a list the mouse is over with a card, by its column, its side and its number, and between which cards it would go, if it would move.
-    pub line: Option<((u64, String, u64), Option<u64>)>,
+    /// Which place of a list the mouse is over with a card, as the plugin says it, and between which cards it would go, if it would move.
+    pub line: Option<(String, Option<u64>)>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
