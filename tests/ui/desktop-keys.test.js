@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -168,7 +168,7 @@ test("another main key changes them all", async () => {
 test.skipIf(!findProgram())("the right sidebar over the conversation leaves the keys in the field", async () => {
   guri.join("@guri", "emilia");
   guri.channelId("guri/emilia/prices");
-  addTasks(guri, { "guri/emilia/prices": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
+  addChats(guri, { "guri/emilia/prices": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
   const narrow = createDesktop(guri, undefined, ["1000", "700"]);
   await narrow.open();
   await narrow.login();
@@ -195,8 +195,10 @@ test.skipIf(!findProgram())("the mouse drags the agents, and only a click choose
   await until(() => wide.nodes().some((node) => node.key === "agent agent-9"));
   const click = () => wide.ask({ do: "click", key: "agent agent-7" });
   await click(); // it is further than the edge
-  await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
-  for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
+  for (let times = 0; times < 2; times++) {
+    await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
+    for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
+  }
   expect(chosen()).toBe("agent all");
   await click();
   await until(() => chosen() === "agent agent-7");

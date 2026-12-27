@@ -81,14 +81,14 @@ export function dayName(at) {
 }
 
 /**
- * What threadOf() says, or withTasks() of it, with the days, for a screen that puts them apart. With `again` a message goes under the name of the one above.
+ * What threadOf() says, or withChats() of it, with the days, for a screen that puts them apart. With `again` a message goes under the name of the one above.
  * @param {any[]} items
  * @param {boolean} busy
  */
 export function blocksOf(items, busy) {
   const blocks = [];
   let previous;
-  for (const { type, message, tasks, text } of items) {
+  for (const { type, message, chats, text } of items) {
     if (type === "reply" && !busy) continue;
     if (!message) {
       blocks.push({ key: type, type });
@@ -100,7 +100,7 @@ export function blocksOf(items, busy) {
       previous = undefined;
     }
     const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
-    blocks.push({ key: message.id, type, message, again, tasks, text });
+    blocks.push({ key: message.id, type, message, again, chats, text });
     previous = message;
   }
   return blocks;

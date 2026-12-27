@@ -19,7 +19,7 @@ export function asData(what, text) {
 }
 
 /** Whether nobody but the person can read what comes from the turn, because it is in their private conversation with an agent or inside it. */
-const isAlone = ({ guri, channel }, person) => guri.tasks.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(person));
+const isAlone = ({ guri, channel }, person) => guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(person));
 /** A person writes with `asked` only by a plugin that does it in their name, like what they scheduled. */
 const isPlace = (row, who, person, place) => place === "all" || isAlone(who, person) || (place === "later" && row.person && Boolean(row.content.asked));
 

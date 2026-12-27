@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
-import { addPlugin, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
 const FAR = `export const run = ({ command }, { person, starter, bot }) => { globalThis.ranForTests.push([bot, starter ?? person, command.at(-1).split("\\n").at(-1)].join(" ")); if (globalThis.farFails) throw new Error("far is closed"); return { output: "from far", errors: "", code: 0 }; };
@@ -37,7 +37,7 @@ async function bash(host, command = `touch ${mark()}; echo from here`, person) {
   return provider.requests.at(-1).messages.at(-1).content[0].content;
 }
 const hostsOf = (person) => seenBy(guri, person).rows.agent.find(({ name }) => name === person).hosts.map(({ name }) => name);
-const taskOf = (name) => guri.tasks.rowOf(guri.channelId(`guri/emilia/${name}`));
+const progressOf = (name) => guri.chats.rowOf(guri.channelId(`guri/emilia/${name}`));
 
 test("a person chooses where each message runs, and without it a plugin goes first", async () => {
   createFar();
@@ -114,7 +114,7 @@ test("turning a plugin off sends nothing to the computer of the gateway until th
   expect(await bash()).toBe("from here");
 });
 
-test("a task that a person opens runs in the place that they chose", async () => {
+test("a chat that a person opens runs in the place that they chose", async () => {
   createFar();
   provider.answers = [[["bash", { command: "echo from here" }]], "done", [["bash", { command: "echo from here" }]], "done"];
   for (const [channel, host] of [["@guri/one", "here"], ["@guri/two", undefined]]) {
@@ -122,7 +122,7 @@ test("a task that a person opens runs in the place that they chose", async () =>
     await settle(guri);
   }
   expect(ran).toEqual(["guri emilia echo from here"]);
-  expect([taskOf("one").host, taskOf("two").host]).toEqual(["Gateway computer", "Far server"]);
+  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Gateway computer", "Far server"]);
   expect(() => guri.call("POST /channels", { channel: "@guri/three", goal: "it is done", host: "moon" }, { person: "emilia", screen: {} })).toThrow("moon is not there");
   expect(guri.exists("guri/emilia/three")).toBe(false);
 });
@@ -141,14 +141,14 @@ test("messages for two places are two turns", async () => {
   expect(ran).toEqual(["guri emilia echo two"]);
 });
 
-test("a task runs where who opens it says, or where it is itself, and says it", async () => {
+test("a chat runs where who opens it says, or where it is itself, and says it", async () => {
   createFar();
   provider.at = { "guri/emilia/one": ["done"], "guri/emilia/two": ["done"], "guri/emilia/three": [[["bash", { command: "echo from here" }]], "done"] };
-  const open = (name, host) => ["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name, host }) }];
+  const open = (name, host) => chatWith({ goal: "it is done", text: "do it", name, host });
   provider.answers = [[open("one", "far"), open("two")], "sent"];
   await post("do it", "here", "emilia", "guri/emilia");
   await settle(guri);
-  expect([taskOf("one").host, taskOf("two").host]).toEqual(["Far server", "Gateway computer"]);
+  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Far server", "Gateway computer"]);
 
   provider.answers = [[open("three", "here"), open("four", "moon")], "sent"];
   await post("do it", "far", "emilia", "guri/emilia");
@@ -168,18 +168,18 @@ test("a bot that is somewhere else does not change what is asked for in the comp
   expect(guri.find("m.id = ?", id)[0].content.text).toBe("@guri hello");
 });
 
-test("what a task sends goes back to where it was opened, and what is written in it goes on where it is", async () => {
+test("what a chat sends goes back to where it was opened, and what is written in it goes on where it is", async () => {
   createFar();
-  provider.at = { "guri/emilia/one": [[["bash", { command: "in the task" }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia", text: "look at it" }) }]], "sent", [["bash", { command: "more" }]], "done", [["bash", { command: "again" }]], "done"] };
-  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name: "one", host: "far" }) }]], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
+  provider.at = { "guri/emilia/one": [[["bash", { command: "in the chat" }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia", text: "look at it" }) }]], "sent", [["bash", { command: "more" }]], "done", [["bash", { command: "again" }]], "done"] };
+  provider.answers = [[chatWith({ goal: "it is done", text: "do it", name: "one", host: "far" })], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
   await post("do it", "here", "emilia", "guri/emilia");
   await until(() => existsSync(mark()));
   await settle(guri);
-  expect(ran).toEqual(["guri emilia in the task", "guri emilia more"]);
+  expect(ran).toEqual(["guri emilia in the chat", "guri emilia more"]);
   setHost("here");
   await post("once more", undefined, "emilia", "guri/emilia/one");
   await settle(guri);
-  expect(ran).toEqual(["guri emilia in the task", "guri emilia more", "guri emilia again"]);
+  expect(ran).toEqual(["guri emilia in the chat", "guri emilia more", "guri emilia again"]);
 });
 
 test("the settings have it, and what screens get says it, only when there is something to choose", async () => {

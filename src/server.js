@@ -64,7 +64,7 @@ export function createScreens(guri) {
         const texts = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
         const news = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
         for (const { id } of news) send(stream, event, texts.get(id));
-        if (event === "channel" && sent.size && news.some(({ task }) => task)) for (const { path, tasks } of guri.paths.values()) if (tasks) send(stream, "refresh", { path });
+        if (event === "channel" && sent.size && news.some(({ progress }) => progress)) for (const { path, chats } of guri.paths.values()) if (chats) send(stream, "refresh", { path });
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
       }
@@ -175,7 +175,7 @@ export function serve(guri) {
       if (output instanceof Response) return output;
       return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
     } catch (error) {
-      return json({ error: error.message, account: error.account, needs: error.needs }, error.status ?? 400);
+      return json({ error: error.message, account: error.account, needs: error.needs, join: error.join }, error.status ?? 400);
     }
   }
 

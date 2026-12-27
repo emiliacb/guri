@@ -1,7 +1,7 @@
 /** Where the agents can use the account of a person, and whose it is when they give each other the work. */
 import { afterAll, afterEach, expect, setSystemTime, test } from "bun:test";
 import { connect, mailOf, use, useGoogle } from "../gmail.js";
-import { client, createGateway, provider, routinesOf, say, settle } from "../setup.js";
+import { chatWith, client, createGateway, provider, routinesOf, say, settle } from "../setup.js";
 
 const guri = createGateway();
 const fake = useGoogle(guri);
@@ -54,11 +54,11 @@ test("an agent that got the work from another one uses the account of who began"
   expect(got()).toContain(`ana ${REFUSED}`);
 });
 
-test("in a task, only if nobody else can read where it was asked", async () => {
+test("in a chat, only if nobody else can read where it was asked", async () => {
   await setPlace(emilia, "private");
   for (const [channel, expected] of [["terminal", REFUSED], ["guri/emilia", "for emilia"]]) {
     provider.requests = [];
-    provider.at = { [channel]: [[["call", { path: "POST /tasks", input: JSON.stringify({ agent: "helper", name: "mail", goal: "it is read", text: "read it" }) }]], "ok"], [`helper/emilia/mail${channel === "terminal" ? "" : " 2"}`]: [search, "done"] };
+    provider.at = { [channel]: [[chatWith({ agent: "helper", name: "mail", goal: "it is read", text: "read it" })], "ok"], [`helper/emilia/mail${channel === "terminal" ? "" : " 2"}`]: [search, "done"] };
     await say(guri, "@guri read my mail", channel, "emilia");
     await settle(guri);
     expect(got()).toContain(expected);

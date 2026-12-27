@@ -1,6 +1,6 @@
 /** The same as states.test.js, for what is seen less: what the keys choose, what went wrong, the questions of an agent, long conversations. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { addPlugin, addTasks, provider } from "../setup.js";
+import { addPlugin, addChats, provider } from "../setup.js";
 import { RUNS, all, clear, click, go, mouse, openBoth, press, section, wheel, write } from "./both.js";
 
 const down = (times) => press(...Array(times).fill("ArrowDown")), up = (times) => press(...Array(times).fill("ArrowUp"));
@@ -11,14 +11,14 @@ const above = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", 
 const say = (channel, text) => () => both.guri.call("POST /messages", { channel, text }, { person: "emilia" });
 const job = (name) => [go("sales"), click("#right .job .open", name)];
 
-const tasks = {
+const chats = {
   costs: { agent: "helper", state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [
     { text: "Which price do people see first, in the page that opens after the one with all the plans?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year", note: "Two months free, but the number looks big, and the people who come from the other page do not know what it is" }, { title: "Both of them" }] },
     { text: "Which plans go in?", many: true, options: [{ title: "Free" }, { title: "Team", note: "For ten people" }, { title: "Big" }, { title: "Four" }, { title: "Five" }, { title: "Six" }] },
   ] } },
   ten: { agent: "helper", state: "needs", needs: { id: 79, failed: false, text: "Which?", questions: [{ text: "Which one?", options: Array.from({ length: 10 }, (_, i) => ({ title: `Option ${i}`, note: i % 2 ? "with a note" : undefined })) }] } },
   broken: { agent: "helper", state: "needs", needs: { id: 78, failed: true, text: "The disk is full", questions: [{ text: "The disk is full", options: [{ title: "Try again" }, { title: "Stop" }] }] } },
-  waits: { agent: "guri", state: "waiting", step: "After costs" },
+  waits: { agent: "guri", state: "todo", step: "After costs" },
 };
 
 let machines;
@@ -38,13 +38,13 @@ function fill(guri) {
   const filler = "The first night is near the river, and the rest in the same hotel. ".repeat(12);
   guri.call("POST /wiki/pages", { name: "museums", text: `Before [[Lisbon trip]].\n\n## Flights\n\n${filler}\n\n## Hotel\n\n${filler}\n\n### Rooms\n\n${filler}\n\n## Money\n\n${filler}` }, { person: "emilia" });
   const all = {};
-  addTasks(guri, all);
-  for (const [name, task] of Object.entries(tasks)) {
-    const path = `${task.agent}/emilia/${name}`;
-    all[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
+  addChats(guri, all);
+  for (const [name, chat] of Object.entries(chats)) {
+    const path = `${chat.agent}/emilia/${name}`;
+    all[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...chat };
     const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
-    put("sales", "guri", "opened a task", { child });
+    put("sales", "guri", "opened a chat", { child });
   }
   globalThis.machinesNow = () => machines;
   machines = [];
@@ -86,9 +86,9 @@ const STATES = {
   "ten answers": job("ten"),
   "the eighth of ten answers": [...job("ten"), down(7)],
   "a question about what failed": job("broken"),
-  "a task that waits": job("waits"),
-  "a task that the keys chose": [go("sales"), press("ArrowRight"), down(1)],
-  "another task that the keys chose": [go("sales"), press("ArrowRight"), down(2)],
+  "a chat that waits": job("waits"),
+  "a chat that the keys chose": [go("sales"), press("ArrowRight"), down(1)],
+  "another chat that the keys chose": [go("sales"), press("ArrowRight"), down(2)],
   "a card that the keys chose": [go("sales"), down(1)],
   "an agent that the keys chose": [go("sales"), press("ArrowRight"), up(4)],
   "the keys after a click in a section": [section("Profile"), press("Tab")],

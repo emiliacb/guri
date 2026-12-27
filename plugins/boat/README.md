@@ -2,8 +2,8 @@
 
 One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run their commands on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
 
-- A machine starts when a message asks something to its agent: an @, a private conversation or a task from another bot. A /command does not start it, and an agent that nobody writes to has none.
-- An agent starts clean in each channel, also in one inside another, and when another agent gives it a task. In a channel with more people, each one who asks gets another machine. The files of one machine are not in the others: what passes between them is what is written in guri.
+- A machine starts when a message asks something to its agent: an @, a private conversation or what another bot asks. A /command does not start it, and an agent that nobody writes to has none.
+- An agent starts clean in each channel, also in one inside another, and when another agent opens a chat with it. In a channel with more people, each one who asks gets another machine. The files of one machine are not in the others: what passes between them is what is written in guri.
 - `bash`, and an agent that is a program, like a coding CLI, run in it. If boat fails the bot gets the error: nothing runs on the machine of the gateway instead.
 - It stops when the agent has been idle for `idle_seconds`, or for half of it if the last thing that it did was a command, and starts again with the same disk on the next message. What was running in the background ends when it stops.
 

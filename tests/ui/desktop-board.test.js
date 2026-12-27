@@ -1,7 +1,7 @@
-/** The tasks as the gateway has them, from who opens one to its end. Only the model is not real. */
+/** The chats as the gateway has them, from who opens one to its end. Only the model is not real. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { createGateway, provider, until } from "../setup.js";
+import { chatWith, createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -19,11 +19,11 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("a task asks, is answered here, and ends", async () => {
+test("a chat asks, is answered here, and ends", async () => {
   const wait = Promise.withResolvers();
   provider.at = {
-    terminal: [[call("POST /tasks", { goal: "people can buy", text: "make it", name: "page" })], "on its way", "it is there"],
-    [PAGE]: [[call("task/ask", { questions: [{ text: "Which price?", why: "It goes first.", options: [{ title: "Month" }, { title: "Year" }] }] })], "I asked", wait.promise, "ok"],
+    terminal: [[chatWith({ goal: "people can buy", text: "make it", name: "page" })], "on its way", "it is there"],
+    [PAGE]: [[call("chat/ask", { questions: [{ text: "Which price?", why: "It goes first.", options: [{ title: "Month" }, { title: "Year" }] }] })], "I asked", wait.promise, "ok"],
   };
   await write("@guri make the page");
   await key("enter");
@@ -39,7 +39,7 @@ test("a task asks, is answered here, and ends", async () => {
   await press("Board");
   await until(() => inColumn("In progress").includes("people can buy"));
 
-  wait.resolve([call("task/done", { result: "in page.html" })]);
+  wait.resolve([call("chat/done", { result: "in page.html" })]);
   await until(() => inColumn("Done").includes("in page.html"));
   expect(inColumn("In progress")).not.toContain("people can buy");
 
@@ -50,7 +50,7 @@ test("a task asks, is answered here, and ends", async () => {
 });
 
 test("one that failed says what went wrong, and is skipped", async () => {
-  provider.at = { terminal: [[call("POST /tasks", { goal: "it is out", text: "publish", name: "publish" })], "on its way", "well"], "guri/emilia/publish": [[call("task/failed", { why: "there is no server" })], "ok"] };
+  provider.at = { terminal: [[chatWith({ goal: "it is out", text: "publish", name: "publish" })], "on its way", "well"], "guri/emilia/publish": [[call("chat/failed", { why: "there is no server" })], "ok"] };
   await press("#terminal");
   await write("@guri publish it");
   await key("enter");
@@ -84,11 +84,12 @@ test("a card goes to another column with the mouse and with the keys, and starts
 });
 
 test("one that waits for a time is in Blocked and in Waiting, with its time", async () => {
-  provider.at = { terminal: [[call("POST /tasks", { goal: "it was sent", text: "send it", name: "mail" })], "on its way"], "guri/emilia/mail": [[call("task/wait", { until: "2040-01-31T12:05" })], "later"] };
+  provider.at = { terminal: [[chatWith({ goal: "it was sent", text: "send it", name: "mail" })], "on its way"], "guri/emilia/mail": [[call("chat/wait", { until: "2040-01-31T12:05" })], "later"] };
   await press("#terminal");
   await write("@guri send it");
   await key("enter");
-  await sees("Waits until 31 Jan");
+  await press("work waiting");
+  await sees("Waiting until 31 Jan");
   await press("Board");
-  await until(() => /mail.*Waits until 31 Jan/.test(inColumn("Blocked")));
+  await until(() => /mail.*Waiting until 31 Jan/.test(inColumn("Blocked")));
 });
