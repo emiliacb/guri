@@ -4,9 +4,9 @@ import { OVER, pageKey, pagesTree } from "./pages.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, form, format, edits, writing, previews, redraw }) {
   const { state } = app;
   const { center } = navigation;
   let read; // the page that is only read
@@ -55,9 +55,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** To a page, a link of a page or a chat, or another thing that can be done with it, by its key. */
     follow: (id, key) => center.run(id, key),
     write: writing.start,
-    modes() {
-      menu.open("How you see this page", () => [center.modes.map(({ name, title }) => ({ title, checked: name === center.shown().page.mode, run() { center.show(name); redraw(); } }))], { key: "mode", align: "end" });
-    },
+    read: () => center.show("preview"),
   };
 
   return {

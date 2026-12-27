@@ -4,12 +4,9 @@ import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { button, element } from "./element.js";
 import { createPageBar } from "./format.js";
-import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
-import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
-import { withHint } from "./tooltip.js";
 import { createWriter } from "./writer.js";
 
 /** The words under a node that are seen, each one with where it is. */
@@ -89,9 +86,7 @@ export function createWiki(app, navigation, on) {
 
   function pageNode() {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
-    const mode = button("mode", "button small-button mode", element("span"), icon("chevron-down", { size: 12 }));
-    mode.setAttribute("aria-haspopup", "menu");
-    const acts = element("div", "page-acts stop", saves, withHint(mode, "How you see this page"));
+    const acts = element("div", "page-acts stop", saves, button("mode", "button small-button mode"));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }), Object.assign(element("div", "fits"), { role: "listbox", ariaLabel: "Pages that fit" }));
     late.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay in the field, or its names would go away before the click
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v", title: "Say that all of it is still right" })), late);
@@ -128,7 +123,9 @@ export function createWiki(app, navigation, on) {
     writer.toggleAttribute("data-empty", !content.text);
     drawLate(late, problem, fits, chosen);
     top.querySelector(".saves").classList.toggle("needed", isHalf);
-    top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
+    const turn = top.querySelector(".mode");
+    turn.textContent = mode === "preview" ? "Edit" : "Done";
+    turn.hidden = Boolean(gone); // an archived page is not saved
     top.firstChild.textContent = title;
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
@@ -145,12 +142,6 @@ export function createWiki(app, navigation, on) {
     says.disabled = !edited;
     verify.hidden = !canVerify;
     place();
-  }
-
-  function openModes(from) {
-    const { page } = center.shown();
-    const modes = center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); on.redraw(); } }));
-    openMenu("How you see this page", [[{ inside: modes, flat: true }]], from, { from, close: on.close });
   }
 
   return {
@@ -176,9 +167,13 @@ export function createWiki(app, navigation, on) {
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {
       if (["mode", "save", "cancel"].includes(pressed.act)) {
-        if (pressed.act === "mode") openModes(pressed);
+        const done = pressed.act === "mode" && center.shown().page.mode !== "preview";
+        if (done) {
+          center.show("preview");
+          on.redraw();
+        } else if (pressed.act === "mode") writing.start();
         else writing[pressed.act](center.shown().page.text);
-        if (pressed.act === "cancel") on.close();
+        if (pressed.act === "cancel" || done) on.close();
         return true;
       }
       if (pressed.act === "fit") {

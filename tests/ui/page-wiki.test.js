@@ -12,7 +12,7 @@ const names = async (text) => {
   await write(text);
 };
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more button");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -50,7 +50,7 @@ test("a page is written in its place, and is read with its links", async () => {
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
-  await has(".mode", "Preview");
+  await has(".mode", "Edit");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -217,7 +217,7 @@ test("the keys are in the page", async () => {
   await press("e", "e");
   await press("c", "c");
   await Bun.sleep(100);
-  await has(".mode", "Preview");
+  await has(".mode", "Edit");
   expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
   await click(".wiki h1");
@@ -347,7 +347,7 @@ test("what is read of a page that is scrolled stays where it was when it is writ
     return all.filter(([name, at]) => name && at >= top + height / 4 - 2)[0]; // the first that the title and the bar will not cover
   })()`);
   const before = await placed();
-  await value('document.querySelector(".mode").click()'); // the mouse would scroll to it
+  await value('document.querySelector("#header .more button").click()'); // the mouse would scroll to it
   await has(".menu .item", "Live preview");
   await value('[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes("Live preview")).click()');
   await gone(".menu");
@@ -482,5 +482,22 @@ test("a text that nobody changes is the same in every mode, and what is written 
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const seed = 1 + Math.floor(Math.random() * 1e9);
   expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
+  expect(errors).toEqual([]);
+});
+
+test("a page has one button to write it and to read it again, and the ways to see it are with its options", async () => {
+  await click("#left .links .row .open", "Prices");
+  await title("Prices");
+  await mode("Preview");
+  await click(".mode");
+  await has(".part.writable .rubric");
+  await has(".mode", "Done");
+  await click("#header .more button");
+  expect(await value('[...document.querySelectorAll(".menu .item[aria-checked=true]")].map((one) => one.textContent).join()')).toContain("Live preview");
+  await press("Escape");
+  await gone(".menu");
+  await click(".mode");
+  await has(".mode", "Edit");
+  await gone(".part.writable");
   expect(errors).toEqual([]);
 });

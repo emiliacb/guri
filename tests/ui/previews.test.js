@@ -7,7 +7,7 @@ import { createGateway, until } from "../setup.js";
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, value } = createBrowser(guri);
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more button");
   await click(".menu .item", name);
   await gone(".menu");
 };
