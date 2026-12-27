@@ -28,7 +28,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice) {
     row({}, col({ radius: 6, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
       findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
     problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
-  return isWide ? finder("bottom", -30, { w: 520, ...BOX }, seekRow(seeking, hint), problem, list) // over what opened it
+  return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint), problem, list) // over what opened it
     : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint), problem, list);
 }
 
