@@ -85,17 +85,25 @@ export function createApp(where, { state, quit }) {
 
   /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
   function load(channel) {
-    if (channel === null || threads.has(channel)) return threads.get(channel)?.loaded;
-    const thread = { messages: new Map() };
-    threads.set(channel, thread);
+    let thread = threads.get(channel);
+    if (channel === null || (thread && !thread.stale)) return thread?.loaded;
+    if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
+    thread.stale = false;
+    const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
+      thread.arrived = true;
+      for (const id of old) thread.messages.delete(id);
       for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
-    }, ({ message }) => {
+    }, ({ message, status }) => {
+      if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
+        thread.stale = true;
+        return true;
+      }
       threads.delete(channel);
       if (state.channel !== channel) return;
       state.channel = null;
       tell(message);
-    }).then(changed);
+    }).then((cut) => cut || changed()); // not drawn again after a cut, which would ask at once, over and over
   }
 
   /** Asks for the messages before the ones that are here until one of them is. @returns {Promise<boolean>} whether it is there */
@@ -152,7 +160,8 @@ export function createApp(where, { state, quit }) {
     if (id) last = id;
     if (event === "hello") {
       hello = data;
-      if (data.last !== last) threads.clear(); // it missed too much to be told, so each channel is asked for again
+      if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
+      for (const list of lists.values()) list.stale = true;
       last = data.last;
       alerts.open(data.screen);
       app.onSettings();
@@ -291,6 +300,8 @@ export function createApp(where, { state, quit }) {
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
+    /** Whether it is not known yet if a channel has messages. */
+    loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {

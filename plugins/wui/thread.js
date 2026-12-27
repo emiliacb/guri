@@ -161,7 +161,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
     const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
-    drawEmpty(!blocks.length && !queued.size);
+    drawEmpty(!app.loading(state.channel) && !blocks.length && !queued.size);
     turns.draw(blocks, {
       make({ type, at }) {
         if (type === "message" || type === "chats") return messageNode();
