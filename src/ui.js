@@ -14,7 +14,7 @@ export { pageOf } from "./view.js";
 
 export { MODES } from "./center.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
-export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 export { machineLines, machineText } from "./machines.js";
