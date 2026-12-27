@@ -53,5 +53,5 @@ export function pagesTree(app, { pages, page, ...view }, { edits, chosen }) {
   // While it is written only the text scrolls, so its title and what comes late are always seen. What is below has the room that is left.
   const center = form ? col({ grow: 1, basis: 0, tall: true, pt: 28, pb: 8 }, row({ px: 8, wide: true }, top), col({ key, scroll: "y", shrink: true, wide: true, px: 8, pb: 8 }, words), col({ px: 8, wide: true }, form.late), col({ key: "below the text", scroll: "y", grow: 1, basis: 0, wide: true, px: 8 }, below))
     : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, restore, words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 760, tall: true }, center));
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 776, tall: true }, center));
 }
