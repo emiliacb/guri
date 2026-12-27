@@ -57,7 +57,7 @@ test("the terminal does the same, with the keys and with the mouse", async () =>
   await terminal.press(ESCAPE, "\x0b", "museums");
   await terminal.sees("All of them");
   await terminal.click("Museums");
-  await terminal.sees("+ New page");
+  await terminal.sees("Wiki/Museums");
 });
 
 test("so does the window", async () => {
