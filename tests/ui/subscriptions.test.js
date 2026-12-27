@@ -39,20 +39,26 @@ afterAll(async () => {
 });
 
 test("in the browser an agent is subscribed with the mouse, and its level changed with the keys", async () => {
-  const chosen = (title) => until(async () => { await browser.press("ArrowDown"); return browser.value(`document.querySelector(".menu [data-highlighted]")?.innerText.includes("${title}")`); }, title);
+  const highlighted = () => browser.value('[...document.querySelectorAll(".menu [data-highlighted]")].at(-1)?.innerText.replace(/\\s+/g, " ").trim()');
+  const chosen = (title) => until(async () => { await browser.press("ArrowDown"); return (await highlighted())?.startsWith(title); }, title);
   await browser.clickOn("#left .channel", "sales", "right");
-  await browser.click(".menu .item", "Subscribe an agent");
-  await browser.has(".menu .item", "@mine");
-  await shot("web-subscribe");
+  await browser.click(".menu .item", "Agents");
+  await browser.has(".menu .item", "@helper");
+  expect(await browser.value('[...document.querySelectorAll(".menu .item")].find((one) => one.innerText.startsWith("@helper")).innerText')).toContain("Nothing");
   await browser.click(".menu .item", "@helper");
+  await browser.has(".menu .item", "Only when named");
+  await shot("web-agents");
+  await browser.click(".menu .marked", "Only when named");
   await isNow("mentions");
 
   await browser.gone(".menu");
   await browser.clickOn("#left .channel", "sales", "right");
-  await browser.has(".menu .item", "What @helper gets");
-  await chosen("What @helper gets");
+  await browser.has(".menu .item", "Agents");
+  await chosen("Agents");
   await browser.press("ArrowRight");
-  await browser.has(".menu .item", "Only when named");
+  await chosen("@helper");
+  await browser.press("ArrowRight");
+  await browser.has(".menu .item", "All messages");
   await shot("web-level");
   await browser.press("Home");
   await browser.press("Enter", "\r");
@@ -64,19 +70,17 @@ test("in the terminal the same", async () => {
   await terminal.press("#sales\r", LEFT);
   await terminal.chooses("#sales");
   await terminal.press("\x0f");
-  await terminal.sees("What @helper gets");
-  text("terminal-options");
-  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("What @helper gets"); });
+  await terminal.sees("Agents");
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("Agents"); });
+  await terminal.press("\r");
+  await terminal.sees("Only when named");
+  text("terminal-agents");
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("@helper"); });
   await terminal.press("\r");
   await terminal.sees("✓ All messages");
   text("terminal-level");
   await terminal.click("Nothing", { after: "Only when named" });
   await isNow("nothing");
-  await terminal.press("\x0f");
-  await terminal.click("Subscribe an agent");
-  await terminal.sees("@mine");
-  await terminal.press("\r"); // helper is the first one
-  await isNow("mentions");
 });
 
 test("in the window the same, and one that answers with the account of who asks cannot get everything", async () => {
@@ -84,12 +88,14 @@ test("in the window the same, and one that answers with the account of who asks 
   await desktop.press("#sales");
   await until(() => desktop.said("title") === "#sales");
   await desktop.press("channel options");
-  await desktop.press("What @mine gets");
+  await desktop.press("Agents");
+  await desktop.press("@mine");
   await desktop.sees("Only when named");
   expect(desktop.shown()).not.toContain("All messages");
   await desktop.key("escape");
   await desktop.press("channel options");
-  await desktop.press("What @helper gets");
+  await desktop.press("Agents");
+  await desktop.press("@helper");
   await desktop.press("All messages");
   await isNow("all");
 });

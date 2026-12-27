@@ -11,3 +11,10 @@ export function icon(name, { size = 14, color = "" } = {}) {
   node.style.color = color;
   return node;
 }
+
+/** The arrow of what opens in place or a menu: it points down, and page.css turns it up while that is open. */
+export function arrow(size) {
+  const node = icon("chevron-down", { size });
+  node.classList.add("arrow");
+  return node;
+}

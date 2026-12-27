@@ -160,7 +160,7 @@ test("the field over everything finds a channel, and creates one", async () => {
   await key("enter");
   await until(() => said("title") === "#terminal");
   await press("more channels");
-  await press("New channel…");
+  await press("New channel");
   await write("garden");
   await sees("Create #garden");
   await key("enter");
@@ -170,7 +170,7 @@ test("the field over everything finds a channel, and creates one", async () => {
 
 test("the menu of a channel gives it another name", async () => {
   await press("channel options");
-  await press("Rename…");
+  await press("Rename");
   expect(desktop.focus()).toBe("small name");
   desktop.state.window.write("small name", "");
   await write("orchard");
