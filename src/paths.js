@@ -536,7 +536,7 @@ export function createPaths(guri) {
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
     "model/ask": {
-      by: "plugin", params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
+      by: "plugin", params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "asking a model that spends your key, as often and with whatever it wants",
       /** With the key or the account that its path says it needs. */
       async run({ model, ...request }, who) {
         const payer = who.starter ?? who.person;

@@ -123,7 +123,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | plugin/notice | plugin | text. Tells the owner of something that they have to know of |
 | model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
-| chat/read, chat/summary | plugin | channels, last; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |
+| chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |

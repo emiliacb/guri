@@ -6,8 +6,6 @@
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
 
-const MOST = 50; // messages of each chat
-
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
 
@@ -102,23 +100,27 @@ export function readingPaths(guri) {
       }),
     },
     "chat/read": {
-      by: "plugin", params: ["channels", "last"], help: "the last messages of those chats and the one that opened each, of the ones that who asks can read",
-      run({ channels, last }, who) {
+      by: "plugin", params: ["channels"], help: "reading the last messages of every chat that who uses it can read",
+      run({ channels }, who) {
         const chats = chatsOf(channels, who);
         // What is not for everybody in a channel has a `child`, so whoever reads a summary can read all that it comes from.
         const found = guri.find(`m.id IN (SELECT id FROM (SELECT id, content, row_number() OVER (PARTITION BY channel ORDER BY id DESC) AS place FROM messages
-          WHERE channel IN (SELECT value FROM json_each(?)) AND content ->> '$.text' IS NOT NULL AND content -> '$.child' IS NULL) WHERE place <= ? OR id IN (SELECT value FROM json_each(?)))`,
-        JSON.stringify(chats.map(({ id }) => id)), Math.min(Number(last) || MOST, MOST), JSON.stringify(chats.map(({ opening }) => opening)));
+          WHERE channel IN (SELECT value FROM json_each(?)) AND content ->> '$.text' IS NOT NULL AND content -> '$.child' IS NULL) WHERE place <= 30 OR id IN (SELECT value FROM json_each(?)))`,
+        JSON.stringify(chats.map(({ id }) => id)), JSON.stringify(chats.map(({ opening }) => opening)));
         const messages = Map.groupBy(found, ({ channel }) => channel);
-        return chats.map(({ id, opening }) => ({ channel: id, opening, summary: found.find((one) => one.id === opening)?.content.summary, messages: (messages.get(id) ?? []).map(lineOf) }));
+        return chats.flatMap(({ id, opening }) => {
+          const { closed, summary: { by = who.plugin, ...summary } = {} } = messages.get(id)?.find((one) => one.id === opening)?.content ?? {};
+          if (closed) return []; // nothing of it can be read, nor its sentence saved
+          return { channel: id, opening, summary: by === who.plugin && summary.key ? summary : undefined, messages: messages.get(id).map(lineOf) };
+        });
       },
     },
     "chat/summary": {
-      by: "plugin", params: ["opening", "key", "text"], help: "keeping in the message that opened a chat the sentence that says what it does",
+      by: "plugin", params: ["opening", "key", "text"], help: "replacing the sentence that everybody sees on a chat",
       run({ opening, key, text }, who) {
         const [message] = guri.find("m.id = ?", Number(opening));
         if (!message || !chatsOf([message.channel], who).some((chat) => chat.opening === message.id)) throw new Fatal("there is no chat like that", 404);
-        guri.alter(message.id, { summary: { key: String(key), text: String(text) } });
+        guri.alter(message.id, { summary: { key: String(key), text: String(text), by: who.plugin } });
         return {};
       },
     },

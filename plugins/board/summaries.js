@@ -4,7 +4,6 @@ import { cut } from "guri";
 export const OFF = "off";
 const DEFAULT = "haiku";
 const AT_ONCE = 3;
-const LOOKED = 30; // messages of a chat, to find what its agent showed
 const READ = 12; // the last of them, which the model gets
 const LONGEST = 1500; // characters of each one
 const SHORT = 100; // a result that is not longer says itself
@@ -20,6 +19,7 @@ function createWriter(dir) {
   const waiting = new Map(); // by channel, as the two below
   const busy = new Map();
   const failed = new Map();
+  const written = new Map();
 
   async function run({ channel, opening, key, prompt, model, call, pass }) {
     try {
@@ -28,6 +28,7 @@ function createWriter(dir) {
       if (stop !== "end_turn" || !text) throw new Error(`the model ended with ${stop}`);
       const summary = { key, text: text.length > ROOM ? `${text.slice(0, ROOM - 1)}…` : text };
       await call("chat/summary", { opening, ...summary }, pass);
+      written.set(channel, { key, at: Date.now() });
     } catch (error) {
       failed.set(channel, { key, at: Date.now() });
       console.error(`the summary of a chat: ${error.message}`);
@@ -50,7 +51,9 @@ function createWriter(dir) {
 
   /** @returns {boolean} whether it is being written, or will be */
   return function ask(job) {
-    const { channel, key } = job;
+    const { channel, key, since } = job;
+    const saved = written.get(channel);
+    if (saved?.key === key && saved.at >= since) return false; // saved after this board read the chat
     const last = failed.get(channel);
     if (last?.key === key && Date.now() - last.at < RETRY_MS) return false;
     if (busy.get(channel)?.key === key) waiting.delete(channel);
@@ -98,13 +101,14 @@ export async function tellAll(chats, { call, settings, dir }) {
   const models = await call("model/offered");
   const name = chosen(settings, models);
   const model = models.find((one) => one.name === name)?.ready && name;
-  const found = new Map((await call("chat/read", { channels: chats.map(({ id }) => id), last: LOOKED })).map((one) => [one.channel, one]));
+  const since = Date.now();
+  const found = new Map((await call("chat/read", { channels: chats.map(({ id }) => id) })).map((one) => [one.channel, one]));
   const given = { model, jobs: [] };
   const told = new Map(chats.map((chat) => [chat.id, found.has(chat.id) ? tell(given, chat, found.get(chat.id)) : {}]));
   if (!given.jobs.length) return told;
 
   const { text: pass } = await call("pass/keep"); // a summary is written after this answers
   if (!writers.has(dir)) writers.set(dir, createWriter(dir));
-  for (const { job, card } of given.jobs) if (writers.get(dir)({ ...job, call, pass })) told.set(job.channel, card);
+  for (const { job, card } of given.jobs) if (writers.get(dir)({ ...job, since, call, pass })) told.set(job.channel, card);
   return told;
 }

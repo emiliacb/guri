@@ -1,5 +1,6 @@
 /** The summaries of the board, with a model that is not real. */
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { newKey } from "../../src/sealed.js";
 import { addPlugin, client, createData, createGateway, provider, settle, until } from "../setup.js";
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -209,4 +210,31 @@ test("the last image or link of the agent is in the card, and not the ones of th
   await write("page", "show me", [`Look: ${mark}`]);
   expect(await card()).toMatchObject({ image: { name, size: [1, 1] } });
   expect(await card()).not.toHaveProperty("link");
+});
+
+test("the sentence of another plugin is not on a card, and one that is saved without a plugin is still good", async () => {
+  const emilia = await start();
+  await add("trip", done("hotel"));
+  await cards(emilia);
+  await says(emilia, "trip", "a summary");
+  const { id, content: { summary } } = guri.find("m.id = ?", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id)[0];
+  expect(summary.by).toBe("board");
+  guri.alter(id, { summary: { key: summary.key, text: "an old one" } });
+  expect(await noteOf(emilia, "trip")).toBe("an old one");
+  expect(asked).toHaveLength(1);
+
+  await guri.call("chat/summary", { opening: id, key: summary.key, text: "a false one" }, { person: "emilia", plugin: "thief" });
+  expect(await noteOf(emilia, "trip")).not.toBe("a false one");
+  await says(emilia, "trip", "a summary");
+});
+
+test("a chat that is sealed and closed is not asked to the model", async () => {
+  const emilia = await start();
+  await add("trip", done("hotel"));
+  guri.seal(newKey());
+  guri.sql("UPDATE messages SET content = jsonb_set(content, '$.sealed', 'a.b.c') WHERE id = ?", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id);
+  expect(guri.find("m.id = ?", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id)[0].content.closed).toBe(true);
+  await cards(emilia);
+  await Bun.sleep(50);
+  expect(asked).toHaveLength(0);
 });

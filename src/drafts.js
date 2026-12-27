@@ -49,7 +49,7 @@ export function draftsOf(guri) {
           `It does ${does.join(", ")}.`,
           takes && `Its view takes the channel #${takes}, and what is inside it.`,
           others.length && `From now on it does ${others.join(", ")} in place of what does it now.`,
-          about?.uses?.length && `It asks guri for ${about.uses.join(", ")}.`,
+          about?.uses?.length && `It asks guri for: ${about.uses.map((path) => guri.paths.get(path)?.help ?? path).join("; ")}.`,
           plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
           `Its code will run on the computer of the gateway as who opened guri, and it can read everything that guri has. It is in ${folder}.`,
         ].filter(Boolean).join(" "),
