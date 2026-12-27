@@ -271,6 +271,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     menu: (...what) => menu.act(...what),
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
+    grow: navigation.grow,
     seek(start, at) {
       from = at;
       navigation.seek(start ?? undefined);

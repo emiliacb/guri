@@ -257,13 +257,14 @@ function openScreen(app, attach, { saved, save }) {
       small: line, colorOf: app.colorOf, place: places[where], dragged: drag.in(where),
       tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
+      grow: () => { navigation.grow(); redraw(); },
       home: navigation.home,
       does: (row, index) => ({
         open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...(!path && !row.apart && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
+        ...(!path && !row.does && !row.back && !row.bottom && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
       }),
     };
   }

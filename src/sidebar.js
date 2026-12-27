@@ -94,6 +94,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   /** Gives all the list to a channel, with the keys if they asked for it. */
   function showAll(id, clicked) {
     roots.push({ id, taken: MORE });
+    delete state.folded[ARCHIVE.slice(1)];
     side = clicked ? undefined : { where: "left", id };
   }
 
