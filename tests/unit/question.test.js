@@ -7,7 +7,7 @@ let sent, works, task, app, question, written;
 beforeEach(() => {
   [sent, works, written] = [[], true, ""];
   task = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
-  app = { state: { channel: 31 }, places: () => [{ id: 31, task }, { id: 1 }] };
+  app = { state: { channel: 31, hosts: {} }, places: () => [{ id: 31, task }, { id: 1 }] };
   question = createQuestion({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (path, { answers }) => { sent.push([...answers]); return works ? {} : undefined; } });
 });
 const press = (...keys) => keys.map((key) => question.press(key)).at(-1);

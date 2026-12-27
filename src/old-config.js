@@ -6,12 +6,12 @@ import { constants, copyFileSync, existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { writeConfig } from "./config.js";
 
-/** The same settings with the names of now. What had another name at the first level was of a plugin, also if it is not there today. */
+/** The same settings with the names of now. Any other name at the first level but `talks` was of a plugin, also if it is not there today. */
 export function renamed(old) {
   if (["server", "defaults", "plugins", "shortcuts"].some((name) => Object.hasOwn(old, name))) return old;
-  const { listen, url, proxies, web, master_key: move_key, keys: people, off, channels: { "/": defaults, ...channels } = {}, ...plugins } = old;
+  const { listen, url, proxies, web, master_key: move_key, keys: people, off, talks, channels: { "/": defaults, ...channels } = {}, ...plugins } = old;
   for (const name of [off ?? []].flat()) plugins[name] = { ...plugins[name], enabled: false };
-  const config = JSON.parse(JSON.stringify({ server: { listen, url, proxies, web }, defaults, channels, plugins, shortcuts: { move_key, people } }));
+  const config = JSON.parse(JSON.stringify({ server: { listen, url, proxies, web }, defaults, channels, plugins, shortcuts: { move_key, people }, talks }));
   return Object.fromEntries(Object.entries(config).filter(([, section]) => Object.keys(section ?? {}).length));
 }
 

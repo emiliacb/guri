@@ -5,6 +5,7 @@ use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use crate::chord::chord;
+use crate::drag;
 use crate::motion;
 use crate::ui::{Ui, act, files, number, say, string};
 
@@ -474,6 +475,7 @@ impl Drawing<'_> {
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
+        made = drag::drag(node, made, self.ui, self.color("hover"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

@@ -199,11 +199,13 @@ async function withMachines(work) {
   guri.saveConfig(guri.config = { ...guri.config, plugins: { boat: { url: boat.url } } });
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
+  await guri.call("PATCH /config", { host: "boat" }, { person: "emilia" });
   try { await work(boat); } finally {
     await settle(guri);
     const { plugins: _, ...config } = guri.config;
     guri.saveConfig(guri.config = config);
     guri.readPaths();
+    await guri.call("PATCH /config", { host: "here" }, { person: "emilia" }); // without choosing it nothing would run there
     boat.close();
   }
 }

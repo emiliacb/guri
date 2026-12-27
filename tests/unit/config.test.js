@@ -26,9 +26,10 @@ test("the guide of config.json has every field, and no other one", () => {
 test("the names that nobody reads are told to the owner without their values, and stay", async () => {
   guri.create("trip", "emilia");
   const text = JSON.stringify({
-    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", bash: ["SECRET"] },
+    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "here", bash: ["SECRET"] },
     channels: { terminal: { bash: true, effort: "high" }, bash: true, trip: "SECRET", nowhere: {} },
-    plugins: { boat: { type: "small", size: "SECRET", enabled: true }, lamp: { any: 1 }, nothing: {}, claude: false },
+    talks: { ana: { 3: { pinned: true, at: 5 } } },
+    plugins: { board: { summaries: "off" }, boat: { type: "small", size: "SECRET", enabled: true }, lamp: { any: 1 }, nothing: {}, claude: false },
     shortcuts: { move_key: "m", master_key: "m", people: { ana: { search: "main+f", find: "SECRET" } } },
   });
   writeFileSync(path, text);

@@ -3,7 +3,10 @@
  */
 
 /** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. */
-export const canEdit = ({ person, edited, content: { text, system, child, first, ended, quiet } }) => Boolean(text) && !system && !child && !first && !ended && !quiet && !(person && !edited && text.startsWith("/"));
+export const canEdit = ({ person, edited, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
+
+/** Whether a message has a sticker that the person does not have. */
+export const canKeep = (app, { content: { sticker } }) => Boolean(sticker) && !app.me().stickers?.some((one) => one.sticker === sticker);
 
 const CHANGED = 409; // what the gateway answers to who did not have the last version
 

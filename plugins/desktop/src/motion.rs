@@ -83,6 +83,9 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     if let Some(x) = number(node.get("x")) {
         made = made.offset(x, 0.0).offset_motion(curve(out(0.18).into()));
     }
+    if let Some(y) = number(node.get("y")) {
+        made = made.offset(0.0, y).offset_motion(Anim::INSTANT).paint_order(1);
+    }
     if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
     }

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
 import { tryOut } from "../../src/gateway.js";
 import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { discOf } from "../stickers.js";
 import { PHONE, SECRET, TOKEN, VERIFY, deliver, deliverMessages, eventOf, messageFrom, openGraph } from "../whatsapp.js";
 
 const ME = "US.13491208655302741918";
@@ -179,7 +180,7 @@ test("what others wrote is not taken as of who sends it, and news are not messag
   await arrive(guri, messageFrom(ME, "", { type: "reaction", reaction: { emoji: "👍" } }), messageFrom(ME, "", { type: "system", system: { type: "user_changed_user_id" } }));
   expect(graph.sent).toEqual([]);
   await arrive(guri, messageFrom(ME, "/help", { context: { forwarded: true } }), messageFrom(ME, "/help", { context: { frequently_forwarded: true } }), messageFrom(ME, "", { type: "audio", audio: { id: "1" } }));
-  expect(texts()).toEqual([expect.stringContaining("what you forward"), expect.stringContaining("what you forward"), "I can only read text and photos."]);
+  expect(texts()).toEqual([expect.stringContaining("what you forward"), expect.stringContaining("what you forward"), "I can only read text, photos and stickers."]);
   expect(said(guri)).toEqual([]);
 });
 
@@ -236,6 +237,22 @@ test("a photo arrives with what they wrote below, and the token only goes to Met
   await arrive(guri, photo("78"), photo("79"));
   expect(texts().slice(1)).toEqual(["the token is only for Meta", "it is bigger than 10 MB", "WhatsApp: failed (100)"].map((text) => expect.stringContaining(text)));
   expect(said(guri)).toHaveLength(1);
+});
+
+test("a sticker arrives as one, and the one of a bot goes as one, or as its name if WhatsApp does not take it", async () => {
+  const guri = await linked();
+  guri.stickers.add("emilia", "moon", await guri.stickers.keep(discOf(40, 80).toString("base64")));
+  graph.media.set("7", discOf(90, 90, [20, 120, 200]));
+  provider.answers.push(":moon:", ":moon:");
+  await arrive(guri, messageFrom(ME, "", { type: "sticker", text: undefined, sticker: { id: "7", mime_type: "image/webp", animated: false } }));
+  expect(guri.find("a.name = 'emilia' AND m.content ->> '$.text' = ':sticker:'")[0].content.sticker).toMatch(/\.webp$/);
+  expect(lastRead()).toContain('"media_type":"image/webp"');
+  expect(graph.sent).toEqual([{ to: ME, sticker: "501" }]);
+  expect(await new Bun.Image(graph.media.get("501")).metadata()).toEqual({ width: 512, height: 512, format: "webp" });
+
+  graph.fail = ({ path }) => path.endsWith("/media") ? { code: 100 } : undefined;
+  await arrive(guri, messageFrom(ME, "another"));
+  expect(texts().at(-1)).toBe(":moon:");
 });
 
 test("a message is marked as read, with the sign of typing, only when a bot is on it", async () => {

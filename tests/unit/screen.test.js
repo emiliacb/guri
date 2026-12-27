@@ -30,7 +30,7 @@ function submit(text) {
 const here = (name) => until(() => state.channel !== null && app.placeName(state.channel) === name, () => `${name} is open, and not ${app.placeName(state.channel)}: ${state.notice}`);
 
 test("a text that is only a place goes there, and creates it if there is none", async () => {
-  for (const [text, name] of [["#terminal/trip", "#terminal/trip"], ["#terminal/'new trip'", "#terminal/new trip"], ['#"new trip"', "#new trip"], ["#'new trip'/x", "#new trip/x"], ["@guri/'my trip'", "@guri/my trip"], ["#terminal", "#terminal"], ["#2030", "#2030"]]) {
+  for (const [text, name] of [["#terminal/trip", "#terminal/trip"], ["#terminal/'new trip'", "#terminal/new trip"], ['#"new trip"', "#new trip"], ["#'new trip'/x", "#new trip/x"], ["#terminal", "#terminal"], ["#2030", "#2030"]]) {
     submit(text);
     await here(name);
   }
@@ -40,10 +40,39 @@ test("a text that is only a place goes there, and creates it if there is none", 
   expect(guri.channels()).toHaveLength(count);
 });
 
+test("one inside the conversation with an agent is a task, so its goal is asked for and the agent starts", async () => {
+  const goal = () => navigation.small()?.heading;
+  const ways = {
+    "a place written by hand": () => submit("@guri/'my trip'"),
+    "the field of the place": () => { navigation.seek("@guri/"); navigation.type("@guri/my trip"); navigation.finish(); },
+    "a name inside a row": () => app.visit("@guri/my trip"),
+  };
+  for (const way of Object.values(ways)) {
+    way();
+    await until(() => goal() === "The goal of @guri/my trip", () => `${goal()}: ${state.notice}`);
+    navigation.finish(); // nothing is written yet
+    expect(goal()).toBeDefined();
+    navigation.leave();
+    expect(guri.exists("guri/emilia/my trip")).toBe(false);
+  }
+  submit("@guri/'my trip'");
+  await until(goal);
+  navigation.type("the hotel is booked");
+  expect(navigation.drawer().items).toMatchObject([{ title: "Create @guri/my trip", help: "the hotel is booked" }]);
+  navigation.press("enter");
+  navigation.finish();
+  await here("@guri/my trip");
+  await settle(guri);
+  expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", task: { by: "emilia", agent: "guri", state: "needs" } });
+  submit("@guri/'my trip'/hotel");
+  await until(() => goal() === "The goal of @guri/my trip/hotel");
+  navigation.leave();
+});
+
 test("what cannot be created says why, and nobody is created by writing a name", async () => {
   submit("#terminal");
   await here("#terminal");
-  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden already exists", "#hidden/x": "there is no channel #hidden", "#public": "you are not in #public", "#public/x": "you are not in #public", "#Sales": "is not a valid channel" };
+  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden is private", "#public": "you are not in #public", "#public/x": "you are not in #public", "#Sales": "is not a valid channel" };
   const before = guri.channels();
   for (const [text, error] of Object.entries(errors)) {
     submit(text);

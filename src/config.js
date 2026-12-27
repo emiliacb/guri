@@ -9,6 +9,7 @@ import { KEYS, changed, warningOf } from "./keys.js";
 
 /** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
+  host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
@@ -18,7 +19,7 @@ export const DEFAULTS = {
   bash_chars: { first: 25_000, title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
 };
 
-/** What config.json can say, besides the shortcuts of each person and what is of each plugin. skills/edit-config says what each one is. */
+/** What config.json can say, besides the shortcuts and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
 export const FIELDS = {
   server: ["listen", "url", "proxies", "web"],
   defaults: ["bots", "private", ...Object.keys(DEFAULTS)],
@@ -58,8 +59,9 @@ function changeConfig(guri, change) {
   guri.onSettings();
 }
 
-function checked(name, value) {
-  const { choices, min, max } = Object.hasOwn(DEFAULTS, name) ? DEFAULTS[name] : {};
+function checked(guri, name, value) {
+  const { choices: given, min, max } = Object.hasOwn(DEFAULTS, name) ? DEFAULTS[name] : {};
+  const choices = typeof given === "function" ? given(guri) : given;
   if (choices?.includes(value)) return value;
   if (choices) throw new Fatal(`${name} can be ${choices.join(", ")}`, 400);
   if (min === undefined) throw new Fatal(`${name} cannot be changed here. It can be ${Object.keys(DEFAULTS).join(", ")}`, 400);
@@ -70,7 +72,7 @@ function checked(name, value) {
 
 /** Changes what every channel has if it does not say another thing. All of the values, or none if one is wrong. */
 export function setDefaults(guri, values) {
-  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(name, value)]);
+  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(guri, name, value)]);
   if (!given.length) throw new Fatal("say what to change", 400);
   changeConfig(guri, (config) => Object.assign(config.defaults ??= {}, Object.fromEntries(given)));
   return given.map(([name, value]) => `${name}: ${value}`).join("\n");
@@ -101,6 +103,13 @@ export function setKeys(guri, person, name, keys) {
   guri.onChange();
   return warningOf(mine, name);
 }
+
+/**
+ * The private conversations that a person pinned or moved, by the id of the channel: whether it is `pinned`, and when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
+ * @returns {Record<string, { pinned?: boolean, at?: number }>}
+ */
+export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
+export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
@@ -181,7 +190,7 @@ export function unknownIn(config, guri) {
   /** The ones of an object that are not known, or itself if it is not one. */
   const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
   return [
-    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins"]),
+    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
     ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),

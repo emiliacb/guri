@@ -1,5 +1,5 @@
 /** The tasks, where somebody asked for them: one says how it is, and more than one how many are done, with each one inside. */
-import { lineOf, plainText } from "guri/ui";
+import { isMet, lineOf, plainText } from "guri/ui";
 import { avatar, col, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
@@ -8,7 +8,7 @@ export const nameOf = ({ name }) => name.split("/").at(-1);
 
 /** One task: whose it is, and what it needs or does. */
 function taskRow(app, { id, task, ...place }, isPicked) {
-  const says = task.state === "working" ? "Working now" : plainText(lineOf(task));
+  const says = plainText(lineOf(task, task.state === "working" ? "Working now" : undefined));
   return row({ key: `task ${id}`, h: HIGH, px: 8, gap: 9, radius: 8, wide: true, hover: "hover", role: "button", label: `${nameOf(place)}: ${says}`, do: ["go", id], ...(isPicked && { ring: true }) },
     avatar(app, task.agent, 18), text(nameOf(place), { weight: 500, cut: true, maxw: 232 }),
     row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: task.state === "needs" ? "accent" : "quiet" })));
@@ -23,7 +23,7 @@ export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: 
  * @param {{ key: string, open: boolean, picked?: number }} how whether each one is seen, and the channel that the arrows are on
  */
 export function tasksNode(app, places, { key, open, picked }) {
-  const done = places.filter(({ task }) => task.state === "done").length;
+  const done = places.filter(({ task }) => isMet(task)).length;
   const says = done === places.length ? "All done" : `${done} of ${places.length} done`;
   const isOpen = open || places.some(({ id }) => id === picked);
   return col({ key, wide: true, maxw: 472, ...(places.length > 1 ? { gap: 8 } : { pt: 4 }) },

@@ -211,8 +211,11 @@ function advanced(guri) {
   const unknown = unknownIn(guri.config, guri);
   return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
     const count = own(name);
-    const value = guri.setting(name, "/");
-    const facts = choices ? { choices: withNow(choices.map((one) => ({ value: one, title: one })), value) } : { kind: "number", min, max };
+    const isHost = name === "host";
+    const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
+    const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
+    const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
+    if (isHost && facts.choices.length < 2) return undefined;
     return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
   }) }];
 }

@@ -1,9 +1,9 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, editedBy, lineOf, loadingText, writtenBy } from "guri/ui";
+import { activityOf, answeredIn, answersOf, editedBy, isMet, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
-import { clean, fit, tint } from "./text.js";
+import { clean, fit, short, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
 const PLACE = "TEXT"; // where the text goes in a prompt
@@ -28,19 +28,24 @@ function cardText({ name, ...child }, picked) {
   return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
 }
 
-/** The rows of a message, with one more if nobody wrote it at that moment, and a last one if it was edited. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-export function messageRows({ person, author, content, waiting, color, edited }, width, again = false, picked = false) {
+/** What a message quotes, in one row. */
+export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
+
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
+export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
-  const text = clean(content.text ?? "");
+  const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
   const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
   const says = writtenBy({ person, content });
+  if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
+  if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
 
   if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
@@ -50,8 +55,8 @@ export function messageRows({ person, author, content, waiting, color, edited },
 export function tasksRows({ message, tasks, text }, width, colorOf, picked) {
   const [, first] = messageRows({ ...message, content: { text } }, width);
   return ["", first, ...tasks.map(({ id, content: { child: { name, task } } }) => {
-    const says = task.state === "working" ? "Working now" : lineOf(task);
-    const title = `${task.state === "done" ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
+    const says = lineOf(task, task.state === "working" ? "Working now" : undefined);
+    const title = `${isMet(task) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
     return `${margin} ${face(task.agent, colorOf(task.agent))}${paint(id === picked ? 7 : task.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
   })];
 }
@@ -71,5 +76,5 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-/** What goes before the input: the name of the channel, or in gray that there is none. */
-export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "no channel", paint(90, "no channel> "));
+/** What goes before the input: the name of the channel, or a gray # if there is none. */
+export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "#", paint(90, "#> "));

@@ -78,7 +78,7 @@ test("what the bots ask each other does not notify, and what comes out of it doe
   await say(guri, "@guri plan it");
   expect(reasons(guri, "terminal")).toBe("- - - answer");
 
-  guri.create("@guri/trip", "emilia");
+  guri.channelId("guri/emilia/trip");
   const before = guri.lastId();
   provider.answers = [[["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/trip", text: "plan the trip" }) }]], "I am on it", "the plan"];
   await say(guri, "plan my trip there", "guri/emilia");

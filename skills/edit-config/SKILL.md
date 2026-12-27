@@ -34,6 +34,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 |---|---|
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
 | `defaults.private` | `true` if nobody else can join, not even who is in the channel above. `false` |
+| `defaults.host` | Where the agents run their commands when nobody chooses another place: `here`, the computer of the gateway, or one that a plugin adds, like `boat` |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
 | `defaults.max_steps` | The most that an agent can do for one answer, 25 |
 | `defaults.max_tokens` | The most that an agent can write in one step, with what it thinks, 16000 |
@@ -49,12 +50,17 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `shortcuts.move_key` | The character that takes a channel or a status of the sidebars, to move it with the arrows. `"m"` |
 | `shortcuts.people` | By person, the ones that they changed, like `{ "ana": { "main": "option", "search": "main+f" } }`. Better in Shortcuts of the settings, which checks them |
 
+## talks
+
+`talks` has, by person, the private conversations that they pinned or moved. guri writes it: there is nothing to edit by hand.
+
 ## plugins
 
 What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
+| `plugins.board.summaries` | The model that writes the summaries of the tasks, or `off`. `"haiku"` |
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |

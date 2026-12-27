@@ -1,6 +1,6 @@
 # whatsapp
 
-Talk with the bots from WhatsApp, by the Cloud API of Meta, the official one. It has text and photos, one person in each conversation.
+Talk with the bots from WhatsApp, by the Cloud API of Meta, the official one. It has text, photos and stickers, one person in each conversation.
 
 ## Read this first: Meta may not allow it
 
@@ -52,5 +52,5 @@ At the prices of December 2026, what you send to the number is free, and what th
 - Groups are ignored, and what is forwarded is not read, because somebody else can have written it. Voice messages and files are not read either.
 - A person is their id in WhatsApp and not their number. With another number, link it again.
 - Meta can read everything that goes through here: it is not encrypted from end to end up to guri.
-- Photos need a gateway on macOS, as in the rest of guri.
+- Photos need a gateway on macOS, as in the rest of guri. A sticker works anywhere. One that moves is only its first picture, and an answer that waited for you to write is the name of its sticker.
 - `whatsapp.db`, in the folder of the data, has the ids of the messages of the last days, and what is still to be read or sent.

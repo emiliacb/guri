@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { chmodSync, lstatSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isOff, ownOf } from "../../src/config.js";
+import { isOff, ownOf, talksOf } from "../../src/config.js";
 import { tryOut } from "../../src/gateway.js";
 import { renamed } from "../../src/old-config.js";
 import { ROOT, addPlugin, close, createData, createGateway, createGuri } from "../setup.js";
@@ -28,6 +28,10 @@ const SHAPES = {
   ],
   "off with one name, and a plugin that has false": [{ channels, off: "routines", boat: false }, { defaults: FIRST, plugins: { boat: false, routines: { enabled: false } } }],
   "shortcuts": [{ channels, keys: { ana: { main: "option", search: "main+f" } } }, { defaults: FIRST, shortcuts: { people: { ana: { main: "option", search: "main+f" } } } }],
+  "where it runs, the summaries and the private conversations that are pinned": [
+    { channels: { "/": { ...FIRST, host: "boat" } }, boat: {}, board: { summaries: "off" }, talks: { ana: { 3: { pinned: true, at: 5 } } } },
+    { defaults: { ...FIRST, host: "boat" }, plugins: { boat: {}, board: { summaries: "off" } }, talks: { ana: { 3: { pinned: true, at: 5 } } } },
+  ],
   "what nobody reads": [
     { channels: { "/": { ...FIRST, bash: ["ana"] }, terminal: { bash: true } }, agents: { guri: { model: "x" } } },
     { defaults: { ...FIRST, bash: ["ana"] }, channels: { terminal: { bash: true } }, plugins: { agents: { guri: { model: "x" } } } },
@@ -52,6 +56,7 @@ for (const [title, [old, now]] of Object.entries(SHAPES)) {
     for (const [path, own] of Object.entries(old.channels ?? {})) for (const [name, value] of Object.entries(own)) expect(guri.setting(name, path)).toEqual(value);
     const { master_key = "m", off = [] } = old;
     expect(guri.master()).toBe(master_key);
+    expect(talksOf(guri.config, "ana")).toEqual(old.talks?.ana ?? {});
     for (const name of guri.plugins.names()) {
       expect([name, isOff(name, guri.config)]).toEqual([name, [off].flat().includes(name)]);
       expect([name, Boolean(ownOf(name, guri.config))]).toEqual([name, Boolean(old[name]) || [off].flat().includes(name)]);

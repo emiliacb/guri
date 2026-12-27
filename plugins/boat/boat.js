@@ -6,7 +6,7 @@
  * Two users of the machine keep the secrets apart: the commands of the bot run as guri, which cannot become another one, and a program
  * that has a secret runs as user, the one of boat, which has sudo. A secret only travels in `env` and `stdin`, which boat does not save.
  *
- * Nothing here runs anything on the machine of the gateway: if boat fails, the bot gets the error.
+ * If boat fails, the bot gets the error, and nothing runs in another place.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -97,13 +97,13 @@ function problem({ status, code, message, retryable, after }) {
 }
 
 /** @returns {Promise<Response>} one that is not an error */
-async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS, signal } = {}) {
+async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS } = {}) {
   if (!who.key) throw new Fatal("the boat API key is missing. Open the gateway again with --key, or with it in BOAT_API_KEY");
   const response = await fetch(settingsOf(who).url + path, {
     method,
     redirect: "error", // the key is only for boat
     timeout: false, // Bun cuts at five minutes by default
-    signal: AbortSignal.any([AbortSignal.timeout(ms), signal].filter(Boolean)),
+    signal: AbortSignal.any([AbortSignal.timeout(ms)]), // with the one of timeout() alone, Bun can leave the answer without an end
     headers: { authorization: `Bearer ${who.key}`, "content-type": "application/json", ...headers },
     body: body && JSON.stringify(body),
   }).catch((error) => { throw Object.assign(new Error(`boat does not answer: ${error.message}`), { lost: true, reason: "boat does not answer" }); });
@@ -118,7 +118,7 @@ const ask = async (...request) => (await send(...request)).json();
 /** Runs a command in a machine and waits for it. */
 async function execute(who, id, { command, user, env, input, seconds, maxChars = Infinity }) {
   const body = { command, user, env, stdin: input, timeoutSeconds: seconds + SPARE_SECONDS, stream: true };
-  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS, signal: who.signal });
+  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS });
   const ran = { output: "", errors: "" };
   let began = Date.now();
   let rest = "";
@@ -136,6 +136,12 @@ async function execute(who, id, { command, user, env, input, seconds, maxChars =
     }
   }
   throw new Error("boat cut the connection before the command ended. It may have been done: check it before you do it again");
+}
+
+/** Ends a program with its children, by the `mark` in its arguments. Boat goes on with a command that nobody listens to, and its API only stops the ones that it runs in the background. */
+async function kill(who, id, user, mark) {
+  const groups = `ps -ewwo pgid=,args= | awk '/^ *[0-9]+ \\/bin\\/bash -c "[$]@".* ${mark} / { print $1 }'`;
+  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, user, seconds: SPARE_SECONDS });
 }
 
 // ─── The machines ────────────────────────────────────────────────────────────────────────────────
@@ -265,12 +271,12 @@ function up(who, seconds, again) {
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
 
-/** agent/wake */
+/** host/boat/wake */
 export async function wake(_, who) {
   await up(who, 0, true);
 }
 
-/** agent/machines. It asks nothing to boat: what is not starting is on until boat stops it. */
+/** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
 export function list(_, { dir, call }) {
   const saved = memoryOf(dir).machines;
   const inMemory = [...machines].filter(([name, { now }]) => now && name.startsWith(`${dir} `)).map(([name]) => name.slice(dir.length + 1));
@@ -289,36 +295,41 @@ export function list(_, { dir, call }) {
 
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
-/** program/run. `Program` in src/gateway.js says what it takes and returns. */
+/** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run({ command, env, input, seconds, maxChars, home }, who) {
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(seconds, MAX_SECONDS);
   const [user, place] = home
     ? ["user", `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`]
     : ["guri", `export HOME=${HOME} USER=guri LOGNAME=guri; cd ${HOME}/workspace || exit 1`];
+  const mark = `run-${crypto.randomUUID()}`;
   // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
-  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
+  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
   const script = `/bin/bash -c ${quote(`${place}; ${maxChars ? `${program} | tail -c ${maxChars * 4}; exit \${PIPESTATUS[0]}` : program}`)}`;
 
   for (let tries = 1; ; tries++) {
     const id = await up(who, limit + SPARE_SECONDS, tries > 1);
+    who.signal?.throwIfAborted();
+    let ended = false;
+    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, user, mark).catch(() => {}); }; // again, because it can be about to start
+    who.signal?.addEventListener("abort", stop);
     try {
       return await execute(who, id, { command: script, user, env, input, seconds: limit, maxChars });
     } catch (error) {
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!error.passing || tries === 3) throw error;
       await Bun.sleep(error.wait ?? POLL_MS);
+    } finally {
+      ended = true;
+      who.signal?.removeEventListener("abort", stop);
     }
   }
 }
 
-/** bash/run, only to say in its `help` what is true here */
-export const bash = (_, { before }) => before();
-
-/** agent/place */
+/** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. A command is stopped after ${MAX_SECONDS} seconds at most. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. To see messages use read and recall, and to see the settings use config. You cannot change them with bash: if something of guri has to change, tell the person what and where.",
   ].join("\n\n"),
   commands: `as guri, in ${HOME}/workspace, in the machine that ${bot} has in boat for this channel and person`,

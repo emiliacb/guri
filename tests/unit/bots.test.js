@@ -20,7 +20,7 @@ test("in private it answers everything and remembers it, also in the channels in
   await say(guri, "and now?", "guri/emilia");
   expect(lastRead()).toContain("Tom");
 
-  expect(guri.channelPath(guri.create("@guri/trip", "emilia"))).toBe("guri/emilia/trip");
+  expect(guri.channelPath(guri.channelId("guri/emilia/trip"))).toBe("guri/emilia/trip");
   provider.answers = ["without an @"];
   expect(await say(guri, "hello", "guri/emilia/trip")).toBe("without an @");
   expect(lastRead()).not.toContain("Tom");

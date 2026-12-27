@@ -13,7 +13,7 @@ const lastOf = (text) => JSON.stringify(provider.requests.findLast(({ messages }
 /** With the channels guri/emilia/a and /b. */
 function createTwo(dir) {
   const guri = createGuri(dir);
-  for (const name of ["a", "b"]) guri.create(`@guri/${name}`, "emilia");
+  for (const name of ["a", "b"]) guri.channelId(`guri/emilia/${name}`);
   return guri;
 }
 /** As if the gateway died: nothing else is saved. */

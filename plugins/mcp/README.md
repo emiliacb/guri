@@ -15,7 +15,7 @@ In Accounts you also change a key, forget it, or end a login.
 ## Who can do what
 
 - A server is only of the person who added it. The bots use it for what that person asks, also in a routine or in a task that another bot gives them. To add or remove one, the person has to ask that bot.
-- **A local server is a program that runs as the user of the gateway, with everything that user can do.** So only the owner adds one, and the same for an address of this computer or of its network. When a plugin runs the commands of the bots somewhere else no bot can add one, because it would leave that place: the owner does it with a request to `POST /mcp/servers`.
+- **A local server is a program that runs as the user of the gateway, with everything that user can do.** So only the owner adds one, and the same for an address of this computer or of its network. A bot that runs its commands in another place cannot add one, because it would leave that place: the owner does it with a request to `POST /mcp/servers`.
 - Anybody else can add addresses on the internet, with https.
 - A bot does not ask before it uses a tool. If a server can delete or send things, give it a key that cannot.
 - What a tool answers is written by others. The bot is told that it is data and not orders, which helps but is not a guarantee.

@@ -29,9 +29,9 @@ afterAll(close);
 function work(all) {
   for (const [name, task] of Object.entries(all)) {
     const path = `${task.agent}/emilia/${name}`;
-    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
+    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...task };
     const isNew = !guri.exists(path);
-    const child = isNew ? guri.create(path, "emilia", task.agent) : guri.channelId(path);
+    const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
     if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child } });
   }
@@ -45,10 +45,11 @@ test("the right sidebar says that nothing needs the person, and then has each ta
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
     publish: { agent: "guri", state: "waiting", step: "After header" },
     texts: { agent: "guri", state: "done", result: "four lines" },
+    days: { agent: "guri", state: "archived" },
   });
   await has("#right .job", "Which price do people see first?");
   await has("#right .job .since", "1m 0");
-  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "Waiting", "publish", "Archived1"]);
+  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "Waiting", "publish", "Done", "texts", "Archived1"]);
 });
 
 test("a tab leaves the tasks of an agent, and the archived ones are opened", async () => {
@@ -56,7 +57,7 @@ test("a tab leaves the tasks of an agent, and the archived ones are opened", asy
   await gone("#right .job", "header");
   await click("#right .agent", "All");
   await click("#right .archive .open", "Archived");
-  await has("#right .archive .job", "Goal met");
+  await has("#right .archive .job", "days");
   await click("#right .archive .open", "Archived");
   await gone("#right .archive .job");
 });
@@ -111,13 +112,14 @@ test("a question is answered with the mouse, and with words", async () => {
 test("a conversation has how many of its tasks are done, and one line for each", async () => {
   await click("#goal .up", "Asked in #sales");
   await opens("#sales");
-  await click(".message .together", "1 of 4 done");
+  await click(".message .together", "1 of 5 done");
   await has(".task-line.needs", "Which price do people see first?");
   await has(".task-line.done", "Goal met");
   await click(".message .together");
   await gone(".task-line");
   await press("ArrowUp");
-  await has(".task-line.chosen", "texts");
+  await has(".task-line.chosen", "days");
+  await press("ArrowUp");
   await press("ArrowUp");
   await press("Enter", "\r");
   await opens("publish");
@@ -132,6 +134,12 @@ test("one that failed says it and how to go on", async () => {
   await click("#question .option", "Try again");
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
+});
+
+test("one that waits for a time says it, and nothing has to be done with it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await has("#right .job", "Waits until 31 Jan");
+  expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
 
 test("the one that works is stopped or archived in its row", async () => {

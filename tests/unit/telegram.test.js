@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
 import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { discOf } from "../stickers.js";
 import { openTelegram } from "../telegram.js";
 
 const { format, split } = await import("../../plugins/telegram/telegram.js"); // after setup.js, which is what lets a plugin import guri
@@ -88,7 +89,7 @@ test("only what a linked person writes in private reaches a bot", async () => {
   for (const field of [{ forward_origin: { type: "user" } }, { via_bot: { id: 9 } }]) telegram.write({ text: "/clear", ...field });
   telegram.write({ voice: {}, caption: "listen" });
   await readAll();
-  expect(texts()).toEqual([expect.stringContaining("forwarded"), expect.stringContaining("forwarded"), "I can only read text and photos here."]);
+  expect(texts()).toEqual([expect.stringContaining("forwarded"), expect.stringContaining("forwarded"), "I can only read text, photos and stickers here."]);
   expect([provider.requests, guri.agent("guri").model]).toEqual([[], "sonnet"]);
 });
 
@@ -107,6 +108,25 @@ test("a photo arrives with its text, in the biggest size", async () => {
   await until(() => texts().length);
   expect(lastRead()).toContain("look");
   expect(lastRead()).toContain('"media_type":"image/jpeg"');
+});
+
+test("a sticker arrives as one, and the one of a bot goes as one, or as its name if Telegram does not take it", async () => {
+  await linked();
+  const { name } = guri.stickers.add("emilia", "moon", await guri.stickers.keep(discOf(40, 80).toString("base64")));
+  telegram.files.set("disc", discOf(90, 90, [20, 120, 200]));
+  provider.answers.push(`:${name}:`, `:${name}:`);
+  telegram.write({ sticker: { file_id: "disc", emoji: "👋", width: 512, height: 512, is_animated: false, is_video: false } });
+  await readAll();
+  const [asked] = guri.find("a.name = 'emilia' AND m.content ->> '$.text' = ':👋:'");
+  expect(asked.content.sticker).toMatch(/\.webp$/);
+  expect(lastRead()).toContain('"media_type":"image/webp"');
+  expect([count("sendSticker"), texts()]).toEqual([1, []]);
+
+  telegram.fail = ({ method }) => method === "sendSticker" ? { error_code: 400, description: "Bad Request: no" } : undefined;
+  telegram.write({ sticker: { file_id: "moves", is_animated: true, thumbnail: { file_id: "disc" } } });
+  await readAll();
+  expect(guri.find("m.content ->> '$.text' = ':sticker:'")).toHaveLength(1);
+  expect(texts()).toEqual([":moon:"]);
 });
 
 test("a message that Telegram gives twice is answered once", async () => {

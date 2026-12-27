@@ -76,7 +76,7 @@ test("where others can read, nobody's mail is used", async () => {
     expect(await use(guri, SEARCH, {}, channel)).toContain("emilia does not let the agents use their account in this place");
   }
   expect(fake.requests).toHaveLength(length);
-  guri.create("@guri/trip", "emilia");
+  guri.channelId("guri/emilia/trip");
   expect(await use(guri, SEARCH, {}, "@guri/trip")).toContain("for emilia");
 });
 
