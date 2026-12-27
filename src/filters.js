@@ -45,7 +45,7 @@ export function weeksOf(day, { from, to } = {}) {
 // ─── The filters ─────────────────────────────────────────────────────────────────────────────────
 
 const isSpan = (value) => typeof value === "object" && value !== null;
-const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "…";
+const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(day.slice(0, 4) !== dayOf(new Date()).slice(0, 4) && { year: "numeric" }) }) : "…";
 
 /**
  * `isOn` says if it hides something, `fits` whether a card is still seen, `takes` whether a value can be kept, and `rows` what a person chooses in it: each one with what it `changes`.
