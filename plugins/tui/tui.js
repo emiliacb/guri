@@ -16,7 +16,7 @@ import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
-import { labelOf, loading, messageRows, pinnedRows, quoteRow, chatsRows } from "./message.js";
+import { labelOf, loading, messageRows, opening, pinnedRows, quoteRow, chatsRows } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { nameOf } from "./pressed.js";
 import { pressesOf } from "./presses.js";
@@ -128,7 +128,9 @@ function openScreen(app, attach, { saved, save }) {
   }
   function titleNow(address) {
     const card = previews.known(address);
-    return card && !card.isPicture ? clean(card.title) : undefined;
+    if (!card) return undefined;
+    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
+    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
   }
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
@@ -320,7 +322,7 @@ function openScreen(app, attach, { saved, save }) {
           const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
           const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); }, chosenCode);
           if (!child) codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
-          rows.push(...linked(own));
+          rows.push(...opening(linked(own), addresses, titleNow));
           if (addresses.size) shown.push({ addresses, start, end: rows.length });
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
           if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });

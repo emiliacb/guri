@@ -1,6 +1,6 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
@@ -59,6 +59,8 @@ pub struct Ui {
     pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
+    /// The pictures that were pressed to move.
+    pub played: HashSet<String>,
     /// The ones of the previews, which the field draws too.
     previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
@@ -168,7 +170,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
     }
 }
 
@@ -343,7 +345,7 @@ impl Ui {
                         Err(error) => eprintln!("the icon {name}: {error:?}"),
                     }
                 },
-                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data")),
+                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data"), string(&message, "still")),
                 "keys" => self.keys = value.clone(),
                 "menu" => if let Some(handle) = &self.handle {
                     if let Err(error) = handle.set_menu(bar_of(value)) {
@@ -424,11 +426,16 @@ impl Ui {
         }
     }
 
-    fn image(&mut self, name: &str, data: &str) {
+    /// One that moves has a `still` too, which is drawn for less motion and in the fields.
+    fn image(&mut self, name: &str, data: &str, still: &str) {
         if let Some(cache) = &self.cache {
             let image = cache.load(base64::decode(data));
+            let still = (!still.is_empty()).then(|| cache.load(base64::decode(still)));
             if name.starts_with("preview ") {
-                self.previews.borrow_mut().insert(name.to_string(), image.clone());
+                self.previews.borrow_mut().insert(name.to_string(), still.clone().unwrap_or_else(|| image.clone()));
+            }
+            if let Some(still) = still {
+                self.images.insert(format!("still {name}"), still);
             }
             self.images.insert(name.to_string(), image);
         }

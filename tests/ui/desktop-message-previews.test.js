@@ -1,7 +1,9 @@
 /** What the addresses of a message show in the window, with its program where somebody built it. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
+import { newFolder } from "../folders.js";
 import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
@@ -41,4 +43,26 @@ test("a message has its card and its picture, in the space that was kept, and an
 test("what is far from the screen waits, with its space", () => {
   expect(waiting().length).toBeGreaterThan(20);
   expect(nodes().find(({ nears }) => nears)).toMatchObject({ h: 236 });
+});
+
+test("a GIF moves, and for less motion it is still until it is pressed", async () => {
+  if (!isBuilt) return;
+  const folder = process.env.PICTURES ?? newFolder();
+  /** Whether what is seen changes by itself. */
+  const moves = async (name) => {
+    const seen = new Set();
+    for (let i = 0; i < 6 && seen.size < 2; i++) {
+      await desktop.ask({ picture: join(folder, name) });
+      seen.add(Bun.hash(await Bun.file(join(folder, name)).bytes()));
+    }
+    return seen.size > 1;
+  };
+  const bird = () => pictures().find(({ name }) => name.includes("moving.gif"));
+  say(`![a bird](${at("/file/moving.gif")})`);
+  await until(bird, "the GIF");
+  expect(await moves("window-gif.png")).toBe(true);
+  await desktop.ask({ do: "still" });
+  expect(await moves("window-gif-still.png")).toBe(false);
+  await desktop.press(bird().key);
+  expect(await moves("window-gif-played.png")).toBe(true);
 });
