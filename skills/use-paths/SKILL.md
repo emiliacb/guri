@@ -47,7 +47,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
 | GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names |
-| POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
+| POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
 | DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
@@ -63,17 +63,17 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
-| PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PATCH /config | owner | Any of host, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
-| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before. A channel of its own for the person who asks, and its result comes back once to who opened it |
+| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before, and in host where it runs, without it where the bot does. A channel of its own for the person who asks, and its result comes back once to who opened it |
 | task/done | bot | result, in a task whose goal is met |
 | task/failed | bot | why it cannot be |
 | task/ask | bot | questions, each with its text, why, many and options with a title and a note |
-| POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. A 409 if it asks another thing by now |
+| POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. Maybe host, as in POST /messages. A 409 if it asks another thing by now |
 | POST /channels/:channel/archive | person | Ends a task and stops it. Writing in it opens it again |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
@@ -102,7 +102,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | view/refresh | code | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | code | What the plugin of a way to log in uses |
-| program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
+| program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
+| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines, agent/machines/refresh | code | What the machine of each bot does, and that it changed |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |

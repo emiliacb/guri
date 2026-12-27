@@ -28,6 +28,7 @@ function wordsNode(app, { items, chosen }) {
 export function composerTree(app, { written, words, waiting, busyWith, far, hint, over, ways = [], away }) {
   const { state } = app;
   const name = app.titleOf(state.channel);
+  const host = app.host(state.channel);
   const work = app.work(state.channel);
   const stops = !written.trim() && Boolean(work);
   const waits = Boolean(written.trim() && work && (name.startsWith("@") || written.includes(`@${work.bot}`)));
@@ -44,6 +45,7 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
         col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", away, long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? (name ? `Message ${name}` : "Go to a channel to write in it") }),
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
           iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
+          host && row({ key: "host", h: 32, gap: 4, radius: 8, px: 6, hover: "hover", role: "button", label: `Where it runs: ${host.title}`, help: "Where it runs", do: ["host"] }, text(host.title, { size: 13, color: "quiet" }), icon("chevron-down", { size: 13 })),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),
           row({ key: "send", w: 32, h: 32, radius: 9, center: true, sinks: !off, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },

@@ -12,13 +12,15 @@ import "./sdk.js";
  * @param {HTMLTextAreaElement} options.field
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, attach: (files: File[]) => void, send: () => void, stop: () => void }} options.on
+ * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, send: () => void, stop: () => void }} options.on
  */
 export function createComposer({ where, tools, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   const place = button("place", "place");
   const attach = button("attach", "icon-button", icon("image", { size: 17 }));
+  const host = button("host", "place none");
+  const aside = withHint(host, "Where it runs");
   const send = button("send", "send");
   const sending = element("ui-button", "", send);
   const hint = withHint(sending, "");
@@ -28,9 +30,10 @@ export function createComposer({ where, tools, field, app, work, on }) {
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
   where.append(withHint(place, "Go to another place, or create one"), keys);
-  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, element("span", "space"), note, hint);
+  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, aside, element("span", "space"), note, hint);
 
   place.addEventListener("click", () => on.place(place));
+  host.addEventListener("click", () => on.host(host));
   attach.addEventListener("click", () => files.click());
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
@@ -55,6 +58,12 @@ export function createComposer({ where, tools, field, app, work, on }) {
       if (isNew(place, "name", name)) {
         place.replaceChildren(element("span", "", name || "no channel"), icon("chevron-down", { size: 13 }));
         place.classList.toggle("none", !name);
+      }
+      const runs = app.host(state.channel);
+      aside.hidden = !runs;
+      if (runs && isNew(host, "host", runs.title)) {
+        host.replaceChildren(element("span", "", runs.title), icon("chevron-down", { size: 13 }));
+        host.setAttribute("aria-label", `Where it runs: ${runs.title}`);
       }
       field.placeholder = name ? asks || `Message ${name}` : "Go to a channel to write in it";
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait

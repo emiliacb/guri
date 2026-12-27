@@ -339,6 +339,8 @@ function openScreen(app, attach) {
       ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
+    const host = app.host(state.channel);
+    if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel, "host") }, "  ");
     status.push(state.notice ? notice(state.notice) : hintsRow(navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
     const covered = 1 + room - visible.length + pinned.length;
     const texts = (view ? [] : thread.written).map((one) => {

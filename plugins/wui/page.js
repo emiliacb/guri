@@ -250,7 +250,7 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), redraw, close: focusField } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), attach: editor.attach, send: editor.submit, stop },
+    on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
   const words = createWords({ field, box, app, navigation });
