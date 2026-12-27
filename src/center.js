@@ -237,7 +237,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
-    const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
+    const { path } = [shown(), ...app.views()].find((view) => view?.kind === "pages"); // a sidebar asks for one over anything
+    const output = await edit(`${path.replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
     redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
