@@ -16,6 +16,7 @@ import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
+import { openTab, saveFile } from "./leave.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
@@ -162,19 +163,6 @@ function openChat(app) {
   function showOptions() {
     redraw();
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
-  }
-
-  function openTab() {
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    return (address) => address ? tab?.location.replace(address) : tab?.close();
-  }
-
-  function saveFile({ name, blob }) {
-    const href = URL.createObjectURL(blob);
-    Object.assign(document.createElement("a"), { href, download: name }).click();
-    setTimeout(() => URL.revokeObjectURL(href), 60_000); // the browser goes on reading it after the click
-    return "your downloads";
   }
 
   const both = () => [sidebars.left, sidebars.right];
