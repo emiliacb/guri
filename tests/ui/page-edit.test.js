@@ -1,13 +1,13 @@
 /** The one button of a page, which writes it and goes back to reading it, and the ways to see it. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway } from "../setup.js";
+import { createGateway, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
 const archive = (path) => guri.call("PATCH /channels/:channel", { channel: path, status: "archived" }, { person: "emilia" });
-const { click, close, errors, gone, has, login, open, press, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, press, value } = createBrowser(guri);
 
 beforeAll(async () => {
   guri.create("sales", "emilia"); // the terminal waits for it
@@ -69,4 +69,31 @@ test("in the terminal the ways to see a page are with its options, for the mouse
   await terminal.press("\x0f");
   await terminal.sees("Copy the page");
   expect(terminal.seen()).not.toMatch(/Source|Preview/);
+});
+
+test("the title of a page that is written gets another name in its place", async () => {
+  await guri.call("POST /wiki/pages", { name: "ideas", text: "one" }, { person: "emilia" });
+  await click("#left .row .open", "Ideas");
+  await has(".wiki h1", "Ideas");
+  await click(".mode");
+  await has(".mode[aria-label=Done]");
+  const retype = async (text) => {
+    await value('(() => { const h = document.querySelector(".wiki h1"); h.focus(); getSelection().selectAllChildren(h); })()');
+    await cdp("Input.insertText", { text });
+  };
+  const named = (name, what) => until(() => value(`document.querySelector("#header h1").textContent.includes("${name}")`), what);
+  await retype("Plans");
+  await press("Enter", "\r");
+  await named("Plans", "Enter saves");
+  await retype("Trips");
+  await value('document.querySelector(".wiki h1").blur()');
+  await named("Trips", "leaving it saves");
+  await retype("Never");
+  await press("Escape");
+  await has(".wiki h1", "Trips");
+  await retype(" ");
+  await press("Enter", "\r");
+  await has(".wiki h1", "Trips");
+  await named("Trips", "an empty name is not saved");
+  expect(errors).toEqual([]);
 });

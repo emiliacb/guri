@@ -39,10 +39,10 @@ export function createNaming({ window, redraw, focus }) {
       redraw();
     },
     /** The field, in the place that asked for it, as wide as what is written in it. Its letters are the ones of the name that it takes the place of. */
-    at(place, look = { size: 15, weight: 600 }, line = 22.5) {
+    at(place, look = { size: 15, weight: 600 }, line = 22.5, box = { h: line + 9.5, px: 6, radius: CORNER.medium, fill: "raised", border: "accent" }) {
       if (asked?.at !== place) return false;
-      return row({ key: "name box", h: line + 9.5, px: 6, minw: 48, radius: CORNER.medium, fill: "raised", border: "accent" }, col({ shrink: true },
-        text(window.field(FIELD).text, { ...look, color: "#00000000", pr: 2 }),
+      return row({ key: "name box", minw: 48, ...box }, col({ shrink: true },
+        text(window.field(FIELD).text, { ...look, color: "#00000000", pr: 2, ...(!box.px && { line }) }),
         col({ pin: [0, 0, 0, 0] }, { t: "field", key: FIELD, value: asked.start, picked: true, label: asked.hint, color: "text", line, ...look, submit: ["naming", "finish"], blur: ["naming", "finish"], keys: { escape: ["naming", "leave"] }, wide: true })));
     },
   };

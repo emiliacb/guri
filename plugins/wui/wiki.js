@@ -15,7 +15,8 @@ import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
 
 const CLOSED = "guri.titles-closed";
-const BESIDE = 840; // the narrowest page with the titles at its side // there while the person has the titles closed
+const BESIDE = 840;
+const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side // there while the person has the titles closed
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
@@ -164,7 +165,7 @@ export function createWiki(app, navigation, on) {
     archived.stop = "restore";
     const bar = createPageBar(field);
     const heading = element("h1");
-    const header = Object.assign(element("header", "", bar.node, heading, saves), { bar, heading });
+    const header = Object.assign(element("header", "", bar.node, heading, saves), { bar, heading, saves });
     retitles(heading);
     new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
     return element("div", "", header, archived, body);
@@ -203,7 +204,11 @@ export function createWiki(app, navigation, on) {
     body.classList.toggle("writing", isHalf);
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
-    top.querySelector(".saves").classList.toggle("needed", isHalf);
+    // On a phone they are in the free part of the line of the buttons, and take no room under the title.
+    for (const other of corner.querySelectorAll(":scope > .saves")) if (other !== top.saves) other.remove();
+    const slot = PHONE.matches ? corner : top;
+    if (top.saves.parentNode !== slot) slot.append(top.saves);
+    top.saves.classList.toggle("needed", isHalf);
     const name = mode === "preview" ? "Edit" : "Done"; // only Edit is understood as an icon alone
     if (turn.ariaLabel !== name || !turn.firstChild) {
       turn.ariaLabel = name;

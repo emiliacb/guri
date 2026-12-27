@@ -9,8 +9,8 @@ import { NOTE } from "./writer.js";
 /** Over the title of a page, the line of its buttons. */
 export const HEAD = 52;
 
-/** The column the header lines up with, so the drawing of its left button, 1.5 inside the icon, begins where the title of the page does. */
-export const headColumn = (room, listed) => room - 2 * (18.5 + Math.max(0, (room - (listed ? 243 : 24) - 776) / 2));
+/** The column of the header, so the name, 6 inside its box, begins where the title of the page does. */
+export const headColumn = (room, listed) => room - 2 * (14 + Math.max(0, (room - (listed ? 243 : 24) - 776) / 2));
 
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
@@ -83,7 +83,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     page && row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"]))); // Cancel and Save have their room from the start, so the title keeps its lines
   const listed = isWide && !isClosed && page?.outline.length > 0;
   // Nothing moves them: not the list, and not the writing.
-  const corner = page && row({ key: "page corner", pin: [12, 19, null, null], gap: 8 }, !page.archived && modeButton(page.mode), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
+  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, !page.archived && modeButton(page.mode), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring

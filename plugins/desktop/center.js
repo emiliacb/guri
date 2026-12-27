@@ -166,7 +166,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         titles.glides = false;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
         return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, glides, read: at, was: titles.was,
-          retyped: naming.at("page title", { size: 28, weight: 600 }, 33.6), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
+          retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);

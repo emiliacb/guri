@@ -130,17 +130,21 @@ test("the titles of a page that is shown inside another one are not titles of th
   const off = () => value('(() => { const page = document.querySelector(".wiki").closest(".page"); const { x, width } = document.querySelector(".wiki article").getBoundingClientRect(); return Math.round(x + width / 2 - page.getBoundingClientRect().x - page.clientWidth / 2); })()');
   /** Where the two buttons end and begin. */
   const spot = () => value('[document.querySelector(".mode").getBoundingClientRect().right, document.querySelector(".outline-button").getBoundingClientRect().left].join()');
-  /** From where the title begins to where the drawing of the left button does, which has 2 of its 24 parts empty. */
-  const drawing = () => value('(() => { const icon = document.querySelector("#header .side .icon").getBoundingClientRect(); return icon.x + icon.width / 12 - document.querySelector(".wiki h1").getBoundingClientRect().x; })()');
+  /** From where the title begins to where the name in the bar does. */
+  const named = () => value('(() => { const name = document.querySelector("#header h1 .part"); return name.getBoundingClientRect().x + parseFloat(getComputedStyle(name).paddingLeft) - document.querySelector(".wiki h1").getBoundingClientRect().x; })()');
+  /** How far the drawing of each button of a sidebar is from its end of the bar. */
+  const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list
   await has(".outline-button[aria-pressed=true]");
   await until(async () => await off() < -50, "the page makes room for the list");
   const at = await spot();
-  expect(Math.abs(await drawing())).toBeLessThan(1);
+  expect(await named()).toBeGreaterThan(0); // the title is near the edge, and the button is first
+  const [left, right] = await ends();
+  expect(Math.abs(left - right)).toBeLessThan(1);
   await click(".outline-button[aria-pressed=true]"); // beside Edit
   await until(async () => await off() === 0, "the page is in the middle");
   expect(await spot()).toBe(at);
-  await until(async () => Math.abs(await drawing()) < 1, "the header follows");
+  await until(async () => Math.abs(await named()) < 1, "the name goes to where the title does");
   await click(".mode");
   await has(".mode[aria-label=Done]");
   expect(await spot()).toBe(at); // nothing moves them
