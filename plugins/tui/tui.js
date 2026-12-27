@@ -1,11 +1,11 @@
 /** The full-screen terminal UI. openUi() loads it again when it changes, and `state` survives. */
-import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { areasAt, centerRows, linkRows, markLinks, roomOf } from "./center.js";
+import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
@@ -37,15 +37,6 @@ const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
-
-// ─── The mouse and the clipboard ────────────────────────────────────────────────────────────────────
-
-/** @returns {Promise<void>} */
-const copy = (text) => new Promise((done, fail) => {
-  const child = execFile("pbcopy", { env: { ...process.env, LC_ALL: "en_US.UTF-8" } }, (error) => error ? fail(error) : done());
-  child.stdin?.on("error", () => {}); // the callback already tells
-  child.stdin?.end(text);
-});
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -176,10 +167,9 @@ function openScreen(app, attach, { saved, save }) {
 
   function followSmall() {
     if (small === navigation.small() && turn === small?.turn) return;
-    const isWritten = small === navigation.small(); // from there, while it is open: what is left is not selected
-    small = navigation.small();
-    turn = small?.turn;
-    line = isWritten ? { text: small.start, at: small.start.length } : lineOf(small?.start);
+    const next = navigation.small();
+    line = small === next ? { text: next.start, at: next.start.length } : lineOf(next?.start); // written again while it is open: nothing is selected
+    [small, turn] = [next, next?.turn];
   }
 
   /** What is typed while a small field is open. */
