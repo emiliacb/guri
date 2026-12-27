@@ -543,7 +543,7 @@ export class Guri extends Db {
 
     if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
     const flag = (value) => value === undefined ? null : Number(Boolean(value));
-    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key ?? null, name);
+    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key === null ? "" : key ?? null, name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();
