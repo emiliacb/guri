@@ -210,7 +210,7 @@ test("Show all gives the list to that channel, with the keys, and Left gives it 
 });
 
 test("what is archived is seen while it has something new, and one that has all the list is not in it", () => {
-  app.known.push(...inside(7), { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" }, { id: 302, name: "#sales/old/two" });
+  app.known.push(...inside(7), { id: 303, name: "#wiki/old page", status: "archived" }, { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" }, { id: 302, name: "#sales/old/two" });
   app.state.channel = 1;
   expect(below()).not.toContain("old");
   app.fresh.add(301);
