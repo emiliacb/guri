@@ -41,7 +41,7 @@ const everyOf = (written) => String(written).trim().toLowerCase().replace(/^ever
 
 function stateOf(content) {
   const { next } = timesOf(content, Date.now());
-  return `${content.every} · ${content.stopped ? "stopped" : content.paused ? "paused" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`}`;
+  return `${wordsOf(content.every)} · ${content.stopped ? "stopped" : content.paused ? "paused" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`}`;
 }
 
 /** A routine as people and bots read it. */

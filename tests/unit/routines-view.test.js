@@ -89,6 +89,8 @@ test("how often is read and written in words, and the short form works too", asy
     expect(contents(guri)[0].every).toBe(kept);
   }
   expect(await change(guri, { id, every: "every minute" })).toContain("from 5m");
+  // What a bot reads can be written back as it is.
+  expect(await guri.call("POST /routines", { first: "10:00", every: "every 2 hours", text: "y" }, { person: "emilia" })).toContain("every 2 hours · next");
 });
 
 test("running more often does not write at once the time of today that passed", async () => {
