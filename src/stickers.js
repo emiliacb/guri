@@ -121,9 +121,9 @@ export function createStickers(guri) {
 
     /** Its file stays, because messages can have it. */
     remove(person, name) {
-      const [message] = guri.find("a.name = ? AND m.content ->> '$.name' = ? AND m.content ->> '$.sticker' IS NOT NULL AND m.content ->> '$.text' IS NULL", person, name);
+      const message = guri.find("a.name = ? AND m.content ->> '$.name' IS NOT NULL AND m.content ->> '$.sticker' IS NOT NULL AND m.content ->> '$.text' IS NULL", person).find(({ content }) => content.name === name);
       if (!message) throw new Fatal("you have no sticker with that name", 404);
-      guri.sql("UPDATE messages SET content = jsonb_remove(content, '$.sticker', '$.name') WHERE id = ?", message.id);
+      guri.alter(message.id, { sticker: null, name: null });
       known.delete(person);
       guri.onChange();
     },
