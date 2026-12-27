@@ -168,6 +168,11 @@ test("nobody gets a summary of what they cannot read, and the model neither", as
   expect(JSON.stringify(asked)).not.toContain("secret");
 });
 
+test("a plugin cannot ask a model that spends the account of a person", () => start().then(() => {
+  const ask = () => guri.call("model/ask", { model: "own", system: "", messages: [], tools: [], effort: "low", maxTokens: 10, seconds: 1 }, { plugin: "board", person: "emilia" });
+  return expect(ask()).rejects.toMatchObject({ status: 403 });
+}));
+
 test("the owner chooses the model, or none, and it says that it spends", async () => {
   const emilia = await start();
   const ana = await client(guri).login("ana");
