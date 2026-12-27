@@ -5,7 +5,7 @@ use rune::rune_json::Value;
 use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
 use crate::draw::is;
-use crate::ui::{Ui, number, string};
+use crate::ui::{DRAFT, Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
 
@@ -81,7 +81,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
         made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into())); // also in a list that is there at once
     }
     if let Some(x) = number(node.get("x")) {
-        made = made.offset(x, 0.0).offset_motion(curve(out(0.18).into()));
+        made = made.offset(x, 0.0).offset_motion(curve(out(number(node.get("lasts")).unwrap_or(180.0) / 1000.0).into()));
     }
     if let Some(y) = number(node.get("y")) {
         made = made.offset(0.0, y).offset_motion(Anim::INSTANT).paint_order(1);
@@ -90,7 +90,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
     }
     if let Some(field) = node.get("with").and_then(Value::as_str) {
-        made = made.opacity(f32::from(ui.fields.get(field).is_some_and(|field| field.edit.focused))).opacity_motion(slow);
+        made = made.opacity(f32::from(ui.fields.get(field).map_or(field == DRAFT && ui.in_draft, |field| field.edit.focused))).opacity_motion(slow);
     }
     if !less && node.get("sinks").and_then(Value::as_bool) == Some(true) {
         made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));

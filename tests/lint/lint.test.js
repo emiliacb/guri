@@ -9,7 +9,8 @@ const MAX_LINES = 500; // of code, without the blank ones and the comments
 const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md,rs}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).filter((path) => !path.includes("node_modules/")).sort();
 /** The plugins with a library, which their sdk/build.js makes from the packages of its package.json. */
 const LIBRARIES = { "plugins/wui": ["@ui-sdk/core", "@ui-sdk/web"], "plugins/mcp": ["@modelcontextprotocol/client"] };
-const made = (path) => Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk.js`);
+const RUBRIC = /^plugins\/(wui\/rubric\.js$|desktop\/rubric\/src\/)/; // each one is made by the build.js of its plugin
+const made = (path) => RUBRIC.test(path) || Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk.js`);
 const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), "utf8") }));
 const scripts = files.filter(({ path }) => path.endsWith(".js") && !made(path));
 
@@ -24,7 +25,7 @@ test("every script can be read", () => {
 });
 
 test(`no file has more than ${MAX_LINES} lines of code`, () => {
-  expect(wrong(files, ({ code }) => withoutComments(code).split("\n").filter((line) => line.trim()).length > MAX_LINES)).toEqual([]);
+  expect(wrong(files.filter(({ path }) => !made(path)), ({ code }) => withoutComments(code).split("\n").filter((line) => line.trim()).length > MAX_LINES)).toEqual([]);
 });
 
 test("nothing is imported or declared without using it", () => {

@@ -101,8 +101,7 @@ test("a long text keeps its line breaks, the arrows move in it, and Escape leave
 });
 
 test("the password is written twice, never seen, and what is wrong is said", async () => {
-  await press(DOWN);
-  await chooses("Password");
+  while (!chosen().includes("Password")) await press(DOWN); // below what the plugins add
   await press("\r");
   await sees("The password that you have");
   terminal.output = "";

@@ -12,7 +12,7 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-const SPEAKS = 4; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 9; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
 
 /**
@@ -22,6 +22,7 @@ const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo 
 export function createWindow(send) {
   const parts = new Map(); // what each one shows, to send only the ones that changed
   const fields = new Map(); // what is written in each one
+  let notes = 0; // how many were opened, because what is said of the one before can come late
   const drawn = new Set(); // the images that were made here and the program has
 
   /** What a node has in `svg` is sent once, before the first part that shows it. */
@@ -36,6 +37,7 @@ export function createWindow(send) {
     onSay: (_said) => {},
     onEnd: () => {},
     width: Infinity, // until the program says it
+    hasRubric: true, // until the program says that there is none for this computer
     send,
     /** Gets what the program says. */
     hear(said) {
@@ -43,7 +45,9 @@ export function createWindow(send) {
         console.error(`this is another version of the window: ${HOW_TO_BUILD}`);
         return window.onEnd();
       }
+      if (said.rubric === false) window.hasRubric = false;
       if (said.width !== undefined) window.width = said.width;
+      if (said.is !== undefined && said.is !== notes) return;
       if (said.typed !== undefined) fields.set(said.typed, { text: said.text, before: said.before, n: said.n });
       window.onSay(said);
     },
@@ -61,6 +65,11 @@ export function createWindow(send) {
       const { n } = window.field(name);
       fields.set(name, { text, before, n });
       send({ set: { field: name, text, before, n } });
+    },
+    /** Puts a text in the field of Rubric, as a new one. `within` is the key of what scrolls around it. */
+    openNote(name, text, marks, within) {
+      fields.set(name, { text, before: 0, n: 0 });
+      send({ note: { text, marks, within, is: ++notes } });
     },
     /** The next time that they are shown they are new ones. */
     forget(...names) {

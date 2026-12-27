@@ -22,13 +22,16 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
 :root:not([data-phone]) #right .top b { visibility: hidden; }
 
+/* Every row of the two sidebars is as high, as far from the next one and from the two edges, and one level more inside is one step more to the right. */
+nav { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
+.links, .tree, .rows, .over, .archive { display: flex; flex-direction: column; gap: var(--gap); }
 .links:not(:empty) { padding: 0 10px 10px; }
-.view-link { display: flex; align-items: center; height: 32px; border-radius: 8px; color: var(--quiet); }
+.view-link { display: flex; align-items: center; height: var(--row); border-radius: 8px; color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
 .view-link .act { margin-right: 4px; }
-.links:has(.row) { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 60%; }
-.links .view-link { flex: none; }
+.links:has(.row) { flex: 0 1 auto; min-height: 0; max-height: 60%; }
+.links .view-link, .tree > *, .rows > *, .over > *, .archive > * { flex: none; }
 .tree { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; } /* the pages of a wiki can be many, and the views and the channels stay */
 .links [data-starts] { margin-top: 30px; }
 .links [data-starts]::before { content: attr(data-starts); position: absolute; top: -22px; left: 0; color: var(--quiet); font-size: 12px; font-weight: 600; }
@@ -41,8 +44,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .note.failed { color: var(--bad); }
 
-.row { position: relative; display: flex; align-items: center; height: 32px; border-radius: 8px; color: var(--quiet); }
-.open { display: flex; align-items: center; gap: 8px; min-width: 0; height: 32px; border-radius: 8px; }
+.row { position: relative; display: flex; align-items: center; height: var(--row); border-radius: 8px; color: var(--quiet); }
+.open { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--row); border-radius: 8px; }
 .row .open { flex: 1; padding-left: 8px; }
 .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lead { display: grid; flex: none; place-items: center; width: 20px; color: var(--faint); }
@@ -56,13 +59,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 .current:is(.row, .view-link, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
 .unseen { color: var(--text); font-weight: 600; }
 
-/* What a row has inside is below it, under its name, with a line for each level that comes from the icon of the first one. */
-nav { --rail: 18px; }
-.nested, .naming { margin-left: calc(min(var(--depth, 0), 1) * (var(--rail) - 10px) + var(--depth, 0) * 14px); }
-.nested { height: 28px; font-size: 13.5px; }
-.nested .open { height: 28px; padding-left: 14px; }
-.nested .open::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(10px - var(--depth) * 14px); width: calc(var(--depth) * 14px); background: repeating-linear-gradient(90deg, var(--strong) 0 1px, transparent 1px 14px); pointer-events: none; }
-.all, .all .open { height: 24px; }
+/* What a row has inside is below it, under its name and a step to the right. */
+.naming { margin-left: calc(min(var(--depth, 0), 1) * (var(--indent) - 10px) + var(--depth, 0) * var(--step)); }
+.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
 .all .open { gap: 6px; color: var(--faint); font-size: 12px; }
 .all .total { font-variant-numeric: tabular-nums; }
 
@@ -71,12 +70,12 @@ nav { --rail: 18px; }
 .rooted { --ground: light-dark(#fdfcfb, #1c1a18); margin: 0 4px; border-radius: 10px; background: var(--ground); }
 .rooted :is(.list, .over, .archive) { padding-inline: 6px; }
 .over:not(:empty) { flex: none; padding-top: 4px; }
-.root { height: 36px; color: var(--text); font-weight: 600; }
+.root { color: var(--text); font-weight: 600; }
 .root .open { padding-left: 6px; }
 .root .back { position: relative; margin-left: 6px; }
 .root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--ground); }
 .end { height: 400px; margin-top: -400px; pointer-events: none; } /* what is seen near the end, so more of the list comes before it */
-.rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; border: 0; }
+.rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
 .turn .icon { transition: transform 150ms var(--ease-out); }
@@ -84,27 +83,29 @@ nav { --rail: 18px; }
 [data-by="keys"] .turn .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .turn .icon { transition: none; } }
 
-.status { height: 28px; margin-top: 12px; font-size: 12px; font-weight: 600; }
+.status { margin-top: 12px; font-size: 12px; font-weight: 600; }
 .rows > .status:first-child { margin-top: 0; }
-.status .open { gap: 4px; height: 28px; }
+.status .open { gap: 4px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .status .icon { transition: transform 150ms var(--ease-out); }
 .folded .open .icon { transform: rotate(-90deg); }
 [data-by="keys"] .status .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 
-.naming { padding: 0 2px; }
+.naming { position: relative; padding: 0 2px; }
 
-.plain { height: 28px; margin-top: 14px; padding: 0 4px 0 8px; }
+.plain { margin-top: 12px; padding: 0 4px 0 8px; }
 .rows > .plain:first-child { margin-top: 0; }
 .plain h2 { flex: 1; font-size: 12px; font-weight: 600; }
 
 /* ─── The work of the agents ─── */
 
-#right .tabs { flex: none; padding: 0 10px 6px; border-bottom: 1px solid var(--line); }
+#right .tabs { flex: none; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 #right:not(.drawer > nav) .top { display: none; }
-#right:not(.drawer > nav) .tabs { padding-block: 2px 3px; }
-#right .agents { max-width: none; }
+#right:not(.drawer > nav) .agent { min-width: 37px; height: 37px; border-radius: 9px; } /* with the air of .tabs and its line, as tall as the header of the center */
+#right:not(.drawer > nav) .agent .avatar { width: 31px; height: 31px; }
+#right:not(.drawer > nav) .tabs { padding: 7px; }
+#right:not(.drawer > nav) .agents { gap: 7px; }
 #right .list { padding-top: 8px; }
 .chat-over:not(:empty) { flex: none; border-bottom: 1px solid var(--line); background: var(--raised); }
 .row.chat-line { height: 40px; border-radius: 0; color: var(--text); }
@@ -114,16 +115,16 @@ nav { --rail: 18px; }
 .chat-line .news { margin: 0; }
 .job { height: auto; min-height: 48px; color: var(--text); }
 .job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }
-.about-job { flex: 1; min-width: 0; line-height: 1.35; }
+.about-job { flex: 1; min-width: 0; line-height: 19px; }
 .about-job b, .about-job small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .about-job b { font-weight: 500; }
-.about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; }
+.about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; line-height: 17px; }
 .job:has(.news) small { -webkit-line-clamp: 2; }
 .job .since { align-self: start; padding-top: 1px; color: var(--quiet); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .job .news { margin: 0; }
 .old .avatar { opacity: 0.55; }
 .old b { color: var(--quiet); }
-.archive:not(:empty) { flex: none; max-height: 38dvh; overflow: hidden auto; padding: 6px 10px 8px; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.archive:not(:empty) { flex: none; max-height: 38dvh; overflow: hidden auto; padding: 6px 10px 8px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .archive .status { margin-top: 0; }
 
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: var(--floating); }
@@ -142,21 +143,21 @@ nav { --rail: 18px; }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
 
-.me { display: flex; flex: none; align-items: center; gap: 9px; margin: 6px 8px 8px; padding: 7px 8px; border-radius: 9px; }
+.me { display: flex; flex: none; align-items: center; gap: 9px; margin: 6px 10px 8px; padding: 7px 8px; border-radius: 9px; }
 .me .name { flex: 1; font-weight: 500; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
   .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the dot, so the text does not move */
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
-  .row:not(:hover, :focus-within, .chosen) .extra { display: none; }
+  .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
-  .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
+  .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--glance); color: var(--text); }
   .status .open:hover { color: var(--text); }
   :is(.act, .start):hover { background: var(--hover); color: var(--text); }
   .tab:hover { color: var(--text); }
 }
-[data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { display: none; }
+[data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { visibility: hidden; }
 
 .drawer { display: flex; width: min(300px, 86vw); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--side); box-shadow: var(--floating); outline: 0; }
 .drawer nav { width: 100%; border: 0; }
@@ -164,9 +165,7 @@ nav { --rail: 18px; }
 .drawer #right { padding-right: env(safe-area-inset-right); }
 
 @media (max-width: 759.98px), (pointer: coarse) {
-  .row, .view-link, .open, .nested .open { height: 44px; }
-  .all, .all .open { height: 40px; }
-  .status, .status .open { height: 40px; }
+  nav { --row: 44px; }
   .act { width: 40px; height: 40px; }
   .start { min-width: 40px; min-height: 40px; }
   .tab { height: 40px; }
@@ -188,10 +187,10 @@ nav { --rail: 18px; }
   .links { flex: none; max-height: none; padding: 0 12px; }
   .tree { flex: none; overflow: visible; }
   .list { flex: none; padding: 0 12px; overflow: visible; }
-  .row.channel, .row.channel .open { height: 46px; border-radius: 23px; }
+  nav { --row: 46px; --indent: 50px; }
+  .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
-  nav { --rail: 26px; }
-  .nested.channel .open { padding-left: 20px; }
+  .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
   .block { flex: none; }
   .rooted { --under: calc(62px + max(20px, var(--low))); margin: 0 6px calc(-1 * var(--under)); border-radius: 20px; } /* it goes on under the foot */
   .rooted .list { padding-inline: 6px; }
@@ -214,6 +213,7 @@ nav { --rail: 18px; }
   #right .agent .news { box-shadow: 0 0 0 2px var(--side); }
   #right .list { padding-top: 0; }
   .row.chat-line { height: 48px; }
+  .row.chat-line .open { height: 100%; }
   .chat-line .open { padding: 0 24px; }
   .archive:not(:empty) { position: sticky; bottom: 0; margin-top: auto; padding: 6px 12px max(12px, var(--low)); background: var(--side); }
 

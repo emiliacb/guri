@@ -17,8 +17,9 @@ export function createMenu({ redraw, focus }) {
   const around = (at) => at.length > 1 ? all()[at[0]].inside : all();
 
   function close() {
+    const { back = "draft" } = menu.place;
     menu = undefined;
-    focus("draft");
+    focus(back);
   }
 
   function lineNode({ title, key, image, checked, inside }, at) {
@@ -53,11 +54,13 @@ export function createMenu({ redraw, focus }) {
 
   return {
     isOpen: () => Boolean(menu),
+    /** Whether the one of that key is open. */
+    isAt: (key) => menu?.place.key === key,
     keys: { up: ["menu", "step", -1], down: ["menu", "step", 1], right: ["menu", "inside"], left: ["menu", "back"], enter: ["menu", "enter"], space: ["menu", "enter"], escape: ["menu", "close"], tab: ["menu", "close"] },
     /**
      * @param {string} title the name of what it is for
      * @param {() => any[][]} groups of options, as navigation.options() gives them, and with an `image` if they have an icon. They are asked for each time that it is drawn
-     * @param {{ key?: string, side?: string, align?: string, x?: number, y?: number }} place what it goes next to, or a point
+     * @param {{ key?: string, side?: string, align?: string, x?: number, y?: number, back?: string }} place what it goes next to, or a point, and the field that gets the keys `back`
      */
     open(title, groups, place) {
       menu = { title, groups, place, chosen: [] };
@@ -70,7 +73,7 @@ export function createMenu({ redraw, focus }) {
       const inside = all()[chosen[0]]?.inside;
       let count = 0;
       return [x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }), away(key, ["menu", "close"]),
-        col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title }, text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
+        col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title || "Choices" }, title && text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
           groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))])),
         inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i])))];
     },
@@ -96,8 +99,9 @@ const BAR = [
  * What guri adds to the menu bar. What is a shortcut has its `name`, and the rest the usual keys of the system, unless the person gave them to a shortcut.
  * @param {any} shortcuts what navigation.shortcuts has
  * @param {boolean} isWaiting whether a combination is being chosen, and then the menu bar takes none
+ * @param {string[]} taken the ones that are of something else now
  */
-export const barOf = (shortcuts, isWaiting) => BAR.map(({ name, keys, ...item }) => {
+export const barOf = (shortcuts, isWaiting, taken) => BAR.map(({ name, keys, ...item }) => {
   const own = name ? pressedFor(shortcuts, name) : allPressed(shortcuts).includes(keys) ? "" : keys;
-  return { ...item, ...(name && { do: ["press", own] }), keys: isWaiting || own.length === 1 ? "" : own };
+  return { ...item, ...(name && { do: ["press", own] }), keys: isWaiting || own.length === 1 || taken.includes(own) ? "" : own };
 });

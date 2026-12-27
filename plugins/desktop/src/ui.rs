@@ -1,12 +1,17 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::Write;
+use std::rc::Rc;
 
 use crate::base64;
 use rune::rune_json::{Value, json, parse_owned};
+use rubric_window::field::{self, HasField};
+use rubric_window::{HAS_CORE, markdown, options};
+use rubric_window::note::{Note, styles};
+use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
-use rune::{AppHandle, Color, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+use rune::{AppHandle, Color, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
 /// A text that the person writes.
 pub struct Field {
@@ -15,14 +20,45 @@ pub struct Field {
     pub typed: u64,
 }
 
-#[derive(Default)]
+/// As Rubric draws Markdown, with the headings as big as markdown.js has them where a page is read.
+fn style_of(name: &str, colors: &Colors, style: &mut Style) {
+    markdown::style(name, colors, style);
+    if name.starts_with("heading") {
+        style.size = if matches!(name, "heading-1" | "heading-2") { 1.13 } else { 1.0 };
+    }
+}
+
+/// Of the field of the messages, in points. composer.js has the same.
+const HIGHEST: f32 = 304.0;
+
+/// The name of the field of Rubric where a page is written, which there is one of. writer.js has the same.
+pub const NOTE: &str = "note";
+/// How much of what scrolls fades at its top.
+const FADE: f32 = 24.0;
+
+/// The one of the messages, which is of Rubric too where it has a core. It and the note are never seen at once.
+pub const DRAFT: &str = "draft";
+
 pub struct Ui {
+    pub draft: field::Field,
+    /// Whether it is the one that is shown, whether it has the keys, and whether the ones that are pressed go to a sidebar.
+    shows_draft: bool,
+    pub in_draft: bool,
+    pub is_away: bool,
+    /// As the ones of a Field.
+    typed: u64,
+    pub note: field::Field,
+    /// Which one it is, and how many times its text changed.
+    is: u64,
+    edits: u64,
     pub parts: HashMap<String, Value>,
     pub fields: HashMap<String, Field>,
     /// The ones that the plugin forgot, while a tree still shows them: what closes is drawn with them.
     pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
+    /// The ones of the previews, which the field draws too.
+    previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
@@ -32,15 +68,35 @@ pub struct Ui {
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
+    /// Which place of a list the mouse is over with a card, by its column, its side and its number, and between which cards it would go, if it would move.
+    pub line: Option<((u64, String, u64), Option<u64>)>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
     /// Without a window nothing can open a menu of the system, so the plugin is told what it would have.
     pub headless: bool,
+    /// What the plugin was told the last time of the formats.
+    formats: RefCell<String>,
+    /// Where the last thing selected in the field of Rubric started.
+    pub selected: Cell<[f32; 4]>,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
+    /// Which line of the page that was read stays where it is, and how far below the top of what will scroll.
+    held: Option<(usize, f32)>,
+}
+
+/// The first line that will be seen whole in `page` when its title and `over` points more stay over what scrolls, or the last one. Nothing if it is not scrolled.
+fn held(all: &[ElementInfo], page: &str, over: f32) -> Option<(usize, f32)> {
+    let rect = |key: &str| all.iter().find(|one| !one.exiting && one.key.as_deref() == Some(key)).map(|one| one.rect);
+    let ([_, top, ..], [_, title, _, high]) = (rect(page)?, rect("page title")?);
+    if title >= top {
+        return None;
+    }
+    let lines = all.iter().filter_map(|one| Some((one.key.as_deref()?.strip_prefix("line ")?.parse().ok()?, one.rect[1] - top - high - over)));
+    let (below, above): (Vec<(usize, f32)>, Vec<_>) = lines.partition(|(_, at)| *at >= FADE);
+    below.into_iter().min_by(|a, b| a.1.total_cmp(&b.1)).or_else(|| above.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)))
 }
 
 /// The items that the plugin puts in the menu bar, after the ones that every app has.
@@ -100,6 +156,62 @@ fn colors(value: Option<&Value>) -> HashMap<String, Color> {
     pairs.iter().filter_map(|(name, one)| Some((name.clone(), rune::color::hex(one.as_str()?)?))).collect()
 }
 
+impl Default for Ui {
+    fn default() -> Self {
+        let previews = Rc::<RefCell<HashMap<String, Image>>>::default();
+        let mut note = field::Field::new(NOTE, "", style_of);
+        let mut draft = field::Field::new(DRAFT, "", style_of);
+        for field in [&mut note, &mut draft] {
+            let own = previews.clone();
+            field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
+        }
+        (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+    }
+}
+
+impl HasField for Ui {
+    fn field(&self) -> &field::Field {
+        if self.shows_draft { &self.draft } else { &self.note }
+    }
+    fn field_mut(&mut self) -> &mut field::Field {
+        if self.shows_draft { &mut self.draft } else { &mut self.note }
+    }
+    fn enter_pressed(&mut self, _: &mut Tx) -> bool {
+        if self.shows_draft {
+            say(json!({ "act": ["send"] }));
+        }
+        self.shows_draft
+    }
+    fn focus_changed(&mut self, is_focused: bool, _: &mut Tx) {
+        if self.shows_draft {
+            self.in_draft = is_focused;
+            return;
+        }
+        say(json!({ "within": is_focused, "is": self.is as i64 }));
+    }
+    fn link_pressed(&mut self, link: &str, _: &mut Tx) {
+        say(json!({ "act": [NOTE, "follow", link] }));
+    }
+    fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
+        say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
+    }
+    fn text_changed(&mut self, _: &mut Tx) {
+        if self.shows_draft {
+            self.typed += 1;
+            let text = plain(&self.draft);
+            return say(json!({ "typed": DRAFT, "text": text.as_str(), "before": utf16_of(&text, self.draft.note.head) as i64, "n": self.typed as i64 }));
+        }
+        self.edits += 1;
+        say(json!({ "typed": NOTE, "text": self.note.note.text(), "before": utf16_of(&plain(&self.note), self.note.note.head) as i64, "n": self.edits as i64, "is": self.is as i64 }));
+    }
+}
+
+/// The text of a field where each line break is one letter, as its places count them.
+fn plain(field: &field::Field) -> String {
+    field.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
+}
+
 fn has_field(node: &Value, name: &str) -> bool {
     (string(node, "t") == "field" && string(node, "key") == name) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has_field(child, name))
 }
@@ -118,7 +230,10 @@ impl Ui {
     fn find_fields(&mut self, node: &Value) {
         if string(node, "t") == "field" {
             let name = string(node, "key");
-            if !self.fields.contains_key(name) {
+            if HAS_CORE && name == DRAFT {
+                self.draft.hint = string(node, "hint").to_string();
+                self.is_away = node.get("away").and_then(Value::as_bool) == Some(true);
+            } else if !self.fields.contains_key(name) {
                 let mut edit = TextEdit::new(string(node, "value"));
                 if node.get("secret").and_then(Value::as_bool) == Some(true) {
                     edit = edit.secure();
@@ -132,6 +247,42 @@ impl Ui {
         for child in node.get("in").and_then(Value::as_array).unwrap_or(&[]) {
             self.find_fields(child);
         }
+    }
+
+    /// The key of the line of a heading of the note.
+    fn heading(&self, at: usize) -> Option<String> {
+        let note = &self.note.note;
+        let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
+        let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
+        Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+    }
+
+    /// Tells the plugin which formats has what is selected in the field, when that changes.
+    pub fn tell_formats(&self) {
+        if !HAS_CORE {
+            return;
+        }
+        let field = self.field();
+        let place = field.selected_at();
+        if let Some(place) = place {
+            self.selected.set(place);
+        }
+        let on: Vec<Value> = field.now().map(Value::from).collect();
+        let now = json!({ "on": Value::Array(on), "draft": self.shows_draft, "selected": place.is_some() });
+        let text = now.to_string();
+        if self.formats.replace(text.clone()) != text {
+            say(json!({ "format": now }));
+        }
+    }
+
+    /// Rune says that a field lost the keys when it is not drawn any more, and by then the other one is there.
+    fn show_draft(&mut self, shows: bool) {
+        if shows == self.shows_draft {
+            return;
+        }
+        self.field_mut().leave();
+        self.in_draft = false;
+        self.shows_draft = shows;
     }
 
     pub fn typed(&mut self, name: &str) {
@@ -154,11 +305,19 @@ impl Ui {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
+                    self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
                 }
                 "theme" => {
                     self.light = colors(value.get("light"));
                     self.dark = colors(value.get("dark"));
+                    let of = |dark| {
+                        let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
+                        Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
+                    };
+                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, light: of(false), dark: of(true), ..Theme::default() };
+                    let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
+                    self.draft.theme = Theme { height: 1.5, widest: f32::INFINITY, light: raised(false), dark: raised(true), ..self.note.theme };
                 }
                 "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
                     match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
@@ -173,7 +332,39 @@ impl Ui {
                         eprintln!("the menu bar: {error:?}");
                     }
                 },
-                "set" => self.set(value),
+                "set" => self.set(value, tx),
+                "note" if HAS_CORE => {
+                    self.note.note = Note::new(string(value, "text"));
+                    self.note.hint = "Write…".into();
+                    self.note.scroller = value.get("within").and_then(Value::as_str).map(str::to_string);
+                    self.note.shows_marks = value.get("marks").and_then(Value::as_bool) == Some(true);
+                    self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
+                    self.edits = 0;
+                }
+                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(&mut self.note, &value.to_string()) {
+                    eprintln!("the plugin of the field: {error}");
+                },
+                "answer" => if let Ok(number) = string(value, "number").parse() {
+                    let card = value.get("card").map(Value::to_string);
+                    let shown = std::mem::replace(&mut self.shows_draft, value.get("draft").and_then(Value::as_bool) == Some(true)); // each field has its own numbers
+                    options::answered(self, number, card.as_deref(), tx);
+                    self.shows_draft = shown;
+                },
+                "format" if HAS_CORE => { field::format(self, value.as_str().unwrap_or(""), tx); }
+                "last" if HAS_CORE => {
+                    let end = plain(&self.note).len();
+                    self.note.note.select(end, end);
+                }
+                "marks" => self.note.shows_marks = value.as_bool() == Some(true),
+                "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
+                    let text = plain(&self.note);
+                    let [from, to] = ["from", "to"].map(|side| byte_of(&text, value.get(side).and_then(Value::as_u64).unwrap_or(0) as usize));
+                    field::replace(self, from, to, string(value, "text"), tx);
+                },
+                "forget" if HAS_CORE && value.as_str() == Some(DRAFT) => {
+                    self.draft.open("", tx);
+                    self.typed = 0;
+                }
                 "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
                 "focus" => {
                     let key = value.as_str().unwrap_or("");
@@ -189,8 +380,20 @@ impl Ui {
                 },
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
+                "hold" => {
+                    let (key, over) = (value.as_str().unwrap_or("").to_string(), number(message.get("over")).unwrap_or(0.0));
+                    tx.read_elements(move |ui: &mut Ui, all, _| ui.held = held(all, &key, over));
+                }
+                "down" => if let Some((line, at)) = self.held.take() {
+                    if let Some(line) = self.note.note.lines.get(line) {
+                        tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
+                    }
+                },
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
+                "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
+                    tx.scroll_key_to(key, 12.0);
+                },
                 "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
@@ -205,11 +408,26 @@ impl Ui {
 
     fn image(&mut self, name: &str, data: &str) {
         if let Some(cache) = &self.cache {
-            self.images.insert(name.to_string(), cache.load(base64::decode(data)));
+            let image = cache.load(base64::decode(data));
+            if name.starts_with("preview ") {
+                self.previews.borrow_mut().insert(name.to_string(), image.clone());
+            }
+            self.images.insert(name.to_string(), image);
         }
     }
 
-    fn set(&mut self, value: &Value) {
+    fn set(&mut self, value: &Value, tx: &mut Tx) {
+        if HAS_CORE && string(value, "field") == DRAFT {
+            let text = string(value, "text");
+            if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < self.typed) {
+                return;
+            }
+            if text.is_empty() {
+                return self.draft.open("", tx);
+            }
+            let head = value.get("before").and_then(Value::as_u64).map_or(text.len(), |before| byte_of(text, before as usize));
+            return self.draft.amend(text, head, tx);
+        }
         let Some(field) = self.fields.get_mut(string(value, "field")) else { return };
         if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < field.typed) {
             return;

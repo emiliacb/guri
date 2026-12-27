@@ -31,7 +31,7 @@ test("a plugin asks a person for a secret, and only they can write it, read it a
 
 test("a plugin knows before that its secret goes away, and cannot keep it there", async () => {
   const dir = createData();
-  addPlugin(dir, "far", "export const forget = async ({ name }, { person, call }) => { globalThis.forgotten = [person, name, await call('secret/read', { name })]; throw new Error('it does not answer'); };", { "far/forget": { function: "forget", help: "ends it" } });
+  addPlugin(dir, "far", "export const forget = async ({ name }, { person, call }) => { globalThis.forgotten = [person, name, (await call('secret/read', { name })).text]; throw new Error('it does not answer'); };", { about: { uses: ["secret/read"] }, "far/forget": { function: "forget", help: "ends it" } });
   const guri = createGateway(dir);
   const emilia = await client(guri).login("emilia");
   await guri.call("secret/save", { name: NAME, secret: "SECRET" }, { person: "emilia" });

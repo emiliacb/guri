@@ -2,10 +2,28 @@
 use rune::rune_json::{Value, json, parse_owned};
 use rune::{Color, Cursor, Drag, El, Phase, Shadow, Tx};
 
+use crate::draw::is;
 use crate::ui::{Ui, act, say, string};
 
-/// What the mouse can do with a node when it takes it, or leaves something in it, which has the color `lit` meanwhile.
-pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color) -> El {
+/// The place between two cards where one that is `carried` would go if it is left `y` down in this node, or nothing if it has none in this column.
+fn slot(place: &Value, carried: &str, y: f32, height: f32) -> Option<u64> {
+    let carried = parse_owned(carried).ok()?;
+    if carried.get("column") != place.get("column") && !is(place, "any") {
+        return None;
+    }
+    let below = string(place, "side").is_empty() && y > height / 2.0;
+    Some(place.get("at")?.as_u64()? + u64::from(below))
+}
+
+/// Whether a card would stay where it is there.
+fn stays(place: &Value, carried: &str, slot: u64) -> bool {
+    let carried = parse_owned(carried).unwrap_or_default();
+    let at = carried.get("at").and_then(Value::as_u64).unwrap_or(u64::MAX - 1);
+    carried.get("column") == place.get("column") && (slot == at || slot == at + 1)
+}
+
+/// What the mouse can do with a node when it takes it, or leaves something in it, which has the color `lit` meanwhile. The `line` is where a card would go.
+pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El {
     let follow = |what: Value| move |ui: &mut Ui, drag: &mut Drag, _: &mut Tx| {
         ui.by_keys = false;
         let step = match drag.phase {
@@ -24,13 +42,37 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color) -> El {
     if let Some(what) = node.get("carries").cloned() {
         made = made.drag_payload(what.to_string()).drag_preview_opacity(0.95);
     }
-    if let Some(what) = node.get("takes").cloned() {
+    if let (Some(what), Some(place)) = (node.get("takes").cloned(), node.get("place").cloned()) {
+        let mine = (place.get("column").and_then(Value::as_u64).unwrap_or(0), string(&place, "side").to_string(), place.get("at").and_then(Value::as_u64).unwrap_or(0));
+        let (here, over) = (mine.clone(), place.clone());
+        made = made.on_payload_hover(move |ui: &mut Ui, hover, _| {
+            if let (Some(at), Some(carried)) = (hover.point(), hover.downcast_ref::<String>()) {
+                ui.over = string(&over, "in").to_string();
+                let slot = slot(&over, carried, at.y, at.h).filter(|slot| !stays(&over, carried, *slot));
+                ui.line = Some((here.clone(), slot));
+            } else if ui.line.as_ref().is_some_and(|(at, _)| *at == here) {
+                ui.line = None;
+                ui.over.clear();
+            }
+        }).on_payload_drop_as(move |ui: &mut Ui, carried: &String, at, _| {
+            ui.line = None;
+            ui.over.clear();
+            let mut all = what.as_array().unwrap_or(&[]).to_vec();
+            all.push(parse_owned(carried).unwrap_or_default());
+            all.extend(slot(&place, carried, at.y, at.h).map(Value::from));
+            act(&Value::from(all));
+        });
+        if let Some((_, Some(slot))) = ui.line.as_ref().filter(|(at, _)| *at == mine) {
+            let end = if string(node.get("place").unwrap_or(&Value::Null), "side") == "under" || *slot > mine.2 { (None, Some(-1.0)) } else { (Some(-1.0), None) };
+            made = made.child(rune::el().pin(Some(2.0), end.0, Some(2.0), end.1).h(2.0).radius(1.0).fill(line));
+        }
+    } else if let Some(what) = node.get("takes").cloned() {
         let key = string(node, "key").to_string();
         let mine = key.clone();
         made = made.on_payload_hover(move |ui: &mut Ui, hover, _| {
             if hover.over() {
                 ui.over = key.clone();
-            } else if ui.over == key {
+            } else if ui.over == key && ui.line.is_none() {
                 ui.over.clear();
             }
         }).on_payload_drop_as(move |ui: &mut Ui, carried: &String, _, _| {

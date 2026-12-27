@@ -1,5 +1,5 @@
-/** Changing what somebody wrote, in its place. A conversation and a page of the wiki do it the same way. */
-import { canEdit, canKeep, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "/ui.js";
+/** Changing what somebody wrote in a conversation, in its place. */
+import { canEdit, canKeep, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
@@ -28,11 +28,9 @@ export function createEdits({ app, navigation, redraw, close }) {
     const half = halfOf(app, message);
     let { from } = half;
     const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
-    const fits = (now, at) => linksFor(navigation.center.shown()?.pages ?? [], now, at);
-    const form = textForm({ fits, text: content.text, written: half.written, label: message.title ?? `What ${author} wrote`, hint: message.title && "Write…", write, close() {
+    const form = textForm({ text: content.text, written: half.written, label: `What ${author} wrote`, write, close() {
       keepHalf(app, id);
       form.remove();
-      form.acts.remove();
       body.classList.remove("writing");
       close();
     }, async save(text) {
@@ -41,7 +39,7 @@ export function createEdits({ app, navigation, redraw, close }) {
         const theirs = await saveText(app, message, text, from);
         if (!theirs) return;
         from = theirs.edited.versions;
-        problem = `${theirs.edited.author} changed it while you were writing${theirs.title ? "" : `, and now it says: “${theirs.content.text}”`}. Save again to leave yours. The other one stays in its changes.`;
+        problem = `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
       } catch (error) { problem = error.message; }
       write(text);
       if (!form.isConnected) tellUnsaved(app, channel, problem);
@@ -50,7 +48,6 @@ export function createEdits({ app, navigation, redraw, close }) {
     } });
     body.classList.add("writing");
     body.append(form);
-    if (message.title) body.parentNode.querySelector(".page-acts").append(form.acts);
     form.start();
   }
 

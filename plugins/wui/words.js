@@ -8,7 +8,7 @@ import "./sdk.js";
 
 /**
  * @param {object} options
- * @param {HTMLTextAreaElement} options.field
+ * @param {any} options.field what createDraft() gives
  * @param {Element} options.box what the list goes above of
  * @param {any} options.app
  * @param {any} options.navigation

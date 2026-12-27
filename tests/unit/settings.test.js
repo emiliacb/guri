@@ -9,7 +9,7 @@ const facts = (name, more) => ({ function: name, help: "is for the tests", ...mo
 addPlugin(dir, "pigeon", `
   export const open = (_, who) => { globalThis.pigeonForSettings = who; return new Promise((done) => who.signal.addEventListener("abort", done)); };
   export const send = () => {};`, {
-  about: { title: "Pigeon", help: "Letters", needs: ["loft"] },
+  about: { title: "Pigeon", help: "Letters", needs: ["loft"], uses: ["bridge/receive"] },
   "bridge/pigeon/open": facts("open", { when: "pigeon", key: { name: "pigeon-key", title: "Pigeon key", url: "https://example.com" } }),
   "bridge/pigeon/send": facts("send", { when: "pigeon" }),
 });
@@ -262,7 +262,7 @@ test("a plugin adds options to each agent, only for who can use them", async () 
 test("the link with another service, and who loses their access loses it too", async () => {
   guri.bridges.open();
   await until(() => globalThis.pigeonForSettings);
-  const { receive } = globalThis.pigeonForSettings;
+  const receive = (message) => globalThis.pigeonForSettings.call("bridge/receive", { bridge: "pigeon", ...message });
   const start = await option(ana, "link.pigeon.start");
   expect(start.fields[0].choices.find(({ value }) => value === start.fields[0].value).title).toBe("@guri");
   const sales = guri.create("sales", "emilia");

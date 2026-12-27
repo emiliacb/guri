@@ -42,9 +42,12 @@
 [data-by="keys"] .goal-card.held { box-shadow: 0 6px 18px #0000002e; }
 @media (hover: hover) and (pointer: fine) { .goal-card:hover { border-color: var(--strong); } }
 .board section { border-radius: 14px; transition: background-color 120ms ease-out; }
-.board section.over { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
+.board section.aimed { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
 .goal-card.taken { opacity: 0.35; }
 .goal-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
+:is(.line-over, .line-under) { position: relative; }
+.line-over::before, .line-under::after { content: ""; position: absolute; inset: -6px 2px auto; height: 2px; border-radius: 1px; background: var(--accent); }
+.line-under::after { inset: auto 2px -6px; }
 .of-board.carrying .board { align-items: stretch; }
 .of-board.carrying { cursor: grabbing; scroll-snap-type: none; user-select: none; -webkit-user-select: none; }
 @media (max-width: 759.98px) {
@@ -56,16 +59,79 @@
   .board section { scroll-snap-align: start; }
 }
 
+/* ─── Its filters ─── */
+
+.filter-bar { display: flex; flex: none; align-items: center; gap: 4px; }
+.filter-bar .seen { padding-right: 4px; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.filter-bar .link { height: 32px; }
+.filter-button { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; color: var(--quiet); }
+.filter-button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
+.badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
+[data-by="keys"] .filter-bar .chosen { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--text); }
+
+#conversation { overflow-x: clip; } /* the panel comes from its edge */
+.filters { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: 248px; overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
+.filtering #center { margin-left: 248px; }
+.filters section + section { margin-top: 12px; }
+.filters h2 { padding: 8px 8px 4px; color: var(--quiet); font-size: 12px; font-weight: 600; }
+.choice { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; color: var(--quiet); }
+.choice[aria-checked="true"] { color: var(--text); }
+.choice .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice small { display: block; margin-top: -2px; padding-bottom: 5px; overflow: hidden; color: var(--quiet); font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+.choice:has(small) .name { padding-top: 5px; }
+.choice .count { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tick { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--strong); border-radius: 5px; color: var(--on); }
+[role="radio"] .tick { border-radius: 50%; }
+[aria-checked="true"] > .tick { border-color: var(--accent); background: var(--accent); }
+[role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--back); }
+[aria-checked="false"] > .tick .icon { visibility: hidden; }
+[data-by="keys"] .choice.chosen { background: var(--selected); color: var(--text); }
+.calendar { padding: 4px 2px 6px; }
+.month { display: flex; align-items: center; height: 32px; padding-left: 6px; }
+.month b { flex: 1; font-size: 13px; font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: center; }
+.days span { color: var(--faint); font-size: 11.5px; line-height: 24px; }
+.date { height: 30px; border-radius: 8px; text-align: center; }
+.date.out { color: var(--faint); }
+.date[aria-current] { font-weight: 700; text-decoration: underline 1px; text-underline-offset: 2.5px; }
+.date.within { border-radius: 0; background: var(--selected); }
+.date.within:nth-child(7n + 1) { border-radius: 8px 0 0 8px; }
+.date.within:nth-child(7n) { border-radius: 0 8px 8px 0; }
+.date.limit:nth-child(n) { border-radius: 8px; background: var(--accent); color: var(--on); }
+.date.at { outline: 2px solid var(--text); outline-offset: -2px; }
+.of-board .note-center .button { margin-left: 10px; color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
+  .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
+}
+.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); border: 0; background: none; }
+.drawer.sheet { flex-direction: column; width: 100%; max-height: min(80dvh, 100dvh - 60px); padding: 0; border-radius: 22px 22px 0 0; background: var(--raised); }
+.sheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 6px; border-radius: 2px; background: var(--strong); }
+.sheet [role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--raised); }
+@media (max-width: 759.98px), (pointer: coarse) {
+  .filter-button { width: 40px; height: 40px; justify-content: center; padding: 0; }
+  .filter-button > span:not(.badge) { display: none; }
+  .filter-button .badge { position: absolute; top: 0; right: 0; }
+  .filter-bar .link { height: 40px; }
+  .choice { min-height: 44px; font-size: 16px; }
+  .choice .count, .choice small { font-size: 13px; }
+  .filters h2 { font-size: 13px; }
+  .date { height: 42px; font-size: 15px; }
+  .month { height: 44px; }
+}
+[data-phone] .filter-button { width: 44px; height: 44px; border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); }
+[data-phone] .filter-button .icon { --size: 21px !important; }
+
 /* ─── Whose work it is ─── */
 
-.agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
+.agents { position: relative; display: flex; flex: none; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 [data-phone] {
-  .agents { gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
@@ -78,25 +144,39 @@
 .of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
 .wiki { max-width: 760px; margin-inline: auto; } /* or the lines are too long to read */
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
-.wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
-@media (pointer: coarse) { .wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
+.wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
+@media (pointer: coarse) { .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
-.page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
-.page-acts:has(.saves) .part-edit { display: none; }
-.wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
-.of-pages:has(.writing) { mask: none; scroll-padding-block: 64px; }
-.part .changed { margin: 0 0 16px; font-size: 12.5px; }
+.page-acts { display: flex; gap: 8px; }
+.page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
+.mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
+.wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
+.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 24px) 64px; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+.part.writable > .text, .part:not(.writable) > .writer { display: none; }
+.writer { position: relative; }
+.writer > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
+.writer > .rubric { min-height: 3lh; }
+.preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
+.preview.rubric:has(> img) { display: inline; }
+.writer > .rubric > div > div { scroll-margin-top: 16px; }
+.writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
+.writer[data-empty]::before { content: "Write…"; position: absolute; color: var(--faint); pointer-events: none; }
+.about, .late { grid-area: 3 / 1; }
+.about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
+.writing > .about { visibility: hidden; }
+.part .changed { margin: 0; font-size: 12.5px; white-space: normal; }
 .part .changed:disabled { cursor: default; text-decoration: none; }
-.part .writes { grid-template-rows: auto 26px; }
-.part .writes textarea { grid-area: 1 / 1; max-width: 600px; min-height: 3lh; }
-@supports not (field-sizing: content) { .part .writes textarea { min-height: calc(max(var(--rows), 3) * 1lh); } }
-.part .writes > :not(textarea) { grid-area: 1 / 1 / 3; position: sticky; bottom: calc(8px - var(--under)); align-self: end; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
-.part .writes > .buttons:not(:has(.fits > *)) { visibility: hidden; }
-.wiki article:has(.writing) > .note-center:not(.problem) { display: none; }
-[data-by="keys"] .part.chosen:not(.writing) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
+.late { display: flex; position: sticky; bottom: calc(8px - var(--under)); align-self: end; align-items: center; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
+.late:not(:has(.fits > *, .problem:not(:empty))), .late .problem:has(+ .fits > *) { visibility: hidden; }
+.wiki article:not(:has(.writable, .writing)) .writer[data-empty] ~ .late:not(:has(.problem:not(:empty))) { display: none; } /* or its room is over what says that there is nothing */
+.late .problem:has(+ .fits > *) { position: absolute; }
+.late .problem { margin: 0; }
+.wiki article:has(.writable) > .note-center:not(.problem) { display: none; }
+[data-by="keys"] .part.chosen:not(:focus-within) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
@@ -122,9 +202,13 @@ article .outline { display: none; }
   .outline summary { padding: 10px 0; color: var(--quiet); }
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
-  .page-acts { justify-content: start; margin: 10px 0 6px; }
-  .part .writes { grid-template-rows: auto 40px; }
-  .part .changed { margin-bottom: 4px; }
+  .page-acts { flex-direction: row-reverse; justify-content: space-between; margin: 10px 0 6px; }
+  .late { min-height: 40px; }
+  .mode { min-width: 124px; }
+  .part { margin-top: 6px; }
+  .about { min-height: 40px; padding-top: 0; }
+  .part .verify { margin-top: -10px; }
+  .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
 }
 
 /* ─── What was changed ─── */
