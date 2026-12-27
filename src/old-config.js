@@ -17,7 +17,7 @@ function favored(config) {
   const sidebars = { ...rest.sidebars };
   for (const [person, all] of talks) {
     const pinned = all.filter(isPinned).sort(([, a], [, b]) => (b.at ?? 0) - (a.at ?? 0)).map(([id]) => Number(id));
-    if (pinned.length) sidebars[person] = { ...sidebars[person], favorites: [...new Set([...sidebars[person]?.favorites ?? [], ...pinned])] };
+    if (pinned.length) sidebars[person] = { ...sidebars[person], favorites: [...new Set([...[sidebars[person]?.favorites ?? []].flat(), ...pinned])] };
   }
   const moved = talks.map(([person, all]) => [person, Object.fromEntries(all.filter((one) => !isPinned(one)).map(([id, one]) => [id, { at: one?.at }]))]).filter(([, all]) => Object.keys(all).length);
   return { ...rest, ...(moved.length && { talks: Object.fromEntries(moved) }), ...(Object.keys(sidebars).length && { sidebars }) };
