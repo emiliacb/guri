@@ -256,6 +256,7 @@ test("what waits is below what the agent does, and is taken back or removed from
   await guri.call("POST /messages", { channel: "sales", text: "@guri and last" }, { person: "emilia" });
   await sees("and last");
   expect(shown().indexOf("and last")).toBeGreaterThan(shown().indexOf("Thinking"));
+  expect(desktop.nodes().some(({ label }) => label === "Waits, emilia: @guri and last")).toBe(true);
   await press("Edit");
   await until(() => desktop.state.window.field("draft").text === "@guri and last", "it is in the field");
   await key("enter");

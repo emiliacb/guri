@@ -26,7 +26,7 @@ const actNode = (act, title, image, more = {}) => Object.assign(button(act, `ico
 
 function messageNode() {
   const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote), actNode("thread", "Thread", ACTS.Thread), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Take it back to where it was written" }), actNode("remove", "Remove", "x"));
-  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode()));
+  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
 /** A subchannel, hanging from the message that opened it: who is there, how much was said and the last thing. */
@@ -58,6 +58,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together, ta
     who.hidden = !headed;
   }
   acts.hidden = Boolean(child) || (message.waiting && !takes);
+  body.querySelector(":scope > .unseen-text").hidden = !message.waiting; // the gray says it only to who sees
   drawQuoted(quoted, quote);
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));

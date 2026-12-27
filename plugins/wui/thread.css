@@ -116,8 +116,8 @@
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
 .message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
 .body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
-.message :is(.side, .body > :not(.message-acts)) { transition: opacity 150ms ease; }
-.message.waiting :is(.side, .body > :not(.message-acts)) { opacity: 0.55; } /* gray until it is read */
+.message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
+.message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
 :is(.edit, .message-acts):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .changed:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

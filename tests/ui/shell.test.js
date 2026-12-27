@@ -83,6 +83,7 @@ test("the button stops the work, and what waits can be written again or removed"
   await write("@guri and another");
   await has("#thread", "and another");
   await until(() => value('document.querySelectorAll("#thread .message.waiting .message-acts:not([hidden]) .remove").length === 2'), "each one can be taken back");
+  await until(() => value('document.querySelectorAll("#thread .message.waiting .unseen-text:not([hidden])").length === 2'), "a screen reader hears that they wait");
   await click("#thread .message.waiting .remove");
   await until(() => value('document.querySelectorAll("#thread .message.waiting").length === 1'), "the first one is gone");
   await click("#thread .message.waiting .remove");
