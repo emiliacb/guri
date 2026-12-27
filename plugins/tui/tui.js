@@ -235,7 +235,7 @@ function openScreen(app, attach, { saved, save }) {
   const { center, editing } = navigation;
   const writesPage = () => center.shown()?.kind === "pages" && !center.covers() && Boolean(editing.now());
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
-  const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
+  const fits = (where) => (stdout.columns || 80) >= WIDE[where];
   /** Whether a side is always there, next to the conversation. */
   const isBeside = (where) => fits(where) && !state.hidden[where];
   /** One that is over the conversation leaves nothing to it. */

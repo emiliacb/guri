@@ -239,12 +239,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /**
    * Gives the keys to the next part, or to the one before: the text, the left sidebar, the center if there is something to choose in it, and the right
-   * sidebar. What covers the conversation covers the text too, and a board has the place of the right sidebar.
+   * sidebar. What covers the conversation covers the text too.
    */
   function turn(step) {
-    const { kind } = center.shown() ?? {};
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || kind === "pages", right: kind !== "board" };
+    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages", right: true };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
