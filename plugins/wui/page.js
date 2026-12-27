@@ -479,7 +479,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {
@@ -515,7 +515,7 @@ function openChat(app) {
   addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here
     const { key, target } = event;
     if (key !== "Escape") return;
-    if (chat.contains(target) && !target.closest("input, textarea, #field")) focusField();
+    if (chat.contains(target) && !target.closest("input, textarea, #field, [contenteditable]")) focusField();
     else if (target !== document.body && !page.contains(target)) return;
     else if (page.hidden) leave();
     else pages[address.at().name].escape();
