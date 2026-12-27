@@ -1,6 +1,7 @@
 /** The nodes of a text with Markdown. */
-import { isMissing, parseMarkdown, partsOf, splitEmbeds, splitLinks } from "/ui.js";
+import { copiedCode, isMissing, parseMarkdown, partsOf, splitEmbeds, splitLinks } from "/ui.js";
 import { button, element } from "./element.js";
+import { icon } from "./icon.js";
 import { pictureNode, stickerNode } from "./images.js";
 
 const STYLES = { code: "code", strike: "s", italic: "em", bold: "strong" };
@@ -14,10 +15,13 @@ function spanNode({ text, href, ...styles }) {
 const spanNodes = (spans, previews) => !previews ? spans.map(spanNode)
   : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare && !previews.hasLinks ? span : { ...span, href })));
 
+/** page.js copies its `code` with a click. */
+export const copyNode = (code) => Object.assign(button("copy", "icon-button copy-code", icon("copy")), { ariaLabel: "Copy", code });
+
 const DRAW = {
   paragraph: ({ spans }, previews) => element("p", "", ...spanNodes(spans, previews)),
   heading: ({ level, spans }, previews) => element(`h${level}`, "", ...spanNodes(spans, previews)),
-  code: ({ language, text }) => element("div", "code", language ? element("small", "", language) : "", element("pre", "wide", element("code", "", text))),
+  code: ({ language, text }) => element("div", "code", language ? element("small", "", language) : "", element("pre", "wide", element("code", "", text)), copiedCode(text).trim() ? copyNode(copiedCode(text)) : ""),
   quote: ({ blocks }, previews) => element("blockquote", "", ...markdownNodes(blocks, previews)),
   rule: () => element("hr"),
   list: ({ ordered, items }, previews) => element(ordered ? "ol" : "ul", "", ...items.map(({ mark, apart, blocks }) => {

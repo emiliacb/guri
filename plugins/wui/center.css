@@ -158,12 +158,16 @@
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }
+.writer .copy-code { --icon-button: 24px; position: absolute; right: 0; }
+@media (hover: hover) and (pointer: fine) { .writer .copy-code:not(.near, :focus-visible) { opacity: 0; } }
 .writer > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
 .writer > .rubric { min-height: 3lh; }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
+.writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
+.writer .rubric-drawn { width: 100cqw; }
 .writer[data-empty]::before { content: "Write…"; position: absolute; color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }

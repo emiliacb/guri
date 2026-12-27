@@ -399,8 +399,19 @@ export function createChat({ app, window, image, address, saved, save }) {
     quiet: () => { state.notice = ""; },
   };
 
+  /** A code of a message or a page, whose button says for a moment that it did it. */
+  async function copyCode(button, words) {
+    if (!await navigation.copy(words, copier)) return;
+    state.copied = button;
+    redraw();
+    setTimeout(() => {
+      if (state.copied === button) state.copied = undefined;
+      redraw();
+    }, 2_000);
+  }
+
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
+  function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
@@ -413,6 +424,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     else if (name === "width") edges.pull(id, more);
     else if (name === "shift") shift.move(id, more);
     else if (name === "preview") previews.ask(id);
+    else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;

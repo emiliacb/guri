@@ -11,6 +11,8 @@ const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",
   "wiki/flour": "Of wheat\n\n![[Menu]]",
+  "wiki/orders": "```sh\nstir --slowly\n```",
+  "wiki/guide": "First\n![[Orders]]\nand then\n\n```\nserve\n```",
   "wiki/menu": "Today:\n![[Recipes#Bread]]\nand ![[Flour]]\n\n![[Recipes#Cake]]\n\n| a |\n|---|\n| ![[Flour]] |",
 };
 const save = async (path, text) => {
@@ -85,6 +87,24 @@ test("a message shows one, also while it is written, and its button opens it", a
   expect(await embeds("#thread")).toEqual(["Oven Very hot, see #Bread", "“Nowhere” was not found"]);
   await click("#thread .embed > .open");
   await has(".wiki h1", "Recipes");
+});
+
+test("what is shown is as wide as a code of the page, and its own code is copied, also in the field", async () => {
+  await value("navigator.clipboard.writeText = async (text) => { window.wrote = text; }");
+  await click("#left .links .open", "Guide");
+  await has(".wiki .embed", "stir");
+  const right = (node) => `Math.round(${node}.getBoundingClientRect().right)`;
+  const [shown, code, words] = await value(`[${right('document.querySelector(".wiki .embed")')}, ${right('document.querySelector(".wiki .text > .code")')}, ${right('document.querySelector(".wiki .text > p")')}]`);
+  expect([shown, code - words > 50]).toEqual([code, true]);
+  await mode("Live preview");
+  const inside = (selector) => `document.querySelector(".writer .rubric-drawn")?.shadowRoot.firstChild.shadowRoot.querySelector("${selector}")`;
+  await until(() => value(`Boolean(${inside(".copy-code")})`), "the field shows it");
+  expect(await value(`[${right(inside(".embed"))}, ${right('document.querySelector(".writer .rubric-fence")')}]`)).toEqual([code, code]);
+  const [x, y] = await value(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${inside(".copy-code")}.getBoundingClientRect())`);
+  await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  await until(() => value("window.wrote === 'stir --slowly'"), "the code is copied");
+  await mode("Preview");
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
