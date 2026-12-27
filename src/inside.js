@@ -13,6 +13,7 @@ import { loop } from "./loop.js";
 
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
+const ENDING_MS = 3_000; // less than what the service of a machine can wait before it ends all by force
 const folder = process.argv[2];
 const running = new Set();
 let last = 0;
@@ -30,6 +31,14 @@ async function ask(done) {
       return next;
     }
   }
+}
+
+/** Lets a program that does the whole turn end the commands that it runs, which are not in its group, and waits for it. */
+async function stop(program) {
+  const over = new Promise((done) => program.once("close", done));
+  try { process.kill(-program.pid, "SIGTERM"); } catch {}
+  if (program.exitCode === null && program.signalCode === null) await Promise.race([over, sleep(ENDING_MS)]);
+  kill(program);
 }
 
 const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; // the minus sign includes its children, and they can have ended
@@ -55,13 +64,17 @@ function run({ command: [name, ...args], env, seconds, maxChars }) {
 }
 
 /** The address where the program of an agent finds the tools of guri, with MCP. Each one runs in the gateway. */
-async function serve(tools) {
+async function serve(tools, callId) {
   const methods = {
     initialize: ({ protocolVersion }) => ({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "guri", version: "1" } }),
     ping: () => ({}),
     "tools/list": () => ({ tools: tools.map(({ name, description, input_schema: inputSchema }) => ({ name, description, inputSchema })) }),
-    async "tools/call"({ name: tool, arguments: input = {} }) {
-      const { text, failed } = await ask({ tool, input });
+    async "tools/call"({ name: tool, arguments: input = {}, _meta }) {
+      const id = _meta?.[callId];
+      if (!id) throw new Error("it is not known which call this is");
+      let answer;
+      while ((answer = await ask({ id, tool, input })).early) await sleep(LOOK_MS);
+      const { text, failed } = answer;
       return { content: [{ type: "text", text }], isError: failed };
     },
   };
@@ -79,8 +92,8 @@ async function serve(tools) {
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command: [name, ...args], env, input, only, tools, maxChars }) {
-  const url = await serve(tools);
+async function runWhole({ command: [name, ...args], env, input, only, tools, callId, maxChars }) {
+  const url = await serve(tools, callId);
   const program = spawn(name, args.map((arg) => arg.replaceAll("{tools}", url)), { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told
@@ -91,7 +104,7 @@ async function runWhole({ command: [name, ...args], env, input, only, tools, max
   for await (const line of createInterface({ input: program.stdout })) {
     if (!line.startsWith("{") || !only.includes(JSON.parse(line).type)) continue;
     if (!(await ask({ line })).stop) continue;
-    kill(program);
+    await stop(program);
     break;
   }
   try { return { output, code: await ended }; } catch ({ message }) {
@@ -105,8 +118,8 @@ function end(code) {
   process.exit(code);
 }
 
-process.on("SIGTERM", () => {
-  running.forEach(kill);
+process.on("SIGTERM", async () => {
+  await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
 await loop(ask, (program) => program.tools ? runWhole(program) : run(program));

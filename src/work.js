@@ -13,6 +13,7 @@ import { askedIn, callsOf } from "./turns.js";
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
 const CUT_CHARS = 200_000; // of a turn that was cut, for the next one, which has to fit too
+const INTERRUPTED = { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true };
 const ERROR_CHARS = 1_000; // of what the program of an agent says when it fails
 const WHOLE = "whole"; // instead of the id of a command, the program that does the whole turn
 const RETRY_MS = [5_000, 30_000, 120_000];
@@ -144,7 +145,7 @@ export function createWork(guri) {
         if (!one) return;
         const { call } = one;
         if (one.row && !(known && isCommand(call))) {
-          finish(work, one, { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true });
+          finish(work, one, INTERRUPTED);
           continue;
         }
         const begun = { call, row: one.row ?? say(bot, work, { call: call.id }) }; // saved before it runs, so a crash in the middle leaves a trace that it had started
@@ -171,16 +172,18 @@ export function createWork(guri) {
   function wholeOf(at, openIn, finish) {
     const { bot, look, next, signal, id } = at;
     const isMine = (work) => work && askedIn(work.rows).id === id;
-    const used = new Map(); // what the tools of guri did, by how it asked for them, until it says that it got it
-    const nameOf = (name, input) => `${name} ${JSON.stringify(input)}`;
+    const callIn = (work, callId) => work.rows.filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).find(({ call }) => call.id === callId);
     let agent;
+
+    /** What the program wrote, without the secrets. They are looked for in each text, because in the line they can be written in another way. */
+    const readLine = (line) => agent.read(JSON.parse(line, (_, value) => typeof value === "string" ? agent.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), value) : value));
 
     async function open(work) {
       const who = whoOf(bot, work, signal);
       const began = beganIn(work) ?? Date.now();
       const { env, secrets } = await guri.call("bash/env", {}, who);
       const { history, tools, ...request } = await requestOf(bot, work.channel, work.rows, began, who);
-      const { program, read } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true }, who);
+      const { program, read } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true, commandSeconds: guri.setting("bash_seconds", guri.channelPath(work.channel)) }, who);
       const hide = [...secrets, ...program.hide];
       const mine = guri.usable("bot").filter(({ path, plugin }) => path === "bash/run" && !plugin).map(({ as }) => as); // it has its own
       agent = { read, hide, began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
@@ -193,29 +196,34 @@ export function createWork(guri) {
       async hear(line) {
         if (!isMine(look())) return {}; // it ended before
         if (!agent) await open(look()); // the gateway opened again in the middle
-        const { blocks, results = [], end } = agent.read(JSON.parse(agent.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), line)));
+        const { blocks, results = [], end } = readLine(line);
         const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));
         if (isNew) {
           saveStep(bot, look(), blocks, at.there, agent.began);
-          for (const block of blocks) if (block.type === "tool_use") say(bot, look(), { call: block.id });
+          const isOurs = ({ name }) => agent.program.tools.some((one) => one.name === name); // use() says when one of guri starts
+          for (const block of blocks) if (block.type === "tool_use" && !isOurs(block)) say(bot, look(), { call: block.id });
         }
         for (const result of results) {
           const one = openIn(look()).find(({ call }) => call.id === result.id);
-          if (!one) continue;
-          const key = nameOf(one.call.name, one.call.input);
-          finish(look(), one, used.get(key) ?? { text: result.text, failed: result.failed });
-          used.delete(key);
+          if (one) finish(look(), one, { text: result.text, failed: result.failed });
         }
         const work = look();
         if (end !== undefined) conclude(bot, work, end);
         return { stop: end === undefined && work.type === "step" && isFull(work) };
       },
-      async use({ tool, input }) {
-        const outcome = await run("bot", tool, input, look(), bot, signal);
-        signal.throwIfAborted();
-        used.set(nameOf(tool, input), outcome);
-        const { text, failed, ...after } = outcome;
-        return { text: withLater(text, after), failed };
+      /** Runs a tool of guri once, also if it is asked again because the answer was lost. */
+      async use({ id: callId, tool, input }) {
+        const one = isMine(look()) && callIn(look(), callId);
+        if (!one) return { early: true }; // the line with the call comes after it
+        if (one.row && one.row.content.result === undefined) finish(look(), one, INTERRUPTED);
+        else if (!one.row) {
+          const row = say(bot, look(), { call: callId });
+          const outcome = await run("bot", tool, input, look(), bot, signal);
+          signal.throwIfAborted();
+          finish(look(), { call: one.call, row }, outcome);
+        }
+        const { result, failed } = callIn(next(), callId).row.content;
+        return { text: result, failed };
       },
       /** Whether its answer ended the turn. If it has to go on without the program, it is because it did too much. */
       isOver({ text }) {
