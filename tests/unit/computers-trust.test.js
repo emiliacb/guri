@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
-import { close, createGateway, until } from "../setup.js";
+import { PASSWORD, close, createGateway, until } from "../setup.js";
 
 function openGateway() {
   const guri = createGateway();
@@ -90,6 +90,42 @@ test("without access a token is worth nothing, also if the plugin was not told",
   guri.sessions.remove("ana", "emilia");
   expect(await refused(guri, computer.token)).toEqual([401, 401]);
   await computer.close();
+  end(guri);
+});
+
+/** A new password for a person, with an invitation. `told` is false as when the plugin was off and nothing told it. */
+async function invite(guri, name, told) {
+  const { code } = guri.sessions.invite(name);
+  const given = { name, password: "another password", code };
+  await (told ? guri.call("PUT /agents/:name/password", given, {}) : guri.sessions.setPassword(name, given, {}));
+}
+
+test("access given again does not bring back a computer, also when nothing told of its end", async () => {
+  const guri = openGateway();
+  const computer = await fake(guri, "ana");
+  await Bun.sleep(5);
+  guri.sessions.remove("ana", "emilia");
+  await invite(guri, "ana", false);
+  expect(await refused(guri, computer.token)).toEqual([401, 401]);
+  expect(await listed(guri, "ana")).toEqual([]);
+  await computer.close();
+  end(guri);
+});
+
+test("a new password disconnects the computers of that person, at once or when they come", async () => {
+  const guri = openGateway();
+  const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
+  await Bun.sleep(5);
+  await invite(guri, "ana", true);
+  expect(await listed(guri, "ana")).toEqual([]);
+  expect(await refused(guri, hers.token)).toEqual([401, 401]);
+
+  // Changed by its person, with nothing that tells the plugin.
+  await guri.sessions.setPassword("emilia", { password: "another password", old: PASSWORD }, { person: "emilia" });
+  expect(await refused(guri, mine.token)).toEqual([401, 401]);
+  const again = await fake(guri, "emilia");
+  expect(await again.say([])).toBe(200);
+  await Promise.all([mine.close(), hers.close(), again.close()]);
   end(guri);
 });
 

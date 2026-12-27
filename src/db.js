@@ -307,6 +307,12 @@ export class Db {
   /** @param {string | null} hash of the password of a person, or nothing to take their access away. The log only says whether they had it */
   editPassword(name, hash, by) {
     const save = () => this.sql("UPDATE agents SET password = ? WHERE name = ?", hash, name);
-    if (!this.change("agents", name, by, { access: Boolean(this.agent(name).password) }, { access: Boolean(hash) }, save)) save();
+    const had = Boolean(this.agent(name).password);
+    // A new password gives the access anew, so it is written down also for who had it: see accessSince().
+    const before = { access: had, renewed: false }, after = { access: Boolean(hash), renewed: had && Boolean(hash) };
+    if (!this.change("agents", name, by, before, after, save, ({ was, ...entry }) => ({ ...entry, was: { access: had } }))) save();
   }
+
+  /** When a person was last given their access, with an invitation or a new password, or 0 if it was not written down. */
+  accessSince = (name) => this.logOf("agents", name).findLast(({ was }) => "access" in was)?.at ?? 0;
 }

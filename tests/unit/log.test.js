@@ -48,7 +48,8 @@ test("an agent keeps what it had, and never a password or an account", async () 
   await guri.connect("bea", "mine", "token-x");
   await choose({ password: "another password", old: "a long password" }, "bea");
   guri.sessions.remove("bea", "emilia");
-  expect(log("bea")).toEqual([{ at, by: "bea", was: { access: false } }, { at, by: "emilia", was: { access: true } }]);
+  // The second is of the new password, which gives the access anew.
+  expect(log("bea")).toEqual([{ at, by: "bea", was: { access: false } }, { at, by: "bea", was: { access: true } }, { at, by: "emilia", was: { access: true } }]);
   expect(() => log("nobody")).toThrow("no agent");
   close(guri);
 });

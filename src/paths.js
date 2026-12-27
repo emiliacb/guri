@@ -215,10 +215,11 @@ export function createPaths(guri) {
     },
     "PUT /agents/:name/password": {
       by: "guest person", params: ["name", "password", "code?", "old?"],
-      help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, and the accounts of other services that you log in with are taken away",
+      help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, the computers that you added are disconnected, and the accounts of other services that you log in with are taken away",
       async run({ name, ...given }, who) {
         await guri.sessions.setPassword(String(name), given, who);
-        return "Your password changed, and your other sessions were closed. If you logged in with an account of another service, link it again.";
+        await guri.call("person/removed", { name: String(name) }, who);
+        return "Your password changed, your other sessions were closed and your computers disconnected. If you logged in with an account of another service, link it again.";
       },
     },
     "DELETE /agents/:name/password": {
@@ -229,8 +230,6 @@ export function createPaths(guri) {
         return `${name} cannot log in anymore.`;
       },
     },
-    "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, so what a plugin lets them have ends with that", run: ({ name }) => ({ access: name === guri.owner() || Boolean(guri.agent(name)?.password) }) },
-    "person/removed": { help: "what ends when a person loses their access. A plugin that replaces it adds its own to what `before` does", run: () => {} },
     "GET /events": {
       by: "person", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
       run: (input, who) => guri.events(who, input),

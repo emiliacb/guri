@@ -20,7 +20,7 @@ const AWAY_MS = 180_000; // that an agent waits for a computer that is away
 const STOP_MS = 10_000; // for a job to end when it is told to
 const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 
-/** @typedef {{ id: string, name: string, person: string, hash: string, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
+/** @typedef {{ id: string, name: string, person: string, hash: string, joined: number, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
 /** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number }>} */
@@ -76,14 +76,20 @@ export function addCode(_, { dir, person, url }) {
   return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
 }
 
+/** Whether a person has access, and it was not given again after `time`: what an older one let them have is over. */
+async function hasSince({ call }, name, time) {
+  const { access, since } = await call("person/access", { name });
+  return access && since <= time;
+}
+
 /** POST /computers */
 export async function joinComputer({ code, name }, who) {
   const given = String(code).trim().toLowerCase();
   const found = codes.get(given);
-  if (found?.dir !== who.dir || found.until <= Date.now() || !(await who.call("person/access", { name: found.person })).access || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
+  if (found?.dir !== who.dir || found.until <= Date.now() || !await hasSince(who, found.person, found.until - CODE_MS) || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
   codes.delete(given);
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
-  const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), at: Date.now() };
+  const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), joined: Date.now(), at: Date.now() };
   save(who.dir, { computers: [...memoryOf(who.dir).computers, computer] });
   await changed(who);
   return { token };
@@ -147,12 +153,18 @@ export const peopleFar = (_, { dir }) => [...new Set(memoryOf(dir).computers.map
 
 // ─── The connection ──────────────────────────────────────────────────────────────────────────────
 
-async function computerOf({ dir, call }, token) {
-  const find = () => memoryOf(dir).computers.find(({ hash }) => hash === hashOf(token));
+async function computerOf(who, token) {
+  const find = () => memoryOf(who.dir).computers.find(({ hash }) => hash === hashOf(token));
+  const gone = new Fatal("this computer was disconnected", 401);
   const found = find();
-  const { access } = found ? await call("person/access", { name: found.person }) : {};
-  if (!access || !find()) throw new Fatal("this computer was disconnected", 401); // it can be taken away while that is asked
-  return found;
+  if (!found) throw gone;
+  const lasts = await hasSince(who, found.person, found.joined);
+  if (!find()) throw gone; // it was taken away while that was asked
+  if (lasts) return found;
+  // Nothing told of it if the plugin was off, so it goes now: with access given again, its token would be good.
+  disconnect(who.dir, [found]);
+  await changed(who);
+  throw gone;
 }
 
 const textOf = (value, most) => typeof value === "string" ? value.slice(-most) : "";
