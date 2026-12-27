@@ -7,6 +7,7 @@ import { createFoot } from "./foot.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
+import { glide, rest } from "./motion.js";
 import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
@@ -185,6 +186,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     note.textContent = shown.note;
     note.classList.toggle("failed", shown.failed);
     drawApart(shown);
+    const { path, tabs: all, note: said } = shown;
+    const moves = !isNew(rows, "list", [path, all.find(({ current }) => current)?.path, app.state.channel, said, shown.rows.length > 0]); // another list, or the way to another channel, is there at once
     const how = {
       key: keyOf,
       make(row) {
@@ -208,8 +211,13 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         else updateChannel(node, row, app);
       },
     };
-    keep(rows, itemsOf(shown), how);
-    if (agents) keep(archive, shown.rows.filter(({ part }) => part === "done"), how);
+    keep(rows, itemsOf(shown), { ...how, moves });
+    if (agents) {
+      const done = shown.rows.filter(({ part }) => part === "done");
+      const go = isNew(archive, "rows", done.map(keyOf)) && moves ? glide(new Map([[archive, archive]])) : undefined;
+      keep(archive, done, how);
+      go?.(new Map([[archive, archive]]));
+    }
 
     const field = rows.querySelector(".small");
     if (field && field !== attended) attend(field);
@@ -274,7 +282,10 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   });
   rows.addEventListener("pointermove", ({ clientY }) => {
     if (!held || (held.index === undefined && Math.abs(clientY - held.y) < DRAGGED)) return;
-    if (held.index === undefined) rows.setPointerCapture(held.pointerId); // not before, because then the click would not be of the button
+    if (held.index === undefined) {
+      rows.setPointerCapture(held.pointerId); // not before, because then the click would not be of the button
+      rest(held.node); // or it would not follow the mouse
+    }
     const all = placed();
     const below = all.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
     held.index = below < 0 ? all.length : below;
@@ -291,8 +302,10 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     const next = placed()[index]?.row;
     held = undefined;
     if (index === undefined) return undefined;
+    const go = glide(new Map([[node, node]]));
     node.classList.remove("dragged");
     node.style.transform = "";
+    go(new Map([[node, node]]));
     for (const one of placed()) one.classList.remove("before", "after");
     return { row: node.row, index: next ? shown.rows.indexOf(next) : shown.rows.length };
   }

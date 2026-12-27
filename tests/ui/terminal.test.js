@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, settle, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -93,8 +93,7 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   for (let i = 0; i < 9; i++) { terminal.screen.terminal.write("\x7f"); await Bun.sleep(30); }
   await Bun.sleep(300);
   expect(shown()).not.toContain("No channel is open");
-  await press("a", "\x7f", "\x7f");
-  await Bun.sleep(200);
+  for (const key of ["a", "\x7f", "\x7f"]) { await Bun.sleep(150); await press(key); }
   expect(shown()).not.toContain("No channel is open");
   await press("x", "\x7f");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("\x7f"); }
@@ -143,7 +142,7 @@ test("a change in a file of src or in tui gets to the screen that is open", asyn
   await sees("a draft");
   writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("finds a channel", "FINDS a channel"));
-  await Bun.sleep(1_500);
+  await sees("1 message · LAST");
   await sees("a draft");
   await press("\x15");
   await sees("1 message · LAST");
@@ -333,6 +332,7 @@ test("it draws the Markdown of a message, and nothing in it can send codes to th
 });
 
 test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+  await settle(guri); // the rows move when the bot ends
   const copies = async (from, to, text) => {
     const [a, b] = [from, to].map((part) => [...rows].findLast(([, row]) => plain(row).includes(part)));
     const at = ([number, row], part, after) => `${plain(row).indexOf(part) + 1 + after};${number}`;

@@ -1,6 +1,9 @@
 nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--side); user-select: none; }
 #left { border-right: 1px solid var(--line); }
 #right { border-left: 1px solid var(--line); }
+#chat > .leaving { position: absolute; z-index: 1; top: 0; }
+#left.leaving { left: 0; width: 248px; }
+#right.leaving { right: 0; width: 264px; }
 
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
@@ -66,7 +69,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; height: 28px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status .icon { transition: transform 150ms var(--ease-out); }
 .folded .open .icon { transform: rotate(-90deg); }
+[data-by="keys"] .status .icon { transition: none; }
+@media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 
 .naming { padding: 0 2px; }
 
