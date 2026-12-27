@@ -34,7 +34,7 @@ async function createDemo() {
     "claude/emilia/new header": [new Promise(() => {})],
     "claude/emilia/prices page": [[call("chat/ask", { questions: [{ text: "Which price do people see first?", why: "It changes the order of the whole page.", options: [{ title: "Month", note: "What most pages like this one do" }, { title: "Year", note: "Two months free, but the number looks big" }] }] })], "The page is ready but for one thing."],
     "helper/emilia/test on phones": [new Promise(() => {})],
-    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("chat/done", { result: "Four lines, ready" })]), "ok"],
+    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("POST /messages", { channel: "website", text: "Four lines, ready" }), call("chat/done", { result: "Four lines, ready" })]), "ok"],
   };
   await guri.call("POST /messages", { channel: "website", text: "@guri make the new home and the `/prices` page, and publish them" }, { person: "emilia" });
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");

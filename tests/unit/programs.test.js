@@ -49,7 +49,7 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   delete process.env.OTHER_KEY;
   expect(answers(guri)).toEqual(["guri could not finish: it is broken"]);
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
-  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "here", dir: guri.dir, owner: "emilia" });
+  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "here", wrote: true, dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
 });
 

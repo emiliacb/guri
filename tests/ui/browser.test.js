@@ -111,7 +111,7 @@ test("two Backspaces with nothing written leave the channel, and holding it down
 });
 
 test("a channel is dragged to another place, without a status that is not seen there", async () => {
-  guri.editStatus("doing", { key: "d" });
+  guri.editStatus("doing", {});
   guri.editChannel(guri.channelId("terminal"), { status: "doing" });
   await shows("left", "sales,terminal,·trip");
   await press("ArrowLeft");

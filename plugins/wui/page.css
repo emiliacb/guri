@@ -94,22 +94,18 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 .avatar {
-  display: inline-grid;
+  display: inline-block;
   flex: none;
-  place-items: center;
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background: light-dark(color-mix(in srgb, var(--color) 16%, #fff), color-mix(in srgb, var(--color) 40%, #191816));
-  color: light-dark(color-mix(in srgb, var(--color) 82%, #000), color-mix(in srgb, var(--color) 38%, #fff));
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1;
+  background-color: light-dark(color-mix(in srgb, var(--color) 16%, #fff), color-mix(in srgb, var(--color) 40%, #191816));
+  background-size: cover;
   user-select: none;
 }
 
-.avatar.medium { width: 26px; height: 26px; border-radius: 8px; font-size: 12px; }
-.avatar.big { width: 34px; height: 34px; border-radius: 9px; font-size: 15px; }
+.avatar.medium { width: 26px; height: 26px; border-radius: 8px; }
+.avatar.big { width: 34px; height: 34px; border-radius: 9px; }
 /* There is something new for the person: the only mark of the sidebars. */
 .news { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .side { position: relative; }
