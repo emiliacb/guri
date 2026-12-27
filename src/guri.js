@@ -351,6 +351,7 @@ export class Guri extends Db {
       this.saveConfig(this.config = { ...this.config, channels: { ...this.config.channels, "/": { ...this.config.channels["/"], bots: [...this.setting("bots", "/"), agent] } } });
     }
     this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
+    if (this.sealed) this.locks.settle(); // config.json can have changed while it was closed
   }
 
   // The paths
@@ -513,7 +514,7 @@ export class Guri extends Db {
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
     this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
     const channels = JSON.stringify(this.config.channels);
-    if (this.sealed && this.settled && this.settled !== channels) this.locks.move((path) => this.fenced(path, { channels: JSON.parse(this.settled) }));
+    if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
     this.settled = channels;
   }
 
@@ -663,7 +664,7 @@ export class Guri extends Db {
   /** The bots that read a channel. */
   botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
   /** A private channel has a key of its own, as locks.js says. */
-  fenced = (path, { channels } = this.config) => Boolean(channels[path]?.private);
+  fenced = (path) => Boolean(this.config.channels[path]?.private);
   byItself = (path) => this.botsIn(path).length > 0;
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */

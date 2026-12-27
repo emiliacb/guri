@@ -128,6 +128,15 @@ test("an invitation for somebody who is there gives them a new password, without
   expect(guri.unlocked.get("emilia").accounts).toEqual({});
 });
 
+test("who loses their access is out also when the keys of what they read cannot be changed", async () => {
+  const guri = createGuri();
+  const { token } = await login(guri, "ana");
+  guri.sealed = true;
+  guri.locks.out = () => { throw new Error("the disk is full"); };
+  expect(() => guri.sessions.remove("ana")).toThrow("the disk is full");
+  expect(guri.sessions.find(token)).toBeUndefined();
+});
+
 test("the owner takes the access of a person away, and nobody the one of the owner", async () => {
   const guri = createGuri();
   const { token } = await login(guri, "ana");
