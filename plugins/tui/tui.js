@@ -17,7 +17,7 @@ import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, quoteRow, tasksRows } from "./message.js";
 import { nameOf } from "./pressed.js";
 import { recentRows } from "./recent.js";
-import { selectedParts, selectedText } from "./selection.js";
+import { movedParts, selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, safe, short } from "./text.js";
@@ -78,7 +78,7 @@ function openScreen(app, attach, { saved, save }) {
   let pasted; // the text of the paste that is arriving
   let drawn = [];
   let shown = { rows: [], hits: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
-  let selection; // while the mouse drags, and then the screen stays still
+  let selection; // while the mouse drags it goes from a point `to` another one and the screen stays still, and then it has its `text` and its `parts`
   let pressed; // what the mouse is on, until it lets it go
   let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`, or the card of a board and its column
   let edge; // the sidebar whose edge the mouse has
@@ -128,7 +128,7 @@ function openScreen(app, attach, { saved, save }) {
 
   /** Writes the rows that changed, with the selection over them. */
   function show() {
-    const parts = selection?.moved ? selectedParts(shown.rows, selection) : [];
+    const parts = selection?.parts ? movedParts(shown.rows, selection.parts) : selection?.moved ? selectedParts(shown.rows, selection) : [];
     const { sides, left } = shown;
     const over = (i) => sides.map(({ column, rows: side }) => i < side.length ? `\x1b[0m\x1b[${column}G${side[i]}` : "").join("");
     const rows = shown.rows.map((row, i) => (left ? `\x1b[${left + 1}G` : "") + row + over(i));
@@ -139,7 +139,7 @@ function openScreen(app, attach, { saved, save }) {
     stdout.write(`\x1b[?2026h\x1b[?25l${changes}${shown.cursor}\x1b[?2026l`);
   }
 
-  /** The left button does what is under it, or leaves the keys for the text. A drag selects, and letting it go copies. */
+  /** The left button does what is under it, or leaves the keys for the text. A drag selects. */
   function mouse(button, column, row, released) {
     const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
     if (edge && (button === 32 || released)) return pull(at.column, released);
@@ -150,7 +150,7 @@ function openScreen(app, attach, { saved, save }) {
       edge = hitAt(shown.hits, at, "edge")?.edge;
       if (small && !pressed?.keeps) navigation.leave();
       if (!isOnSide(at) && !pressed?.drag) selection = { from: point, to: point, moved: false };
-    } else if (selection && (button === 32 || released)) {
+    } else if (selection?.to && (button === 32 || released)) {
       if (point.row !== selection.to.row || point.column !== selection.to.column) Object.assign(selection, { to: point, moved: true });
     } else if (pressed?.drag && button === 32) {
       const { drag } = hitAt(shown.hits, at, "drag") ?? {};
@@ -158,8 +158,8 @@ function openScreen(app, attach, { saved, save }) {
     }
     if (button === 0 && released) {
       const { moved } = selection ?? {};
-      if (moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), copy);
-      selection = undefined;
+      const text = moved ? selectedText(shown.rows, selection, shown.messages) : "";
+      selection = text.trim() ? { text, parts: selectedParts(shown.rows, selection) } : undefined;
       if (dragged) drop();
       else if (!moved && pressed) pressed.run();
       else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
@@ -287,7 +287,7 @@ function openScreen(app, attach, { saved, save }) {
 
   function draw() {
     app.look(isFocused() && !center.covers());
-    if (selection) return show();
+    if (selection?.to) return show();
     followSmall();
     const columns = stdout.columns || 80;
     if (settings.isOpen()) {
@@ -315,6 +315,7 @@ function openScreen(app, attach, { saved, save }) {
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
+    const marked = selection?.text;
     const asks = navigation.question.shown();
     const free = Math.max(0, height - size - 3 - quoted.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
@@ -385,7 +386,7 @@ function openScreen(app, attach, { saved, save }) {
     ];
     const host = app.host(state.channel ?? state.to);
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
-    status.push(state.notice ? notice(state.notice) : hintsRow(navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
+    status.push(state.notice ? notice(state.notice) : hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
     const covered = 1 + room - visible.length + pinned.length;
     const texts = (view ? [] : thread.written).map((one) => {
       const by = 1 + room - visible.length - top + (one.start > thread.split ? extra.length : 0);
@@ -491,6 +492,7 @@ function openScreen(app, attach, { saved, save }) {
       return "";
     });
     pending = half;
+    if (text === "\x03" && selection?.text) return void navigation.copy(selection.text, copy);
     if (text) selection = undefined; // typing gives up the selection
     for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b?\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b[^\x1b[O]?$)/)) {
       followSmall();

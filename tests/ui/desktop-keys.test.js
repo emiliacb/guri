@@ -125,13 +125,33 @@ test("only one is marked in the list to go to a place: the one that the mouse wa
   await key("escape");
 });
 
-test("what the mouse selects is copied: a whole message as it was written, and a part as it is seen", async () => {
+test("what is selected is only copied with its keys: a whole message as it was written, and a part as it is seen", async () => {
   const path = `root/messages/message ${ids.other}/row/text`;
-  await hear({ act: ["selected"], text: "it is high", texts: [{ path, text: "it is high", whole: true }] });
+  await hear({ act: ["copy"], text: "it is high", texts: [{ path, text: "it is high", whole: true }] });
   await until(() => said("copy") === "it is **high**");
   await sees("copied");
-  await hear({ act: ["selected"], text: "is hi", texts: [{ path, text: "is hi", whole: false }] });
+  await hear({ act: ["copy"], text: "is hi", texts: [{ path, text: "is hi", whole: false }] });
   await until(() => said("copy") === "is hi");
+});
+
+test.skipIf(!findProgram())("the program says what is selected when Cmd+C is pressed, and a letter is for the field", async () => {
+  const window = createDesktop(guri, undefined, ["1300", "700"]);
+  await window.open();
+  await window.login();
+  await window.press("#beta");
+  await window.sees("it is high");
+  const all = [(await window.ask({ tree: true })).tree];
+  for (const node of all) all.push(...(node.children ?? []));
+  const [x, y, w, h] = all.find(({ name }) => name === "it is high").bounds;
+  await window.ask({ do: "drag", x: x + 1, y: y + h / 2, tox: x + w - 1, toy: y + h / 2 });
+  expect(window.said("copy")).toBeUndefined();
+  await window.ask({ do: "key", key: "cmd+c" });
+  await until(() => window.said("copy") === "it is **high**", () => window.said("copy"));
+  await window.ask({ do: "key", key: "x" });
+  await window.ask({ do: "write", text: "yz" });
+  await until(() => window.state.window.field("draft").text === "xyz", () => window.state.window.field("draft").text);
+  await window.stop();
+  window.close();
 });
 
 test("a shortcut is changed by pressing it, and the menu bar has it too", async () => {

@@ -375,9 +375,11 @@ export function createChat({ app, window, image, address, saved, save }) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
-    else if (name === "selected") {
-      navigation.copy(selectedText(app, more, app.messages(channel)), copier);
-      if (!navigation.small()) focus = "draft"; // the text took the keys
+    else if (name === "copy" && more.texts) navigation.copy(selectedText(app, more, app.messages(channel)), copier);
+    else if (name === "write") {
+      navigation.center.rest();
+      field.replace("", id);
+      focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
     else if (name === "scrolled") far = Boolean(isFar);

@@ -203,6 +203,11 @@ impl Ui {
         }
     }
 
+    /// Whether the field with the keys has some of its own text selected.
+    pub fn has_selected(&self) -> bool {
+        self.fields.values().any(|Field { edit, .. }| edit.focused && edit.anchor != edit.focus)
+    }
+
     fn image(&mut self, name: &str, data: &str) {
         if let Some(cache) = &self.cache {
             self.images.insert(name.to_string(), cache.load(base64::decode(data)));

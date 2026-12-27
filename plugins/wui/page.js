@@ -384,13 +384,26 @@ function openChat(app) {
     if (!target.closest("input, textarea, #thread, .part, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
-  addEventListener("pointerup", async () => {
+  addEventListener("pointerup", () => {
     if (!selecting) return;
-    const text = selectedText(getSelection(), conversation.messages());
     selecting = false;
-    await navigation.copy(text, copy);
-    if (!navigation.small()) focusField();
+    if (!navigation.small() && getSelection().isCollapsed) focusField();
     redraw();
+  });
+  addEventListener("copy", (event) => {
+    const selection = getSelection();
+    if (selection.isCollapsed || event.target.closest?.("input, textarea") || !selection.getRangeAt(0).intersectsNode(thread)) return;
+    const range = selection.getRangeAt(0).cloneRange();
+    event.clipboardData.setData("text/plain", selectedText(selection, conversation.messages()));
+    selection.removeAllRanges();
+    selection.addRange(range);
+    event.preventDefault();
+  });
+  addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
+    const { key, target } = event;
+    if (target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c"].includes(key.toLowerCase()))) return;
+    focusField();
+    if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });
   for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
   visualViewport.addEventListener("resize", redraw);

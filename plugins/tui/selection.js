@@ -31,6 +31,17 @@ export function selectedParts(rows, { from, to }) {
   });
 }
 
+/** The ones of these parts that are still on the screen, where they are now: they go up and down with the conversation. */
+export function movedParts(rows, parts) {
+  const plain = rows.map((row) => Bun.stripANSI(row));
+  let best = [];
+  for (const by of rows.flatMap((_, i) => [i, -i])) {
+    const seen = parts.map((part) => ({ ...part, row: part.row + by })).filter(({ row, start, text }) => text.trim() && plain[row]?.includes(text) && columns(rows[row], start, start + Bun.stringWidth(text)).text === text);
+    if (seen.length > best.length) best = seen;
+  }
+  return best;
+}
+
 /**
  * The selected text, with the lines that the width had cut in one piece again. A message that is whole gives its text as it was written.
  * @param {string[]} rows

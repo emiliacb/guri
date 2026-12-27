@@ -331,18 +331,32 @@ test("it draws the Markdown of a message, and nothing in it can send codes to th
   expect(terminal.output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
 });
 
-test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+test("Ctrl+C copies what is selected, a whole message as it was written and a part of one as it is seen", async () => {
   await settle(guri); // the rows move when the bot ends
+  writeFileSync(copied, "from before");
+  let before = "from before";
   const copies = async (from, to, text) => {
     const [a, b] = [from, to].map((part) => [...rows].findLast(([, row]) => plain(row).includes(part)));
     const at = ([number, row], part, after) => `${plain(row).indexOf(part) + 1 + after};${number}`;
     await press(`\x1b[<0;${at(a, from, 0)}M`, `\x1b[<32;${at(b, to, to.length - 1)}M`, `\x1b[<0;${at(b, to, to.length - 1)}m`);
+    await sees("Ctrl+C copies it");
+    expect(readFileSync(copied, "utf8")).toBe(before);
+    before = text;
+    await press("\x03");
     await until(() => existsSync(copied) && readFileSync(copied, "utf8") === text, `${text}\ncopied, and not:\n${existsSync(copied) && readFileSync(copied, "utf8")}`);
   };
   await copies("The plan", "**not closed", MARKDOWN);
   await copies("@guri draw", "**not closed", `@guri draw\n\n@guri ${MARKDOWN}`);
   await copies("First", "not very wide", "First, with a guide (https://example.com/a_b) and a text that is long enough to go on in the next row of any screen that is not very wide");
   await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
+  writeFileSync(copied, "");
+  terminal.output = "";
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "ana", content: { text: "one that comes later" } });
+  await sees("one that comes later");
+  expect(terminal.output).toMatch(/\x1b\[7m[^\x1b]*or in a terminal/); // it goes up with its text
+  await terminal.click("Ctrl+C copies it");
+  await until(() => readFileSync(copied, "utf8") === before);
+  await until(() => !shown().includes("Selected"));
 });
 
 test("who was invited chooses their password", async () => {
