@@ -104,6 +104,16 @@ test("an agent goes before what is inside it, also while its name is half writte
   }
 });
 
+test("what is inside a channel is found with what is archived, and without the pages", () => {
+  const places = ["#sales", "#sales/may", "#sales/old", "#sales/notes", "#sales/notes/old page", "#zoo/old"].map((name, id) => ({ id, name, ...(name === "#sales/old" && { progress: { state: "archived" } }), ...(name.endsWith("page") && { status: "archived" }) }));
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [{ path: "GET /wiki", title: "Wiki", kind: "pages", channel: "sales/notes" }], work: () => undefined, titleOf: () => "", placeName: (id) => places[id].name };
+  const seeker = createSeeker({ app, go() {}, redraw() {} });
+  seeker.openInside(0);
+  expect(seeker.drawer().items.map(({ title }) => title)).toEqual(["may", "old"]);
+  seeker.type("OLD");
+  expect(seeker.drawer().items.map(({ title }) => title)).toEqual(["old"]);
+});
+
 test("the routes and the bots use a name with spaces as it is", async () => {
   const guri = createGateway();
   const emilia = await client(guri).login("emilia");
