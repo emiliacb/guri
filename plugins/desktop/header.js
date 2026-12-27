@@ -2,6 +2,9 @@
 import { channelText, headOf, titleOf } from "guri/ui";
 import { LOW, avatar, badge, icon, iconButton, row, space, text } from "./elements.js";
 import { LIGHTS } from "./left.js";
+import { WORDS, insetOf } from "./thread.js";
+
+const OUT = 5.5; // a button of the bar is wider than its icon on each side, and the icon is what is on the line
 
 /** Each part of the name goes to its channel, and the last one is where this is. */
 function crumbs(app, name) {
@@ -20,11 +23,11 @@ function crumbs(app, name) {
 }
 
 /** What is below the header: the goal of the channel with its date, and where a chat was asked. */
-export function goalTree(app) {
+export function goalTree(app, room) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
   const { goal, asked } = headOf(app.places(), app.state.channel, app.views());
   const wants = [goal, channel && channelText({ deadline: channel.deadline })].filter(Boolean).join(" · ");
-  return (wants || asked) && row({ key: "goal", h: 32, px: 20, pb: 1, gap: 7, wide: true, sides: [0, 0, 1, 0] },
+  return (wants || asked) && row({ key: "goal", h: 32, pl: insetOf(room) - (wants ? 0 : 4), pr: 20, pb: 1, gap: 7, wide: true, sides: [0, 0, 1, 0] },
     wants && text(wants, { size: 13, color: "quiet", cut: true, shrink: true, help: wants }),
     asked && row({ key: "asked in", px: 4, radius: 5, hover: "hover", role: "button", label: asked.title, do: ["go", asked.id] }, text(asked.title, { size: 13, color: "quiet" })));
 }
@@ -44,8 +47,11 @@ export function headerTree(app, { left, right, news, center, naming, filters, se
   const isPage = center?.kind === "pages";
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
-  return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    sideButton("left", left, news.left),
+  const isTalk = !center && app.state.channel !== null; // then the bar begins where the column does
+  const start = isTalk ? Math.max(insetOf(room) - OUT, left ? 0 : LIGHTS) : left ? 12 : LIGHTS;
+  const toggle = sideButton("left", left, news.left);
+  return row({ key: "header", h: 52, pl: start, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
+    isTalk ? row({ w: Math.max(28, insetOf(room) + WORDS - 8 - start) }, toggle) : toggle,
     naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),

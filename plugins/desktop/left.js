@@ -66,7 +66,7 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   const look = current ? "selected" : "glance";
   const node = row({
     key: `row ${id}`, ...(!depth && { enter: "line" }), h: ROW, pl: depth ? INDENT + depth * STEP : 8, pr: fresh ? 8 : 4, radius: 8, wide: true, group: true, role: "button", label: title,
-    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: item.outline ? ["center", "follow", id] : ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
+    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
     ...(carried && { y: carried.by, fill: "raised", shadow: FLOATING }),
   },
   marked && col({ pin: marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),
@@ -79,10 +79,10 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   return inside(node);
 }
 
-/** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. Only the pages scroll if they are many. */
+/** The links of the views, and below the one of a wiki its pages. Only the pages scroll if they are many. */
 function links(app, rows, how) {
   const items = rows.filter(({ apart }) => apart === "link" || apart === "page");
-  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: ROW, pl: INDENT + STEP, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
+  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : channelRow(app, item, how(item));
   const pages = items.filter(({ apart }) => apart === "page");
   const views = items.filter(({ apart }) => apart === "link").map(draw);
   if (pages.length) views.splice(items.findIndex(({ adds }) => adds) + 1, 0, col({ key: "tree", wide: true, scroll: "y", maxh: 360, gap: SPACE }, pages.map(draw)));

@@ -192,11 +192,10 @@ test("the headings of a page go to their place, and below it is who links to it"
   const channel = guri.channelId("wiki/food");
   await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
-  await sees("On this page");
-  const bread = desktop.nodes().find(({ key: name }) => name === "row heading 1");
+  await sees("Grilled");
   for (const _ of [1, 2]) {
     desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
-    await desktop.hear({ act: bread.do });
+    await desktop.hear({ act: ["center", "follow", "heading 1"] });
     await until(() => desktop.said("top") === "heading 1");
   }
   await press("Lisbon trip");
@@ -209,8 +208,8 @@ test("a letter does nothing on a page, and nothing is framed until an arrow choo
   const framed = () => desktop.nodes().filter((node) => node.chosen === true || node.ring).map(({ key: name }) => name);
   const letters = () => Object.keys(desktop.state.window.said?.("keys") ?? desktop.said("keys") ?? {}).filter((name) => /^[a-z]$/.test(name));
   await press("Food");
-  await sees("On this page");
-  await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row heading 1").do });
+  await sees("Grilled");
+  await desktop.hear({ act: ["center", "follow", "heading 1"] });
   expect(framed().filter((name) => name?.startsWith("heading"))).toEqual([]);
   await key("down");
   expect(framed()).toContain("heading 1"); // where the click went
@@ -228,7 +227,7 @@ test("the pages are found by what they say", async () => {
   await sees("Fish Grilled Bread");
   await sees("Pages");
   await key("enter");
-  await sees("On this page");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "heading 0"));
   await press("Lisbon trip");
   await sees("We go in ");
 });
