@@ -88,7 +88,7 @@ test("a new channel can be chosen without leaving the screen, and nothing is cho
 test("a question that was not seen is not answered with what was written before opening its channel", async () => {
   const id = guri.channelId("three");
   const { places } = app;
-  app.places = () => places().map((one) => one.id === id ? { ...one, task: { state: "needs", needs: { id: 77, questions: [{ text: "Which price?", options: [{ title: "Month" }] }] } } } : one);
+  app.places = () => places().map((one) => one.id === id ? { ...one, progress: { state: "needs", needs: { id: 77, questions: [{ text: "Which price?", options: [{ title: "Month" }] }] } } } : one);
   const answers = [];
   const { call } = app;
   app.call = async (path, input) => path === "POST /channels/:channel/answers" ? void answers.push(input.answers) : call(path, input);

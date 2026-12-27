@@ -23,7 +23,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   /** A page is only read, so nobody writes to it from outside. */
   const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
 
-  const partOf = ({ id, task }) => task?.state ?? (app.work(id) ? "working" : undefined);
+  const partOf = ({ id, progress }) => progress?.state ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);

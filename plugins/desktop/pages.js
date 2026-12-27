@@ -3,7 +3,7 @@ import { when } from "guri/ui";
 import { act, around, button, col, dot, iconButton, quietLink, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
-import { linesOf } from "./tasks.js";
+import { linesOf } from "./chats.js";
 import { said } from "./views.js";
 
 /** The text, where each heading is something to go to. */
@@ -47,14 +47,14 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
     text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
-  const tasks = page?.tasks ?? [];
+  const chats = page?.chats ?? [];
   const form = page && edits.isOn(page.text) ? edits.pageForm() : undefined;
   const top = here && row({ gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ minw: 122, end: true }, form?.buttons ?? button("Edit", ["center", "write"], "", { small: true }))); // as wide as Cancel and Save, so the title keeps its lines
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const words = page && textNodes({ ...app, chosen, pages }, page, { form, chosen });
   const below = [
     (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
-    tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
+    chats.length > 0 && col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id)),
     work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
     page?.lists.length > 0 && col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list)))))),
   ];
