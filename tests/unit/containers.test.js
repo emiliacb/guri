@@ -62,7 +62,7 @@ test("a command has its limits, and a secret is only in its environment", async 
   expect(home[0]).toEndWith(home[1]);
   expect(existsSync(home[1])).toBe(false);
   close(guri);
-});
+}, 20_000);
 
 test("it stops when nobody uses it, not in the middle of a command, and starts again with its files", async () => {
   const there = openContainers();

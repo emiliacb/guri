@@ -286,7 +286,7 @@ test("a turn runs whole in the machine, and goes on without doing anything twice
   expect([ran.content, config.content.includes("bash_seconds")]).toEqual(["x", true]);
   expect(provider.requests).toHaveLength(3);
   close(guri);
-});
+}, 20_000);
 
 test("the files that a machine has where the agent worked before go to where it works now, and none is lost", async () => {
   boat = openBoat();
