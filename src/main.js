@@ -17,9 +17,10 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
   guri tui         a screen to talk to them in the terminal, as many as you want
   guri wui         the same in the browser, from a server apart. The gateway already has it on http://127.0.0.1:4821
   guri desktop     the same in a window of its own. It has to be built once, with Rust
+  guri computer    lets your agents run in this computer, each one in a container, for a gateway on another one
 
   --dir <folder>   where the data lives (~/.guri)
-  --url <address>  with tui, wui or desktop, a gateway on another computer, like http://server:4821
+  --url <address>  with tui, wui, desktop or computer, a gateway on another computer, like http://server:4821
   --key            ask again for the API keys, with gateway
 
   guri check       says if the code works, without opening anything`;
