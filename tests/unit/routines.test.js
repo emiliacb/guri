@@ -114,23 +114,61 @@ test("one writes each time in the conversation where it was asked for, after wha
   expect(actions[0]).toMatchObject({ title: "open", input: { channel: guri.channelId("guri/emilia") } });
 });
 
-test("one has a channel of its own if it was asked for in a chat, or if its person or its bot left the conversation", async () => {
+test("the agent of a private conversation does the ones asked for there, although it is not in the channel routines", async () => {
   const guri = createGuri();
-  provider.answers = [[chatWith({ goal: "it is done", text: "x", name: "one" })], "sent"];
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  expect(guri.botsIn("routines")).toEqual(["guri"]);
+  await routineIn(guri, "@helper", "09:00 1d by hand");
+  provider.at = { "helper/emilia": [[["call", { path: "POST /routines", input: JSON.stringify({ first: "09:00", every: "1d", text: "by itself" }) }]], "saved"] };
+  await say(guri, "do it each day", "@helper");
+  expect(contents(guri).map(({ text }) => text)).toEqual(["@helper by hand", "@helper by itself"]);
+  provider.at = { "helper/emilia": ["one", "two", "three", "four"] };
+  await attend(guri, "2030-01-01T09:00");
+  await attend(guri, "2030-01-02T09:00");
+  expect(ofPath(guri, "helper/emilia").slice(-8).map(({ author, content }) => `${author}: ${content.text}`)).toEqual([
+    "emilia: @helper by hand", "emilia: @helper by itself", "helper: one", "helper: two", "emilia: @helper by hand", "emilia: @helper by itself", "helper: three", "helper: four",
+  ]);
+  expect(inside(guri)).toEqual([]);
+});
+
+test("one that waits with a message of its person has a turn of its own, and they can ask for another", async () => {
+  const guri = createGuri();
+  await routineIn(guri, "@guri", "09:00 1d x");
+  const thinking = Promise.withResolvers();
+  provider.answers = [thinking.promise, "x is done", [["call", { path: "POST /routines", input: JSON.stringify({ first: "10:00", every: "1d", text: "y" }) }]], "saved"];
+  guri.send("think", { channel: "@guri", author: "emilia" });
+  await Bun.sleep(5);
+  at("2030-01-01T09:00");
+  routinesOf(guri).attend();
+  guri.send("and y each day at ten", { channel: "@guri", author: "emilia" });
+  thinking.resolve("I thought");
+  await settle(guri);
+  expect(ofPath(guri, "guri/emilia").filter(({ author, content }) => author === "guri" && content.text).map(({ content }) => content.text)).toEqual(["I thought", "x is done", "saved"]);
+  expect(contents(guri).map(({ text }) => text)).toEqual(["@guri x", "@guri y"]);
+});
+
+test("one asked for in a chat goes to the conversation that has it, and one whose person left has a channel of its own", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  provider.answers = [[chatWith({ agent: "helper", goal: "it is done", text: "x", name: "one" })], "sent"];
   await say(guri, "@guri open a chat");
   await settle(guri);
-  expect(await routineIn(guri, "@guri/one", "09:00 1d a")).toContain("in a channel of its own inside #routines");
+  expect(await routineIn(guri, "@helper/one", "09:00 1d a")).toContain("in the private conversation with helper each time");
 
   guri.create("trip", "ana");
   guri.join("trip", "emilia");
+  guri.config.channels.trip = { bots: ["guri", "helper"] };
+  guri.saveConfig(guri.config);
   await routineIn(guri, "trip", "09:00 1d b");
+  await routineIn(guri, "trip", "09:00 1d @helper c");
   await attend(guri, "2030-01-01T09:00");
-  expect(inside(guri)).toEqual(["routines/a"]);
+  const times = (path) => contents(guri, path).filter(({ routine }) => routine).map(({ text }) => text);
+  expect([times("helper/emilia"), times("trip"), inside(guri)]).toEqual([["@helper a"], ["@guri b", "@helper c"], []]);
   guri.sql("UPDATE seen SET joined = 0 WHERE agent = 'emilia' AND channel = ?", guri.channelId("trip"));
   await attend(guri, "2030-01-02T09:00");
   await attend(guri, "2030-01-03T09:00");
-  expect(inside(guri)).toEqual(["routines/a", "routines/b"]);
-  expect([contents(guri, "trip"), contents(guri, "routines/b")].map((all) => all.filter(({ routine }) => routine).length)).toEqual([1, 2]);
+  expect([times("trip").length, inside(guri), times("routines/b")]).toEqual([2, ["routines/b"], ["@guri b", "@guri b"]]);
+  expect(times("helper/emilia").sort()).toEqual(["@helper a", "@helper a", "@helper a", "@helper c", "@helper c"]);
 });
 
 test("what was missed is done once, and never twice, even with another name", async () => {

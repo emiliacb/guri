@@ -47,18 +47,21 @@ function createRoutines(guri) {
     return last && !busy && !guri.find("m.content ->> '$.routine' = ? AND m.at >= ?", id, last).length;
   }
 
-  /** Whether a routine can write in a channel: its person and its bots are still in it, and it is not a chat, which has a goal of its own to end. */
-  function fits(channel, person, text) {
+  const doersOf = (text) => mentionsOf(text).filter((name) => guri.agent(name)?.model);
+
+  /** The bots that a routine of a person can have in a channel: none if they are not in it. */
+  function botsFor(channel, person) {
     const path = channel && guri.channelPath(channel);
-    if (!path || path === CHANNEL || guri.chats.has(channel) || !guri.isIn(person, path)) return false;
-    const bots = guri.botsIn(path);
-    return mentionsOf(text).filter((name) => guri.agent(name)?.model).every((name) => bots.includes(name));
+    return path && path !== CHANNEL && guri.isIn(person, path) ? guri.botsIn(path) : [];
   }
 
-  /** Where a routine writes: where it was asked for, or where it wrote last. Nothing if it needs a channel. */
+  /** Where a routine writes: where it was asked for, where it wrote last, or in private with its bot if that one is not in the channel routines. Nothing if it needs a channel. */
   function placeOf({ id, author, content: { to, text } }) {
-    const before = guri.sql("SELECT channel FROM messages WHERE content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id);
-    return [to, ...before.map(({ channel }) => channel)].find((channel) => fits(channel, author, text));
+    const doers = doersOf(text);
+    const before = guri.sql("SELECT channel FROM messages WHERE content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id).map(({ channel }) => channel);
+    const isThere = (bots) => doers.every((name) => bots.includes(name));
+    const place = [to, ...before].find((channel) => channel && !guri.chats.has(channel) && botsFor(channel, author).length && isThere(botsFor(channel, author)));
+    return place ?? (isThere(guri.botsIn(CHANNEL)) ? undefined : guri.channelId(guri.pathOf(`@${doers[0]}`, author)));
   }
 
   function write(routine) {
@@ -134,17 +137,20 @@ function createRoutines(guri) {
       if (!(lengthOf(every) >= MIN_MS)) throw new Fatal("after the time write how often: once, or a number with m, h, d or w, like 1d, from 5m");
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write at the end what to do, and not a command");
       const channel = guri.exists(CHANNEL) ? guri.join(CHANNEL, person) : guri.create(CHANNEL, person);
-      const bots = guri.botsIn(CHANNEL);
+      // A chat has a goal of its own to end, so it is written in the private conversation that has it.
+      const place = from && guri.chats.has(from) ? guri.channelId(guri.channelPath(from).split("/").slice(0, 2).join("/")) : from;
+      const there = botsFor(place, person);
+      const bots = there.length ? there : guri.botsIn(CHANNEL);
       const named = mentionsOf(text).filter((name) => bots.includes(name));
       const doers = named.length ? named : [bots.includes(bot) ? bot : bots[0]];
       const stranger = tool && doers.find((name) => name !== bot && !guri.canTalk(bot, name));
       if (stranger) throw new Fatal(`only a person can make a routine for ${stranger}`);
-      const whole = named.length ? text : `@${doers[0]} ${text}`;
-      const to = fits(from, person, whole) ? from : undefined;
-      const content = { text: whole, first: new Date(at).toISOString(), every, host, to };
+      const to = there.length ? place : undefined;
+      const content = { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(at).toISOString(), every, host, to };
       const routine = guri.dispatch({ channel, author: person, content });
       attend();
-      return `${describe(routine)}\nIt writes ${to ? "in this conversation each time" : `in a channel of its own inside #${CHANNEL}`}, and whoever is in #${CHANNEL} can read what it asks.`;
+      const where = !to ? `in a channel of its own inside #${CHANNEL}` : to === from ? "in this conversation" : `in the private conversation with ${doers[0]}`;
+      return `${describe(routine)}\nIt writes ${where} each time, and whoever is in #${CHANNEL} can read what it asks.`;
     },
   };
 }
