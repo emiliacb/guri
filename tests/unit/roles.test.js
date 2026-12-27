@@ -209,7 +209,11 @@ test("who becomes a guest leaves every channel where they were", async () => {
   guri.people.give("ana", "guest", "emilia");
   const { rows, messages } = seenBy(guri, "ana");
   expect([rows.channel, messages("m.id = ?", id), await search(guri, "regatta", { person: "ana" })]).toEqual([[], [], []]);
+  guri.join("plans", "ana");
+  guri.people.give("ana", "guest", "emilia");
+  expect(guri.isIn("ana", "plans")).toBe(true); // a guest already, so they are where somebody added them
   guri.people.give("ana", "member", "emilia");
+  guri.people.give("ana", "guest", "emilia");
   expect(guri.isIn("ana", "plans")).toBe(false);
 });
 
@@ -234,6 +238,9 @@ test("an agent does not run on the computer of the gateway with a profile that t
   const talk = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "@guri");
   expect([rowOf("guri").unaccepted, talk().shut, talk().host]).toEqual([true, "here", "here"]);
   expect(seenBy(guri, "ana").rows.channel.find(({ name }) => name === "@guri").shut).toBeUndefined();
+  guri.create("no agents", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "no agents": { bots: [] } } });
+  expect([guri.botsIn("no agents"), seenBy(guri, "emilia").rows.channel.filter(({ shut, path }) => shut && !guri.botsIn(path).length)]).toEqual([[], []]);
 
   const accept = async (who) => (await who.ask("GET /settings?section=agents")).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "agents").items.find(({ name }) => name === "guri").options.find(({ name }) => name === "agent.guri.accept");
   expect(await accept(admin)).toBeUndefined();
@@ -266,6 +273,22 @@ test("an agent that is not accepted gets nothing there by another way", async ()
   expect(() => guri.later.change("routines", routine.id, { text: "@guri run it" }, who)).toThrow("you do not run in");
   guri.people.accept("helper", "emilia");
   expect(guri.hosts.ofTurn("guri", [row])).toBe("here");
+});
+
+test("an agent that is not accepted does not get another one to run it, in a turn of the owner", async () => {
+  const guri = await gateway();
+  await (await client(guri).login("bea")).ask("POST /agents", { name: "helper", model: "sonnet", profile: "Asks guri to run things" });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
+  const turn = async () => {
+    provider.requests.length = 0;
+    provider.answers = ["@guri run it", [["bash", { command: "echo it ran" }]], "done"];
+    await say(guri, "@helper ask it");
+    await settle(guri);
+    return JSON.stringify(provider.requests.at(-1).messages.at(-1));
+  };
+  expect(await turn()).toContain(REFUSED);
+  guri.people.accept("helper", "emilia");
+  expect(await turn()).toContain("it ran");
 });
 
 test("a guest reads no profile but theirs, also with an agent", async () => {

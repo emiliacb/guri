@@ -84,7 +84,10 @@ export function createHosts(guri) {
     },
     isShut: (who) => who.host === SHUT,
     /** The place that no agent of a channel can reach until the owner accepts the profiles, if that is for them to know. */
-    shutFor: (person, path) => person === guri.owner() && !guri.botsIn(path).some(guri.people.isAccepted) ? HERE : undefined,
+    shutFor(person, path) {
+      const bots = guri.botsIn(path);
+      return person === guri.owner() && bots.length && !bots.some(guri.people.isAccepted) ? HERE : undefined;
+    },
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
