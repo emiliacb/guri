@@ -219,7 +219,7 @@ export function createApp(where, { state, quit }) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal });
+      return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) throw error;
       app.onGoal(place, stays);

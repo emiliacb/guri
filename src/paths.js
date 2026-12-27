@@ -398,16 +398,16 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel", "goal?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside the conversation with an agent is a task, which needs a goal, and the agent starts with it",
+      by: "person bot", params: ["channel", "goal?", "host?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside the conversation with an agent is a task, which needs a goal, and the agent starts with it, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },
       call: "{channel, move?}: creates a channel like terminal/trip, in your name. Inside a private conversation use POST /tasks. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
-      run({ channel, move, goal }, who) {
+      run({ channel, move, goal, host }, who) {
         if (!who.tool || move) checkScreen(who);
         if (!who.tool) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""));
+        const id = guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""), host);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },

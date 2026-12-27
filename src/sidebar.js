@@ -321,6 +321,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** The options of a row, to choose one, or only what is inside the one that `is` that. Whether it has changes is asked now, and that option comes later, at the end. */
   function choicesOf(where, id, is) {
+    if (is === "host" || !options(where, id).length) { // a channel that nobody wrote in yet has no other options
+      const inside = app.hosts(id).map((one) => ({ ...one, run() { one.run(); redraw(); } }));
+      return inside.length ? [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }] : undefined;
+    }
     const { inside } = options(where, id).flat().find((one) => is && one.is === is) ?? {};
     if (inside) return [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }];
     const row = byId(app.places(), id);

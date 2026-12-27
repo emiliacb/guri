@@ -114,6 +114,19 @@ test("turning a plugin off sends nothing to the computer of the gateway until th
   expect(await bash()).toBe("from here");
 });
 
+test("a task that a person opens runs in the place that they chose", async () => {
+  createFar();
+  provider.answers = [[["bash", { command: "echo from here" }]], "done", [["bash", { command: "echo from here" }]], "done"];
+  for (const [channel, host] of [["@guri/one", "here"], ["@guri/two", undefined]]) {
+    await guri.call("POST /channels", { channel, goal: "it is done", host }, { person: "emilia", screen: {} });
+    await settle(guri);
+  }
+  expect(ran).toEqual(["guri emilia echo from here"]);
+  expect([taskOf("one").host, taskOf("two").host]).toEqual(["Gateway computer", "Far server"]);
+  expect(() => guri.call("POST /channels", { channel: "@guri/three", goal: "it is done", host: "moon" }, { person: "emilia", screen: {} })).toThrow("moon is not there");
+  expect(guri.exists("guri/emilia/three")).toBe(false);
+});
+
 test("messages for two places are two turns", async () => {
   createFar();
   const first = Promise.withResolvers();

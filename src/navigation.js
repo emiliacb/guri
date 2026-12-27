@@ -303,7 +303,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, center.page() ?? state.channel);
+      else sides.menu(undefined, center.page() ?? state.channel ?? state.to);
     } else return pressText(key);
     return true;
   }

@@ -127,6 +127,21 @@ test("on a phone", async () => {
 test("the terminal has it over where they write, for the mouse and for the keys", async () => {
   const { click: clickOn, press: type, sees, seen } = terminal;
   await terminal.open();
+  await type("from the start\r"); // with no conversation open it asks where it goes
+  await sees("A channel is missing");
+  await type("sales");
+  await Bun.sleep(200);
+  await type("\r");
+  await sees("Far server ▾");
+  await clickOn("Far server ▾");
+  await clickOn("Gateway computer");
+  await sees("Gateway computer ▾");
+  await type("\r");
+  await wrote("from the start", "here");
+  await type("@guri/later\r"); // a new task, with its goal, runs in the place that is seen
+  await sees("The goal of @guri/later");
+  await type("it is done\r");
+  await wrote("it is done", "here");
   await type("#terminal\r");
   await sees("Far server ▾");
   await shotOfTerminal("terminal-closed");

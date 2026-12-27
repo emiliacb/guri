@@ -665,7 +665,7 @@ export class Guri extends Db {
    * One inside the private conversation with an agent is a task, so it needs a goal. An agent opens those with POST /tasks.
    * @returns {number} the id of a new channel
    */
-  create(target, author, by = author, goal = "") {
+  create(target, author, by = author, goal = "", host = undefined) {
     const path = this.pathOf(target, author);
     const inside = path.includes("/");
 
@@ -676,7 +676,7 @@ export class Guri extends Db {
       if (by !== author) throw new Fatal("a channel inside a private conversation is a task: open it with POST /tasks");
       this.needAccounts(author, this.botsIn(path));
       if (!goal.trim()) throw Object.assign(new Fatal("a channel inside the conversation with an agent needs a goal: what has to be true to end it", 400), { needs: "goal" });
-      return this.tasks.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(undefined, author, { path }) }); // it is not a command
+      return this.tasks.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
