@@ -24,9 +24,9 @@ export function masterOf(dir) {
 
 /**
  * @param {{ settings: { endpoint: string, bucket: string, access_key_id: string, region?: string, pause?: boolean }, key: string, dir: string,
- *   part?: number, limit?: number, wait?: number, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer
+ *   part?: number, limit?: number, wait?: number, skel?: string, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer
  */
-export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS }) {
+export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
   const { endpoint, bucket, access_key_id: accessKeyId, region, pause = true } = settings;
   const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
   const master = masterOf(dir);
@@ -84,7 +84,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
     const index = `${folderOf(who)}/index/${id}`;
     const done = await machine("copy", {
-      id, last: before?.id ?? "", key: pack.key, part, limit, pause, put: partsOf(pack, Math.ceil(limit / part), "PUT"), indexPut: s3.presign(index, { method: "PUT", expiresIn: ADDRESS_S }),
+      id, last: before?.id ?? "", key: pack.key, part, limit, pause, put: partsOf(pack, 2 * Math.ceil(limit / part), "PUT"), indexPut: s3.presign(index, { method: "PUT", expiresIn: ADDRESS_S }),
     });
     if (done.same) return;
 
@@ -106,7 +106,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     if (!last) return machine("back", {});
     const { id, part, index, packs } = await read(last);
     return machine("back", {
-      record: {
+      skel, record: {
         id, part, index: { key: index.key, url: s3.presign(index.name, { method: "GET", expiresIn: ADDRESS_S }) },
         packs: Object.fromEntries(Object.entries(packs).map(([one, pack]) => [one, { key: pack.key, urls: partsOf(pack, pack.parts, "GET") }])),
       },
