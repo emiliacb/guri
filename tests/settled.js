@@ -32,7 +32,7 @@ globalThis.settled = async () => {
   for (let before; (waiting || asked !== before) && performance.now() < end;) {
     before = asked;
     await turn();
-    if (gateway) await real(...gateway).catch(() => {}); // the events that the gateway sent before this answer are here with it
+    if (gateway) await real(gateway[0], { ...gateway[1], signal: AbortSignal.timeout(LIMIT_MS) }).catch(() => {}); // the events that the gateway sent before this answer are here with it
     await turn();
   }
   if (globalThis.requestAnimationFrame) await new Promise(requestAnimationFrame); // what the page does with its new sizes

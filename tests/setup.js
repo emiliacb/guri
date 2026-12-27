@@ -11,6 +11,7 @@ let port = 0;
 /** A port that nothing else uses, not even another run: who listens in the first one of some has all of them. */
 export function newPort() {
   for (let i = process.pid; port % PORTS === 0; i++) {
+    if (i - process.pid === 500) throw new Error("no port is free");
     const first = 20_000 + (i % 500) * PORTS;
     try {
       Bun.listen({ hostname: "127.0.0.1", port: first, socket: { data() {} } }).unref();
