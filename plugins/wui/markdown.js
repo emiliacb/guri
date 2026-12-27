@@ -55,7 +55,7 @@ export function messageNodes(app, { text, images = {}, sticker }, previews) {
 
 function linkNode(link, pages) {
   const missing = isMissing(pages, link);
-  return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, missing ? element("span", "", link.words) : link.words), { to: link.to, title: missing ? "There is no page with this name. A click makes it" : link.words === link.to ? "" : link.to });
+  return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, link.words), { to: link.to, title: missing ? "There is no page with this name. A click makes it" : link.words === link.to ? "" : link.to });
 }
 
 /**

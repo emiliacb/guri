@@ -15,7 +15,7 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
-  text: ({ value, to }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: "quiet", under: "strong", anywhere: true, right: true, maxw: 364 }), to && small("Change", ["set", "section", to])],
+  text: ({ value, to }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: isLink(String(value)) ? "text" : "quiet", anywhere: true, right: true, maxw: 364 }), to && small("Change", ["set", "section", to])],
   meters: () => [],
   write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),

@@ -7,6 +7,7 @@
   --selected: light-dark(rgb(60 45 20 / 0.1), rgb(255 245 225 / 0.11));
   --glance: light-dark(rgb(60 45 20 / 0.035), rgb(255 245 225 / 0.035)); /* a row under the mouse, which has to be seen as less than the open one */
   --text: light-dark(#23211d, #ece9e2);
+  --read: light-dark(#4d4a43, #c2beb5); /* what is read: greyer than --text, which is what a link has to be told from it */
   --quiet: light-dark(#6b665d, #a59f94);
   --faint: light-dark(#777168, #8f897e);
   --line: light-dark(#e9e5de, #2b2925);
@@ -105,6 +106,10 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 [data-phone] :is(kbd, .ways, .item small) { display: none; } /* a phone has no keys */
 
+a:is(:not([class]), [class=""]), a.preview:not(.rubric, .frame, .waits), .page-link, :root .rubric .rubric-link { color: var(--text); text-decoration: none; text-underline-offset: 3px; cursor: pointer; }
+a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .waits):focus-visible, [data-by="keys"] .page-link.chosen { text-decoration: underline 1px; }
+.page-link:focus-visible { text-decoration: underline 1px; }
+@media (hover: hover) and (pointer: fine) { a:is(:not([class]), [class=""]):hover, a.preview:not(.rubric, .frame, .waits):hover, .page-link:hover, :root .rubric:not(.preview) .rubric-link:hover { text-decoration: underline 1px; } }
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: var(--corner-small); color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .link:hover { background: var(--hover); color: var(--text); } }
 .unseen-text { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
