@@ -6,7 +6,8 @@ import { button, element } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { linkPages, messageNodes } from "./markdown.js";
+import { linkAndEmbed, shownIn } from "./embeds.js";
+import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
 import { withHint } from "./tooltip.js";
@@ -52,6 +53,10 @@ function holdPlace(text, writer) {
 export function createWiki(app, navigation, on) {
   const { center } = navigation;
   const previews = createPagePreviews(app);
+  previews.follow = (link) => {
+    center.follow(link);
+    on.redraw();
+  };
   const field = createWriter({
     previews,
     wrote: () => writing.wrote(), press: (key) => writing.press(key), redraw: on.redraw,
@@ -146,9 +151,9 @@ export function createWiki(app, navigation, on) {
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
     body.message = message;
-    if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
+    if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link), shownIn(app, content.text)])) {
       text.replaceChildren(...messageNodes(app, content, previews));
-      for (const link of linkPages(text, pages)) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
+      for (const link of linkAndEmbed(app, text, previews, { inPage: true })) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
     foot.hidden = !message.content.text;

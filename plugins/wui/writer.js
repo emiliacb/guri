@@ -1,5 +1,5 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
+import { EMBEDS, LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
 import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
@@ -19,6 +19,7 @@ export function createWriter(on) {
 
   /** A button to copy each code, over its first line, which has only the fence. It is beside the lines of Rubric, and not among them. */
   function drawCopies(mine) {
+    if (!mine.copies.parentElement) return; // the field was closed
     const lines = [...mine.root.querySelectorAll(":scope > div > div")];
     const written = mine.editor && !mine.marks ? mine.editor.note.text.split("\n") : [];
     const found = [];
@@ -55,11 +56,11 @@ export function createWriter(on) {
   async function make(mine, text) {
     try {
       const { createEditor, core } = await load();
-      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...on.previews.options, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
+      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...on.previews.inPage, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
       if (now !== mine) return editor.close();
       mine.editor = editor;
       editor.marks = mine.marks;
-      for (const plugin of [PREVIEWS, LINKS]) editor.addPlugin(plugin);
+      for (const plugin of [EMBEDS, PREVIEWS, LINKS]) editor.addPlugin(plugin);
       new MutationObserver(() => drawCopies(mine)).observe(mine.root, { subtree: true, childList: true, characterData: true });
       new ResizeObserver(() => drawCopies(mine)).observe(mine.root);
       drawCopies(mine);

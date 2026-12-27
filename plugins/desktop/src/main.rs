@@ -6,6 +6,7 @@ mod draw;
 mod headless;
 mod motion;
 mod reading;
+mod tooltip;
 mod ui;
 
 use std::io::BufRead;
@@ -18,7 +19,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 11;
+pub const SPEAKS: u64 = 12;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;

@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
@@ -57,7 +57,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
-  const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app) }) });
+  const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app), embeds: embedsOf(app) }) });
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -176,8 +176,9 @@ export function createChat({ app, window, image, address, saved, save }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     if (pagesPath(app)) previews.completeLinks();
+    previews.update();
     const sidebar = navigation.sidebar("left", seen);
-    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...embeddedImages(app), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
     const chats = navigation.sidebar("right");
     const lists = JSON.stringify([channel, shownView?.path, shownView?.view.filters?.key, sidebar.rows.length > 0, chats.tabs.find(({ current }) => current)?.path]);
     const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), chats.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
