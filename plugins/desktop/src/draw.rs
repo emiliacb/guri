@@ -517,8 +517,8 @@ impl Drawing<'_> {
         }
         if let Some(what) = node.get("passed").cloned() {
             let (top, was) = (number(node.get("top")).unwrap_or(0.0), Cell::new(is(node, "above")));
-            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, ..], tx| {
-                let above = y < top;
+            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, _, h], tx| {
+                let above = y + h <= top;
                 if was.replace(above) != above {
                     say(json!({ "act": what.clone(), "above": above }));
                 }
