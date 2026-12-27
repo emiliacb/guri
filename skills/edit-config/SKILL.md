@@ -52,7 +52,11 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## talks
 
-`talks` has, by person, the private conversations that they pinned or moved. guri writes it: there is nothing to edit by hand.
+`talks` has, by person, the private conversations that they moved. guri writes it: there is nothing to edit by hand.
+
+## sidebars
+
+`sidebars` has, by person, where each part of their sidebars is and their favorites. guri writes it: there is nothing to edit by hand.
 
 ## plugins
 
