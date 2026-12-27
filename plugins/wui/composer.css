@@ -1,7 +1,7 @@
-footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; }
+footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px); flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; } /* how far from the border of the field its buttons are, and what is drawn of the +, where its corner ends: the name and the computer begin there too */
 
-#where { display: flex; align-items: center; height: 24px; margin-left: -6px; color: var(--quiet); font-size: 13px; white-space: nowrap; }
-.place { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 6px; border-radius: var(--corner-small) var(--corner-small) 0 0; color: var(--text); font-weight: 500; } /* it rests on the straight corner of the field */
+#where { display: flex; align-items: center; height: 24px; margin: 0 var(--edge); color: var(--quiet); font-size: 13px; white-space: nowrap; }
+.place { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 calc(var(--start) - var(--edge)); border-radius: var(--corner-small) var(--corner-small) 0 0; color: var(--text); font-weight: 500; } /* it rests on the straight corner of the field */
 .place span { overflow: hidden; text-overflow: ellipsis; }
 .place .icon { color: var(--quiet); }
 .place.none { color: var(--quiet); font-weight: 400; }
@@ -78,11 +78,11 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; }
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
 [data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
 
-#box .add { grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--icon-button)) / 2) 7px; }
-#box .send { grid-column: 3; grid-row: 2; margin: 0 7px 7px 0; }
+#box .add { grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--icon-button)) / 2) calc(var(--edge) - 1px); }
+#box .send { grid-column: 3; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
 #box #field { grid-row: 2; }
-#under { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: 2px; color: var(--quiet); font-size: 12px; white-space: nowrap; }
-#under > :first-child:not([hidden]) > * { margin-left: calc((17px - var(--icon-button)) / 2); } /* the icon, and not its button, is on the left line */
+#under { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: 2px; padding: 0 var(--start); color: var(--quiet); font-size: 12px; white-space: nowrap; }
+#under > :first-child:not([hidden]) > * { margin-left: calc(8px - var(--icon-button) / 2); } /* the icon, and not its button, begins there */
 #under .host.missing { color: var(--bad); }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--corner-small); background: var(--accent); color: var(--on); }
 .send.stops { background: var(--text); color: var(--back); }
@@ -93,12 +93,10 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; }
   .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
-  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 4px - var(--low)); }
+  footer { --edge: 4px; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 4px - var(--low)); }
   footer > :not(#question) { flex: none; }
   #where, .place { height: 40px; }
   .send { width: 40px; height: 40px; border-radius: var(--corner); }
   #field { padding-block: 11px; font-size: 16px; }
-  #box .add { margin-left: 3px; }
-  #box .send { margin: 0 3px 3px 0; }
   #under { min-height: 40px; }
 }

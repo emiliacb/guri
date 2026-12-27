@@ -44,7 +44,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
     items.length ? items.flatMap((item, i) => item.writes || item.id === "filters" ? [] : node(item, i)) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   if (stays) return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
-    row({}, col({ radius: CORNER.small, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 6, gap: 4, radius: CORNER.small, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
+    row({}, col({ radius: CORNER.small, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 8, gap: 4, radius: CORNER.small, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
       findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
     problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
   return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint, written), problem, list) // over what opened it

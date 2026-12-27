@@ -81,7 +81,7 @@
 /* While no conversation is open its field is where the place was, and red if a message was sent without one. */
 .stays { width: 230px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .stays ui-command { display: grid; gap: 6px; }
-.stays .seek { gap: 4px; width: 150px; height: 24px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--faint) 45%, var(--strong)); border-radius: var(--corner-small); background: var(--raised); }
+.stays .seek { gap: 4px; width: 150px; height: 24px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--faint) 45%, var(--strong)); border-radius: var(--corner-small); background: var(--raised); }
 .missing .seek { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--back)); color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
 .stays .seek .icon:first-child { display: none; }
 .stays .seek .icon:last-child { display: block; }
