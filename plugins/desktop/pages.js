@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { embedsOf } from "guri/ui";
-import { around, button, col, dot, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
@@ -13,7 +13,7 @@ export const OVER = 28;
 export const pageKey = (channel) => `page of ${channel}`;
 
 /** Edit goes to write, and Done goes back to reading. */
-const modeButton = (mode) => button(mode === "preview" ? "Edit" : "Done", ["center", mode === "preview" ? "write" : "read"], "", { small: true, key: "mode", minw: 64 });
+const modeButton = (mode) => button(mode === "preview" ? "Edit" : "Done", ["center", mode === "preview" ? "write" : "done"], "", { small: true, key: "mode", minw: 64 });
 
 /** Says which line of the text each node starts, so ui.rs can find it in the field. */
 function markLines(nodes, text) {

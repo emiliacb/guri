@@ -10,9 +10,9 @@ const SLIDES_MS = 200; // what motion.rs says that the panel of the filters take
 const BESIDE = 880; // the narrowest center with the titles of a page at its side
 
 /**
- * @param {{ app: any, window: any, navigation: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, form, format, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -102,7 +102,7 @@ export function createCenter({ app, window, navigation, form, format, edits, wri
       center.follow(to);
     },
     write: writing.start,
-    read: () => center.show("preview"),
+    done: () => center.show("preview"),
   };
 
   return {

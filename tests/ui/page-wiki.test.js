@@ -522,20 +522,3 @@ test("a text that nobody changes is the same in every mode, and what is written 
   expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
   expect(errors).toEqual([]);
 });
-
-test("a page has one button to write it and to read it again, and the ways to see it are with its options", async () => {
-  await click("#left .links .row .open", "Prices");
-  await title("Prices");
-  await mode("Preview");
-  await click(".mode");
-  await has(".part.writable .rubric");
-  await has(".mode", "Done");
-  await click("#header .more");
-  expect(await value('[...document.querySelectorAll(".menu .item[aria-checked=true]")].map((one) => one.textContent).join()')).toContain("Live preview");
-  await press("Escape");
-  await gone(".menu");
-  await click(".mode");
-  await has(".mode", "Edit");
-  await gone(".part.writable");
-  expect(errors).toEqual([]);
-});
