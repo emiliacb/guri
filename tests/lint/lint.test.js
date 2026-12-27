@@ -101,7 +101,6 @@ const ON_PURPOSE = {
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
-  "action time: desktop,tui": "only the browser has a picker of date and time; the others have it written",
 };
 
 test("what is defined once in src/ and a screen draws, the other screens draw too", () => {

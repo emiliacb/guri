@@ -47,6 +47,12 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
   await sees("and feed the cat");
   await press("\r");
   await sees("Next time");
+  const dayOf = () => seen().match(/\d{4}-\d\d-(\d\d) \d\d:\d\d/)[1];
+  const day = dayOf();
+  await press(UP);
+  await until(() => dayOf() !== day, () => seen());
+  await press(DOWN);
+  await until(() => dayOf() === day, () => seen());
   await press("\r");
   await sees("How often");
   await sees("every day");
