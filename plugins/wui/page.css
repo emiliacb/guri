@@ -5,6 +5,7 @@
   --raised: light-dark(#fff, #23211e);
   --hover: light-dark(rgb(60 45 20 / 0.055), rgb(255 245 225 / 0.06));
   --selected: light-dark(rgb(60 45 20 / 0.1), rgb(255 245 225 / 0.11));
+  --glance: light-dark(rgb(60 45 20 / 0.035), rgb(255 245 225 / 0.035)); /* a row under the mouse, which has to be seen as less than the open one */
   --text: light-dark(#23211d, #ece9e2);
   --quiet: light-dark(#6b665d, #a59f94);
   --faint: light-dark(#777168, #8f897e);

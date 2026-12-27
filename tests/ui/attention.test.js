@@ -54,7 +54,7 @@ test("a channel is seen only while the terminal has the focus", async () => {
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
   await shows(/#sales +… ▾/);
-  await shows(/│ deep +● /);
+  await shows(/   deep +● /);
   await shows(/#terminal +● ▸/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
