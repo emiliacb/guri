@@ -53,8 +53,8 @@ export function headerTree(app, { left, right, news, center, naming, tabs, onTab
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
     isBoard && !right && agentTabs(app, tabs, onTabs, (room - (left ? 12 : LIGHTS) - 12) / 2),
-    room < (isBoard && !right ? 900 : 640) ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
-      : row({ key: "search", w: 200, h: 32, px: 9, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
+    room < (isBoard && !right ? 740 : 640) ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
+      : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
     sideButton("right", right, news.right, "⌃⌘R"));

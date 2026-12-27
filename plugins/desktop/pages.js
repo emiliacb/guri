@@ -4,6 +4,7 @@ import { act, around, button, col, dot, iconButton, quietLink, row, text } from 
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
 import { linesOf } from "./chats.js";
+import { nested } from "./left.js";
 import { said } from "./views.js";
 
 /** The text, where each heading is something to go to. */
@@ -35,15 +36,16 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const { state } = app;
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
-  const field = (depth) => row({ h: 32, pl: depth * 14 + 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+  const field = (depth) => row({ h: 32, pl: (depth && 8) + depth * 14 + 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+  const inside = (id, depth, node) => depth ? nested({ id, depth }, node) : node;
   const line = ({ name, title, channel, depth }) => {
     const isOpen = channel === (page?.channel ?? here.channel);
-    return naming?.renames === channel ? field(depth) : row({ pl: depth * 14, wide: true }, row({ key: `page ${channel}`, h: depth ? 28 : 32, pl: 8, pr: 4, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: name, ...(isOpen && { fill: "selected" }), ...ring(`page ${channel}`), do: ["center", "follow", `page ${channel}`], alt: ["center", "inside", channel] },
+    return naming?.renames === channel ? field(depth) : inside(`page ${channel}`, depth, row({ key: `page ${channel}`, h: depth ? 28 : 32, pl: 8, pr: 4, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: name, ...(isOpen && { fill: "selected" }), ...ring(`page ${channel}`), do: ["center", "follow", `page ${channel}`], alt: ["center", "inside", channel] },
       text(channel === pages[0].channel ? name : title, { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: isOpen ? "text" : "quiet", lit: "text", weight: isOpen ? 500 : 400 }),
       row({ hovered: true }, act("more", "What to do with this page", ["center", "inside", channel], { key: `more of ${channel}` }))));
   };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
-  const heading = ({ title, depth }, i) => row({ pl: depth * 14, wide: true }, row({ key: `to heading ${i}`, h: 28, px: 8, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] }, text(title, { size: 13.5, cut: true, grow: 1, basis: 0, shrink: true, color: "quiet", lit: "text" })));
+  const heading = ({ title, depth }, i) => inside(`heading ${i}`, depth, row({ key: `to heading ${i}`, h: 28, px: 8, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] }, text(title, { size: 13.5, cut: true, grow: 1, basis: 0, shrink: true, color: "quiet", lit: "text" })));
   const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
     text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);

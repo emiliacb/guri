@@ -18,7 +18,7 @@ const pageOptions = (text, name) => [async (page) => {
   await page.click(".pages .acts button");
 }, (window) => window.press(`more of ${idOf(window, name)}`)];
 /** The options of a row, with the right button of the mouse. */
-const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 340 }); }];
+const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
 
 /** How the person gets to each state from the one before, in the page and in the window, and where the mouse is then, if it is over something. Escape is pressed before. */
 const STATES = {
@@ -53,7 +53,7 @@ const STATES = {
   "a page that is created": [(page) => page.click(".pages .plain button"), (window) => window.press("New page")],
   "the board": [(page) => page.click("#left .view-link", "Board"), (window) => window.press("row link GET /board")],
   "the routines": [(page) => page.click("#left .view-link", "Routines"), (window) => window.press("row link GET /routines")],
-  "what is archived": [(page) => page.click("#right .archive button"), (window) => window.press("work archived")],
+  "what is done": [(page) => page.click("#right .archive button", "Done"), (window) => window.press("work done")],
   "what a chat asks": [(page) => page.click("#right .job", "prices page"), (window) => go(window, "@claude/prices page")],
   "the menu of a chat": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
   "a message that waits": [(page) => page.click("#right .job", "test on phones"), (window) => go(window, "@helper/test on phones")],

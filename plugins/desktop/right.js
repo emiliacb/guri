@@ -40,7 +40,7 @@ export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, wid
   const folds = rows.filter(({ header }) => header);
   return col({ moves, w: over ? DRAWER : width, tall: true, pl: 1, fill: "side", sides: [0, 0, 0, 1], ...(over && { shadow: FLOATING }), role: "complementary", label: "What the agents do" },
     over && row({ h: 52, pr: 10, wide: true, end: true }, iconButton("panel-right", "Hide the right sidebar", ["side", "right"])),
-    row({ ...(over ? { h: 41, pb: 7 } : { h: 52, pt: 2, pb: 4 }), px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
+    row({ ...(over ? { h: 53, pb: 7 } : { h: 52, pt: 2, pb: 4 }), px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
     talk && talkRow(talk, rows.indexOf(talk) === current, rows.indexOf(talk) === chosen),
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       note && text(note, { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),

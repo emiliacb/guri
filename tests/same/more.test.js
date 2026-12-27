@@ -86,7 +86,7 @@ const STATES = {
   "ten answers": job("ten"),
   "the eighth of ten answers": [...job("ten"), down(7)],
   "a question about what failed": job("broken"),
-  "a chat that waits": job("waits"),
+  "a chat that waits": [go("sales"), click("#right .archive button", "To do"), click("#right .job .open", "waits")],
   "a chat that the keys chose": [go("sales"), press("ArrowRight"), down(1)],
   "another chat that the keys chose": [go("sales"), press("ArrowRight"), down(2)],
   "a card that the keys chose": [go("sales"), down(1)],

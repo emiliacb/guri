@@ -45,7 +45,7 @@ const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ 
   row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet", lit: "text" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }));
 
 /** A row below the one that it is inside of, with a line for each level that comes from the icon of the first one. */
-const nested = ({ id, depth }, node) => row({ key: `inside ${id}`, enter: "line", pl: 8 + depth * STEP, wide: true },
+export const nested = ({ id, depth }, node) => row({ key: `inside ${id}`, enter: "line", pl: 8 + depth * STEP, wide: true },
   Array.from({ length: depth }, (_, i) => col({ pin: [0, null, 0, 18 + i * STEP], w: 1, fill: "strong" })), node);
 
 /** A quiet row that shows more: all of what a channel has, or what is archived in it. */
