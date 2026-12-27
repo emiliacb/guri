@@ -6,13 +6,12 @@ import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
 import { withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
-import { glide, rest } from "./motion.js";
 import { createRows } from "./rows.js";
+import { createShift } from "./shift.js";
 import { createStage, newInside } from "./stage.js";
 import { FOLD } from "./spring.js";
 import "./sdk.js";
 
-const DRAGGED = 4; // pixels, before it is not a click
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
 
 /** What is below a row that folds it. */
@@ -42,8 +41,6 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   const nodesOf = { left: navs.left.querySelector(".top"), right: navs.right.querySelector(".top") };
   let shown = {}; // what navigation.sidebar() said last of each one
   let visible = {};
-  let dragged; // the row that the mouse moves
-  let dropped = false;
   let attended; // the field that already has the keys
 
   document.body.append(says);
@@ -57,6 +54,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
+  const shift = createShift({ navigation, stage, rowsOf: (where) => shown[where].rows, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -139,7 +137,6 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   const groups = () => Object.entries(shown).flatMap(([side, one]) => one.groups.map((group) => ({ ...group, side })));
 
   function drawNow(how) {
-    if (dragged?.index !== undefined) return;
     for (const where of ["left", "right"]) shown[where] = navigation.sidebar(where, visible[where]);
     const roots = groups().map(({ root }) => root).filter((root) => root !== undefined);
     const isElsewhere = tops.root !== roots[0];
@@ -207,73 +204,21 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
       const pressed = target.closest("button");
       const act = pressed ? pressed.act : target.closest(".part-top") && "open"; // all of a title is the part
       const node = rowAt(target);
-      if (dropped || !node || !click[act]) return;
+      if (!node || !click[act]) return;
       on.taken();
       click[act](where, node.row, pressed);
       on.redraw();
     });
     scroller.addEventListener("contextmenu", (event) => {
-      if (letGo()) return event.preventDefault();
       const { row } = rowAt(event.target) ?? {};
       if (!row || row.page || row.naming || row.empty || row.header || row.apart === "whose" || (row.does && !row.apart)) return;
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });
-    scroller.addEventListener("pointerdown", ({ button, pointerType, target, clientY, pointerId }) => {
+    scroller.addEventListener("pointerdown", ({ button, isPrimary, pointerType, target, clientX, clientY }) => {
       const node = rowAt(target);
-      const { row } = node ?? {};
-      dropped = false;
-      if (button || pointerType === "touch" || !row || !node.closest(".part-rows") || row.view || row.page || row.naming || row.empty || row.header || row.part || (row.does && row.apart !== "favorite") || row.apart === "whose") return; // a finger moves the list
-      dragged = { where, node, y: clientY, pointerId, list: node.parentNode };
+      if (!button && isPrimary && pointerType !== "touch" && node?.closest(".part-rows") && !node.row.page) shift.press(node, where, clientX, clientY); // a finger moves the list
     });
-    scroller.addEventListener("pointermove", drag);
-    scroller.addEventListener("pointerup", () => {
-      const { row, index } = letGo() ?? {};
-      dropped = row !== undefined;
-      if (dropped) navigation.click(where, row.id, { index });
-      on.redraw();
-    });
-    scroller.addEventListener("pointercancel", () => {
-      letGo();
-      on.redraw();
-    });
-  }
-
-  /** The rows that have a place, without the ones that only the page has. */
-  const placed = ({ list }) => [...list.children].filter(({ row }) => row && !row.page && (!row.does || row.apart === "favorite"));
-
-  function drag({ clientY }) {
-    if (!dragged || (dragged.index === undefined && Math.abs(clientY - dragged.y) < DRAGGED)) return;
-    const { node, y, list, pointerId } = dragged;
-    if (dragged.index === undefined) {
-      list.setPointerCapture(pointerId); // not before, because then the click would not be of the button
-      rest(node); // or it would not follow the mouse
-    }
-    const all = placed(dragged);
-    const below = all.findIndex((one) => one !== node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
-    const isThere = Math.abs(clientY - y) < node.offsetHeight / 2; // still in its own place
-    dragged.index = isThere ? all.indexOf(node) : below < 0 ? all.length : below;
-    node.classList.add("dragged");
-    node.style.transform = `translateY(${clientY - y}px)`;
-    for (const [i, one] of all.entries()) {
-      one.classList.toggle("before", i === dragged.index && one !== node);
-      one.classList.toggle("after", i === all.length - 1 && dragged.index === all.length);
-    }
-  }
-
-  function letGo() {
-    if (!dragged) return undefined;
-    const { node, index, where } = dragged;
-    const all = placed(dragged);
-    const next = all[index]?.row;
-    dragged = undefined;
-    if (index === undefined) return undefined;
-    const go = glide(new Map([[node, node]]));
-    node.classList.remove("dragged");
-    node.style.transform = "";
-    go(new Map([[node, node]]));
-    for (const one of all) one.classList.remove("before", "after");
-    return { row: node.row, index: shown[where].rows.indexOf(next ?? all.at(-1).row) + (next ? 0 : 1) };
   }
 
   const sideOf = (where) => ({
@@ -290,8 +235,8 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
 
   return {
     left: sideOf("left"), right: sideOf("right"),
-    /** Whether the hand carries a part, or left it and it is still on its way. */
-    areMoving: () => !document.hidden && [...stage.flies].some(({ isCarried }) => isCarried),
+    /** Whether the mouse carries a row, or a part, or left the part and it is still on its way. */
+    areMoving: () => !document.hidden && (shift.isCarrying() || [...stage.flies].some(({ isCarried }) => isCarried)),
     /** @param {{ left: boolean, right: boolean }} now the ones that are on the screen */
     update(now) {
       visible = now;

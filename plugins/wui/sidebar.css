@@ -100,7 +100,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 .job .news { margin: 0; }
 .old .avatar { opacity: 0.55; }
 .old b { color: var(--quiet); }
-.row.dragged { z-index: 1; background: var(--raised); box-shadow: var(--floating); }
+.row.dragged { opacity: 0.4; }
+.row-fly { z-index: 101; opacity: 0.85; pointer-events: none; }
+.row-fly .row { background: var(--raised); box-shadow: var(--floating); }
 .row.before::before, .row.after::after { content: ""; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 1px; background: var(--accent); }
 .row.after::after { inset: auto 6px -1px; }
 

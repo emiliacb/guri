@@ -34,7 +34,7 @@ test("over the keyboard, a selected text has the formats, and the + waits for th
   await cdp("Input.insertText", { text: "some words" });
   await size(390, 420);
   await value('document.querySelector("#field").setSelectionRange(0, 10)');
-  await has("#under .phone-bar button");
+  await has("#where .phone-bar button");
   expect((await boxOf(".phone-bar")).bottom).toBeLessThanOrEqual(420);
   await value('document.querySelector("#field").setSelectionRange(10, 10)');
   await gone(".phone-bar");

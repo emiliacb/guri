@@ -138,12 +138,12 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in a file of src or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
+  writeFileSync(join(code, "src", "opened.js"), readFileSync(join(code, "src", "opened.js"), "utf8").replace('name.split("/").at(-1)', 'name.split("/").at(-1).toUpperCase()'));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("shows what you can do here", "SHOWS what you can do here"));
-  await sees("1 message · LAST");
+  await sees("TRIP ›");
   await sees("a draft");
   await press("\x15");
-  await sees("1 message · LAST");
+  await sees("TRIP ›");
   await press(LEFT);
   await until(async () => { await press(UP); return shown().includes("SHOWS what you can do here"); });
   await press(ESCAPE);

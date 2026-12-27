@@ -225,11 +225,11 @@ export function createHand({ stage, parts, sides, on }) {
     const spot = spotIn(side, middle);
     if (same(spot, to)) return spot;
     if (to.side === side && [-STAYS, STAYS].some((by) => same(spotIn(side, middle + by), to))) return undefined;
-    if (spot.join && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
+    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
     return spot;
   }
 
-  /** The edge of a part is over it, its title is together with it and the rest is below it. The sums are of the list without what is carried, so what moves away does not change the answer. */
+  /** The edge of a part is over it, its title is together with it and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer. */
   function spotIn(side, middle, isAlone) {
     const { id } = stage.hand?.fly ?? press;
     const { row } = stage;
@@ -241,8 +241,11 @@ export function createHand({ stage, parts, sides, on }) {
       const before = rest[i - 1];
       top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
       const size = stage.sizeOf(part);
-      if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
-      if (!isAlone && y < top + Math.min(row * 1.8, size + row * 0.28)) return { side, i, join: true };
+      if (!isAlone && part.ids.includes("favorites") && parts.favors(id)) {
+        if (y < top + row * 0.3) return { side, i };
+        if (y < top + size + row * 0.9) return { side, i, join: true, favors: true };
+      } else if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
+      else if (!isAlone && y < top + Math.min(row * 1.8, size + row * 0.28)) return { side, i, join: true };
       top += size;
     }
     return { side, i: rest.length };
