@@ -27,5 +27,5 @@ export function renameConfig(dir) {
   for (let i = 2; existsSync(copy); i++) copy = join(dir, `config.old-${i}.json`);
   copyFileSync(path, copy, constants.COPYFILE_EXCL);
   writeConfig(path, config, text);
-  console.log(`config.json has clearer names now, with the same settings. The one of before is in ${basename(copy)}`);
+  console.log(`config.json has clearer names now, with the same settings. The one of before is in ${basename(copy)}: put it back before you open an older guri, which would turn on the plugins that are off`);
 }
