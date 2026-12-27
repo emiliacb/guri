@@ -159,7 +159,7 @@ export async function answer(guri, request, enter) {
     const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
-    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
+    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decodeURIComponent(value)]));
     const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
     need(found, input, who.tool);
     guri.readConfig(); // it may have been edited by hand

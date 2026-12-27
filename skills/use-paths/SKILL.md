@@ -27,7 +27,7 @@ await call("PATCH /channels/:channel", { channel: join, status: "doing", deadlin
 await call("DELETE /sessions/:id", { id: "current" });
 ```
 
-Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs any path, as skills/make-plugin says.
+Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
 
 `GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 
@@ -129,7 +129,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
-A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them, and the ones of plugin only a plugin that says it in its `uses`, while it does something for somebody.
+A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugin that has them run them, and the ones of plugin only a plugin that says it in its `uses`, while it does something for somebody.
 
 A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 

@@ -46,7 +46,7 @@ function withMoon() {
       if (!person) return call("login/open", { way: "moon", account, device: "a moon" });
       await call("login/check", { password });
       return call("login/link", { way: "moon", account, label: account + "@moon" });
-    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+    }`, { about: { uses: ["login/check", "login/link", "login/open"] }, "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
   return dir;
 }
 
@@ -96,14 +96,14 @@ test("a new account takes the place of the one before, and that or unlinking clo
 test("a session that an invitation closed cannot finish a link that it began", async () => {
   const dir = createData();
   addPlugin(dir, "moon", `
-    export async function login({ account, password }, { call, guri }) {
+    export async function login({ account, password }, { call }) {
       await call("login/check", { password });
-      await guri.held;
+      await globalThis.heldForTests;
       return call("login/link", { way: "moon", account });
-    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+    }`, { about: { uses: ["login/check", "login/link", "login/open"] }, "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
   const guri = createGateway(dir);
   const { promise, resolve } = Promise.withResolvers();
-  guri.held = promise;
+  globalThis.heldForTests = promise;
   const ana = await client(guri).login("ana");
   const linking = statusOf(() => ana.ask("POST /logins/moon", { account: "7", password: PASSWORD }));
   await guri.sessions.setPassword("ana", { password: "a new password", code: guri.sessions.invite("ana").code }, {});

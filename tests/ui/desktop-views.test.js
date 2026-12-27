@@ -7,7 +7,7 @@ import { client, createGateway, until } from "../setup.js";
 const BOARD = `export const board = () => ({ kind: "board", title: "Jobs", columns: [
   { title: "To do", cards: [{ id: 1, title: "one", text: "the first", agent: "guri", actions: [{ title: "drop", path: "POST /drop", input: { id: 1 }, confirm: "It goes away" }] }] },
   { title: "Doing", cards: [] }, { title: "Done", cards: [{ id: 2, title: "two", actions: [{ title: "drop", path: "POST /drop", input: { id: 2 }, confirm: "It goes away" }] }] }] });
-export const drop = ({ id }, { guri }) => { guri.dropped = id; return {}; };`;
+export const drop = ({ id }) => { globalThis.droppedForTests = id; return {}; };`;
 const PATHS = {
   "GET /jobs": { function: "board", by: "person", help: "jobs", view: "Jobs", kind: "board", icon: "board", place: "center", order: 0 },
   "POST /drop": { function: "drop", by: "person", params: ["id"], help: "drops one" },
@@ -59,7 +59,7 @@ test("a board has its columns, and the arrows go through them", async () => {
   await key("enter");
   await sees("It goes away.");
   await key("enter");
-  await until(() => guri.dropped === 1);
+  await until(() => globalThis.droppedForTests === 1);
 });
 
 test("a page is created, written and changed where it is read", async () => {

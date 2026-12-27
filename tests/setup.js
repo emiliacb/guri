@@ -1,5 +1,5 @@
 /** A guri with its data in a temporary folder, and a provider that says what each test wants. It never uses a real account, key or port. */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { Guri } from "../src/guri.js";
@@ -119,6 +119,10 @@ export function openGuri(dir, key) {
   guris.set(dir, guri);
   let program;
   guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
+  // A program of its own would read the files again.
+  guri.programs.forget = (name) => {
+    for (const path of Object.keys(require.cache)) if (path.includes(`/plugins/${name}/`) && path.startsWith(realpathSync(dir))) delete require.cache[path];
+  };
   return guri;
 }
 
