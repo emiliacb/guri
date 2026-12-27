@@ -6,7 +6,7 @@ use super::{Drawing, children, is};
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
-use crate::places::{AIR, LIGHTS, PAD, Part, ROW, SPACE, Side, Tab, side_name, title_font};
+use crate::places::{AIR, PAD, Part, ROW, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
 /// Below the last part, so what goes away from it is not seen.
@@ -47,9 +47,11 @@ impl Drawing<'_> {
         made.children(places.flies.iter().map(|fly| self.fly(fly).paint_order(3)))
     }
 
-    /// The room for the buttons of the window, in a header that starts where they are.
-    pub(super) fn lights(&self) -> El {
-        rune::el().w(if self.ui.places.sides[0].is_in { 0.0 } else { LIGHTS }).min_w(if self.ui.places.sides[0].is_in { 0.0 } else { LIGHTS }).h(1.0)
+    /// The button that a header starts with, which is on the line of the conversation, and after the buttons of the window.
+    pub(super) fn start(&self, node: &Value) -> El {
+        let (at, wide) = self.ui.places.start();
+        let button = rune::row().children(children(node).iter().map(|child| self.node(child))).live_offset(&self.ui.places.start_at);
+        rune::row().w(at + wide).min_w(at + wide).pl(at).child(button)
     }
 
     /// What is at the end of the header, which stays beside the right sidebar while it comes and goes.

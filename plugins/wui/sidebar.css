@@ -32,8 +32,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: 8px; color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
-.part-rows > [data-starts] { margin-top: 30px; }
-.part-rows > [data-starts]::before { content: attr(data-starts); position: absolute; top: -22px; left: 0; color: var(--quiet); font-size: 12px; font-weight: 600; }
 
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
@@ -129,7 +127,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-tab { display: flex; flex: none; align-items: center; height: 100%; padding: 0 8px; border-radius: 8px; color: var(--quiet); font-size: 12px; font-weight: 600; }
 .part-tab:has(> .icon) { padding: 0 6px; }
 .together .part-tab:not(.on) { color: var(--faint); }
-.part-tab:is(.on, .coming), .part-tab.unseen { color: var(--text) !important; }
+.part-tab:is(.on, .unseen) { color: var(--text) !important; }
 .part-tab .news { flex: none; margin-left: 6px; }
 .part-tab.leaves { position: absolute; top: 0; pointer-events: none; }
 .part-end { position: relative; display: grid; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }

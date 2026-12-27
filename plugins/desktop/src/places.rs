@@ -19,8 +19,18 @@ pub const PAD: f32 = 8.0;
 pub const LINE: f32 = 1.0;
 /// Over a part with a title, or under one.
 pub const AIR: f32 = 14.0;
-/// What the buttons of the window take of a header that starts at the left of the window, more than its own room.
-pub const LIGHTS: f32 = 68.0;
+/// What the buttons of the window take of a header that starts at the left of the window.
+const LIGHTS: f32 = 80.0;
+/// Where a header starts over what has no column.
+const START: f32 = 12.0;
+/// A button, and what is after it in a header.
+const BUTTON: f32 = 28.0;
+const GAP: f32 = 8.0;
+/// A button is this much wider than its icon at each side, and the icon is what is on a line.
+const OUT: f32 = 5.5;
+/// At each side of a conversation, at the least, and from its line to its texts. thread.js has the same.
+const EDGE: f32 = 20.0;
+const WORDS: f32 = 46.0;
 const TAIL: f32 = 28.0;
 
 pub fn side_name(side: usize) -> &'static str {
@@ -240,6 +250,9 @@ pub struct Places {
     /// Whether the person asked for less motion.
     pub calm: Cell<bool>,
     pub last: Option<f64>,
+    /// How wide the conversation is, if that is what is open.
+    column: Option<f32>,
+    pub start_at: Live<[f32; 2]>,
     pub path_at: Live<[f32; 2]>,
     pub tools_at: Live<[f32; 2]>,
     pub mid_at: Live<[f32; 2]>,
@@ -248,7 +261,7 @@ pub struct Places {
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 
@@ -296,6 +309,7 @@ impl Places {
                 None => groups.extend(self.groups.iter().filter(|group| group.side == i).cloned()),
             }
         }
+        self.column = number(node.get("column"));
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
@@ -316,6 +330,29 @@ impl Places {
         if let Some(id) = self.reveals.take_if(|_| self.hand.is_none()) {
             self.reveal(&id, now);
         }
+    }
+
+    /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
+    pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
+        let Some(column) = self.column else {
+            let at = (left + START).max(LIGHTS);
+            return (at, at + BUTTON + GAP);
+        };
+        let line = left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE);
+        let at = (line - OUT).max(LIGHTS);
+        (at, (line + WORDS).max(at + BUTTON + GAP))
+    }
+
+    /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.
+    pub fn beside(&self) -> [f32; 2] {
+        [0, 1].map(|i| if self.sides[i].is_in { self.sides[i].wide } else { 0.0 })
+    }
+
+    /// Where the header starts in that tree, and how wide the room of its button is.
+    pub fn start(&self) -> (f32, f32) {
+        let [left, right] = self.beside();
+        let (at, name) = self.heads(left, right);
+        (at - left, name - GAP - at)
     }
 
     pub fn part_of(&self, id: &str) -> Option<&Part> {

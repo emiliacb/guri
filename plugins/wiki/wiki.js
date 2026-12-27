@@ -4,8 +4,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
-import { MODES, linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
+import { Fatal, excerptOf, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
+import { MODES, headingsOf, linksIn, pageOf, plainText, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -16,7 +16,7 @@ const MOST_DAYS = 3_650;
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
 /** The text as it is read, in one line and without marks. */
-const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
+const oneLine = (text) => withoutLinks(plainText(text));
 
 /**
  * The pages that who asks can read, as guri gives their channels. Two with the same name are told apart by where
@@ -51,7 +51,7 @@ async function pageFor(channel, who) {
 }
 
 const treeOf = (pages, above) => pages.filter(({ path }) => path.startsWith(`${above}/`) && !path.slice(above.length + 1).includes("/"))
-  .map(({ id, path, title, link, also }) => ({ name: nameOf(path), title, channel: id, link, also, inside: treeOf(pages, path) }));
+  .map((page) => ({ name: nameOf(page.path), title: page.title, channel: page.id, link: page.link, version: versionOf(page), also: page.also, inside: treeOf(pages, page.path) }));
 
 /**
  * What a page says: the message that was saved as the page, and below it what was written in the channel later, like the answer of an agent.
@@ -72,6 +72,9 @@ function bodyOf({ messages, bots }) {
   };
 }
 
+/** Another one each time that what a page says changes. The `from` of a page does not have the changes of what was written below it. */
+const versionOf = (page) => bodyOf(page).parts.map(({ id, edited }) => `${id}.${edited?.versions ?? 1}`).join(" ");
+
 /**
  * Who said last that all that a page says is right: who verified it, or who saved it after, but not who only wrote in its channel. `until` is when that
  * expires, if the settings say so. `edited` is whether it has a log to show.
@@ -85,29 +88,40 @@ function trustOf({ message, parts, changed }, { settings }) {
 
 /** What there is in a text, by its headings. One alone says nothing that the title of the page does not say. */
 function outlineOf(text) {
-  const headings = parseMarkdown(text).filter(({ type }) => type === "heading");
+  const headings = headingsOf(text);
   const top = Math.min(...headings.map(({ level }) => level));
-  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
+  return headings.length < 2 ? [] : headings.map(({ level, title }) => ({ title, depth: level - top }));
 }
 
 const linking = (pages) => pages.filter(({ messages }) => messages.some(({ content }) => content.text.includes("[[")));
 
 /** The other pages that name this one, each with the line that does it. */
 function linksTo(read, pages, { id }) {
-  const isTo = (text) => linksIn(text).some((name) => pageOf(pages, name)?.id === id);
+  const isTo = (text) => linksIn(text).some(({ name }) => name && pageOf(pages, name)?.id === id);
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
-/** The pages that have all those words, first the ones that have them in their name. */
-export async function search({ q }, who) {
+/**
+ * The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened
+ * last first. The operators of a search also ask who wrote a part of it or changed it last (`from`), what it has (`has`) and when it last changed.
+ */
+export async function search({ q, from = [], has = [], since, until }, who) {
+  /** Whether a page is what they ask for. */
+  const fits = ({ text, parts, changed }) => [from].flat().every((name) => [changed?.by, ...parts.map(({ author }) => author)].some((one) => one && plain(one) === name))
+    && [has].flat().every((what) => (what === "link" ? /https?:\/\/\S/i : /\[image [^\]]*\]/).test(text))
+    && !(since && !(changed?.at >= since)) && !(until !== undefined && !(changed?.at < until));
   const words = wordsIn(q);
-  if (!words.length) return [];
-  return inUse(await pagesFor(who)).flatMap((page) => {
+  if (!words.length && q !== "") return []; // only a search with its operator and nothing else asks for all of them
+  const { opened } = keptOf(who);
+  const rank = ({ id }) => (opened.indexOf(id) + 1) || Infinity;
+  const pages = inUse(await pagesFor(who));
+  return (words.length ? pages : pages.filter(({ path }) => path !== ROOT).sort((a, b) => rank(a) - rank(b))).flatMap((page) => {
     const { id: channel, path, title } = page;
-    const text = oneLine(bodyOf(page).text);
-    if (!hasAll(words, `${path}\n${text}`)) return [];
+    const body = bodyOf(page);
+    const text = oneLine(body.text);
+    if (!hasAll(words, `${path}\n${text}`) || !fits(body)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
-  }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
+  }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }
 
 /** What is kept of each person: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
@@ -134,6 +148,21 @@ function lately(who, pages) {
   ];
 }
 
+function rowsOf(pages) {
+  const home = pages.find(({ path }) => path === ROOT);
+  return [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, version: home && versionOf(home), inside: [] }, ...treeOf(pages, ROOT)];
+}
+
+/** What a link needs, also from a conversation. */
+export async function listed({ of }, who) {
+  const pages = inUse(await pagesFor(who));
+  if (of === undefined) return { kind: "pages", title: "Wiki", pages: rowsOf(pages) };
+  const page = pages.find(({ id }) => id === Number(of));
+  if (!page) throw new Fatal("there is no page like that", 404);
+  const { text, images, from } = bodyOf(page);
+  return { channel: page.id, title: page.title, text, images, from };
+}
+
 export async function read({ channel }, who) {
   const { call } = who;
   const all = await pagesFor(who);
@@ -149,7 +178,7 @@ export async function read({ channel }, who) {
   const children = open?.messages.flatMap(({ content }) => content.child ?? []) ?? [];
   return {
     kind: "pages", title: "Wiki",
-    pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
+    pages: rowsOf(pages),
     page: {
       ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
       body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),

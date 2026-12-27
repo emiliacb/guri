@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { createCenter, linksIn } from "../../src/center.js";
+import { createCenter } from "../../src/center.js";
 import { when } from "../../src/thread.js";
 import { readView } from "../../src/view.js";
 
@@ -224,7 +224,27 @@ test("the profile of whoever wrote a message covers the conversation, and the on
   expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
 });
 
-test("a link has its name without the spaces around it, and a code has none", () => {
-  expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
-  expect(linksIn("`[[a]]` [[b]] ``[[c]] ` [[d]]``\n```\n[[e]]\n```\n[[f]]")).toEqual(["b", "f"]);
+test("a link goes to its heading when its page is there, also from a message", async () => {
+  const wiki = data["GET /wiki"];
+  data["GET /wiki/pages"] = { ...wiki, page: undefined };
+  data["GET /wiki"] = { ...wiki, page: { ...wiki.page, outline: [{ title: "Plan", depth: 0 }, { title: "Food", depth: 0 }], body: { ...wiki.page.body, text: "# Plan\n\n# Food\n\n[[#plan]]" } } };
+  const seen = () => { center.seen(); return center.seen(); };
+  center.follow("wiki#food|eat");
+  expect(did).toEqual(["go 5"]);
+  app.state.channel = 5;
+  expect(seen()).toBe("heading 1");
+  center.run("link #plan");
+  expect([did.at(-1), seen()]).toEqual(["go 5", "heading 0"]);
+  center.follow("trip#none");
+  app.state.channel = 6;
+  expect(seen()).toBeUndefined();
+  Object.assign(app, { messages: () => [] });
+  const { view } = app;
+  app.view = (path) => path === "GET /wiki" ? { loaded: true, ...readView({ kind: "list" }) } : view(path);
+  center.follow("#food"); // from a conversation of a page
+  expect(did.at(-1)).toBe("go 6");
+  app.view = view;
+  center.follow("New one#x");
+  expect(did.at(-1)).toBe('POST /wiki/pages {"name":"New one"}');
+  data["GET /wiki"] = wiki;
 });

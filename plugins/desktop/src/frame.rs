@@ -1,7 +1,7 @@
 //! What a frame does with the parts: each spring goes on a bit, and what is drawn follows without drawing the window again.
 use rune::Tx;
 
-use crate::places::{AIR, Group, LIGHTS, Places, SPACE, Side, TOP, side_name};
+use crate::places::{AIR, Group, Places, SPACE, Side, TOP, side_name};
 use crate::spring::{FADE, How, MOVE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
@@ -187,12 +187,15 @@ impl Places {
             side.end_at.set([0.0, side.end.x]);
         }
         let beside = |side: &Side| if side.over { 0.0 } else { side.out.x };
-        let [left, right] = &self.sides;
-        let (a, b) = (beside(left) - if left.is_in { left.wide } else { 0.0 }, beside(right) - if right.is_in { right.wide } else { 0.0 });
-        let path = if left.is_in { a } else { a.max(LIGHTS) - LIGHTS };
+        let now = [beside(&self.sides[0]), beside(&self.sides[1])];
+        let will = self.beside();
+        let (start, name) = self.heads(now[0], now[1]);
+        let (start_then, name_then) = self.heads(will[0], will[1]);
+        let path = name - name_then;
         self.path_at.set([path, 0.0]);
-        self.tools_at.set([-path - b, 0.0]);
-        self.mid_at.set([(a - b) / 2.0, 0.0]);
+        self.start_at.set([start - start_then - path, 0.0]);
+        self.tools_at.set([-path - now[1] + will[1], 0.0]);
+        self.mid_at.set([(now[0] - will[0] - now[1] + will[1]) / 2.0, 0.0]);
         self.veil.set(self.sides.iter().filter(|side| side.over).map(|side| side.out.x / side.wide).fold(0.0, f32::max));
         let full: Vec<String> = self.parts.iter().filter(|part| part.is_full()).flat_map(|part| part.group.ids.clone()).collect();
         for fly in &self.flies {

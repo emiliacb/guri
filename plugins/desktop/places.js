@@ -86,7 +86,7 @@ export function createPlaces({ parts, menu, redraw, seen }) {
     tree() {
       const now = parts().places();
       return dialog({ key: "sidebars", w: 420, pad: 8, label: "Sidebars" }, ["sidebars", "close"],
-        row({ h: 40, pl: 8, pr: 4, between: true, wide: true }, text("Sidebars", { weight: 600 }), iconButton("x", "Close", ["sidebars", "close"], { size: 16, helpkeys: ["Esc"] })),
+        row({ h: 40, pl: 8, pr: 4, between: true, wide: true }, text("Sidebars", { weight: 600 }), iconButton("x", "Close", ["sidebars", "close"], { size: 16 })),
         parts().all().map(({ id, title, icon: sign }) => row({ key: `where ${id}`, h: 40, pl: 8, pr: 4, gap: 10, wide: true }, icon(sign), text(title, { grow: 1, basis: 0, shrink: true, cut: true }),
           row({ pad: 2, radius: 8, fill: "hover" }, SIDES.map(([side, name]) => {
             const isHere = now[side].flat().includes(id);

@@ -10,6 +10,7 @@ mod headless;
 mod motion;
 mod places;
 mod spring;
+mod tooltip;
 mod ui;
 
 use std::io::BufRead;
@@ -22,7 +23,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 10;
+pub const SPEAKS: u64 = 12;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -51,6 +52,9 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     }
     let is_selected = selected.is_some();
     let Some(name) = chord(event, tx.key_base()) else { return false };
+    if ui.is_choosing(&name) {
+        return false;
+    }
     if let Some(mut what) = ui.keys.get("any").cloned() {
         if let Some(all) = what.as_array_mut() {
             all.push(name.into());

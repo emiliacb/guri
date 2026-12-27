@@ -1,7 +1,7 @@
 /** The rows of what a part of the sidebars has inside. What is done with them is in sidebar.js. */
 import { avatar } from "./avatar.js";
 import { createAgents } from "./agents.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, talkNode, updateJob, updateTalk } from "./jobs.js";
@@ -25,8 +25,8 @@ const allNode = () => element("div", "row channel nested all", button("open", "o
 /** The channel that has all the list, over it. */
 function rootNode() {
   const back = button("unfold", "act back", icon("chevron-left", { size: 16 }), newsDot());
-  return element("div", "row root", withHint(back, "Back", "←"), button("open", "open", element("span", "name")), element("span", "acts",
-    withHint(button("find", "act", icon("search", { size: 15 })), "Search inside"), withHint(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), withHint(button("menu", "act", icon("more", { size: 15 })), "What to do with it", "⌃O")));
+  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name")), element("span", "acts",
+    named(button("find", "act", icon("search", { size: 15 })), "Search inside"), named(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), named(button("menu", "act", icon("more", { size: 15 })), "What to do with it")));
 }
 
 function updateRoot(node, { title, alert, unseen }) {
@@ -71,8 +71,8 @@ function updateChannel(node, row, app) {
   dot.hidden = !hasNews;
   if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
-    ...(row.empty ? [] : [withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O")]),
-    ...(more ? [withHint(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside", "→")] : []),
+    ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
+    ...(more ? [named(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
 }
@@ -105,8 +105,6 @@ export function createRows({ app, choose, fieldOf }) {
       node.classList.toggle("chosen", is.chosen);
       node.classList.toggle("held", is.held);
       node.firstChild.ariaCurrent = is.open ? "page" : null;
-      if (row.starts) node.dataset.starts = row.starts;
-      else delete node.dataset.starts;
       if (row.header) updateHeader(node, row);
       else if (row.back) updateRoot(node, row);
       else if (node.classList.contains("all")) [node.firstChild.firstChild.textContent, node.firstChild.lastChild.textContent] = [row.title, row.count];
