@@ -228,7 +228,7 @@ export function createPaths(guri) {
       },
     },
     "GET /preview": { by: "person", params: ["of"], help: "what an address on the internet shows, which a plugin reads: { card }, with null if it shows nothing", run: async ({ of }, who) => await [...guri.paths.values()].find(({ previews }) => previews)?.run({ of: String(of) }, who) ?? { card: null } },
-    "GET /search": { by: "person", params: ["q"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel", run: ({ q }, who) => search(guri, q, who) },
+    "GET /search": { by: "person", params: ["q", "zone?"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel. q can have operators, like from:@guri, in:#place, before:2026-03-09, has:link or is:open", run: ({ q, zone }, who) => search(guri, q, who, zone) },
     "POST /messages": {
       by: "person bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
       call: "{channel, text}: writes in another channel, also in the one where the chat that you are in was asked, or in a chat that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the chats inside it, the bot there does what it says and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
@@ -434,16 +434,16 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel", "goal?", "host?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, and with an agent it starts with it, in the host that it says, of the ones in your row of GET /agents",
+      by: "person bot", params: ["channel", "goal?", "host?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, and from an agent any one inside another does. With an agent in it, it starts with its goal, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },
-      call: '{channel, move?}: creates a channel like terminal/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there. {channel, goal, text, waits?, host?}: opens a chat with an agent, or with yourself, that the person who asks sees. channel is like @guri/review login redirect fix: the agent, and a name that has to be understood alone, in a list with many others: in up to five words and 40 characters, say what is done and about what, with the topic of a pull request and not only its number. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. waits has the ids of the chats that have to be done before, like [12]. host is where its commands run, if you have more than one place: without it, where yours do. Nothing comes back by itself: if you need something from it, say in text what its agent has to send you. End your answer and do not wait for it.',
+      call: '{channel, goal?, move?}: creates a channel like trip, or one inside another like terminal/trip, in your name. One inside another always needs its goal, also in a channel of several people. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there. {channel, goal, text, waits?, host?}: opens a chat with an agent, or with yourself, that the person who asks sees. channel is like @guri/review login redirect fix: the agent, and a name that has to be understood alone, in a list with many others: in up to five words and 40 characters, say what is done and about what, with the topic of a pull request and not only its number. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. waits has the ids of the chats that have to be done before, like [12]. host is where its commands run, if you have more than one place: without it, where yours do. Nothing comes back by itself: if you need something from it, say in text what its agent has to send you. End your answer and do not wait for it.',
       run({ channel, move, goal, host, text, waits }, who) {
         if (!who.tool || move) checkScreen(who);
         if (!who.tool) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = who.tool && guri.chats.isInside(channel, personOf(who)) ? guri.chats.open({ channel, goal, text, waits, host }, who) : guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""), host);
+        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}. Its id is ${id}.`;
       },
     },

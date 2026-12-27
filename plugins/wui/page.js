@@ -1,7 +1,8 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
+import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
@@ -9,14 +10,15 @@ import "./drag.js";
 import { createDraft } from "./draft.js";
 import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
-import { button, element, named } from "./element.js";
+import { button, capital, element, named } from "./element.js";
 import { createFilters } from "./filters.js";
+import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
-import { openMenu } from "./menu.js";
+import { imageFor, openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
@@ -25,14 +27,13 @@ import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
 import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
-import { createSidebar } from "./sidebar.js";
+import { createSidebars } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
 import { MAIN, followShortcuts } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
 import { addTooltip } from "./tooltip.js";
-import { createWaiting } from "./waiting.js";
 import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
@@ -110,7 +111,7 @@ function openChat(app) {
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
-      const side = Object.values(sidebars).find((one) => one.focused());
+      const side = both().find((one) => one.focused());
       if (side?.row()?.apart === "me" && ["enter", " ", "right"].includes(key)) {
         navigation.close();
         nodes.left.querySelector(".me").click();
@@ -131,7 +132,7 @@ function openChat(app) {
       if (taken) release();
       if (key === "ctrl+x" && field.selectionStart !== field.selectionEnd) return false; // it cuts
       if (key === "ctrl+t" || key === "ctrl+x") return navigation.press(key);
-      const side = Object.values(sidebars).find((one) => one.focused());
+      const side = both().find((one) => one.focused());
       if (key === "ctrl+o" && !side) return navigation.press(key);
       if (key !== "ctrl+o") return side && navigation.press(key);
       const row = side.chosen();
@@ -154,7 +155,15 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
+  const both = () => [sidebars.left, sidebars.right];
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: (address) => window.open(address, "_blank", "noopener"), redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+    form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
+
+  /** What was done with the sidebars, which can be taken back for a while. */
+  function told({ part, ...did }) {
+    if (part) sidebars.moved(part);
+    toasts.tell(did);
+  }
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (shortcut === "?" && phone.matches) return;
@@ -197,13 +206,17 @@ function openChat(app) {
    * @param {any} own the sidebar `where` it is, or nothing for a channel that is on the screen, what opens the fields, `create` and `rename`, if it does not leave it to createNavigation()
    */
   function showMenu(title, id, place, from, own) {
+    const isPart = String(id).startsWith("part ");
     const ways = {
-      create: ({ run }) => ({ run: own.create ?? run }),
+      create: ({ run }) => ({ run: own.create ?? (isPart ? () => { // a drawer would be over the search
+        sides.close();
+        run();
+      } : run) }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own });
-    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
     if (!menu || !channel || changes(options)) return;
@@ -225,7 +238,8 @@ function openChat(app) {
   }
 
   /** Of the view in the center, or else of the conversation. */
-  const wanted = () => state.center?.path ? state.center.path.replace("GET /", "") : addressOf(app.placeName(state.channel));
+  const wanted = () => state.center?.path ? state.center.path.replace("GET /", "")
+    : navigation.center.beside() ? `${state.beside.path.replace("GET /", "")}/${state.beside.id}` : addressOf(app.placeName(state.channel));
 
   /** Goes back to the conversation from a page or a view. */
   function leave() {
@@ -248,12 +262,20 @@ function openChat(app) {
     const viewAt = (path) => app.views().find((one) => one.kind !== "pages" && one.path === path)?.path;
     let lost = false;
     if (here !== shown?.address) {
+      const [, list, row] = here.match(/^([^/@]+)\/([^/]+)$/) ?? [];
+      const beside = viewAt(`GET /${list}`);
       const path = viewAt(`GET /${here}`);
       const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
-      lost = Boolean(here) && !path && id === null;
-      if (path) state.center = { path };
+      lost = Boolean(here) && !path && !beside && id === null;
+      if (beside) {
+        const { items, loaded } = app.view(beside, true);
+        if (!loaded) return void (state.center = { path: beside }); // the address stays until its rows are here
+        const one = items.find((item) => String(item.id) === decodeURIComponent(row));
+        if (one?.beside) navigation.center.openBeside(beside, one);
+        else state.center = { path: beside };
+      } else if (path) Object.assign(state, { center: { path }, beside: undefined });
       else if (!shown) state.channel = id; // the page was loaded again: the one that was kept is only for what closes a page or a view
-      else if (id !== state.channel || state.center) navigation.open(id);
+      else if (id !== state.channel || state.center || state.beside) navigation.open(id);
       if (lost) state.notice = "There is nothing at that address, or you cannot read it";
     } else if (state.center?.path && !viewAt(state.center.path)) state.center = undefined;
     const now = { address: wanted(), channel: state.channel, center: state.center?.path };
@@ -278,8 +300,8 @@ function openChat(app) {
 
   const said = Object.assign(element("div", "unseen-text"), { role: "status" });
   document.body.append(said);
-  addEventListener("click", async ({ target }) => {
-    const node = target.closest(".copy-code");
+  addEventListener("click", async (event) => {
+    const node = event.composedPath()[0].closest?.(".copy-code"); // also in the shadow of what a field shows of another page
     if (!node || !await copied(node.code)) return;
     node.replaceChildren(icon("check"));
     said.textContent = "Copied";
@@ -291,12 +313,12 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
+  const beside = createBeside(document.getElementById("beside"), navigation, redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
-  const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
@@ -306,14 +328,23 @@ function openChat(app) {
       release();
     },
   } });
-  const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
-    where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
-  })]));
+  const sidebars = createSidebars({
+    navs: nodes, app, navigation, sides, byKeys: keys.are,
+    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+  });
+  /** What can go in a sidebar that has nothing. */
+  function showDoor(where, from) {
+    const images = navigation.parts.door(where).map((group) => group.map((option) => ({ ...option, image: imageFor(option) })));
+    openMenu("", [...images, [{ title: "Settings", image: "sliders", run: () => address.go("settings") }]], from, { from, close: focusField });
+  }
+
   const top = createHeader({
     header, goal, app, navigation, filters: filters.bar,
     on: {
-      side: sides.toggle,
+      side(where, from) {
+        if (sidebars[where].isEmpty()) showDoor(where, from);
+        else sides.toggle(where);
+      },
       search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
@@ -321,7 +352,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
+  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), under: document.getElementById("under"), field, app, work,
@@ -374,7 +405,8 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    if (pagesPath(app)) field.completeWith(LINKS, createPagePreviews(app).options.request);
+    if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
+    createPagePreviews(app).update();
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
@@ -389,11 +421,11 @@ function openChat(app) {
     if (isHome) recent.update();
     over.update(view);
     filters.update(view);
+    beside.update(full ? undefined : navigation.center.beside());
     work.follow();
-    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;
-    top.update(sides.update({ left, right }), covers ? view : undefined);
-    waiting.update();
+    sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())])));
+    top.update(sides.update({ left, right }), covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() });
     question.update();
     quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());

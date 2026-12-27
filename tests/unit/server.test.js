@@ -44,7 +44,7 @@ test("each path of the core says who can reach it", () => {
     "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "plugin/notice | plugin", "pass/keep | plugin", "view/refresh | plugin",
     "path/call | bot call", "GET /messages | person", "GET /preview | person", "GET /search | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
-    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin", "chat/summary | plugin", "PUT /agents/:name/away | person bot",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin", "chat/summary | plugin", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "PATCH /sidebars | person", "PUT /sidebars | person", "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot",
@@ -156,6 +156,8 @@ const ROUTES = {
   "PUT /logins/google/client": [{ id: "" }, 401, 403, 200],
   "GET /routines": [undefined, 401, 200, 200],
   "POST /routines": [undefined, 401, 200, 200],
+  "PATCH /routines/999999": [{ paused: true }, 401, 404, 404],
+  "POST /routines/999999/runs": [{}, 401, 404, 404],
   "DELETE /routines/999999": [undefined, 401, 404, 404],
   "GET /wiki": [undefined, 401, 200, 200],
   "GET /wiki/pages": [undefined, 401, 200, 200],
@@ -262,7 +264,7 @@ test("a private conversation does not get to anybody else", async () => {
 
 test("a bot moves only the screens of who asked, and they know from where", async () => {
   const [here, there, other] = [await enter("emilia"), await enter("emilia"), await enter("ana")];
-  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","move":true}' }]], "done"];
+  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","goal":"it is booked","move":true}' }]], "done"];
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri open one for the trip" });
   await until(() => here.of("move").length && there.of("move").length);
   expect([here.of("move"), there.of("move")]).toEqual(Array(2).fill([{ from: idOf("terminal"), to: idOf("terminal/trip") }]));

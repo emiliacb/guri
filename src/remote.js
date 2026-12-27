@@ -78,8 +78,8 @@ export async function senderFor(guri, channel, who) {
   return async ({ url, headers, body }) => {
     const run = async (command, input) => {
       const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS }, who);
-      // One that took all its time would take it again, and each time is paid. A service of machines can give less than api_seconds.
-      if (code !== 0) throw new (stopped ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
+      // A request that took all its time would take it again, and each time is paid. A service of machines can give less than api_seconds.
+      if (code !== 0) throw new (stopped && command[0] === "node" ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
       return output;
     };
     // A long conversation goes in by parts to a file that only its user can read, without the key.

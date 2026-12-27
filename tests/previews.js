@@ -15,6 +15,8 @@ export const site = Bun.serve({
     asked.push({ host: request.headers.get("host"), path: pathname, cookie: request.headers.get("cookie"), referer: request.headers.get("referer") });
     const to = (location) => new Response(null, { status: 302, headers: { location } });
     if (pathname.startsWith("/file/")) return new Response(Bun.file(join(FILES, pathname.slice(6))));
+    if (pathname === "/clip") return new Response(Bun.file(join(FILES, "clip.webm")), { headers: { "content-type": "video/webm" } }); // a video that its address does not say
+    if (pathname === "/heavy.gif") return new Response(Buffer.concat([await Bun.file(join(FILES, "moving.gif")).bytes(), Buffer.alloc(3.9 * 1024 * 1024)]), { headers: { "content-type": "image/gif" } });
     if (pathname.startsWith("/card/")) return html(og("title", "Tomatoes") + og("description", "in a pot") + og("image", `/file/${pathname.slice(6)}`));
     if (pathname === "/video") return html(og("title", "Grow") + og("image", "/file/16-9.png") + og("video", "/file/clip.mp4"));
     if (pathname === "/inside") return html(og("title", "Tomatoes") + og("image", `http://inside.example:${port}/file/16-9.png`));

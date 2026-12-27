@@ -9,9 +9,9 @@ import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
-import { headingAt, isMissing, linkOf, linksIn, pagesOf, pagesPath } from "./links.js";
+import { headingAt, isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath } from "./links.js";
 import { threadOf, when } from "./thread.js";
-import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
+import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -40,6 +40,7 @@ function aboutOf({ changed, verified }) {
  * @param {object} options
  * @param {any} options.app
  * @param {(path: string, action: any, stays: boolean) => void} options.act does an action of a view
+ * @param {(asked: { title: string, fields: any[], save: (values: object) => Promise<string | void> }) => void} [options.form] asks for the fields of an action. Without it they are asked one after the other in the small field
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {(channel: number | string) => void} options.go
  * @param {(start: string) => void} options.seek
@@ -53,10 +54,11 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, opens, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
+  let went; // the title that was gone to, until the arrows move again
   let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
   let naming; // the field for the name of a new page
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
@@ -78,12 +80,51 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
 
+  /** Where Edit takes: the way that the person chose to open pages, or else Live preview if the screen has it. */
+  const writesOf = ({ mode }) => mode !== "source" && modes.some(({ name }) => name === "live") ? "live" : "source";
+
   let isStale = (_message) => false; // whether the field has a text from before the one that is saved
 
   /** Only what is on the screen is verified, and only what is saved can be. */
   const canVerify = (message) => Boolean(message.content.text) && !(showsHalf && (state.half?.[message.id] || isStale(message)));
 
   function show(name) { state.mode = { channel: shown().page.channel, name }; }
+
+  /** The row of a view that is open with its conversation, while that one is on the screen. */
+  function beside() {
+    const open = state.beside;
+    if (!open || state.center || open.channel !== state.channel) return;
+    const row = byId(app.view(open.path, true).items, open.id);
+    return row?.beside && { path: open.path, title: row.title, ...row.beside, hides: app.hides(open.channel) };
+  }
+
+  function openBeside(path, { id, beside: { channel, only } }) {
+    go(channel);
+    state.beside = { path, id, channel, after: app.last() };
+    // Its first run can be older than the last messages of the channel.
+    app.reach(channel, only[0][0]).catch(({ message }) => { state.notice = message; });
+  }
+
+  /** The fields of an action, one after the other in the small field. */
+  function askEach([field, ...rest], save, given = {}) {
+    const long = field.kind === "long";
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, save: async (text) => {
+      given[field.name] = text;
+      if (rest.length) return void askEach(rest, save, given);
+      const wrong = await save(given);
+      if (wrong) state.notice = wrong;
+      return true;
+    } };
+  }
+
+  /** Does an action of a view, after asking for its fields. */
+  function perform(path, action, stays = true) {
+    if (action.open) return opens(action.open);
+    if (!action.fields) return act(path, action, stays);
+    const save = (values) => app.call(action.path, givenBy(action, values)).then(() => app.refresh(path), ({ message }) => message);
+    if (form) return void form({ title: action.title, fields: action.fields, save });
+    askEach(action.fields, save);
+  }
 
   /** The changes of something, of kind `log`. */
   function logShown(place) {
@@ -181,7 +222,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text: textOf(path, page), chats } }, page.body.text.length];
+      const text = textOf(path, page);
+      const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
@@ -229,7 +272,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     }
     const i = headingAt(page.body.text, wanted.heading);
     wanted = undefined;
-    if (i >= 0) [at, marked] = [`heading ${i}`, undefined];
+    if (i >= 0) [at, went, marked] = [`heading ${i}`, `heading ${i}`, undefined];
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -277,14 +320,15 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];
-  const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({
-    id, column, does: actions.map((action, i) => ({ title: action.title, key: action.key, run: () => act(path, action, i > 0) })),
+  const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map((row) => ({
+    id: row.id, column, does: row.actions.map((action, i) => ({ title: action.title, key: action.key, run: () => !i && row.beside ? openBeside(path, row) : perform(path, action, i > 0) })),
   }));
 
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
-    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; marked = undefined; })),
+    ...(listsTitles && outline.length ? [stop("outline", "goes to the titles", () => { at = "heading 0"; by = "keys"; })] : []),
+    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = went = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
@@ -321,14 +365,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     const view = shown();
     if (view) return STOPS[view.kind](view);
     const all = state.channel === null ? [] : threadOf(app.messages(state.channel), false);
-    return all.filter(({ message }) => message?.content.text && !message.content.child).flatMap(({ message }) => [...codeStops(message.content.text, message.id), stopOf(message)]); // the message is still the last one
+    const open = beside();
+    return [
+      ...(open ? [{ id: "beside", does: open.actions.map((action) => ({ title: action.title, key: action.key, run: () => perform(open.path, action) })) }] : []),
+      ...(open?.hides ? [stop("whole", "shows the whole channel", () => { state.beside = undefined; })] : []),
+      ...all.filter(({ message }) => message?.content.text && !message.content.child).flatMap(({ message }) => [...codeStops(message.content.text, message.id), stopOf(message)]), // the message is still the last one
+    ];
   }
 
   /** Whether a stop is a card that can go to another column. */
   const canMove = (stop) => stop?.column >= 0 && Boolean(shown().filters || shown().columns?.some(({ drop }) => drop));
 
   /** A conversation starts at its last message, and a page at its text. */
-  const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ column }) => column === undefined || column >= 0) ?? all[0] : all.at(-1);
+  const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ column }) => column === undefined || column >= 0) ?? all[0] : beside() ? all[0] : all.at(-1);
   const whereIs = (view) => [view.kind, view.path, view.page?.channel].join(" ");
 
   function chosen(all = stops()) {
@@ -374,12 +423,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
 
   return {
     shown,
+    beside,
     covers,
     hasInput,
     /** Whether the keys choose there, and are not for the input. */
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    went: () => went,
+    /** The title that is read, from the last one that `passed` the top of the screen. At the end of the page, where the ones below cannot go up, it is the one that was asked for, or the last. */
+    reading(passed, count, isEnd, isScrolled) {
+      const asked = String(at).startsWith("heading ") ? Number(at.slice("heading ".length)) : -1;
+      return !isEnd ? passed : asked >= passed && asked < count ? asked : isScrolled ? count - 1 : passed;
+    },
     /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
     seen() {
       reach();
@@ -437,11 +493,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         return true;
       }
       const had = hasKeys() || Boolean(by);
+      if (!had && beside() && !app.work(state.channel)) return this.back(), true;
       rest();
       at = state.center = undefined;
       return had;
     },
     run,
+    openBeside,
+    /** From a row that is open to its list. */
+    back() {
+      Object.assign(state, { center: { path: state.beside.path }, beside: undefined });
+      rest();
+      at = undefined;
+    },
     move,
     takesPlace,
     /** Opens or closes the panel of the filters. */
@@ -471,6 +535,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         return true;
       }
       if (STEP[key] || ACROSS[key]) {
+        went = undefined;
         const base = from ?? byId(all, at) ?? first(all);
         const to = !from && (STEP[key] || base?.column !== undefined) ? base : base && next(all, base, key);
         if (!to && !hasInput() && ACROSS[key]) return; // for the sidebars

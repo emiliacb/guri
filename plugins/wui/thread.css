@@ -28,6 +28,8 @@
 .system .text, .system .who b { color: var(--quiet); }
 .system .who b { font-weight: 500; }
 .text > :not(.code, .wide, .card, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
+.text:has(> p > .embed:not(.quiet)) { container-type: inline-size; }
+.text > p > .embed:not(.quiet) { width: 100cqw; } /* and another page can have them */
 @media (hover: hover) and (pointer: fine) { .message.again:not(.stuck):hover .side time { visibility: visible; } }
 [data-by="keys"] .message.again.chosen:not(.stuck) .side time { visibility: visible; }
 .message .preview { --rubric-picture-height: min(236px, 236 / 420 * (100vw - 75px)); } /* as PICTURE in previews.js of the core, and on a phone what is beside it is 75 pixels */
@@ -114,8 +116,10 @@
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
-.body:has(.edit:not([hidden])) .message-acts { right: 26px; }
-.body.writing .message-acts, .message-acts .more { display: none; }
+.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
+.message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
+.message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
 .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -22px; } /* or they are over its button to copy */
 :is(.edit, .message-acts):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -195,11 +199,12 @@
   .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -20px; }
   .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -40px; }
   .changed, .answers { min-height: 40px; }
+  .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 80px; } /* its two buttons are always there, and cover nothing */
   .quoted { -webkit-line-clamp: 2; }
 }
 @media (hover: none) { /* one button for all of it. The messages without a name show it once they are touched */
-  .message .edit, .message-acts button:not(.more) { display: none; }
-  .message-acts .more { display: inline-grid; }
+  .message .edit, .message:not(.waiting) .message-acts button:not(.more) { display: none; }
+  .message:not(.waiting) .message-acts .more { display: inline-grid; }
   .body:has(.edit:not([hidden])) .message-acts { right: 0; }
-  #thread .message:not(.again) .message-acts { opacity: 1; pointer-events: auto; }
+  #thread :is(.message:not(.again), .message.waiting) .message-acts { opacity: 1; pointer-events: auto; }
 }

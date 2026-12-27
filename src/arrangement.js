@@ -47,7 +47,10 @@ export function arranged(saved, parts) {
 }
 
 /** Each id that something saved has and its side, also the ones of a plugin that is off. */
-export const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().filter((id) => typeof id === "string").map((id) => ({ id, side })));
+const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().filter((id) => typeof id === "string").map((id) => ({ id, side })));
+
+/** The parts that there are, with the ones that something saved has of a plugin that is off, which keep their place. */
+export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
 export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
 export const isFolded = ({ id, list }, { folded }) => folded[id] ?? !list;

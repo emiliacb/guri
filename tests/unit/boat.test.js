@@ -451,3 +451,17 @@ test("why a machine does not start is said with what to do", async () => {
   expect(states(seen).at(-1)).toBe("on");
   close(guri);
 });
+
+test("the owner chooses in the settings how long a computer waits before it stops", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const emilia = { person: "emilia" };
+  const [option] = (await guri.call("GET /boat/settings", {}, emilia)).options;
+  expect([option.value, option.choices.map(({ title }) => title)]).toEqual(["1800", ["5 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"]]);
+  await expect(guri.call("PATCH /boat/settings", { idle_seconds: "7" }, emilia)).rejects.toThrow("the waiting time can be");
+  await guri.call("PATCH /boat/settings", { idle_seconds: "900" }, emilia);
+  expect(guri.config.plugins.boat.idle_seconds).toBe(900);
+  await wake(guri);
+  expect(boat.boxes[0].ttlSeconds).toBe(900);
+  close(guri);
+});
