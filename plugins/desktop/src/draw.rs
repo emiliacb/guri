@@ -144,7 +144,7 @@ impl Drawing<'_> {
                 span = span.color(self.color(color));
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
-                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(5.0)));
+                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0)));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
@@ -306,6 +306,9 @@ impl Drawing<'_> {
         }
         if let Some(corners) = node.get("radius").and_then(Value::as_array) {
             made = made.corners([0, 1, 2, 3].map(|i| number(corners.get(i)).unwrap_or(0.0)));
+        }
+        if node.get("radius").is_some() && !is(node, "round") {
+            made = made.continuous_corners();
         }
         if let Some(at) = node.get("pin").and_then(Value::as_array) {
             let side = |i: usize| number(at.get(i));
