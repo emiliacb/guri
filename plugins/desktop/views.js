@@ -6,7 +6,7 @@ import { imageNode, markdownNodes } from "./markdown.js";
 const COLUMN = 200; // of a board, at least. A narrower window goes through them
 const PICTURE = { width: 420, height: 150 }; // of a card, at most
 
-const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+export const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
 function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
