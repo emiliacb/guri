@@ -122,6 +122,34 @@ test("the key does not get into a machine where something ran for a message from
   close(guri);
 }, 30_000);
 
+test.each([
+  ["quoted what another person wrote", (ana) => ({ quote: ana })],
+  ["answered what another person asked", (ana) => ({ asked: ana })],
+])("the key does not get into the machine of a conversation where an agent once %s", async (_, how) => {
+  const guri = open();
+  await say(guri, "hello", "web/emilia");
+  const { id } = guri.send("a note", { channel: guri.channelId("terminal"), author: "ana" });
+  await settle(guri);
+  guri.dispatch({ channel: guri.channelId("web/emilia"), author: "web", content: { text: "noted", ...how(id) }, read: id });
+  await settle(guri);
+  web.from.length = 0;
+  await say(guri, "and now?", "web/emilia");
+  expect(web.from).toEqual(["gateway"]);
+  close(guri);
+}, 30_000);
+
+test("a request that takes all its time is not sent again", async () => {
+  const guri = open();
+  guri.config.defaults.api_seconds = 1;
+  guri.saveConfig(guri.config);
+  const answer = Promise.withResolvers();
+  web.held = answer.promise;
+  expect(await say(guri, "run it", "web/emilia")).toBe("web could not finish: the model could not be asked from the machine: it took too long");
+  expect(web.from).toEqual(["machine"]);
+  answer.resolve();
+  close(guri);
+}, 30_000);
+
 test("the key is taken out of what a tool returns and of an error, so no message has it", async () => {
   const guri = open();
   web.answers = [[["bash", { command: `printf '%s' ${KEY.slice(0, 5)}; echo ${KEY.slice(5)}` }]], "done"];

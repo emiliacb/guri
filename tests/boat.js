@@ -91,16 +91,18 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     if (!stream) throw new Error("this one only knows how to stream");
     const frames = new TransformStream();
     const writer = frames.writable.getWriter();
-    const write = (frame) => writer.write(new TextEncoder().encode(`${JSON.stringify(frame)}\n`));
+    const write = (frame) => writer.write(new TextEncoder().encode(`${JSON.stringify(frame)}\n`)).catch(() => {});
 
     (async () => {
       write({ type: "started", commandId: "cmd_1" });
+      const dropped = server.drop?.(command); // the connection is cut, and the command goes on
       const proc = start(box, command, env, { stdin: stdin === undefined ? "ignore" : new Blob([stdin]), timeout: timeoutSeconds * 1_000 });
+      if (dropped) return void sleep(300).then(() => writer.close().catch(() => {})); // after it started
       const pass = async (type) => { for await (const chunk of proc[type].pipeThrough(new TextDecoderStream())) write({ type, data: chunk }); };
       await Promise.all([pass("stdout"), pass("stderr")]);
       const exitCode = await proc.exited;
       write({ type: "exit", exitCode, success: exitCode === 0, timedOut: false });
-      writer.close();
+      writer.close().catch(() => {}); // the plugin can have closed its side
     })();
     return new Response(frames.readable, { headers: { "content-type": "application/x-ndjson" } });
   }

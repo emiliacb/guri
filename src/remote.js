@@ -2,7 +2,7 @@
  * The calls to the model of an agent that runs in its machine leave from there. The gateway still builds each one, saves what it answers and runs the
  * tools: the machine only does the request, with the key in the input of the program that does it, so the key is never in a file or a command of it.
  */
-import { askedIn } from "./turns.js";
+import { Fatal } from "./db.js";
 
 const INPUT_CHARS = 1_000_000; // of what goes in at once: a service of machines takes a few megabytes
 const ANSWER_CHARS = 10_000_000;
@@ -20,21 +20,50 @@ request.on("error", (error) => { process.stderr.write(error.message); process.ex
 request.end(sent);
 `;
 
+/** By guri, the last message of each channel up to which all of it is of the owner, or false: a long channel is not read again in each step. */
+const read = new WeakMap();
+
+/**
+ * Whether all that was said in a channel, what led to it and what it quotes, is of the owner or of agents, and none of it came from another service.
+ * A model gets any of it, and what another service or person started can still run in the machine of a later turn.
+ */
+function isAllOfOwner(guri, channel, owner) {
+  if (!read.has(guri)) read.set(guri, new Map());
+  const channels = read.get(guri);
+  let upTo = channels.get(channel) ?? 0;
+  if (upTo === false) return false;
+  const seen = new Set();
+  const isOf = (message) => {
+    for (const left = [message]; left.length;) {
+      const one = left.pop();
+      if (seen.has(one.id)) continue;
+      seen.add(one.id);
+      if (one.content.via || (one.person && one.author !== owner)) return false;
+      if (one.content.quote) left.push(...guri.find("m.id = ?", one.content.quote));
+      const [cause] = one.person ? [] : guri.attention.causesOf(one); // the ones before it come from this one
+      if (cause) left.push(cause);
+    }
+    return true;
+  };
+  for (const message of guri.find("m.channel = ? AND m.id > ?", channel, upTo)) {
+    if (!isOf(message)) return channels.set(channel, false) && false;
+    upTo = message.id;
+  }
+  channels.set(channel, upTo);
+  return true;
+}
+
 /**
  * Whether the key of the owner can go into the machine of a turn. Any command that runs there could read it, so only where nobody else can write to
  * the agent, and only if nothing there was written by another person or from another service.
  */
-function isOnlyOwner(guri, channel, rows, who) {
+function isOnlyOwner(guri, channel, who) {
   const owner = guri.owner();
   if ((who.starter ?? who.person) !== owner) return false;
   const places = guri.channelPath(channel).split("/").map((_, i, names) => names.slice(0, i + 1).join("/"));
   const canWrite = (name) => places.every((one) => !guri.isPrivate(one) || guri.isIn(name, one));
   if (guri.agents().some(({ name, model }) => !model && name !== owner && canWrite(name))) return false;
-  // What another service started can still run in the machine of a later turn, so one message from there in the channel is enough, also in what opened a chat.
-  if (guri.find("m.channel = ? AND m.content ->> '$.via.bridge' IS NOT NULL", channel).length) return false;
-  const first = guri.find("m.id = (SELECT MIN(id) FROM messages WHERE channel = ?)", channel);
-  const causes = [...first, askedIn(rows)].flatMap((message) => [message, ...guri.attention.causesOf(message)]);
-  return [...rows, ...causes].every(({ author, content }) => !content.via && (author === owner || Boolean(guri.agent(author)?.model)));
+  return isAllOfOwner(guri, channel, owner);
 }
 
 /**
@@ -43,13 +72,14 @@ function isOnlyOwner(guri, channel, rows, who) {
  * @param {import("./guri.js").Guri} guri
  * @returns {Promise<((request: { url: string, headers: object, body: string }) => Promise<{ status: number, body: string }>) | undefined>}
  */
-export async function senderFor(guri, channel, rows, who) {
-  if (guri.setting("in_machine", guri.channelPath(channel)) !== "agent" || !isOnlyOwner(guri, channel, rows, who) || !await guri.hosts.awake(who)) return;
+export async function senderFor(guri, channel, who) {
+  if (guri.setting("in_machine", guri.channelPath(channel)) !== "agent" || !isOnlyOwner(guri, channel, who) || !await guri.hosts.awake(who)) return;
 
   return async ({ url, headers, body }) => {
     const run = async (command, input) => {
       const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS }, who);
-      if (code !== 0) throw new Error(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
+      // One that took all its time would take it again, and each time is paid. A service of machines can give less than api_seconds.
+      if (code !== 0) throw new (stopped ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
       return output;
     };
     // A long conversation goes in by parts to a file that only its user can read, without the key.
