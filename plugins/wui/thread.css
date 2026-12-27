@@ -73,7 +73,7 @@
 .line-two .pulse { display: inline-block; margin-right: 7px; }
 .stack { display: inline-flex; flex: none; }
 .stack:empty { display: none; }
-.stack .avatar { width: 18px; height: 18px; font-size: 10px; box-shadow: 0 0 0 2px var(--back); }
+.stack .avatar { width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--back); }
 .stack .avatar + .avatar { margin-left: -4px; }
 .card > .icon { margin-left: 8px; }
 .tag { padding: 0 6px; border-radius: 5px; background: var(--hover); }
@@ -91,7 +91,7 @@
 .task-lines { margin: 4px -8px 0; white-space: normal; }
 .task-lines:empty { display: none; }
 .task-line { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 8px; border-radius: 8px; font-size: 14px; text-align: left; }
-.task-line .avatar { flex: none; width: 18px; height: 18px; border-radius: 6px; font-size: 10px; }
+.task-line .avatar { flex: none; width: 18px; height: 18px; border-radius: 6px; }
 .task-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .task-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .task-line.needs small { color: var(--accent); }

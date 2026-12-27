@@ -66,7 +66,7 @@
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
-  .agent .avatar { width: 52px; height: 52px; border-radius: inherit; font-size: 20px; }
+  .agent .avatar { width: 52px; height: 52px; border-radius: inherit; }
   .agent .news { top: -3px; right: -3px; width: 12px; height: 12px; }
 }
 
