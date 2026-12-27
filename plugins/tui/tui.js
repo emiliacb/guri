@@ -210,7 +210,7 @@ function openScreen(app, attach, { saved, save }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...(!path && !row.does && !row.back && !row.bottom && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
+        ...(!path && !row.does && !row.back && !row.bottom && !row.apart && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
       }),
     };
   }
@@ -320,7 +320,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: drag.in("center"),
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
@@ -359,7 +359,7 @@ function openScreen(app, attach, { saved, save }) {
     const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
     const hits = [...opens, ...presses, ...hitsOf(body, 0, left)];
 
-    const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused).map(({ where, breadth, list }) => {
+    const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
       const tall = rows.length - (isBeside(where) || !options.length ? 0 : options.length + size + 1); // it does not cover its own options
       const side = sidebarRows(list, where, tall, breadth, sideWays(where, list));

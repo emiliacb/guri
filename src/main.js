@@ -6,7 +6,7 @@
  *
  * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
  */
-import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -37,8 +37,8 @@ const dir = resolve(folder);
 
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
-  const [{ Guri }, { openGateway }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
-  const guri = new Guri(dir);
+  const [{ Guri }, { openGateway, messagesKey }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
+  const guri = new Guri(dir, await messagesKey(dir));
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   await openGateway(guri, Boolean(key));
@@ -99,7 +99,13 @@ function watchGateway() {
   };
   for (const place of plugins) {
     mkdirSync(place, { recursive: true });
-    watch(place, { recursive: true }, (_, name) => { if (reaches(join(place, name.split("/")[0], "plugin.json"))) changed(); });
+    const reached = new Set(readdirSync(place).filter((plugin) => reaches(join(place, plugin, "plugin.json")))); // so one that is taken away ends too
+    watch(place, { recursive: true }, (_, name) => {
+      const [plugin] = name.split("/");
+      const isReached = reaches(join(place, plugin, "plugin.json"));
+      if (isReached || reached.has(plugin)) changed();
+      reached[isReached ? "add" : "delete"](plugin);
+    });
   }
   for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
   process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it
@@ -112,9 +118,9 @@ async function main() {
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
   if (command === "gateway" || command === "run-gateway") return runGateway();
-  const { openUi, tryOut } = await import("./gateway.js");
+  const { openUi, tryOut, messagesKey } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, url);
-  await tryOut(dir);
+  await tryOut(dir, await messagesKey(dir));
   console.log("This code works.");
   process.exit(0);
 }
