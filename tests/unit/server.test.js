@@ -101,7 +101,7 @@ const ROUTES = {
   "POST /encryption": [{ password: PASSWORD }, 401, 403, 200],
   "PUT /encryption": [{ code: "0000" }, 401, 403, 400],
   "DELETE /encryption": [{ password: PASSWORD }, 401, 403, 409],
-  "POST /code": [undefined, 401, 409, 409],
+  "POST /code": [{ password: PASSWORD }, 401, 409, 409],
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
   "GET /guides/make-plugin": [undefined, 401, 404, 404],

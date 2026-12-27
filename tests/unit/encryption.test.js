@@ -178,7 +178,7 @@ test("the recovery code brings back what only one person held", async () => {
   guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, diary: { private: true, bots: [] } } });
   guri.send("dear diary, the tide was low", { channel: diary, author: "ana" });
   expect(guri.sql("SELECT key FROM channels WHERE id = ?", diary)[0].key).not.toContain(".");
-  const { copy: code } = await hers.ask("POST /code");
+  const { copy: code } = await hers.ask("POST /code", { password: "a third password" });
   expect((await options(hers, "profile")).map(({ name }) => name)).toEqual(expect.arrayContaining(["security.code", "security.recover"]));
 
   const back = await invite("ana", "a fourth password");
@@ -186,11 +186,14 @@ test("the recovery code brings back what only one person held", async () => {
   expect(await back.ask(`GET /messages?channel=${diary}`)).toMatchObject([{ content: { text: "Closed until one of its people logs in with their password", system: true } }]);
   await expect(back.ask("PUT /code", { code: "0000" })).rejects.toMatchObject({ status: 403 });
   expect((await options(back, "profile")).find(({ name }) => name === "security.lost")).toMatchObject({ danger: true, change: { path: "POST /code", input: { giveUp: true } } });
-  await expect(back.ask("POST /code")).rejects.toMatchObject({ status: 409 });
+  await expect(back.ask("POST /code", { password: "a fourth password" })).rejects.toMatchObject({ status: 409 });
+  for (const input of [{}, { giveUp: true }]) await expect(back.ask("POST /code", input)).rejects.toMatchObject({ status: 400 });
+  await expect(back.ask("POST /code", { password: "a third password", giveUp: true })).rejects.toMatchObject({ status: 401 });
+  await Bun.sleep(1_050);
   await back.ask("PUT /code", { code });
   expect((await options(back, "profile")).some(({ name }) => name === "security.lost")).toBe(false);
   expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
-  const { copy: another } = await back.ask("POST /code", { renew: true });
+  const { copy: another } = await back.ask("POST /code", { password: "a fourth password", renew: true });
   expect(another).not.toBe(code);
   await expect(back.ask("PUT /code", { code })).rejects.toMatchObject({ status: 403 });
   expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
@@ -200,7 +203,7 @@ test("the recovery code brings back what only one person held", async () => {
 test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {
   await expect(ana.ask("DELETE /encryption", { password: PASSWORD })).rejects.toThrow();
   await expect(emilia.ask("DELETE /encryption", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
-  await Bun.sleep(1_050);
+  await Bun.sleep(2_050);
   const before = guri.find("TRUE");
   expect(before.some(({ content }) => content.closed)).toBe(false);
   const { text } = await emilia.ask("DELETE /encryption", { password: PASSWORD });
