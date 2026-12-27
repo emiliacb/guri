@@ -100,7 +100,9 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   await until(() => desktop.nodes().some((node) => node.key === "left"));
   expect(seen()).toBe("308,324");
   expect(await pull(308, 10)).toBe("200,324");
+  await desktop.ask({ do: "hold" }); // or half a second goes by after each click
   for (let i = 0; i < 2; i++) await desktop.ask({ do: "drag", x: 200, y: 300, tox: 200, toy: 300 });
+  await desktop.ask({ do: "go on" });
   await until(() => seen() === "248,324", seen);
   desktop.stop();
   desktop.close();
