@@ -92,6 +92,18 @@ test("a name is found with its accents and without them", () => {
   expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
 });
 
+test("an agent goes before what is inside it, also while its name is half written and when a task inside needs the person", () => {
+  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { task: { state: "needs" } }) }));
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const seeker = createSeeker({ app, go() {}, redraw() {} });
+  seeker.open("");
+  for (const text of ["@gu", "@guri"]) {
+    seeker.type(text);
+    expect(seeker.drawer().items.map(({ title }) => title).filter((title) => title[0] === "@")).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
+    expect(wordsFor(app, { text: () => text, before: () => text }).items.map(({ word }) => word)).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
+  }
+});
+
 test("the routes and the bots use a name with spaces as it is", async () => {
   const guri = createGateway();
   const emilia = await client(guri).login("emilia");
