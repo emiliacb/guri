@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { client, close, createGateway, createGuri, provider, settle, until } from "../setup.js";
+import { chatWith, client, close, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
 const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
@@ -10,14 +10,15 @@ afterAll(async () => {
   guri.close();
 });
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
+const chats = (input) => [chatWith(input)];
 
-test("the tasks of a person are cards, in the column of what happens with them, and nobody else has them", async () => {
+test("the chats of a person are cards, in the column of what happens with them, and nobody else has them", async () => {
   const empty = { kind: "board", title: "Board", columns: ["To do", "In progress", "Blocked", "Done"].map((title) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: title.toLowerCase() }, as: "channel" }, cards: [] })) };
   expect(await emilia.ask("GET /board")).toEqual(empty);
-  const task = (name, more) => call("POST /tasks", { goal: `${name} is right`, text: "do it", name, ...more })[0];
+  const chat = (name, more) => chats({ goal: `${name} is right`, text: "do it", name, ...more })[0];
   provider.at = {
-    terminal: [["page", "check", "slow"].map((name) => task(name)), "on its way"],
-    "guri/emilia/page": [call("task/done", { result: "in page.html" }), "ok"], "guri/emilia/check": ["Is it blue?"], "guri/emilia/slow": [new Promise(() => {})],
+    terminal: [["page", "check", "slow"].map((name) => chat(name)), "on its way"],
+    "guri/emilia/page": [call("chat/done", { result: "in page.html" }), "ok"], "guri/emilia/check": ["Is it blue?"], "guri/emilia/slow": [new Promise(() => {})],
   };
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri do it" });
   const idOf = (name) => guri.channelId(`guri/emilia/${name}`);
@@ -27,34 +28,34 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   const { cards } = (await emilia.ask("GET /board")).columns[2];
   expect(cards).toEqual([{ id: idOf("check"), title: "check", text: "check is right", note: "Is it blue?", agent: "guri", live: false, since: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: idOf("check") } }] }]);
 
-  provider.at["guri/emilia/trip"] = [[task("after", { waits: [idOf("slow")] })], "I asked for it"];
-  provider.at["guri/emilia/trip/hotel"] = [call("task/failed", { why: "no rooms" }), "ok"];
+  provider.at["guri/emilia/trip"] = [[chat("after", { waits: [idOf("slow")] })], "I asked for it"];
+  provider.at["guri/emilia/trip/hotel"] = [call("chat/failed", { why: "no rooms" }), "ok"];
   guri.create("@guri/trip", "emilia", "emilia", "all is booked"); // by the person, and one more level inside
-  await has([[], ["slow"], ["after", "check", "trip"], ["page"]]);
+  await has([["after"], ["slow"], ["check", "trip"], ["page"]]);
   guri.create("@guri/trip/hotel", "emilia", "emilia", "it is booked");
   guri.create("@guri/secret", "ana", "ana", "nobody knows");
   guri.create("terminal/talk", "emilia");
   guri.channelId("guri/emilia/old");
-  await has([[], ["slow"], ["after", "check", "trip", "trip/hotel"], ["page"]]);
-  // The newest first, but what waits is after what it waits for.
-  expect((await emilia.ask("GET /board")).columns[2].cards.map(({ note }) => note)).toEqual(["no rooms", "After slow", "Is it blue?", "After after"]);
+  await has([["after"], ["slow"], ["check", "trip", "trip/hotel"], ["page"]]);
+  const { columns } = await emilia.ask("GET /board");
+  expect([columns[0], columns[2]].map((column) => column.cards.map(({ note }) => note))).toEqual([["After slow"], ["no rooms", "Waiting for after", "Is it blue?"]]);
   expect(await titles(ana)).toEqual([[], [], ["secret"], []]);
 
   await emilia.ask(`POST /channels/${idOf("trip/hotel")}/archive`);
   await emilia.ask(`DELETE /channels/${idOf("slow")}/turn`);
   await emilia.ask(`PATCH /channels/${idOf("check")}`, { name: "colors" });
-  await has([[], [], ["after", "colors", "slow", "trip"], ["page"]]);
-  expect((await emilia.ask("GET /board")).columns[2].cards.find(({ title }) => title === "slow").note).toBe("Stopped by emilia");
+  await has([["after"], [], ["colors", "slow", "trip"], ["page"]]);
+  expect((await emilia.ask("GET /board")).columns[2].cards.find(({ title }) => title === "slow").note).toBe("Stopped by emilia · 1 chat after it");
 
   await emilia.ask(`PATCH /channels/${idOf("colors")}`, (await emilia.ask("GET /board")).columns[0].drop.input);
-  await has([["colors"], [], ["after", "slow", "trip"], ["page"]]);
+  await has([["after", "colors"], [], ["slow", "trip"], ["page"]]);
   await emilia.ask(`POST /channels/${idOf("page")}/archive`);
-  await has([["colors"], [], ["after", "slow", "trip"], []]);
+  await has([["after", "colors"], [], ["slow", "trip"], []]);
   await settle(guri);
 });
 
-test("in a chain of tasks that wait, the next one to start is the first", async () => {
-  const open = (name, waits) => call("POST /tasks", { goal: name, text: name, name, waits });
+test("in a chain of chats that wait, the next one to start is the first", async () => {
+  const open = (name, waits) => chats({ goal: name, text: name, name, waits });
   provider.at = { terminal: [open("first"), "ok"], "guri/emilia/first": ["Which one?"] };
   const chain = async (text) => {
     await emilia.ask("POST /messages", { channel: "terminal", text });
@@ -65,11 +66,11 @@ test("in a chain of tasks that wait, the next one to start is the first", async 
     provider.at.terminal = [open(name, [guri.channelId(`guri/emilia/${before}`)]), "ok"];
     await chain(`@guri ${name}`);
   }
-  const [, , { cards }] = (await emilia.ask("GET /board")).columns;
-  expect(cards.map(({ title }) => title).filter((title) => ["first", "second", "third"].includes(title))).toEqual(["first", "second", "third"]);
+  const cards = (await emilia.ask("GET /board")).columns.flatMap((column) => column.cards);
+  expect(cards.map(({ title }) => title).filter((title) => ["second", "third"].includes(title))).toEqual(["second", "third"]);
 });
 
-test("the screens ask again when a task changes, and not for each message", async () => {
+test("the screens ask again when a chat changes, and not for each message", async () => {
   const refreshes = () => emilia.of("refresh").filter(({ path }) => path === "GET /board").length;
   expect(refreshes()).toBeGreaterThan(0);
   const before = refreshes();
@@ -81,13 +82,13 @@ test("the screens ask again when a task changes, and not for each message", asyn
   expect(emilia.of("view").map(({ title }) => title).slice(0, 2)).toEqual(["Board", "Wiki"]);
 });
 
-test("a person who moves a task to Done says that its goal was met: it stops, what waits for it starts, and moving it back opens it again", async () => {
+test("a person who moves a chat to Done says that its goal was met: it stops, what waits for it starts, and moving it back opens it again", async () => {
   const guri = createGuri();
   const person = { person: "emilia" };
   const texts = (path) => guri.find("c.path = ? AND m.content ->> '$.text' IS NOT NULL", path).map(({ content }) => content.text);
-  const taskOf = (path) => guri.tasks.rowOf(guri.channelId(path));
-  const open = async (...tasks) => {
-    provider.at.terminal = [tasks.map(({ name, waits }) => call("POST /tasks", { goal: `${name} is there`, text: `do ${name}`, name, waits })[0]), "I asked for it"];
+  const progressOf = (path) => guri.chats.rowOf(guri.channelId(path));
+  const open = async (...wanted) => {
+    provider.at.terminal = [wanted.map(({ name, waits }) => chats({ goal: `${name} is there`, text: `do ${name}`, name, waits })[0]), "I asked for it"];
     guri.send("@guri do it", { channel: "terminal", author: "emilia" });
     await Bun.sleep(100);
   };
@@ -97,15 +98,15 @@ test("a person who moves a task to Done says that its goal was met: it stops, wh
   await open({ name: "next", waits: [idAt("slow"), idAt("asks")] });
   await open({ name: "last", waits: [idAt("next")] });
   const move = (name, status) => guri.call("PATCH /channels/:channel", { channel: `@guri/${name}`, status }, person);
-  const at = (name) => { const { state, column, result } = taskOf(`guri/emilia/${name}`); return [state, column, result]; };
+  const at = (name) => { const { state, column, result } = progressOf(`guri/emilia/${name}`); return [state, column, result]; };
 
   move("asks", "done");
-  expect([at("asks"), at("next")[0]]).toEqual([["done", "done", ""], "waiting"]);
+  expect([at("asks"), at("next")[0]]).toEqual([["done", "done", ""], "todo"]);
   move("slow", "done");
   await settle(guri);
   expect(at("slow")).toEqual(["done", "done", ""]);
   expect(texts("guri/emilia/slow")).toEqual(["do slow", "emilia moved it to Done."]);
-  expect(taskOf("guri/emilia/next").needs.text).toBe("started");
+  expect(progressOf("guri/emilia/next").needs.text).toBe("started");
   move("last", "done"); // before it started
   expect(guri.find("c.path = 'guri/emilia/last'").at(-1).content.end).toEqual({ done: "" });
   move("next", "done");
@@ -115,9 +116,9 @@ test("a person who moves a task to Done says that its goal was met: it stops, wh
   const count = provider.requests.length;
   move("slow", "in progress");
   await settle(guri);
-  expect([at("slow"), taskOf("guri/emilia/slow").step, provider.requests.length]).toEqual([["waiting", "in progress", undefined], "Open again", count]);
+  expect([at("slow"), progressOf("guri/emilia/slow").step, provider.requests.length]).toEqual([["stopped", "in progress", undefined], "Open again", count]);
   guri.send("go on", { channel: "guri/emilia/slow", author: "emilia" });
   await settle(guri);
-  expect(taskOf("guri/emilia/slow")).toMatchObject({ state: "needs", column: "blocked", needs: { text: "back" } });
+  expect(progressOf("guri/emilia/slow")).toMatchObject({ state: "needs", column: "blocked", needs: { text: "back" } });
   close(guri);
 });

@@ -5,6 +5,7 @@
  */
 import { isOff } from "./config.js";
 import { Fatal } from "./db.js";
+import { placeName } from "./rows.js";
 
 const PLUGIN = "plugin/";
 
@@ -52,4 +53,29 @@ export function createGrants(guri) {
     },
   };
   return me;
+}
+
+/** @param {import("./guri.js").Guri} guri */
+export function grantsPaths(guri) {
+  return {
+    "bridge/receive": {
+      by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "to?", "refuse?"], help: "giving guri what people write from another service",
+      async run({ bridge, ...message }, { plugin, signal }) {
+        if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
+        await guri.bridges.receive(bridge, message, signal);
+        return {};
+      },
+    },
+    "plugin/channels": { by: "plugin", help: "the channels that people gave it", run: (_, { plugin }) => guri.grants.of(plugin) },
+    "plugin/write": { by: "plugin", params: ["person", "text"], help: "writing in the channel that a person gave it, signed as the plugin", run: ({ person, text }, { plugin }) => ({ id: guri.grants.write(plugin, person, String(text)) }) },
+    "PUT /plugins/:name/channel": {
+      by: "person", params: ["name", "channel"], help: "let a plugin write in a channel, signed as itself, until you end it. It also reads the secrets that you gave it",
+      run({ name, channel }, { person }) {
+        const id = guri.enter(channel, person);
+        guri.grants.give(name, person, id);
+        return { text: `${name} writes in ${placeName(guri, guri.channelPath(id), person)} now.` };
+      },
+    },
+    "DELETE /plugins/:name/channel": { by: "person", params: ["name"], help: "end what you let a plugin write", run: ({ name }, { person }) => ({ text: guri.grants.end(name, person) }) },
+  };
 }

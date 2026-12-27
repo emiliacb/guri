@@ -140,19 +140,19 @@ test("it goes on after the gateway opens again, and ends for good without the pe
   await expect(write()).rejects.toMatchObject(denied);
 });
 
-test("what it writes in a task starts nothing, and does not count as an agent that talks too much", async () => {
+test("what it writes in a chat starts nothing, and does not count as an agent that talks too much", async () => {
   const { guri, emilia, give, say } = await start();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
   const wait = Promise.withResolvers();
-  const task = async (name, waits) => {
-    provider.at = { "guri/emilia": [[["call", { path: "POST /tasks", input: JSON.stringify({ agent: "helper", text: name, goal: name, name, waits }) }]], "ok"], "helper/emilia/one": [wait.promise] };
+  const chat = async (name, waits) => {
+    provider.at = { "guri/emilia": [[["call", { path: "POST /channels", input: JSON.stringify({ channel: `@helper/${name}`, text: name, goal: name, waits }) }]], "ok"], "helper/emilia/one": [wait.promise] };
     await emilia.ask("POST /messages", { channel: "guri/emilia", text: "do it" });
     await Bun.sleep(200);
   };
-  await task("one");
-  await task("two", [guri.channelId("helper/emilia/one")]);
+  await chat("one");
+  await chat("two", [guri.channelId("helper/emilia/one")]);
   const two = guri.channelId("helper/emilia/two");
-  const state = () => guri.tasks.rowOf(two);
+  const state = () => guri.chats.rowOf(two);
   const before = state();
   expect(before.waits).toHaveLength(1);
   await give(emilia, String(two));

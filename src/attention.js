@@ -7,7 +7,7 @@ import { createAway } from "./away.js";
 import { Fatal } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
-export const MAX_CHAIN = 20; // times that agents wake each other, by a task, a message or an @, before they ask the person
+export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a message or an @, before they ask the person
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
@@ -43,6 +43,15 @@ export function createAttention(guri) {
     if (known) Object.assign(known, { unseen, failed });
   }
 
+  /** What a bot gets of a channel, and the `since` of all: the closest channel that says it, in seen or in the bots of config.json. What a private one has comes from no other. */
+  function subscriptionOf(bot, path) {
+    const [own] = guri.sql("SELECT level, message AS since FROM seen JOIN channels c ON c.id = channel WHERE agent = ? AND c.path = ? AND level IS NOT NULL", bot, path);
+    if (own) return own.level === "all" && guri.modelOf(bot)?.account ? { level: "mentions" } : own;
+    const { bots, private: isPrivate } = guri.config.channels[path] ?? {};
+    if (bots || isPrivate || !path.includes("/")) return { level: guri.setting("bots", path).includes(bot) ? "mentions" : "nothing" };
+    return subscriptionOf(bot, path.slice(0, path.lastIndexOf("/")));
+  }
+
   const ownLevel = (person, path) => guri.sql("SELECT level FROM seen JOIN channels c ON c.id = channel WHERE agent = ? AND c.path = ?", person, path)[0]?.level ?? undefined;
   const levelOf = (person, path) => ownLevel(person, path) ?? usualOf(person, path);
   /** What a channel has while the person does not say another thing: the one of the channel above. */
@@ -68,7 +77,12 @@ export function createAttention(guri) {
     }
   }
   /** Whether a bot wrote it for another one, or for itself in another channel. */
-  const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message));
+  const isAsked = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message, true));
+  /** Whether a bot wrote it only because it gets all that the others say, so it answers no person. */
+  function isAside(message) {
+    const [cause] = message.person ? [] : causesOf(message);
+    return Boolean(cause) && !cause.person && !guri.asks(message.author, cause, true);
+  }
 
   /**
    * The only rule of what notifies a person, for the screens and for when none is open. It does not say if they have seen it already.
@@ -82,8 +96,8 @@ export function createAttention(guri) {
     if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
     const level = levelOf(person, path);
     const named = !system && mentionsOf(text).includes(person);
-    if (level === "nothing" || (isTask(message) && !named) || guri.bridges.takes(message, person)) return undefined;
-    if (!message.person && (!sent || failed) && askedBy(message) === person) return failed ? "failed" : "answer";
+    if (level === "nothing" || (isAsked(message) && !named) || guri.bridges.takes(message, person)) return undefined;
+    if (!message.person && (failed || (!sent && !isAside(message))) && askedBy(message) === person) return failed ? "failed" : "answer";
     if (named) return "mention";
     return level === "all" && !system ? "new" : undefined;
   }
@@ -106,10 +120,26 @@ export function createAttention(guri) {
     levelOf,
     /** What a person chose for a channel, if they did, and what it has without that. */
     levels: (person, path) => ({ alerts: ownLevel(person, path), usual: usualOf(person, path) }),
-    /** @param {string} level one of LEVELS, or nothing to have the usual one */
-    setLevel(person, channel, level) {
+    /** The level of each bot in a channel, by its name. In a private conversation there is nothing to choose. */
+    agentsIn: (path) => guri.pair(path) ? undefined : Object.fromEntries(guri.agents().filter(({ model }) => model).map(({ name }) => [name, subscriptionOf(name, path).level])),
+    /** The bots that somebody subscribed to any channel. */
+    subscribed: () => guri.sql("SELECT DISTINCT agent FROM seen JOIN agents ON name = agent WHERE level IS NOT NULL AND model IS NOT NULL").map(({ agent }) => agent),
+    gets: (bot, path) => subscriptionOf(bot, path).level !== "nothing",
+    /** The message after which a bot gets also the ones that do not name it. */
+    allSince(bot, path) {
+      const { level, since } = subscriptionOf(bot, path);
+      return level === "all" ? since : Infinity;
+    },
+    /**
+     * @param {string} name a person or a bot
+     * @param {string} level one of LEVELS, or nothing to have the usual one
+     */
+    setLevel(name, channel, level) {
       if (level && !Object.hasOwn(LEVELS, level)) throw new Fatal(`it can be ${Object.keys(LEVELS).join(", ")}, or empty for the usual one`);
-      guri.sql("INSERT INTO seen (agent, channel, level) VALUES (?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level", person, channel, level || null);
+      const isBot = Boolean(guri.agent(name).model);
+      if (isBot && level === "all" && guri.modelOf(name)?.account) throw new Fatal(`@${name} answers with the account of who asks, so in a channel it only gets the messages that name it`);
+      // For a bot what is already there is not new, or it would answer it when guri opens again.
+      guri.sql("INSERT INTO seen (agent, channel, level, message) VALUES (?, ?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level, message = coalesce(excluded.message, message)", name, channel, level || null, isBot ? guri.lastId() : null);
       guri.onChange();
     },
 
@@ -121,6 +151,13 @@ export function createAttention(guri) {
     fail(text, { channel, author = guri.botsIn(guri.channelPath(channel)).find(guri.agent), ...cause }) {
       if (!author) return guri.onNotice(channel, text);
       guri.dispatch({ channel, author, content: { text, system: true, failed: true, sent: true, ...cause } }); // without `sent` it would end the turn that the bot is in
+    },
+
+    /** Says it once for each thing that a person asked, because several agents get there at the same time. */
+    endChain(message) {
+      const { id, channel, author } = message;
+      const chain = [...causesOf(message)].at(-1).id;
+      if (!guri.find("c.id = ? AND m.content ->> '$.chain' = ?", channel, chain).length) api.fail(`${MAX_CHAIN} turns of agents led to this one. Write to them if they have to go on`, { channel, author, asked: id, chain });
     },
 
     lastSeen,

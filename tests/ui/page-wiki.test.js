@@ -1,7 +1,7 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -67,7 +67,7 @@ test("a page is made from the list, alone or inside another one, and gets anothe
 test("a page is read by its title everywhere, and is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.toLowerCase().includes("wiki/lisbon")')).toBe(false);
   expect(await value('document.querySelector("#header h1").textContent + "|" + document.title')).toBe("Wiki/Lisbon trip/Where to eat|Where to eat · guri");
-  await click("#left button", "Go to or create");
+  await click(".find");
   await type("where to");
   await has(".option", "Where to eat");
   expect(await value('[...document.querySelectorAll(".option")].some((one) => one.textContent.includes("#wiki"))')).toBe(false);
@@ -145,29 +145,29 @@ test("the headings of a page go to their place, and below it is who links to it"
 
 test("the pages are found by what they say", async () => {
   await press("/");
-  await has(".dialog ui-dialog-title", "Search the pages");
+  await has(".places .small");
   await type("for the lisbon");
   await has(".option", "Prices");
   await press("Enter");
   await title("Prices");
-  await click(".wiki > .find");
-  await until(() => value('document.activeElement.ariaLabel === "Search the pages"'), "it has the keys");
+  await click(".find");
+  await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('document.body.innerText.includes("No page has that")'), "it says that there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
   await press("Escape");
   await click(".pages .row", "Where to eat");
   await title("Where to eat");
 });
 
-test("a task that was asked for in a page is at its end until it is done", async () => {
-  const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
-  addTasks(guri, { "guri/emilia/hours": task });
+test("a chat that was asked for in a page is at its end until it is done", async () => {
+  const chat = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
+  addChats(guri, { "guri/emilia/hours": chat });
   const child = guri.channelId("guri/emilia/hours");
-  guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a task", child } });
-  await has(".wiki .task-line", "Working now");
-  task.state = "done";
+  guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a chat", child } });
+  await has(".wiki .goal-line", "Working now");
+  chat.state = "done";
   guri.onChange();
-  await gone(".wiki .task-line");
+  await gone(".wiki .goal-line");
 });
 
 test("the keys are in the page", async () => {

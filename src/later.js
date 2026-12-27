@@ -69,3 +69,16 @@ export function createLater(guri) {
     },
   };
 }
+
+/** @param {import("./guri.js").Guri} guri */
+export function laterPaths(guri) {
+  return {
+    "later/list": { by: "plugin", help: "what people left for later in the channel of its view", run: (_, who) => guri.later.list(who.plugin, who) },
+    "later/save": {
+      by: "plugin", params: ["text?", "first", "every"], help: "leaving a text for later in the channel of its view, in the name of the person who asks",
+      run: ({ text = "", ...times }, who) => guri.later.save(who.plugin, { text: String(text), ...times }, who),
+    },
+    "later/stop": { by: "plugin", params: ["id"], help: "stopping what the person who asks left for later", run: ({ id }, who) => guri.later.stop(who.plugin, id, who) },
+    "later/again": { by: "plugin", params: ["id", "name", "since"], help: "writing what somebody left for later when its time comes, in their name and in a new channel", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
+  };
+}

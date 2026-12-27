@@ -1,7 +1,7 @@
 /** The same as states.test.js, where there is more than what fits: what scrolls to each side, and the images of a message. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { keep } from "../../src/gateway.js";
-import { addTasks } from "../setup.js";
+import { addChats } from "../setup.js";
 import { LEFT, RUNS, clear, click, drag, go, openBoth, press, wheel, write } from "./both.js";
 
 const board = click("#left .view-link", "Board");
@@ -35,12 +35,12 @@ async function fill({ guri, page }) {
   guri.send(`the wide one ${wide}`, { channel: guri.channelId("images"), author: "ana" });
   guri.send(`${tall} and the small one ${small}`, { channel: guri.channelId("images"), author: "emilia" });
   guri.send(`the broken one ${broken}`, { channel: guri.channelId("images"), author: "ana" });
-  const tasks = {};
+  const chats = {};
   for (let i = 0; i < 24; i++) {
     guri.channelId(`guri/emilia/job-${i}`);
-    tasks[`guri/emilia/job-${i}`] = { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" };
+    chats[`guri/emilia/job-${i}`] = { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" };
   }
-  addTasks(guri, tasks);
+  addChats(guri, chats);
   guri.readPaths();
 }
 

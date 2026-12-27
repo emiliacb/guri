@@ -1,7 +1,7 @@
 /** The work of the agents at the right of the page, with the mouse and with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -10,14 +10,14 @@ const prices = { id: 77, failed: false, text: "Which price do people see first?"
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
   { text: "Which plans go in?", many: true, options: [{ title: "Free" }, { title: "Team" }] },
 ] };
-const tasks = {};
+const chats = {};
 let answers;
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  answers = addTasks(guri, tasks);
+  answers = addChats(guri, chats);
   await open();
   await login();
   await write("#sales");
@@ -25,34 +25,34 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-/** Opens the tasks, each one with its card in #sales. */
+/** Opens the chats, each one with its card in #sales. */
 function work(all) {
-  for (const [name, task] of Object.entries(all)) {
-    const path = `${task.agent}/emilia/${name}`;
-    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...task };
+  for (const [name, chat] of Object.entries(all)) {
+    const path = `${chat.agent}/emilia/${name}`;
+    chats[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...chat };
     const isNew = !guri.exists(path);
     const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
-    if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child } });
+    if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child } });
   }
   guri.onChange();
 }
 
-test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
-  await has("#right", "Nothing needs you.");
+test("the right sidebar says that nothing needs the person, and then has each chat in its part", async () => {
+  await has("#right", "No chats with a goal yet");
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
-    publish: { agent: "guri", state: "waiting", step: "After header" },
+    publish: { agent: "guri", state: "todo", step: "After header" },
     texts: { agent: "guri", state: "done", result: "four lines" },
     days: { agent: "guri", state: "archived" },
   });
   await has("#right .job", "Which price do people see first?");
   await has("#right .job .since", "1m 0");
-  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "Waiting", "publish", "Done", "texts", "Archived1"]);
+  expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "To do1", "Done1", "Archived1"]);
 });
 
-test("a tab leaves the tasks of an agent, and the archived ones are opened", async () => {
+test("a tab leaves the chats of an agent, and the archived ones are opened", async () => {
   await click("#right .agent[title='The work of helper']");
   await gone("#right .job", "header");
   await click("#right .agent", "All");
@@ -62,7 +62,24 @@ test("a tab leaves the tasks of an agent, and the archived ones are opened", asy
   await gone("#right .archive .job");
 });
 
-test("the keys choose a task and open it, and the tabs over them", async () => {
+test("the chat of an agent is over its chats, which stay when it is open", async () => {
+  guri.dispatch({ channel: guri.channelId("helper/emilia"), author: "helper", content: { text: "the prices are in the page" } });
+  await click("#right .agent[title='The work of helper']");
+  await has("#right .chat-line b", "helper");
+  await has("#right .chat-line small", "the prices are in the page");
+  expect(await value('[...document.querySelectorAll("#right .chat-line :is(b, small)")].every((one) => one.clientWidth > 30)')).toBe(true);
+  await click("#right .chat-line .open");
+  await opens("helper");
+  await has("#right .chat-line.current", "helper");
+  await has("#left .current", "helper");
+  await has("#right .job", "prices");
+  await click("#right .agent", "All");
+  await gone("#right .chat-line");
+  await write("#sales");
+  await opens("#sales");
+});
+
+test("the keys choose a chat and open it, and the tabs over them", async () => {
   await press("ArrowRight");
   await has("#right .job.chosen", "prices");
   await press("ArrowUp");
@@ -109,16 +126,16 @@ test("a question is answered with the mouse, and with words", async () => {
   expect(answers.pop()).toEqual({ id: 78, answers: ["by week", ["Free"]] });
 });
 
-test("a conversation has how many of its tasks are done, and one line for each", async () => {
+test("a conversation has how many of its chats are done, and one line for each", async () => {
   await click("#goal .up", "Asked in #sales");
   await opens("#sales");
   await click(".message .together", "1 of 5 done");
-  await has(".task-line.needs", "Which price do people see first?");
-  await has(".task-line.done", "Goal met");
+  await has(".goal-line.needs", "Which price do people see first?");
+  await has(".goal-line.done", "Goal met");
   await click(".message .together");
-  await gone(".task-line");
+  await gone(".goal-line");
   await press("ArrowUp");
-  await has(".task-line.chosen", "days");
+  await has(".goal-line.chosen", "days");
   await press("ArrowUp");
   await press("ArrowUp");
   await press("Enter", "\r");
@@ -137,8 +154,9 @@ test("one that failed says it and how to go on", async () => {
 });
 
 test("one that waits for a time says it, and nothing has to be done with it", async () => {
-  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await has("#right .job", "Waits until 31 Jan");
+  work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await click("#right .archive .open", "Waiting");
+  await has("#right .job", "Waiting until 31 Jan");
   expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
 

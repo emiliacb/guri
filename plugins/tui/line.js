@@ -5,7 +5,7 @@ const ERASERS = ["\x7f", "\b", "\x1b[3~", "\x15", "\x17"];
 const segments = (text) => [...segmenter.segment(text)].map(({ segment }) => segment);
 
 /** The whole text is `selected` until a key comes, unless there is more to write after it. */
-export const lineOf = (text = "") => ({ text, at: text.length, selected: Boolean(text) && !text.endsWith("/") });
+export const lineOf = (text = "") => ({ text, at: text.length, selected: Boolean(text) && !/[@#/]$/.test(text) });
 
 /**
  * The line after what a key or a paste brings.

@@ -1,4 +1,4 @@
-/** The tasks of the agents at the right: what each one needs, does or waits for. */
+/** The chats of the agents at the right: what each one needs, does or waits for. */
 import { PARTS, isOver, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -8,24 +8,32 @@ import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 import { withHint } from "./tooltip.js";
 
-/** The rows with the title of each part. The first one is always there, to say that nothing needs the person, and the archived ones go in another place. */
-export function withParts(rows) {
-  return Object.entries(PARTS).filter(([part]) => part !== "archived").flatMap(([part, title]) => {
-    const inside = rows.filter((row) => row.part === part);
-    if (!inside.length && part !== "needs") return [];
-    return [{ id: `page/${part}`, page: true, heading: title }, ...(inside.length ? inside : [{ id: "page/nothing", page: true, says: "Nothing needs you." }])];
-  });
-}
+/** The rows with the title of each part. */
+export const withParts = (rows) => Object.entries(PARTS).flatMap(([part, title]) => {
+  const inside = rows.filter((row) => row.part === part);
+  return inside.length ? [{ id: `page/${part}`, page: true, heading: title }, ...inside] : [];
+});
 
-export const partNode = ({ heading, says }) => heading ? element("div", "row plain", element("h2", "", heading)) : element("p", "note", says);
+export const partNode = ({ heading }) => element("div", "row plain", element("h2", "", heading));
+
+/** The conversation with an agent, in one line. */
+export const talkNode = () => element("div", "row chat-line", button("open", "open", element("b"), element("small"), newsDot()));
+
+export function updateTalk(node, { title, text, unseen }) {
+  const [name, said, dot] = node.firstChild.children;
+  node.firstChild.title = [title, text].filter(Boolean).join(" · ");
+  name.textContent = title;
+  said.textContent = text;
+  dot.hidden = !unseen;
+}
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, part, agent, task, task: { since } = {} }, app) {
+export function updateJob(node, { title, text, part, agent, progress, progress: { since } = {} }, app) {
   const isWorking = part === "working";
   if (!isNew(node, "job", [title, text, part, agent, agent && app.colorOf(agent), isWorking && since])) return;
   const [open, acts] = node.children;
-  node.classList.toggle("old", isOver(task));
+  node.classList.toggle("old", isOver(progress));
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
   open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
   acts.replaceChildren(

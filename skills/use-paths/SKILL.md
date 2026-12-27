@@ -47,7 +47,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
 | GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
-| POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a task, and that answer its goal. From a bot it is a task for the bot there |
+| POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a chat whose goal is that answer. From a bot, the bot there does what it says |
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
 | DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
@@ -70,20 +70,19 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | config/save | plugin | values. What config.json has for the plugin, under its name. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
-| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to be done before, and in host where it runs, without it where the bot does. A channel of its own for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
-| task/done | bot | result, in a task whose goal is met |
-| task/failed | bot | why it cannot be |
-| task/ask | bot | questions, each with its text, why, many and options with a title and a note |
-| task/wait | bot | until, in UTC, like 2027-01-31T09:00. The task waits, and its agent is woken there at that time |
+| chat/done | bot | result, in a chat whose goal is met |
+| chat/failed | bot | why it cannot be |
+| chat/ask | bot | questions, each with its text, why, many and options with a title and a note |
+| chat/wait | bot | until, in UTC, like 2027-01-31T09:00. The chat waits, and its agent is woken there at that time |
 | POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. Maybe host, as in POST /messages. A 409 if it asks another thing by now |
-| POST /channels/:channel/archive | person, bot | Puts a task away, done or not, and stops it. One that is not done takes the open tasks that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
+| POST /channels/:channel/archive | person, bot | Puts a chat away, done or not, and stops it. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
-| POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. host is where the task runs, as in POST /messages. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |
+| POST /channels | person, bot | channel, and goal, which a chat inside a private conversation needs, like @guri/trip: without it, it is a 400. host is where the chat runs, as in POST /messages. A bot creates a channel in its own name, and the screen goes there only with move. To open a chat it also gives text, what its agent has to do, and maybe in waits the ids of the chats that have to be done before, and host, without it where the bot runs. It is for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
-| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a task the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
+| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a chat with an agent the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
 | GET /channels/:channel/log | person, bot | As the one of a message |
-| PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
+| PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
 | GET /statuses | person | The ones that group the channels and the agents |
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
 | DELETE /statuses/:name | person | |
@@ -91,7 +90,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
-| GET /board | person | All their tasks that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `task` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
+| GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | owner | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | owner | summaries, the name of a model, or off |
 | GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
@@ -115,6 +114,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
+| agent/working | plugin | The agents that are in a turn, each with its channel |
+| plugin/notice | plugin | text. Tells the owner of something that they have to know of |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
@@ -127,7 +128,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
+A chat with an agent that has a goal says how it is in `progress`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Progress in src/chats.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 

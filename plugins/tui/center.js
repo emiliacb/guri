@@ -89,7 +89,6 @@ const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length 
 function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
   return [
-    { index: "search", rows: [rowOf({ text: paint(chosen === "search" ? 7 : 90, `${fit(" Search the pages…", width - 4)}/ `), run: () => run("search") }), ""] },
     { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
     ...pages.flatMap(({ title, channel, depth }) => {
       if (naming?.renames === channel) return [fieldAt(depth)];
@@ -139,7 +138,7 @@ function bodyLines({ body }, width, on) {
 }
 
 function pageLines(view, width, on) {
-  const { title, body, changed, tasks = [], lists = [] } = view.page ?? {};
+  const { title, body, changed, chats = [], lists = [] } = view.page ?? {};
   const { writing } = on;
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
@@ -150,8 +149,8 @@ function pageLines(view, width, on) {
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
-    ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
-    ...(tasks.length ? [{ rows: [""] }] : []),
+    ...chats.map(({ id, name, progress }) => ({ index: `chat ${id}`, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(`chat ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`chat ${id}`) })] })),
+    ...(chats.length ? [{ rows: [""] }] : []),
     ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
   ];

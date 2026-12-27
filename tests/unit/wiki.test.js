@@ -17,7 +17,7 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, outline: [], lists: [], tasks: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, outline: [], lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
@@ -107,7 +107,7 @@ test("words are found in the pages that the person sees, whatever their accents 
   await save(await create("breakfast"), `${"Far away. ".repeat(20)}The **Café** is [[near]] the river`);
   await save(await create("river cafe"), "Closed");
   const find = async (q, who = emilia) => who.ask(`GET /wiki/search?q=${encodeURIComponent(q)}`);
-  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", link: "breakfast", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
+  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", where: "Wiki", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
   expect(await find("CAFÉ IS")).toHaveLength(1);
   expect([await find(" "), await find("nowhere at all")]).toEqual([[], []]);
   expect(await find("river", await client(guri).login("ana"))).toEqual([]);

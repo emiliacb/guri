@@ -1,4 +1,4 @@
-/** The foot of a sidebar on a phone, near the thumb. At the left it has the views, the search and the person, which a wide page has over the channels and below them. */
+/** The foot of a sidebar on a phone, near the thumb. At the left it has the views and the person, which a wide page has over the channels and below them. */
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -20,14 +20,14 @@ export function createFoot({ nav, go }) {
   here.setAttribute("aria-haspopup", "menu");
   here.addEventListener("click", () => openMenu("Views", [views.map(({ id, title, icon: image, news: isUnseen }) => ({ title, image, news: isUnseen, run: () => go(id) }))], here, { side: "top", from: here, look: "views", close: () => {} }));
 
-  /** The same nodes go from one place to the other, so the order of the keys is the one that is seen. */
+  /** The same node goes from one place to the other, so the order of the keys is the one that is seen. */
   function put() {
-    const [find, me] = [".find", ".me"].map((selector) => nav.querySelector(selector));
+    const me = nav.querySelector(".me");
     if (phone.matches) {
-      foot.append(find, me);
+      foot.append(me);
       nav.append(foot);
     } else {
-      nav.append(find, me);
+      nav.append(me);
       foot.remove();
     }
   }
