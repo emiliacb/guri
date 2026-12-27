@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -168,7 +168,7 @@ test("another main key changes them all", async () => {
 test.skipIf(!findProgram())("the right sidebar over the conversation leaves the keys in the field", async () => {
   guri.join("@guri", "emilia");
   guri.channelId("guri/emilia/prices");
-  addTasks(guri, { "guri/emilia/prices": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
+  addChats(guri, { "guri/emilia/prices": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
   const narrow = createDesktop(guri, undefined, ["1000", "700"]);
   await narrow.open();
   await narrow.login();

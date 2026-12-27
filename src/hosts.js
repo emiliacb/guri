@@ -7,7 +7,7 @@
  */
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { Fatal } from "./db.js";
+import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
 import { readMachines } from "./rows.js";
 
@@ -47,7 +47,7 @@ export function createHosts(guri) {
     return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
   }
 
-  const inChannel = (person, { id, path }) => guri.tasks.hostOf(id) ?? usual(person, path);
+  const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
 
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
@@ -64,13 +64,13 @@ export function createHosts(guri) {
   function keepOut(name, who) {
     if (name === HERE && hostOf(who) !== HERE) throw new Fatal(`you do not run in ${titleOf(HERE)}, so only the person can ask for something there, next to where they write to you`);
   }
-  /** The ones that a bot can give to a task. */
-  const forTasks = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
+  /** The ones that a bot can give to a chat. */
+  const forChats = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
 
   const api = {
-    of, find, titleOf, usual, check, hostOf, forTasks, keepOut,
+    of, find, titleOf, usual, check, hostOf, forChats, keepOut,
 
-    /** Where what a person writes in a channel runs if they do not choose: a task goes on where it is. */
+    /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
     inChannel,
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
@@ -81,19 +81,19 @@ export function createHosts(guri) {
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
 
-    /** Where what a message asks for runs. What a bot wrote goes on where it was, but one to a task runs where the task does, and one from a task where who opened it was. */
+    /** Where what a message asks for runs. What a bot wrote goes on where it was, but one to a chat runs where the chat does, and one from a chat where who opened it was. */
     ofMessage(message) {
       const { channel, path, person, content: { host, from } } = message;
-      const opening = from && guri.tasks.openingOf(from);
+      const opening = from && guri.chats.openingOf(from);
       if (host) return host;
       const starter = guri.attention.starterOf(message);
-      if (from && (opening?.person || opening?.content.task.from !== channel)) return inChannel(starter, { id: channel, path });
+      if (from && (opening?.person || opens(opening)?.from !== channel)) return inChannel(starter, { id: channel, path });
       const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
       return before ? api.ofMessage(before) : usual(starter, path);
     },
 
-    /** For a task that a bot opens: without a name, where the bot is. */
-    forTask(name, who) {
+    /** For a chat that a bot opens: without a name, where the bot is. */
+    forChat(name, who) {
       if (!name || name === hostOf(who)) return hostOf(who);
       keepOut(name, who);
       return check(name, personOf(who));
@@ -135,7 +135,7 @@ export function hostsPaths(guri) {
       async run(_, who) {
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
-        const others = guri.hosts.forTasks(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);
+        const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);
         return { text: others.length ? `${text}\n\nYou run in the host ${guri.hosts.hostOf(who)}, and a chat that you open runs there too, unless you give it another one: ${others.join(", ")}. If one fails tell the person, and do not go on in another one before they say so.` : text, commands };
       },
     },

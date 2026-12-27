@@ -34,7 +34,7 @@ function painted(style, text, color) {
   return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, "@") + paint(style, text.slice(at + 1));
 }
 
-/** The agent of a task: its letter over its color. */
+/** The agent of a chat: its letter over its color. */
 export function face(name, color) {
   const text = ` ${name.slice(0, 1).toUpperCase()} `;
   return color ? `${Bun.color(color, "ansi-16m").replace("[38;", "[48;")}\x1b[97m${text}\x1b[0m` : paint(7, text);
@@ -65,11 +65,11 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
   );
 }
 
-/** A task: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function taskRows({ title, text, news, part, agent, task, color }, { chosen, current }, width, on) {
+/** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
+function jobRows({ title, text, news, part, agent, progress, color }, { chosen, current }, width, on) {
   const works = part === "working";
   const style = chosen ? 7 : current ? 1 : news ? 39 : 90;
-  const marks = [...(works ? [{ text: lasted(Date.now() - task.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const marks = [...(works ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu };
   return [
@@ -88,8 +88,8 @@ function channelLines(items, width, seek, hold) {
   return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section({ ...SECTIONS.direct, ...(hold && { title: hold.pins ? "Let go to pin" : "Hold to pin…" }) }), ...items.slice(cut)];
 }
 
-/** The tasks below the name of their part, or below the row that folds it. */
-function taskLines(items, width) {
+/** The chats below the name of their part, or below the row that folds it. */
+function partLines(items, width) {
   const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ inside }) => inside.length);
   return parts.flatMap(({ part, inside }, i) => [...(i ? [{ rows: [""] }] : []), ...(inside[0].row.header ? [] : [{ rows: [heading(PARTS[part], width)] }]), ...inside]);
 }
@@ -135,7 +135,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
-    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
+    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
   const isFoot = (item) => ["search", "me"].includes(item.row.apart);
   const isHead = ({ row }) => row.link || row.part === "chat";
@@ -149,7 +149,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   ];
   const bottom = items.filter(isFoot).flatMap((item) => item.rows);
   const followed = chosen >= 0 ? chosen : current;
-  const lines = where === "right" ? taskLines(middle, width) : path ? middle : channelLines(middle, width, seek, dragged?.hold);
+  const lines = where === "right" ? partLines(middle, width) : path ? middle : channelLines(middle, width, seek, dragged?.hold);
   const list = scrolled(lines, Math.max(0, height - head.length - bottom.length), { index: followed, id: rows[followed]?.id }, place);
   const all = [...head, ...list, ...Array(Math.max(0, height - head.length - list.length - bottom.length)).fill(""), ...bottom].slice(0, height);
 

@@ -12,7 +12,7 @@ const TITLES = ["To do", "Waiting", "Done", "Archived"];
 function titles(open, place, chosen = -1) {
   const rows = ["todo", "waiting", "done", "archived"].flatMap((part, i) => [
     { id: part, name: TITLES[i], title: TITLES[i], part, header: true, folded: !open.includes(part) },
-    ...(open.includes(part) ? Array.from({ length: 6 }, (_, n) => ({ id: `${part}${n}`, name: "task", title: `task ${n}`, text: "said", part, agent: "guri" })) : []),
+    ...(open.includes(part) ? Array.from({ length: 6 }, (_, n) => ({ id: `${part}${n}`, name: "chat", title: `chat ${n}`, text: "said", part, agent: "guri" })) : []),
   ]);
   const drawn = sidebarRows({ tabs: [], rows, current: -1, chosen, held: false }, "right", HEIGHT, 40, { small: {}, colorOf: () => undefined, place, does: () => ({}), tab() {}, seek() {}, home() {} }).map((row) => Bun.stripANSI(textOf(row)));
   expect(drawn).toHaveLength(HEIGHT);

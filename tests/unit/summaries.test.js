@@ -70,7 +70,7 @@ test("it is written again only when there is something new, and never twice at o
   expect(dataOf(asked[1]).messages.map(({ text }) => text).slice(1)).toEqual(["ok", "the blue one", "ok"]);
   await cards(emilia);
   expect(asked).toHaveLength(2);
-  expect(guri.logOf("messages", guri.tasks.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
+  expect(guri.logOf("messages", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
 });
 
 test("a few at a time, and the screens ask for the board again when one is there", async () => {
@@ -119,7 +119,7 @@ test("without the key nothing is asked", async () => {
   expect(asked).toEqual([]);
 });
 
-test("a task that asks shows its question, and not a summary of before", async () => {
+test("a chat that asks shows its question, and not a summary of before", async () => {
   const emilia = await start();
   await add("trip", done("The hotel is booked"));
   await says(emilia, "trip", "a summary");

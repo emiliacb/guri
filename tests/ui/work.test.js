@@ -1,6 +1,6 @@
 /** The work of the agents in the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -13,30 +13,30 @@ const prices = { id: 77, failed: false, text: "Which price do people see first?"
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
   { text: "Which plans go in?", many: true, options: [{ title: "Free" }, { title: "Team" }] },
 ] };
-const tasks = {};
+const chats = {};
 let answers;
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null, color: "#c2255c" });
-  answers = addTasks(guri, tasks);
+  answers = addChats(guri, chats);
   await terminal.open();
 });
 afterAll(() => terminal.screen.kill());
 
-/** Opens the tasks, each one with its card in #sales. */
+/** Opens the chats, each one with its card in #sales. */
 function work(all) {
-  for (const [name, task] of Object.entries(all)) {
-    const path = `${task.agent}/emilia/${name}`;
-    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...task };
+  for (const [name, chat] of Object.entries(all)) {
+    const path = `${chat.agent}/emilia/${name}`;
+    chats[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], ...chat };
     const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
   }
   guri.onChange();
 }
 
-test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
+test("the right sidebar says that nothing needs the person, and then has each chat in its part", async () => {
   await press("#sales\r");
   await sees("No chats with a goal yet");
   work({
@@ -51,7 +51,7 @@ test("the right sidebar says that nothing needs the person, and then has each ta
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
-test("a tab leaves the tasks of an agent, and the archived ones are opened, with the keys or with a click", async () => {
+test("a tab leaves the chats of an agent, and the archived ones are opened, with the keys or with a click", async () => {
   await click("helper", { after: "All" });
   await until(() => !seen().includes("Using bash"));
   await press(RIGHT, LEFT);
@@ -65,7 +65,7 @@ test("a tab leaves the tasks of an agent, and the archived ones are opened, with
   await until(() => !seen().includes("days"));
 });
 
-test("a task says its goal and where it was asked, and its questions are answered with the keys", async () => {
+test("a chat says its goal and where it was asked, and its questions are answered with the keys", async () => {
   await press(RIGHT);
   await chooses("prices");
   await press("\r");
@@ -129,7 +129,7 @@ test("the one that works is stopped or archived in its row", async () => {
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
 });
 
-test("the tasks that were opened together are one card, and a click or the arrows open one", async () => {
+test("the chats that were opened together are one card, and a click or the arrows open one", async () => {
   for (const [name, state] of [["maps", "done"], ["words", "working"]]) {
     work({ [name]: { agent: "guri", state, result: "ready" } });
     guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });

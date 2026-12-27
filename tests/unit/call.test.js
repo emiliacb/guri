@@ -49,7 +49,7 @@ test("a bot reaches only the channels that everybody there can read, and moves t
   close(guri);
 });
 
-test("a task that a bot gave itself cannot send another one", async () => {
+test("a chat that a bot gave itself cannot send another one", async () => {
   const guri = createGuri();
   guri.channelId("guri/emilia/one");
   provider.at = { "guri/emilia/one": [[call("POST /messages", { channel: "guri/emilia", text: "again" })], "end"] };

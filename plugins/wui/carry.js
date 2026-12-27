@@ -57,7 +57,7 @@ export function createCarry(board, move) {
     await frame(); // it is drawn in its new place
     await frame();
     taken.classList.remove("taken");
-    const card = [...board.querySelectorAll(".task-card")].find(({ stop }) => stop === node.stop); // another node in another column
+    const card = [...board.querySelectorAll(".goal-card")].find(({ stop }) => stop === node.stop); // another node in another column
     if (card && !calm.matches) {
       card.classList.add("taken");
       const there = card.getBoundingClientRect();
@@ -78,7 +78,7 @@ export function createCarry(board, move) {
   board.addEventListener("pointerdown", ({ button, isPrimary, pointerType, pointerId: id, target, clientX: x, clientY: y }) => {
     if (ghost || !isPrimary) return;
     carried = false;
-    const card = target.closest(".moves .task-card");
+    const card = target.closest(".moves .goal-card");
     if (button || !card) return;
     hand = { id, card, from: { x, y }, x, y, holds: pointerType !== "mouse" };
     if (hand.holds) holding = setTimeout(lift, HOLD);

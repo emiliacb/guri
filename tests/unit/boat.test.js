@@ -91,7 +91,7 @@ test("each agent that is asked something gets a machine, and only those", async 
   close(guri);
 });
 
-test("a task that another bot sends starts the machine of who gets it", async () => {
+test("a chat that another bot sends starts the machine of who gets it", async () => {
   boat = openBoat();
   const guri = createOn();
   provider.answers = ["@helper look for a hotel", "found"];

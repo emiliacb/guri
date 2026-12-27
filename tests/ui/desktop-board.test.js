@@ -1,4 +1,4 @@
-/** The tasks as the gateway has them, from who opens one to its end. Only the model is not real. */
+/** The chats as the gateway has them, from who opens one to its end. Only the model is not real. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
 import { chatWith, createGateway, provider, until } from "../setup.js";
@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("a task asks, is answered here, and ends", async () => {
+test("a chat asks, is answered here, and ends", async () => {
   const wait = Promise.withResolvers();
   provider.at = {
     terminal: [[chatWith({ goal: "people can buy", text: "make it", name: "page" })], "on its way", "it is there"],

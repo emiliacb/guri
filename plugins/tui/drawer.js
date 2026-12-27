@@ -56,7 +56,7 @@ export function drawerRows(items, chosen, room, width, on) {
 }
 
 /**
- * What a task asks, over the input.
+ * What a chat asks, over the input.
  * @param {any} asked what createQuestion() has in shown()
  * @param {number} width
  * @param {number} room rows

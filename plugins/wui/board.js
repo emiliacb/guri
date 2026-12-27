@@ -22,8 +22,8 @@ const ASKED_MS = 1000; // a board that opens shows what it had, until it has wha
 
 /** The cards by their id, without the one that a hand takes: carry.js moves that one. */
 function cardsOf(board) {
-  const { stop } = document.querySelector(".task-card.carried") ?? {};
-  return new Map([...board.querySelectorAll(".task-card")].filter((card) => card.stop !== stop).map((card) => [card.stop, card]));
+  const { stop } = document.querySelector(".goal-card.carried") ?? {};
+  return new Map([...board.querySelectorAll(".goal-card")].filter((card) => card.stop !== stop).map((card) => [card.stop, card]));
 }
 
 /** @param {any} view what createCenter() has in shown() */
@@ -42,7 +42,7 @@ export function drawBoard(node, { columns, note }, app) {
       const [name, list, nothing] = section.children;
       name.lastChild.textContent = cards.length || "";
       nothing.hidden = cards.length > 0;
-      keep(list, cards, { key: ({ id }) => id, make: ({ id }) => Object.assign(button("run", "stop task-card"), { stop: id }), update: (card, row) => updateCard(card, row, app) });
+      keep(list, cards, { key: ({ id }) => id, make: ({ id }) => Object.assign(button("run", "stop goal-card"), { stop: id }), update: (card, row) => updateCard(card, row, app) });
     },
   });
   go?.(cardsOf(node.board));

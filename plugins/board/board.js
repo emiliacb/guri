@@ -2,10 +2,10 @@ import { Fatal } from "guri";
 import { inTurn } from "guri/ui";
 import { OFF, chosen, offered, tellAll } from "./summaries.js";
 
-/** The tasks of the person who looks, as cards in columns. The core has all that there is to know of them, in the `task` of each channel. */
+/** The chats of the person who looks, as cards in columns. The core has all that there is to know of them, in the `progress` of each channel. */
 const COLUMNS = { "to do": "To do", "in progress": "In progress", blocked: "Blocked", done: "Done" };
 
-function cardOf({ id, path, goal, task: { agent, state, column, step, since, until, needs, result, host } }, { note, ...shown }) {
+function cardOf({ id, path, goal, progress: { agent, state, column, step, since, until, needs, result, host } }, { note, ...shown }) {
   return {
     id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? ([step, step && host].filter(Boolean).join(" · ") || result), at: until, live: state === "working", ...shown,
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }],
@@ -13,9 +13,9 @@ function cardOf({ id, path, goal, task: { agent, state, column, step, since, unt
 }
 
 export async function board(_, { call, guri, person }) {
-  const tasks = (await call("GET /channels")).filter(({ task }) => task).sort((a, b) => b.task.since - a.task.since || b.id - a.id);
-  const told = tellAll(guri, person, tasks);
-  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(tasks.filter(({ task }) => task.column === column)).map((task) => cardOf(task, told.get(task.id))) })) };
+  const chats = (await call("GET /channels")).filter(({ progress }) => progress).sort((a, b) => b.progress.since - a.progress.since || b.id - a.id);
+  const told = tellAll(guri, person, chats);
+  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id))) })) };
 }
 
 export const settings = (_, { guri }) => ({

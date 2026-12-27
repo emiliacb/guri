@@ -1,4 +1,4 @@
-/** A task from when it is asked for until it is done, in the terminal and with the real gateway. */
+/** A chat from when it is asked for until it is done, in the terminal and with the real gateway. */
 import { afterAll, beforeAll, setDefaultTimeout, test } from "bun:test";
 import { chatWith, createGateway, provider, settle, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";

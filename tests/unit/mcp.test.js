@@ -137,7 +137,7 @@ test("only its person uses a server, and only who has this computer adds a progr
   expect(added).toContain("only emilia can add it");
 });
 
-test("a task and a routine use the servers of their person, and do not add or remove one", async () => {
+test("a chat and a routine use the servers of their person, and do not add or remove one", async () => {
   const server = await add("good");
   const uses = call("POST /mcp/servers/:server/tools/:tool", { server, tool: "echo", input: { said: "x" } });
   const all = [uses, call("POST /mcp/servers", { name: "more", command: command("good") }), call("DELETE /mcp/servers/:server", { server })];
@@ -146,9 +146,9 @@ test("a task and a routine use the servers of their person, and do not add or re
     expect(given.map(({ content }) => content)).toEqual([expect.stringContaining("you said x"), ...Array(2).fill(expect.stringContaining("only its person can add or remove"))]);
     provider.requests = [];
   };
-  provider.answers = [[chatWith({ goal: "it is used", text: "use it", name: "task" })], "sent"];
-  provider.at = { "guri/emilia/task": [all, "done"] };
-  await say(guri, "give yourself a task", "@guri");
+  provider.answers = [[chatWith({ goal: "it is used", text: "use it", name: "chat" })], "sent"];
+  provider.at = { "guri/emilia/chat": [all, "done"] };
+  await say(guri, "give yourself a chat", "@guri");
   await check();
 
   provider.answers = [all, "done"];

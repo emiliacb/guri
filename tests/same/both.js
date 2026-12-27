@@ -15,7 +15,7 @@ const SILENT_MS = 45_000; // after these client.js says that the gateway stopped
 export const RUNS = Boolean(process.env.PICTURES && findProgram());
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
-const task = (agent, name, goal, waits = []) => chatWith({ agent, name, goal, text: goal, waits });
+const chat = (agent, name, goal, waits = []) => chatWith({ agent, name, goal, text: goal, waits });
 
 async function createDemo() {
   const guri = createGateway();
@@ -28,7 +28,7 @@ async function createDemo() {
   put("website", "ana", "The photos of the team are in the folder. Use the ones with **daylight**.");
   provider.at = {
     website: [
-      [task("claude", "new header", "The header looks like the drawing"), task("claude", "prices page", "The page shows the plans, and a button to start"), task("helper", "test on phones", "The pages work on a small phone"), task("helper", "texts", "The home has its texts, in four lines")],
+      [chat("claude", "new header", "The header looks like the drawing"), chat("claude", "prices page", "The page shows the plans, and a button to start"), chat("helper", "test on phones", "The pages work on a small phone"), chat("helper", "texts", "The home has its texts, in four lines")],
       "I shared it out:\n\n- **claude** makes the header and the prices\n- **helper** writes the texts and tries it on a phone\n\nI tell you when it is out.",
       "The texts are ready, in four lines.",
     ],
@@ -38,7 +38,7 @@ async function createDemo() {
     "helper/emilia/texts": [Bun.sleep(500).then(() => [call("chat/done", { result: "Four lines, ready" })]), "ok"],
   };
   await guri.call("POST /messages", { channel: "website", text: "@guri make the new home and the `/prices` page, and publish them" }, { person: "emilia" });
-  await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the tasks are shared out");
+  await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");
   await guri.call("POST /messages", { channel: guri.channelId("helper/emilia/test on phones"), text: "and on a tablet too, please" }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "lisbon trip" }, { person: "emilia" });
   guri.join("wiki", "ana");

@@ -54,7 +54,7 @@ test("an agent that got the work from another one uses the account of who began"
   expect(got()).toContain(`ana ${REFUSED}`);
 });
 
-test("in a task, only if nobody else can read where it was asked", async () => {
+test("in a chat, only if nobody else can read where it was asked", async () => {
   await setPlace(emilia, "private");
   for (const [channel, expected] of [["terminal", REFUSED], ["guri/emilia", "for emilia"]]) {
     provider.requests = [];

@@ -21,7 +21,7 @@ import { seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { stickersPaths } from "./stickers.js";
-import { tasksPaths } from "./tasks.js";
+import { chatsPaths } from "./chats.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
@@ -226,14 +226,14 @@ export function createPaths(guri) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
           return { id: guri.send(String(text), { channel, author: who.person, quote, host }).id };
         }
-        const isNear = guri.tasks.isNear(guri.pathOf(channel, personOf(who)), who);
+        const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
         const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
         if (!isNear && !person && author === who.bot && from !== who.channel) throw new Error("what you sent yourself cannot send another one");
-        guri.tasks.checkOpen(id);
-        guri.tasks.checkChain(asked);
+        guri.chats.checkOpen(id);
+        guri.chats.checkChain(asked);
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });
         guri.pump();
         return `Sent to ${guri.channelPath(id)}.`;
@@ -259,7 +259,7 @@ export function createPaths(guri) {
       by: "person bot", params: ["channel"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner, and a bot only a chat that it opened",
       call: "{channel}: stops a chat that you opened, also in the middle of a command. It keeps its messages and its files. Ask it what you want to know with POST /channels/:channel/questions, and to let it go on send it a message.",
       run({ channel }, who) {
-        if (who.tool) return guri.tasks.stop(channel, who);
+        if (who.tool) return guri.chats.stop(channel, who);
         const id = channelOf(channel, who);
         const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
@@ -376,17 +376,17 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
-    ...tasksPaths(guri),
+    ...chatsPaths(guri),
     ...hostsPaths(guri),
 
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
-      call: "{}: the channels with what they have, and the statuses. Also the chats that you opened, each with its state and the ones that it waits for in task.",
+      call: "{}: the channels with what they have, and the statuses. Also the chats that you opened, each with its state and the ones that it waits for in progress.",
       run(_, who) {
         const { person, starter = person, bot, channel, tool } = who;
         if (!tool) return seenBy(guri, person).rows.channel;
         const visible = guri.visible(bot, guri.channelPath(channel));
-        const channels = guri.channelsOf(starter).map((row) => ({ ...row, task: guri.tasks.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, task }) => task || visible.includes(path));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => progress || visible.includes(path));
         return JSON.stringify({ statuses: listStatuses(), channels });
       },
     },
@@ -418,7 +418,7 @@ export function createPaths(guri) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = who.tool && guri.tasks.isInside(channel, personOf(who)) ? guri.tasks.open({ channel, goal, text, waits, host }, who) : guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""), host);
+        const id = who.tool && guri.chats.isInside(channel, personOf(who)) ? guri.chats.open({ channel, goal, text, waits, host }, who) : guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""), host);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}. Its id is ${id}.`;
       },
     },

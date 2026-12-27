@@ -1,7 +1,7 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -159,15 +159,15 @@ test("the pages are found by what they say", async () => {
   await title("Where to eat");
 });
 
-test("a task that was asked for in a page is at its end until it is done", async () => {
-  const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
-  addTasks(guri, { "guri/emilia/hours": task });
+test("a chat that was asked for in a page is at its end until it is done", async () => {
+  const chat = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
+  addChats(guri, { "guri/emilia/hours": chat });
   const child = guri.channelId("guri/emilia/hours");
   guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a chat", child } });
-  await has(".wiki .task-line", "Working now");
-  task.state = "done";
+  await has(".wiki .goal-line", "Working now");
+  chat.state = "done";
   guri.onChange();
-  await gone(".wiki .task-line");
+  await gone(".wiki .goal-line");
 });
 
 test("the keys are in the page", async () => {

@@ -92,17 +92,17 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   await has("#tools .place", "Far server");
 }, 30_000);
 
-test("a task says where it runs", async () => {
+test("a chat says where it runs", async () => {
   const end = Promise.withResolvers();
   provider.at = { "guri/emilia/prices": [end.promise] };
   provider.answers = [[chatWith({ goal: "the prices are in a list", text: "do it", name: "prices" })], "I will do it."];
   await write("@guri find the prices");
-  await has("#thread .task-line", "Working now · Far server");
+  await has("#thread .goal-line", "Working now · Far server");
   await has("#right .row", "Thinking · Far server");
-  await shot("web-task-message");
-  await click("#thread .task-line");
+  await shot("web-chat-message");
+  await click("#thread .goal-line");
   await until(() => value('document.body.innerText.includes("Goal: the prices are in a list · Runs in Far server")'), "it over the conversation");
-  await shot("web-task");
+  await shot("web-chat");
   end.resolve("done");
   await write("#terminal");
   await opens("#terminal");
@@ -138,7 +138,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await sees("Gateway computer ▾");
   await type("\r");
   await wrote("from the start", "here");
-  await type("@guri/later\r"); // a new task, with its goal, runs in the place that is seen
+  await type("@guri/later\r"); // a new chat, with its goal, runs in the place that is seen
   await sees("The goal of @guri/later");
   await type("it is done\r");
   await wrote("it is done", "here");

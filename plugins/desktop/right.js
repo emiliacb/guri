@@ -4,7 +4,7 @@ import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } f
 
 const DRAWER = 300;
 
-/** All the agents, or one. It is over the tasks and over a board. */
+/** All the agents, or one. It is over the chats and over a board. */
 export function agentTabs(app, tabs, isChosen, maxw) {
   return row({ key: "agents", scroll: "x", drags: true, shrink: true, maxw, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, mark, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 46, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
@@ -15,22 +15,22 @@ export function agentTabs(app, tabs, isChosen, maxw) {
 const talkRow = ({ id, title, text: said, unseen }, isCurrent, isChosen) => row({ key: "talk", h: 41, pb: 1, px: 18, gap: 8, wide: true, fill: "raised", sides: [0, 0, 1, 0], role: "button", label: `${title}: ${said}`, help: [title, said].filter(Boolean).join(" · "), do: ["row", id, "right"], alt: ["options", id, undefined, "right"], hover: isCurrent ? "selected" : "hover", ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }) },
   text(title, { size: 14, weight: 500, cut: true, maxw: 120 }), text(said, { size: 12.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), unseen > 0 && dot("accent", { label: "Something new", role: "status" }));
 
-function taskRow(app, { id, title, text: said, part, news, agent, task }, isCurrent, isChosen) {
+function jobRow(app, { id, title, text: said, part, news, agent, progress }, isCurrent, isChosen) {
   const about = plainText(said);
   const live = part === "working";
   return row({ key: `work ${id}`, ...(!["todo", "waiting", "done", "archived"].includes(part) && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
-    agent ? avatar(app, agent, 20, isOver(task) && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
+    agent ? avatar(app, agent, 20, isOver(progress) && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
     col({ grow: 1, basis: 0, shrink: true },
-      text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(isOver(task) && { color: "quiet" }) }),
+      text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
       about && text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
-    live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - task.since), { size: 12, tabular: true, color: "quiet" })),
+    live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - progress.since), { size: 12, tabular: true, color: "quiet" })),
     news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));
 }
 
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} [over] whether it is over the conversation, with a way to close it @param {boolean} [moves] whether it is the same list as before */
 export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, width, over, moves) {
-  const draw = (item) => taskRow(app, item, rows.indexOf(item) === current, rows.indexOf(item) === chosen);
+  const draw = (item) => jobRow(app, item, rows.indexOf(item) === current, rows.indexOf(item) === chosen);
   const head = (words) => row({ key: `part ${words}`, enter: "line", h: 28, px: 8 }, text(words, { size: 12, weight: 600, color: "quiet" }));
   const partOf = (part) => {
     const found = rows.filter((one) => one.part === part);

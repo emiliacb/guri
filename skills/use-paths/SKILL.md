@@ -89,7 +89,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
-| GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `task` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
+| GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | owner | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | owner | summaries, the name of a model, or off |
 | GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
@@ -120,7 +120,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A chat with an agent that has a goal says how it is in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
+A chat with an agent that has a goal says how it is in `progress`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Progress in src/chats.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 

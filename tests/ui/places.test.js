@@ -257,7 +257,7 @@ test("in the terminal the field of a new channel finds the ones that there are, 
 });
 
 test("in the two screens a channel inside the conversation with an agent asks for its goal, and the agent starts", async () => {
-  const taskOf = (path) => guri.tasks.rowOf(guri.channelId(path));
+  const progressOf = (path) => guri.chats.rowOf(guri.channelId(path));
   await browser.press("Escape"); // a sidebar had the keys
   await browser.write("@guri/plan");
   await browser.has(".dialog", "The goal of @guri/plan");
@@ -273,7 +273,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
   await browser.opens("plan");
-  expect(taskOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
+  expect(progressOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
 
   await terminal.press("@guri/trip\r");
   await terminal.sees("The goal of @guri/trip");
@@ -281,7 +281,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await terminal.sees("Create @guri/trip");
   await terminal.press("\r");
   await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
-  expect(taskOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
+  expect(progressOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
 });
 
 test("in the browser the plus of an agent asks for a name, and then for the goal", async () => {
@@ -292,7 +292,7 @@ test("in the browser the plus of an agent asks for a name, and then for the goal
   await browser.has(".dialog", "The goal of @guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
-  expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
+  expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);
 });
 
 test("in a narrow page a long name leaves room for where it is, and nothing goes under the buttons", async () => {
