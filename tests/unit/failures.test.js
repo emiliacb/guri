@@ -51,14 +51,26 @@ test("a routine that fails says it once for each time, and does not end what a b
   expect(guri.find("c.path = 'terminal'").at(-1).content.text).toBe("it goes on");
 });
 
-test("the bots that write too much to each other say that they stopped", async () => {
+test("agents that name each other stop and say it, also if they use tools, and go on when a person writes", async () => {
   const guri = createGuri();
-  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  const others = ["helper", "third"];
+  for (const name of others) guri.saveAgent({ name, model: "sonnet", password: null });
+  guri.config.channels["/"].bots = ["guri", ...others];
   guri.saveConfig(guri.config);
-  provider.answers = Array.from({ length: 14 }, (_, i) => i % 2 ? "@guri yes" : "@helper no");
-  await say(guri, "@guri talk to helper");
-  expect(failures(guri).map(({ content }) => content.text)).toEqual(["the bots stopped after 10 messages in a row"]);
+  const turns = () => guri.find("c.path = 'terminal' AND m.content ->> '$.text' LIKE '@%'").filter(({ person }) => !person).length;
+  for (const tools of [[], [[["read", {}]]]]) {
+    const before = [turns(), failures(guri).length];
+    let i = 0;
+    provider.at.terminal = { shift: () => [...tools, i++ % (2 * (tools.length + 1)) < tools.length + 1 ? "@helper no" : "@guri yes"][(i - 1) % (tools.length + 1)] };
+    await say(guri, "@guri talk to helper");
+    expect([turns() - before[0], failures(guri).length - before[1]]).toEqual([21, 1]);
+  }
+  expect(failures(guri).at(-1).content.text).toBe("20 turns of agents led to this one. Write to them if they have to go on");
+
+  const before = turns();
+  provider.at.terminal = { shift: () => "@guri @helper @third go" };
+  await say(guri, "@guri talk to both");
+  expect(turns() - before).toBeLessThan(100);
 });
 
 test("a screen gets the mark of a failure with its message and in the row of the channel, until it is seen", async () => {

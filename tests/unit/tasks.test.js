@@ -1,4 +1,4 @@
-/** The tasks: what an agent gives another one to do for a person, and how its result comes back. */
+/** The tasks: what an agent gives another one to do for a person, and what each one sends to the other. */
 import { expect, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
 import { close, createGuri, lastRead, provider, settle, until } from "../setup.js";
@@ -10,6 +10,10 @@ const rowOf = (guri, path, person = "emilia") => seenBy(guri, person).rows.chann
 const taskOf = (guri, path, person) => rowOf(guri, path, person)?.task;
 const idOf = (guri, path) => guri.channelId(path);
 const person = { person: "emilia" };
+const send = (channel, text) => call("POST /messages", { channel, text });
+const heard = (guri, path) => provider.requests.map(({ messages }) => JSON.stringify(messages)).filter((text) => text.includes(` in ${path}, sent from the channel`));
+/** A model that does the same in every turn, without end. */
+const always = (...tools) => { let i = 0; return { shift: () => i++ % 2 ? "ok" : tools }; };
 /** settle() would wait for the ones that never answer. */
 const rest = () => Bun.sleep(100);
 
@@ -27,7 +31,7 @@ async function open(guri, tasks, { channel = "terminal", author = "emilia" } = {
   await rest();
 }
 
-test("a task is a private channel of the agent that does it, and its result wakes who asked, once", async () => {
+test("a task is a private channel of the agent that does it, and only what it sends wakes who asked, once", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
   provider.at = { terminal: ["The page is there"], "helper/emilia/page": [wait.promise, "It is there"] };
@@ -35,14 +39,16 @@ test("a task is a private channel of the agent that does it, and its result wake
   const given = provider.requests.map(({ messages }) => JSON.stringify(messages)).find((text) => text.includes("guri in helper/emilia/page"));
   expect(given).toContain("do page");
   expect(given).toContain("page is there");
+  expect(given).toContain(`guri asked for this task in terminal. Finish here, and with POST /messages in call send to the channel ${idOf(guri, "terminal")} only`);
   expect(given).not.toContain("do it"); // it knows nothing of the conversation
   expect(rowOf(guri, "helper/emilia/page")).toMatchObject({ goal: "page is there", name: "@helper/page" });
-  expect(taskOf(guri, "helper/emilia/page")).toEqual({ agent: "helper", by: "guri", from: idOf(guri, "terminal"), state: "working", step: "Thinking", since: expect.any(Number), waits: [], result: "" });
+  expect(taskOf(guri, "helper/emilia/page")).toEqual({ agent: "helper", by: "guri", from: idOf(guri, "terminal"), state: "working", column: "in progress", step: "Thinking", since: expect.any(Number), waits: [] });
 
-  wait.resolve([call("task/done", { result: "it is in page.html" })]);
+  wait.resolve([send(idOf(guri, "terminal"), "it is in page.html"), call("task/done", { result: "it is in page.html" })]);
   await settle(guri);
   expect(taskOf(guri, "helper/emilia/page")).toMatchObject({ state: "done", result: "it is in page.html" });
-  expect(texts(guri, "terminal")).toEqual(["@guri do it", "opened a task", "I asked for it", 'The task page, with the goal "page is there", is done: it is in page.html', "The page is there"]);
+  expect(texts(guri, "terminal")).toEqual(["@guri do it", "opened a task", "I asked for it", "it is in page.html", "The page is there"]);
+  expect(heard(guri, "terminal")[0]).toContain(`sent from the channel ${idOf(guri, "helper/emilia/page")}`);
   const before = provider.requests.length;
   write(guri, "thanks", "helper/emilia/page");
   await settle(guri);
@@ -52,22 +58,24 @@ test("a task is a private channel of the agent that does it, and its result wake
   provider.at["helper/emilia/page"] = [[call("task/done", { result: "now in blue" })], "ok"];
   write(guri, "make it blue", "helper/emilia/page");
   await settle(guri);
-  expect(texts(guri, "terminal").filter((text) => text.startsWith("The task"))).toHaveLength(2);
-
-  provider.at = { "helper/emilia/page": [[call("POST /tasks", { name: "photo", goal: "it is taken", text: "take it" })], "I asked for it", [call("task/done", { result: "with a photo" })], "ok"], "helper/emilia/photo": [[call("task/done", { result: "P" })], "ok"] };
-  write(guri, "add a photo", "helper/emilia/page");
-  await settle(guri);
-  expect(texts(guri, "terminal").filter((text) => text.startsWith("The task")).at(-1)).toEndWith("with a photo");
+  expect(provider.requests).toHaveLength(before + 3);
+  expect(taskOf(guri, "helper/emilia/page").result).toBe("now in blue");
+  for (const text of ["/compact", "and now?"]) {
+    write(guri, text, "helper/emilia/page");
+    await settle(guri);
+  }
+  expect(lastRead()).toContain("Summary of what came before");
+  expect(lastRead()).toContain("guri asked for this task in terminal");
   close(guri);
 });
 
-test("nobody else sees a task: not its card, its result, its channel, or where it was asked", async () => {
+test("nobody else sees a task: not its card, its result or its channel, only what it sends to where it was asked", async () => {
   const guri = create();
-  provider.at = { "helper/emilia/secret": [[call("task/done", { result: "SECRET" })], "ok"], terminal: ["said"] };
+  provider.at = { "helper/emilia/secret": [[send("terminal", "it is ready"), call("task/done", { result: "SECRET" })], "ok"], terminal: ["said"] };
   await open(guri, [{ name: "secret" }]);
   expect(texts(guri, "terminal")).toContain("opened a task");
-  expect(texts(guri, "terminal", "ana")).toEqual(["@guri do it", "I asked for it", "said"]);
-  expect(guri.attention.unseen("ana").get(idOf(guri, "terminal"))).toBe(3);
+  expect(texts(guri, "terminal", "ana").sort()).toEqual(["@guri do it", "I asked for it", "it is ready", "said"]);
+  expect(guri.attention.unseen("ana").get(idOf(guri, "terminal"))).toBe(4);
   expect(rowOf(guri, "helper/emilia/secret", "ana")).toBeUndefined();
   provider.at.terminal = [[["read", {}], ["recall", { words: "secret" }]], "done"];
   write(guri, "@guri what happened?", "terminal", "ana");
@@ -79,7 +87,7 @@ test("nobody else sees a task: not its card, its result, its channel, or where i
   close(guri);
 });
 
-test("a task only reads what everybody who gets its result can read", async () => {
+test("a task only reads what everybody who is where it was asked can read", async () => {
   const guri = create();
   provider.at = { "helper/emilia": ["ok"] };
   write(guri, "my key is PURPLE", "helper/emilia");
@@ -96,18 +104,20 @@ test("a task only reads what everybody who gets its result can read", async () =
   close(guri);
 });
 
-test("a bot that is cut after it said the end tells it once", async () => {
+test("a bot that is cut in the middle of what it sends sends it once", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
-  provider.at = { "helper/emilia/page": [[call("task/done", { result: "R" })], wait.promise] };
+  provider.at = { "helper/emilia/page": [[send("terminal", "R"), call("task/done", { result: "R" })], wait.promise] };
   await open(guri, [{ name: "page" }]);
+  guri.sql("UPDATE messages SET content = jsonb_remove(content, '$.result') WHERE content ->> '$.result' LIKE 'Sent to%'"); // as if it closed before it saved it
   guri.stopped = true;
   guri.stopping.resolve();
   close(guri);
   const again = create(guri.dir);
   again.pump();
   await settle(again);
-  expect(texts(again, "terminal").filter((text) => text.startsWith("The task"))).toHaveLength(1);
+  expect(texts(again, "terminal").sort()).toEqual(["@guri do it", "I asked for it", "R", "ok", "opened a task"]);
+  expect(lastRead()).toContain("may have been done");
   close(again);
   const third = create(guri.dir);
   third.pump();
@@ -126,17 +136,17 @@ test("what an agent creates in a task is of the person that it is for", async ()
   close(guri);
 });
 
-test("two tasks that end at once are both heard, also with a bot that gives them to itself", async () => {
+test("two tasks that send something at once are both heard, also with a bot that gives them to itself", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
-  const work = async (result) => { await wait.promise; return [call("task/done", { result })]; };
+  const work = async (result) => { await wait.promise; return [send("terminal", result), call("task/done", {})]; };
   provider.at = { "helper/emilia/one": [work("ONE")], "guri/emilia/two": [work("TWO")] };
   await open(guri, [{ name: "one" }, { name: "two", agent: undefined }]);
   wait.resolve();
   await settle(guri);
-  const heard = provider.requests.filter(({ messages }) => JSON.stringify(messages).includes("is done")).map(({ messages }) => JSON.stringify(messages)).join();
-  expect(heard).toContain("ONE");
-  expect(heard).toContain("TWO");
+  const all = heard(guri, "terminal").join();
+  expect(all).toContain("ONE");
+  expect(all).toContain("TWO");
   close(guri);
 });
 
@@ -158,10 +168,10 @@ test("a task starts when the ones that it waits for end, or when a person writes
   close(guri);
 });
 
-test("what was written while a task ended does not leave the others waiting, and another end is told", async () => {
+test("what was written while a task ended does not leave the others waiting", async () => {
   const guri = create();
   const one = Promise.withResolvers();
-  provider.at = { "helper/emilia/one": [one.promise, "ok", [call("task/done", { result: "AGAIN" })], "ok"], "helper/emilia/two": [new Promise(() => {})] };
+  provider.at = { "helper/emilia/one": [one.promise, "ok", [call("task/done", {})], "ok"], "helper/emilia/two": [new Promise(() => {})] };
   await open(guri, [{ name: "one" }]);
   await open(guri, [{ name: "two", waits: [idOf(guri, "helper/emilia/one")] }]);
   write(guri, "and quickly", "helper/emilia/one");
@@ -170,7 +180,7 @@ test("what was written while a task ended does not leave the others waiting, and
   await until(() => taskOf(guri, "helper/emilia/two").state === "working");
   expect(taskOf(guri, "helper/emilia/two").since).toBeGreaterThanOrEqual(released);
   await until(() => provider.requests.some(({ messages }) => JSON.stringify(messages).includes("do two")));
-  await until(() => texts(guri, "terminal").filter((text) => text.startsWith("The task")).length === 2);
+  expect(heard(guri, "terminal")).toEqual([]);
   close(guri);
 });
 
@@ -203,12 +213,15 @@ test("one that failed can be tried again or skipped, and what waited for it goes
   const one = idOf(guri, "helper/emilia/one");
   await open(guri, [{ name: "two", waits: [one] }]);
   const failed = taskOf(guri, "helper/emilia/one");
-  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Skip it" }] }] } });
-  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Skip it"] }, person)).toEqual({});
+  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } });
+  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Archive and skip it"] }, person)).toEqual({});
   await settle(guri);
-  expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "done", result: "" });
+  expect(taskOf(guri, "helper/emilia/one").state).toBe("archived");
+  expect(taskOf(guri, "helper/emilia/one").result).toBeUndefined();
   expect(taskOf(guri, "helper/emilia/two").needs.text).toBe("two started");
-  expect(texts(guri, "terminal")).toContain('The task one, with the goal "one is there", was archived by emilia before it was met');
+  expect(JSON.stringify(provider.requests)).toContain("archived, and not done");
+  expect(texts(guri, "terminal").at(-1)).toBe("I asked for it"); // it woke nobody
+  expect(guri.logOf("channels", one)).toEqual([{ at: expect.any(Number), by: "emilia", was: { skipped: false } }]);
   close(guri);
 });
 
@@ -221,9 +234,9 @@ test("archiving stops a task and keeps it stopped, and writing in it opens it ag
   archive("two");
   archive("one");
   await settle(guri);
-  guri.create("helper/emilia/two/notes", "emilia");
+  guri.channelId("helper/emilia/two/notes");
   await settle(guri);
-  expect(["one", "two"].map((name) => taskOf(guri, `helper/emilia/${name}`).state)).toEqual(["done", "done"]);
+  expect(["one", "two"].map((name) => taskOf(guri, `helper/emilia/${name}`).state)).toEqual(["archived", "archived"]);
   expect(guri.logOf("channels", idOf(guri, "helper/emilia/one"))).toEqual([{ at: expect.any(Number), by: "emilia", was: { archived: false } }]);
   close(guri);
 
@@ -239,6 +252,67 @@ test("archiving stops a task and keeps it stopped, and writing in it opens it ag
   close(again);
 });
 
+test("a task that is done is archived later, and still says that it was done", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia/one": [[call("task/done", {})], "ok"], "helper/emilia/two": [new Promise(() => {})], "helper/emilia/hand": ["Is it like this?"] };
+  await open(guri, [{ name: "one" }, { name: "hand" }]);
+  const about = (name) => { const { state, column, result } = taskOf(guri, `helper/emilia/${name}`); return [state, column, result]; };
+  const archive = (name) => guri.call("POST /channels/:channel/archive", { channel: `@helper/${name}` }, person);
+  expect(about("one")).toEqual(["done", "done", ""]);
+  await open(guri, [{ name: "two", waits: [idOf(guri, "helper/emilia/one")] }]);
+  const { since } = taskOf(guri, "helper/emilia/two");
+  archive("one");
+  expect(about("one")).toEqual(["archived", undefined, ""]);
+  expect(taskOf(guri, "helper/emilia/two")).toMatchObject({ state: "working", since });
+
+  guri.call("PATCH /channels/:channel", { channel: "@helper/hand", status: "done" }, person);
+  archive("hand");
+  expect(about("hand")).toEqual(["archived", undefined, ""]);
+  provider.at["helper/emilia/one"] = [[call("task/ask", { questions: ["Again?"] })], "ok"];
+  write(guri, "once more", "helper/emilia/one");
+  await rest();
+  expect(about("one")).toEqual(["needs", "blocked", undefined]);
+  archive("one");
+  expect(about("one")).toEqual(["archived", undefined, undefined]);
+  close(guri);
+});
+
+test("what waits for a task that was archived and not done asks the person, and nothing starts without them", async () => {
+  const guri = create();
+  const slow = Promise.withResolvers();
+  provider.at = { "helper/emilia/one": ["Which one?", "And now?"], "helper/emilia/slow": [slow.promise, "ok"], "helper/emilia/two": ["two started"], "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", name: "part" })], "on its way"], "helper/emilia/part": ["Which part?"] };
+  await open(guri, [{ name: "one" }, { name: "slow" }, { name: "big" }]);
+  const [one, two] = ["one", "two"].map((name) => `helper/emilia/${name}`);
+  await open(guri, [{ name: "two", waits: [idOf(guri, one), idOf(guri, "helper/emilia/slow")] }]);
+  const archive = (channel) => guri.call("POST /channels/:channel/archive", { channel }, person);
+  const count = () => provider.requests.length;
+
+  archive("@helper/one");
+  expect(taskOf(guri, two)).toMatchObject({ state: "waiting", step: "After slow", waits: [idOf(guri, "helper/emilia/slow")] });
+  slow.resolve([call("task/done", {})]);
+  await settle(guri);
+  const before = count();
+  expect(taskOf(guri, two)).toMatchObject({ state: "needs", column: "blocked", needs: { text: "Go on without one?", questions: [{ options: [{ title: "Go on anyway" }] }] } });
+
+  write(guri, "wait, I need it", one);
+  await settle(guri);
+  expect(taskOf(guri, two)).toMatchObject({ state: "waiting", step: "After one" });
+  archive("@helper/one");
+  await settle(guri);
+  expect(count()).toBe(before + 1);
+  await guri.call("POST /channels/:channel/answers", { channel: idOf(guri, two), id: taskOf(guri, two).needs.id, answers: ["Go on anyway"] }, person);
+  await settle(guri);
+  expect(taskOf(guri, two).needs.text).toBe("two started");
+  expect(texts(guri, two)).toEqual(["do two", "two started"]);
+  expect(count()).toBe(before + 2);
+  expect(JSON.stringify(provider.requests.at(-1).messages)).toContain('\\"helper/emilia/one\\":\\"archived, and not done\\",\\"helper/emilia/slow\\":\\"done\\"');
+
+  expect(taskOf(guri, "helper/emilia/big").step).toBe("After part");
+  archive("@helper/part");
+  expect(taskOf(guri, "helper/emilia/big").needs.text).toBe("on its way");
+  close(guri);
+});
+
 test("an agent that waits for the tasks that it opened says it, and one that a person stopped too", async () => {
   const guri = create();
   provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", agent: "guri" })], "it is on its way", "all done"], "guri/emilia/part": [new Promise(() => {})] };
@@ -246,7 +320,7 @@ test("an agent that waits for the tasks that it opened says it, and one that a p
   await until(() => taskOf(guri, "guri/emilia/part")?.state === "working" && taskOf(guri, "helper/emilia/big").state === "waiting");
   expect(taskOf(guri, "helper/emilia/big")).toMatchObject({ step: "After part", waits: [idOf(guri, "guri/emilia/part")] });
   guri.call("DELETE /channels/:channel/turn", { channel: idOf(guri, "guri/emilia/part") }, person);
-  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped");
+  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped by emilia");
   close(guri);
 });
 
@@ -255,10 +329,14 @@ test("an agent that spends accounts works for a bot only with the one of the per
   guri.call("PATCH /agents/:name", { name: "helper", model: "mine" }, person);
   await guri.unlock("emilia", "secret");
   await guri.connect("emilia", "mine", "token-emilia");
-  provider.at = { "helper/emilia/page": [[call("task/done", { result: "R" })], "ok"] };
+  provider.at = { "helper/emilia/page": [[send("terminal", "R"), call("task/done", {})], "ok"], terminal: ["thanks"] };
   await open(guri, [{ name: "page" }]);
   expect(provider.requests.filter(({ account }) => account).map(({ account }) => account)).toEqual(["token-emilia", "token-emilia"]);
-  expect(texts(guri, "terminal").some((text) => text.includes("is done: R"))).toBe(true);
+  expect(texts(guri, "terminal").filter((text) => text !== "I asked for it").slice(-2)).toEqual(["R", "thanks"]); // both bots work at once
+  provider.at.terminal = [[send("helper/emilia/page", "one more")], "I asked for more"];
+  write(guri, "@guri one more");
+  await settle(guri);
+  expect(heard(guri, "helper/emilia/page")).toHaveLength(1);
   provider.requests = [];
   await open(guri, [{ name: "page" }], { author: "ana" });
   expect(lastRead()).toContain("connect your Mine account");
@@ -267,15 +345,195 @@ test("an agent that spends accounts works for a bot only with the one of the per
   close(guri);
 });
 
-test("tasks that open others without end stop, and say it", async () => {
+test("what an agent says in its task wakes nobody, whatever the one that opened it does when it wakes", async () => {
   const guri = create();
-  const next = [call("POST /tasks", { goal: "more", text: "more", agent: "helper", name: "more" })];
-  provider.at = { terminal: Array.from({ length: 60 }, (_, i) => i % 2 ? "on its way" : next) };
-  for (let i = 1; i <= 30; i++) provider.at[`helper/emilia/more${i > 1 ? ` ${i}` : ""}`] = [[call("task/done", {})], "ok"];
+  const task = (name, more) => call("POST /tasks", { agent: "helper", goal: name, text: name, name, ...more });
+  const done = call("task/done", { result: "R" });
+  const cases = [
+    ["one", 2, { terminal: always(task("a")), "helper/emilia/a": always(done) }],
+    ["five", 6, { terminal: always(...[1, 2, 3, 4, 5].map((i) => task(`b${i}`))), ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`helper/emilia/b${i}`, always(done)])) }],
+    ["three levels", 3, { terminal: always(task("c")), "helper/emilia/c": always(task("d"), done), "helper/emilia/d": always(done) }],
+    ["for itself", 2, { terminal: always(task("e", { agent: "guri" })), "guri/emilia/e": always(done) }],
+    ["failed", 2, { terminal: always(task("f")), "helper/emilia/f": always(call("task/failed", { why: "no" })) }],
+    ["without an end", 2, { terminal: always(task("g")), "helper/emilia/g": ["ok"] }],
+  ];
+  for (const [name, turns, at] of cases) {
+    provider.requests = [];
+    provider.at = at;
+    write(guri, "@guri go");
+    await settle(guri);
+    expect([name, provider.requests.filter(({ messages }) => messages.at(-1).content[0]?.type !== "tool_result").length]).toEqual([name, turns]);
+  }
+  close(guri);
+});
+
+test("agents that send messages to each other, or open tasks, without end stop, and a person lets them go on", async () => {
+  const guri = create();
+  const more = { goal: "more", text: "more", name: "more" };
+  for (const [agent, channel] of [["helper", "terminal"], ["helper", "guri/emilia"], ["guri", "guri/emilia"]]) {
+    const inside = `${agent}/emilia/${channel.split("/")[0]}`;
+    provider.at = { [inside]: always(send(channel, "again")) };
+    await open(guri, [{ name: channel.split("/")[0], agent }], { channel });
+    await settle(guri);
+    provider.at[channel] = always(send(inside, "again"));
+    const count = () => guri.find("m.content ->> '$.from' IS NOT NULL AND c.path IN (?, ?)", inside, channel).length;
+    for (const _ of [1, 2]) {
+      const before = count();
+      write(guri, "@guri go on", channel);
+      await settle(guri);
+      expect(count() - before).toBe(20);
+      expect(JSON.stringify(provider.requests.slice(-2).map(({ messages }) => messages))).toContain("20 turns of agents led to this one. Ask the person"); // both bots work at once
+    }
+  }
+  const five = [1, 2, 3, 4, 5].map((i) => `bot${i}`);
+  for (const name of five) guri.saveAgent({ name, model: "sonnet", password: null });
+  provider.at = Object.fromEntries(five.map((name) => [`${name}/emilia/all`, always(send("guri/emilia", "again"))]));
+  await open(guri, five.map((agent) => ({ name: "all", agent })), { channel: "guri/emilia" });
+  provider.requests = [];
+  provider.at["guri/emilia"] = always(...five.map((name) => send(`${name}/emilia/all`, "again")));
+  write(guri, "go on", "guri/emilia");
+  await settle(guri);
+  expect(provider.requests.length).toBeLessThan(500); // without reading together what they send there would be no end to see
+  provider.at = { terminal: [[call("POST /tasks", { ...more, agent: "helper" })], "ok"] };
+  for (let i = 1; i <= 30; i++) provider.at[`helper/emilia/more${i > 1 ? ` ${i}` : ""}`] = always(call("POST /tasks", more));
   write(guri, "@guri begin");
   await settle(guri);
-  await settle(guri);
   expect(guri.channels().filter((path) => path.startsWith("helper/emilia/more"))).toHaveLength(20);
-  expect(JSON.stringify(guri.find("m.content ->> '$.failed' IS NOT NULL"))).toContain("20 tasks led to this one");
+  close(guri);
+});
+
+test("a task that a person opened sends to the agent of the channel where they did", async () => {
+  const guri = create();
+  const [from, channel] = ["guri/emilia", "guri/emilia/plan"].map((path) => idOf(guri, path));
+  provider.at = { "guri/emilia/plan": [[send("guri/emilia", "PLAN")], "ok"], "guri/emilia": [[send(channel, "MORE")], "ok"] };
+  guri.dispatch({ channel, author: "emilia", content: { text: "plan it", task: { from, waits: [] } } });
+  guri.pump();
+  await settle(guri);
+  expect([heard(guri, "guri/emilia")[0], heard(guri, "guri/emilia/plan")[0]]).toEqual([expect.stringContaining("PLAN"), expect.stringContaining("MORE")]);
+  close(guri);
+});
+
+test("an agent sends nothing where the person cannot read, or to a task that they archived", async () => {
+  const guri = create();
+  guri.create("sales", "ana");
+  guri.join("sales", "emilia");
+  const wait = Promise.withResolvers();
+  provider.at = { "helper/emilia/page": [[call("POST /tasks", { name: "photo", goal: "G", text: "T" })], wait.promise], "helper/emilia/photo": [wait.promise.then(() => [send("helper/emilia/page", "LATE")]), "ok"] };
+  await open(guri, [{ name: "page" }], { channel: "sales" });
+  guri.sql("UPDATE seen SET joined = 0 WHERE agent = 'emilia' AND channel = ?", idOf(guri, "sales"));
+  wait.resolve([send("sales", "HIDDEN")]);
+  await settle(guri);
+  expect(JSON.stringify(provider.requests)).toContain("you are not in #sales");
+  expect(guri.find("m.content ->> '$.text' = 'HIDDEN'")).toEqual([]);
+
+  provider.at.terminal = [[send("helper/emilia/page", "x")], "no"];
+  write(guri, "@guri tell them", "terminal", "ana");
+  await settle(guri);
+  expect(lastRead()).toContain("you cannot use helper/emilia/page here");
+
+  provider.at = { "helper/emilia/old": [new Promise(() => {})] };
+  await open(guri, [{ name: "old" }]);
+  guri.call("POST /channels/:channel/archive", { channel: idOf(guri, "helper/emilia/old") }, person);
+  provider.at.terminal = [[send("helper/emilia/old", "x")], "no"];
+  write(guri, "@guri go on");
+  await settle(guri);
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  provider.at["helper/emilia"] = [[send("helper/emilia/old", "UNREAD")], "no"]; // it did not open it
+  write(guri, "go on", "helper/emilia");
+  await settle(guri);
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  expect(texts(guri, "helper/emilia/old")).not.toContain("UNREAD");
+  close(guri);
+});
+
+test("whoever opens a channel inside the conversation with an agent says its goal, and it is a task", async () => {
+  const guri = create();
+  const post = (channel, goal) => guri.create(channel, "emilia", "emilia", goal);
+  for (const goal of [undefined, "", "  "]) expect(() => post("@helper/trip", goal)).toThrow("needs a goal");
+  await expect((async () => guri.call("POST /messages", { channel: "@helper/trip", text: "hello" }, person))()).rejects.toThrow("there is no channel");
+  expect(guri.exists("helper/emilia/trip")).toBe(false);
+
+  provider.at = { "helper/emilia/trip": ["Which hotel?"], "helper/emilia/trip/hotel": [[call("task/done", { result: "booked" })], "ok"] };
+  const join = post("@helper/trip", " /clear is explained ");
+  await settle(guri);
+  expect(texts(guri, "helper/emilia/trip")).toEqual([" /clear is explained", "Which hotel?"]);
+  expect(texts(guri, "helper/emilia")).toEqual(["opened a task"]);
+  expect(rowOf(guri, "helper/emilia/trip")).toMatchObject({ id: join, goal: "/clear is explained", task: { by: "emilia", agent: "helper", from: idOf(guri, "helper/emilia"), state: "needs" } });
+
+  post("@helper/trip/hotel", "it is booked");
+  await settle(guri);
+  expect(taskOf(guri, "helper/emilia/trip/hotel")).toMatchObject({ state: "done", result: "booked" });
+  expect(texts(guri, "helper/emilia/trip").at(-1)).toBe("opened a task"); // its result stays there
+  expect(() => post("@helper/trip", "again")).toThrow("already exists");
+
+  expect(() => guri.call("PATCH /channels/:channel", { channel: join, goal: "" }, person)).toThrow("a task needs a goal");
+  const [opening] = guri.find("c.id = ?", join);
+  expect(() => guri.take(opening.id, "emilia")).toThrow("Archive it");
+  for (const path of ["terminal/x", "#new", "@ana/x"]) expect(guri.exists(guri.channelPath(guri.create(path, "emilia")))).toBe(true);
+  close(guri);
+});
+
+test("one from when no goal was needed opens and answers, and is not a task", async () => {
+  const guri = create();
+  const id = idOf(guri, "helper/emilia/old");
+  expect(await guri.call("GET /channels/:channel", { channel: "@helper/old" }, person)).toEqual({ join: id });
+  provider.at = { "helper/emilia/old": ["hello"] };
+  write(guri, "hi", "helper/emilia/old");
+  await settle(guri);
+  expect(texts(guri, "helper/emilia/old")).toEqual(["hi", "hello"]);
+  expect(taskOf(guri, "helper/emilia/old")).toBeUndefined();
+  guri.call("PATCH /channels/:channel", { channel: id, name: "older" }, person);
+  close(guri);
+});
+
+test("a task that is put in a column stays there until something new happens, and one that was done opens again", async () => {
+  const guri = create();
+  const wait = Promise.withResolvers();
+  provider.at = { "helper/emilia/one": ["Which one?", "And now?", [call("task/done", { result: "ok" })], "ok"], "helper/emilia/slow": [wait.promise] };
+  await open(guri, [{ name: "one" }, { name: "slow" }, { name: "last", waits: [] }]);
+  const move = (name, status, who = person) => guri.call("PATCH /channels/:channel", { channel: `@helper/${name}`, status }, who);
+  const at = (name) => { const { column, state } = taskOf(guri, `helper/emilia/${name}`); return [column, state]; };
+  expect([at("one"), at("slow")]).toEqual([["blocked", "needs"], ["in progress", "working"]]);
+  const before = [provider.requests.length, texts(guri, "terminal")];
+
+  for (const column of ["to do", "in progress", "done"]) {
+    move("one", column);
+    expect(at("one")).toEqual([column, column === "done" ? "done" : "needs"]);
+    await rest();
+  }
+  expect(taskOf(guri, "helper/emilia/one").needs).toBeUndefined();
+  move("one", "");
+  expect(at("one")).toEqual(["done", "done"]);
+  move("slow", "blocked");
+  expect(at("slow")).toEqual(["blocked", "working"]); // it goes on
+  await rest();
+  expect([provider.requests.length, texts(guri, "terminal")]).toEqual(before);
+
+  move("one", "to do");
+  write(guri, "the first", "helper/emilia/one");
+  await rest();
+  expect(at("one")).toEqual(["blocked", "needs"]);
+  write(guri, "end it", "helper/emilia/one");
+  await rest();
+  move("one", "in progress"); // out of Done, and it is not over anywhere
+  expect([at("one"), taskOf(guri, "helper/emilia/one").step]).toEqual([["in progress", "waiting"], "Open again"]);
+  const count = provider.requests.length;
+  guri.pump();
+  await rest();
+  expect(provider.requests).toHaveLength(count); // the agent does not start
+  guri.call("POST /channels/:channel/archive", { channel: "@helper/one" }, person);
+  expect(at("one")).toEqual([undefined, "archived"]);
+
+  wait.resolve("Is it like this?");
+  await settle(guri);
+  expect(at("slow")).toEqual(["blocked", "needs"]); // it asks something new
+  provider.at["helper/emilia"] = [[call("PATCH /channels/:channel", { channel: "@helper/slow", status: "done" })], "moved"];
+  write(guri, "put it in done", "helper/emilia");
+  await settle(guri);
+  expect(at("slow")).toEqual(["done", "done"]);
+  provider.at["helper/emilia/slow"] = [[call("PATCH /channels/:channel", { status: "to do" })], "moved"];
+  write(guri, "put this in to do", "helper/emilia/slow");
+  await settle(guri);
+  expect(at("slow")).toEqual(["to do", "needs"]);
   close(guri);
 });

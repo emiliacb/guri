@@ -4,7 +4,7 @@
  * without "uses" is still imported in the gateway, except its providers.
  *
  * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
- * Closing the request stops the function. A program opens with the first request, and again with the next one if it died: that is an error
+ * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts. A program opens with the first request, and again with the next one if it died: that is an error
  * that can pass, so the bot asks again.
  *
  * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
@@ -20,6 +20,7 @@ import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
 const NEVER = /password|\/(invites|sessions)/; // what no plugin can ask for, whatever its "uses" says
+const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
 let sockets = 0;
@@ -98,11 +99,18 @@ export function createPrograms(guri) {
       const pass = crypto.randomUUID();
       const ended = new AbortController();
       const signal = AbortSignal.any([ended.signal, more.signal].filter(Boolean));
-      const who = { person, starter, bot, tool, channel, address, screen: screen && { id: screen.id } }; // never its token
+      more.signal?.throwIfAborted();
+      let late;
+      const stop = () => {
+        fetch("http://guri/", { unix, method: "DELETE", headers: { authorization: `Bearer ${token}`, pass } }).catch(() => {});
+        late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
+      };
+      more.signal?.addEventListener("abort", stop);
+      const who = { person, starter, bot, tool, channel, host: more.host, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
-          unix, signal, method: "POST", headers: { authorization: `Bearer ${token}` },
+          unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}` },
           body: JSON.stringify({ input, who: { ...who, ...facts }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
@@ -113,8 +121,11 @@ export function createPrograms(guri) {
         }
         const output = await response.json();
         if (response.ok) return output;
+        more.signal?.throwIfAborted();
         throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, status: response.status });
       } finally {
+        clearTimeout(late);
+        more.signal?.removeEventListener("abort", stop);
         passes.delete(pass);
         ended.abort();
       }
@@ -131,6 +142,7 @@ export function createPrograms(guri) {
  */
 export function servePlugins(plugins, unix) {
   const token = crypto.randomUUID();
+  const running = new Map(); // what stops each request, by its pass
   rmSync(unix, { force: true });
   Bun.serve({
     ...LIMITS,
@@ -138,11 +150,17 @@ export function servePlugins(plugins, unix) {
     async fetch(request) {
       try {
         if (request.headers.get("authorization") !== `Bearer ${token}`) throw new Fatal("only the gateway can ask");
+        if (request.method === "DELETE") {
+          running.get(request.headers.get("pass"))?.abort();
+          return Response.json({});
+        }
         const [, plugin, name] = new URL(request.url).pathname.split("/");
         const run = await plugins.functionOf(plugin, name);
         const { input, who, gateway } = await request.json();
+        const stopped = new AbortController();
+        running.set(gateway.token, stopped);
         const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
-        const output = await run(input, { ...who, signal: request.signal, call });
+        const output = await Promise.try(run, input, { ...who, signal: AbortSignal.any([request.signal, stopped.signal]), call }).finally(() => running.delete(gateway.token));
         if (!(output instanceof Response)) return Response.json(output ?? null);
         output.headers.set(PAGE, "1");
         return output;

@@ -13,7 +13,8 @@ async function asks(guri, inputs, channel = "guri/emilia", person = "emilia") {
 
 test("a private conversation starts with everything and a channel with what is for the person, and what is inside does the same", () => {
   const guri = createGuri();
-  for (const path of ["terminal/trip", "terminal/trip/hotel", "@guri/plan"]) guri.create(path, "emilia");
+  for (const path of ["terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
+  guri.channelId("guri/emilia/plan");
   const set = (channel, level) => guri.call(ALERTS, { channel, level }, { person: "emilia" });
   expect(["terminal", "terminal/trip/hotel", "guri/emilia", "guri/emilia/plan"].map((path) => levelOf(guri, path))).toEqual(["mentions", "mentions", "all", "all"]);
 
@@ -44,7 +45,7 @@ test("nobody chooses for a channel where they are not, and a bot has nobody to n
   const guri = createGuri();
   guri.create("secret", "emilia");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
-  expect(() => guri.call(ALERTS, { channel: "secret", level: "all" }, { person: "ana" })).toThrow("there is no channel");
+  expect(() => guri.call(ALERTS, { channel: "secret", level: "all" }, { person: "ana" })).toThrow("#secret is private");
   expect(() => guri.call(ALERTS, { channel: "@guri", level: "all" }, { person: "guri" })).toThrow("only a person");
   expect(await asks(guri, [{ channel: "secret", level: "all" }], "guri/ana", "ana")).toEqual([expect.stringContaining("Error")]);
   expect(guri.sql("SELECT * FROM seen WHERE level IS NOT NULL")).toEqual([]);

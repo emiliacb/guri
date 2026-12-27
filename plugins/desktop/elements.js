@@ -5,13 +5,13 @@
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
  *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `edge` is the border with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
- *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, side or dim. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
+ *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, side, dim, left, right, line or card. The sidebars, left and right, only go if they are `there`, and what leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
- *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (it went over `top`, or came back; `above` is which one it knows) selected (what the mouse took of the texts that are `together`) keys modal submit. Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
+ *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, and that says it too) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (it went over `top`, or came back; `above` is which one it knows) selected (what the mouse took of the texts that are `together`) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) shifts (the same up or `down`, for a row that a click also does something with). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { colorOf, isAgent } from "guri/ui";
+import { answeredIn, colorOf, isAgent, quotedText } from "guri/ui";
 
 /** Shadows: how low, how blurred, and how dark by day and by night. */
 export const LOW = [1, 2, 0.05, 0.05];
@@ -21,7 +21,7 @@ const inside = (children) => children.flat(Infinity).filter(Boolean);
 
 export const row = (props, ...children) => ({ t: "row", middle: true, ...props, in: inside(children) });
 export const col = (props, ...children) => ({ t: "col", ...props, in: inside(children) });
-export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text", ...props });
+export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text", ...(props?.wrap && { anywhere: true }), ...props });
 /** A link that is said as it is. */
 export const linkText = (href, { under, ...props }) => ({ t: "text", runs: [{ s: href, under, do: ["open", href] }], ...props });
 export const icon = (name, props) => ({ t: "icon", name, size: 16, color: "quiet", ...props });
@@ -31,6 +31,9 @@ export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius:
 
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, fill: "back" }, dot("accent", props));
+
+/** Pulls a sidebar to make it wider. It is over the conversation too, and beside what scrolls. */
+export const edge = (where) => row({ key: `edge ${where}`, pin: where === "left" ? [0, -6, 0, null] : [0, null, 0, -3], w: 8, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 1], w: 2, fill: "accent", hovered: true, fades: 150 }));
 
 /** All of the window behind what is open next to something, where a click closes it. */
 export const away = (key, action) => col({ key: "away", behind: key, wide: true, tall: true, rest: action });
@@ -61,20 +64,37 @@ export const button = (label, action, kind = "", { small, lead, icon: name, sign
   }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
 };
 
+/** What a message quotes, in a line. A click goes to it, if it is there. */
+export const quoteNode = (quote, props) => row({ gap: 9, shrink: true, group: true, ...props }, col({ w: 2, h: 19, fill: "strong" }), { t: "text", runs: [...(quote.author ? [{ s: `${answeredIn(quote)} `, weight: 600 }] : []), { s: quotedText(quote) }], size: 13.5, line: 19, color: "quiet", lit: "text", cut: true, shrink: true });
+
 /** Around the text that the arrows chose. */
 export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radius, ring: true });
 
 /** A field with its box. */
 export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ radius: 9, glow: "accent/18", wide: true }, col({ border: "strong", focused: "accent", radius: 9, fill, px: 12, py, wide: true }, { t: "field", key, size: 14, color: "text", wide: true, ...props }));
 
-/** Where a long text is written again, in the place where it is read. `line` is how tall each line is, and `least` and `most` how many are seen. */
-export const longField = (key, { label, value, size = 14, line, least = 0, most = 14, problem, fits = [], chosen }, save, cancel) => {
-  const tall = Math.min(most, Math.max(least, value.split("\n").length + 2)) * line;
+const MOST = 14; // lines that are seen of a long field
+
+export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
+
+const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
+const fitNodes = (key, { fits = [], chosen }) => fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) }));
+
+/** What a long text is written in, without a box. `line` is how tall each line is. */
+const longText = (key, { label, value, size = 14, line, fits = [], chosen }, save, cancel) => {
   const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
-  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: most * line, fill: "back", keys: { escape: cancel, "cmd+enter": save, ...choosing } }),
-    problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-    row({ gap: 8, wide: true, end: true }, fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) })), space(), button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
+  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing } };
 };
+
+/** Where a long text is written again, in the place where it is read. */
+export const longField = (key, { problem, ...what }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
+  field(key, { ...longText(key, what, save, cancel), py: 10, minh: Math.min(MOST, what.value.split("\n").length + 2) * what.line, maxh: MOST * what.line, fill: "back" }),
+  problemNode(problem),
+  row({ gap: 8, wide: true, end: true }, fitNodes(key, what), space(), saveButtons(save, cancel)));
+
+/** The same for a page, which is only its text. What comes late, in lateNode(), has its room below from the start. */
+export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
+export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
 
 const letters = new Intl.Segmenter();
 
@@ -92,7 +112,10 @@ export function avatar(app, name, size = 20, props) {
     text(first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
 }
 
-/** One of what fits with what is written: a place, a name or a command. What creates a `place` says it with its whole title. */
-export const choiceNode = (app, { title, help, place, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
-  title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
+/** What a sticker is on the screen, or its name between colons if it cannot be read. */
+export const stickerNode = (name, file, side, props) => ({ t: "image", name: file, maxw: side, maxh: side, label: `Sticker ${name}`, instead: text(name, { cut: true, maxw: side }), ...props });
+
+/** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
+export const choiceNode = (app, { title, help, place, sticker, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  sticker ? stickerNode(title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
   text(place ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true }), text(help, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));

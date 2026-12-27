@@ -35,6 +35,8 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
     },
     fold: (id) => center.run(id),
+    /** Leaves a card in the column of that number. */
+    move: (to, id) => center.move(id, to),
     run(id, i) {
       const { title, actions } = find(id);
       if (actions[i]) ask(title, actions[i]);
@@ -73,7 +75,8 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     /** The letters do more with what is chosen. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
-      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x"].map((key) => [key, ["press", key]]));
+      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
+      if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
       const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
       if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
@@ -81,10 +84,10 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
-    tree({ view, title }, room) {
+    tree({ view, title }, room, moves) {
       if (view.kind === "pages") return pagesTree(app, view, { edits, naming: center.naming(), chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
-      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room) : listTree(view, center.chosen()));
+      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));
     },
   };
 }

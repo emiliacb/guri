@@ -8,7 +8,7 @@ export const PHONE = "1000";
 
 export function openGraph() {
   const requests = []; // with the ones that failed
-  const sent = []; // the texts that would arrive
+  const sent = []; // the texts and the stickers that would arrive
   const media = new Map(); // bytes, by id
   /** What the next requests get: it returns nothing, or an error like { status, code, message }. */
   const server = { requests, sent, media, fail: () => undefined };
@@ -19,7 +19,7 @@ export function openGraph() {
     hostname: "127.0.0.1",
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      const body = request.method === "POST" ? await request.json() : undefined;
+      const body = request.method === "POST" ? request.headers.get("content-type").startsWith("multipart/") ? Object.fromEntries(await request.formData()) : await request.json() : undefined;
       requests.push({ method: request.method, path: pathname, body });
       const failed = server.fail(requests.at(-1));
       if (failed) return failure(failed);
@@ -28,8 +28,16 @@ export function openGraph() {
       const [, , id, file] = pathname.split("/");
       if (file === "bytes") return new Response(media.get(id));
       if (!body) return media.has(id) ? Response.json({ messaging_product: "whatsapp", url: `${server.url}/${id}/bytes`, mime_type: "image/png", file_size: media.get(id).length, id }) : failure({ code: 100 });
+      if (id === PHONE && file === "media" && body.messaging_product === "whatsapp" && body.type === "image/webp" && body.file.type === "image/webp" && body.file.size <= 100_000) {
+        media.set(String(media.size + 500), await body.file.bytes());
+        return Response.json({ id: String(media.size + 499) });
+      }
       if (id !== PHONE || file !== "messages" || body.messaging_product !== "whatsapp") return failure({ code: 100 });
       if (body.status === "read") return Response.json({ success: true });
+      if (body.type === "sticker" && media.has(body.sticker.id)) {
+        sent.push({ to: body.recipient, sticker: body.sticker.id });
+        return Response.json({ messaging_product: "whatsapp", contacts: [{ user_id: body.recipient }], messages: [{ id: `wamid.out${sent.length}` }] });
+      }
       if (!body.recipient || body.type !== "text" || !body.text.body || body.text.body.length > 4096) return failure({ code: 100 });
       sent.push({ to: body.recipient, text: body.text.body });
       return Response.json({ messaging_product: "whatsapp", contacts: [{ user_id: body.recipient }], messages: [{ id: `wamid.out${sent.length}` }] });

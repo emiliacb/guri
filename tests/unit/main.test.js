@@ -90,13 +90,37 @@ test("the check leaves the data as it was, and says what is wrong", () => {
   expect(printed).toContain("The gateway is running");
 });
 
+const openIn = (folder, env) => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", folder], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
+
+test("without a terminal, the first person is who has the last invitation that was printed", async () => {
+  const fresh = createData();
+  const one = connect({ unix: join(fresh, "guri.sock") });
+  const enter = (name, code) => one.call("PUT /agents/:name/password", { name, password: "a long password", code }).then(() => 200, ({ status }) => status);
+  const open = async () => {
+    const opened = openIn(fresh);
+    for await (const chunk of opened.stdout.pipeThrough(new TextDecoderStream())) {
+      const [, code] = chunk.match(/#invite=([\w-]{43})/) ?? [];
+      if (code) return { opened, code };
+    }
+  };
+  const before = await open();
+  before.opened.kill();
+  await before.opened.exited;
+
+  const { opened, code } = await open();
+  expect(await one.call("GET /health")).toEqual({ ok: true, empty: true });
+  expect([await enter("eve"), await enter("eve", before.code), await enter("zero", code), await enter("eve", code)]).toEqual([403, 403, 200, 403]);
+  await one.call("POST /sessions", { name: "zero", password: "a long password" });
+  expect(await one.call("POST /invites")).toHaveProperty("code");
+  opened.kill();
+}, 30_000);
+
 test("the first person can come from the environment, only while there is nobody", async () => {
   const fresh = createData();
-  const open = (env) => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", fresh], { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
+  const open = (env) => openIn(fresh, env);
   const one = connect({ unix: join(fresh, "guri.sock") });
   const enters = (name, password) => until(() => one.call("POST /sessions", { name, password }).then(() => true, ({ status }) => status === 401 ? "no" : undefined), "the gateway answers", 10_000);
 
-  expect(await new Response(open({}).stderr).text()).toContain("GURI_NAME and GURI_PASSWORD");
   expect(await new Response(open({ GURI_NAME: "first", GURI_PASSWORD: "short" }).stderr).text()).toContain("8 characters or more");
   const first = open({ GURI_NAME: "first", GURI_PASSWORD: "the first password" });
   expect(await enters("first", "the first password")).toBe(true);

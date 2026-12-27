@@ -1,6 +1,6 @@
 /** The page and the window of guri have to be the same picture. Both are taken in each state, and what differs is said by the text of the page that is there. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { LEFT, RUNS, openBoth, section } from "./both.js";
+import { LEFT, RUNS, clear, openBoth, section } from "./both.js";
 
 /** Clicks on something of a section. */
 const inside = (name, texts, labels) => async (page, window) => {
@@ -23,11 +23,13 @@ const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window
 /** How the person gets to each state from the one before, in the page and in the window, and where the mouse is then, if it is over something. Escape is pressed before. */
 const STATES = {
   "no channel": [() => {}, () => {}],
+  "a place that is missing": [async (page) => { await type(page, "hello"); await page.press("Enter", "\r"); }, async (window) => { await window.write("hello"); await window.press("send"); }],
+  "who the next message goes to": async (page, window) => { await clear(page, window); await Promise.all([page.click("button.place"), window.press("place")]); },
   "a channel with nothing": [(page) => page.click(LEFT, "sales"), (window) => window.press("#sales")],
   "a conversation": [(page) => page.click(LEFT, "ideas"), (window) => window.press("#ideas")],
   "a message that is changed": [(page) => page.click(".message .edit"), (window) => window.press(`change ${first(window)}`)],
   "what a message said before": [(page) => page.click(".changed"), (window) => window.press(`versions ${first(window)}`)],
-  "the names that fit": [(page) => page.click("#tools button[aria-label^=\"Name\"]"), (window) => window.press("Name somebody")],
+  "the names that fit": [async (page) => { await page.click("#field"); await page.press("@", "@"); }, (window) => window.write("@")],
   "a place that is found": [async (page) => { await page.press("Backspace"); await page.click("button.place"); await page.still(); await Bun.sleep(100); await type(page, "wi"); }, async (window) => { await window.key("backspace"); await window.press("place"); await window.write("wi"); }],
   "a new channel": [(page) => page.click("#left .plain button"), (window) => window.press("new channels")],
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],

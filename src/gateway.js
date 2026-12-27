@@ -5,11 +5,11 @@
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
-import { isOff } from "./config.js";
+import { isOff, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
@@ -40,10 +40,10 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 // ─── The bots ────────────────────────────────────────────────────────────────────────────────────
 
-/** A text and the images of the folder that it names, as blocks. */
-function withImages(text, folder) {
-  const paths = [...new Set([...text.matchAll(IMAGE_MARK)].map((match) => join(folder, match[1])))].filter(existsSync);
-  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: readFileSync(path).toString("base64") } }));
+/** A text and the images of the folder that it names, as blocks, with the sticker that comes with it. */
+function withImages(text, folder, sticker) {
+  const paths = [...new Set([...[...text.matchAll(IMAGE_MARK)].map((match) => match[1]), ...(sticker ? [sticker] : [])])].map((name) => join(folder, name)).filter(existsSync);
+  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: path.endsWith(".webp") ? "image/webp" : "image/jpeg", data: readFileSync(path).toString("base64") } }));
   return images.length ? [{ type: "text", text }, ...images] : text;
 }
 
@@ -56,8 +56,8 @@ function withImages(text, folder) {
  */
 export function toChat(rows, finished, images) {
   return rows.flatMap((row) => {
-    const { text, blocks, system } = row.content;
-    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images) };
+    const { text, blocks, system, sticker } = row.content;
+    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images, sticker) };
     if (text) return { role: "assistant", content: text };
     if (!blocks) return [];
     const kept = blocks.filter(({ type }) => !finished || type === "text" || type === "tool_use");
@@ -67,13 +67,13 @@ export function toChat(rows, finished, images) {
 }
 
 /**
- * Runs a program for a bot on this machine. It is what the path program/run does if no plugin says something else.
+ * Runs a program for a bot on this machine. It is what the path host/here/run does.
  * @param {Program} program
  * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}
  */
 export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
-  if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
+  if (!Bun.which(command[0], { PATH: process.env.PATH })) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
   const given = home ? { USER, TMPDIR, LANG, PATH, ...Object.fromEntries(home.map((name) => [name, empty])) } : Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name)));
@@ -135,7 +135,6 @@ function openTerminal() {
  * @returns {Promise<string>} their name
  */
 async function signUp(guri, ask, given) {
-  if (!given && !process.stdin.isTTY) throw new Fatal("there are no users yet. Open guri in a terminal to create yours, or with yours in GURI_NAME and GURI_PASSWORD");
   if (!given) console.log("This is the first time. Choose your username and password.");
   const name = given?.name ?? (await ask("Username: ")).trim();
   const password = given ? given.password ?? "" : await ask("Password: ", true);
@@ -187,7 +186,7 @@ export async function openGateway(guri, changeKey) {
   const { GURI_NAME: name, GURI_PASSWORD: password } = process.env;
 
   delete process.env.GURI_PASSWORD; // the commands of the bots get the environment
-  if (!guri.owner()) await signUp(guri, terminal.ask, name && { name, password });
+  if (!guri.owner() && (name || process.stdin.isTTY)) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   guri.opened = guri.config;
@@ -196,6 +195,11 @@ export async function openGateway(guri, changeKey) {
   guri.bridges.open();
   guri.attention.away.open();
   openServices(guri);
+  if (!guri.owner()) {
+    guri.sql("DELETE FROM invites"); // only the last one that was printed is good
+    const { code } = guri.sessions.invite();
+    console.log(`There is no owner yet: it is who opens this first, and chooses any username and a password. It works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
+  }
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }
@@ -286,10 +290,15 @@ export function reduce(path, given) {
 export function keep(folder, data) {
   const given = Buffer.from(String(data), "base64");
   const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
-  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.jpg`;
+  return `[image ${saveImage(folder, bytes, "jpg")}]`;
+}
+
+/** @returns {string} the name of its file, which is of what it has, so the same image is only there once */
+export function saveImage(folder, bytes, kind) {
+  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.${kind}`;
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, name), bytes);
-  return `[image ${name}]`;
+  if (!existsSync(join(folder, name))) writeFileSync(join(folder, name), bytes);
+  return name;
 }
 
 const BODY = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0]); // where what a JPEG shows begins. Without it Bun does not say the size of one that was cut
@@ -315,6 +324,21 @@ export function sizesIn(text, folder) {
   return found;
 }
 
+/** What a screen has on this computer for the next time that it opens. */
+function savedIn(path) {
+  let saved = {};
+  try { saved = JSON.parse(readFileSync(path, "utf8")); } catch {} // the first time there is nothing
+  return {
+    saved,
+    save(changes) {
+      try {
+        mkdirSync(dirname(path), { recursive: true });
+        writeWhole(path, `${JSON.stringify(Object.assign(saved, changes))}\n`);
+      } catch (error) { console.error(`could not save ${path}: ${error.message}`); }
+    },
+  };
+}
+
 /**
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
@@ -326,8 +350,8 @@ export async function openUi(name, dir, url) {
   const config = existsSync(join(dir, "config.json")) ? JSON.parse(readFileSync(join(dir, "config.json"), "utf8")) : {};
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
-  // `state` is what the plugin keeps when it is loaded again.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {} };
+  // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {

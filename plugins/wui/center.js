@@ -1,6 +1,7 @@
 /** What is in the place of the conversation: what a view of a plugin shows. What there is, and what the keys do, is in createCenter(). */
 import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
+import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./sidebar.js";
@@ -51,6 +52,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   }
 
   node.append(log, body, note);
+  createCarry(node, center.move);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed && getSelection().isCollapsed && !target.closest("form")) on.close();

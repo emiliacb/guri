@@ -7,7 +7,7 @@ let sent, works, task, app, question, written;
 beforeEach(() => {
   [sent, works, written] = [[], true, ""];
   task = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
-  app = { state: { channel: 31 }, places: () => [{ id: 31, task }, { id: 1 }] };
+  app = { state: { channel: 31, hosts: {} }, places: () => [{ id: 31, task }, { id: 1 }] };
   question = createQuestion({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (path, { answers }) => { sent.push([...answers]); return works ? {} : undefined; } });
 });
 const press = (...keys) => keys.map((key) => question.press(key)).at(-1);
@@ -50,8 +50,8 @@ test("when the gateway does not take the answers they stay, and other questions 
   await Bun.sleep(1);
   expect(written).toBe("");
   app.state.channel = 31;
-  task = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Skip it" }] }] } };
-  expect([question.shown().step, titles()]).toEqual(["", "Try again,Skip it"]);
+  task = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } };
+  expect([question.shown().step, titles()]).toEqual(["", "Try again,Archive and skip it"]);
 });
 
 test("the answers of a task stay while another one is answered", () => {

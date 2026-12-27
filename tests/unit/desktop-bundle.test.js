@@ -14,4 +14,4 @@ test.skipIf(process.platform !== "darwin")("the program is put once in a signed 
   expect(Bun.spawnSync(["/usr/bin/codesign", "--verify", "--strict", app]).exitCode).toBe(0);
   expect(Bun.spawnSync([inside]).exitCode).toBe(0);
   expect(bundled(program)).toBe(inside);
-});
+}, 60_000); // macOS checks a program that is new, and that is slow in a busy computer

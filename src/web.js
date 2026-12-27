@@ -74,8 +74,8 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
   async function answer(request, from) {
     const { pathname } = new URL(request.url);
     const origin = request.headers.get("origin");
-    // Another name that points here, or a page of another site, could use what this browser is allowed to reach.
-    const known = hosts.includes(request.headers.get("host")) && (!origin || origins.includes(origin));
+    // Another name that points here, or a page of another site, could use what this browser is allowed to reach. A hosting service asks for the health with a name of its own.
+    const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || origins.includes(origin));
     const file = known && page && request.method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
     const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, "content-type": TYPES[extname(file)] } }) : await api(request, from);

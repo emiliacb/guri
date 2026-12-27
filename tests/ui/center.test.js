@@ -6,6 +6,7 @@ import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 const guri = createGateway();
 const terminal = createTerminal(guri);
 const { chooses, click, listed, press, seen, sees } = terminal;
+const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card of the board is, for the plugin
 const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
@@ -22,10 +23,9 @@ async function opens(link) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
-  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [
-    { title: "Needs attention", cards: [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] },
-    { title: "Working now", cards: [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }] },
-    { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+  addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }];
+    export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
+    export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   guri.readPaths();
   await terminal.open();
 });
@@ -75,7 +75,27 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
   await goes("#terminal");
 });
 
-test("a page is written in the input, which is only there meanwhile, and its links go to other pages, or make them", async () => {
+test("a card goes to another column with the keys, and with the mouse", async () => {
+  await click("Board");
+  await chooses("prices");
+  await press("m", RIGHT, RIGHT);
+  await sees("Enter leaves it there");
+  await sees("↔");
+  await press(ESCAPE);
+  await sees("m takes it");
+  expect(columnOf[1]).toBe(0);
+  await press("m", RIGHT, RIGHT, "\r");
+  await until(() => columnOf[1] === 2);
+  await sees("m takes it");
+  await terminal.drag("header", "Which one do");
+  await until(() => columnOf[2] === 2);
+  await sees("Board");
+  await press("m", LEFT, "\r");
+  await until(() => columnOf[2] === 1 || columnOf[1] === 1);
+  await press(ESCAPE);
+});
+
+test("a page is written where it is read, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
   await sees("Nothing here yet.");
   await reads("Wiki");

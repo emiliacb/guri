@@ -1,0 +1,41 @@
+/** What the mouse takes: a row of the left sidebar to another place, or over the title of the private conversations to pin it, and the card of a board to a column. */
+import { HOLD_MS } from "guri/ui";
+
+/** @param {{ navigation: any, redraw: () => void }} options */
+export function createDrag({ navigation, redraw }) {
+  let dragged; // with the one that it is `over`
+  let hold; // while it is over the title, and whether it was there enough to be one that `pins`
+
+  function holdOver(isOver) {
+    if (isOver === Boolean(hold)) return;
+    clearTimeout(hold?.timer);
+    hold = isOver ? { timer: setTimeout(() => { hold.pins = true; redraw(); }, HOLD_MS) } : undefined;
+  }
+
+  return {
+    /** What a side, or the center, has to draw of it. */
+    in: (where) => dragged?.where === where ? { ...dragged, hold } : undefined,
+    /** @param {any} taken what the mouse took @param {any} below what it is over now @param {boolean} isTitle whether that is the title */
+    move(taken, below, isTitle) {
+      if (dragged || below?.id !== taken.id) dragged = { ...taken, over: below?.where === taken.where ? below.index : undefined };
+      holdOver(Boolean(taken.pins && isTitle));
+    },
+    /** @returns {boolean} whether there was one */
+    cancel() {
+      const was = Boolean(dragged);
+      dragged = undefined;
+      holdOver(false);
+      return was;
+    },
+    /** The row goes in the place of the one where it was left, and that one makes room for it. A card goes to that column. @returns {boolean} whether there was one */
+    drop() {
+      const { where, id, index, over = index } = dragged ?? {};
+      const pins = hold?.pins;
+      if (!this.cancel()) return false;
+      if (pins) navigation.click(where, id, { pins });
+      else if (over !== index && where === "center") navigation.center.move(id, over);
+      else if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
+      return true;
+    },
+  };
+}

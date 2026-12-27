@@ -24,7 +24,7 @@ test("with the keys: Ctrl+X takes them to the messages, and what was being writt
   await press("#sales\r");
   await sees("the price is 10");
   await press("a draft", PICK);
-  await sees("Enter changes it · c copies it · Escape goes back");
+  await sees("Enter changes it · c copies it · q quotes it · Escape goes back");
   await press(UP, "\r");
   await sees("Changing what guri wrote · Enter saves · Escape leaves it as it was");
   await press(" euros\r");
@@ -86,7 +86,7 @@ test("going to another channel leaves the message as it was", async () => {
   await press(ESCAPE);
 });
 
-test("a page is changed in the input, and what was being written comes back after", async () => {
+test("a page is changed where it is read, and what was being written comes back after", async () => {
   await press("\x15");
   await click("Wiki");
   await sees("Eat fish");
@@ -95,7 +95,7 @@ test("a page is changed in the input, and what was being written comes back afte
   await press(" and rice\r");
   await sees("Eat fish and rice");
   await sees("Changed by emilia, ");
-  await until(async () => { await press(DOWN); return seen().includes("Enter changes the page"); });
+  await until(async () => { await press(DOWN); return seen().includes("Enter edits"); });
   await press("\r");
   await sees("Writing Wiki");
   await press("\x15\r");
