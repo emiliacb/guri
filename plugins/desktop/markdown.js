@@ -1,5 +1,5 @@
 /** The text of a message, as the nodes that draw it. */
-import { pageOf, parseMarkdown, partsOf, previewPath } from "guri/ui";
+import { PICTURE, leadsToPicture, pageOf, parseMarkdown, partsOf, previewPath } from "guri/ui";
 import { col, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
@@ -9,6 +9,7 @@ const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
 const LARGEST = { width: 420, height: 320 }; // of an image
 const STICKER = 160;
 const LARGEST_PREVIEW = { width: WIDEST, height: 480 }; // as Rubric draws it
+const CARD = { h: 103, maxw: 510 }; // the same, with the space around it
 
 const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
 
@@ -32,12 +33,14 @@ const wordsOf = (spans) => spans.map(({ text }) => text).join("");
 function previewNode(app, { address, spans }, key) {
   const words = wordsOf(spans);
   const card = app.previews.card(address);
+  const largest = isPage(app) ? LARGEST_PREVIEW : PICTURE;
+  if (card === undefined && !isPage(app)) return col({ key: `${key} waits`, wide: true, ...(leadsToPicture(address) ? { h: PICTURE.height, maxw: PICTURE.width, radius: 10, fill: "hover" } : CARD), nears: ["preview", address] }); // its space, until it is near the screen and arrives
   if (!card?.isPicture) return { t: "card", key: `${key} card`, path: previewPath(address), words, target: address };
-  const { width = 16 * LARGEST_PREVIEW.height / 9, height = LARGEST_PREVIEW.height } = card;
-  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, LARGEST_PREVIEW), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
+  const { width = 16 * largest.height / 9, height = largest.height } = card;
+  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
 }
 
-/** A text of a page with its previews between its words. */
+/** A text with its previews between its words. */
 function withPreviews(app, spans, key, props) {
   const parts = app.previews ? partsOf(spans, (address) => app.previews.card(address) !== null) : [];
   if (!parts.some(({ address }) => address)) return written(app, spans, props);

@@ -62,8 +62,14 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       const place = Math.min(below, length) - (column === to && at < below ? 1 : 0);
       center.move(id, to, center.takesPlace(id, to) ? place : undefined);
     },
-    day: (day) => calendar()?.pick(day),
-    turn: (months) => calendar()?.turn(months),
+    day(day) {
+      center.forget();
+      calendar()?.pick(day);
+    },
+    turn(months) {
+      center.forget();
+      calendar()?.turn(months);
+    },
     run(id, i) {
       const { title, actions } = find(id);
       if (actions[i]) ask(title, actions[i]);
@@ -79,7 +85,10 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       else center.run(id, undefined, true);
     },
     /** To a page, a link of a page or a chat, or another thing that can be done with it, by its key. */
-    follow: (id, key) => center.run(id, key),
+    follow(id, key) {
+      center.forget();
+      center.run(id, key);
+    },
     write: writing.start,
     modes() {
       menu.open("How you see this page", () => [center.modes.map(({ name, title }) => ({ title, checked: name === center.shown().page.mode, run() { center.show(name); redraw(); } }))], { key: "mode", align: "end" });
@@ -98,19 +107,19 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
-    /** The letters do more with what is chosen. */
+    /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
-      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
+      const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
       if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.covers() ? pressed : { ...found };
+      return center.hasKeys() ? { ...pressed, ...found } : {};
     },
-    /** The key of what the arrows chose. */
-    chosen() {
-      const id = center.chosen();
+    /** The key of what has to be on the screen. */
+    seen() {
+      const id = center.seen();
       const { columns, rows } = center.shown() ?? {};
       return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows && !state.center?.log ? `row ${id}` : id;
     },

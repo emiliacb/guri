@@ -6,7 +6,7 @@ import { pictureOf } from "../../plugins/previews/picture.js";
 import { createReader } from "../../plugins/previews/previews.js";
 import { saidBy } from "../../plugins/previews/tags.js";
 import { createPreviews, partsOf } from "../../src/previews.js";
-import { parseMarkdown } from "../../src/markdown.js";
+import { parseMarkdown, plainText } from "../../src/markdown.js";
 import "../../src/plugins.js"; // what makes "guri/ui" be there
 import { FILES, asked, at, network, site } from "../previews.js";
 import { addPlugin, client, createGateway } from "../setup.js";
@@ -139,6 +139,21 @@ test("the terminal says what an address of a page is called, with the address, a
   expect(rows(titleOf)).toEqual(["• Tomatoes (https://a.example/c) https://a.example/b", "", "gone (https://a.example/d)"]);
   expect(rows()[0]).toBe("• the pot (https://a.example/c) https://a.example/b");
   expect(headingsAt(text, 80, titleOf)).toEqual([2]);
+});
+
+test("a message that is cut anywhere never has a preview of half of an address, and its words are what a quote says", () => {
+  const text = "see ![the pot](https://a.example/c?of=1) and [text](https://a.example/d_(e)) https://a.example/b";
+  const seen = Array.from(text, (_, i) => partsOf(parseMarkdown(text.slice(0, i + 1))[0].spans).flatMap(({ address }) => address ?? []));
+  expect([...new Set(seen.flat())]).toEqual(["https://a.example/c?of=1"]);
+  expect(plainText(text)).toBe("see the pot and text https://a.example/b");
+  expect(plainText("![](https://a.example/c) [x](other)")).toBe("https://a.example/c [x](other)");
+});
+
+test("the terminal has in a message the title of a preview, and an address alone is still a link", async () => {
+  const { markdownRows } = await import("../../plugins/tui/markdown.js");
+  const [row] = markdownRows("![the pot](https://a.example/c) https://a.example/b", 80, false, () => "Tomatoes", true);
+  expect(Bun.stripANSI(row)).toBe("Tomatoes (https://a.example/c) https://a.example/b");
+  expect(row).toContain("\x1b[4mhttps://a.example/b");
 });
 
 test("only ![words](address) is a preview, and an address alone is known as one", () => {

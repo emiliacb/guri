@@ -129,7 +129,7 @@ test("what is half written in a page waits out of the screen, so v verifies what
   await sees("Writing Wiki");
   await press("half ");
   await sees("half");
-  await click("│ Lisbon trip"); // the row of the left
+  await click("   Lisbon trip"); // the row of the left
   await reads("Lisbon trip");
   await click("Wiki", { after: "Board" });
   await sees("the plan is in Lisbon trip");
@@ -177,7 +177,7 @@ test("Ctrl+O shows the options of the page that the keys chose in the list", asy
   await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
   await press("\x0f");
   await click("Rename…");
-  await until(() => seen().includes("Enter renames it") && seen().includes("│ Lisbon trip"), seen); // its name, and not where it is
+  await until(() => seen().includes("Enter renames it") && seen().includes("   Lisbon trip"), seen); // its name, and not where it is
   await press(ESCAPE, ESCAPE);
   await until(() => !seen().includes("Escape goes back"));
 });
