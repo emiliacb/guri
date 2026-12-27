@@ -5,16 +5,11 @@
  */
 import { Fatal } from "./db.js";
 import { mentionsOf } from "./guri.js";
+import { channelOf } from "./own.js";
 
 /** @param {import("./guri.js").Guri} guri */
 export function createLater(guri) {
-  function channelOf(plugin) {
-    const paths = guri.plugins.paths().filter(({ channel }) => channel);
-    const mine = paths.find((one) => one.plugin === plugin)?.channel;
-    if (!mine || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
-    return mine;
-  }
-  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(plugin), ...values);
+  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values);
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
 
   return {
@@ -26,7 +21,7 @@ export function createLater(guri) {
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write what to do, and not a command", 400);
-      const path = channelOf(plugin);
+      const path = channelOf(guri, plugin);
       const channel = guri.exists(path) ? guri.join(path, person) : guri.create(path, person);
       const bots = guri.botsIn(path);
       const named = mentionsOf(text).filter((name) => bots.includes(name));

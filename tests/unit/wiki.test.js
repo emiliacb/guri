@@ -195,7 +195,7 @@ test("who is not in a page does not see it", async () => {
 test("where others read, an agent only sees the pages that all of them see", async () => {
   guri.create("shared", "emilia");
   await create("secret");
-  guri.config.channels["wiki/secret"] = { private: true };
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, "wiki/secret": { private: true } } });
   expect(await call("wiki/read", {})).toContain("wiki/secret");
   expect(await call("wiki/read", {}, "shared")).toContain("wiki/food");
   expect(await call("wiki/read", {}, "shared")).not.toContain("wiki/secret");

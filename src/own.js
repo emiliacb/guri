@@ -1,0 +1,72 @@
+/**
+ * The channel of the view that a plugin has in its plugin.json, and the ones inside it: what it reads and writes there for who asks. Each one
+ * can have one kept text, a message that is saved whole over what was read, with in `upto` the last message of the channel that it has.
+ */
+import { Fatal } from "./db.js";
+import { sizesIn } from "./gateway.js";
+
+/** @param {import("./guri.js").Guri} guri @returns {string} the one of a plugin, if no other one said it before */
+export function channelOf(guri, plugin) {
+  const paths = guri.plugins.paths().filter(({ channel }) => channel);
+  const mine = paths.find((one) => one.plugin === plugin)?.channel;
+  if (!mine || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
+  return mine;
+}
+
+/** @param {import("./guri.js").Guri} guri */
+export function ownPaths(guri) {
+  const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
+  const textsOf = (channel) => guri.find("c.id = ? AND m.content ->> '$.text' <> ''", channel);
+
+  /** The ones that who asks can read: for a bot, only what everybody who reads its answer could read too. */
+  function seen(who) {
+    const root = channelOf(guri, who.plugin);
+    const paths = who.tool ? guri.visible(who.bot, guri.channelPath(who.channel)) : guri.channels();
+    const person = personOf(who);
+    return paths.filter((path) => `${path}/`.startsWith(`${root}/`) && person && guri.isIn(person, path));
+  }
+
+  return {
+    "own/read": {
+      by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
+      run: (_, who) => seen(who).sort().map((path) => {
+        const id = guri.channelId(path);
+        return {
+          id, path, bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
+          messages: textsOf(id).map(({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) => ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) })),
+        };
+      }),
+    },
+    "own/open": {
+      by: "plugin", params: ["name?", "inside?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it",
+      run({ name, inside }, who) {
+        const root = channelOf(guri, who.plugin);
+        const person = personOf(who);
+        const home = guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
+        if (name === undefined) return { id: home };
+        const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
+        if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400);
+        const path = `${above}/${String(name).trim().toLowerCase()}`;
+        const made = !guri.exists(path);
+        return { id: made ? guri.create(path, person, who.tool ? who.bot : person) : guri.join(path, person), path, made };
+      },
+    },
+    "own/keep": {
+      by: "plugin", params: ["channel", "text", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
+      run({ channel, text, parts, versions, upto }, who) {
+        const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
+        if (!path) throw new Fatal("there is no channel like that", 404);
+        const by = who.tool ? who.bot : who.person;
+        const all = textsOf(Number(channel));
+        const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
+        const [message] = read;
+        if (read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
+        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
+        const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
+        guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+        guri.sql("UPDATE messages SET content = jsonb_set(content, '$.upto', ?, '$.quiet', jsonb('true')) WHERE id = ?", Math.max(message.id, upto), message.id);
+        return { id: message.id };
+      },
+    },
+  };
+}

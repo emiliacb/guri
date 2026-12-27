@@ -16,6 +16,7 @@ import { keep } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
+import { ownPaths } from "./own.js";
 import { isKept, read, save } from "./kept.js";
 import { loginPaths } from "./logins.js";
 import { grantsPaths } from "./grants.js";
@@ -332,6 +333,7 @@ export function createPaths(guri) {
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
     ...grantsPaths(guri),
     ...laterPaths(guri),
+    ...ownPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',
