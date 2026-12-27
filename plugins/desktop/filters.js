@@ -1,9 +1,9 @@
 /** The filters of a board: what is over it, and the panel beside its columns. What there is to choose is in createCenter(). */
+import { WEEK } from "guri/ui";
 import { avatar, button, col, icon, iconButton, row, text } from "./elements.js";
 
 export const PANEL = 248;
 const LEAST = 320; // of the board beside the panel. With less, the panel is over it
-const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** Whether the board has its place beside the panel. */
 export const isBeside = (filters, room) => filters.open && room >= PANEL + LEAST;
@@ -30,11 +30,11 @@ const tick = (many, checked) => many
   ? row({ ...MARK, radius: 5, border: checked ? "accent" : "strong", ...(checked && { fill: "accent" }) }, checked && icon("check", { size: 12, color: "onaccent" }))
   : row({ ...MARK, radius: 8, border: checked ? "accent" : "strong" }, checked && col({ w: 7, h: 7, radius: 3.5, fill: "accent" }));
 
-function dayNode({ day, n, out, today, edge, inside }, i, at) {
+function dayNode({ day, n, label, out, today, edge, inside }, i, at) {
   const side = i % 7;
   const radius = edge || !inside ? 8 : side === 0 ? [8, 0, 0, 8] : side === 6 ? [0, 8, 8, 0] : 0;
   const color = edge ? "onaccent" : out ? "faint" : "text";
-  return row({ key: `day ${day}`, h: 30, grow: 1, basis: 0, center: true, radius, ...(edge ? { fill: "accent" } : inside ? { fill: "selected" } : { hover: "hover" }), role: "button", label: new Date(`${day}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), checked: edge, do: ["center", "day", day] },
+  return row({ key: `day ${day}`, h: 30, grow: 1, basis: 0, center: true, radius, ...(edge ? { fill: "accent" } : inside ? { fill: "selected" } : { hover: "hover" }), role: "button", label, checked: edge, do: ["center", "day", day] },
     { t: "text", size: 12.5, tabular: true, color, runs: [{ s: String(n), ...(today && { weight: 700, under: color }) }] },
     day === at && col({ pin: [0, 0, 0, 0], radius: 8, border: "text", thick: 2 }));
 }

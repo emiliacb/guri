@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { FIRST, checkedOf, cleared, countOn, dayOf, groupsOf, handWith, seenOf, sorted, weeksOf } from "../../src/filters.js";
+import { FIRST, checkedOf, cleared, countOn, dayOf, groupsOf, handWith, placeBefore, seenOf, sorted, weeksOf } from "../../src/filters.js";
 
 const NOW = new Date(2027, 2, 10, 15);
 const at = (month, day, hour = 12) => new Date(2027, month - 1, day, hour).getTime();
@@ -39,9 +39,14 @@ test("by hand, a card goes next to the ones that are seen, the hidden ones stay 
   expect(ids(sorted(cards, { ...FIRST, sort: "hand", hand: [5, 3, 1, 2] }))).toEqual([4, 5, 3, 1, 2]);
 });
 
+test("a card that is left before another one of its column does not count itself", () => {
+  expect([placeBefore(cards, 2, 0), placeBefore(cards, 2, 1), placeBefore(cards, 2, 2), placeBefore(cards, 2, 4), placeBefore(cards, 2)]).toEqual([0, 1, 1, 3, 4]);
+  expect([placeBefore(cards, 9, 2), placeBefore(cards, 9), placeBefore([], 9)]).toEqual([2, 5, 0]);
+});
+
 test("the calendar has whole weeks from Monday, with the days that are chosen", () => {
   const weeks = weeksOf("2027-03-10", { from: "2027-03-30", to: "2027-04-02" });
-  expect([weeks.length, weeks[0][0].day, weeks.at(-1).at(-1).day]).toEqual([5, "2027-03-01", "2027-04-04"]);
+  expect([weeks.length, weeks[0][0].label, weeks.at(-1).at(-1).day]).toEqual([5, "1 March 2027", "2027-04-04"]);
   expect(weeks.at(-1).map(({ n, out, inside, edge }) => [n, out, inside, edge])).toEqual([[29, false, false, false], [30, false, true, true], [31, false, true, false], [1, true, true, false], [2, true, true, true], [3, true, false, false], [4, true, false, false]]);
   expect(dayOf(new Date(2027, 0, 5, 23, 59))).toBe("2027-01-05");
 });

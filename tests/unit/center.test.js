@@ -75,6 +75,17 @@ test("the filters of a board are over its cards and before them, and what is cho
   expect(saved()).toEqual(['{"sort":"hand","hand":[2,1,3,4]}', '{"agents":["guri"]}', '{"sort":"hand","hand":[2,3,1,4]}', '{"agents":[],"active":"any","needs":false}']);
   expect([center.leave(), center.shown()?.filters.open]).toEqual([true, false]);
 
+  app.state.filtering = true;
+  center.run("sort last");
+  app.state.filtering = false;
+  await Bun.sleep(0);
+  did = [];
+  press("down", "m", "right");
+  expect(center.ways().map(({ text }) => text)).not.toContain("↑ ↓ order it");
+  press("down", "up", "enter"); // in another column the last activity says the place
+  await Bun.sleep(0);
+  expect([did.filter((one) => one.startsWith("PUT")), center.shown().filters.sort]).toEqual([[], "last"]);
+
   data["GET /board"].columns = columns;
   delete data["GET /board"].filters;
 });
@@ -92,6 +103,12 @@ test("the arrows choose two days in the calendar of the filters", () => {
   expect(days()).toMatchObject({ text: "17 Mar 2027 – 19 Mar 2027", calendar: { at: undefined } });
   center.run("active between", undefined, true);
   expect([center.leave(), center.covers()]).toEqual([true, true]); // only the calendar leaves the keys
+  for (const leaves of ["forget", "rest"]) { // a click, and another chat
+    center.run("active between", undefined, true);
+    expect(days().calendar.at).toBe("2027-03-17");
+    center[leaves]();
+    expect(days().calendar.at).toBeUndefined();
+  }
   delete data["GET /board"].filters;
 });
 

@@ -141,7 +141,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   /** Whether a card can be left at a place of a column. In another column that is only if the order is by hand. */
   function takesPlace(id, to) {
     const { columns, filters } = shown();
-    return Boolean(filters && (filters.sort === "hand" || byId(columns[to].cards, id)));
+    const isThere = held?.id === id ? held.from === to : byId(columns[to].cards, id); // a held one is drawn where it would go
+    return Boolean(filters && (filters.sort === "hand" || isThere));
   }
 
   /** Orders a card by hand, from what is seen. */
@@ -338,7 +339,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }
 
   /** Leaves the keys for the input. */
-  function rest() { by = held = undefined; }
+  function rest() {
+    by = held = undefined;
+    filtering.leave();
+  }
 
   /** Does something of a stop: the first thing, or the one of a key. */
   function run(id, key, byKeys = false) {
@@ -393,7 +397,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     found: () => found,
     rest,
     /** Somebody used the mouse: what the arrows chose outside the conversation is not chosen anymore. */
-    forget() { marked = undefined; },
+    forget() {
+      marked = undefined;
+      filtering.leave();
+    },
     leave() {
       if (filtering.leave()) return true;
       if (covers() && state.filtering && [PANEL, BAR].includes(chosen()?.column)) {
@@ -425,17 +432,17 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         return true;
       }
       if (held) {
-        const { columns, filters } = shown();
+        const { columns } = shown();
         const { cards } = columns[held.to];
-        if (ACROSS[key]) held = { id: held.id, to: Math.min(Math.max(held.to + ACROSS[key], 0), columns.length - 1) };
-        else if (STEP[key] && filters) held.at = Math.min(Math.max(placeOf(cards, held.id) + STEP[key], 0), cards.length - 1);
+        if (ACROSS[key]) held = { ...held, at: undefined, to: Math.min(Math.max(held.to + ACROSS[key], 0), columns.length - 1) };
+        else if (STEP[key] && takesPlace(held.id, held.to)) held.at = Math.min(Math.max(placeOf(cards, held.id) + STEP[key], 0), cards.length - 1);
         else if (key === "enter" || key === app.master()) move(held.id, held.to, held.at);
         return true;
       }
       const all = stops();
       const from = chosen(all);
       if (key === app.master() && canMove(from)) {
-        held = { id: from.id, to: from.column };
+        held = { id: from.id, from: from.column, to: from.column };
         at = from.id;
         return true;
       }
@@ -457,7 +464,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     /** What can be done with the chosen one, or nothing if the keys are for the input. The mouse presses each one. */
     ways() {
       if (filtering.isPicking()) return hints({ "left right up down": "choose a day", enter: "takes it", escape: "goes back" });
-      if (held) return hints({ "left right": "move it", ...(shown().filters && { "up down": "order it" }), enter: "leaves it there", escape: "puts it back" });
+      if (held) return hints({ "left right": "move it", ...(takesPlace(held.id, held.to) && { "up down": "order it" }), enter: "leaves it there", escape: "puts it back" });
       const { id, does: all_ = [], column } = chosen() ?? {};
       const does = takesLetters() ? all_ : all_.slice(0, 1);
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));

@@ -25,7 +25,9 @@ export function createCarry(board, { move, takesPlace }) {
     const { left, top } = board.getBoundingClientRect();
     return hand.y < top || hand.x < left;
   }
-  const cardsIn = (to) => [...columns()[to].querySelectorAll(".goal-card")].filter((card) => card !== hand.card);
+  /** The carried card in the board. An event can draw another node for it, so it is known by its stop. */
+  const isCarried = (card) => card.stop === ghost.stop;
+  const cardsIn = (to) => [...columns()[to].querySelectorAll(".goal-card")].filter((card) => !isCarried(card));
   /** The place of a column where it would go, by the middle of its cards. */
   function placeIn(to) {
     if (!takesPlace(ghost.stop, to)) return;
@@ -38,11 +40,13 @@ export function createCarry(board, { move, takesPlace }) {
 
   /** Draws a line where it would go, but not where it already is. */
   function mark(to, at) {
+    const all = [...board.querySelectorAll(".goal-card")];
     const cards = to === undefined || at === undefined ? [] : cardsIn(to);
-    const { previousElementSibling: above, nextElementSibling: below } = hand?.card ?? {};
+    const { previousElementSibling: above, nextElementSibling: below } = all.find(isCarried) ?? {};
     const [before, after] = [cards[at], cards[at - 1]];
     const isThere = before ? before === below : !after || after === above;
-    for (const card of board.querySelectorAll(".goal-card")) {
+    for (const card of all) {
+      card.classList.toggle("taken", isCarried(card));
       card.classList.toggle("line-over", !isThere && card === before);
       card.classList.toggle("line-under", !isThere && !before && card === after);
     }
