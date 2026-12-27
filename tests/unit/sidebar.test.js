@@ -159,3 +159,81 @@ test("over the chats of an agent is its conversation, the same one as at the lef
   expect(sides.sidebar("right").current).toBe(0);
   expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
 });
+
+const inside = (count, above = "#sales", from = 100) => Array.from({ length: count }, (_, i) => ({ id: from + i, name: `${above}/s${i}`, usual: "all" }));
+const below = () => titles().slice(2, -1);
+const press = (...keys) => keys.forEach((key) => sides.press(key));
+
+test("a channel shows five of what it has inside, also the open one and all with something new, and how many there are", () => {
+  app.known.push(...inside(7));
+  app.state.channel = 1;
+  expect(below()).toEqual(["#sales", "may", "s0", "s1", "s2", "s3", "Show all", "#zoo", "@ana", "@guri"]);
+  expect(sides.sidebar("left").rows.find(({ title }) => title === "Show all").count).toBe(8);
+  app.state.channel = 106;
+  expect(below().slice(1, 7)).toEqual(["may", "s0", "s1", "s2", "s6", "Show all"]);
+  for (const id of [100, 101, 102, 103, 104, 105]) app.fresh.add(id);
+  expect(below().slice(1, 9)).toEqual(["s0", "s1", "s2", "s3", "s4", "s5", "s6", "Show all"]);
+  app.known.push(...inside(1, "#sales/may", 200));
+  app.fresh.add(200);
+  expect(below().slice(1, 3)).toEqual(["may", "s0"]); // what is new inside it is seen too
+});
+
+test("Show all gives the list to that channel, with the keys, and Left gives it back", () => {
+  app.known.push(...inside(60), ...inside(7, "#sales/s0", 200), { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" });
+  app.state.channel = 1;
+  sides.enter("left", "all 1");
+  press("enter");
+  expect(chosen()).toBe("#sales");
+  expect(below().slice(0, 3)).toEqual(["#sales", "may", "s0"]);
+  expect(below().at(-1)).toBe("Archived");
+  expect(below()).toHaveLength(52);
+  expect(sides.sidebar("left").isShort).toBe(true);
+  sides.enter("left", 148);
+  press("down");
+  expect(chosen()).toBe("s49");
+  expect(sides.sidebar("left").isShort).toBe(false);
+  sides.click("left", "/archive of a channel");
+  expect(below().slice(-3)).toEqual(["Archived", "old", "old/one"]);
+
+  app.fresh.add(6);
+  expect(sides.sidebar("left").rows.find(({ back }) => back).alert).toBe(true);
+  sides.click("left", 100);
+  sides.unfold("left", 100);
+  sides.click("left", "all 100");
+  expect(below()).toEqual(["#sales/s0", "s0", "s1", "s2", "s3", "s4", "s5", "s6"]);
+  sides.enter("left", 200);
+  press("left", "left");
+  expect(chosen()).toBe("s0");
+  expect(below()[0]).toBe("#sales");
+  app.state.channel = 5; // somebody went out of it
+  expect(below()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
+});
+
+test("what is archived is seen while it has something new, and one that has all the list is not in it", () => {
+  app.known.push(...inside(7), { id: 303, name: "#wiki/old page", status: "archived" }, { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" }, { id: 302, name: "#sales/old/two" });
+  app.state.channel = 1;
+  expect(below()).not.toContain("old");
+  app.fresh.add(301);
+  expect(below()).toContain("old");
+  app.fresh.clear();
+  sides.click("left", "all 1");
+  expect(below().at(-1)).toBe("Archived");
+  sides.click("left", 104);
+  app.known.find(({ id }) => id === 1).progress = chat("guri", "archived");
+  sides.click("left", "/archive of a channel");
+  expect(below().slice(0, 3)).toEqual(["#sales", "may", "s0"]);
+  expect(below().slice(-4)).toEqual(["Archived", "old", "old/one", "old/two"]);
+});
+
+test("a subchannel that is left below the last one that is seen goes before the first one that is not", () => {
+  app.known.push(...inside(7));
+  app.state.channel = 1;
+  sides.click("left", 100, { index: 8 });
+  expect(did).toEqual(['PATCH /channels/:channel {"channel":100,"before":104}']);
+});
+
+test("the options of a channel with others inside look for one of them", () => {
+  app.state.channel = 1;
+  sides.options("left", 1).flat().find(({ is }) => is === "find").run();
+  expect(did).toEqual(["seek [object Object]"]);
+});
