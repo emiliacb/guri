@@ -6,7 +6,7 @@
  *
  * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
  */
-import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -99,7 +99,13 @@ function watchGateway() {
   };
   for (const place of plugins) {
     mkdirSync(place, { recursive: true });
-    watch(place, { recursive: true }, (_, name) => { if (reaches(join(place, name.split("/")[0], "plugin.json"))) changed(); });
+    const reached = new Set(readdirSync(place).filter((plugin) => reaches(join(place, plugin, "plugin.json")))); // so one that is taken away ends too
+    watch(place, { recursive: true }, (_, name) => {
+      const [plugin] = name.split("/");
+      const isReached = reaches(join(place, plugin, "plugin.json"));
+      if (isReached || reached.has(plugin)) changed();
+      reached[isReached ? "add" : "delete"](plugin);
+    });
   }
   for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
   process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it

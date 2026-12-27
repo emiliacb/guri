@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Login with Google", "help": "Each person can log in to guri with their account of Google, besides the password. Its setup is below" },
+  "about": { "title": "Login with Google", "help": "Each person can log in to guri with their account of Google, besides the password. Its setup is below", "fields": ["client_id", "domain", "url"] },
   "POST /logins/google": {
     "function": "login",
     "by": "guest person",
