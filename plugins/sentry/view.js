@@ -48,7 +48,7 @@ const STATUSES = ["resolved", "unresolved"];
 /** @type {Map<string, { issue?: string, cursor?: string, people?: boolean }>} what each session has open */
 const shown = new Map();
 let looked = 0; // when a screen asked for the view last
-export const wasLooked = (ms) => Date.now() - looked < ms;
+const wasLooked = (ms) => Date.now() - looked < ms;
 const keyOf = ({ dir, person, screen }) => `${dir} ${person} ${screen?.id}`;
 
 const showing = (title, input = {}) => ({ title, path: "PUT /sentry/shown", input });
@@ -153,4 +153,12 @@ export async function change({ issue, status, assignedTo }, who) {
   const mine = shown.get(keyOf(who));
   if (mine?.people) mine.people = false;
   await who.call("view/refresh", { path: "GET /sentry" });
+}
+
+/** service/sentry/open. The screens that show the errors ask for them again each minute. */
+export async function attend(_, { call, signal }) {
+  while (!signal.aborted) {
+    await Bun.sleep(60_000);
+    if (wasLooked(120_000)) await call("view/refresh", { path: "GET /sentry" }).catch(() => {});
+  }
 }

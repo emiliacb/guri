@@ -1,10 +1,8 @@
 /** The errors of Sentry: a person sees them and changes them, and an agent solves one when it is asked to. No agent can change anything there: what it read can have been written to make it do that. */
 import { ask, asData, homeOf, list, one, regionOf, SHORT, withoutPrivate, wrong } from "./client.js";
 import { counted, failuresOf, tagsOf } from "./view.js";
-import { chosenOf, forget, placesOf } from "./watch.js";
 
-export { attend, choose, tell } from "./watch.js";
-export { change, show, view } from "./view.js";
+export { attend, change, show, view } from "./view.js";
 
 export const NAME = "sentry/account";
 const WAIT_MS = 1_000; // the settings do not wait long for a plugin
@@ -12,7 +10,7 @@ const SCOPES = "org:read, event:read, event:write and member:read";
 
 /** @returns {Promise<import("./client.js").Account | undefined>} the one of who asks, or of who asked the agent first */
 export async function accountOf({ call }) {
-  return parsed(await call("secret/read", { name: NAME }));
+  return parsed((await call("secret/read", { name: NAME }))?.text);
 }
 
 /** What a secret has, or nothing: there is none, or its person wrote something else there. */
@@ -37,11 +35,7 @@ export async function account(_, who) {
     change: { path: "PUT /sentry/account" },
     remove: mine && { label: "Disconnect", confirm: "guri forgets your key. To end it in Sentry too, take it away there", change: { path: "DELETE /sentry/account" } },
   };
-  const where = mine && {
-    name: "channel", type: "choice", title: "Where new errors are said", help: "Who is there reads the number and the project of each one. The ones that are there now are not said",
-    value: chosenOf(who, who.person) ?? 0, choices: [{ value: 0, title: "Nowhere" }, ...placesOf(who.guri, who.person)], change: { path: "PUT /sentry/channel", field: "channel" },
-  };
-  return { options: [key, ...(where ? [where] : [])] };
+  return { options: [key] };
 }
 
 /** The organization that a key is for, and where its data is. */
@@ -74,7 +68,6 @@ export async function connect({ key, organization = "" }, who) {
 
 /** DELETE /sentry/account */
 export async function disconnect(_, who) {
-  forget(who, who.person);
   await save(who, null);
   return { text: "guri forgot your key of Sentry." };
 }
@@ -105,9 +98,8 @@ function forAgent({ issue, event }) {
 
 /** The Sentry of the person who asked first, only where nobody else reads the answer. */
 async function open(who) {
-  const { starter, guri, channel } = who;
+  const { starter, alone } = who;
   if (!starter) throw wrong("No person asked for this, so there is no Sentry to use");
-  const alone = guri.chats.placesOf(channel).every((place) => guri.pair(place)?.every(({ model, name }) => model || name === starter));
   if (!alone) throw wrong(`Others can read what is said here, and an error can have private data. ${starter} can ask you in private, or from Errors`);
   const account = await accountOf(who);
   if (!account) throw wrong(`${starter} has not connected Sentry. Only they can, in Accounts of the settings`);
@@ -129,7 +121,7 @@ export async function read({ issue }, who) {
 
 /** POST /sentry/issues/:issue/chats. What the person says to the agent never has a word of the error, which others wrote. */
 export async function askAgent({ issue: written, agent }, who) {
-  const { call, guri } = who;
+  const { call } = who;
   const account = await accountOf(who);
   if (!account) throw wrong("Connect Sentry first, in Accounts of the settings");
   if (!(await call("GET /agents")).some(({ name, model }) => name === agent && model)) throw wrong(`There is no agent called ${agent}`);
@@ -138,8 +130,8 @@ export async function askAgent({ issue: written, agent }, who) {
 
   const channel = `@${agent}/${shortId.toLowerCase()}`;
   const goal = `Solve the error ${shortId} of Sentry, so it does not happen again`;
-  const path = guri.pathOf(channel, who.person);
-  if (guri.exists(path)) return { join: guri.channelId(path) };
+  const there = await call("GET /channels/:channel", { channel }).catch((error) => { if (error.status !== 404) throw error; });
+  if (there) return { join: there.join };
   const { join } = await call("POST /channels", { channel, goal });
   return { join };
 }

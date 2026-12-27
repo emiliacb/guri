@@ -5,9 +5,7 @@ The open errors of your programs, inside guri, and an agent that solves one when
 - **Ask an agent** opens a channel with the goal to solve that error, and takes you there. Each agent that you have is one row.
 - **Resolve it**, **open it again** and **assign it** change it in Sentry, for everybody there.
 
-In Accounts of your settings, after your key, you can choose a channel. Then each new error is said there in your name, up to five in one message, and never the ones that were there before. Who is in that channel reads the number and the project of each one, not its title, which strangers write.
-
-No agent wakes up with an error, also not with what is said in that channel: it works on one only when you ask it.
+No agent wakes up with an error: it works on one only when you ask it.
 
 ## To use it
 
@@ -17,7 +15,7 @@ No agent wakes up with an error, also not with what is said in that channel: it 
 
 Each person gives their own key, and sees what that key can see. For a Sentry that is not in sentry.io, the owner writes its address in `config.json`: `"plugins": { "sentry": { "url": "https://sentry.example.com" } }`.
 
-guri asks Sentry, and Sentry never has to reach guri. It is asked once a minute, and only if somebody has Errors open or chose a channel. After the gateway opens again, the new errors of a person are said when they have a screen of guri open, because their key is locked until then. Up to where they were said is in `sentry.json`, in the folder of the data, without the key.
+guri asks Sentry, and Sentry never has to reach guri. It is asked once a minute, and only if somebody has Errors open.
 
 ## What an agent gets
 
