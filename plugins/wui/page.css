@@ -160,10 +160,9 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 @media (max-width: 759.98px) {
   #header { gap: 4px; padding: 0 8px; }
-  #header h1 { flex: 1; }
   #header h1 > .up { min-width: 28px; }
   #header h1 > .up:nth-child(-n + 2) { flex-shrink: 0; max-width: 6em; } /* the one above all is the last to be cut */
-  #header p { display: none; }
+  #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
 }
 

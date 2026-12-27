@@ -270,7 +270,7 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   /** The ones of the channel on the screen. */
   function openHere() {
-    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "end" });
+    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
   }
 
   /** Who goes to the channel where they are sees its end. */
@@ -281,7 +281,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       again(id);
       navigation.click(where, id);
     },
-    options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
+    options: (id, key, where) => openOptions(id, where, { key, align: "start" }),
     menu: (...what) => menu.act(...what),
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),

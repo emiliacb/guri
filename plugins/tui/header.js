@@ -16,8 +16,9 @@ const TOGGLES = { left: "◧", right: "◨" };
 export function headerRow(places, channel, width, { view, views, chosen, sides, go, seek, search, menu, toggle, choose }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
-  const end = [{ text: paint(90, width < 60 ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
-  let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
+  const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
+  const end = [{ text: paint(90, width < 60 ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
+  let room = width - [...button("left"), ...options, ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
     room -= Bun.stringWidth(shown);
@@ -29,5 +30,5 @@ export function headerRow(places, channel, width, { view, views, chosen, sides, 
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
   const tabs = (view?.tabs ?? []).flatMap(({ title, path, current, news }) => [paint(90, cut("  ")), { text: paint(!current ? "4;90" : chosen === "tabs" ? 7 : 1, cut(`${title}${news ? " ●" : ""}`)), run: () => choose(path) }]);
-  return rowOf(...button("left"), ...names, ...tabs, ...says, " ".repeat(Math.max(0, room)), ...end);
+  return rowOf(...button("left"), ...names, ...options, ...tabs, ...says, " ".repeat(Math.max(0, room)), ...end);
 }

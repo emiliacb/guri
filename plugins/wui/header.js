@@ -36,7 +36,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].show, title, about, agents.node, field, element("div", "joined", find, more, sides[1].show));
+  header.append(sides[0].show, title, more, about, agents.node, field, element("div", "joined", find, sides[1].show));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
