@@ -1,6 +1,6 @@
 # boat
 
-One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. Without this plugin the bots run their commands on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
+One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run their commands on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
 
 - A machine starts when a message asks something to its agent: an @, a private conversation or a task from another bot. A /command does not start it, and an agent that nobody writes to has none.
 - An agent starts clean in each channel, also in one inside another, and when another agent gives it a task. In a channel with more people, each one who asks gets another machine. The files of one machine are not in the others: what passes between them is what is written in guri.
@@ -23,7 +23,7 @@ Add this to `config.json`, and open the gateway again:
 
 Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, change and run commands in its own sandboxes.
 
-Without `"boat"` in `config.json` the plugin does nothing and asks for nothing.
+Without `"boat"` in `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
 
 ## Where the gateway runs
 

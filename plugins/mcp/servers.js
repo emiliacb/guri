@@ -50,14 +50,13 @@ export function personOf({ person, starter, tool, work }, changing = false) {
 }
 
 /**
- * Whether what is only for this computer can be added: a program runs here, as who opened the gateway, so it is for the owner. When a
- * plugin runs the commands of the bots somewhere else they are not trusted with this computer, and then the owner has to do it without them.
+ * Whether what is only for this computer can be added: a program runs here, as who opened the gateway, so it is for the owner. A bot
+ * that runs its commands somewhere else is not trusted with this computer, and then the owner has to do it without it.
  */
-export async function needsThisComputer(who, what) {
+export function needsThisComputer(who, what) {
   if (who.person !== who.owner) throw new Fatal(`${what} is on the computer of the gateway, so only ${who.owner} can add it`, 403);
   if (!who.tool) return;
-  const { paths } = await who.call("GET /paths", { under: "program/run" });
-  if (paths.some(({ plugin }) => plugin)) throw new Fatal(`${what} is on the computer of the gateway, and the bots work in another one, so no bot can add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
+  if (who.host !== "here") throw new Fatal(`${what} is on the computer of the gateway, and you work in another one, so you cannot add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
 }
 
 /** The address of a server, which stays in the messages and in mcp.json: it cannot have a secret. */
@@ -66,7 +65,7 @@ async function checkUrl(text, who) {
   if (!url || !/^https?:$/.test(url.protocol)) throw new Fatal("url has to be an address like https://example.com/mcp", 400);
   if (url.username || url.password || [...url.searchParams.keys()].some((name) => /key|token|secret|password/i.test(name))) throw new Fatal("that address has a secret in it, and it stays in the messages: its person should change that secret", 400);
   const near = await isNear(url);
-  if (near) await needsThisComputer(who, url.host);
+  if (near) needsThisComputer(who, url.host);
   else if (url.protocol !== "https:") throw new Fatal("a server on the internet needs https", 400);
   return { url: url.href, near };
 }
@@ -94,6 +93,6 @@ export async function check({ name, url, command, env = {}, seconds, key }, who)
   const common = { person, name, seconds: seconds && Number(seconds), key };
   if (url) return { ...common, ...await checkUrl(url, who) };
   if (hasSecret(command, env)) throw new Fatal('that has a secret in it, and it stays in the messages: its person should change that secret. Add the server with key, the name of the variable where it goes. If the program only takes it as an argument, the command can be ["sh", "-c", "exec the-program --token \\"$THE_TOKEN\\""]', 400);
-  await needsThisComputer(who, "a program");
+  needsThisComputer(who, "a program");
   return { ...common, command, env };
 }

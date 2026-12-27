@@ -8,7 +8,7 @@ export const nameOf = ({ name }) => name.split("/").at(-1);
 
 /** One task: whose it is, and what it needs or does. */
 function taskRow(app, { id, task, ...place }, isPicked) {
-  const says = task.state === "working" ? "Working now" : plainText(lineOf(task));
+  const says = plainText(lineOf(task, task.state === "working" ? "Working now" : undefined));
   return row({ key: `task ${id}`, h: HIGH, px: 8, gap: 9, radius: 8, wide: true, hover: "hover", role: "button", label: `${nameOf(place)}: ${says}`, do: ["go", id], ...(isPicked && { ring: true }) },
     avatar(app, task.agent, 18), text(nameOf(place), { weight: 500, cut: true, maxw: 232 }),
     row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: task.state === "needs" ? "accent" : "quiet" })));

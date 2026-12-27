@@ -43,22 +43,23 @@ export function createQuotes(guri) {
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
     sourceOf: (channel) => sources.get(channel),
     /** Writes in the thread of a message of a channel, which is made with its first answer. In the conversation with an agent it is a task, and that answer is its goal. @returns {number} its channel */
-    thread(text, { channel, author, quote }) {
+    thread(text, { channel, author, quote, host }) {
       const id = check(quote, channel);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
       const said = text.replace(/^\//, " /"); // it is not a command
-      if (known) return guri.send(said, { channel: known, author }).channel;
+      if (known) return guri.send(said, { channel: known, author, host }).channel;
 
       const above = guri.channelPath(channel);
+      const chosen = guri.hosts.choose(host, author, { id: channel, path: above });
       const words = text.replace(/\[image [^\]]*\]/g, "").trim();
       const bots = guri.pair(above) ? guri.botsIn(above) : [];
       if (bots.length) {
         guri.needAccounts(author, bots);
-        return guri.tasks.start(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id });
+        return guri.tasks.start(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host: chosen });
       }
       const path = pathFrom(guri, above, words, "thread");
       guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id } }).channel)();
+      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: chosen } }).channel)();
       guri.pump();
       return made;
     },

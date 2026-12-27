@@ -89,7 +89,7 @@ export function createSides({ chat, nodes, on }) {
     if (Math.hypot(x, y) < 10) return;
     from = undefined;
     const side = sides[x > 0 ? "left" : "right"];
-    if (Math.abs(x) < Math.abs(y) || !getSelection().isCollapsed || !side.narrow.matches || empty[side.where]) return;
+    if (Math.abs(x) < Math.abs(y) || !getSelection().isCollapsed || !side.narrow.matches) return;
     side.open = true;
     finger = touch;
     on.redraw();
@@ -97,9 +97,8 @@ export function createSides({ chat, nodes, on }) {
   for (const end of ["touchend", "touchcancel"]) conversation.addEventListener(end, () => { finger = undefined; });
 
   let seen = {}; // the ones beside the conversation
-  const empty = {}; // the ones that what is in the center leaves without a place
 
-  const isVisible = ({ where, narrow, open }, focused) => !empty[where] && (focused || (narrow.matches ? open : !hidden[where]));
+  const isVisible = ({ where, narrow, open }, focused) => focused || (narrow.matches ? open : !hidden[where]);
 
   return {
     /** Shows one that is not on the screen, or takes it away. */
@@ -123,11 +122,9 @@ export function createSides({ chat, nodes, on }) {
     },
     /**
      * @param {Record<string, { focused: () => boolean }>} sidebars the one that has the keys has to be seen
-     * @param {boolean} isDouble whether the center has what is at the right
      */
-    update(sidebars, isDouble) {
+    update(sidebars) {
       const visible = {};
-      empty.right = isDouble;
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused());
@@ -143,7 +140,7 @@ export function createSides({ chat, nodes, on }) {
         if (is && finger) content.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [finger], changedTouches: [finger] })); // as if it had begun on the drawer, which then follows it
         finger = undefined;
       }
-      seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      seen = { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
       edges.follow(seen);
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen;
