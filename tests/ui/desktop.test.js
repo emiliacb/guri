@@ -99,16 +99,11 @@ test("the old messages are drawn when the person gets near them", async () => {
   await press("#terminal");
 });
 
-test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
-  const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
-  const asked = desktop.nodes().filter(({ passed }) => passed);
-  expect(pinned()).toBeUndefined();
-  await desktop.hear({ act: asked[0].passed, above: true });
-  await until(() => pinned() === "emilia: @guri show me the plan");
-  await press("pinned");
-  expect(said("center")).toBe(asked[0].key);
-  await desktop.hear({ act: asked[0].passed, above: false });
-  await until(() => !pinned());
+test("the message of a person stays at the top, and what it does when small goes to it", async () => {
+  const asked = desktop.nodes().find(({ stays }) => stays);
+  expect(asked.stays.face.label).toBe("emilia: @guri show me the plan");
+  await desktop.hear({ act: asked.stays.do });
+  expect(said("center")).toBe(asked.key);
 });
 
 test("Enter sends, and what the agent does is seen until it answers", async () => {

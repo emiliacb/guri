@@ -1,6 +1,6 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
@@ -88,6 +88,10 @@ pub struct Ui {
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
+    /// How high each message that stays is, by its key.
+    pub heights: HashMap<String, f32>,
+    /// The keys of the ones that stay whose top is over the screen, and with "small " before it of the ones that are small.
+    pub moved: HashSet<String>,
     /// Which line of the page that was read stays where it is, and how far below the top of what will scroll.
     held: Option<(usize, f32)>,
 }
@@ -171,7 +175,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -260,6 +264,13 @@ impl Ui {
         for child in node.get("in").and_then(Value::as_array).unwrap_or(&[]) {
             self.find_fields(child);
         }
+    }
+
+    /// What to scroll to so that the node of `key` is seen.
+    fn place(&self, key: &str) -> String {
+        let around = format!("around {key}"); // the arrows name a message, and what stays is around it
+        let stays = [key, around.as_str()].into_iter().find(|key| self.heights.contains_key(*key));
+        stays.map_or_else(|| key.to_string(), |key| format!("place {key}"))
     }
 
     /// The lines of the note that are headings.
@@ -414,12 +425,12 @@ impl Ui {
                         tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
                     }
                 },
-                "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "reveal" => tx.scroll_into_view(&self.place(value.as_str().unwrap_or(""))),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
                     tx.scroll_key_to(key, 12.0);
                 },
-                "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
+                "center" => tx.scroll_center_in_instant("under", self.place(value.as_str().unwrap_or(""))),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),
