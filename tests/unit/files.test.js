@@ -208,6 +208,7 @@ test("only the last copies and the last of each day stay, with what they need of
   for (let n = 0; n < 6; n++) {
     first.put("changes", `number ${n}`);
     if (n < 2) setSystemTime(new Date(Date.now() - 2 * 86_400_000));
+    if (n === 5) setSystemTime(new Date(Date.now() + 2 * 3_600_000)); // what the others sent is not recent any more
     await first.copy(who);
     setSystemTime();
   }
@@ -229,4 +230,31 @@ test("a copy is made though what is old cannot be deleted", async () => {
   const other = next();
   await other.back(who);
   expect(other.read("changes")).toBe("number 4");
+});
+
+test("what another gateway is still sending is not deleted", async () => {
+  const { first } = await start();
+  first.put("changes", "number 0");
+  await first.copy(who);
+  const folder = [...bucket.objects.keys()].find((name) => name.includes("/records/")).split("/")[0];
+  const sending = `${folder}/packs/${new Date(Date.now() - 60_000).toISOString().replace(/[:.]/g, "-")}-0badcafe/0`;
+  bucket.objects.set(sending, { bytes: Buffer.from("part"), at: new Date().toISOString() });
+  for (let n = 1; n < 5; n++) {
+    first.put("changes", `number ${n}`);
+    await first.copy(who);
+  }
+  expect([...bucket.objects.keys()]).toContain(sending);
+});
+
+test("the last copy is the last one that was made, though the clock of the one before was ahead", async () => {
+  const { first, next } = await start();
+  first.put("changes", "made with the clock ahead");
+  setSystemTime(new Date(Date.now() + 2 * 86_400_000));
+  await first.copy(who);
+  setSystemTime();
+  first.put("changes", "made after");
+  await first.copy(who);
+  const other = next();
+  await other.back(who);
+  expect(other.read("changes")).toBe("made after");
 });

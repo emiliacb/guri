@@ -105,11 +105,11 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     }
     for (const name of old) await soon(s3.delete(name));
     const folder = folderOf(who);
+    const recent = idAt(Date.now() - 3_600_000); // what is newer can be of a copy that another gateway is still sending
     for (const kind of ["index", "packs"]) {
       for (const { key } of await listed({ s3, soon }, `${folder}/${kind}/`)) {
         const id = key.split("/")[2];
-        // What is newer than the last record can be of a copy that is not recorded yet.
-        if (id < idOf(records.at(-1)) && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
+        if (id < recent && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
       }
     }
   }
@@ -123,7 +123,9 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     await check();
     const last = (await recordsOf(who)).at(-1);
     const before = last ? await read(last) : undefined;
-    const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(4).toString("hex")}`;
+    // It sorts after the last one even if the clock that made that one was ahead of this one.
+    const then = last ? Date.parse(last.split("/").at(-1).slice(0, 24).replace(/-(\d\d)-(\d\d)-(\d+)Z/, ":$1:$2.$3Z")) : 0;
+    const id = `${idAt(Math.max(Date.now(), then + 1))}-${randomBytes(4).toString("hex")}`;
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
     const index = `${folderOf(who)}/index/${id}`;
     const done = await machine("copy", {
@@ -159,6 +161,8 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
 
   return { check, copy, back };
 }
+
+const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
 function computerOf({ dir, bot, channel, starter, person }) {
   const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
