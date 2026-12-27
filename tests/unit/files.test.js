@@ -1,0 +1,142 @@
+/** The copies of the computers, against the S3 of tests/bucket.js, with a folder as the home of each computer. */
+import { afterAll, beforeEach, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { filesOf, masterOf } from "../../plugins/files/files.js";
+import { openBucket } from "../bucket.js";
+import { newFolder } from "../folders.js";
+
+const bucket = openBucket();
+afterAll(() => bucket.close());
+beforeEach(() => {
+  bucket.objects.clear();
+  bucket.fail = undefined;
+});
+const who = { bot: "guri", channel: 1, person: "emilia" };
+
+/** A computer: a home, and what was sent to it. */
+function computer(dir) {
+  const home = newFolder();
+  const said = [];
+  const run = async ({ command: [, ...rest], input }) => {
+    said.push(input);
+    const program = Bun.spawn([process.execPath, ...rest], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
+    return { code, output, errors };
+  };
+  const files = filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false }, key: bucket.secret, dir, part: 1_000, limit: 100_000, wait: 500, run });
+  const put = (path, text, time) => {
+    mkdirSync(join(home, path, ".."), { recursive: true });
+    writeFileSync(join(home, path), text);
+    if (time) utimesSync(join(home, path), time, time);
+  };
+  return { ...files, home, said, put, read: (path) => readFileSync(join(home, path), "utf8") };
+}
+
+/** One with its files back, and another to bring them to. */
+async function start() {
+  const dir = newFolder();
+  const first = computer(dir);
+  await first.back(who);
+  return { dir, first, next: () => computer(dir) };
+}
+
+test("a new computer gets the files of the one before, whole, and only what changed is sent again", async () => {
+  const { dir, first, next } = await start();
+  const long = "a long line that goes on. ".repeat(200);
+  first.put("workspace/notes", long);
+  first.put("workspace/.env", "TOKEN=hidden-value");
+  first.put("workspace/run.sh", "echo hi");
+  chmodSync(join(first.home, "workspace/run.sh"), 0o755);
+  symlinkSync("notes", join(first.home, "workspace/link"));
+  first.put(".ssh/id", "a login");
+  first.put("workspace/app/package.json", "{}");
+  first.put("workspace/app/node_modules/one/index.js", "made again");
+  const record = await first.copy(who);
+  expect(record.left).toEqual(["workspace/app/node_modules"]);
+  expect(await first.copy(who)).toBeUndefined();
+
+  first.put("workspace/run.sh", "echo again");
+  const second = await first.copy(who);
+  expect(second.packs[second.id].parts).toBe(1);
+
+  const other = next();
+  await other.back(who);
+  expect([other.read("workspace/notes"), other.read("workspace/run.sh"), other.read("workspace/.env")]).toEqual([long, "echo again", "TOKEN=hidden-value"]);
+  expect(statSync(join(other.home, "workspace/run.sh")).mode & 0o777).toBe(0o755);
+  expect(readlinkSync(join(other.home, "workspace/link"))).toBe("notes");
+  expect([existsSync(join(other.home, ".ssh")), existsSync(join(other.home, "workspace/app/node_modules"))]).toEqual([false, false]);
+
+  const stored = [...bucket.objects.entries()].map(([name, { bytes }]) => name + bytes.toString("latin1")).join();
+  expect(stored).not.toContain("hidden-value");
+  expect(stored).not.toContain("emilia");
+  const master = masterOf(dir).toString("base64");
+  expect([...first.said, ...other.said].join()).not.toContain(master);
+});
+
+test("what is newer in the computer is not written over, and nothing is deleted", async () => {
+  const { first, next } = await start();
+  first.put("changed", "from the copy", 1_000_000);
+  first.put("older", "from the copy", 2_000_000);
+  first.put("folder/in", "inside", 2_000_000);
+  await first.copy(who);
+  const other = next();
+  other.put("changed", "written here after", 3_000_000);
+  other.put("older", "what was here before", 1_000_000);
+  other.put("only here", "kept");
+  other.put("folder", "a file where the copy has a folder", 3_000_000);
+  expect((await other.back(who)).kept).toEqual(["changed", "folder/in"]);
+  expect([other.read("changed"), other.read("older"), other.read("only here")]).toEqual(["written here after", "from the copy", "kept"]);
+});
+
+test.each([["a part is refused", { method: "PUT", match: "/packs/", after: 1, kind: "500" }], ["the list is refused", { method: "PUT", match: "/index/", kind: "500" }], ["the record is refused", { method: "PUT", match: "/records/", kind: "500" }], ["the bucket stops answering", { method: "PUT", match: "/records/", kind: "hang" }]])("a copy that fails because %s leaves the one before, and the next one is whole", async (_, fail) => {
+  const { first, next } = await start();
+  first.put("notes", "the good one");
+  await first.copy(who);
+  first.put("notes", "x".repeat(3_000));
+  bucket.fail = fail;
+  await expect(first.copy(who)).rejects.toThrow();
+  bucket.fail = undefined;
+  const other = next();
+  await other.back(who);
+  expect(other.read("notes")).toBe("the good one");
+  await first.copy(who);
+  const last = next();
+  await last.back(who);
+  expect(last.read("notes")).toBe("x".repeat(3_000));
+});
+
+test("a return that fails in the middle can be done again, and until then nothing is copied", async () => {
+  const { first, next } = await start();
+  first.put("a", "one ".repeat(500), 1_000_000);
+  first.put("b", "two ".repeat(500), 1_000_000);
+  await first.copy(who);
+  const other = next();
+  for (const kind of ["500", "damage"]) {
+    bucket.fail = { method: "GET", match: "/packs/", after: 2, kind };
+    await expect(other.back(who)).rejects.toThrow();
+    await expect(other.copy(who)).rejects.toThrow("not back yet");
+  }
+  bucket.fail = undefined;
+  await other.back(who);
+  expect([other.read("a"), other.read("b")]).toEqual(["one ".repeat(500), "two ".repeat(500)]);
+});
+
+test("with another key no computer starts empty as if there were no copies", async () => {
+  const { dir, first } = await start();
+  first.put("notes", "here");
+  await first.copy(who);
+  rmSync(join(dir, "files.key"));
+  await expect(computer(dir).back(who)).rejects.toThrow("does not open");
+});
+
+test("the copy of one person or agent is not given to another", async () => {
+  const { first, next } = await start();
+  first.put("notes", "of emilia");
+  await first.copy(who);
+  for (const another of [{ ...who, person: "ana" }, { ...who, bot: "helper" }, { ...who, channel: 2 }]) {
+    const other = next();
+    await other.back(another);
+    expect(existsSync(join(other.home, "notes"))).toBe(false);
+  }
+});
