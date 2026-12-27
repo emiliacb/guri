@@ -1,4 +1,4 @@
-/** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
+/** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`, and both go through program/. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
@@ -15,12 +15,11 @@ const sh = (script) => ["/bin/sh", "-c", script];
 /**
  * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.
  * @param {import("./guri.js").Guri} guri
- * @param {string} path the one of the host that runs it
  * @param {number} id of the message that asked for the turn
  * @param {(signal: AbortSignal) => (done: any, known: boolean) => Promise<any>} open gives what answers to the loop, as loop.js says, until the signal. `known` is whether it asks for something that can have begun
  * @param {any} who
  */
-export async function turnInside(guri, path, id, open, who) {
+export async function turnInside(guri, id, open, who) {
   const folder = `/tmp/guri-${Bun.hash(guri.dir).toString(36)}-${id}`;
   const over = new AbortController();
   const inside = { ...who, signal: AbortSignal.any([who.signal, over.signal]) };
@@ -52,7 +51,7 @@ export async function turnInside(guri, path, id, open, who) {
   const listener = crypto.randomUUID();
   listening.set(listener, (line) => void heard(line).catch(failed.reject));
   try {
-    const { code, errors } = await Promise.race([guri.call(path, { command, listener }, inside), failed.promise, closing]);
+    const { code, errors } = await Promise.race([guri.call("program/turn", { command, listener }, inside), failed.promise, closing]);
     if (!ended) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
   } finally {
     listening.delete(listener);

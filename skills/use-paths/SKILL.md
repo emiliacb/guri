@@ -120,6 +120,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
 | agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
+| program/turn | plugin | command, listener. The program that does a whole turn in the machine of a bot, in the host of its turn. A plugin replaces it to do something around the turn |
 | agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
