@@ -24,6 +24,11 @@ function asField(root, editor) {
     const { key, metaKey, ctrlKey, shiftKey } = event;
     if (readOnly && ((metaKey || ctrlKey) && /^[zy]$/i.test(key) || shiftKey && key === "Enter")) event.preventDefault(); // the editor writes with these alone
   }, { capture: true });
+  root.addEventListener("format", (event) => {
+    if (readOnly || editor.written.from === editor.written.to) return; // without a selection the keys are of the page
+    event.preventDefault();
+    root.format(event.detail);
+  });
   Object.defineProperties(root, {
     value: { get: () => editor.written.text, set: (text) => editor.open(text) },
     placeholder: { get: () => editor.hint, set: (text) => { editor.hint = text; } },
@@ -48,6 +53,9 @@ function asField(root, editor) {
       if (!readOnly) editor.replace(from, to, text);
     },
     addLine() { if (!readOnly) editor.enter(); },
+    canFormat: () => !readOnly,
+    format(name) { if (!readOnly) editor.format(name); },
+    now: () => editor.now,
   });
 }
 
@@ -57,6 +65,7 @@ export function createDraft(area) {
   let now = Object.assign(area, {
     insert: (text) => document.execCommand(text ? "insertText" : "delete", false, text), // the only way that undo knows about
     addLine: () => area.insert("\n"),
+    canFormat: () => false,
   });
   let composing = false;
 
@@ -93,6 +102,10 @@ export function createDraft(area) {
     },
     insert: (text) => now.insert(text),
     addLine: () => now.addLine(),
+    canFormat: () => now.canFormat(),
+    /** Only where it can. */
+    format: (name) => now.format(name),
+    now: () => now.now(),
     resize() {
       if (now !== area) return; // it is as high as its text
       area.style.height = "auto";

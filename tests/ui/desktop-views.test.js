@@ -311,6 +311,14 @@ test("v does not verify what is half written", async () => {
   await until(async () => await verifiedAt() !== before, "it is verified");
 });
 
+test("the window holds what is read before the field is there, and puts it back after", async () => {
+  await mode("Preview");
+  const from = desktop.sent.length;
+  await mode("Live preview");
+  const said = desktop.sent.slice(from).flatMap((line) => line.hold ? "hold" : line.down ? "down" : line.part === "root" ? "tree" : []);
+  expect(said.slice(said.indexOf("hold"), said.indexOf("down") + 1)).toEqual(["hold", "tree", "down"]);
+});
+
 test("a window without Rubric has Source and Preview, and its own field", async () => {
   await mode("Preview");
   const { SPEAKS } = await import("../../plugins/desktop/window.js");
