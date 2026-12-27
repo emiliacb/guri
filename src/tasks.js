@@ -21,7 +21,7 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
  * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
- * One is done when its goal was met, and archived when a person put it away, met or not: it has a `result`, which can be empty, only if it was met.
+ * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task. A status with the
  * name of one puts it there until something new happens. That starts nothing, stops nothing and tells nobody, as archiving would.
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
@@ -88,7 +88,7 @@ export function createTasks(guri) {
     const { agent, opening } = task;
     const { task: { from }, archived } = opening.content;
     const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, column: COLUMN[state], step, since, waits: [], ...more });
-    if (isArchived(task)) return row("archived", "", archived.at, { result: archived.as === "done" ? lastWord(task)?.content.end?.done ?? "" : undefined });
+    if (isArchived(task)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(task)?.content.end?.done ?? "" : undefined });
 
     const state = guri.stateOf(agent, channel);
     const work = next(state);
@@ -139,7 +139,7 @@ export function createTasks(guri) {
   function isNear(path, { bot, channel }) {
     const id = guri.exists(path) && guri.channelId(path);
     const isBelow = fromOf(id) === channel && openerOf(known.get(id).opening) === bot;
-    if (isBelow && isArchived(known.get(id))) throw new Fatal(`a person archived ${path}, and only they can open it again`);
+    if (isBelow && isArchived(known.get(id))) throw new Fatal(`${path} is archived, and only a person can open it again`);
     return isBelow || fromOf(channel) === id;
   }
 
@@ -180,21 +180,34 @@ export function createTasks(guri) {
     return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked }), path };
   }
 
-  /** Puts a task away. It says if it was done, and what waits for it only goes on if it was, or if the person `skips` it. */
-  function archive(channel, person, skips) {
+  /** Puts tasks away, all before any other starts. Each one says if it was done, and what waits for it only goes on if it was, or if the person `skips` it. */
+  function archive(channels, person, { by = person, skips } = {}) {
+    for (const channel of channels) putAway(channel, person, by, skips);
+    guri.pump();
+    guri.onChange();
+  }
+
+  function putAway(channel, person, by, skips) {
     const { state, column } = rowOf(channel);
     if (state === "archived") return;
     const { opening } = known.get(channel);
     const as = column === "done" ? "done" : skips ? "skipped" : undefined;
     release(channel);
-    guri.change("channels", channel, person, { archived: false }, { archived: true }, () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now(), as }), opening.id));
+    guri.change("channels", channel, by, { archived: false }, { archived: true }, () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now(), by, as }), opening.id));
     read(channel);
-    for (const { work, stop } of guri.turns.values()) if (work.channel === channel) stop.abort(person);
-    guri.pump();
-    guri.onChange();
+    for (const { work, stop } of guri.turns.values()) if (work.channel === channel) stop.abort(person); // also when an agent does it for them, or it would be a failure to tell them of
   }
 
   const isOpenedBy = (channel, bot, person) => known.get(channel)?.opening.author === bot && guri.isIn(person, guri.channelPath(channel));
+
+  /** An agent puts away tasks that it opened, all or none, for the person who asks. */
+  function archiveOwn(channels, { bot, person }) {
+    if (guri.agent(person).model) throw new Fatal("only a person can ask for that", 403);
+    const wrong = channels.find((one) => !isOpenedBy(Number(one), bot, person));
+    if (wrong !== undefined) throw new Fatal(`${wrong} is not the id of a task that you opened for ${person}`);
+    archive(channels.map(Number), person, { by: bot });
+    return "Archived.";
+  }
 
   /** How a task that a bot opened is, if everybody who reads where it answers now can know of it. */
   function ownOf(channel, { bot, person, starter = person, channel: here }) {
@@ -211,7 +224,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, start, open, archive, ownOf, startAnyway, placesOf,
+    next, rowOf, start, open, archive, archiveOwn, ownOf, startAnyway, placesOf,
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
@@ -283,11 +296,15 @@ export function tasksPaths(guri) {
         const { needs } = guri.tasks.rowOf(channel);
         if (needs?.id !== Number(id)) throw new Fatal("it does not ask that anymore", 409);
         const text = answerOf(needs.questions, [answers].flat());
-        if (needs.failed && text === SKIP) return guri.tasks.archive(channel, person, true) ?? {};
+        if (needs.failed && text === SKIP) return guri.tasks.archive([channel], person, { skips: true }) ?? {};
         if (needs.id === guri.tasks.openingOf(channel).id && text === ANYWAY) return guri.tasks.startAnyway(channel) ?? {};
         return { id: guri.send(text, { channel, author: person }).id };
       },
     },
-    "POST /channels/:channel/archive": { by: "person", params: ["channel"], help: "put a task away, done or not, and stop it if it was working. What waits for one that is not done asks the person before it goes on. Writing in it opens it again", run: ({ channel }, { person }) => guri.tasks.archive(taskOf(channel, person), person) ?? {} },
+    "POST /channels/:channel/archive": {
+      by: "person bot", params: ["channel"], help: "put a task away, done or not, and stop it if it was working. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
+      call: "{channel}: cancels tasks that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
+      run: ({ channel }, who) => who.tool ? guri.tasks.archiveOwn([channel].flat(), who) : guri.tasks.archive([taskOf(channel, who.person)], who.person) ?? {},
+    },
   };
 }

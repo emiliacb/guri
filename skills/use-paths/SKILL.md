@@ -74,7 +74,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | task/failed | bot | why it cannot be |
 | task/ask | bot | questions, each with its text, why, many and options with a title and a note |
 | POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. A 409 if it asks another thing by now |
-| POST /channels/:channel/archive | person | Puts a task away, done or not, and stops it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again |
+| POST /channels/:channel/archive | person, bot | Puts a task away, done or not, and stops it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |

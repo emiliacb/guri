@@ -28,6 +28,74 @@ async function open(guri, tasks, { channel = "terminal", author = "emilia" } = {
   await rest();
 }
 
+test("an agent cancels a chain that it opened when the person asks, none of it starts, and only the person opens it again", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia/one": ["Is it like this?", "back"], "helper/emilia/busy": [new Promise(() => {})] };
+  await open(guri, [{ name: "one" }, { name: "busy" }]);
+  const id = (name) => idOf(guri, `helper/emilia/${name}`);
+  await open(guri, [{ name: "two", waits: [id("one"), id("busy")] }]);
+  await open(guri, [{ name: "three", waits: [id("two")] }]);
+  guri.call("PATCH /channels/:channel", { channel: id("one"), status: "done" }, person); // what waits for it could go on
+  const ids = ["one", "busy", "two", "three"].map(id);
+
+  provider.requests = [];
+  provider.at.terminal = [[call("GET /channels", {})], [call("POST /channels/:channel/archive", { channel: ids })], "cancelled"];
+  write(guri, "@guri cancel them");
+  await settle(guri);
+  const rows = JSON.parse(provider.requests[1].messages.at(-1).content[0].content).channels.filter(({ task }) => task);
+  expect(rows.map(({ id, task }) => [id, task.state, task.waits]).sort(([a], [b]) => a - b)).toEqual([[ids[0], "done", []], [ids[1], "working", []], [ids[2], "waiting", [ids[0], ids[1]]], [ids[3], "waiting", [ids[2]]]]);
+  expect(lastRead()).toContain("Archived.");
+  expect(provider.requests).toHaveLength(3); // the three of this turn
+  for (const name of ["one", "busy", "two", "three"]) expect([name, taskOf(guri, `helper/emilia/${name}`)]).toMatchObject([name, { state: "archived", step: "by guri" }]);
+  expect(guri.logOf("channels", ids[3])).toEqual([{ at: expect.any(Number), by: "guri", was: { archived: false } }]);
+  expect(rowOf(guri, "helper/emilia/busy").failed).toBe(0); // the person asked for it
+
+  write(guri, "go on", "helper/emilia/one");
+  await settle(guri);
+  expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "needs", needs: { text: "back" } });
+  expect(taskOf(guri, "helper/emilia/two").state).toBe("archived");
+  close(guri);
+});
+
+test("an agent only archives what it opened for the person who asks, all or nothing", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", name: "part" })], "on its way"], "helper/emilia/part": ["Which part?"] };
+  await open(guri, [{ name: "mine" }, { name: "big" }]);
+  await open(guri, [{ name: "hers" }], { author: "ana" });
+  guri.create("@guri/trip", "emilia", "emilia", "it is booked");
+  await settle(guri);
+  const mine = idOf(guri, "helper/emilia/mine");
+  const others = ["helper/emilia/part", "helper/ana/hers", "guri/emilia/trip", "terminal"].map((path) => idOf(guri, path));
+  const archive = (channel) => [call("POST /channels/:channel/archive", { channel })];
+  for (const other of others) {
+    provider.at["guri/emilia"] = [archive([mine, other]), "no"];
+    write(guri, "cancel them", "guri/emilia");
+    await settle(guri);
+    expect(lastRead()).toContain(`${other} is not the id of a task that you opened for emilia`);
+  }
+  provider.at["helper/emilia/big"] = [[send("terminal", "cancel it")], "ok"];
+  provider.at.terminal = [archive(mine), "no"];
+  write(guri, "tell them", "helper/emilia/big");
+  await settle(guri);
+  expect(JSON.stringify(provider.requests)).toContain("only a person can ask for that");
+  expect(guri.find("m.content -> '$.archived' IS NOT NULL")).toEqual([]);
+
+  provider.at["guri/emilia"] = [[call("GET /channels", {})], archive(mine), "done"];
+  write(guri, "cancel mine", "guri/emilia");
+  await settle(guri);
+  expect(taskOf(guri, "helper/emilia/mine")).toMatchObject({ state: "archived", step: "by guri" });
+
+  provider.at["guri/emilia/self"] = ["Which one?"];
+  await open(guri, [{ name: "self", agent: "guri" }]);
+  const self = idOf(guri, "guri/emilia/self");
+  provider.at["guri/emilia/self"] = [archive(self), "late"];
+  write(guri, "cancel this", self);
+  await settle(guri);
+  expect(taskOf(guri, "guri/emilia/self").state).toBe("archived");
+  expect(texts(guri, "guri/emilia/self")).not.toContain("late");
+  close(guri);
+});
+
 test("in a channel with more people an agent only finds the tasks that it opened there for the one who asks", async () => {
   const guri = create();
   await open(guri, [{ name: "here" }]);
