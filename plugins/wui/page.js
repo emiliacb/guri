@@ -33,7 +33,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -231,7 +231,7 @@ function openChat(app) {
       const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
       lost = Boolean(here) && !path && id === null;
       if (path) state.center = { path };
-      else if (!shown) state.channel = id; // the page was loaded again, and goes on where it was
+      else if (!shown) state.channel = id; // the page was loaded again: the one that was kept is only for what closes a page or a view
       else if (id !== state.channel || state.center) navigation.open(id);
       if (lost) state.notice = "There is nothing at that address, or you cannot read it";
     } else if (state.center?.path && !viewAt(state.center.path)) state.center = undefined;

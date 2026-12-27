@@ -13,7 +13,11 @@ export function createAddress(changed) {
     /** @returns {{ name?: string, of?: string }} the page, and what it is of */
     at() {
       const [, name, of] = location.hash.match(/^#\/([a-z]+)(?:\/([^/]+))?$/) ?? [];
-      return { name, of: of && decodeURIComponent(of) };
+      try {
+        return { name, of: of && decodeURIComponent(of) };
+      } catch {
+        return { name }; // somebody wrote a % that is not of a letter
+      }
     },
     /** All of it. */
     here: () => location.hash.match(/^#\/(.+)$/)?.[1] ?? "",
