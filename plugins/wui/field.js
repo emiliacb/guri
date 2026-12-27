@@ -3,7 +3,7 @@ import { element } from "./element.js";
 
 /**
  * @param {{ start: string, hint: string }} asked what createNavigation() says of it
- * @param {any} on what to do with it: small, type, finish and leave
+ * @param {any} on what to do with it: small, type, finish and leave, and `blur` when a click outside does not leave it
  */
 export function smallField(asked, on) {
   const input = Object.assign(element("input", "small"), { asked, value: asked.start, placeholder: asked.hint, autocomplete: "off", autocapitalize: "none", spellcheck: false });
@@ -19,7 +19,7 @@ export function smallField(asked, on) {
   });
   input.addEventListener("input", () => on.type(input.value));
   // When the whole window loses the keys the field is still the active one, and it waits.
-  input.addEventListener("blur", () => { if (document.activeElement !== input && on.small() === asked) on.leave(); });
+  input.addEventListener("blur", () => { if (document.activeElement !== input && on.small() === asked) (on.blur ?? on.leave)(input.value); });
   return input;
 }
 

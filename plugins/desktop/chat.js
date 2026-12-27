@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { titled } from "./views.js";
@@ -285,7 +285,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   /** The options of a row, or of the channel that is open. What is inside is seen with a button of its own. */
   function openOptions(id, where, place) {
     const known = app.places().find((one) => one.id === id);
-    const rename = () => naming.ask({ at: "header", start: known.name.split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
+    const rename = () => actions.rename(id);
     const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
@@ -300,6 +300,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
   const actions = {
+    rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
     row(id, where = "left") {
       again(id);
       navigation.click(where, id);
@@ -460,6 +461,12 @@ export function createChat({ app, window, image, address, saved, save }) {
     return true;
   }
 
+  /** Doing anything else while the name is written saves it. */
+  function keepName() {
+    naming.finish();
+    naming.leave();
+  }
+
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
@@ -469,12 +476,14 @@ export function createChat({ app, window, image, address, saved, save }) {
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {
+      keepName();
       keys.wrote();
       navigation.center.rest();
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
     if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
+      if (!["press", "near", "early", "naming", "read"].includes(name)) keepName();
       if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
