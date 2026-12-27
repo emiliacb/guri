@@ -36,7 +36,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
     col({ maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
       col({ h: 24, wide: true }, // so its text starts where the field does
-        row({ pin: [0, 0, null, -6], h: 24 }, row({ key: "place", h: 24, gap: 4, radius: CORNERS(6, 6, 0), px: 6, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })), ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
+        row({ pin: [0, 0, null, -6], h: 24 }, row({ key: "place", h: 24, gap: 4, radius: CORNERS(6, 6, 0), px: 6, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })))),
       col({ wide: true }, col({ key: "box", wide: true, radius: CORNERS(0, 14, 14), border: "strong", focused: "focus", except: "draft", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNERS(0, 14, 14), border: "focus", with: "draft" }),
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         row({ wide: true, middle: false },

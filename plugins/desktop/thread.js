@@ -58,8 +58,8 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const acts = row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}`, help: "Quote" }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}`, help: "Thread" }), change, keeps);
   // Gray until it is read.
   const faded = (node) => message.waiting && node ? { ...node, opacity: 0.55 } : node;
-  const act = (image, label, edited) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}` });
-  const taking = message.waiting && row({ pin: [-4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true), act("x", "Remove", false)] : change);
+  const act = (image, label, edited) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}`, help: label });
+  const taking = message.waiting && row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true), act("x", "Remove", false)] : change);
   const waits = message.waiting && `Waits, ${author}: ${said}`; // the gray says it only to who sees
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [

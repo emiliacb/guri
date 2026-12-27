@@ -26,7 +26,7 @@ const faceNode = (name, ...children) => Object.assign(button("profile", "face", 
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, ...more });
 
 function messageNode() {
-  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote, { title: "Quote" }), actNode("thread", "Thread", ACTS.Thread, { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit"), actNode("remove", "Remove", "x"));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote, { title: "Quote" }), actNode("thread", "Thread", ACTS.Thread, { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Edit" }), actNode("remove", "Remove", "x", { title: "Remove" }));
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
