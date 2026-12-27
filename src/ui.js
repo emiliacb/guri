@@ -323,12 +323,12 @@ export function createApp(where, { state, quit }) {
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
-    /** Whether it is not known yet if a channel has messages. */
     /** Whether the row that is beside a conversation leaves some of it out. */
     hides(channel) {
       const shown = new Set(messagesOf(channel).map(({ id }) => id));
       return loadedOf(channel).some(({ id, content }) => content.text && !shown.has(id));
     },
+    /** Whether it is not known yet if a channel has messages. */
     loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
