@@ -96,6 +96,7 @@ export async function useDraft(guri, name, version) {
       if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
     }
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
+    if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
     if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
