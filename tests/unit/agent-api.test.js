@@ -1,6 +1,7 @@
 /** The API of guri as the commands of a turn reach it from their machine, of the false boat of tests/boat.js. */
 import { afterEach, expect, test } from "bun:test";
-import { openBoat, turnOn } from "../boat.js";
+import { request } from "../../src/agent-api.js";
+import { at, openBoat, turnOn } from "../boat.js";
 import { close, provider, say } from "../setup.js";
 
 let boat;
@@ -47,6 +48,7 @@ test("a command asks the API with each method, as the bot of the turn and for it
   expect(removed).not.toContain("there is no DELETE");
   expect(list).toContain("POST /chat/done");
   expect(list).not.toContain("GET /agents (");
+  expect(list).toContain("GET /messages {channel?, q?}");
   expect(provider.requests[0].tools.map(({ name }) => name)).toEqual(["bash"]);
   expect(provider.requests[0].system).toContain("$GURI_URL/paths");
   close(guri);
@@ -73,6 +75,15 @@ test("what a bot cannot use is not there, and without the token of this turn not
   expect(gone).toContain("000");
   close(guri);
 }, 30_000);
+
+test("a turn has a limit of requests, and the gateway refuses a body that is too long", async () => {
+  const guri = open();
+  const [codes] = await bash(guri, [`seq 510 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\\n' ${AUTH} "$GURI_URL/nowhere" | sort | uniq -c`]);
+  expect(codes).toMatch(/500 404\s+10 429/);
+  const big = await request(guri, { method: "PUT", path: "/statuses/big", body: "x".repeat(1_000_001) }, at(guri));
+  expect(big.status).toBe(413);
+  close(guri);
+}, 120_000);
 
 test("what a request leaves for the end of the answer applies", async () => {
   const guri = open();

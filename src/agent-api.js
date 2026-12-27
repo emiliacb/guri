@@ -21,6 +21,7 @@ export const refused = (status, error) => ({ status, body: JSON.stringify({ erro
 export async function request(guri, { method, path, body }, who) {
   const after = {};
   if (!String(path).startsWith("/")) return { ...refused(400, "the address has to begin with /"), after };
+  if (body?.length > MOST_CHARS) return { ...refused(413, "that is too long"), after }; // the machine checks it too, and cannot be trusted to
   const bare = method === "GET" || method === "HEAD";
   const response = await answer(guri, new Request(`http://guri${path}`, { method, body: bare ? undefined : body }), (_, found) => {
     if (!botReaches(found) || found.path === "bash/run") throw new Fatal(`there is no ${found.path}`, 404);

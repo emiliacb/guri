@@ -156,7 +156,10 @@ export function createPaths(guri) {
       /** It also reads them again, so a screen that opens finds what the plugins say now. Before logging in it only gives what a guest can reach. */
       run({ under }, { person, tool, api }) {
         if (person || tool) guri.readPaths();
-        if (api) return { text: reached().filter(({ path }) => path !== "bash/run" && (!under || path.includes(under))).map(({ path, call, help = "", params = [] }) => `${path.includes(" ") ? path : `POST /${path}`} ${call ?? `{${params.join(", ")}}: ${help}`}`).join("\n") };
+        if (api) return { text: reached().filter(({ path }) => path !== "bash/run" && (!under || path.includes(under))).map((one) => {
+          const { path, call, help = "", params = [] } = { ...one, ...one.tool }; // what it says to a bot
+          return `${path.includes(" ") ? path : `POST /${path}`} ${call ?? `{${params.join(", ")}}: ${help}`}`;
+        }).join("\n") };
         const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.includes(under)) && (person || tool || by?.includes("guest")));
         const direct = chosen.filter(({ direct, by }) => direct && (by.includes("person") || person === guri.owner())).map(({ direct, help }) => `/${direct}  ${help}`);
         const commands = person ? [...guri.usable("person").filter((one) => chosen.includes(one)).map(({ slash, params = [], help }) => `/${[slash, ...params].join(" ")}  ${help}`), ...direct] : [];

@@ -28,7 +28,7 @@ export async function turnInside(guri, path, id, open, who) {
   const answer = open(inside.signal);
   let last = Promise.resolve();
   const failed = Promise.withResolvers();
-  let [began, ended] = [false, false];
+  let [began, ended, listened] = [false, false, false];
 
   async function heard(line) {
     if (guri.stopped) return;
@@ -38,11 +38,14 @@ export async function turnInside(guri, path, id, open, who) {
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
     // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
-    if (!answers.has(n) && done?.api) answers.set(n, answer(done.again || (!began && !answers.size) ? { ...done, again: true } : done, true));
+    if (!answers.has(n) && done?.api) answers.set(n, answer(done.again || (!began && !listened) ? { ...done, again: true } : done, true));
     else if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
+    listened = true;
     const next = await answers.get(n);
     // It is there whole or not at all. If the host fails, the program asks again.
-    await guri.call("program/run", { command: sh(`umask 077; cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
+    const written = await guri.call("program/run", { command: sh(`umask 077; cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
+    // An answer of the API can be big, and a program can ask for many. Who asks again for one says that it does.
+    if (done?.api && written?.code === 0) answers.delete(n);
   }
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
