@@ -247,7 +247,7 @@ async function startAll(account) {
       });
       account.room = limits.maxActiveSandboxes;
       checkStarts(limits);
-      if (!one.who.wrote) keepStarts(one.who, limits.starts?.day);
+      if (one.who.wrote === false) keepStarts(one.who, limits.starts?.day);
       if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
       const made = await one.act();
       countStart(one, limits.starts?.day);
