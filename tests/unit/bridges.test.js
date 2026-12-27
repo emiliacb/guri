@@ -106,6 +106,14 @@ test("only the settings of a person give a code, for a channel where they are", 
   expect(guri.bridges.codes.size).toBe(0);
 });
 
+test("a page of the wiki is said by its title there", async () => {
+  const guri = await openOn();
+  guri.create("wiki", "emilia");
+  guri.create("wiki/lisbon trip", "emilia");
+  await arrive(guri, { text: await codeFor(guri, "pigeon", "wiki/lisbon trip") });
+  expect(texts()[0]).toContain("you write in Lisbon trip.");
+});
+
 test("what they write goes where they linked it, and to another place when they say it", async () => {
   const guri = await linked("terminal");
   await arrive(guri, { text: "nobody is named" });

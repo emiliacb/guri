@@ -46,7 +46,8 @@ import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
-import { NAMES, isPath } from "./places.js";
+import { NAMES, isPath, whole } from "./places.js";
+import { createStickers } from "./stickers.js";
 import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -85,6 +86,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
+ *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -101,6 +103,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number} [quote]
  * @property {string} [first]
  * @property {boolean} [quiet]
+ * @property {string} [sticker]
+ * @property {string} [name]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -210,7 +214,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
- * @property {"center"} [place] for a view: it is a link over the search, and opens in the centre. Without it, it is a tab of a sidebar
+ * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
  * @property {boolean} [tasks] for a view: it shows the tasks, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
@@ -251,7 +255,7 @@ const headOf = ({ id, author, path, at, content, edited }, named) => [`${content
 /** What a bot reads of the message that another one answers. */
 const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/gm, "> ")}` : "[It answers a message that is not available]";
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}`;
+export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}`;
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -306,6 +310,7 @@ export class Guri extends Db {
     this.attention = createAttention(this);
     this.quotes = createQuotes(this);
     this.tasks = createTasks(this);
+    this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -386,7 +391,7 @@ export class Guri extends Db {
 
   /** @param {Member} agent */
   saveAgent({ name, model, password }) {
-    if (!isPath(name) || /[/ ]/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
+    if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
@@ -477,6 +482,7 @@ export class Guri extends Db {
     try {
       this.config = { master_key: "m", ...JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8")) };
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
+    this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
   }
 
   /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
@@ -515,8 +521,9 @@ export class Guri extends Db {
   }
 
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
-  rename(id, name, by) {
+  rename(id, wanted, by) {
     this.readConfig();
+    const name = whole(wanted);
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
@@ -552,7 +559,7 @@ export class Guri extends Db {
 
     if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
     const flag = (value) => value === undefined ? null : Number(Boolean(value));
-    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key ?? null, name);
+    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key === null ? "" : key ?? null, name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();
@@ -614,7 +621,7 @@ export class Guri extends Db {
     const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
     const pairs = [`${name}/${author}`, `${author}/${name}`];
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
-    const path = name ? [pair, ...inside].join("/") : target.replace(/^#/, "");
+    const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
     if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
@@ -631,9 +638,10 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
-    const isHidden = !inside && this.isPrivate(path);
-    if (isHidden && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
-    if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
+    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
+    if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
     if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
@@ -760,7 +768,7 @@ export class Guri extends Db {
    * @returns {Message}
    */
   dispatch(draft) {
-    const message = this.save(draft);
+    const message = this.save({ ...draft, content: { ...draft.content, sticker: this.stickers.named(draft) } });
     const { person, author, channel, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
@@ -780,10 +788,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number }} from
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string }} from
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote }) {
+  send(text, { channel: target, author, via, quote, sticker }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -791,7 +799,7 @@ export class Guri extends Db {
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     if (quote) quote = this.quotes.check(quote, channel);
     this.needAccounts(author, this.wakes(text, path, author, quote));
-    const message = this.dispatch({ channel, author, content: { text, via, quote } });
+    const message = this.dispatch({ channel, author, content: { text, via, quote, sticker } });
     this.pump();
     return message;
   }
@@ -803,8 +811,8 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, ended }, edited: { versions } = { versions: 1 } } = message;
-    if (system || child || first || ended || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
+    const { id, content: { system, child, first, ended, sticker }, edited: { versions } = { versions: 1 } } = message;
+    if (system || child || first || ended || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;

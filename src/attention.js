@@ -54,12 +54,20 @@ export function createAttention(guri) {
   }
 
   /** The messages that led to one, each one to the one before it in the list, up to the one of a person. */
-  function causesOf({ content, read }) {
+  function* causesOf({ content, read }) {
     const [message] = guri.find("m.id = ?", content.asked ?? read);
-    return message ? [message, ...(message.person ? [] : causesOf(message))] : [];
+    if (!message) return;
+    yield message;
+    if (!message.person) yield* causesOf(message);
   }
   /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
-  const askedBy = (message) => causesOf(message).slice(0, MAX_CHAIN).find(({ person }) => person)?.author;
+  function askedBy(message) {
+    let left = MAX_CHAIN;
+    for (const { person, author } of causesOf(message)) {
+      if (person) return author;
+      if (!--left) return undefined;
+    }
+  }
   /** Whether a bot wrote it for another one, or for itself in another channel. */
   const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message));
 

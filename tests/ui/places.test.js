@@ -26,8 +26,8 @@ test("while there is no channel, its place over the field is gray", async () => 
   const [text, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
   await shot("label-none");
-  expect(terminal.shown().split("\n").at(-1)).toContain("no channel");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?no channel/);
+  expect(terminal.shown().split("\n").at(-1)).toContain("Message…");
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?#/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
   expect((await colors()).split("|")[0]).not.toBe(text);
@@ -258,15 +258,17 @@ test("in the terminal the field of a new channel finds the ones that there are, 
 
 test("in the two screens a channel inside the conversation with an agent asks for its goal, and the agent starts", async () => {
   const taskOf = (path) => guri.tasks.rowOf(guri.channelId(path));
+  await browser.press("Escape"); // a sidebar had the keys
   await browser.write("@guri/plan");
-  await browser.has(".dialog h2", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of @guri/plan");
   await shot("goal");
   await browser.press("Escape");
   await isClosed();
   expect(guri.exists("guri/emilia/plan")).toBe(false);
   await browser.clickOn("#where .place", "#sales");
+  await browser.has(".places .option");
   await browser.write("@guri/plan");
-  await browser.has(".dialog h2", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of @guri/plan");
   await browser.cdp("Input.insertText", { text: "the plan is written" });
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
@@ -285,9 +287,32 @@ test("in the two screens a channel inside the conversation with an agent asks fo
 test("in the browser the plus of an agent asks for a name, and then for the goal", async () => {
   await browser.clickOn("#left .row:not(.plain) .name", "guri", "right");
   await browser.click(".menu .item", "inside");
+  await browser.has("#left .naming .small");
   await browser.write("menu");
-  await browser.has(".dialog h2", "The goal of @guri/menu");
+  await browser.has(".dialog", "The goal of @guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
   expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
+});
+
+test("in a narrow page a long name leaves room for where it is, and nothing goes under the buttons", async () => {
+  const long = "a very long name of a page that somebody wrote without thinking of the phones";
+  for (const path of ["wiki", `wiki/${long}`, "sales/north", "sales/north/a client", "sales/north/a client/the order of march"]) guri.create(path, "emilia");
+  await browser.press("Escape"); // a sidebar with the keys would open over the page
+  await until(() => browser.value('document.activeElement.id === "field"'), "the text has the keys");
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: false });
+  await until(() => browser.value("innerWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is narrow");
+  for (const [place, title] of [["#sales/north/'a client'/'the order of march'", "the order of march"], [`#wiki/'${long}'`, `A${long.slice(1)}`]]) {
+    await browser.write(place);
+    await until(() => browser.value(`document.querySelector("#header .last")?.textContent === ${JSON.stringify(title)}`), title);
+    const [isInside, isWhole, least] = await browser.value(`(() => {
+      const all = [...document.querySelectorAll("#header h1 > *")];
+      const [first] = all.filter((one) => one.matches(".up"));
+      const end = document.querySelector("#header .more button").getBoundingClientRect().left;
+      return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".up, .last")).map((one) => one.offsetWidth))];
+    })()`);
+    expect([place, isInside, isWhole]).toEqual([place, true, true]);
+    expect(least, place).toBeGreaterThanOrEqual(26);
+  }
+  await browser.cdp("Emulation.clearDeviceMetricsOverride");
 });

@@ -8,7 +8,7 @@
 import { sayOf } from "./alerts.js";
 import { waitOf } from "./bridges.js";
 import { Fatal } from "./db.js";
-import { placeName } from "./rows.js";
+import { placeTitle } from "./rows.js";
 
 const UNSEEN_MS = 60_000; // with a screen open, how long a message waits for somebody to see it there
 const CLOSED_MS = 10_000; // a screen that closed can be opening again, and so can all of them when the gateway does
@@ -32,7 +32,7 @@ export function createAway(guri) {
   const pass = (person, message) => guri.sql(`UPDATE agents SET told = max(told, ?) WHERE name = ?`, message, person);
 
   function textOf(person, messages) {
-    const places = [...new Set(messages.map(({ path }) => cut(placeName(guri, path, person))))];
+    const places = [...new Set(messages.map(({ path }) => cut(placeTitle(guri, path, person))))];
     if (messages.length === 1) return sayOf({ author: messages[0].author, notify: messages[0].reason, place: places[0] });
     const more = places.length - MAX_PLACES;
     return `${messages.length} new messages in ${places.slice(0, MAX_PLACES).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;

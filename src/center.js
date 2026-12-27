@@ -3,7 +3,7 @@
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { changesOf } from "./changes.js";
-import { canEdit, saveText } from "./editing.js";
+import { canEdit, canKeep, saveText } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { threadOf } from "./thread.js";
@@ -152,9 +152,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     return output;
   }
 
+  const saveSticker = (message) => app.call("POST /stickers", { message }).then(({ name }) => `:${name}: is one of your stickers now`, (error) => error.message).then((text) => { state.notice = text; }).finally(redraw);
+
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
     canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
+    canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
     { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },

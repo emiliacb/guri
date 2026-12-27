@@ -137,7 +137,7 @@ export function createTasks(guri) {
     const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
     if (wrong !== undefined) throw new Fatal(`${wrong} is not a task that it can wait for`);
     const { id: asked } = askedIn(work.rows);
-    if (guri.attention.causesOf({ content: { asked } }).filter(({ content }) => content.task).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
+    if ([...guri.attention.causesOf({ content: { asked } })].filter(({ content }) => content.task).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
 
     const above = guri.pathOf(`@${doer}`, starter);
     const path = pathFrom(guri, above, String(name ?? goal));
