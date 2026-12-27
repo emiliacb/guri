@@ -1,10 +1,11 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
 import { around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
+const PINNED = 66.75; // pixels, as high as one that stays is in the page: 14 over its name, its name, one line and 10 under it
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -32,11 +33,14 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
 
 const isAsked = ({ person, content }) => person && !content.child;
 
-/** The last message of a person that starts above the screen. */
-function pinnedNode(app, { id, author, content: { text: said } }) {
-  return row({ key: "pinned", pin: [0, 0, null, 0], h: 38, px: 20, pb: 1, center: true, group: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
-    col({ pin: [38, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
-    row({ maxw: WIDE, wide: true, gap: 10 }, avatar(app, author), text(said.replace(/\s+/g, " "), { size: 13, color: "quiet", lit: "text", cut: true, shrink: true })));
+/** The last message of a person above the screen, as the others are drawn but cut to one line. The window cannot say how far it went, so this is a copy. */
+function pinnedNode(app, { id, author, at, content: { text: said, images, sticker } }) {
+  const [first = images?.length ? "[image]" : sticker ? "[sticker]" : "", ...rest] = said.split("\n").filter((line) => !line.trimStart().startsWith("```")).map(previewOf).filter(Boolean);
+  return col({ key: "pinned", pin: [0, 0, null, 0], h: PINNED, px: 20, pt: 14, middle: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
+    col({ pin: [PINNED, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
+    row({ maxw: WIDE, wide: true, gap: 12, middle: false }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
+      row({ gap: 8, baseline: true, middle: false }, text(author, { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet" })),
+      text(rest.length ? `${first} …` : first, { size: 15, line: 22.5, cut: true }))));
 }
 
 function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top }) {
@@ -51,7 +55,7 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), acts,
   ];
-  const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top - 4 };
+  const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top + PINNED }; // once all of it is under the copy, so none of it is seen twice
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));
   return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, alone ? undefined : faceNode(`face ${id}`, author, avatar(app, author, 34)), ring,
     row({ gap: 8, baseline: true, middle: false }, alone ? text("guri", { size: 14, line: 18.9, weight: 500, color: "quiet" }) : faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
@@ -76,10 +80,10 @@ function emptyNode(app) {
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
   const { progress } = app.places().find(({ id }) => id === state.channel) ?? {};
-  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), about && text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`);
-  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
+  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "" : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
 

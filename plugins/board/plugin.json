@@ -1,6 +1,7 @@
 {
-  "about": { "title": "Board", "help": "What the agents do for you, in columns", "fields": ["summaries"] },
+  "about": { "title": "Board", "help": "What the agents do for you, in columns", "uses": ["GET /channels", "chat/read", "chat/summary", "model/offered", "model/ask", "pass/keep", "config/save", "view/refresh"], "fields": ["summaries"] },
   "GET /board": { "function": "board", "by": "person", "help": "your chats with agents, in the columns To do, In progress, Blocked and Done", "view": "Board", "kind": "board", "icon": "board", "place": "center", "order": 0, "chats": true },
+  "PUT /board/filters": { "function": "saveFilters", "by": "person", "params": ["agents?", "active?", "needs?", "sort?", "hand?"], "help": "choose which chats you see in your board and in what order. agents is a list of names, active is any, today, week, month or two days as {from, to}, needs leaves only the ones that need you, sort is last, name or hand, and hand is the ids of the chats in your order" },
   "GET /board/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "which model writes the summaries of the chats" },
   "PATCH /board/settings": { "function": "saveSettings", "by": "owner", "params": ["summaries"], "help": "choose the model that writes the summaries of the chats, or off" }
 }

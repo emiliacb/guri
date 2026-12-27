@@ -27,14 +27,14 @@ function cardsOf(board) {
 }
 
 /** @param {any} view what createCenter() has in shown() */
-export function drawBoard(node, { columns, note }, app) {
+export function drawBoard(node, { columns, filters, note }, app) {
   node.board ??= node.appendChild(element("div", "board"));
-  const isOther = isNew(node.board, "list", [app.state.only, note]);
+  const isOther = isNew(node.board, "list", [filters?.key, note]);
   const isMoved = isNew(node.board, "cards", columns.map(({ cards }) => cards.map(({ id }) => id)));
   if (!node.board.opened || !node.board.checkVisibility()) node.board.opened = performance.now();
   const go = isMoved && !isOther && performance.now() > node.board.opened + ASKED_MS ? glide(cardsOf(node.board), 200) : undefined; // one that goes to another column is another node
   node.board.hidden = Boolean(note);
-  node.board.classList.toggle("moves", columns.some(({ drop }) => drop));
+  node.board.classList.toggle("moves", Boolean(filters) || columns.some(({ drop }) => drop));
   keep(node.board, columns, {
     key: ({ title }) => title,
     make: ({ title }) => element("section", "", element("h2", "", title, element("small")), element("div", "cards"), element("p", "quiet", "Nothing")),

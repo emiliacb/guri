@@ -1,0 +1,235 @@
+/**
+ * The programs that have the plugins, and how the gateway asks them for what they do: over HTTP, on a file of the folder of the data.
+ * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. The gateway
+ * imports none of them.
+ *
+ * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
+ * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts. A program opens with the first request, and again with the next one if it died: that is an error
+ * that can pass, so the bot asks again.
+ *
+ * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
+ * never does. With it the plugin reaches its own paths, the ones that its "uses" names if that person or bot can, and the one that it is
+ * doing, which is then the one that it replaced. The pass ends with the request, and so does all that was asked with it. For what comes after,
+ * like a browser that comes back from a login, pass/keep gives another one of the same person, which ends on its own.
+ */
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { connect } from "./client.js";
+import { isOff, ownOf } from "./config.js";
+import { Fatal } from "./db.js";
+import { answer } from "./server.js";
+
+const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
+export const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
+const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
+const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
+const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
+let sockets = 0;
+/** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
+const newSocket = () => `plugins-${sockets++}.sock`;
+
+/** What a plugin has to know of the turn of a bot: whether it was a person who `asked`, or a plugin in their name, and whether who began it is `alone`, so nobody else reads the answer. */
+function askedBy(guri, { tool, work, channel, starter }) {
+  if (!tool || !work) return {};
+  const row = work.rows.find(({ asks }) => asks);
+  return {
+    asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
+    alone: guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(starter)),
+  };
+}
+
+/**
+ * Puts in `paths`, which has the ones of the core, what the plugins do. Their functions run in their programs.
+ * @param {import("./guri.js").Guri} guri
+ * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off
+ */
+export function pluginPaths(guri, paths) {
+  const config = guri.opened ?? guri.config;
+  const hidden = [];
+  for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
+    const { key } = facts;
+    const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
+    if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
+    hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
+    if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
+    const before = paths.get(path);
+    if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
+    const { view, by } = { ...before, ...facts };
+    if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
+    const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
+    if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
+    paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
+  }
+  return hidden;
+}
+
+/** @param {import("./guri.js").Guri} guri */
+export function createPrograms(guri) {
+  const programs = new Map(); // where each one answers, or will
+  const processes = new Map();
+  const programOf = (plugin) => guri.plugins.isOwn(plugin) ? plugin : "";
+  const passes = new Map(); // what each one is for
+  let gateway; // where the plugins ask
+
+  /** Who asks with a pass, as answer() wants it. */
+  function enter(token, found) {
+    const pass = passes.get(token);
+    if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
+    const { one } = pass;
+    const who = { ...pass.who, plugin: one.plugin, pass: token };
+    const { path, plugin, replaces } = found;
+    const before = path === one.path ? one.before : undefined;
+    const { by = "", run } = before ?? found;
+    const can = /plugin|guest/.test(by) || (who.person && guri.can(who.person, by)) || (who.tool && by.includes("bot"));
+    // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
+    const has = plugin === one.plugin && !replaces;
+    const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
+    return { who, run };
+  }
+
+  function open() {
+    const unix = join(guri.dir, newSocket());
+    rmSync(unix, { force: true });
+    Bun.serve({ ...LIMITS, unix, fetch: (request) => answer(guri, request, enter) });
+    return unix;
+  }
+
+  function start(name) {
+    const { promise, resolve, reject } = Promise.withResolvers();
+    const secrets = guri.secrets(({ plugin }) => programOf(plugin) !== name);
+    const program = Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", newSocket(), "--dir", guri.dir], {
+      stdio: ["ignore", "inherit", "inherit"],
+      env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
+      ipc: resolve,
+      onExit() {
+        guard.kill();
+        if (programs.get(name) === promise) programs.delete(name);
+        reject(Object.assign(new Error("the program of the plugins could not open"), { stopped: true }));
+      },
+    });
+    // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
+    const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
+    programs.set(name, promise);
+    processes.set(name, () => { program.kill(); guard.stdin.end(); }); // a loop does not hear the first, and the guard ends it
+    return promise;
+  }
+
+  const me = {
+    /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
+    open: async (plugin, name = programOf(plugin)) => programs.get(name) ?? start(name),
+    /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
+    forget(plugin) {
+      processes.get(plugin)?.();
+      programs.delete(plugin);
+    },
+    /** @returns the names of the functions of a file, loaded in a program of its own */
+    async check(plugin, file) {
+      const name = `check of ${plugin}`;
+      try {
+        const { unix, token } = await me.open(plugin, name);
+        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Error("its code did not end loading"); });
+        const output = await response.json();
+        if (!response.ok) throw new Error(output.error);
+        return output;
+      } finally { me.forget(name); }
+    },
+    /** Another pass for who has this one, that does not end with the request. */
+    keep(token) {
+      const { one, who: { signal, work, ...who }, kept } = passes.get(token);
+      if (kept) throw new Fatal("that pass is already one that lasts", 403);
+      const pass = crypto.randomUUID();
+      passes.set(pass, { one, who, kept: true });
+      setTimeout(() => passes.delete(pass), KEEP_MS).unref();
+      return pass;
+    },
+    /**
+     * Runs the function that does a path, with what fits in JSON.
+     * @param {{ path: string, plugin: string, function: string, uses?: string[], before?: import("./guri.js").Path }} one
+     * @param {object} facts what the plugin knows besides who asks
+     */
+    async ask(one, input, { person, starter, bot, tool, channel, address, screen, ...more }, facts) {
+      const { unix, token } = await me.open(one.plugin);
+      const pass = crypto.randomUUID();
+      const ended = new AbortController();
+      const signal = AbortSignal.any([ended.signal, more.signal].filter(Boolean));
+      more.signal?.throwIfAborted();
+      let late;
+      const stop = () => {
+        fetch("http://guri/", { unix, method: "DELETE", headers: { authorization: `Bearer ${token}`, pass } }).catch(() => {});
+        late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
+      };
+      more.signal?.addEventListener("abort", stop);
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
+      passes.set(pass, { one, who: { ...more, ...who, signal } });
+      const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
+      try {
+        const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
+          unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
+          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          redirect: "manual", // it is for the browser
+          timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
+        }).catch(stopped);
+        if (response.headers.has(PAGE)) {
+          response.headers.delete(PAGE);
+          return new Response(await response.arrayBuffer(), response);
+        }
+        const output = await response.json().catch(stopped);
+        if (response.ok) return output;
+        more.signal?.throwIfAborted();
+        throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, crowded: output.crowded, status: response.status });
+      } finally {
+        clearTimeout(late);
+        more.signal?.removeEventListener("abort", stop);
+        passes.delete(pass);
+        ended.abort();
+      }
+    },
+  };
+  return me;
+}
+
+/**
+ * What a program does.
+ * @param {import("./plugins.js").Plugins} plugins
+ * @param {string} unix the file, which nobody else is using
+ * @returns {{ unix: string, token: string }} what the gateway needs to ask. Nothing else can have the token
+ */
+export function servePlugins(plugins, unix) {
+  const token = crypto.randomUUID();
+  const running = new Map(); // what stops each request, by its pass
+  rmSync(unix, { force: true });
+  Bun.serve({
+    ...LIMITS,
+    unix,
+    async fetch(request) {
+      try {
+        if (request.headers.get("authorization") !== `Bearer ${token}`) throw new Fatal("only the gateway can ask");
+        if (request.method === "DELETE") {
+          running.get(request.headers.get("pass"))?.abort();
+          return Response.json({});
+        }
+        const { pathname, searchParams } = new URL(request.url);
+        if (request.method === "GET") return Response.json(Object.entries(await import(searchParams.get("file"))).flatMap(([name, one]) => typeof one === "function" ? [name] : []));
+        const [, plugin, name] = pathname.split("/");
+        const pass = request.headers.get("pass");
+        const stopped = new AbortController();
+        running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
+        try {
+          const { [name]: run } = await plugins.load(plugin);
+          if (typeof run !== "function") throw new Fatal(`the plugin ${plugin} does not export ${name}`);
+          const { input, who, gateway } = await request.json();
+          stopped.signal.throwIfAborted();
+          const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
+          const output = await run(input, { ...who, signal: AbortSignal.any([request.signal, stopped.signal]), call });
+          if (!(output instanceof Response)) return Response.json(output ?? null);
+          output.headers.set(PAGE, "1");
+          return output;
+        } finally { running.delete(pass); }
+      } catch (error) {
+        return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 400 });
+      }
+    },
+  });
+  return { unix, token };
+}

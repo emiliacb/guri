@@ -44,12 +44,14 @@ export function createKeys({ app, navigation, field, window }) {
     /**
      * @param {Record<string, any>} [others] the ones of what is over the conversation, instead of its own
      * @param {Record<string, any>} [first] the ones that go before its own, while no sidebar has the keys
+     * @param {Record<string, any>} formats the ones that give a format now, which go before the shortcuts
      * @param {boolean} [isFree] whether the shortcuts work now. One that is a letter is only for who writes nothing
      */
-    update(others, first, isFree) {
+    update(others, first, formats, isFree) {
       const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
       if (!others && !["left", "right"].some((where) => navigation.sidebar(where).focused)) Object.assign(all, first);
       if (isFree) for (const key of allPressed(navigation.shortcuts)) if (navigation.shortcuts.read(key) && (key.length > 1 || others || !field.text())) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
+      Object.assign(all, formats);
       if (JSON.stringify(all) === last) return;
       last = JSON.stringify(all);
       window.send({ keys: all });

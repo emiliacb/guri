@@ -1,6 +1,6 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addPlugin, createGateway, routinesOf, say, until } from "../setup.js";
+import { addPlugin, addRoutine, createGateway, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -11,7 +11,7 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
-const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
+const reads = (title) => until(() => new RegExp(`│ ${title} +Preview  Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -36,7 +36,7 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await opens("Routines");
   await sees("Nothing here yet. Ask an agent for it");
   expect(place()).not.toContain("#sales");
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await addRoutine(guri);
   await chooses("@guri check the mail");
   await press("\r");
   await goes("#routines");
@@ -56,16 +56,13 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await goes("#sales");
 });
 
-test("a board has its columns, a tab for each agent, and the arrows go from one card to another", async () => {
+test("a board has its columns, and the arrows go from one card to another", async () => {
   await click("Board");
   await chooses("prices");
   await sees("Which one do people");
   await sees("1m 0");
   await press(RIGHT);
   await chooses("header");
-  await click("guri", { after: "Board" });
-  await until(() => !seen().includes("prices"));
-  await click("All", { after: "guri" });
   await press(LEFT);
   await chooses("prices");
   await press("\r");
@@ -105,7 +102,15 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await sees("Writing Wiki · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
-  await sees("Written by emilia, ");
+  await sees("Edited and verified by emilia, ");
+  await until(() => !seen().includes("Writing Wiki"));
+  await click("Verify");
+  await sees("· Verified by emilia, ");
+  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await sees("· Verified by guri, ");
+  await press("v");
+  await sees("· Verified by emilia, ");
   await until(() => !seen().includes("Writing Wiki"));
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
@@ -115,6 +120,30 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
   expect(listed()).not.toContain("#wiki");
+});
+
+test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
+  await click("Wiki", { after: "Board" });
+  await sees("the plan is in Lisbon trip");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await press("half ");
+  await sees("half");
+  await click("   Lisbon trip"); // the row of the left
+  await reads("Lisbon trip");
+  await click("Wiki", { after: "Board" });
+  await sees("the plan is in Lisbon trip");
+  expect(seen()).not.toContain("half");
+  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await sees("· Verified by guri, ");
+  await press("v");
+  await sees("· Verified by emilia, ");
+  await click("Edit");
+  await sees("half");
+  await press(ESCAPE);
+  await click("Lisbon trip", { after: "the plan is in" });
+  await reads("Lisbon trip");
 });
 
 test("[[ completes the name of a page while one is written", async () => {
@@ -148,7 +177,7 @@ test("Ctrl+O shows the options of the page that the keys chose in the list", asy
   await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
   await press("\x0f");
   await click("Rename…");
-  await until(() => seen().includes("Enter renames it") && seen().includes("│ Lisbon trip"), seen); // its name, and not where it is
+  await until(() => seen().includes("Enter renames it") && seen().includes("   Lisbon trip"), seen); // its name, and not where it is
   await press(ESCAPE, ESCAPE);
   await until(() => !seen().includes("Escape goes back"));
 });
@@ -205,20 +234,6 @@ test("a notification says the title of a page", async () => {
   await goes("#sales");
   await say(guri, "@guri how much is it", "wiki/museums", "emilia");
   await until(() => terminal.output.includes("notify;guri answered in Museums"), "the title");
-});
-
-test("the tabs of a board are over its columns, where the arrows go to another agent", async () => {
-  await opens("Board");
-  await press(UP);
-  await sees("← → change the agent");
-  await press(RIGHT);
-  await until(() => !seen().includes("prices"));
-  await sees("the logo and");
-  await press(LEFT, LEFT); // there is nothing before the first one
-  await sees("prices");
-  await press(DOWN);
-  await chooses("prices");
-  await press(ESCAPE);
 });
 
 test("a page opens at its start, wherever the other one was left", async () => {

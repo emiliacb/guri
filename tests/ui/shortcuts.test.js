@@ -101,7 +101,7 @@ test("? shows all the keys, finds one and does what it does, but it is a letter 
   await press("?", "?");
   expect(await draft()).toBe("a draft?");
   await gone(".keys");
-  await value('document.execCommand("selectAll") && document.execCommand("delete")');
+  await value('document.querySelector("#field").value = ""');
   await press("?", "?");
   await has(".keys h2", "Anywhere");
   await has(".keys .option", "Chooses a message");

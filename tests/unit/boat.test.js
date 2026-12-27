@@ -134,7 +134,7 @@ test("too many starts wait for their turn, or say when it can be tried again", a
   await wake(guri);
   expect(boat.boxes).toHaveLength(1);
   boat.fail = ({ method }) => method === "POST" ? { status: 429, code: "rate_limited", message: "too many starts", after: 3_600 } : undefined;
-  await expect(wake(guri, "helper")).rejects.toThrow("the machine of helper did not start: boat: too many starts (rate_limited). It can be tried again in 3600 s");
+  await expect(wake(guri, "helper")).rejects.toThrow("the machine of helper did not start: Boat: too many starts (rate_limited). It can be tried again in 3600 s");
   close(guri);
 });
 
@@ -146,7 +146,7 @@ test("when boat fails the bot answers all the same", async () => {
   await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
   guri.keys["boat-api-key"] = "";
-  expect(await say(guri, "@guri hello")).toBe("guri could not finish: boat cannot be used now: the boat API key is missing");
+  expect(await say(guri, "@guri hello")).toBe("guri could not finish: Boat cannot be used now: the Boat API key is missing");
   await expect(wake(guri)).rejects.toThrow("API key is missing");
   guri.keys["boat-api-key"] = "boat_other";
   await expect(wake(guri)).rejects.toThrow("rejected the API key");
@@ -211,14 +211,20 @@ test("a command never runs on this machine when boat fails", async () => {
     return say(guri, "@guri run it");
   };
   boat.fail = () => ({ status: 403, code: "forbidden", message: "not with this key" });
-  expect(await run()).toBe("done");
-  expect(lastRead()).toContain("Error: boat: not with this key (forbidden)");
+  expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: not with this key (forbidden)"]);
+  boat.fail = ({ path }) => path.endsWith("/commands") ? { status: 500, code: "internal", message: "broken" } : undefined;
+  expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: broken (internal)"]);
   boat.fail = () => undefined;
   await wake(guri); // from here the whole turn is there
   provider.requests.length = 0;
   boat.fail = ({ body }) => body?.detached ? { status: 400, code: "invalid", message: "broken" } : undefined;
-  expect(await run()).toBe("guri could not finish: boat: broken (invalid)");
+  expect(await run()).toBe("guri could not finish: Boat: broken (invalid)");
   expect(provider.requests).toEqual([]);
+  boat.fail = () => undefined;
+  guri.config.channels.terminal = { in_machine: "commands" }; // or the turn would go to the machine that does not answer
+  guri.saveConfig(guri.config);
+  boat.close();
+  expect((await bash(guri, [`touch ${mark}`]))[0]).toMatch(/^Error: Boat does not answer/);
   expect(existsSync(mark)).toBe(false);
   close(guri);
 }, 20_000);
@@ -232,7 +238,7 @@ test("a bot knows that it is in another machine", async () => {
   expect(system).toContain("a Linux machine of your own");
   for (const wrong of [guri.dir, "chat.db", "SKILL.md"]) expect(system).not.toContain(wrong);
   expect(system).toContain("the programs that you left running end");
-  expect(lastRead()).toContain("in the machine that guri has in boat");
+  expect(lastRead()).toContain("in the machine that guri has in Boat");
   close(guri);
 });
 
@@ -353,7 +359,7 @@ test("nothing of a turn that lost its machine goes on, neither there nor here", 
   await until(() => provider.signal.aborted);
   expect(boat.requests.some(({ method }) => method === "DELETE")).toBe(true);
   step.resolve([["bash", { command: "echo late > late" }]]);
-  expect(await said).toBe("guri could not finish: boat: broken (invalid)");
+  expect(await said).toBe("guri could not finish: Boat: broken (invalid)");
   expect(guri.find("m.content ->> '$.blocks' IS NOT NULL")).toEqual([]);
   expect(await runs(guri, "ls")).toBe("(no output)");
   close(guri);
@@ -425,6 +431,20 @@ test("the person is told that a machine starts, that it is asleep and that it wa
   close(guri);
 });
 
+test("a stop in the middle of a start still says when the machine is on", async () => {
+  boat = openBoat({ startMs: 700 });
+  const guri = createOn();
+  const seen = watch(guri);
+  const stop = new AbortController();
+  const running = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri), signal: stop.signal });
+  running.catch(() => {});
+  await until(() => seen.length);
+  stop.abort();
+  await expect(running).rejects.toThrow();
+  await until(() => seen.at(-1)[0].state === "on");
+  close(guri);
+});
+
 test("nobody is told of the machine of another person, also when a bot asks another one or it fails", async () => {
   boat = openBoat();
   const guri = createOn();
@@ -475,7 +495,7 @@ test("a machine that lost its files says so while it is on", async () => {
   expect(lines(seen)).toEqual(["The computer of guri is new: the files of the one before are gone, because nobody used it for weeks"]);
   Object.assign(boat.boxes[1], { id: "bx_deleted", labels: {} }); // somebody deletes it
   await wake(guri);
-  expect(lines(seen)).toEqual(["The computer of guri is new: the one before was deleted in boat, with its files"]);
+  expect(lines(seen)).toEqual(["The computer of guri is new: the one before was deleted in Boat, with its files"]);
   boat.boxes.at(-1).stopsAt = 0;
   await wake(guri);
   expect(lines(seen)).toEqual([]);
@@ -498,7 +518,7 @@ test("why a machine does not start is said with what to do", async () => {
   boat.fail = ({ method }) => method === "POST" && left-- > 0 ? { status: 429, code: "rate_limited", after: 1 } : undefined;
   await wake(guri);
   expect(states(seen)).toEqual(["starting", "starting", "on"]);
-  expect(seen[1][0]).toMatchObject({ text: "the starts of the plan of boat are used up for now", again: expect.any(Number) });
+  expect(seen[1][0]).toMatchObject({ text: "the starts of the plan of Boat are used up for now", again: expect.any(Number) });
   expect(new Set(seen.slice(0, 2).map(([{ at: since }]) => since)).size).toBe(1);
 
   boat.boxes[0].stopsAt = 0;
@@ -508,10 +528,10 @@ test("why a machine does not start is said with what to do", async () => {
     await expect(wake(guri)).rejects.toThrow();
     expect(lines(seen)).toEqual([`The computer of guri did not start: ${text}`]);
   };
-  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "the starts of the plan of boat are used up for now. Write to @guri again in 60 min");
-  await fails({ status: 402, code: "billing_required" }, "there is no money left in boat. Whoever has the account has to add some at https://boat.dev/dashboard");
-  await fails({ status: 429, code: "trial_compute_limit_reached", after: 1 }, "the trial of boat ended. Whoever has the account has to choose a plan at https://boat.dev/dashboard");
-  await fails({ status: 401, code: "unauthorized" }, "boat rejected the API key. Open the gateway again with --key to change it");
+  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "the starts of the plan of Boat are used up for now. Write to @guri again in 60 min");
+  await fails({ status: 402, code: "billing_required" }, "there is no money left in Boat. Whoever has the account has to add some at https://boat.dev/dashboard");
+  await fails({ status: 429, code: "trial_compute_limit_reached", after: 1 }, "the trial of Boat ended. Whoever has the account has to choose a plan at https://boat.dev/dashboard");
+  await fails({ status: 401, code: "unauthorized" }, "Boat rejected the API key. Open the gateway again with --key to change it");
   boat.fail = () => undefined;
   await runs(guri, "true");
   expect(states(seen).at(-1)).toBe("on");

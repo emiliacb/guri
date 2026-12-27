@@ -10,8 +10,8 @@ import { titleOf } from "./view.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
- * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds, and `host` is where it is.
- * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number }} Machine
+ * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. One that is on has in `until` when it stops by itself, and then guri asks again what they do. The times are in milliseconds, and `host` is where it is.
+ * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number, until?: number, host?: string }} Machine
  */
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
@@ -32,12 +32,17 @@ function shownOf(guri, content, reads) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
 
+const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
+
 /** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
 export async function readMachines(guri) {
   try {
     guri.machines = await guri.call("agent/machines");
     await guri.hosts.readRooms();
     guri.onChange();
+    clearTimeout(guri.sleeping);
+    const next = Math.min(...guri.machines.map(({ until }) => until).filter(Boolean)) - Date.now();
+    if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(100, Math.min(next, LONGEST_MS))).unref();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
   guri.pump(); // also if it fails, or what waits for a machine would wait forever
 }

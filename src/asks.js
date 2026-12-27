@@ -1,0 +1,44 @@
+/** What the owner reads that a plugin can do, before the yes: only what spends, runs, writes, changes or deletes, in the order of the lines. */
+const SAYS = [
+  ["spend your key with a model, as often as it wants", "model/ask"],
+  ["do anything that your bots can do", "path/call"],
+  ["run commands on the computer of the gateway", "bash/run", "program/run"],
+  ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again"],
+  ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
+  ["replace the sentence of a chat", "chat/summary"],
+  ["replace the texts in its own channel", "own/keep"],
+  ["say that a text in its own channel is right, in the name of who asks", "own/verify"],
+  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "own/open"],
+  ["create and change bots and people", "POST /agents", "PATCH /agents/:name"],
+  ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
+  ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],
+  ["change what every channel of guri has", "PATCH /config"],
+  ["change its own settings", "config/save"],
+  ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
+  ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
+  ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
+  ["send notices to the owner", "plugin/notice"],
+  ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],
+  ["add and remove stickers and images", "POST /stickers", "DELETE /stickers/:name", "POST /images"],
+  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "session/quit"],
+];
+/** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
+export const QUIET = ["secret/read", "chat/read", "own/read", "message/read", "message/recall", "later/list", "agent/heard", "agent/working", "model/offered", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
+const LONGEST = 60; // characters of a text of a draft, or of another plugin
+
+export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));
+
+/** In one line and short, so a text of somebody else cannot pass for lines that guri says. */
+export function oneLine(text) {
+  const line = String(text).replace(/[\s\p{C}]+/gu, " ").trim();
+  return line.length > LONGEST ? `${line.slice(0, LONGEST).trimEnd()}…` : line;
+}
+
+/** @param {import("./guri.js").Guri} guri @param {string[]} uses @param {string[]} does the paths of the draft, which would describe themselves @returns {string[]} */
+export function canOf(guri, uses, does) {
+  const others = [...new Set(uses)].filter((path) => !does.includes(path) && !path.startsWith("GET ") && !QUIET.includes(path) && !isSaid(path)).map((path) => {
+    const help = guri.paths.get(path)?.help;
+    return `use ${oneLine(path)}${help ? `: ${oneLine(help)}` : ""}`;
+  });
+  return [...SAYS.filter(([, ...paths]) => paths.some((path) => uses.includes(path))).map(([says]) => says), ...others];
+}

@@ -7,14 +7,12 @@ import { LEFT, RUNS, click, go, mouse, openBoth, options, press, section } from 
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
 /** With less motion Rune fades what closes with a curve of its own, and what takes 200 ms in 180, so only the first and the last instant of them are the same. */
-const OF_RUNE = /closes|goes|dialog opens|comes up/;
+const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
-const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 340 }); };
+const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 298 }); };
 const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);
-const pick = async (page, window) => {
-  for (const [type, what, x, y] of [["mousePressed", "down", 400, 379], ["mouseMoved", "move", 700, 402], ["mouseReleased", "up", 700, 402]]) await Promise.all([page.mouse(type, { x, y }), window.ask({ do: what, x, y })]);
-};
+const notice = (page, window, guri) => guri.onNotice(undefined, "the disk of the gateway is almost full");
 
 /** What the person does before, with the time running, then how long the longest thing that moves lasts in the page, and what begins it. The hints are not here: Rune has one curve for them, which is not the one of the page. */
 const MOVES = {
@@ -27,14 +25,16 @@ const MOVES = {
   "a menu inside another opens": [[go("ideas"), options], 150, click(".menu .item", "Notify")],
   "a dialog opens": [[section("Profile")], 200, click("#page .page button", "Change")],
   "a dialog closes": [[section("Profile"), click("#page .page button", "Change")], 125, click(".dialog button", "Cancel"), CLOSING],
-  "a notice comes": [[go("ideas")], 200, pick],
-  "a notice goes": [[go("ideas"), pick], 125, click(".toast button"), CLOSING],
+  "a notice comes": [[go("ideas")], 200, notice],
+  "a notice goes": [[go("ideas"), notice], 125, click(".toast button"), CLOSING],
   "a switch turns on": [[section("Plugins")], 180, click("[role=switch]")],
   "one of a list opens": [[section("People")], 150, click("button.setting", "@ana")],
   "what is inside a channel opens": [[go("ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
   "the sidebar beside the conversation comes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "the filters open": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
+  "the filters close": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };
@@ -84,7 +84,7 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
     };
     await sides.hold();
     try {
-      await begin(page, window);
+      await begin(page, window, sides.guri);
       await Bun.sleep(300);
       for (const part of parts) {
         const time = part * lasts + (part === 1 ? 10 : 0);

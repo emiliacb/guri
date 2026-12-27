@@ -46,8 +46,8 @@ export const KEYS = {
   ],
   Center: [
     { keys: "up down", does: "choose" },
-    { keys: "left right", does: "go to another column, or on the tabs to another agent" },
-    { keys: "master", does: "takes a card, and the arrows move it to another column" },
+    { keys: "left right", does: "go to another column, and to the filters of a board" },
+    { keys: "master", does: "takes a card, and the arrows move it to another column or order it by hand" },
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },
@@ -55,6 +55,7 @@ export const KEYS = {
     { keys: "t", does: "opens its thread" },
     { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
+    { keys: "m", does: "shows a page as Source, Live preview or Preview", terminal: true },
     { keys: "/", does: "opens the search, on a page" },
   ],
 };

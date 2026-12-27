@@ -9,6 +9,7 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
+import { heardPath } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const HERE = "here";
@@ -146,7 +147,7 @@ export function hostsPaths(guri) {
 
   return {
     "program/run": {
-      params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
+      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
       run: (program, who) => ask("run", program, who),
     },
@@ -159,7 +160,9 @@ export function hostsPaths(guri) {
         return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat();
       },
     },
-    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/heard": heardPath,
+    "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
@@ -174,8 +177,7 @@ export function hostsPaths(guri) {
     "host/here/run": {
       title: "Gateway computer", owner: true, help: "run a program for a bot on the computer of the gateway, as who opened it",
       run(program, who) {
-        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
-        return runProgram(program, { signal: who.signal, folder: workspace, secrets });
+        return runProgram(program, { signal: who.signal, folder: workspace, secrets: guri.secrets(() => true) });
       },
     },
     "host/here/place": {

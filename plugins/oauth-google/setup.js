@@ -13,11 +13,10 @@ const STEPS = [
 ];
 
 /** With what is still `missing`, for the owner to read. */
-function stateOf({ guri }) {
-  const settings = guri.config.plugins?.[NAME] ?? {};
+async function stateOf({ origins, settings = {}, call }) {
   const id = settings.client_id;
-  const hasSecret = Boolean(guri.keys["google-client-secret"]);
-  const sites = sitesOf(guri.origins, settings);
+  const { hasSecret } = await call("oauth-google/client").catch(() => ({})); // it is not there yet
+  const sites = sitesOf(origins, settings);
   const missing = [
     !sites.length && 'An address that Google takes, in "server.url" of config.json: one with https and a name, like https://guri.example.com. Then open the gateway again',
     !id && "The client ID (step 5)",
@@ -26,9 +25,12 @@ function stateOf({ guri }) {
   return { id, hasSecret, sites, missing };
 }
 
+/** oauth-google/client. It is only there once the gateway opened with the ID, which is also when it asks for the secret. */
+export const client = (_, { key }) => ({ hasSecret: Boolean(key) });
+
 /** GET /logins/google/setup */
-export function setup(_, who) {
-  const { id, hasSecret, sites, missing } = stateOf(who);
+export async function setup(_, who) {
+  const { id, hasSecret, sites, missing } = await stateOf(who);
   const step = ({ name, title, help }, label = "Get the link") => ({ name, type: "action", title, help, label, change: { path: "GET /logins/google/setup/:step", input: { step: name } } });
   const options = [
     { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? `${missing.join(", and ")}${id ? "" : ". Do the steps in order: guri cannot see what you did in Google"}` : "It is ready. Now each person links their own account, in Accounts, and from then on can log in with it" },
@@ -41,8 +43,8 @@ export function setup(_, who) {
 }
 
 /** GET /logins/google/setup/:step */
-export function step({ step: name }, who) {
-  const { sites } = stateOf(who);
+export async function step({ step: name }, who) {
+  const { sites } = await stateOf(who);
   const site = /^address\d*$/.test(name) && sites[Number(name.slice("address".length))];
   if (site) return { text: `Paste this in Authorized redirect URIs, exactly as it is: ${site}${CALLBACK}`, copy: site + CALLBACK };
   const { help, link } = STEPS.find((one) => one.name === name) ?? {};
@@ -55,6 +57,6 @@ export async function saveClient({ id = "" }, { call }) {
   const written = String(id).trim();
   if (SECRET.test(written)) throw new Fatal("that is the client secret, and it was not kept. The client ID ends in .apps.googleusercontent.com", 400);
   if (written && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(written)) throw new Fatal("a client ID ends in .apps.googleusercontent.com", 400);
-  await call("config/save", { name: NAME, values: { client_id: written } });
+  await call("config/save", { values: { client_id: written } });
   return { text: written ? "Kept. Go on with step 6." : "It was taken away. Google stops being a way to log in when the gateway opens again." };
 }
