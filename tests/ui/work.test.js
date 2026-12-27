@@ -129,20 +129,25 @@ test("the one that works is stopped or archived in its row", async () => {
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
 });
 
-test("the chats that were opened together are one card, and a click or the arrows open one", async () => {
+test("the chats that were opened together are one line, and a click or the arrows open the list and go to one", async () => {
   for (const [name, state] of [["maps", "done"], ["words", "working"]]) {
     work({ [name]: { agent: "guri", state, result: "ready" } });
     guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
   }
   await press("#sales\r");
-  await sees("1 of 2 done");
-  await sees("✓ maps  Goal met");
-  await click("words", { after: "1 of 2 done" });
+  await click("maps, words ▾");
+  await sees("maps, words ▴");
+  await sees("maps ›  Goal met");
+  await click("words ›");
   await goes("words");
   await press("#sales\r");
   await goes("#sales");
-  await press(UP, UP);
-  await chooses("✓ maps");
+  await press(UP, UP, UP, LEFT);
+  await sees("maps, words  ▾");
+  await press("\r");
+  await sees("maps, words  ▴");
+  await press(DOWN);
+  await chooses("maps");
   await press("\r");
   await goes("maps");
 });

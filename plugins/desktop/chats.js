@@ -1,10 +1,10 @@
-/** The chats, where somebody asked for them: one says how it is, and more than one how many are done, with each one inside. */
-import { isMet, lineOf, plainText } from "guri/ui";
-import { CORNER, avatar, col, icon, row, text } from "./elements.js";
+/** The chats that were asked for in a page, and the channels that were opened in a conversation. */
+import { lineOf, plainText } from "guri/ui";
+import { CORNER, avatar, col, dot, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
 
-export const nameOf = ({ name }) => name.split("/").at(-1);
+const nameOf = ({ name }) => name.split("/").at(-1);
 
 /** One chat: whose it is, and what it needs or does. */
 function chatRow(app, { id, progress, ...place }, isPicked) {
@@ -17,16 +17,15 @@ function chatRow(app, { id, progress, ...place }, isPicked) {
 /** One line for each chat. They are 8 px at the left, so what is in them starts where the text does. */
 export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: places.length * HIGH }, col({ pin: [0, 0, null, -8] }, places.map((place) => chatRow(app, place, place.id === picked))));
 
-/**
- * @param {any} app
- * @param {any[]} places the ones of the chats, as app.places() gives them
- * @param {{ key: string, open: boolean, picked?: number }} how whether each one is seen, and the channel that the arrows are on
- */
-export function chatsNode(app, places, { key, open, picked }) {
-  const done = places.filter(({ progress }) => isMet(progress)).length;
-  const says = done === places.length ? "All done" : `${done} of ${places.length} done`;
-  const isOpen = open || places.some(({ id }) => id === picked);
-  return col({ key, wide: true, maxw: 472, ...(places.length > 1 ? { gap: 8 } : { pt: 4 }) },
-    places.length > 1 && row({}, row({ key: `${key} fold`, gap: 5, group: true, role: "button", label: says, expanded: isOpen, do: ["fold", key] }, text(says, { color: "quiet", lit: "text" }), icon("chevron-right", { size: 13, lit: "text", turn: isOpen ? 90 : 0 }))),
-    (isOpen || places.length === 1) && linesOf(app, places, picked));
+/** What withOpened() gives of a message: its line, or one of its rows. Its hover is 8 px around what it says. */
+function openedNode({ id, channel, title, rest, text: says, asks, waits, open, depth = 0, label }, isPicked) {
+  const goes = channel !== undefined;
+  const arrow = (turned) => icon("chevron-down", { size: 14, turn: turned ? 180 : 0 });
+  const go = col({ key: id, minh: 32, px: 8, py: 4, radius: CORNER.medium, shrink: true, hover: "hover", role: "button", label, do: ["opened", id, ...(goes ? [channel] : [])], ...(!goes && { expanded: open }), ...(says !== undefined && { grow: 1, basis: 0 }), ...(isPicked && { ring: true }) },
+    row({ gap: 7, wide: true, minh: 24 }, text(title, { size: 14, weight: 500, cut: true, shrink: true }), rest && text(rest, { size: 14, color: "quiet" }), waits && dot(), goes ? icon("chevron-right", { size: 14 }) : arrow(open),
+      says && !asks && row({ grow: 1, end: true, pl: 5 }, text(says, { size: 13, color: "quiet" }))),
+    asks && text(says, { size: 13, color: "accent", wrap: true }));
+  return row({ wide: true, maxw: 540, pl: 20 * depth }, go, goes && open !== undefined && row({ key: `turn ${id}`, w: 28, h: 28, radius: CORNER.small, center: true, hover: "hover", role: "button", label: "What it opened", expanded: open, do: ["turn", id] }, arrow(open)));
 }
+
+export const openedNodes = (all, picked) => all.map((one) => openedNode(one, one.id === picked));

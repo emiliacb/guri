@@ -91,7 +91,7 @@ test("the text is tidy", () => {
 
 /** What one screen has and another does not, on purpose. */
 const ON_PURPOSE = {
-  "card needs: wui": "only the filters read it, in src/filters.js",
+  "card needs: wui,tui": "only the filters read it, in src/filters.js",
   "preview isVideo: wui,desktop": "the card of Rubric reads it there",
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
