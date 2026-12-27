@@ -428,7 +428,12 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
-  app.onReconnect = () => location.reload(); // the code of the page may be another one
+  const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => null);
+  const loaded = code();
+  app.onReconnect = async () => {
+    const now = await code();
+    if (now === null || now !== await loaded) location.reload(); // what cannot be known is taken as changed
+  };
   app.onChange = () => {
     clearRead();
     redraw();

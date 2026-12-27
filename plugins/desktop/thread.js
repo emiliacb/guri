@@ -98,7 +98,7 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
     const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
     return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top });
   });
-  const isEmpty = !messages.length && !work;
+  const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
