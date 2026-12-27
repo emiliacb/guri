@@ -1,6 +1,7 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
 import { activityOf, answeredIn, answersOf, editedBy, isMet, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
+import { rowOf } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, short, tint } from "./text.js";
@@ -30,6 +31,21 @@ function cardText({ name, ...child }, picked) {
 
 /** What a message quotes, in one row. */
 export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
+
+function openAddress(address) {
+  if (!process.env.SSH_CONNECTION) execFile(process.platform === "darwin" ? "open" : "xdg-open", [address], () => {});
+}
+
+/** The rows of a message, where a click on the name of a GIF or a video opens it. */
+export function opening(rows, addresses, titleOf) {
+  const media = [...addresses].map((address) => [titleOf(address), address]).filter(([title]) => /^(GIF|Video): /.test(title ?? ""));
+  return rows.map((row) => {
+    const [name, address] = (typeof row === "string" && media.find(([title]) => row.includes(title))) || [];
+    if (!name) return row;
+    const [before, ...after] = row.split(name);
+    return rowOf(before, { text: name, run: () => openAddress(address) }, after.join(name));
+  });
+}
 
 /** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {

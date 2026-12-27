@@ -36,7 +36,7 @@ function start() {
   const records = () => [...bucket.objects.keys()].filter((name) => name.includes("/records/")).length;
   /** Boat gives another disk. */
   const loseDisk = () => {
-    const home = join(boat.boxes[0].home, "guri");
+    const { home } = boat.boxes[0];
     rmSync(home, { recursive: true });
     mkdirSync(join(home, "workspace"), { recursive: true });
   };

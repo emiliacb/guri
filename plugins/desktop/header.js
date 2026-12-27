@@ -1,6 +1,6 @@
 /** What is above the conversation: where it is, and what that channel is for. */
 import { channelText, headOf, renamesHere, titleOf } from "guri/ui";
-import { LOW, avatar, badge, col, icon, iconButton, row, space, text } from "./elements.js";
+import { CORNER, LOW, avatar, badge, col, icon, iconButton, row, space, text } from "./elements.js";
 
 /**
  * Each part of the name goes to its channel. The last one is where this is, and a click on it writes its name in its place.
@@ -20,7 +20,7 @@ function crumbs(app, name, renames, field) {
     if (last && field) return [slash, sign, field];
     const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
     const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, do: ["go", place.id] };
-    return [slash, row({ h: 32, px: 6, radius: 8, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
+    return [slash, row({ h: 32, px: 6, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
 }
 
@@ -32,7 +32,7 @@ export function goalTree(app, wide) {
   return (wants || asked) && row({ key: "goal", h: 32, px: 20, pb: 1, wide: true, center: true, sides: [0, 0, 1, 0] }, col({ h: 31, wide: true, maxw: wide },
     row({ pin: [0, 0, 0, wants ? 0 : -4], gap: 7 },
       wants && text(wants, { size: 13, color: "quiet", cut: true, shrink: true, help: wants }),
-      asked && row({ key: "asked in", px: 4, radius: 5, hover: "hover", role: "button", label: asked.title, do: ["go", asked.id] }, text(asked.title, { size: 13, color: "quiet" })))));
+      asked && row({ key: "asked in", px: 4, radius: CORNER.mark, hover: "hover", role: "button", label: asked.title, do: ["go", asked.id] }, text(asked.title, { size: 13, color: "quiet" })))));
 }
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
@@ -60,7 +60,7 @@ export function headerTree(app, { left, right, news, empty, center, naming, filt
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
     { t: "tools", in: [filters, room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search" })
-      : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
+      : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: CORNER.medium, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     sideButton("right", right, news.right, empty.right)].filter(Boolean) });
 }

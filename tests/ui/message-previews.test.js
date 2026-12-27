@@ -1,4 +1,5 @@
 /** What the addresses of a message show in the browser, without moving the conversation. */
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { addPreviews, asked, at } from "../previews.js";
@@ -167,6 +168,22 @@ test("the terminal has the title of a card with its address, and one that arrive
   expect(lines()).toEqual(before);
   for (let i = 0; i < 4; i++) await terminal.wheel("near", { down: false });
   await terminal.sees("Tomatoes (");
+  terminal.screen.kill();
+});
+
+test("the terminal says which address leads to a GIF or to a video, and its name, and a click opens it", async () => {
+  guri.create("moving", "emilia");
+  guri.join("moving", "ana");
+  say(`![a bird](${at("/file/moving.gif")})`, "moving");
+  say(`![a film](${at("/video")})`, "moving");
+  const terminal = createTerminal(guri);
+  await terminal.open();
+  await terminal.press("#moving\r");
+  await terminal.sees("GIF: moving.gif");
+  await terminal.sees("Video: Grow");
+  if (process.env.PICTURES) await Bun.write(join(process.env.PICTURES, "terminal.txt"), terminal.seen());
+  await terminal.click("GIF: moving");
+  await until(async () => (await Bun.file(terminal.opened).exists()) && (await Bun.file(terminal.opened).text()) === at("/file/moving.gif"), "it is opened");
   terminal.screen.kill();
 });
 

@@ -3,7 +3,7 @@ import { hostname } from "node:os";
 import { createApp, invitationOf, waysOf } from "guri/ui";
 import { createChat } from "./chat.js";
 import { COLORS } from "./colors.js";
-import { col, row, text } from "./elements.js";
+import { CORNER, col, row, text } from "./elements.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
 import { createSession } from "./session.js";
@@ -29,7 +29,7 @@ export async function open({ url, unix, plugins, image, goOut, saved, save, stat
    */
   async function update() {
     const old = kept.window;
-    const say = (words) => old.show("over", col({ pin: [0, 0, 0, 0] }, row({ pin: [60, 0, null, 0], center: true }, row({ px: 14, py: 9, radius: 11, fill: "raised", border: "line", role: "status", label: words }, text(words, { size: 13.5, color: "quiet", wrap: true, maxw: 420 })))));
+    const say = (words) => old.show("over", col({ pin: [0, 0, 0, 0] }, row({ pin: [60, 0, null, 0], center: true }, row({ px: 14, py: 9, radius: CORNER.large, fill: "raised", border: "line", role: "status", label: words }, text(words, { size: 13.5, color: "quiet", wrap: true, maxw: 420 })))));
     say("Updating guri…");
     kept.updating = true; // a change that arrives while it builds does not build again
     try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
