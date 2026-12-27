@@ -186,6 +186,10 @@ test("a finger that holds a card takes it, and one that does not moves the board
 });
 
 test("the master key takes the card that is chosen, and the arrows move it", async () => {
+  await press("m", "m");
+  await gone(".goal-card.chosen");
+  await gone(".held");
+  await press("ArrowDown");
   await has(".goal-card.chosen", "prices");
   await press("m", "m");
   await press("ArrowRight");

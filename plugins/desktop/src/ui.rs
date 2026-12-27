@@ -28,10 +28,22 @@ fn style_of(name: &str, colors: &Colors, style: &mut Style) {
     }
 }
 
-/// The name of the field of Rubric, which there is one of. writer.js has the same.
+/// Of the field of the messages, in points. composer.js has the same.
+const HIGHEST: f32 = 304.0;
+
+/// The name of the field of Rubric where a page is written, which there is one of. writer.js has the same.
 pub const NOTE: &str = "note";
+/// The one of the messages, which is of Rubric too where it has a core. It and the note are never seen at once.
+pub const DRAFT: &str = "draft";
 
 pub struct Ui {
+    pub draft: field::Field,
+    /// Whether it is the one that is shown, whether it has the keys, and whether the ones that are pressed go to a sidebar.
+    shows_draft: bool,
+    pub in_draft: bool,
+    pub is_away: bool,
+    /// As the ones of a Field.
+    typed: u64,
     pub note: field::Field,
     /// Which one it is, and how many times its text changed.
     is: u64,
@@ -127,32 +139,56 @@ impl Default for Ui {
     fn default() -> Self {
         let previews = Rc::<RefCell<HashMap<String, Image>>>::default();
         let mut note = field::Field::new(NOTE, "", style_of);
-        let own = previews.clone();
-        note.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
-        Self { note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
+        let mut draft = field::Field::new(DRAFT, "", style_of);
+        for field in [&mut note, &mut draft] {
+            let own = previews.clone();
+            field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
+        }
+        (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
     }
 }
 
 impl HasField for Ui {
     fn field(&self) -> &field::Field {
-        &self.note
+        if self.shows_draft { &self.draft } else { &self.note }
     }
     fn field_mut(&mut self) -> &mut field::Field {
-        &mut self.note
+        if self.shows_draft { &mut self.draft } else { &mut self.note }
+    }
+    fn enter_pressed(&mut self, _: &mut Tx) -> bool {
+        if self.shows_draft {
+            say(json!({ "act": ["send"] }));
+        }
+        self.shows_draft
     }
     fn focus_changed(&mut self, is_focused: bool, _: &mut Tx) {
+        if self.shows_draft {
+            self.in_draft = is_focused;
+            return;
+        }
         say(json!({ "within": is_focused, "is": self.is as i64 }));
     }
     fn link_pressed(&mut self, link: &str, _: &mut Tx) {
         say(json!({ "act": [NOTE, "follow", link] }));
     }
     fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
-        say(json!({ "asks": { "number": number.to_string(), "path": path } }));
+        say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
     }
     fn text_changed(&mut self, _: &mut Tx) {
+        if self.shows_draft {
+            self.typed += 1;
+            let text = plain(&self.draft);
+            return say(json!({ "typed": DRAFT, "text": text.as_str(), "before": utf16_of(&text, self.draft.note.head) as i64, "n": self.typed as i64 }));
+        }
         self.edits += 1;
-        say(json!({ "typed": NOTE, "text": self.note.note.text(), "before": utf16_of(&self.plain(), self.note.note.head) as i64, "n": self.edits as i64, "is": self.is as i64 }));
+        say(json!({ "typed": NOTE, "text": self.note.note.text(), "before": utf16_of(&plain(&self.note), self.note.note.head) as i64, "n": self.edits as i64, "is": self.is as i64 }));
     }
+}
+
+/// The text of a field where each line break is one letter, as its places count them.
+fn plain(field: &field::Field) -> String {
+    field.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
 }
 
 fn has_field(node: &Value, name: &str) -> bool {
@@ -173,7 +209,10 @@ impl Ui {
     fn find_fields(&mut self, node: &Value) {
         if string(node, "t") == "field" {
             let name = string(node, "key");
-            if !self.fields.contains_key(name) {
+            if HAS_CORE && name == DRAFT {
+                self.draft.hint = string(node, "hint").to_string();
+                self.is_away = node.get("away").and_then(Value::as_bool) == Some(true);
+            } else if !self.fields.contains_key(name) {
                 let mut edit = TextEdit::new(string(node, "value"));
                 if node.get("secret").and_then(Value::as_bool) == Some(true) {
                     edit = edit.secure();
@@ -189,17 +228,22 @@ impl Ui {
         }
     }
 
-    /// The text of the note where each line break is one letter, as its places count them.
-    fn plain(&self) -> String {
-        self.note.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
-    }
-
     /// The key of the line of a heading of the note.
     fn heading(&self, at: usize) -> Option<String> {
         let note = &self.note.note;
         let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
         let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
         Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+    }
+
+    /// Rune says that a field lost the keys when it is not drawn any more, and by then the other one is there.
+    fn show_draft(&mut self, shows: bool) {
+        if shows == self.shows_draft {
+            return;
+        }
+        self.field_mut().leave();
+        self.in_draft = false;
+        self.shows_draft = shows;
     }
 
     pub fn typed(&mut self, name: &str) {
@@ -222,6 +266,7 @@ impl Ui {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
+                    self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
                 }
                 "theme" => {
@@ -232,6 +277,8 @@ impl Ui {
                         Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
                     };
                     self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, light: of(false), dark: of(true), ..Theme::default() };
+                    let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
+                    self.draft.theme = Theme { height: 1.5, widest: f32::INFINITY, light: raised(false), dark: raised(true), ..self.note.theme };
                 }
                 "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
                     match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
@@ -246,7 +293,7 @@ impl Ui {
                         eprintln!("the menu bar: {error:?}");
                     }
                 },
-                "set" => self.set(value),
+                "set" => self.set(value, tx),
                 "note" if HAS_CORE => {
                     self.note.note = Note::new(string(value, "text"));
                     self.note.hint = "Write…".into();
@@ -260,14 +307,20 @@ impl Ui {
                 },
                 "answer" => if let Ok(number) = string(value, "number").parse() {
                     let card = value.get("card").map(Value::to_string);
+                    let shown = std::mem::replace(&mut self.shows_draft, value.get("draft").and_then(Value::as_bool) == Some(true)); // each field has its own numbers
                     options::answered(self, number, card.as_deref(), tx);
+                    self.shows_draft = shown;
                 },
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
-                    let text = self.plain();
+                    let text = plain(&self.note);
                     let [from, to] = ["from", "to"].map(|side| byte_of(&text, value.get(side).and_then(Value::as_u64).unwrap_or(0) as usize));
                     field::replace(self, from, to, string(value, "text"), tx);
                 },
+                "forget" if HAS_CORE && value.as_str() == Some(DRAFT) => {
+                    self.draft.open("", tx);
+                    self.typed = 0;
+                }
                 "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
                 "focus" => {
                     let key = value.as_str().unwrap_or("");
@@ -310,7 +363,18 @@ impl Ui {
         }
     }
 
-    fn set(&mut self, value: &Value) {
+    fn set(&mut self, value: &Value, tx: &mut Tx) {
+        if HAS_CORE && string(value, "field") == DRAFT {
+            let text = string(value, "text");
+            if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < self.typed) {
+                return;
+            }
+            if text.is_empty() {
+                return self.draft.open("", tx);
+            }
+            let head = value.get("before").and_then(Value::as_u64).map_or(text.len(), |before| byte_of(text, before as usize));
+            return self.draft.amend(text, head, tx);
+        }
         let Some(field) = self.fields.get_mut(string(value, "field")) else { return };
         if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < field.typed) {
             return;

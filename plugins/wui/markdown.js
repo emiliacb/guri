@@ -10,9 +10,9 @@ function spanNode({ text, href, ...styles }) {
   return href ? Object.assign(element("a", "", node), { href, title: href, target: "_blank", rel: "noreferrer", draggable: false }) : node; // a drag selects its text
 }
 
-/** With `previews` it is a page, where an address alone is only a text. */
+/** With `previews` some addresses show something. In a page, where one alone is only a text, they have no `hasLinks`. */
 const spanNodes = (spans, previews) => !previews ? spans.map(spanNode)
-  : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare ? span : { ...span, href })));
+  : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare && !previews.hasLinks ? span : { ...span, href })));
 
 const DRAW = {
   paragraph: ({ spans }, previews) => element("p", "", ...spanNodes(spans, previews)),
@@ -34,7 +34,7 @@ const DRAW = {
   }))))),
 };
 
-/** @param {string | import("/ui.js").Block[]} content a text, or what parseMarkdown() says of it @param {any} [previews] of a page, what createPagePreviews() gives */
+/** @param {string | import("/ui.js").Block[]} content a text, or what parseMarkdown() says of it @param {any} [previews] of a page, what createPagePreviews() gives, and of a message, its inMessages() */
 export const markdownNodes = (content, previews) => (typeof content === "string" ? parseMarkdown(content) : content).map((block) => {
   const node = DRAW[block.type](block, previews);
   node.classList.toggle("apart", block.apart);

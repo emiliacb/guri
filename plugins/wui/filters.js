@@ -93,6 +93,7 @@ export function createFilters({ board, app, center, on }) {
     const pressed = target.closest("button");
     if (!pressed) return;
     const calendar = view.groups.flatMap(({ rows }) => rows).find((row) => row.calendar)?.calendar;
+    center.forget();
     if (pressed.act === "run") center.run(pressed.stop);
     else if (pressed.act === "day") calendar.pick(pressed.day);
     else if (pressed.act === "turn") calendar.turn(pressed.by);

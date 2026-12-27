@@ -1,6 +1,6 @@
-// Rubric 20ff48b313c5aa7bc7f2fda1c29a559f323ee0a1, MIT (LICENSE). Made by build.js
+// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -28,6 +28,10 @@ pub struct Field {
     pub limit: Option<f32>,
     /// What is seen while there is no text.
     pub hint: String,
+    /// Whether a press on a link opens it. If not, it puts the cursor there.
+    pub opens_links: bool,
+    /// The cursor is not drawn, as when the keys that are pressed do something else.
+    pub hides_cursor: Cell<bool>,
     /// What is drawn for the address of a picture. It is seen as a link if there is none, or if it could not be read.
     pub picture: Pictures,
     pub(crate) options: Options,
@@ -131,9 +135,18 @@ pub fn replace<S: HasField>(state: &mut S, from: usize, to: usize, text: &str, t
     });
 }
 
+/// Another line, which goes on with a list, as Enter makes it when the app does not take it. Answers whether it did: what is composed has the key.
+pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
+    state.field().composed.is_empty() && edit(state, tx, |field, tx| {
+        field.note.enter();
+        field.changed(tx);
+        true
+    })
+}
+
 impl Field {
     pub fn new(key: &'static str, text: &str, styler: Styler) -> Self {
-        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], column: None }
+        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], column: None }
     }
 
     /// Another text, as when a message was sent: nothing of the one before can be undone.
@@ -144,6 +157,29 @@ impl Field {
         self.options.close();
         (self.held, self.link) = (None, None);
         self.changed(tx);
+    }
+
+    /// What the app writes in place of the text, with the cursor before a byte of it. It can be undone, but it is not told to the app.
+    pub fn amend(&mut self, text: &str, head: usize, tx: &mut Tx) {
+        let old = self.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n");
+        if old != text {
+            let from = old.char_indices().zip(text.chars()).find(|((_, one), other)| one != other).map_or(old.len().min(text.len()), |((at, _), _)| at);
+            let same: usize = old[from..].chars().rev().zip(text[from..].chars().rev()).take_while(|(one, other)| one == other).map(|(one, _)| one.len_utf8()).sum();
+            self.note.replace(from, old.len() - same, &text[from..text.len() - same]);
+        }
+        self.composed.clear();
+        self.options.close();
+        self.note.select(head, head);
+        self.changed(tx);
+    }
+
+    /// The app shows another field in its place, and Rune says nothing more of this one.
+    pub fn leave(&mut self) {
+        self.is_focused = false;
+        self.peek.close();
+        self.composed.clear();
+        self.options.close();
+        (self.held, self.link) = (None, None);
     }
 
     /// The text of a line as it is seen, without the marks that hide.
@@ -498,7 +534,7 @@ fn find_link<S: HasField>(field: &Field, drag: &Drag, tx: &mut Tx, then: impl Fn
         let selected = field.note.selected();
         let link = found.map(|(link, _)| link).filter(|link| {
             let is_inside = field.is_focused && selected.start <= link.range.end && selected.end >= link.range.start;
-            (mods.cmd || !field.shows_marks && !is_inside) && !mods.alt && !mods.shift
+            field.opens_links && (mods.cmd || !field.shows_marks && !is_inside) && !mods.alt && !mods.shift
         });
         then(state, link, tx);
     });
@@ -719,7 +755,7 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
 
     let shows_cursor = places.cursor.0 == index && field.is_focused;
     if shows_cursor {
-        words.highlights.push(TextHighlight::caret(cursor, colors.accent));
+        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent)));
     }
     let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });
     for (at, sign) in signs {
