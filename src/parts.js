@@ -2,7 +2,7 @@
  * The parts of the sidebars of a person, in every UI: where they are now, also while the keys carry one, and what can be done with each one. How they are kept is
  * in arrangement.js. The browser loads this file too.
  */
-import { arranged, changeTo, changed, frontOf, moved, saysOf, sidePartsOf, spotOf, spotsFor, without } from "./arrangement.js";
+import { arranged, changeTo, changed, frontOf, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
 import { ACROSS, STEP } from "./keys.js";
 import { inGroups } from "./options.js";
 import { byId } from "./view.js";
@@ -15,25 +15,42 @@ const same = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === B
  * @param {any} options.app
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
- * @param {(did: { text: string, undo?: () => void }) => void} [options.told] says for a moment what was done, with what takes it back
+ * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
 export function createParts({ app, edit, redraw, told = () => {}, adds = () => [] }) {
   let local; // what the person chose here, until the gateway says it too
   let asked = 0; // how many changes are on their way
   let before; // what the gateway had said when the last one was answered
-  let carried; // the part that the keys have, by its `id`, and the spot that it would go `to`
+  let carried; // the part that the keys or the mouse have, by its `id`, the spot that it would go `to`, and what there `was` when it was taken: what another screen moves waits until it is left
 
   const saved = () => app.me().sidebars;
   const all = () => sidePartsOf(app.views());
   const titleOf = (id) => byId(all(), id).title;
-  function places() {
+  function kept() {
     if (local && !asked && saved() !== before) local = undefined;
-    return arranged(local ?? saved()?.places, all());
+    return local ?? saved()?.places;
   }
-  /** With the part that the keys carry where it would go. */
-  const now = () => carried ? moved(places(), carried.id, carried.to) : places();
+  const places = () => arranged(kept(), all());
+  /** With the place of the parts of a plugin that is off, which has to be there when it is on again. */
+  const whole = () => arranged(kept(), withOff(kept(), all()));
+  /** Whether a part can still be the tab of another one, or there is none that it goes with. */
+  const isSeen = (id) => !id || (byId(all(), id) !== undefined && spotOf(places(), id).side !== "hidden");
+  /** What is carried, and what there is without what changed since then. Its plugin can be off now, or the part that it was going with. */
+  function carrying() {
+    if (carried && !byId(all(), carried.id)) carried = undefined;
+    if (!carried) return undefined;
+    const seen = arranged(carried.was, all());
+    if (!spotsFor(seen, carried.id).some((one) => same(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
+    return { ...carried, seen };
+  }
+  /** With the part that is carried where it would go. */
+  function now() {
+    const { id, to, seen } = carrying() ?? {};
+    return id ? moved(seen, id, to) : places();
+  }
 
+  const textOf = (one) => JSON.stringify(arranged(one, all()));
   function send(path, input, next) {
     local = next;
     asked++;
@@ -41,27 +58,30 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     edit(path, input).then((output) => {
       asked--;
       before = saved();
-      if (!output || JSON.stringify(arranged(before?.places, all())) === JSON.stringify(local)) local = undefined; // it failed, or it was said already
+      if (!output || textOf(before?.places) === textOf(local)) local = undefined; // it failed, or it was said already
       redraw();
     });
   }
-  const change = (input) => send("PATCH /sidebars", input, changed(places(), input));
+  const change = (input) => send("PATCH /sidebars", input, changed(whole(), input));
   const replace = (next) => send("PUT /sidebars", next ? { places: next } : {}, next ?? arranged(undefined, all()));
 
   /** Takes a part to a spot, and says it. */
-  function put(id, spot) {
-    const was = places();
-    if (same(spot, spotOf(was, id))) return;
-    const input = changeTo(was, id, spot);
-    change(input);
-    const after = JSON.stringify(places());
-    // Another screen can have changed the rest since then, and that stays.
-    const undo = () => JSON.stringify(places()) === after ? replace(was) : change(changeTo(places(), id, spotOf(was, id)));
-    told({ text: `${titleOf(id)}: ${saysOf(was, id, spot, titleOf)}`, undo });
+  function put(id, spot, seen = places()) {
+    if (same(spot, spotOf(seen, id))) return;
+    const was = kept() && whole();
+    const back = changeTo(places(), id, spotOf(places(), id));
+    const text = `${titleOf(id)}: ${saysOf(seen, id, spot, titleOf)}`;
+    change(changeTo(seen, id, spot));
+    const after = textOf(kept());
+    function undo() {
+      if (textOf(kept()) === after) replace(was);
+      else if (byId(all(), id) && isSeen(back.with)) change(back); // another screen changed the rest since then, and that stays
+    }
+    told({ text, undo, part: id });
   }
 
   function reset() {
-    const was = places();
+    const was = kept() && whole();
     replace();
     told({ text: "The sidebars are as at first", undo: () => replace(was) });
   }
@@ -104,26 +124,30 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     all, now, places, favorite, titleOf, put, change, options, resets: resetOption,
     /** What can go in a sidebar that has nothing. */
     door: (side) => inGroups([shows(side), [resetOption]]),
-    carried: () => carried,
+    carried: carrying,
     /** The keys take a part, to choose its spot with the arrows. */
     take(id) {
-      carried = { id, to: spotOf(places(), id) };
+      const was = places();
+      carried = { id, to: spotOf(was, id), was };
       return `${titleOf(id)} is taken. Up and Down move it, Left and Right change the sidebar, Enter leaves it, Escape cancels.`;
     },
+    /** The mouse says the spot itself. */
+    aim(to) { carried.to = to; },
     /** @returns {string | undefined} where an arrow took it, in words, or nothing if the key is not for that */
     step(key) {
-      const spots = spotsFor(places(), carried.id);
+      const { id, seen } = carrying();
+      const spots = spotsFor(seen, id);
       const at = spots.findIndex((one) => same(one, carried.to));
       if (STEP[key]) carried.to = spots[Math.max(0, Math.min(spots.length - 1, at + STEP[key]))];
       else if (!ACROSS[key]) return undefined;
       else if (carried.to.side !== key) carried.to = spots.find(({ side }) => side === key);
-      return saysOf(places(), carried.id, carried.to, titleOf);
+      return saysOf(seen, id, carried.to, titleOf);
     },
     /** Leaves it where it is seen, or where it was if it `cancels`. */
     leave(cancels) {
-      const { id, to } = carried;
+      const { id, to, seen } = carrying() ?? {};
       carried = undefined;
-      if (!cancels) put(id, to);
+      if (id && !cancels) put(id, to, seen);
     },
   };
 }
