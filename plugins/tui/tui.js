@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, columnsAt, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
@@ -117,6 +117,13 @@ function openScreen(app, attach, { saved, save }) {
     openSettings: (section) => settings.open(section),
   });
   const drag = createDrag({ navigation, redraw });
+  const previews = createPreviews(app, { onChange: redraw });
+  /** What an address of a page is called, once it is known. */
+  function titleOf(address) {
+    previews.ask(address);
+    const card = previews.known(address);
+    return card && !card.isPicture ? clean(card.title) : undefined;
+  }
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
@@ -322,7 +329,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, writing, dragged: drag.in("center"),
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);

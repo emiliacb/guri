@@ -7,6 +7,7 @@ import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
+import { createPagePreviews } from "./previews.js";
 import { withHint } from "./tooltip.js";
 import { createWriter } from "./writer.js";
 
@@ -30,7 +31,9 @@ function linkPages(node, pages) {
  */
 export function createWiki(app, navigation, on) {
   const { center } = navigation;
+  const previews = createPagePreviews(app);
   const field = createWriter({
+    previews,
     wrote: () => writing.wrote(), press: (key) => writing.press(key), redraw: on.redraw,
     follow: (link) => writing.follow(link, (address) => window.open(address, "_blank", "noopener")),
     fail(problem) {
@@ -92,7 +95,7 @@ export function createWiki(app, navigation, on) {
     top.firstChild.textContent = title;
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
-      text.replaceChildren(...messageNodes(app, content));
+      text.replaceChildren(...messageNodes(app, content, previews));
       linkPages(text, pages);
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }

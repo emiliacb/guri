@@ -11,6 +11,7 @@ import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
+import { createWindowPreviews } from "./previews.js";
 import { leftTree } from "./left.js";
 import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
@@ -53,6 +54,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
+  const previews = createWindowPreviews({ app, window, redraw });
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -67,7 +69,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, edits, writing, redraw });
+  const center = createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw });
   const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -412,6 +414,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
     if (said.typed === "find") navigation.type(said.text);
+    if (said.asks) previews.answer(said.asks);
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {

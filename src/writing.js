@@ -128,7 +128,7 @@ export function createWriting({ app, center, field, redraw }) {
     complete,
     /** Goes to what a link in the field says: a page, or an address for `open`. The field gives any, also one that would run something. */
     follow(link, open) {
-      if (linksIn(field.text()).includes(link)) center.follow(link);
+      if (now && linksIn(field.text()).includes(link)) center.follow(link);
       else if (isAddress(link)) open(link);
       redraw();
     },

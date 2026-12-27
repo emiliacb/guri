@@ -1,5 +1,5 @@
 /** The rows of a text with Markdown. */
-import { parseMarkdown } from "guri/ui";
+import { parseMarkdown, partsOf } from "guri/ui";
 
 export const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
 export const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
@@ -25,6 +25,21 @@ const withAddresses = (spans) => spans.flatMap((span, i) => {
   const label = spans.slice(first, i + 1).map(({ text }) => text).join("");
   return [span, ...(span.href.replace(/^mailto:/, "") === label.replace(/^mailto:/, "") ? [] : [{ text: ` (${span.href})` }])];
 });
+
+/** The spans of a page, where an address alone is a text, and a preview says what its address is called. */
+const ofPage = (spans, titleOf) => partsOf(spans).flatMap(({ address, spans: all }) => {
+  const title = address && titleOf(address);
+  return title ? [{ text: title, href: address }] : all.map(({ bare, href, ...span }) => bare ? span : { ...span, href });
+});
+
+/** @param {((address: string) => string | undefined) | undefined} titleOf of a page, what each address is called if that is known */
+function blocksOf(text, titleOf) {
+  const change = (block) => ({
+    ...block, ...(block.spans && { spans: ofPage(block.spans, titleOf) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => ofPage(cell, titleOf))) }),
+    ...(block.blocks && { blocks: block.blocks.map(change) }), ...(block.items && { items: block.items.map((item) => ({ ...item, blocks: item.blocks.map(change) })) }),
+  });
+  return titleOf ? parseMarkdown(text).map(change) : parseMarkdown(text);
+}
 
 function spanRows(spans, width, gray) {
   const left = spans.map((span) => ({ ...span }));
@@ -106,9 +121,9 @@ const DRAW = {
 const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => [...gap(block), ...DRAW[block.type](block, width, gray)]);
 
 /** In which of the rows of a text each heading starts. */
-export function headingsAt(text, width) {
+export function headingsAt(text, width, titleOf) {
   let end = 0;
-  return parseMarkdown(text).flatMap((block) => {
+  return blocksOf(text, titleOf).flatMap((block) => {
     const at = end + gap(block).length;
     end = at + DRAW[block.type](block, width).length;
     return block.type === "heading" ? [at] : [];
@@ -119,6 +134,7 @@ export function headingsAt(text, width) {
  * @param {string} text without control characters
  * @param {number} width
  * @param {boolean} [gray] all of it
+ * @param {(address: string) => string | undefined} [titleOf] of a page, as blocksOf() takes it
  * @returns {string[]} each one with HANG or SOFT where what can be copied starts
  */
-export const markdownRows = (text, width, gray = false) => rowsOf(parseMarkdown(text), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);
+export const markdownRows = (text, width, gray = false, titleOf) => rowsOf(blocksOf(text, titleOf), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);
