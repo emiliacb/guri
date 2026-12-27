@@ -1,8 +1,6 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
 import { pagesTree } from "./pages.js";
-import { boardTree, listTree, logTree, profileTree } from "./views.js";
-
-const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
  * @param {{ app: any, navigation: any, menu: any, form: any, edits: any, redraw: () => void }} options
