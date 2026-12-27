@@ -52,7 +52,6 @@ import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
 import { createStickers } from "./stickers.js";
-import { createGrants } from "./grants.js";
 import { createChats } from "./chats.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -91,7 +90,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
- *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page, or what it writes in a channel that a person gave it.
+ *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
@@ -360,7 +359,6 @@ export class Guri extends Db {
     this.chats = createChats(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
-    this.grants = createGrants(this);
     Object.assign(this, createWork(this));
     this.readPaths();
     const [model] = this.models;
@@ -513,7 +511,7 @@ export class Guri extends Db {
     for (const end = Date.now() + UNLOCK_MS; isLocked() && Date.now() < end; await Bun.sleep(100)) {
       if (this.stopped) throw new Error("the gateway is closing");
     }
-    if (isLocked()) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`, 423);
+    if (isLocked()) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`);
     const account = this.unlocked.get(person)?.accounts[model];
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;
@@ -850,7 +848,7 @@ export class Guri extends Db {
     this.chats.changed(message);
     this.quotes.saved(message);
     for (const bot of this.bots) this.show(bot, message);
-    if (!person && content.text && !content.system && !opens(message) && !content.from && !content.quiet) {
+    if (!person && content.text && !content.system && !opens(message) && !content.from) {
       const others = this.botsIn(path).filter((bot) => bot !== author && this.gets(bot, message));
       if (others.length && this.attention.isTooLong(message)) this.attention.endChain(message);
       else if (others.length) this.pump();

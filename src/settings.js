@@ -152,18 +152,6 @@ function accounts(guri, { person }) {
         linked.length && ending(`link.${bridge}.end`, `End the link with ${title}`, "What arrives from there is ignored", "Unlink", `Nothing that you write from ${title} will arrive anymore`, change("DELETE /links/:bridge", { bridge })),
       ] };
     }),
-    ...guri.grants.takers().map((name) => {
-      const { title } = guri.plugins.about(name);
-      const [mine] = guri.grants.of(name).filter((one) => one.person === person);
-      return { title, options: [
-        mine && text(`channel.${name}.where`, "Writes on its own", "It signs as itself, and no agent answers it", { value: `In ${guri.bridges.nameOf(mine)}` }),
-        action(`channel.${name}.give`, mine ? "Write in another channel" : `Let ${title} write in a channel`, "Only there, also when nobody asks it for anything, until you end it. It uses the secrets that you gave it", {
-          label: "Choose", change: change("PUT /plugins/:name/channel", { name }),
-          fields: [{ name: "channel", title: "The channel", type: "choice", value: mine?.channel ?? first?.id, choices: channel.map(({ id, name }) => ({ value: id, title: name })) }],
-        }),
-        mine && ending(`channel.${name}.end`, `Stop what ${title} writes`, "What it wrote stays", "Stop", `${title} will not write for you anymore`, change("DELETE /plugins/:name/channel", { name })),
-      ] };
-    }),
   ];
 }
 

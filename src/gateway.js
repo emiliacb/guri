@@ -251,7 +251,6 @@ export async function openGateway(guri, changeKey) {
   serve(guri);
   await startWork(guri);
   guri.bridges.open();
-  guri.grants.clean();
   guri.attention.away.open();
   openServices(guri);
   if (!guri.owner()) {

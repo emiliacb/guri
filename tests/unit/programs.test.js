@@ -1,5 +1,5 @@
 /** The programs of the plugins as they are, each in its own process. The provider is a plugin that does what the last message says. */
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, test, spyOn } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
@@ -252,18 +252,27 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   guri.stopping.resolve();
 }, 25_000);
 
-test("what a plugin does on its own runs again when its program dies, and not when it fails", async () => {
+test("what a plugin does on its own runs again when its program dies or cannot open, and not when it fails", async () => {
   const dir = createData();
   const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
   for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
   const guri = new Guri(dir);
   guris.push(guri);
-  openServices(guri);
   const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
-  await until(() => ran() === "aaab", "it ran", 10_000);
+  const spawn = Bun.spawn.bind(Bun);
+  let failed = false;
+  // The first program that opens again after one died does not get to start.
+  const spy = spyOn(Bun, "spawn").mockImplementation((command, options) => {
+    if (failed || !command.includes("run-plugins") || !ran().includes("a")) return spawn(command, options);
+    failed = true;
+    return spawn(["false"], options);
+  });
+  openServices(guri);
+  await until(() => ran() === "aaab", "it ran", 15_000);
   await Bun.sleep(1_500);
-  expect(ran()).toBe("aaab");
-}, 15_000);
+  spy.mockRestore();
+  expect([ran(), failed]).toEqual(["aaab", true]);
+}, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();
