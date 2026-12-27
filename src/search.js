@@ -61,9 +61,8 @@ async function placesFor(guri, who, pieces) {
 
 /** The last messages that have the words, which is what a message needs when there are operators. */
 function messagesWith(guri, places, words, test) {
-  const names = new Map(places.map(({ id, name }) => [id, name]));
-  const found = guri.search(({ text, child }) => !child && hasAll(words, text), [...names.keys()], { most: MOST, test }).reverse();
-  return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, plainText(content.text).replace(/\s+/g, " ")), where: author, place: names.get(channel), at }));
+  const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test }).reverse();
+  return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, plainText(content.text).replace(/\s+/g, " ")), where: author, at }));
 }
 
 /** What one plugin finds, which fails alone. */
@@ -81,7 +80,7 @@ async function foundBy({ path, finds, run }, q, who) {
  * @param {string} q words, and operators of operators.js
  * @param {import("./guri.js").Who} who
  * @param {number} [zone] what getTimezoneOffset() gives where the person is, for the days of the operators
- * @returns {Promise<{ title: string, items: { channel: number, message?: number, title: string, text?: string, where?: string, place?: string, at?: number }[] }[]>} by kind, without the ones that have nothing
+ * @returns {Promise<{ title: string, items: { channel: number, message?: number, title: string, text?: string, where?: string, at?: number }[] }[]>} by kind, without the ones that have nothing
  */
 export async function search(guri, q, who, zone) {
   const { pieces, words: written } = parseQuery(q);

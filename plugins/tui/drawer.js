@@ -1,4 +1,5 @@
 /** How the terminal draws what is written, and what there is to choose over it. */
+import { marked } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -47,9 +48,11 @@ export function drawerRows(items, chosen, room, width, on) {
   const first = Math.max(0, chosen - size + 1);
   const column = Math.min(Math.max(...items.map(({ title }) => title.length)) + 2, Math.max(20, Math.floor(inner * 0.6)));
   const line = "─".repeat(width - 2);
-  const rows = items.slice(first, first + size).map(({ title, help, header }, i) => {
+  const rows = items.slice(first, first + size).map(({ title, help, header, marks }, i) => {
+    /** With the words that were looked for underlined. */
+    const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
     const text = fit(fit(clean(title), column - 2) + "  " + clean(help), inner);
-    const inside = first + i === chosen || header ? paint(header ? 1 : 7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
+    const inside = first + i === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(first + i), wheel: on.move, keeps: true });
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];

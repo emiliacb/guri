@@ -1,9 +1,23 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
+import { marked, operatorText } from "guri/ui";
 import { FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
-const findField = ({ start }, hint, props) => ({ t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", line: 17, pt: 1, grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] }, ...props });
-const seekRow = (seeking, hint) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }), findField(seeking, hint));
+const KEYS = { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] };
+const findField = ({ start }, hint, props) => ({ t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", line: 17, pt: 1, grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: KEYS, ...props });
+/** An operator of the search that is complete, which a click takes away. */
+const pieceNode = (piece, at) => row({ key: `piece ${at}`, h: 24, pl: 8, pr: 6, gap: 4, radius: 6, fill: "hover", hover: "selected", role: "button", label: `Remove ${operatorText(piece)}`, do: ["unpiece", at] }, text(operatorText(piece), { size: 13, cut: true, shrink: true }), icon("x", { size: 12 }));
+/** With nothing written, Backspace takes away the last piece. */
+const seekRow = (seeking, hint, written) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }), seeking.pieces?.map(pieceNode),
+  findField(seeking, hint, seeking.pieces?.length && !written ? { keys: { ...KEYS, backspace: ["unpiece"] } } : {}));
+/** A choice where the words that were looked for are seen. */
+function foundNode(app, item, i, isChosen) {
+  const node = choiceNode(app, item, i, isChosen);
+  if (!item.marks?.length) return node;
+  const mark = (said, written) => ({ ...written, s: undefined, runs: marked(said, item.marks).map(([s, isMarked]) => ({ s, ...(isMarked && { fill: "picked" }) })) });
+  const [title, help] = node.in.slice(-2);
+  return { ...node, in: [...node.in.slice(0, -2), mark(item.title, title), mark(item.help, help)] };
+}
 
 const groupNode = ({ title }) => text(title, { size: 12.5, weight: 600, color: "quiet", px: 9, pt: 10, pb: 4, role: "heading" });
 
@@ -17,19 +31,19 @@ const BOX = { pad: 1, radius: 12, fill: "raised", border: "line", shadow: FLOATI
  * @param {string} from the key of what it opens next to
  * @param {string} [notice] what went wrong
  */
-export function finderTree(app, { items, chosen }, seeking, from, notice) {
+export function finderTree(app, { items, chosen }, seeking, from, notice, written) {
   const { stays, missing, heading } = seeking;
   const isWide = !stays && from === "search";
-  const hint = "Search or create…";
+  const hint = "Search…";
   const problem = notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, pb: stays ? 8 : 0, wrap: true, role: "status" });
-  const list = col({ key: "found", scroll: "y", maxh: isWide ? 460 : 320, shrink: true, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => item.header ? groupNode(item) : { ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] }) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
-  const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap }, enter: "menu", role: "dialog", label: "Search or create", ...props }, inside)];
+  const list = col({ key: "found", scroll: "y", maxh: isWide ? 460 : 320, shrink: true, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => item.header ? groupNode(item) : { ...foundNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] }) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
+  const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   if (stays) return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
     row({}, col({ radius: 6, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
       findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
     problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
-  return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint), problem, list) // over what opened it
-    : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint), problem, list);
+  return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint, written), problem, list) // over what opened it
+    : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint, written), problem, list);
 }
 
 /** A list to find something and do it, like all the keys. */

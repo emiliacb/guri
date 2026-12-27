@@ -1,4 +1,5 @@
 /** The field to go to a channel or to a private conversation, or to create one, with what fits below. */
+import { marked } from "/operators.js";
 import { avatar } from "./avatar.js";
 import { createCommand } from "./command.js";
 import { element } from "./element.js";
@@ -15,13 +16,18 @@ import "./sdk.js";
 export function createPlaces({ app, navigation, anchor, close }) {
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const command = createCommand(navigation, {
-    placeholder: "Search or create…", label: "Search or create",
+    placeholder: "Search…", label: "Search",
     make({ title, place, header, icon: own }) {
       if (header) return element("h2", "", title);
       const mark = place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
       return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^[@#]/, "")), element("small"));
     },
-    update(node, { help, header }) { if (!header) node.lastElementChild.textContent = help; },
+    update(node, { title, help, header, marks }) {
+      if (header) return;
+      const put = (where, text) => where.replaceChildren(...marked(text, marks).map(([part, isMarked]) => isMarked ? element("mark", "", part) : part));
+      if (marks) put(node.children[1], title);
+      put(node.lastElementChild, help);
+    },
   }, problem);
   const content = element("ui-popover-content", "popup places", command.node);
   const input = command.node.querySelector("input");

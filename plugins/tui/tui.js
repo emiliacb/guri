@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, operatorText, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { areasAt, centerRows, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
@@ -93,6 +93,7 @@ function openScreen(app, attach, { saved, save }) {
   let busy = 0;
   let failed = 0; // images
   let small; // the small field that is open, as navigation.small() says it
+  let turn;
   let line = lineOf(); // what is written in it
   const navigation = createNavigation({
     app,
@@ -170,8 +171,9 @@ function openScreen(app, attach, { saved, save }) {
   });
 
   function followSmall() {
-    if (small === navigation.small()) return;
+    if (small === navigation.small() && turn === small?.turn) return;
     small = navigation.small();
+    turn = small?.turn; // the field was written from there
     line = lineOf(small?.start);
   }
 
@@ -179,6 +181,7 @@ function openScreen(app, attach, { saved, save }) {
   function typeSmall(part) {
     const key = nameOf(part);
     if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
+    else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
@@ -267,7 +270,8 @@ function openScreen(app, attach, { saved, save }) {
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
     const view = center.shown();
     const field = small?.place && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
-    const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
+    const pieces = small?.pieces?.map((piece) => `${paint(7, ` ${operatorText(piece)} `)} `).join("") ?? "";
+    const label = field ? `${pieces}${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n")), cancel: () => editing.cancel() };

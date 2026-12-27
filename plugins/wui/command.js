@@ -1,5 +1,6 @@
 /** A field with what fits below, for what createNavigation() asks for: the place to go to, and the keys. */
-import { element } from "./element.js";
+import { textOf } from "/operators.js";
+import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
 import "./sdk.js";
@@ -15,16 +16,33 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
   const input = Object.assign(element("input", "small"), { placeholder, autocomplete: "off", spellcheck: false, ariaLabel: label });
   input.setAttribute("autocorrect", "off");
   const list = element("ui-command-list", "options");
-  const command = element("ui-command", "", element("div", "seek", icon("search", { size: 15 }), element("ui-command-input", "", input)), ...between, list);
+  const pieces = element("span", "pieces"); // the operators of a search that are complete
+  const command = element("ui-command", "", element("div", "seek", icon("search", { size: 15 }), pieces, element("ui-command-input", "", input)), ...between, list);
   let asked; // what the list is for
   let typed;
   let given; // the one that was chosen here, and not by who uses it
+  let turned; // how many times the field was written from here
 
   command.setAttribute("filter", "false");
   command.setAttribute("auto-highlight", "false");
   command.addEventListener("querychange", ({ detail }) => navigation.type(detail.value));
   command.addEventListener("action", ({ detail }) => navigation.pick(navigation.drawer().items.findIndex((item) => keyOf(item) === detail.value)));
+  pieces.addEventListener("mousedown", (event) => event.preventDefault()); // the field keeps the keys
+  pieces.addEventListener("click", ({ target }) => {
+    const pressed = target.closest("button");
+    if (pressed) navigation.drop(pressed.at);
+    input.focus({ preventScroll: true });
+  });
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Backspace" && !input.value && asked.pieces.length) {
+      event.preventDefault();
+      return navigation.drop();
+    }
+    const { items, chosen } = navigation.drawer();
+    if (event.key === "Tab" && !event.shiftKey && (items[chosen]?.piece || items[chosen]?.writes)) { // it completes an operator
+      event.preventDefault();
+      return navigation.pick(chosen);
+    }
     const isEarly = event.key === "Enter" && !event.isComposing && input.value !== typed; // the list on the screen is still the one of before
     if (event.key !== "Escape" && !isEarly) return;
     event.stopPropagation(); // the first one closes it, even with something written
@@ -40,10 +58,13 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
     update(now) {
       const { items, chosen } = navigation.drawer();
       keep(list, items, { key: keyOf, update, make: (item) => Object.assign(make(item), { value: keyOf(item) }) });
-      if (now !== asked) {
+      const isWritten = now !== asked || turned !== now.turn;
+      if (isWritten) {
+        pieces.replaceChildren(...(now.pieces ?? []).map((piece, at) => Object.assign(button("drop", "piece", element("span", "", textOf(piece)), icon("x", { size: 12 })), { at, ariaLabel: `Remove ${textOf(piece)}` })));
         command.query = now.start;
         input.focus({ preventScroll: true });
-        input.setSelectionRange(/[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
+        input.setSelectionRange(now.turn || /[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
+        turned = now.turn;
       } else if (typed === now.text && ![undefined, given].includes(list.querySelector("[aria-selected=true]")?.value)) return; // what a search found comes later
       [asked, typed] = [now, now.text];
       given = items[chosen] ? keyOf(items[chosen]) : null;

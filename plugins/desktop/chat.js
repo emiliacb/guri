@@ -83,6 +83,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   let place; // the view that is in the center
   let isLog = false; // whether it is what was changed, over something that can be half written
   let small; // the field that is open over the others, or in a row
+  let turn; // how many times what is in it was written from here
   let from; // the key of what the field to find a channel opens next to
   let focus; // the field that gets the keys after the next draw, or none if it is empty
   let shownBar;
@@ -123,7 +124,9 @@ export function createChat({ app, window, image, address, saved, save }) {
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
     const now = navigation.small();
-    if (now === small) return;
+    if (now === small && now?.turn === turn) return;
+    turn = now?.turn;
+    if (now && now === small) return void window.write("find", now.start);
     window.forget("find", "naming");
     if (now) window.write(now.place ? "find" : "naming", now.start);
     focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
@@ -133,7 +136,7 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (!small.start && !small.stays ? "search" : center.isAlone() ? "header" : "place"), state.notice) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (!small.start && !small.stays ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
@@ -297,6 +300,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
     found: () => navigation.finish(window.field("find").text),
     leave: () => navigation.leave(),
+    unpiece: (at) => navigation.drop(at),
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),

@@ -52,8 +52,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
+    const word = start === "" ? app.views().find(({ path }) => path === center.shown()?.path)?.in : undefined; // only the whole search, of what is open
     if (start?.inside) seeker.openInside(start.inside);
-    else seeker.open(start, { stays: start === undefined && state.channel === null, missing });
+    else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
   const sides = createSidebars({
@@ -428,6 +429,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     type: seeker.type,
     /** The mouse is over one of what fits. */
     near: seeker.near,
+    /** Takes away an operator of the search, or the last one. */
+    drop: seeker.drop,
   }).map(([name, run]) => [name, (...what) => { run(...what); redraw(); }]));
 
   const api = {

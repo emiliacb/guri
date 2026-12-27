@@ -62,6 +62,49 @@ test("in:wiki has only pages, and without words all of them, the last opened fir
   expect(await kinds("in:wiki from:guri", "emilia")).toEqual({});
 });
 
+test("an operator that is written becomes a piece, is completed from what is offered, and can be taken away", async () => {
+  const asked = [];
+  const made = [];
+  const went = [];
+  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki" }];
+  const app = { state: {}, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
+    call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
+  const seeker = createSeeker({ app, go: (id) => went.push(id), redraw() {} });
+  const titles = () => seeker.drawer().items.map(({ title }) => title);
+  const chosen = () => seeker.drawer().items[seeker.drawer().chosen]?.title;
+  const settled = () => until(() => !seeker.asked().asking);
+
+  seeker.open("");
+  seeker.type("@from:");
+  expect([chosen(), titles()]).toEqual(["from:@guri", ["Filters", "from:@guri", "from:@ana"]]);
+  await seeker.finish();
+  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@guri" }], ""]);
+  seeker.type("hola");
+  await settled();
+  expect([asked.at(-1), titles()]).toEqual(["from:@guri hola", ["No results", "Create #hola"]]);
+
+  seeker.open("");
+  seeker.type("@from:@guri hola");
+  await settled();
+  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
+  expect([asked.at(-1), titles()]).toEqual(["in:wiki museums", ["No results", "Create museums"]]);
+  seeker.drop();
+  await settled();
+  expect([asked.at(-1), seeker.asked().text, seeker.asked().pieces]).toEqual(["museums", "museums", []]);
+  expect(titles()).toEqual(["No results", "Create #museums"]);
+
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
+  await seeker.finish();
+  await until(() => went.length);
+  expect([made, went]).toEqual([[["POST /wiki/pages", { name: "museums" }]], [7]]);
+});
+
 test("an Enter that waits for the answer does only what was seen, and what is chosen is never a title", async () => {
   const went = [];
   const answers = [];
@@ -89,7 +132,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   const creates = seeker.finish();
   answers.shift()([]);
   await creates;
-  expect([visited, titles()]).toEqual([[], ["Create #nothing"]]);
+  expect([visited, titles()]).toEqual([[], ["No results", "Create #nothing"]]);
   await seeker.finish();
   expect(visited).toEqual(["#nothing"]);
 
