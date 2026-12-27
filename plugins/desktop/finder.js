@@ -15,7 +15,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice) {
     (items.length || !isOver) && col({ key: "found", scroll: "y", maxh: isOver && notice ? 284 : 320, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => ({ ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] })) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 })),
   ];
   return [away(from, ["leave"]),
-    col({ key: "finder", w: 400, pad: 1, radius: isOver ? [12, 12, 8, 8] : 12, fill: "raised", border: "line", shadow: FLOATING, over: { key: from, side: isOver || from === "place" ? "top" : "bottom", align: "start", gap: isOver ? -32 : 4 }, enter: "menu", role: "dialog", label: "Go to or create" },
+    col({ key: "finder", w: 400, pad: 1, radius: !isOver ? 12 : items.length ? [12, 12, 8, 8] : 8, fill: "raised", border: "line", shadow: FLOATING, over: { key: from, side: isOver || from === "place" ? "top" : "bottom", align: "start", gap: isOver ? -32 : 4 }, enter: "menu", role: "dialog", label: "Go to or create" },
       isOver ? parts.reverse() : parts)];
 }
 
