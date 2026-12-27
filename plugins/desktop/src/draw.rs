@@ -508,6 +508,13 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
+        if let Some(spy) = node.get("spy").cloned() {
+            made = made.on_scroll_offset_state(move |_: &mut Ui, at, tx| {
+                let (spy, is_end, is_scrolled) = (spy.clone(), at.max[1] - at.offset[1] < 1.0, at.offset[1] > 0.0);
+                tx.read_elements(move |ui: &mut Ui, all, _| ui.reading(all, &spy, is_end, is_scrolled));
+                tx.live_only();
+            });
+        }
         if let Some(what) = node.get("nears").cloned() {
             let was = Cell::new(false);
             made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {

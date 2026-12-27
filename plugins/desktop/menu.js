@@ -22,10 +22,10 @@ export function createMenu({ redraw, focus }) {
     focus(back);
   }
 
-  function lineNode({ title, key, image, checked, inside }, at) {
+  function lineNode({ title, key, image, checked, inside, cut }, at) {
     const isOpen = inside && at[0] === menu.chosen[0];
     return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 30, pr: 9, gap: 9, radius: 7, role: "menuitem", label: title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
-      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 9] }), image && icon(image), text(title), col({ grow: 1 }), key && text(key, { size: 12, color: "quiet" }), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at[0]}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
+      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 9] }), image && icon(image), text(title, cut && { cut: true, shrink: true }), col({ grow: 1 }), key && text(key, { size: 12, color: "quiet" }), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at[0]}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
   }
 
   const does = {

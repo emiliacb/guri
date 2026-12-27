@@ -7,6 +7,7 @@ import { col, row } from "./elements.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
+const BESIDE = 880; // the narrowest center with the titles of a page at its side
 
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
@@ -48,7 +49,15 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     run(action).catch(({ message }) => { state.notice = message; }).finally(redraw);
   }
 
+  let titles = { was: [0, false, false] }; // what the window said last of the titles of a page, and of which one
+  const marked = () => center.reading(titles.was[0], titles.count, titles.was[1], titles.was[2]);
+
   const does = {
+    read(...was) { titles.was = was; },
+    titles() {
+      const indent = String.fromCharCode(8195); // a space that a menu does not take away
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end" });
+    },
     leave: () => center.leave(),
     profile: (name) => center.openProfile(name),
     /** What changed in a message. */
@@ -131,7 +140,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
           queueMicrotask(() => window.send({ down: true })); // after the tree, which has the field
         }
         read = written && !written.isOpen ? channel : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar });
+        const count = view.page?.outline.length ?? 0;
+        if (titles.channel !== channel) titles = { channel, was: [0, false, false] };
+        titles.count = count;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide: room >= BESIDE, read: count ? marked() : 0, was: titles.was });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);

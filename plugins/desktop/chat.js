@@ -310,6 +310,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
     format: (...what) => format.act(...what),
+    read: (...what) => center.act("read", ...what),
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
@@ -430,7 +431,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     }
     const [name, ...given] = said.act ?? [];
     if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
-      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
     redraw();
