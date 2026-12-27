@@ -194,6 +194,8 @@ export function serve(guri) {
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, reply);
   const proxies = () => guri.config.proxies ?? [];
+  // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
+  const fromPort = (request, address) => reply(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
@@ -201,7 +203,7 @@ export function serve(guri) {
   const address = process.env.GURI_LISTEN ?? guri.config.listen ?? (page && `127.0.0.1:${PORT}`);
   try {
     if (address) {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }

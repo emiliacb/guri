@@ -122,7 +122,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 /* ─── Where each region goes ─── */
 
-#chat { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
+#chat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
 #chat.with-left { grid-template-columns: 248px minmax(0, 1fr); }
 #chat.with-right { grid-template-columns: minmax(0, 1fr) 264px; }
 #chat.with-left.with-right { grid-template-columns: 248px minmax(0, 1fr) 264px; }
@@ -135,6 +135,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
 #header .last { min-width: 3ch; font-weight: 600; }
+#header .joined { display: contents; }
 #header .nowhere { font-weight: 600; }
 .with-left .nowhere { display: none; }
 #header :is(.sign, .slash) { flex: none; color: var(--quiet); }
@@ -172,6 +173,12 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
   .icon[style*="/more."] { --icon: url("/plugins/wui/icons/dots.svg") !important; }
   .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
+
+  #header .icon-button { border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
+  #header .joined { display: flex; flex: none; gap: 2px; }
+  #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
+  #header .joined > :first-child .icon-button { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
+  #header .joined > :not([hidden], :has(~ :not([hidden]))) .icon-button { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); } }
 @media (pointer: coarse) {

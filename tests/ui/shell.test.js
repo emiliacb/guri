@@ -173,8 +173,8 @@ test("a hidden sidebar is still hidden after the page is loaded again", async ()
 });
 
 test("on a phone everything to press is big enough, and nothing is out of the page", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await gone("#left");
   const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
   expect(await small()).toBe("");
@@ -190,6 +190,19 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp("Emulation.clearDeviceMetricsOverride");
   await has("#right", "Nothing needs you.");
+});
+
+test("on a phone a button at the top opens the search, which a wide page has in its sidebar", async () => {
+  await gone('#header [aria-label="Go to or create…"]');
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await tap('#header [aria-label="Go to or create…"]');
+  await tap(".places .option", "from the title");
+  await opens("#from the title");
+  await gone(".places");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await has("#left .me");
 });
 
 test("the person leaves from their menu", async () => {
