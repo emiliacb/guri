@@ -114,7 +114,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
-      answers ? element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text))) : element("p", "", "Only the two of you read this conversation."),
+      ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
       element("p", "", "Everybody in the channel reads what is\nwritten here. Name an agent and it answers."),
