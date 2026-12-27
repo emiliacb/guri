@@ -104,7 +104,6 @@ nav { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
 #right:not(.drawer > nav) .top { display: none; }
 #right:not(.drawer > nav) .agent { min-width: 37px; height: 37px; border-radius: 9px; } /* with the air of .tabs and its line, as tall as the header of the center */
 #right:not(.drawer > nav) .agent .avatar { width: 31px; height: 31px; }
-#right .agents { max-width: none; }
 #right:not(.drawer > nav) .tabs { padding: 7px; }
 #right:not(.drawer > nav) .agents { gap: 7px; }
 #right .list { padding-top: 8px; }

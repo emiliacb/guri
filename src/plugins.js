@@ -14,7 +14,7 @@ import * as firstUi from "./ui.js";
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "writing.js", "links.js", "formats.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "filters.js", "filtering.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "writing.js", "links.js", "formats.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
 
 let ui = firstUi;
 

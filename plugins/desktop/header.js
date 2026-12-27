@@ -2,7 +2,6 @@
 import { channelText, headOf, titleOf } from "guri/ui";
 import { LOW, avatar, badge, icon, iconButton, row, space, text } from "./elements.js";
 import { LIGHTS } from "./left.js";
-import { agentTabs } from "./right.js";
 
 /** Each part of the name goes to its channel, and the last one is where this is. */
 function crumbs(app, name) {
@@ -38,11 +37,10 @@ function sideButton(where, isSeen, isNew, keys) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, tabs: any[], onTabs: boolean, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
- *   new, the view that is in the center, the field of another name, the agents, whether the arrows are on them, the keys of the left sidebar and of the search, and how wide it is
+ * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
+ *   new, the view that is in the center, the field of another name, the keys of the left sidebar and of the search, and how wide it is
  */
-export function headerTree(app, { left, right, news, center, naming, tabs, onTabs, keys, search, room }) {
-  const isBoard = center?.view.kind === "board";
+export function headerTree(app, { left, right, news, center, naming, keys, search, room }) {
   const isPage = center?.kind === "pages";
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
@@ -52,8 +50,7 @@ export function headerTree(app, { left, right, news, center, naming, tabs, onTab
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
-    isBoard && !right && agentTabs(app, tabs, onTabs, (room - (left ? 12 : LIGHTS) - 12) / 2),
-    room < (isBoard && !right ? 740 : 640) ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
+    room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
       : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),

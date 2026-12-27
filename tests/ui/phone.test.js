@@ -481,19 +481,19 @@ test("whose work it is can be chosen in a row of avatars, below the name of the 
   await gone("#right");
 });
 
-test("a board has the same row below its header, which goes back to it on a wide page", async () => {
+test("the filters of a board come in a sheet, and beside its columns on a wide page", async () => {
   await value("location.hash = '#/board'");
   await has(".board .goal-card");
-  const [header, row, board] = [await boxOf("#header"), await boxOf("#conversation > .agents"), await boxOf("#center")];
-  expect(row.top).toBe(header.bottom);
-  expect(board.top).toBe(row.bottom);
-  await swipe(60, 340, { y: row.top + 40 });
-  expect(await value('[...document.querySelectorAll("ui-drawer")].some((one) => one.api.isOpen())')).toBe(false);
-  await tap('#conversation > .agents .agent[aria-label$="guri"]');
-  await has('#conversation > .agents .agent[aria-label$="guri"][aria-pressed="true"]');
-  await tap("#conversation > .agents .agent");
+  expect((await boxOf("#center")).top).toBe((await boxOf("#header")).bottom);
+  await tap(".filter-button");
+  await has(".sheet .choice", "guri");
+  await until(async () => Math.round((await boxOf(".sheet")).bottom) === 760, "the sheet is in its place");
+  await tap(".sheet .choice", "guri");
+  await has(".filter-bar .badge", "1");
+  await tap(".sheet .choice", "guri");
   await size(1300, 760);
-  await has("#right .agent", "All");
+  await has('#conversation > #filters .choice[aria-checked="false"]', "guri");
+  await tap(".filter-button");
   await size(390, 760);
   await visit("sales");
 });
@@ -528,8 +528,8 @@ test("a long text grows with what is written, and leaves room for its buttons ov
 
 test("nothing is over the end of a long line of a message without a name", async () => {
   for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
-  await has("#thread .message.again:last-child .text", "middle one");
-  await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
+  await has("#thread .exchange:last-child .message.again:last-child .text", "middle one");
+  await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

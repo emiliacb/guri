@@ -42,11 +42,6 @@ test("a chat asks, is answered here, and ends", async () => {
   wait.resolve([call("chat/done", { result: "in page.html" })]);
   await until(() => inColumn("Done").includes("in page.html"));
   expect(inColumn("In progress")).not.toContain("people can buy");
-
-  await key("ctrl+x");
-  for (let i = 0; i < 3; i++) await key("up");
-  await until(() => desktop.nodes().find((node) => node.key === "agent all").ring);
-  await key("escape");
 });
 
 test("one that failed says what went wrong, and is skipped", async () => {

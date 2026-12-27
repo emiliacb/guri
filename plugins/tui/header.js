@@ -7,13 +7,13 @@ import { clean, short } from "./text.js";
 const TOGGLES = { left: "◧", right: "◨" };
 
 /**
- * The name of a view that covers the conversation goes in the place of the one of the channel, with a tab for each agent if it has them.
+ * The name of a view that covers the conversation goes in the place of the one of the channel.
  * @param {any[]} places
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, views: any[], chosen?: any, choose: (agent?: string) => void, sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `chosen` what the keys chose in the center
+ * @param {{ view?: any, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them
  */
-export function headerRow(places, channel, width, { view, views, chosen, sides, go, seek, search, menu, toggle, choose }) {
+export function headerRow(places, channel, width, { view, views, sides, go, seek, search, menu, toggle }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const end = [{ text: paint(90, width < 60 ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
@@ -28,6 +28,5 @@ export function headerRow(places, channel, width, { view, views, chosen, sides, 
     i === parts.length - 1 ? { text: paint(1, cut(title)), ...(!view && { run: seek }) } : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
-  const tabs = (view?.tabs ?? []).flatMap(({ title, path, current, news }) => [paint(90, cut("  ")), { text: paint(!current ? "4;90" : chosen === "tabs" ? 7 : 1, cut(`${title}${news ? " ●" : ""}`)), run: () => choose(path) }]);
-  return rowOf(...button("left"), ...names, ...tabs, ...says, " ".repeat(Math.max(0, room)), ...end);
+  return rowOf(...button("left"), ...names, ...says, " ".repeat(Math.max(0, room)), ...end);
 }
