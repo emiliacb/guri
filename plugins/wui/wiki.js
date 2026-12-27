@@ -1,11 +1,11 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { createWriting, linksIn, pageOf } from "/ui.js";
+import { createWriting } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { button, element } from "./element.js";
 import { createPageBar } from "./format.js";
 import { isNew, keep } from "./keep.js";
-import { messageNodes } from "./markdown.js";
+import { linkPages, messageNodes } from "./markdown.js";
 import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
 
@@ -41,19 +41,6 @@ function holdPlace(text, writer) {
   };
 }
 
-/** Puts a button in the place of each [[name]], but not in a code. */
-function linkPages(node, pages) {
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-  const texts = [];
-  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest("code") && linksIn(walker.currentNode.data).length) texts.push(walker.currentNode);
-  for (const text of texts) text.replaceWith(...text.data.split(/(\[\[[^[\]\n]+\]\])/).map((part) => {
-    const [name] = linksIn(part);
-    if (!name) return part;
-    const isThere = pageOf(pages, name);
-    return Object.assign(button("run", `stop page-link ${isThere ? "" : "missing"}`, isThere ? name : element("span", "", name)), { stop: `link ${name}`, title: isThere ? "" : "There is no page with this name. A click makes it" });
-  }));
-}
-
 /**
  * @param {any} app
  * @param {any} navigation
@@ -73,7 +60,7 @@ export function createWiki(app, navigation, on) {
   });
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
-  /** The headings of the page, which a phone has over the text. On a wide screen they are below the pages, in the left bar. */
+  /** The headings of the page, which a phone has over the text. */
   const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
     const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
     node.classList.toggle("nested", depth > 0);
@@ -87,8 +74,7 @@ export function createWiki(app, navigation, on) {
   function pageNode() {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
     const acts = element("div", "page-acts stop", saves, button("mode", "button small-button mode"));
-    const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }), Object.assign(element("div", "fits"), { role: "listbox", ariaLabel: "Pages that fit" }));
-    late.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay in the field, or its names would go away before the click
+    const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v", title: "Say that all of it is still right" })), late);
     body.write = writing.start;
     acts.stop = body.stop = "text";
@@ -100,28 +86,19 @@ export function createWiki(app, navigation, on) {
     return element("div", "", header, archived, element("details", "outline", element("summary", "", "On this page")), body);
   }
 
-  /** What went wrong, or the pages that complete a link, in the same place. */
-  function drawLate(node, problem, fits, chosen) {
-    const [wrong, list] = node.children;
-    if (isNew(wrong, "problem", problem)) wrong.textContent = problem;
-    if (!isNew(list, "fits", [fits.map(({ title }) => title), chosen])) return;
-    list.replaceChildren(...fits.map(({ title }, i) => Object.assign(button("fit", "button small-button", title), { role: "option", ariaSelected: String(i === chosen), i })));
-    if (fits.length) list.scrollLeft = list.children[chosen].offsetLeft - list.offsetLeft; // scrollIntoView() would move the page too
-  }
-
   function drawPage(node, { text: message, title, mode, body: { edited }, about, outline, archived: gone }, pages) {
     const [top, archived, short, body] = node.children;
     archived.hidden = !gone;
     const [text, writer, foot, late] = body.children;
     const [says, verify] = foot.children;
     field.goesIn(writer);
-    const { isOpen, isHalf, canVerify, problem, fits, chosen, text: words } = writing.update(message, mode);
+    const { isOpen, isHalf, canVerify, problem, text: words } = writing.update(message, mode);
     const content = { ...message.content, text: words };
     const place = mode === "preview" ? () => {} : holdPlace(text, writer);
     body.classList.toggle("writable", isOpen);
     body.classList.toggle("writing", isHalf);
     writer.toggleAttribute("data-empty", !content.text);
-    drawLate(late, problem, fits, chosen);
+    if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
     top.querySelector(".saves").classList.toggle("needed", isHalf);
     const turn = top.querySelector(".mode");
     turn.textContent = mode === "preview" ? "Edit" : "Done";
@@ -132,7 +109,7 @@ export function createWiki(app, navigation, on) {
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
       text.replaceChildren(...messageNodes(app, content, previews));
-      linkPages(text, pages);
+      for (const link of linkPages(text, pages)) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
     short.hidden = !outline.length;
@@ -174,10 +151,6 @@ export function createWiki(app, navigation, on) {
         } else if (pressed.act === "mode") writing.start();
         else writing[pressed.act](center.shown().page.text);
         if (pressed.act === "cancel" || done) on.close();
-        return true;
-      }
-      if (pressed.act === "fit") {
-        writing.complete(pressed.i);
         return true;
       }
       return false;

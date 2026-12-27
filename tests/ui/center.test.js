@@ -56,16 +56,13 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await goes("#sales");
 });
 
-test("a board has its columns, a tab for each agent, and the arrows go from one card to another", async () => {
+test("a board has its columns, and the arrows go from one card to another", async () => {
   await click("Board");
   await chooses("prices");
   await sees("Which one do people");
   await sees("1m 0");
   await press(RIGHT);
   await chooses("header");
-  await click("guri", { after: "Board" });
-  await until(() => !seen().includes("prices"));
-  await click("All", { after: "guri" });
   await press(LEFT);
   await chooses("prices");
   await press("\r");
@@ -239,20 +236,6 @@ test("a notification says the title of a page", async () => {
   await until(() => terminal.output.includes("notify;guri answered in Museums"), "the title");
 });
 
-test("the tabs of a board are over its columns, where the arrows go to another agent", async () => {
-  await opens("Board");
-  await press(UP);
-  await sees("← → change the agent");
-  await press(RIGHT);
-  await until(() => !seen().includes("prices"));
-  await sees("the logo and");
-  await press(LEFT, LEFT); // there is nothing before the first one
-  await sees("prices");
-  await press(DOWN);
-  await chooses("prices");
-  await press(ESCAPE);
-});
-
 test("a page opens at its start, wherever the other one was left", async () => {
   for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");
@@ -270,12 +253,33 @@ test("the headings of a page go to their place, and below it is who links to it"
   await guri.call("PATCH /wiki/pages", { channel, text: `# Flights\n\n${lines("flight")}\n\n# Hotel\n\nIt is near the [[museums]]\n\n${lines("hotel")}`, from: page.body.from }, { person: "emilia" });
   await until(async () => { await press("\x1b[6~"); return seen().includes("Links to this page"); });
   await click("Lisbon trip  It is near the museums");
-  await sees("On this page");
-  await click("Hotel");
+  await sees("flight 0.");
+  await press("\x1b[A"); // the last heading
+  await press("\r");
   await sees("hotel 3.");
   expect(seen()).not.toContain("flight 39.");
   await press("#wiki/museums\r");
   await sees("museums 0.");
+});
+
+test("a link goes to its heading, from a page and from a message, and the copy of one that stays at the top has only its words", async () => {
+  const channel = guri.channelId("wiki/museums");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: `Sleep at [[lisbon trip#Hotel|the hotel]].\n\n${page.body.text}`, from: page.body.from }, { person: "emilia" });
+  await sees("Sleep at the hotel.");
+  await click("the hotel");
+  await sees("hotel 3.");
+  expect(seen()).not.toContain("flight 39.");
+  await press("#sales\r");
+  await goes("#sales");
+  await say(guri, `fly [[lisbon trip#Flights|soon]]\n${Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n")}`, "sales", "emilia");
+  await sees("line 59");
+  await until(() => /fly soon[^]*… \+/.test(seen()), () => `the copy:\n${seen()}`);
+  expect(seen()).not.toContain("[[");
+  await click("soon");
+  await sees("flight 3.");
+  await press("#wiki/museums\r");
+  await sees("Sleep at");
 });
 
 test("the pages are found by what they say", async () => {
@@ -285,7 +289,7 @@ test("the pages are found by what they say", async () => {
   await sees("Lisbon trip");
   await sees("Pages");
   await press("\r");
-  await sees("On this page");
+  await sees("◧ Wiki/Lisbon trip");
   await click("⌕ Search");
   await press("nowhere at all");
   await sees("Create #nowhere at all");

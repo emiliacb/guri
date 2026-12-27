@@ -6,6 +6,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(title).toBe("a b");
   expect(items.map(({ id, parent }) => [id, parent])).toEqual([[1, undefined], [2, 1]]);
   expect(items[0].actions.map(({ key }) => key)).toEqual(["1", "2"]);
+  expect(readView({ rows: [{ id: 1, title: "a", count: 3 }, { id: 2, title: "b", count: "3 <b>" }] }).items.map(({ count }) => count)).toEqual([3, undefined]);
   expect(readView(undefined).items).toEqual([]);
   expect(() => readView({ rows: "text" })).toThrow("have to be a list");
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
@@ -17,7 +18,7 @@ test("a board has its cards in columns, and an empty column stays", () => {
     { title: "Waiting" },
   ] });
   expect([kind, items, columns.map(({ title, cards }) => [title, cards.length])]).toEqual(["board", [], [["Needs attention", 1], ["Waiting", 0]]]);
-  expect(columns[0].cards[0]).toMatchObject({ title: "prices", text: "the plans", note: "", agent: "claude", mark: true, live: false, actions: [{ key: "1", input: { channel: 31 } }] });
+  expect(columns[0].cards[0]).toMatchObject({ title: "prices", text: "the plans", note: "", agent: "claude", mark: true, live: false, needs: false, actions: [{ key: "1", input: { channel: 31 } }] });
   expect(readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "b", note: "Waiting until", at: new Date(2040, 0, 31, 9, 5).getTime() }] }] }).columns[0].cards[0].note).toMatch(/^Waiting until 31 Jan.* 09:05$/);
   expect(() => readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1 }] }] })).toThrow("each card needs an id and a title");
 });

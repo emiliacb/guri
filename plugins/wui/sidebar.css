@@ -33,8 +33,6 @@ nav { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
 .links:has(.row) { flex: 0 1 auto; min-height: 0; max-height: 60%; }
 .links .view-link, .tree > *, .rows > *, .over > *, .archive > * { flex: none; }
 .tree { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; } /* the pages of a wiki can be many, and the views and the channels stay */
-.links [data-starts] { margin-top: 30px; }
-.links [data-starts]::before { content: attr(data-starts); position: absolute; top: -22px; left: 0; color: var(--quiet); font-size: 12px; font-weight: 600; }
 
 .bar { display: flex; gap: 2px; margin: 0 10px 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; border-radius: 9px; background: var(--hover); }
 .tab { flex: 1 0 auto; max-width: 120px; height: 26px; padding: 0 9px; overflow: hidden; border-radius: 7px; color: var(--quiet); font-size: 13px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
@@ -104,7 +102,6 @@ nav { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
 #right:not(.drawer > nav) .top { display: none; }
 #right:not(.drawer > nav) .agent { min-width: 37px; height: 37px; border-radius: 9px; } /* with the air of .tabs and its line, as tall as the header of the center */
 #right:not(.drawer > nav) .agent .avatar { width: 31px; height: 31px; }
-#right .agents { max-width: none; }
 #right:not(.drawer > nav) .tabs { padding: 7px; }
 #right:not(.drawer > nav) .agents { gap: 7px; }
 #right .list { padding-top: 8px; }
