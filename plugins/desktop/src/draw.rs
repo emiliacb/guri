@@ -322,6 +322,7 @@ impl Drawing<'_> {
                     "mid" => made.align(Align::Center),
                     "right" => made.align(Align::End),
                     "cut" => made.truncate(),
+                    "clips" => made.clip_rounded(0.0),
                     _ => made,
                 };
             }
@@ -372,7 +373,7 @@ impl Drawing<'_> {
             made = made.color(ink);
         }
         if let Some(line) = color("border") {
-            made = made.border(1.0, line);
+            made = made.border(number(node.get("thick")).unwrap_or(1.0), line);
         }
         if let Some(line) = color("focused") {
             made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
@@ -490,7 +491,7 @@ impl Drawing<'_> {
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
-        made = drag::drag(node, made, self.ui, self.color("hover"));
+        made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
