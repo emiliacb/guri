@@ -6,7 +6,7 @@ import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
 import { createOrder, inOrder } from "./order.js";
-import { askedIn, callsOf } from "./turns.js";
+import { askedIn, callsOf, wroteIn } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
@@ -14,6 +14,7 @@ const CUT_CHARS = 200_000; // of a turn that was cut, for the next one, which ha
 const RETRY_MS = [5_000, 30_000, 120_000];
 const SEATS = 8; // turns at once when guri opens. It is about what the smallest plan of a provider takes
 const GROW_MS = 60_000;
+const HOLD_MS = 600_000; // a timer does not count while the computer sleeps
 
 /** @typedef {import("./guri.js").Work} Work */
 /** @typedef {import("./guri.js").Seen} Seen */
@@ -34,6 +35,7 @@ export function createWork(guri) {
   let seats = SEATS; // how many turns can ask the models at once
   let halved = 0; // when a model last said that they were too many
   let growing;
+  let waking;
 
   const seated = () => [...working.values()].filter(({ free }) => !free);
 
@@ -43,14 +45,20 @@ export function createWork(guri) {
     guri.chats.wake();
     const turns = order.waiting((key) => working.has(key));
     turns.filter(({ free }) => free).forEach(begin);
+    let until;
     const next = () => {
       const now = seated();
-      const hasRoom = ({ host, wrote }) => wrote || now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host] ?? Infinity);
-      return inOrder(turns.filter((turn) => !working.has(turn.key) && hasRoom(turn)), now)[0];
+      const left = turns.filter((turn) => !working.has(turn.key));
+      const heldUntil = guri.hosts.holds(left, now);
+      const hasRoom = ({ host, wrote }) => wrote || now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
+      until = Math.min(...left.map(heldUntil).filter((time) => time > Date.now()));
+      return inOrder(left.filter((turn) => hasRoom(turn) && !(heldUntil(turn) > Date.now())), now)[0];
     };
     let turn = next();
     for (; turn && seated().length < seats; turn = next()) begin(turn);
     if (turn) growing ??= setTimeout(grow, GROW_MS);
+    clearTimeout(waking);
+    if (until < Infinity) waking = setTimeout(() => guri.call("agent/machines/refresh"), Math.min(until - Date.now(), HOLD_MS)); // it calls pump()
   }
 
   /** While somebody waits only for the models, one more turn can ask them. */
@@ -68,6 +76,7 @@ export function createWork(guri) {
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
   async function stop() {
     clearTimeout(growing);
+    clearTimeout(waking);
     guri.stopping.resolve();
     guri.stopped = true;
     await Promise.all(guri.jobs.values());
@@ -151,7 +160,7 @@ export function createWork(guri) {
   /** Who a turn is for, as a Who has it. */
   function askers(rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked?.starter, host: asked?.host };
+    return { person: asked?.author, starter: asked?.starter, host: asked?.host, wrote: Boolean(wroteIn(rows)) };
   }
 
   /** With a `row` it updates that message. */

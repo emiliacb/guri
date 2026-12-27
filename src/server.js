@@ -14,7 +14,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
-import { readMachines, seenBy } from "./rows.js";
+import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
 export const SOCKET = "guri.sock"; // in the folder of the data
@@ -140,7 +140,6 @@ export function createScreens(guri) {
  * @returns {() => void} closes it
  */
 export function serve(guri) {
-  readMachines(guri);
   const beat = setInterval(guri.beat, BEAT_MS);
 
   async function inputOf(request, url, params) {
