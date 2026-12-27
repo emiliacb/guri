@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
@@ -66,6 +66,22 @@ test("code that does not work is not used, and the screens are told", async () =
   change("{ broken();", "{");
   change("the list of a bot", "the fixed list");
   await until(() => help().then((text) => text.includes("the fixed list"), () => false), "the fixed code", 15_000);
+}, 40_000);
+
+test("what a plugin does on its own starts with the yes of the owner, and ends when it is taken away", async () => {
+  const beats = join(dir, "beats");
+  const isBeating = async () => { const before = existsSync(beats) && readFileSync(beats, "utf8"); await Bun.sleep(300); return existsSync(beats) && readFileSync(beats, "utf8") !== before; };
+  addPlugin(dir, "beat", `export const open = () => { setInterval(() => require("node:fs").writeFileSync(${JSON.stringify(beats)}, String(performance.now())), 50); };`, { "service/beat/open": { function: "open", help: "beats" } });
+  mkdirSync(join(dir, "drafts"), { recursive: true });
+  renameSync(join(dir, "plugins", "beat"), join(dir, "drafts", "beat"));
+  await Bun.sleep(1_000);
+  await enter();
+  expect(await isBeating()).toBe(false);
+  const { sections } = await screen.call("GET /settings", { section: "plugins" });
+  await screen.call("PUT /drafts/:name", sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.beat").change.input);
+  await until(isBeating, "it beats", 10_000);
+  await until(() => enter().then(() => screen.call("DELETE /plugins/:name", { name: "beat" })).then(() => true, () => false), "it is taken away", 10_000); // the gateway can still be opening
+  await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
 test("closing it closes both processes", async () => {

@@ -8,6 +8,7 @@
  * its own with a path that has `settings`, as Path in guri.js says.
  */
 import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
+import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
@@ -198,12 +199,18 @@ function people(guri) {
 }
 
 function plugins(guri) {
-  return [{ options: pluginsOf(guri).map((plugin) => {
+  const all = pluginsOf(guri);
+  const drafts = draftsOf(guri).map(({ name, folder, title, help, version, asks, problem }) => problem
+    ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
+    : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, change: change("PUT /drafts/:name", { name, version }) }));
+  const own = all.filter(({ name }) => guri.plugins.isOwn(name)).map(({ name, title, loses }) => ending(`own.${name}`, title, guri.plugins.folderOf(name), "Take it away",
+    guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name })));
+  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: all.map((plugin) => {
     const { name, title, help, on, running, missing, whens, loses } = plugin;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
-  }) }];
+  }) }, { title: "Made for this guri", options: own }];
 }
 
 function advanced(guri) {
@@ -292,6 +299,14 @@ export const settingsPaths = (guri) => ({
   "PUT /plugins/:name": {
     by: "owner", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
     run: ({ name, on }) => setPlugin(guri, name, on),
+  },
+  "PUT /drafts/:name": {
+    by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
+    run: ({ name, version }) => useDraft(guri, name, version),
+  },
+  "DELETE /plugins/:name": {
+    by: "owner", params: ["name"], help: "stop using a plugin of the folder of the data. It goes back to the folder drafts",
+    run: ({ name }) => takeAway(guri, name),
   },
   "POST /links": {
     by: "person", params: ["bridge", "channel"], help: "write to the bots from another service: get the code to send from there, and what you write there goes to that channel",

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
@@ -383,6 +384,7 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
 
