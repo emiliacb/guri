@@ -6,6 +6,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
+import { readJson } from "./config.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
@@ -94,10 +95,7 @@ export class Plugins {
     }
   }
 
-  manifest(name) {
-    const file = join(this.folderOf(name), "plugin.json");
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  }
+  manifest = (name) => readJson(join(this.folderOf(name), "plugin.json"));
 
   /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, which ones it `needs` to be turned on, and what somebody `loses` without it. */
   about(name) {

@@ -337,7 +337,6 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
     send: (text, channel, quoted) => {
       const before = moves;
