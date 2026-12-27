@@ -122,6 +122,31 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   expect(mark()).toBe(true);
 });
 
+test("Right goes from a title to what it has, and only Left folds it", () => {
+  sides.enter("left", "part channels");
+  sides.press("right");
+  expect([chosen(), sides.hints().part]).toEqual(["#sales", "Channels"]);
+  sides.press("left");
+  sides.press("left");
+  sides.press("right");
+  expect(did.map((one) => one.split(" ").at(-1))).toEqual(['{"part":"channels","folded":true}', '{"part":"channels","folded":false}']);
+  sides.enter("right", "whose work");
+  sides.press("enter");
+  sides.press("ctrl+o");
+  expect([sides.hints().ways, sides.question(), did.length]).toEqual([[{ text: "← → change the tab" }], undefined, 2]);
+});
+
+test("the keys choose what goes in a sidebar without anything, and Escape gives them up", () => {
+  run("right", "part agents", "Hide");
+  sides.enter("right");
+  expect(sides.question()).toMatchObject({ items: [{ title: "Show Agents" }, { title: "Put all as at first" }], chosen: 0 });
+  sides.press("escape");
+  expect(sides.isOpen()).toBe(false);
+  sides.enter("right");
+  sides.press("enter");
+  expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Agents", "Agents", "right"]);
+});
+
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
   expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Agents", "Put all as at first"]]);

@@ -44,7 +44,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
 
   function agents() {
     const { tabs, rows, note, isOpen } = work();
-    const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs };
+    const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs, stays: true, does() {} };
     return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress.state)).length, news: tabs.some(({ news }) => news) };
   }
 

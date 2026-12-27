@@ -40,6 +40,7 @@ export const KEYS = {
     { keys: "enter", does: "opens" },
     { keys: "space", does: "opens and stays", short: "stays" },
     { keys: "master", does: "takes a channel, and the arrows move it" },
+    { keys: "ctrl+z", does: "undoes the last change of the parts, for some seconds", terminal: true },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
     { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true },
     { name: "edge-right", keys: "alt+shift+right", does: "moves its edge to the right", sidebar: true },

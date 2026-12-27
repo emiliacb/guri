@@ -12,6 +12,7 @@ import { waysOf } from "./secrets.js";
 import { readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
 
+export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
 export { MODES, linksIn } from "./center.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";

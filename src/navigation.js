@@ -267,7 +267,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
    */
   function turn(step) {
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages", right: true };
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), center: !center.hasInput() || center.shown()?.kind === "pages", right: !sides.isBare("right") };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -308,7 +308,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
         turn(step);
         return true;
       }
-      if (key === "escape") return escape();
+      if (key === "escape" && !sides.parts?.carried()) return escape();
     }
     if (sides.isOpen()) return sides.press(key);
     const { sticker, word } = (key === "ctrl+o" && words().choosing && words().items[drawer.chosen]) || {};
