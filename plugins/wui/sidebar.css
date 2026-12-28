@@ -117,6 +117,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .parts-move :is(.part-of, .parts-end) { will-change: transform; }
 .part-in { position: relative; }
 .part-body { margin-top: var(--gap); overflow: hidden; }
+.part-top.bare { display: none; }
+.part-top.bare + .part-body { margin-top: 0; }
 .part-body.rolls { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 
 .part-top { position: relative; display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; }

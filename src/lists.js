@@ -89,11 +89,13 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
 
-  function groupOf(ids, now, visible, naming) {
+  function groupOf(ids, now, visible, naming, isAlone) {
     const all = ids.map((id) => byId(parts.all(), id));
     const front = byId(all, frontOf(ids, now));
     const can = hasBody(front, ids);
-    const folded = !can || (isFolded(front, now) && naming !== front.id);
+    const titled = ids.length > 1 || front.list;
+    const bare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id; // without a title it cannot be folded
+    const folded = !can || (!bare && isFolded(front, now) && naming !== front.id);
     const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !folded)]));
     const body = bodies.get(front.id);
     const heads = all.map((part) => {
@@ -113,7 +115,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
         },
       };
     });
-    return { ids, front: front.id, titled: ids.length > 1 || front.list, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : body.rows, isOpen: body.isOpen ?? (() => false) };
+    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : bare && body.rows.length ? [{ ...body.rows[0], leads: front.id }, ...body.rows.slice(1)] : body.rows, isOpen: body.isOpen ?? (() => false) };
   }
 
   /**
@@ -123,7 +125,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    return now[where].map((ids) => groupOf(ids, now, visible, naming));
+    return now[where].map((ids) => groupOf(ids, now, visible, naming, now[where].length === 1));
   }
 
   /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */

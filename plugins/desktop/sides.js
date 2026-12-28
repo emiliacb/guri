@@ -11,7 +11,7 @@ const bodyName = (id) => `body ${id}`;
 /** What is below the title of the part in front, with the height of each row. */
 function bodyOf(app, shift, { rows, note, failed, isShort, isOpen, front }, { rows: all, current, chosen }, side, sign) {
   const isPath = (item) => item.apart === "favorite" ? item.channel === app.state.channel : !item.apart && !item.header && isOpen(item);
-  const drawn = rows.flatMap((item) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, path: isPath(item) }, side, sign).map((node) => ({ ...node, ...shift.of(item, side, front, rows.indexOf(item)) })));
+  const drawn = rows.flatMap((item) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, path: isPath(item) }, side, sign).map((node) => ({ ...node, ...(item.leads && !node.alt && { alt: ["options", item.id, undefined, side] }), ...shift.of(item, side, front, rows.indexOf(item)) })));
   if (note) drawn.push(row({ key: `note of ${front}`, h: ROW, px: 8, wide: true }, text(note, { size: 13, color: failed ? "bad" : "quiet", cut: true, shrink: true, help: note })));
   if (isShort && drawn.length) drawn.push({ ...drawn.pop(), nears: ["grow"] });
   return drawn;
@@ -21,7 +21,7 @@ const openedBefore = new Map(); // how many rows of each list were open, the las
 
 /** One place of a sidebar: a part, or some that are together. `body` is shown apart, so the program still has it while the part folds. */
 function groupNode(app, shift, group, list, side, isList) {
-  const { ids, heads, front, titled, folded, most } = group;
+  const { ids, heads, front, titled, bare, folded, most } = group;
   const drawn = folded ? [] : bodyOf(app, shift, group, list, side, heads.find(({ front: isFront }) => isFront).icon);
   const opened = group.rows.filter((one) => one.unfolded || (one.header && !one.folded)).length;
   const rows = opened < openedBefore.get(front) ? drawn.map((one) => ({ ...one, lasts: 120 })) : drawn; // what folds closes sooner than a row changes its place
@@ -31,7 +31,7 @@ function groupNode(app, shift, group, list, side, isList) {
     here: list.rows.indexOf(head) === list.current, ring: list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
   const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
-  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, opened, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
+  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, ...(bare && { bare }), open: !folded, opened, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
 }
 
 /**

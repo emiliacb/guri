@@ -211,7 +211,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     });
     scroller.addEventListener("contextmenu", (event) => {
       const { row } = rowAt(event.target) ?? {};
-      if (!row || row.page || row.naming || row.empty || row.header || row.apart === "whose" || (row.does && !row.apart)) return;
+      if (!row || (!row.leads && (row.page || row.naming || row.empty || row.header || row.apart === "whose" || (row.does && !row.apart)))) return;
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });

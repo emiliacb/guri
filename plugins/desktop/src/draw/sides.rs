@@ -81,14 +81,17 @@ impl Drawing<'_> {
 
     fn group(&self, part: &Part, is_gone: bool) -> El {
         let ui = self.ui;
-        let made = at_once(rune::el()).key(format!("place {}", part.key)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(ROW + if part.shown > 0.0 { SPACE + part.shown } else { 0.0 }).live_offset(&part.seen.at);
+        let made = at_once(rune::el()).key(format!("place {}", part.key)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(if part.shown > 0.0 { part.group.head() + part.shown } else { ROW }).live_offset(&part.seen.at);
         if part.is_hole {
             return made;
         }
         let held = ui.places.held.as_deref().filter(|id| part.group.has(id));
         let is_held = held.is_some() && part.group.ids.len() == 1;
         let side = self.color("side");
-        let mut inside = at_once(rune::col()).w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]).child(self.head(part));
+        let mut inside = at_once(rune::col()).w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]);
+        if !part.group.bare {
+            inside = inside.child(self.head(part));
+        }
         if is_held {
             inside = inside.radius(PAD).continuous_corners().fill(self.color("raised")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("raised"), inset: false })
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
@@ -107,7 +110,10 @@ impl Drawing<'_> {
                     tx.live_only();
                 });
             }
-            inside = inside.child(at_once(rune::el()).h(SPACE).w_full()).child(body);
+            if !part.group.bare {
+                inside = inside.child(at_once(rune::el()).h(SPACE).w_full());
+            }
+            inside = inside.child(body);
         }
         let made = drag(&part.group.under, made.fill(side), ui, side, side).live_opacity(&part.seen.alpha).child(at_once(rune::el()).fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
         if is_gone { made.inert() } else if is_held || held.is_some() { made.paint_order(1) } else { made }

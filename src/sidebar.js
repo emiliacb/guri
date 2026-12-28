@@ -191,7 +191,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const at = group.rows.findIndex(({ id }) => id === side.naming.id);
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
-    const rows = [...groups.flatMap((group) => [...group.heads, ...group.rows]), ...(where === "left" ? [person()] : [])];
+    const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person()] : [])];
     const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
@@ -350,7 +350,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
-    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id)];
+    const lead = shown && rowIn(shown, id)?.leads; // the first line of a part without a title has its menu too
+    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : [])];
   }
 
   function rowOptions(shown, id) {
@@ -359,7 +360,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (row?.apart === "me") return mineNow();
     if (row?.apart === "part") return parts.options(row.of);
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
-    if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
+    if (!row || row.naming || row.does || row.empty || row.apart === "whose") return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);
     const isPage = keeper?.kind === "pages";
