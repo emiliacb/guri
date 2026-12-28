@@ -55,6 +55,12 @@
   .embed > .open + .text > .code:first-child { padding-right: 80px; }
   .embed > .open + .text > .code:first-child > .copy-code { right: 42px; }
 }
+[data-phone] {
+  .code { padding-right: 46px; }
+  .code > .copy-code { --icon-button: 44px; }
+  .embed > .open + .text > .code:first-child { padding-right: 96px; }
+  .embed > .open + .text > .code:first-child > .copy-code { right: 50px; }
+}
 .embed-title { display: block; font-weight: 650; }
 .embed-title + .text:not(:empty) { margin-top: 4px; }
 .text hr { border: 0; border-top: 1px solid var(--line); }

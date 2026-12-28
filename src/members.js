@@ -56,11 +56,16 @@ export function createMembers(guri) {
 
     /** Takes a person out of every channel, together with the change that asks for it. Their private conversations stay theirs. */
     leaveAll(name, save) {
-      const paths = guri.channelRows().map(({ path }) => path).filter((path) => !guri.pair(path) && guri.isIn(name, path));
-      checkLast(name, paths, () => `${name} is the last one who can read a private channel, and a guest loses the channels where they are. The owner can open it to others first, in config.json`); // its name is not for who asks
+      const gone = guri.channelRows().filter(({ path }) => !guri.pair(path) && guri.isIn(name, path));
+      checkLast(name, gone.map(({ path }) => path), (last) => {
+        const [says, asks] = guri.isPrivate(last) ? ["The owner can ask an agent to open it to others", "Ask the owner to open it to others"] : ["They have to add somebody to it", "Add somebody to it"];
+        guri.onNotice(undefined, `You are the only one who reads #${last}. ${asks}, or nobody can read it without you`, name);
+        return `${name} is the only one who reads a private channel, and a guest leaves all of theirs. ${says} first`; // its name is not for who asks
+      });
       guri.locks.together(() => {
         guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?", name);
         if (guri.sealed) guri.locks.leave(name);
+        guri.offers.leave(name, gone.map(({ id }) => id));
         save();
       });
     },
@@ -78,6 +83,7 @@ export function createMembers(guri) {
       guri.locks.together(() => {
         for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
         if (guri.sealed) guri.locks.leave(name);
+        guri.offers.leave(name, gone.map(({ id }) => id));
         say(channel, by, person, name === person ? `${name} left.` : `${by} took ${name} out${by === person ? "" : ` for ${person}`}.`);
       });
       guri.onSettings();

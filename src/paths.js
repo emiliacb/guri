@@ -16,6 +16,7 @@ import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
+import { offersPaths } from "./offers.js";
 import { laterPaths } from "./later.js";
 import { membersPaths } from "./members.js";
 import { modelPaths } from "./models.js";
@@ -47,14 +48,11 @@ export function createPaths(guri) {
   /** An answer can only move the screen that asked, or the ones of the person, which move if they show the channel of the turn. */
   const checkScreen = ({ screen, person, channel }) => { if (!screen && !guri.screens(person, channel).length) throw new Error("they are not looking at this channel"); };
   const moving = (id) => ({ text: `Moving to ${guri.channelPath(id)}.`, join: id });
-  /** A request has no turn: what changes what a bot remembers has to wait for its place among the messages. */
-  const turnOf = ({ work }) => {
-    if (!work) throw new Error("write it in the channel, as a /command");
-    return work;
-  };
-  /** As turnOf(), in a private conversation: in a channel a bot only gets the messages that name it, so there is nothing to change. */
+  /** A request has no turn: what changes what a bot remembers has to wait for its place among the messages. In a channel a bot only gets the ones that name it, so there is nothing to change. */
   const privateTurnOf = (who, name) => {
-    const work = turnOf(who);
+    const { work } = who;
+    if (!work) throw new Error("write it in the channel, as a /command");
+    needPerson(who);
     if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write @${who.bot} alone to go to yours`);
     return work;
   };
@@ -133,6 +131,7 @@ export function createPaths(guri) {
     const agent = guri.agent(nameOf(name));
     const hex = color && Bun.color(color, "hex");
     if (!agent) throw new Fatal(`there is no agent called ${name}. Write the name without the @`, 404);
+    if (tool && profile !== undefined) needPerson(who);
     if (profile !== undefined && !agent.model && agent.name !== person) throw new Fatal(`only ${agent.name} can change their profile`, 403);
     const isAsked = agent.name === person && !agent.model; // who asks a bot can be another bot
     if (color && !(tool ? agent.name === bot || isAsked : agent.name === person)) throw new Fatal("each one chooses the color of their own name", 403);
@@ -290,7 +289,7 @@ export function createPaths(guri) {
     },
     "PATCH /messages/:id": {
       by: "guest bot", params: ["id", "text", "from?"], help: "change a message, also one of somebody else. What it said before is kept, and nobody is told. from is how many versions it had when you read it, 1 if nobody had changed it: if there are more now, yours is not saved",
-      call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody.",
+      call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody. Write it without the two spaces that read puts before each line after the first.",
       run({ id, text, from = 1 }, who) {
         const message = messageOf(id, who);
         if (guri.people.isGuest(personOf(who)) && message.author !== personOf(who)) throw new Fatal("a guest only changes their own messages", 403);
@@ -320,11 +319,13 @@ export function createPaths(guri) {
     },
     ...picturesPaths(guri),
     ...stickersPaths(guri, messageOf),
+    ...offersPaths(guri, messageOf),
     "GET /agents": { by: "guest", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
       by: "admin bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
       tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
       run({ name, model, profile }, who) {
+        needPerson(who);
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
         guri.saveAgent({ name, model: model || null, password: null, creator: actorOf(who) });
         editAgent({ name, profile }, who);

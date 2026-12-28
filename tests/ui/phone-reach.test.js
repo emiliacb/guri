@@ -1,0 +1,105 @@
+/** What a phone has to leave room for: what a finger presses, what is read, and the camera. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
+const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
+const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
+const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+
+async function tap(selector, text = "") {
+  await has(selector, text);
+  await still();
+  const at = await value(`(() => { const one = [...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)})); one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+async function visit(name) {
+  await tap('#header [aria-label="Show the left sidebar"]');
+  await has("#left");
+  await until(async () => (await boxOf("#left")).left === 0, "the drawer is in its place");
+  await tap("#left .channel .open", name);
+  await opens(`#${name}`);
+  await gone("#left");
+}
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  await open();
+  await login();
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
+}, 30_000);
+afterAll(close);
+
+test("a setting with a long choice leaves room to read what it is", async () => {
+  await size(320, 640);
+  await value("location.hash = '#/settings/advanced'");
+  await has("#page .setting > .control button");
+  expect(await value('Math.min(...[...document.querySelectorAll("#page .setting > .control:not(:empty)")].map((one) => one.parentNode.firstElementChild.offsetWidth))')).toBeGreaterThanOrEqual(150);
+  await size(390, 760);
+  await value("history.back()");
+  await has("#header");
+});
+
+test("the filters of a board are not under the camera of a phone on its side", async () => {
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47 } });
+  await size(700, 360);
+  await value("location.hash = '#/board'");
+  await tap(".filter-button");
+  await has(".sheet .choice", "Any time");
+  await still();
+  const { left, right } = await boxOf(".sheet .choice");
+  expect([left >= 47, right <= 653]).toEqual([true, true]);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".sheet .choice");
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  await size(390, 760);
+});
+
+test("a piece of the search does not stay as under the mouse after a finger", async () => {
+  await value('document.body.append(Object.assign(document.createElement("button"), { className: "piece", textContent: "from" }))');
+  const color = () => value('getComputedStyle(document.querySelector("body > .piece")).backgroundColor');
+  const before = await color();
+  await cdp("DOM.enable");
+  await cdp("CSS.enable");
+  const { root } = await cdp("DOM.getDocument");
+  const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "body > .piece" });
+  await cdp("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+  expect(await color()).toBe(before);
+  await value('document.querySelector("body > .piece").remove()');
+});
+
+test("a button of a page of the settings is 44 points", async () => {
+  await value("location.hash = '#/settings/profile'");
+  await has("#page button", "Edit");
+  expect(await value('[...document.querySelectorAll("#page .page button.button, #page .sections .top button")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
+  await value("history.back()");
+  await has("#header");
+});
+
+test("what is pressed around the field is 44 points, and does not make it taller", async () => {
+  await visit("sales");
+  expect(await value('[...document.querySelectorAll("#where .place, #where .host, #box .add, #box .send")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
+  expect(await value('document.querySelector("#box").offsetHeight - document.querySelector("#field").offsetHeight')).toBeLessThanOrEqual(2);
+  expect(await value('(({ right, top }) => Boolean(document.elementFromPoint(right - 1, top + 22).closest(".add")))(document.querySelector("#box .add").getBoundingClientRect())')).toBe(true);
+});
+
+test("what is pressed in a message and in the search is 44 points", async () => {
+  guri.send("```js\n1\n```", { channel: guri.channelId("sales"), author: "emilia" });
+  await visit("sales");
+  await has("#thread .code > .copy-code");
+  const small = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight)).filter((size) => size < 44)`);
+  expect(await small("#thread .copy-code, #thread .message-acts .more")).toEqual([]);
+  await tap('#header [aria-label^="Search"]');
+  await has(".options .operator");
+  expect(await small(".options .option")).toEqual([]);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".places");
+});
+
+test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
