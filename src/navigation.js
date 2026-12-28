@@ -566,8 +566,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
     turnColumn() {
       if (center.goesBack() && state.isNarrow) return center.back();
+      const hides = sides.column().isBeside; // the keys can be what shows it
       sides.close();
-      state.hidesColumn = sides.column().isBeside;
+      state.hidesColumn = hides;
     },
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },
