@@ -9,7 +9,7 @@ import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { createLog } from "./log.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
-import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
+import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, pathsOf, placeIn } from "./links.js";
 import { aboutOf, textOf } from "./page-text.js";
 import { CHOOSE, EMPTY, placesOf } from "./none-open.js";
 import { profileOf } from "./profile.js";
@@ -316,7 +316,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
-    const output = await edit(`${pagesPath(app).replace("GET", "POST")}/pages`, { name, inside });
+    const output = await edit(pathsOf(app).create, { name, inside });
     if (output) go(output.join);
     redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
@@ -362,7 +362,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       !archived && { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
-      canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
+      canVerify(text) && { title: "verifies it", key: "v", run: () => edit(pathsOf(app, path).verify, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: text.content.text, title: `Changes of ${title}`, restore: archived ? undefined : (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...(mode === "source" ? [] : codeStops(body.text, "page")),

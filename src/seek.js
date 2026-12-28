@@ -138,8 +138,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? storedAs(name) : `#${name}`);
     const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
-    const created = !app.can("member") || !name || values.length || exists || !(view ? isPath(name.toLowerCase()) : canBeMade(full)) ? []
-      : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
+    const created = !app.can("member") || !name || values.length || exists || !(view ? view.paths && isPath(name.toLowerCase()) : canBeMade(full)) ? []
+      : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(view.paths.create, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${foundAs(full)}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
   }
