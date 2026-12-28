@@ -6,6 +6,13 @@ const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than t
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
+/** The hour, with the day only if it is another day than the one that the line says by being there. Put together here, because each place writes a date its own way. */
+function goesOn(resets, said) {
+  const at = new Date(resets);
+  const hour = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return resets - said < 86_400_000 ? `at ${hour}` : `from ${at.getDate()} ${at.toLocaleString("en-GB", { month: "short" })} at ${hour}`;
+}
+
 /** What a message says of its last change, below its text. */
 export const editedBy = ({ author, at }) => `edited by ${author}, ${when(at)}`;
 
@@ -46,7 +53,7 @@ function inOrder(messages) {
  */
 export function threadOf(messages, busy) {
   // When an account has its limit again is said with the clock of who reads.
-  const sorted = inOrder(messages).map((one) => one.content.resets ? { ...one, content: { ...one.content, text: `${one.content.text}. It can go on at ${when(one.content.resets)}` } } : one);
+  const sorted = inOrder(messages).map((one) => one.content.resets ? { ...one, content: { ...one.content, text: `${one.content.text}. It can go on ${goesOn(one.content.resets, one.at)}` } } : one);
   // What /clear answers. Only the last one gets a line: the bots do not see what is above it.
   const cleared = sorted.findLast(({ content }) => content.system && /starts? fresh\. The messages are still saved/.test(content.text));
   const items = [];

@@ -78,7 +78,7 @@ function toPrompt(messages) {
 function problemOf(text) {
   const problem = cut(text || "it did not answer", 300);
   if (/ 401 /.test(problem)) return Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-  const [, limit] = /hit your (.+? limit)/.exec(problem) ?? [];
+  const [, limit] = /hit your ((?:.+? )?limit)/.exec(problem) ?? [];
   return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) }, limit && { reached: `its ${limit}`, resets: resetsAt(problem) });
 }
 
