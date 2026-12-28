@@ -101,7 +101,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
   app.onGoal = (place, stays) => {
     const who = place.startsWith("@") ? place.slice(1).split("/")[0] : undefined;
-    const ways = who && !isAgent(app, who) ? [[`Ask ${who}`], ["I do it", true]] : [[`Create ${place}`]];
+    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${who}`], ["I do it", true]] : [[`Create ${place}`]];
     seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
     redraw();
   };
@@ -549,7 +549,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     done: () => done?.text,
     picked: () => picked,
     /** What withOpened() says of what threadOf() gives. */
-    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id)),
+    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name),
     /** What there is while no conversation is open, as recentOf() says. */
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */

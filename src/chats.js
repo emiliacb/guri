@@ -75,7 +75,8 @@ export function createChats(guri) {
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
-  const isArchived = (chat) => chat.asker ? isPutAway(chat) : lastAsk(chat).id <= (chat.opening.content.archived?.id ?? 0);
+  /** One that is closed is not known, as load() says, so it is neither archived nor done until somebody opens it. */
+  const isArchived = (chat) => Boolean(chat) && (chat.asker ? isPutAway(chat) : lastAsk(chat).id <= (chat.opening.content.archived?.id ?? 0));
 
   /** What stopped a chat, until a person writes in it, also before if it was not read yet, or whoever opened it sends it something. What the chats that it opened send waits. */
   function stopOf({ opening, rows }) {
@@ -100,6 +101,7 @@ export function createChats(guri) {
   /** Whether the goal of a chat was met. */
   function isDone(channel) {
     const chat = known.get(channel);
+    if (!chat) return false;
     if (isArchived(chat)) return chat.opening.content.archived.as === "done";
     if (chat.asker) return lastMove(chat)?.content.end.done !== undefined;
     return !decide(guri.stateOf(chat.agent, channel)) && lastWord(chat)?.content.end?.done !== undefined;
@@ -118,6 +120,7 @@ export function createChats(guri) {
 
   /** When what waits for a chat could go on. One that is done can be archived later. */
   function endOf(chat) {
+    if (!chat) return 0;
     const word = lastWord(chat);
     return word?.content.end?.done !== undefined ? word.at : chat.opening.content.archived?.at ?? word?.at ?? 0;
   }
@@ -262,7 +265,8 @@ export function createChats(guri) {
 
   /** A person asks the other one of a private conversation, an agent or a person, for something. `place` is where they asked it, which says the host. Between people, with `mine` the author does it for the other one. */
   function ask(path, author, goal, { host, place, mine, ...sent }) {
-    const { name, model } = guri.pair(path).find((one) => one.name !== author);
+    const pair = guri.pair(path);
+    const { name, model } = pair.find((one) => one.name !== author) ?? pair[0]; // it can be a conversation with oneself
     return start(path, author, goal, { ...sent, ...(model ? { host: guri.hosts.choose(host, author, place) } : { to: mine ? author : name }) });
   }
 

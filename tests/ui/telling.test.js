@@ -56,6 +56,12 @@ afterAll(() => {
 test("the page has a button for each thing, and the field takes the words", async () => {
   await browser.write("@ana/contract");
   await browser.has("#telling", "ana asked you for this");
+  expect(await browser.value('document.querySelectorAll("#left .part-turn[style*=opacity]").length')).toBe(0);
+  await browser.click('#right .agent[title="ana"]');
+  await browser.gone("#right .row", "contract");
+  await shoot("page-activity-ana");
+  await browser.click('#right .agent[title="Everybody"]');
+  await browser.has("#right .row", "contract");
   await shoot("page-asked");
   await browser.click("#telling button", "Ask");
   await browser.has("#telling", "What do you need to know?");

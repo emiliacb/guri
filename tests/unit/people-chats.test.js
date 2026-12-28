@@ -190,6 +190,16 @@ test("who promises something is in charge of it", async () => {
   expect([await stepFor(ana), await stepFor(emilia)]).toEqual(["Waiting for you", "Waiting for ana"]);
 });
 
+test("what somebody asks themselves is theirs, also from a message", async () => {
+  const { emilia } = await enter();
+  const { join } = await emilia.ask("POST /channels", { channel: "@emilia/taxes", goal: "the taxes are paid" });
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "emilia", by: "emilia", state: "todo", on: "emilia" });
+  await emilia.ask(`POST /channels/${join}/progress`, { is: "done" });
+  const { id: quote } = await emilia.ask("POST /messages", { channel: "@emilia", text: "buy bread" });
+  const thread = await emilia.ask("POST /messages", { channel: "@emilia", text: "and milk", quote, thread: true });
+  expect(guri.chats.rowOf(thread.join)).toMatchObject({ agent: "emilia", on: "emilia" });
+});
+
 test("who is in charge starts, asks, cannot and waits, and any of the two ends it", async () => {
   const { emilia, ana } = await enter();
   const channel = (await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" })).join;

@@ -144,6 +144,19 @@ test("a chat between two people is there again when one of them comes back", asy
   expect((await ana.ask("GET /channels")).find(({ id }) => id === join).progress).toMatchObject({ agent: "emilia", state: "working" });
 });
 
+test("what waits for a chat of two people goes on waiting while that one is closed", async () => {
+  const from = guri.channelId("terminal");
+  const id = guri.chats.start("ana/emilia/ropes", "emilia", "the ropes are new", { text: "buy ropes", from, to: "ana", offered: "guri" });
+  const after = guri.chats.start("guri/emilia/knots", "guri", "the knots are drawn", { text: "draw them", from, waits: [id], sent: true });
+  reopen();
+  guri.pump();
+  expect([guri.chats.has(id), guri.chats.rowOf(after)]).toMatchObject([false, { state: "todo", waits: [id] }]);
+  expect(Object.values(guri.chats.waitedBy(after))).toEqual(["not done yet"]);
+  await ana.ask(`POST /channels/${id}/progress`, { is: "done" });
+  await settle(guri);
+  expect(guri.chats.rowOf(after).waits).toEqual([]);
+});
+
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));

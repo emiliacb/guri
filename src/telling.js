@@ -51,8 +51,10 @@ export function createTelling({ app, field, edit, go, isAsked, warn }) {
   /** A chat between two people, as who looks has it. */
   function chatOf(channel) {
     const { name, progress } = byId(app.places(), channel) ?? {};
+    const me = app.me().name;
     if (!progress || isAgent(app, progress.agent)) return undefined;
-    return { ...progress, other: name.slice(1).split("/")[0], isMine: progress.agent === app.me().name, isOver: ["done", "archived"].includes(progress.state) };
+    const other = name.slice(1).split("/")[0];
+    return { ...progress, other, isAlone: other === me, isMine: progress.agent === me, isOver: ["done", "archived"].includes(progress.state) };
   }
 
   const tell = (channel, is, more) => edit("POST /channels/:channel/progress", { channel, is, ...more });
@@ -63,7 +65,7 @@ export function createTelling({ app, field, edit, go, isAsked, warn }) {
 
   /** What can be said now, the first the one that is most likely. */
   function movesOf(channel) {
-    const { isMine, isOver, state: is } = chatOf(channel) ?? {};
+    const { isMine, isAlone, isOver, state: is } = chatOf(channel) ?? {};
     const says = (title, one) => ({ title, is: one, run: () => { tell(channel, one); } });
     const writes = (title, one) => ({ title, is: one, run() {
       if (state.channel !== channel) go(channel);
@@ -73,7 +75,7 @@ export function createTelling({ app, field, edit, go, isAsked, warn }) {
     if (is === undefined) return [];
     if (isOver) return [says("Open again", "reopened")];
     if (!isMine) return [says("Done", "done")];
-    return [is !== "working" && says("Start", "started"), says("Done", "done"), writes("I can't", "failed"), is !== "needs" && writes("Ask", "asks"), writes("Not before", "waits")].filter(Boolean);
+    return [is !== "working" && says("Start", "started"), says("Done", "done"), !isAlone && writes("I can't", "failed"), !isAlone && is !== "needs" && writes("Ask", "asks"), writes("Not before", "waits")].filter(Boolean);
   }
 
   function now() {
@@ -81,10 +83,10 @@ export function createTelling({ app, field, edit, go, isAsked, warn }) {
     return isMine && !isOver ? writing : undefined;
   }
 
-  function lineOf({ agent, by, other, isMine, state: is, until }) {
+  function lineOf({ agent, by, other, isAlone, isMine, state: is, until }) {
     const who = isMine ? "You" : agent;
     return {
-      todo: isMine ? by === agent ? `You said to ${other} that you do this` : `${other} asked you for this` : `Waiting for ${agent}`,
+      todo: isAlone ? "Not started" : isMine ? by === agent ? `You said to ${other} that you do this` : `${other} asked you for this` : `Waiting for ${agent}`,
       working: `${who} started`, waiting: until && `${who} ${isMine ? "go" : "goes"} on at ${when(until)}`,
       needs: `Waiting for the answer of ${other}`, done: "Done", archived: "Archived",
     }[is];

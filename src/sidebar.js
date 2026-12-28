@@ -5,7 +5,7 @@
  */
 
 import { agentOptions, awayOptions, levelOptions } from "./alerts.js";
-import { hasGoal, hasProgress, workOf } from "./jobs.js";
+import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
@@ -79,8 +79,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   const isNew = ({ id }) => app.unseen(id) > 0;
   /** A chat with an agent, or a subchannel with a goal that one opened, which is only at the right, and so not with the conversations. */
   const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
-  /** Whether one at the right has something for the person: only a chat with an agent says it by its state. */
-  const calls = (one) => hasProgress(one) ? one.progress.state === "needs" : isNew(one);
+  /** Whether one at the right has something for the person: only one with somebody in charge says it by its state. */
+  const calls = (one) => hasProgress(one) ? isFor(one.progress, app.me()?.name) : isNew(one);
   /** The view where a channel is shown. */
   const keeperOf = ({ name }) => viewOf(app.views(), name);
 
@@ -155,10 +155,11 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
-    const { tabs, rows: all } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, only: state.only, isFolded: (part) => state.folded[part] ?? true });
     const rows = all.map((row) => row.part === "goals" && isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
-    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
+    const talk = agent && (agent !== app.me()?.name || app.places().some(({ name }) => name === `@${agent}`)) ? [talkWith(agent)] : []; // most write nothing to themselves
+    return { tabs, rows: [...talk, ...rows], note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
@@ -233,7 +234,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function near(step, waits) {
     const { items, isOpen } = channels(waits);
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(isChat)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;

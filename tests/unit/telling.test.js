@@ -26,6 +26,11 @@ test("each one is offered what they can say, and nobody anything in the chat of 
   expect(telling.shown()).toBeUndefined();
 });
 
+test("to oneself there is nobody to ask", () => {
+  app.places = () => [{ id: 31, name: "@ana/taxes", progress: { ...chat, by: "ana" } }];
+  expect([telling.shown().says, titles()]).toEqual(["Not started", "Start,Done,Not before"]);
+});
+
 test("what needs words is written in the field, and it is a message again after it or if it is cancelled", async () => {
   press("Start");
   expect(sent.pop()).toEqual({ channel: 31, is: "started" });

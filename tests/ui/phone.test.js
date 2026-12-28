@@ -443,7 +443,7 @@ test("whose work it is can be chosen in a row of avatars, below the title of the
   const [top, row, all] = [await boxOf("#right .part-top"), await boxOf("#right .agents"), await boxOf("#right .agent")];
   expect(row.top).toBeGreaterThanOrEqual(top.bottom);
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
-  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of all the agents"], ["", "The work of guri"]]);
+  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
   await swipe(90, 340, { y: all.top + 26 });
   expect((await boxOf("#right")).right).toBe(390);
   await tap('#right .agent[aria-label$="guri"]');

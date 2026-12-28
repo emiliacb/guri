@@ -55,9 +55,9 @@ const rootRow = ({ id, name, title, alert, unseen }, how, side) => row({ key: `r
   unseen > 0 && row({ px: 6 }, text(unseen, { size: 12, weight: 600, tabular: true, label: "Something new", role: "status", key: `new in ${id}` })),
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
-/** All the agents, or one. */
-const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, scroll: "x", drags: true, wide: true, gap: 6, role: "navigation", label: "Agents", ...ringed(how), radius: CORNER.medium }, tabs.map(({ title, path, current, news }) => row({
-  key: `agent ${path ?? "all"}`, h: 34, minw: 34, radius: 34 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: path ?? "All agents", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
+/** The work of everybody, or of one. */
+const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, scroll: "x", drags: true, wide: true, gap: 6, role: "navigation", label: "Whose work", ...ringed(how), radius: CORNER.medium }, tabs.map(({ title, path, current, news }) => row({
+  key: `agent ${path ?? "all"}`, h: 34, minw: 34, radius: 34 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
 }, path ? avatar(app, path, 26) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(4, 4, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 
 /** The work of an agent in a channel, or the conversation with one. */
