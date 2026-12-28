@@ -43,22 +43,22 @@ export function createQuotes(guri) {
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
     sourceOf: (channel) => sources.get(channel),
     /** Writes in the thread of a message of a channel, which is made with its first answer. In a private conversation it is a chat, and that answer is its goal. @returns {number} its channel */
-    thread(text, { channel, author, quote, host }) {
+    thread(text, { channel, author, quote, host, once }) {
       const id = check(quote, channel);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
       const said = text.replace(/^\//, " /"); // it is not a command
-      if (known) return guri.send(said, { channel: known, author, host }).channel;
+      if (known) return guri.send(said, { channel: known, author, host, once }).channel;
 
       const above = guri.channelPath(channel);
       const words = text.replace(/\[image [^\]]*\]/g, "").trim();
       const place = { id: channel, path: above };
       if (guri.pair(above)) {
         guri.needAccounts(author, guri.botsIn(above));
-        return guri.chats.ask(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host, place });
+        return guri.chats.ask(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host, once, place });
       }
       const path = pathFrom(guri, above, words, "thread");
       guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } }).channel)();
+      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, once, host: guri.hosts.choose(host, author, place) } }).channel)();
       guri.pump();
       return made;
     },

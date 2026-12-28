@@ -136,6 +136,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [by]
  * @property {boolean} [cut]
  * @property {string} [host]
+ * @property {number} [once]
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
@@ -903,10 +904,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string }} from `host` is the one that they chose
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote, sticker, host }) {
+  send(text, { channel: target, author, via, quote, sticker, host, once }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -914,7 +915,7 @@ export class Guri extends Db {
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     if (quote) quote = this.quotes.check(quote, channel);
     this.needAccounts(author, this.wakes(text, path, author, quote));
-    const message = this.dispatch({ channel, author, content: { text, via, quote, sticker, host: this.hosts.choose(host, author, { id: channel, path }) } });
+    const message = this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } });
     this.pump();
     this.offers.hear(message);
     return message;
