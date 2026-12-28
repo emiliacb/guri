@@ -88,7 +88,7 @@ test("an agent with a profile that the owner has not accepted says it there", as
   await press("@guri");
   await until(() => nodes().find(({ label }) => label === "Gateway computer cannot be used now"), "it says so");
   await press("host");
-  await press("Gateway computer · cannot be used now");
+  await press("Auto: nothing runs, as Gateway computer cannot be used now");
   await sees("you have not accepted the profile of its agent");
   guri.people.accept("guri", "emilia");
   guri.onChange();
