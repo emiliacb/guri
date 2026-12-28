@@ -40,16 +40,18 @@ const optionsOf = async (name) => {
   await value(`[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes(${JSON.stringify(name)})).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
 };
 
+const isNew = () => until(() => value('!globalThis.isOld && Boolean(document.querySelector("#left .row"))'), "the page is loaded again");
 async function reload() {
   await value("globalThis.isOld = true");
   await cdp("Page.reload");
-  await until(() => value('!globalThis.isOld && Boolean(document.querySelector("#left .row"))'), "the page is loaded again");
+  await isNew();
 }
 
 test("with one there is only how to add another, in the menu of the person", async () => {
   await click(".me");
   await has(".menu .item", "Add a workspace");
   expect((await items()).filter((one) => /workspace|list/.test(one))).toEqual(["Add a workspace"]);
+  await value('document.querySelector("#field").value = "half written"; globalThis.isOld = true');
   await click(".menu .item", "Add a workspace");
   await has("ui-dialog-content input");
   expect(await value('[...document.querySelectorAll("ui-dialog-content ui-field-label")].map((one) => one.textContent)')).toEqual(["Address"]);
@@ -57,12 +59,9 @@ test("with one there is only how to add another, in the menu of the person", asy
   await has(".problem", "https");
   await value('document.querySelector("ui-dialog-content input").value = ""');
   await write(address);
-  await until(() => value('!document.querySelector("ui-dialog-content")'), "the dialog closes");
-  await click(".me");
-  await has(".menu .item", `This computer ${door.port}`);
-  expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([`${MINE} ${PORT}`, `This computer ${door.port}`, "Add a workspace"]); // the page can ask it when it is loaded again
-  expect(errors.splice(0).filter((one) => !one.includes("connect-src"))).toEqual([]);
-  await reload();
+  await isNew();
+  expect(await value('document.querySelector("#field").value')).toBe("half written");
+  await value('document.querySelector("#field").value = ""');
   await click(".me");
   await has(".menu .item", THEIRS);
   expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);

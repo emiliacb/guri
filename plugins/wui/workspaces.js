@@ -28,10 +28,10 @@ export function createWorkspaces({ app, copy }) {
   /** With the names as they are read. */
   const named = () => tellApart(all().map(({ address, name = nameFor(address) }) => ({ address, name })));
   const name = () => named().find(isHere).name;
-  /** Says to the gateway which origins this page can ask for their name, the next time that it is loaded. */
+  /** Says to the gateway which origins this page can ask for their name, the next time that it is loaded. With strict the cookie would not go when the person comes from another workspace. */
   function allow() {
     const others = all().filter((one) => !isHere(one)).map(({ address }) => address);
-    document.cookie = [`guri-workspaces-${location.port}=${others.join("|")}`, "path=/", "samesite=strict", `max-age=${others.length ? COOKIE_S : 0}`, ...(location.protocol === "https:" ? ["secure"] : [])].join("; ");
+    document.cookie = [`guri-workspaces-${location.port}=${others.join("|")}`, "path=/", "samesite=lax", `max-age=${others.length ? COOKIE_S : 0}`, ...(location.protocol === "https:" ? ["secure"] : [])].join("; ");
   }
   function save(list) {
     localStorage.setItem(placeOf(), JSON.stringify(list));
@@ -57,6 +57,7 @@ export function createWorkspaces({ app, copy }) {
     if (origin === here.address) return "This is the one that is open";
     save([...all().filter((one) => one.address !== origin), { address: origin }]);
     if (link) location.assign(link);
+    else location.reload(); // or it could not ask the new one for its name
   } });
 
   async function leave() {

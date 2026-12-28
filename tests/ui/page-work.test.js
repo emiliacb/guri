@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const at = Date.now();
 const prices = { id: 77, failed: false, text: "Which price do people see first?", questions: [
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
@@ -118,6 +118,9 @@ test("a question is answered with the mouse, and with words", async () => {
   await click("#question .button", "Back");
   await has("#question .option[aria-pressed='true']", "Month");
   await write("by week");
+  await has("#question", "2 of 2");
+  await cdp("Page.reload");
+  await until(() => value('performance.getEntriesByType("navigation")[0].type === "reload" && Boolean(document.querySelector("#question"))'), "the page is loaded again");
   await has("#question", "2 of 2");
   await click("#question .option", "Free");
   await click("#question .button", "Send");
