@@ -26,7 +26,7 @@ export const OF_AGENTS = {
 
 /** What config.json can say, besides the shortcuts, the sidebars and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
 export const FIELDS = {
-  server: ["listen", "url", "proxies", "web"],
+  server: ["name", "listen", "url", "proxies", "web"],
   defaults: ["bots", "private", ...Object.keys(DEFAULTS), ...Object.keys(OF_AGENTS)],
   shortcuts: ["move_key", "people"],
 };
@@ -91,6 +91,19 @@ export const setDefaults = (guri, values) => setValues(guri, DEFAULTS, values, (
 
 /** Changes how an agent works. */
 export const setAgent = (guri, name, values) => setValues(guri, OF_AGENTS, values, (config, given) => { config.agents = { ...config.agents, [name]: { ...config.agents?.[name], ...given } }; });
+
+const NAME_CHARS = 60;
+
+/** What the screens call this guri. Without one they say its address. */
+export function setName(guri, name = "") {
+  const given = String(name).replace(/\s+/g, " ").trim();
+  if (given.length > NAME_CHARS) throw new Fatal(`the name has at most ${NAME_CHARS} characters`, 400);
+  changeConfig(guri, (config) => {
+    const { name: _, ...server } = config.server ?? {};
+    config.server = given ? { ...server, name: given } : server;
+    if (!Object.keys(config.server).length) delete config.server;
+  });
+}
 
 /** Changes what a plugin has under a name of its own, but not whether it is on. An empty value goes away, and so does the name with its last one, because having it is what turns on a path with `when`. */
 export const setOwn = (guri, name, values) => changeConfig(guri, (config) => {

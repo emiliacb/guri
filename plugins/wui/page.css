@@ -266,7 +266,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 /* ─── The door ─── */
 
 #door { display: grid; place-items: center; height: 100%; overflow: auto; padding: 20px; }
-#door form { display: grid; gap: 14px; width: min(100%, 320px); }
+#door > * { display: grid; gap: 14px; width: min(100%, 320px); }
 #door h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; }
 #door h1 + p { margin: -8px 0 6px; color: var(--quiet); }
 #door .button { width: 100%; height: 40px; }

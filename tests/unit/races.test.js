@@ -1,5 +1,8 @@
 /** Many calls at once to what changes the same thing: one wins and the other knows it. */
 import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openRemote } from "../mcp-remote.js";
 import { client, createData, createGateway } from "../setup.js";
 
 const guri = createGateway(createData());
@@ -107,4 +110,23 @@ test("who loses their access while they log in or change their password does not
     expect(await losing(name, step, () => statusOf(guest, `PUT /agents/${name}/password`, { code, password: "a long password" }))).toEqual([403]);
     expect(hasNothing(name)).toEqual([null, [], false]);
   }
+});
+
+test("of two yes to a draft, one puts it to use and the other is told", async () => {
+  const draft = join(guri.dir, "drafts", "extra");
+  mkdirSync(draft, { recursive: true });
+  writeFileSync(join(draft, "extra.js"), "export const a = () => ({});");
+  writeFileSync(join(draft, "plugin.json"), JSON.stringify({ "extra/a": { function: "a", help: "does nothing" } }));
+  const { sections } = await emilia.ask("GET /settings?section=plugins");
+  const { version } = sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.extra").change.input;
+  const [one, other] = await Promise.allSettled([emilia.ask("PUT /drafts/extra", { version }), emilia.ask("PUT /drafts/extra", { version })]);
+  expect([one.value?.text ?? other.value?.text, one.reason?.message ?? other.reason?.message]).toEqual(["extra is on.", "extra has a yes already, which is being done"]);
+});
+
+test("of two MCP servers with one name that are added at once, one is kept", async () => {
+  const fake = openRemote();
+  const add = [emilia, "POST /mcp/servers", { name: "one", url: fake.url }];
+  expect((await Promise.all([statusOf(...add), statusOf(...add)])).sort()).toEqual([200, 409]);
+  expect((await emilia.ask("GET /mcp/servers")).servers.map(({ name }) => name)).toEqual(["one"]);
+  fake.close();
 });

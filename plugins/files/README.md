@@ -8,7 +8,7 @@ It works with nothing to set up. Ask an agent to share a file of its computer, l
 
 ## With a bucket
 
-A bucket of Cloudflare R2, or of anything with the API of S3, adds a copy of the home of each computer of an agent, one for each agent, channel and person, which goes back to a new computer. New shared files go there too, and are opened with links that last 1 hour. The ones from before stay in the gateway, in the same tab.
+A bucket of Cloudflare R2, or of anything with the API of S3, adds a copy of the home of each computer of an agent, one for each agent, channel and person, which goes back to a new computer. Who gets the name of a person who was removed is somebody else, and gets nothing of the copies before. New shared files go there too, and are opened with links that last 1 hour. The ones from before stay in the gateway, in the same tab.
 
 ```json
 "plugins": { "files": { "endpoint": "https://<account>.r2.cloudflarestorage.com", "bucket": "guri", "access_key_id": "…" } }
