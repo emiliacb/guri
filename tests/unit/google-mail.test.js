@@ -109,15 +109,15 @@ test("what Google says when it fails has no token, and no message has one", asyn
 test("with machines of their own for the agents, none of them gets anything of the account", async () => {
   const boat = openBoat();
   guri.keys["boat-api-key"] = "boat_test";
-  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, boat: { url: boat.url } } });
+  const before = guri.config;
+  guri.saveConfig(guri.config = { ...before, defaults: { ...before.defaults, host: "boat" }, plugins: { ...before.plugins, boat: { url: boat.url } } }); // without the host Auto takes a place that needs no key
   guri.opened = guri.config;
   guri.readPaths();
   expect(await use(guri, SEARCH)).toContain("for emilia");
   await guri.call("bash/run", { command: "true" }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal") });
   expect(boat.boxes).toHaveLength(2); // the one of the turn that searched, and the one of the command
   expect(JSON.stringify([boat.requests, boat.commands])).not.toMatch(/ACCESS-|REFRESH-|GOCSPX|for emilia|google/);
-  const { boat: _, ...plugins } = guri.config.plugins;
-  guri.saveConfig(guri.config = guri.opened = { ...guri.config, plugins });
+  guri.saveConfig(guri.config = guri.opened = before);
   guri.readPaths();
   boat.close();
 });
