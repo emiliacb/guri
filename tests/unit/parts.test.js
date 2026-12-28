@@ -9,17 +9,17 @@ const LISTS = {
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
   "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
 };
-let views, lists, app, sides, did, told, me, asked, answers, sought, naming;
+let views, lists, app, sides, did, told, me, asked, answers, naming;
 
 beforeEach(() => {
   [views, lists] = [VIEWS, { ...LISTS }];
-  [did, told, asked, sought, naming] = [[], [], [], [], undefined];
+  [did, told, asked, naming] = [[], [], [], undefined];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
-    state: { channel: 5, person: "emilia" }, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
+    state: { channel: 5, person: "emilia" }, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); };
@@ -32,7 +32,7 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: (what) => sought.push(what), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
     pages: { add: say("new page"), naming: () => naming, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });
@@ -185,7 +185,7 @@ test("what another screen or a plugin that goes off changes in the middle neithe
 });
 
 test("Undo leaves the parts of a plugin that is off where they were", async () => {
-  me.sidebars.places = { left: [["GET /off", "channels"], ["direct"]], right: [["agents"]], hidden: [] };
+  me.sidebars.places = { left: [["GET /off", "channels"], ["direct"]], right: [["agents"]], hidden: [], links: [] };
   run("left", "part direct", "Hide");
   await Bun.sleep(0);
   told[0].undo();
@@ -302,14 +302,38 @@ test("a part is a link among the links and a list out of them, and never in two 
   }
 });
 
-test("a list among the links opens where one of its rows is found", () => {
+test("a list among the links unfolds in place, one level inside, and the same click folds it", async () => {
   const lists = { favorites: ["@guri", "Trip"], channels: ["#sales", "#zoo"] };
+  const links = VIEWS.map(({ path }) => path);
   for (const [id, wanted] of Object.entries(lists)) {
-    me = { ...me, sidebars: { ...me.sidebars, places: { left: [["GET /board"], [id], ["GET /wiki"], ["GET /notes"], ...["favorites", "channels", "direct"].filter((one) => one !== id).map((one) => [one])], right: [["agents"]] } } };
+    me = { ...me, sidebars: { ...me.sidebars, places: { left: [[id], ...links.map((path) => [path])], links: [id, ...links] } } };
+    const seen = () => { const { titled, bare, rows, heads: [{ folded, says }] } = sides.sidebar("left").groups.find(({ front }) => front === id); return [titled, bare, folded, says, rows.map(({ title, depth }) => [title, depth])]; };
+    const shut = [false, false, true, "unfolds it", []];
+    expect(seen()).toEqual(shut);
     sides.click("left", `part ${id}`);
-    expect(sought.at(-1).rows.map(({ title }) => title)).toEqual(wanted);
-    expect(sides.sidebar("left").groups.find(({ front }) => front === id)).toMatchObject({ titled: false, rows: [] });
+    await Bun.sleep(0);
+    expect(seen()).toEqual([false, false, false, "folds it", wanted.map((title) => [title, 1])]);
+    sides.click("left", `part ${id}`);
+    await Bun.sleep(0);
+    expect(seen()).toEqual(shut);
   }
+});
+
+test("where the links end, the menu and the keys give one form and then the other, and no part goes with a link", async () => {
+  const wiki = () => { const { left, links } = sides.parts.places(); return [left.findIndex(([id]) => id === "GET /notes"), links.includes("GET /notes")]; };
+  run("left", "part GET /notes", "Move down");
+  await Bun.sleep(0);
+  expect(wiki()).toEqual([2, false]);
+  run("left", "part GET /notes", "Move up");
+  await Bun.sleep(0);
+  expect(wiki()).toEqual([2, true]);
+  sides.parts.take("GET /notes");
+  expect(sides.parts.step("down")).toBe("above Favorites in the left sidebar");
+  expect(sides.parts.step("up")).toBe("the last link of the left sidebar");
+  sides.parts.leave(true);
+  run("left", "part favorites", "Move up");
+  await Bun.sleep(0);
+  expect(sides.parts.options("channels").flat().map(({ title }) => title)).not.toContain("Together with Favorites");
 });
 
 test("a new page is asked for from both forms, and a link shows only its field", () => {
@@ -324,7 +348,7 @@ test("a new page is asked for from both forms, and a link shows only its field",
 });
 
 test("Favorites says that it is empty only where the person took it", () => {
-  me = { name: "emilia", sidebars: { favorites: [], places: { left: [["GET /board"], ["channels"], ["favorites"], ["direct"]], right: [["agents"]] } } };
+  me = { name: "emilia", sidebars: { favorites: [], places: { left: [["GET /board"], ["channels"], ["favorites"], ["direct"]], right: [["agents"]], links: ["GET /board"] } } };
   expect(sides.sidebar("left").groups.find(({ front }) => front === "favorites").note).toBe("Drag here what you use the most");
   me = { name: "emilia", sidebars: { favorites: [] } };
   expect(heads("left")).toBe("Board Wiki Notes Channels Direct messages");
@@ -332,7 +356,7 @@ test("Favorites says that it is empty only where the person took it", () => {
 
 test("a title says that there is something new unless one of its rows says it", () => {
   const isNewAt = (id) => sides.sidebar("left", true).rows.find(({ of }) => of === id).news;
-  me = { name: "emilia", sidebars: { favorites: [], places: { left: [["channels"], ["direct"], ["GET /board"]], folded: { "GET /board": false } } } };
+  me = { name: "emilia", sidebars: { favorites: [], places: { left: [["channels"], ["direct"], ["GET /board"]], links: [], folded: { "GET /board": false } } } };
   views = VIEWS.map((one) => one.path === "GET /board" ? { ...one, channel: "board" } : one);
   app.known.push({ id: 9, name: "#board", usual: "all" });
   app.fresh.add(9);
@@ -342,7 +366,7 @@ test("a title says that there is something new unless one of its rows says it", 
 
 test("a part without rows keeps its title, and Left and the hints of a part without one say nothing of a title", async () => {
   me.sidebars.favorites = [];
-  me.sidebars.places = { left: [["channels"]], right: [["favorites"]], hidden: [["agents"], ["direct"], ...VIEWS.map(({ path }) => [path])] };
+  me.sidebars.places = { left: [["channels"]], links: [], right: [["favorites"]], hidden: [["agents"], ["direct"], ...VIEWS.map(({ path }) => [path])] };
   expect([heads("right"), titles("right")]).toEqual(["Favorites", ["Favorites"]]);
   expect(sides.options("right", "part favorites").flat().map(({ title }) => title)).toContain("To the left sidebar");
   const { id } = sides.sidebar("left").rows.find(({ title }) => title === "#sales");

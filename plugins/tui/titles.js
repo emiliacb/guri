@@ -1,5 +1,5 @@
-/** The titles of the parts of a sidebar, alone or as tabs, and where a part goes when the mouse leaves it over one of them. */
-import { arrowOf, spotOf, without } from "guri/ui";
+/** The titles of the parts of a sidebar, alone or as tabs, where a part goes when the mouse leaves it over one of them, and what the addresses of the previews are called. */
+import { arrowOf, createPreviews, isSame, spotOf, without } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -9,8 +9,8 @@ export const OPTIONS = "…";
 export const HELD = "↕";
 
 /**
- * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view. Without any, the end.
- * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with" }} Over
+ * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view or a link. Without any, the end. `link` is over all, where it can be the first link.
+ * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with", link?: boolean }} Over
  */
 
 /** What the part that is carried would do there, and the group that it would be over, in `near`. */
@@ -18,9 +18,10 @@ export function targetOf(parts, { id, seen }, over) {
   const own = spotOf(seen, id);
   const rest = over ? without(seen, id)[over.side] : [];
   const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
+  const link = Boolean(rest[at]) && (Boolean(over.link) || seen.links.includes(rest[at][0]));
   const isPast = over?.is === "after" || (over?.is === "with" && own.side === over.side && own.i <= at); // on a title that it cannot be with, it goes to its other side
-  const spot = !over || at < 0 ? own : over.is === "with" && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at };
-  const moves = spot.side !== own.side || spot.i !== own.i || Boolean(spot.join) !== Boolean(own.join);
+  const spot = !over || at < 0 ? own : over.is === "with" && !link && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at, link };
+  const moves = !isSame(spot, own);
   return { spot, moves, near: without(seen, id)[spot.side][spot.i], says: `${parts.titleOf(id)}: ${moves ? parts.saysAt(id, spot, seen) : "it stays where it is"}` };
 }
 
@@ -69,4 +70,20 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
   const name = ` ${short(clean(main.title), room - 1 - Bun.stringWidth(mark))}${mark}`;
   const is = chosen ? 7 : isOver ? "7;36" : isCurrent(main.id) ? 1 : main.news ? 39 : titled ? "1;90" : 90;
   return rowOf({ text: paint(is, name), ...doesOn(main) }, { text: paint(style, fit("", room - Bun.stringWidth(name))), ...does(main) }, ...tail);
+}
+
+export function createTitles(app, onChange) {
+  const previews = createPreviews(app, { onChange });
+  function titleNow(address) {
+    const card = previews.known(address);
+    if (!card) return undefined;
+    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
+    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
+  }
+  /** What an address of a page is called, once it is known. */
+  function titleOf(address) {
+    previews.ask(address);
+    return titleNow(address);
+  }
+  return { previews, titleOf, titleNow };
 }

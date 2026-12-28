@@ -20,7 +20,8 @@ export function excerptOf(words, text) {
   const has = bare(text);
   const at = Math.max(0, has.indexOf(words.join(" ")), has.indexOf(words.find((word) => has.includes(word))));
   const from = Math.max(0, at - AROUND);
-  return from ? `…${text.slice(from, at + AROUND * 2).replace(/^\S*\s/, "")}` : text.slice(0, at + AROUND * 2);
+  const around = text.slice(from, at + AROUND * 2).replace(/^[\udc00-\udfff]|[\ud800-\udbff]$/g, ""); // half of an emoji is drawn as �
+  return from ? `…${around.replace(/^\S*\s/, "")}` : around;
 }
 
 const LINK = /https?:\/\/\S/i;
@@ -93,7 +94,7 @@ export async function search(guri, q, who, zone) {
   const { pieces, words: written, unknown } = parseQuery(q);
   const words = wordsIn(written);
   if (unknown || !words.length && !pieces.length) return [];
-  const finders = [...guri.paths.values()].filter(({ finds }) => finds);
+  const finders = [...guri.paths.values()].filter(({ finds, by }) => finds && guri.can(who, by));
   const kept = pieces.find(({ name, value }) => name === "in" && guri.views().some((view) => view.in === plain(value)));
   if (kept) { // only what the plugin of that view finds: it has no other place, and no state of a chat
     const { path } = guri.views().find((view) => view.in === plain(kept.value));

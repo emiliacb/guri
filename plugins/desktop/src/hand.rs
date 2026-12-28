@@ -30,13 +30,20 @@ pub struct Spot {
     pub side: usize,
     pub i: usize,
     pub join: bool,
+    /// Whether it is a link there: where the links end it can be the last one, or the first list.
+    pub link: bool,
     /// Which of the favorites it goes before, if it is a wiki that is left there as one of them.
     pub before: Option<usize>,
 }
 
 impl Spot {
+    pub fn read(node: &Value) -> Option<Self> {
+        let side = usize::from(string(node, "side") == side_name(1));
+        Some(Self { side, i: node.get("i").and_then(Value::as_u64)? as usize, join: crate::draw::is(node, "join"), link: crate::draw::is(node, "link"), before: None })
+    }
+
     fn told(self) -> Value {
-        json!({ "side": side_name(self.side), "i": self.i as i64, "join": self.join, "before": self.before.map_or(Value::Null, |before| Value::from(before as i64)) })
+        json!({ "side": side_name(self.side), "i": self.i as i64, "join": self.join, "link": self.link, "before": self.before.map_or(Value::Null, |before| Value::from(before as i64)) })
     }
 }
 
@@ -109,10 +116,8 @@ impl Places {
 
     fn spot_of(&self, id: &str) -> Option<Spot> {
         (0..2).find_map(|side| {
-            let mut all = self.groups.iter().filter(|group| group.side == side);
-            let i = all.position(|group| group.has(id))?;
-            let join = self.groups.iter().filter(|group| group.side == side).nth(i)?.ids.len() > 1;
-            Some(Spot { side, i, join, before: None })
+            let (i, group) = self.groups.iter().filter(|group| group.side == side).enumerate().find(|(_, group)| group.has(id))?;
+            Some(Spot { side, i, join: group.ids.len() > 1, link: !group.titled, before: None })
         })
     }
 
@@ -225,19 +230,25 @@ impl Places {
         self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "favors"))
     }
 
-    /// It goes to the nearest place of the ones that there are without it. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
+    /// It goes to the nearest place of the ones that there are without it, and where the links end it is one of them until it is nearer to where a list would be. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
     fn spot_in(&self, side: usize, id: &str, center: f32) -> (Spot, f32) {
         let at = center - self.top(side) + self.sides[side].at;
         let rest = self.rest_of(side, id);
         let aim = self.hand.as_ref().map(|hand| (hand.to, hand.up));
         let joins = |id: &str| self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "joins"));
+        let is_link = |ids: &Vec<&str>| self.part_of(ids[0]).is_some_and(|part| !part.group.titled);
+        let links = rest.iter().filter(|ids| is_link(ids)).count();
+        let is_last = |i: usize, bottom: f32| side == 0 && i == links && at < bottom + if i > 0 { (SPACE + AIR + ROW) / 2.0 } else { ROW / 4.0 };
         let (mut y, mut before): (f32, Option<bool>) = (0.0, None);
         for (i, ids) in rest.iter().enumerate() {
             let Some(part) = self.part_of(ids[0]) else { continue };
-            let titled = ids.len() > 1 || part.group.heads.iter().any(|head| string(head, "id") == ids[0] && crate::draw::is(head, "list"));
+            if is_last(i, y) {
+                return (Spot { side, i, join: false, link: true, before: None }, 0.0);
+            }
+            let titled = part.group.titled;
             let top = y + before.map_or(0.0, |before| if titled || before { AIR } else { SPACE });
             let (size, seen) = (part.size(), part.y.to);
-            let above = Spot { side, i, join: false, before: None };
+            let above = Spot { side, i, join: false, link: !titled, before: None };
             if ids.contains(&"favorites") && self.favors(id) {
                 if at < seen + ROW / 2.0 {
                     return (above, 0.0);
@@ -245,7 +256,7 @@ impl Places {
                 if at < seen + size + if size > ROW { 0.0 } else { ROW / 4.0 } {
                     return (Spot { join: true, before: Some(part.row_at(at)), ..above }, 0.0);
                 }
-            } else if !joins(id) || !joins(ids[0]) {
+            } else if !titled || !joins(id) || !joins(ids[0]) {
                 if at < top + (size + ROW) / 2.0 {
                     return (above, 0.0);
                 }
@@ -264,7 +275,7 @@ impl Places {
             }
             (y, before) = (top + size, Some(titled));
         }
-        (Spot { side, i: rest.len(), join: false, before: None }, 0.0)
+        (Spot { side, i: rest.len(), join: false, link: is_last(rest.len(), y), before: None }, 0.0)
     }
 
     /// Which place the hand is over now, or nothing if it is too soon to change.
@@ -376,13 +387,14 @@ impl Places {
         inside.min(full - wide - PAD).max(PAD)
     }
 
-    /// Leaves it where it was seen to go. If it `cancels` it goes back to where it was.
+    /// Leaves it where it was seen to go. If it `cancels`, or if it is out of the sidebars, it goes back to where it was.
     fn leave(&mut self, cancels: bool, clock: f64) {
         let Some(hand) = self.hand.take() else { return };
         let speed = if cancels { [0.0; 2] } else { hand.past.speed(clock) };
         let is_thrown = speed[0].hypot(speed[1]) > THROW;
         let calm = self.calm.get();
-        let to = if cancels { hand.from } else { hand.to };
+        let is_back = cancels || hand.over.is_none();
+        let to = if is_back { hand.from } else { hand.to };
         let Some(at) = self.flies.iter().position(|fly| fly.id == hand.id) else { return };
         let how = if is_thrown { THROWN } else { MOVE };
         let fly = &mut self.flies[at];
@@ -402,7 +414,7 @@ impl Places {
         if !is_favorite {
             self.lands(&hand.id);
         }
-        self.tell(json!(["place", if cancels { Value::Null } else { to.told() }]));
+        self.tell(json!(["place", if is_back { Value::Null } else { to.told() }]));
         if calm || is_favorite {
             self.lay(false, None);
             if let Some(part) = self.parts.iter_mut().find(|part| part.group.has(&hand.id)) {

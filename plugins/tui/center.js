@@ -125,15 +125,15 @@ function beside(all, width, least, chosen, draw) {
 function slotOf(cards, index, dragged) {
   if (dragged?.over !== index || !dragged.places) return;
   const [to, from] = [placeIn(cards, dragged), cards.findIndex(({ id }) => id === dragged.id)];
-  return to === from ? undefined : from >= 0 && to > from ? to + 1 : to;
+  return to === undefined || to === from ? undefined : from >= 0 && to > from ? to + 1 : to;
 }
 
 const boardLines = ({ columns, filters }, width, on) => beside(columns, width, COLUMN, on.chosen, ({ title, cards, drop }, size, index) => {
   const drag = (drop || filters) && { where: "center", index };
   const slot = slotOf(cards, index, on.dragged);
   const lines = [
-    { rows: [paint(on.dragged?.over === index ? 7 : 1, fit(clean(title), size - 1)), " ".repeat(size)].map((text) => rowOf({ text, ...(drag && { drag: { ...drag, at: 0 } }) })) },
-    ...(cards.length ? cards.map((card, at) => cardLines(card, size, on, drag && { ...drag, at })) : [{ rows: [paint(90, "Nothing"), ""] }]),
+    { rows: [paint(on.dragged?.over === index ? 7 : 1, fit(clean(title), size - 1)), " ".repeat(size)].map((text) => rowOf({ text, ...(drag && { drag: { ...drag, first: true } }) })) },
+    ...(cards.length ? cards.map((card) => cardLines(card, size, on, drag && { ...drag, on: card.id })) : [{ rows: [paint(90, "Nothing"), ""] }]),
   ];
   return slot === undefined ? lines : lines.with(slot, { ...lines[slot], rows: lines[slot].rows.with(-1, { ...lines[slot].rows.at(-1), text: paint(36, "─".repeat(size - 1)) + " " }) });
 });

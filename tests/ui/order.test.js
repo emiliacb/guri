@@ -20,6 +20,7 @@ async function reset() {
     say(name);
   }
 }
+const favor = (name, favorite) => guri.editChannel(guri.enter(`@${name}`, "emilia"), { favorite }, "emilia");
 const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path }) => path.split("/")[0]).join(" ");
 const isOrder = (wanted) => until(() => order() === wanted, order);
 
@@ -76,6 +77,26 @@ test("a right click in the middle of a drag ends it", async () => {
   await mouse("mouseReleased", there);
   await Bun.sleep(100);
   expect(order()).toBe("guri ana helper");
+});
+
+test("in the page a row stays where it was if the one that it would go before is not there now", async () => {
+  await reset();
+  await shows("direct", "guri,ana,helper");
+  await still();
+  const start = await boxOf("helper");
+  await mouse("mousePressed", start);
+  await mouse("mouseMoved", { ...start, y: start.y - 8 });
+  await Bun.sleep(400); // Favorites comes over them
+  const there = { ...start, y: (await boxOf("ana")).y - 6 };
+  await mouse("mouseMoved", there);
+  await has("#left .row.before", "ana");
+  favor("ana", true);
+  await Bun.sleep(200); // the page knows it, and draws it once the row is left
+  await mouse("mouseReleased", there);
+  await shows("direct", "ana,guri,helper"); // ana is in Favorites
+  expect(order()).toBe("guri ana helper");
+  favor("ana", false);
+  await shows("direct", "guri,ana,helper");
 });
 
 test("in the page a row is left in Favorites, which opens under it, Escape leaves all as it was, and one that is taken out can be put back", async () => {
@@ -178,6 +199,22 @@ test("in the terminal the mouse does it too, and a right click or Escape in the 
   await Bun.sleep(100);
   expect(order()).toBe("ana helper guri");
   expect(terminal.seen()).not.toContain("Notify me of");
+});
+
+test("in the terminal a row goes to the one that the mouse was on, also if others come before it until it lets go", async () => {
+  await reset();
+  await isOrder("guri ana helper");
+  await until(() => { const rows = terminal.listed(); return rows.indexOf("@guri") < rows.indexOf("@ana") && rows.indexOf("@ana") < rows.indexOf("@helper"); }, () => terminal.listed().join(" / "));
+  await terminal.press(PRESS(at("@guri")), MOVE(at("@ana")));
+  await until(() => terminal.seen().includes("Favorites"));
+  const there = at("@ana");
+  await terminal.press(MOVE(there));
+  favor("helper", true);
+  await until(() => { const rows = terminal.listed(); return rows.indexOf("@helper") < rows.indexOf("Channels"); });
+  await terminal.press(LEAVE(there));
+  await until(() => order().startsWith("ana"), order);
+  favor("helper", false);
+  await until(() => !terminal.seen().includes("Favorites"));
 });
 
 test("in the terminal the favorites are ordered with the mouse and with the keys", async () => {
@@ -289,6 +326,29 @@ describe.skipIf(!findProgram())("in the window", () => {
     await isOrder("guri ana helper");
     await pull(`#${last}`, `#${first}`, 6);
     await until(() => channels() === `${first} ${last}`, channels);
+  });
+
+  test("a row goes to the one that it was left on, also if others left since the window drew them, and nowhere if that one did", async () => {
+    await reset();
+    await isOrder("guri ana helper");
+    const talk = (name) => desktop.nodes().find(({ key }) => key === `row ${guri.enter(`@${name}`, "emilia")}`);
+    /** What the program says when a row is left on another one, by what it drew before a third one went to Favorites. */
+    async function leave(name, other, below, gone) {
+      const [{ carries }, { takes, place }] = [talk(name), talk(other)];
+      favor(gone, true);
+      await until(() => !talk(gone)?.takes.includes("direct"), desktop.shown);
+      await desktop.hear({ act: ["carry", "left", carries.id, "start"] });
+      await desktop.hear({ act: [...takes, carries, place.at + below] });
+      await desktop.hear({ act: ["carry", "left", carries.id, "end"] });
+      await Bun.sleep(100);
+      favor(gone, false);
+      await until(() => talk(gone)?.takes.includes("direct"), desktop.shown);
+    }
+    await leave("guri", "ana", 1, "ana");
+    expect(order()).toBe("guri ana helper");
+    await leave("helper", "ana", 0, "guri");
+    expect(order().replace("guri", "").trim().split(/ +/)).toEqual(["helper", "ana"]);
+    await reset();
   });
 
   test("and the favorites", async () => {

@@ -4,8 +4,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { isIPv6 } from "node:net";
+import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
-import { askedIn } from "./turns.js";
 import { seal, unseal } from "./vault.js";
 
 const SESSION_MS = 30 * 24 * 3_600_000; // without being used
@@ -17,6 +17,8 @@ const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts
 const MAX_IN_LINE = 20; // guests that wait for their turn
 const GUESTS = "guests";
 export const MIN_PASSWORD = 8;
+
+const INVITED = /^(guest|admin)-[\w-]{43}$/;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
 /** The key that encrypts what a session keeps. It is not the hash of the token: whoever reads the database must not be able to compute it. */
@@ -203,10 +205,11 @@ export class Sessions {
 
   /**
    * @param {string} [name] who it is for. Without it, whoever uses it chooses a name that nobody has
+   * @param {string} [role] what they will be, if it is not a member. Without a name it goes in the code, which is saved whole, so nobody can change it
    * @returns {{ code: string, expires: number }} the code is not saved, so it cannot be shown again
    */
-  invite(name) {
-    const code = newSecret();
+  invite(name, role = "member") {
+    const code = name || role === "member" ? newSecret() : `${role}-${newSecret()}`;
     const expires = Date.now() + INVITE_MS;
     if (name && this.guri.agent(name)?.model) throw new Fatal(`${name} is a bot`, 409);
     if (name && !this.guri.agent(name)) this.guri.saveAgent({ name, model: null, password: null });
@@ -233,18 +236,22 @@ export class Sessions {
   async setPassword(name, { password, code, old }, who) {
     const { guri } = this;
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
+    const had = Boolean(guri.agent(name)?.password);
     if (code) {
       const invite = this.invited(code, name);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
       if (!invite.name) guri.saveAgent({ name, model: null, password: null });
-      guri.sql("DELETE FROM invites WHERE code = ?", invite.code);
+      if (!invite.name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
+      guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
       guri.unlocked.delete(name);
     } else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
       await this.verify(name, old, who);
     }
     await this.alone(async () => {
-      guri.editPassword(name, await Bun.password.hash(String(password)), name);
+      const hash = await Bun.password.hash(String(password));
+      if (had && !guri.agent(name).password) throw new Fatal(`${name} lost their access meanwhile`, 403);
+      guri.editPassword(name, hash, name);
       await guri.rekey(name, String(password));
     });
     const mine = who.person === name ? who.screen : undefined;
@@ -270,12 +277,14 @@ export class Sessions {
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
     guri.editPassword(name, null, by);
     guri.sql("DELETE FROM invites WHERE agent = ?", name);
+    guri.people.leaves(guri.people.givenTo(name));
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
     for (const [path, { only }] of Object.entries(guri.config.channels)) if (only === name) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?2 AND channel IN (SELECT id FROM channels WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')", path, name);
-    for (const { work, stop } of guri.turns.values()) if (askedIn(work.rows).starter === name) stop.abort(by);
+    guri.offers.leave(name);
+    guri.people.stopFor(name, by);
     guri.pump(); // what waited ends now, as attend() in work.js says
   }
 }

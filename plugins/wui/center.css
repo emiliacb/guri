@@ -164,7 +164,7 @@
   .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
   .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
 }
-.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); border: 0; background: none; }
+.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 max(14px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); border: 0; background: none; }
 .drawer.sheet { flex-direction: column; width: 100%; max-height: min(80dvh, 100dvh - 60px); padding: 0; border-radius: var(--corner-sheet) var(--corner-sheet) 0 0; background: var(--raised); }
 .sheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 6px; border-radius: 2px; background: var(--strong); }
 .sheet [role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--raised); }
@@ -181,6 +181,7 @@
 }
 [data-phone] .filter-button { width: 44px; height: 44px; border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); }
 [data-phone] .filter-button .icon { --size: 21px !important; }
+[data-phone] .date { height: 44px; }
 
 /* ─── Whose work it is ─── */
 
