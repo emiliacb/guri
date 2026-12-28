@@ -253,6 +253,16 @@ export function readingPaths(guri) {
       by: "plugin", params: ["id"], help: "one of those, if who asks can read its conversation now",
       run: ({ id }, who) => attachmentOf(oneAttached(id, who), who),
     },
+    "attached/asked": {
+      by: "plugin", help: "what it attached for who asks in conversations that they cannot read anymore, each with its id and its data",
+      run(_, who) {
+        const person = personOf(who);
+        const read = new Set(readable(who));
+        return guri.find("m.content ->> '$.attaches' = 1 AND m.content ->> '$.attached.asked' = ?", person)
+          .filter(({ path, at, content }) => content.attached?.plugin === who.plugin && !read.has(path) && at >= guri.sessions.sinceOf(path, person))
+          .map(({ id, at, content }) => ({ id, at, data: content.attached.data }));
+      },
+    },
     "attached/own": {
       by: "plugin", params: ["id"], help: "the data of one that who asks asked for, also if they cannot read its conversation anymore",
       run: ({ id }, who) => ({ data: ownAttached(id, who).content.attached.data }),
