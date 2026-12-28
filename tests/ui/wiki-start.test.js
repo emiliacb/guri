@@ -13,7 +13,7 @@ const size = (width, isPhone) => Promise.all([
   cdp("Emulation.setTouchEmulationEnabled", { enabled: isPhone }), cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: isPhone }),
 ]);
 const box = (selector) => value(`(({ top, bottom }) => ({ top, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
-const leftOf = (selector) => value(`(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector(${JSON.stringify(selector)})); return Math.round(range.getBoundingClientRect().left); })()`);
+const leftOf = (selector) => value(`(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector(${JSON.stringify(selector)})); return Math.round(range.getBoundingClientRect().left - document.querySelector("#center").getBoundingClientRect().left); })()`);
 const make = (name, text) => guri.call("POST /wiki/pages", { name, text }, { person: "emilia" });
 const toLeft = () => guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: null, link: false }, { person: "emilia" });
 const toLinks = () => guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: null, link: true }, { person: "emilia" });
@@ -44,7 +44,7 @@ test("its start has the last pages, is no page, and the navigation has only the 
   await click("#header .up", "Wiki");
   await has("#center .view-start h1", "Wiki");
   await has("#center .view-start .linked", "by emilia, ");
-  expect(await value('[...document.querySelectorAll("#center .view-start h2")].map((one) => one.textContent)')).toEqual(LISTS);
+  expect(await value('[...document.querySelectorAll("#center .view-start .lists h2")].map((one) => one.textContent)')).toEqual(LISTS);
   expect(await value('[...document.querySelectorAll("nav")].map((one) => one.innerText).join()')).not.toContain("lately");
   expect(await value('[...document.querySelectorAll("#header .more, .turns, #center [contenteditable]")].some((one) => one.checkVisibility())')).toBe(false);
   await still();
@@ -91,7 +91,11 @@ test("who edited a page is said at its very end, apart from its text and its lis
 test("on a phone the pages are below the start", async () => {
   await click("#header .up", "Wiki");
   await has(".view-start .linked", "Museums");
+  await has(".view-start > h2", "Pages");
   await still();
+  const lefts = await value('[...document.querySelectorAll("#center .listing .row.channel:not(.nested) .lead > *")].map((one) => Math.round(one.getBoundingClientRect().left - document.querySelector("#center").getBoundingClientRect().left))');
+  for (const left of lefts) expect(Math.abs(left + 3 - await leftOf(".view-start > h2"))).toBeLessThanOrEqual(1); // a picture of 20 pixels has 3 empty ones
+  expect(await leftOf(".view-start > h2")).toBe(await leftOf(".view-start .lists h2"));
   const [start, pages] = [await box(".view-start"), await box("#center .listing")];
   expect(pages.top).toBeGreaterThanOrEqual(start.bottom);
   expect(await value('document.querySelector("#center .listing").innerText')).toMatch(/Food[^]*Museums/);
@@ -128,11 +132,16 @@ test("in the terminal too, and below it the pages where there is no room beside"
   await terminal.sees("Wiki/");
   terminal.rows.clear();
   terminal.screen.terminal.resize(60, 40);
-  await terminal.sees("Wiki/");
+  await terminal.sees("‹ Wiki/");
   await terminal.click("Wiki/");
   await terminal.sees("Edited lately");
   const rows = terminal.seen().split("\n").map((row) => row.trim());
-  expect(rows.findLastIndex((row) => /Museums/.test(row))).toBeGreaterThan(rows.findIndex((row) => /^Edited lately/.test(row)) + 2);
+  const [edited, pages, last] = [rows.findIndex((row) => row.includes("Edited lately")), rows.indexOf("Pages"), rows.findLastIndex((row) => row.includes("Museums"))];
+  expect([edited > 0, pages > edited, last > pages]).toEqual([true, true, true]);
+  for (const name of ["food", "museums"]) await guri.call("PATCH /channels/:channel", { channel: guri.channelId(`wiki/${name}`), status: "archived" }, { person: "emilia" });
+  await terminal.sees("There are no pages yet.");
+  await terminal.sees("+ new page");
+  await terminal.sees("Archived");
   terminal.screen.kill();
 });
 

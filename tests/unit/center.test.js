@@ -160,7 +160,7 @@ test("the wiki opens its start, whose rows go to their pages, and with no pages 
   expect(did).toEqual([]);
   const { pages } = data["GET /wiki"];
   data["GET /wiki"].start = [{ title: "Opened lately", rows: [{ channel: 6, title: "Trip", text: "" }] }];
-  expect(center.shown()).toMatchObject({ note: "", start: [{ title: "Opened lately" }] });
+  expect(center.shown()).toMatchObject({ note: "", start: [{ title: "Opened lately" }], under: "" });
   expect(center.stops().map(({ id }) => id)).toEqual(["row 0 0"]); // it is no page: there is nothing to edit
   center.run("row 0 0");
   expect(did.splice(0)).toEqual(["go 6"]);

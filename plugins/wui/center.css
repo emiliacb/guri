@@ -55,11 +55,12 @@
 .listing .letter { display: none; }
 .of-places { padding: 10px max(10px, (100% - 640px) / 2) 20px; }
 .of-places > .note-center { padding-inline: 10px; }
-.of-places:has(.view-start) { padding-inline: max(20px, (100% - 640px) / 2); } /* where a page starts */
-.view-start { max-width: 600px; margin: 42px auto 24px; }
+.of-places:has(.view-start) { padding-inline: max(8px, (100% - 624px) / 2); } /* the icon of a row is 12 pixels inside it, and starts where a page does */
+.view-start { margin: 42px 12px 0; }
 .view-start h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; }
 .view-start .lists:not(:empty) { margin-top: 20px; padding-top: 0; border-top: 0; }
-.of-places:has(.view-start) > .note-center { max-width: 600px; margin-inline: auto; padding-inline: 0; }
+.view-start > h2 { margin-top: 24px; }
+.of-places:has(.view-start) > .note-center { padding-inline: 12px; }
 .listing-button.back { order: -1; }
 #header:has(.listing-button.back) > .side { order: -2; }
 
@@ -287,7 +288,7 @@
 [data-by="keys"] .text .stop.chosen:not(.page-link) { border-radius: var(--corner-mark); outline: 2px solid var(--accent); outline-offset: 2px; }
 .lists:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px; margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--line); }
 .lists section { min-width: 0; }
-.lists h2 { padding-bottom: 6px; color: var(--quiet); font-size: 12px; font-weight: 600; }
+:is(.lists, .view-start) h2 { padding-bottom: 6px; color: var(--quiet); font-size: 12px; font-weight: 600; }
 .linked { display: flex; gap: 10px; width: 100%; padding: 3px 0; border-radius: var(--corner-mark); font-size: 13px; text-align: left; cursor: pointer; }
 .linked b { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .linked b:not(:last-child) { flex: none; max-width: 150px; }
@@ -298,9 +299,9 @@
 .wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
   .of-pages { --over: 60px; --under: 20px; padding-inline: 14px; }
-  .of-places:has(.view-start) { padding-inline: 10px; }
-  .view-start { margin: 14px 4px 16px; }
-  .of-places:has(.view-start) > .note-center { padding-inline: 4px; }
+  .of-places:has(.view-start) { padding-inline: 2px; }
+  .view-start { margin-top: 14px; }
+  .view-start ~ .listing .row.channel:not(.nested) .open { padding-left: 7px; }
   .turns { top: 10px; right: 14px; }
   .linked { align-items: center; min-height: 44px; }
   .wiki .about { margin-top: 28px; }
