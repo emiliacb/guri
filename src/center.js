@@ -123,7 +123,10 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** Does an action of a view, after asking for its fields. */
   function perform(path, action, stays = true, row = undefined) {
     if (!action.fields) return act(path, action, stays);
-    const save = (values) => app.call(action.path, givenBy(action, values)).then(() => app.refresh(path), ({ message }) => message);
+    const save = (values) => app.call(action.path, givenBy(action, values)).then(() => {
+      if (row !== undefined && action.fields[0].value === undefined) state.unfolded[`${path} ${row}`] = { open: true, channel: state.channel };
+      return app.refresh(path);
+    }, ({ message }) => message);
     if (form) return void form({ title: action.title, fields: action.fields, save });
     askEach(action.fields, save, row);
   }

@@ -306,6 +306,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       if (text === start) return true;
       state.notice = "";
       const output = await edit(path, { ...input, [name]: text });
+      if (output && value === undefined) state.unfolded[id] = { open: true, channel: state.channel };
       app.refresh(view);
       return output;
     };
