@@ -390,7 +390,7 @@ export function createApp(where, { state, quit }) {
       const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
       if (!host && !lines.length) return undefined;
       const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      return { host, where, lines: lines.map(({ text }) => text), mark: lines[0]?.state, moves: lines.some(({ moves }) => moves) };
+      return { host, where, lines: lines.map(({ text }) => text), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
