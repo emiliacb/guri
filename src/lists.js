@@ -153,11 +153,11 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   return {
     groupsAt, openIn,
-    /** A part as it is when it goes without the ones that it is together with. */
+    /** A part as it is without the ones that it is together with, where it is now or where it would go. */
     alone(id) {
-      const now = parts.places();
+      const now = parts.now();
       const isLink = now.left.slice(0, linksOf(now.left, parts.all())).some((ids) => ids.length === 1 && ids[0] === id);
-      return groupOf([id], parts.now(), true, undefined, { isLink });
+      return groupOf([id], now, true, undefined, { isLink });
     },
   };
 }

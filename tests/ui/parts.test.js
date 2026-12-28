@@ -116,6 +116,19 @@ test("a link goes above or below another one by the half that is nearer, never a
   ]) expect([title, by, await leave(title, by)]).toEqual([title, by, wanted]);
 });
 
+test("in the hand it already is what it will be there: a link among the links, and a list with its pages among the lists", async () => {
+  await reset();
+  const rows = () => value('document.querySelectorAll(".fly-card .part-rows > *").length');
+  const from = await take("Wiki");
+  const [board, direct] = [await headOf("Board"), await headOf("Direct messages")];
+  await go(from, { ...direct, y: direct.y - 14 }, { steps: 24 });
+  await until(async () => await rows() > 0, "it has its pages");
+  await go({ ...direct, y: direct.y - 14 }, { ...board, y: board.y + 14 }, { steps: 24 });
+  await until(async () => await rows() === 0, "it is a link");
+  await mouse("mouseReleased", { ...board, y: board.y + 14 });
+  await shows(FIRST);
+});
+
 test("one that is thrown inside of its sidebar goes where it was seen", async () => {
   await reset();
   const from = await take("Board");
