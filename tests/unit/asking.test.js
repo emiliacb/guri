@@ -13,7 +13,7 @@ const colorOf = (guri, name) => guri.agents().find((one) => one.name === name).c
 
 test("there are few commands, and the others say what to do without going to a bot", async () => {
   const guri = createGuri();
-  expect(guri.usable("person").map(({ slash }) => slash).join()).toBe("help,clear,compact,settings,quit");
+  expect(guri.usable({ person: "emilia" }).map(({ slash }) => slash).join()).toBe("help,clear,compact,settings,quit");
   for (const name of ["agent", "profile", "color", "config", "join", "create", "channel", "rename", "status", "routine", "link", "unlink", "model", "invite", "password", "remove", "logout", "@guri", "nothing"]) {
     expect(await say(guri, `/${name} x`, "guri/emilia")).toBe(`Error: /${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands`);
   }
