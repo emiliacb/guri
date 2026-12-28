@@ -1,4 +1,5 @@
 /** What the keys do in a conversation and around it, the same way in every screen. The browser loads this file too. */
+import { createAdditions } from "./additions.js";
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
@@ -9,7 +10,7 @@ import { createQuestion } from "./question.js";
 import { renameOf } from "./options.js";
 import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
-import { NOBODY, createSeeker } from "./seek.js";
+import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
@@ -40,7 +41,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
- * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
+ * @param {() => Record<string, (() => void) | undefined>} [options.adds] for createAdditions()
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
@@ -62,7 +63,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   let titled; // the field of another name over the conversation, in a UI that has no one of its own
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
+  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen(), added: () => additions.all() });
+  const additions = createAdditions({ app, field, adds, edit, shortcuts, terminal: keys === "terminal" });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
   const optionsFor = createLinkWords(app, redraw);
@@ -74,19 +76,13 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
-  /** Where what is written runs, over the button of the computer. */
   const chooseHost = () => {
     release();
-    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, help: "" }));
-    const start = app.computer().value;
-    seeker.openList((text) => {
-      const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
-      return found.length ? found : [NOBODY];
-    }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
+    seeker.openHosts();
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -360,6 +356,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (isShortcut && additions.press(key, center.hasInput())) return true;
     if (anywhere.has(key) && (isShortcut || !TYPED.has(key))) {
       anywhere.get(key)();
       return true;
@@ -575,6 +572,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     seek,
     /** The button of the computer: the places to choose from, or the settings if there is none. */
     chooseHost: () => { if (app.computer().settings) { release(); openSettings(app.computer().settings); } else chooseHost(); },
+    additions: additions.list,
     /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
     computer() {
       const now = app.computer();
