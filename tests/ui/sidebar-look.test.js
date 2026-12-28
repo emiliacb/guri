@@ -44,6 +44,7 @@ test("a sidebar that was closed, or is a drawer now, is where it was left", asyn
   const reopen = async () => {
     await tap("#left .hide");
     await until(() => value('!document.querySelector("#left .list").clientHeight'), "it is closed");
+    await value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // it is drawn so once, as it is for a person
     await tap('[aria-label="Show the left sidebar"]');
   };
   await value('document.querySelector("#left .list").scrollTop = 500');
