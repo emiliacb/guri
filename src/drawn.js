@@ -61,7 +61,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
       if (refused !== undefined && !app.link) {
         const isBelow = refused;
         refused = undefined;
-        this.more(isBelow);
+        void this.more(isBelow);
       }
       const isLost = until !== undefined && messages.length > 0 && !messages.some(({ id }) => id === until);
       if (isLost) [size, until] = [PAGE, undefined];
