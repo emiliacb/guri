@@ -75,17 +75,31 @@ async function say(who, place, state, text) {
   await refresh(who);
 }
 
+async function open(who, place) {
+  await say(who, place, "starting");
+  try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
+    await say(who, place, "failed", message);
+    throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
+  }
+}
+
+/** Does something of the place of an agent, and what is said of it ends with the last one. */
+async function using(who, act) {
+  const place = placeFor(who);
+  place.running++;
+  try { return await act(place); } finally {
+    if (!--place.running) {
+      if (place.doing?.state !== "failed") place.doing = undefined;
+      await refresh(who);
+    }
+  }
+}
+
 /** The same as ask(), in a machine that is opened if it is not on. */
 async function askOpen(who, place, request, more) {
   const path = LINUX.socketOf(who.dir);
   for (let tries = 1; ; tries++) {
-    if (!await answers(path)) {
-      await say(who, place, "starting");
-      try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
-        await say(who, place, "failed", message);
-        throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
-      }
-    }
+    if (!await answers(path)) await open(who, place);
     if (place.doing?.state !== "on") await say(who, place, "on");
     more.signal?.throwIfAborted();
     try { return await ask(path, request, more); } catch (error) {
@@ -98,18 +112,19 @@ async function askOpen(who, place, request, more) {
 async function runInside(who, { env = {}, isKeyed, ...request }, more) {
   const why = lacks();
   if (why) throw new Fatal(`nothing ran in ${nameHere()}: ${why}`);
-  const place = placeFor(who);
-  place.running++;
-  const id = idOf(place.key, ...(isKeyed ? ["keyed"] : []));
   const outside = Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value]));
-  try {
-    return await askOpen(who, place, { id, ...request, env: { PATH, HOME, USER: `a${id}`, LANG: "C.UTF-8", GURI_NONO: "ran", ...outside } }, more);
-  } finally {
-    if (!--place.running) {
-      if (place.doing?.state !== "failed") place.doing = undefined;
-      await refresh(who);
-    }
-  }
+  return using(who, (place) => {
+    const id = idOf(place.key, ...(isKeyed ? ["keyed"] : []));
+    return askOpen(who, place, { id, ...request, env: { PATH, HOME, USER: `a${id}`, LANG: "C.UTF-8", GURI_NONO: "ran", ...outside } }, more);
+  });
+}
+
+/** host/machine/made */
+export const made = async (_, who) => LINUX.isMade(who.dir, await who.call("agent/programs"));
+
+/** host/machine/wake. A turn that begins before its Linux is made does not wait for it, so it is made meanwhile. */
+export async function wake(_, who) {
+  if (!lacks() && !await made(_, who)) await using(who, (place) => open(who, place));
 }
 
 /** With an empty folder in the variables of `names`. */
