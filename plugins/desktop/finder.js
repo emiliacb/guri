@@ -18,7 +18,7 @@ const seekRow = (seeking, hint, written) => row({ h: 43, px: 14, pb: 1, gap: 9, 
 function foundNode(app, item, i, isChosen) {
   const node = choiceNode(app, item, i, isChosen);
   if (!item.marks?.length) return node;
-  const mark = (said, written) => ({ ...written, s: undefined, runs: marked(said, item.marks).map(([s, isMarked]) => ({ s, ...(isMarked && { fill: "picked" }) })) });
+  const mark = (said, written) => ({ ...written, s: undefined, runs: marked(said, item.marks).map(([s, isMarked]) => ({ s, ...(isMarked && { fill: "accent/24", color: "text" }) })) });
   const [title, help] = node.in.slice(-2);
   return { ...node, in: [...node.in.slice(0, -2), mark(item.title, title), mark(item.help, help)] };
 }
@@ -55,13 +55,15 @@ const HINT = "Search…";
 export function searchTree(app, drawer, { seeking, notice, written, keys, room }) {
   const isShort = room < 640;
   const [w, h] = isShort ? [28, 28] : [200, 32];
-  const field = findField(seeking ?? { start: "" }, HINT, { key: SEARCH, ...(seeking ? { keys: keysFor(seeking, written) } : { idle: true }) });
-  const closed = { w, h, radius: isShort ? CORNER.small : CORNER.medium, shadow: LOW, edge: "strong", role: "button", label: isShort ? "Search" : HINT, expanded: false, do: ["seek", "", "search"] };
+  const field = findField(seeking ?? { start: "" }, HINT, { key: SEARCH, size: 13.5, ...(seeking ? { keys: keysFor(seeking, written) } : { idle: true }) });
+  const closed = { w, h, radius: isShort ? CORNER.small : CORNER.medium, shadow: LOW, role: "button", label: isShort ? "Search" : HINT, expanded: false, do: ["seek", "", "search"] };
   const open = { w: isShort ? Math.min(400, room - 56) : 520, radius: CORNER.large, shadow: FLOATING, raised: true, role: "dialog", label: "Search" };
+  const { w: width, radius } = seeking ? open : closed;
+  // What clips loses its own shadow, so another one inside does it, and grows with it.
   return row({ key: "search room", w, h },
-    col({ key: "search", pin: [0, 0, null, null], clips: true, grows: Boolean(seeking), ...(!isShort || seeking ? { fill: "floating", border: "line", ...(!seeking && { hover: "hover" }) } : { hover: "hover" }), ...(seeking ? open : closed), ...(isShort && !seeking && { shadow: undefined, edge: undefined }) },
-      row({ key: "seek", h: seeking ? 43 : h, px: seeking ? 14 : isShort ? 6.5 : 10, gap: seeking ? 9 : 8, wide: true }, icon("search", { size: 15 }), seeking?.pieces?.map(pieceNode), field, !seeking && !isShort && text(keys, { key: "its keys", enter: "found", size: 12, color: "faint" })),
-      seeking && col({ key: "finds", wide: true, sides: [1, 0, 0, 0], enter: "found" }, notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }), { ...foundList(app, drawer, 460), leaves: 120, moves: false })));
+    col({ key: "search", pin: [0, 0, null, null], pad: seeking ? 1 : 0, grows: Boolean(seeking), ...(!isShort || seeking ? { fill: "floating", ...(seeking ? { border: "line" } : { hover: "hover" }) } : { hover: "hover" }), ...(seeking ? open : closed), ...(isShort && !seeking && { shadow: undefined }) },
+      col({ key: "search inside", clips: true, grows: Boolean(seeking), w: seeking ? width - 2 : width, radius, ...(!seeking && { h }) }, row({ key: "seek", h: seeking ? 42 : h, px: seeking ? 14 : isShort ? 6.5 : 10, gap: 9, wide: true }, icon("search", { size: 15 }), seeking?.pieces?.map(pieceNode), field, !seeking && !isShort && text(keys, { key: "its keys", enter: "found", size: 12, color: "faint" })),
+      seeking && col({ key: "finds", wide: true, pt: 1, sides: [1, 0, 0, 0], enter: "found" }, notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }), { ...foundList(app, drawer, 460), leaves: 120, moves: false }))));
 }
 
 /**
