@@ -193,7 +193,7 @@ test("with no place it is said again if one worked in between, and to each perso
   const notices = async (person) => {
     await post("@guri hello", undefined, person);
     await settle(guri);
-    return guri.find("m.content ->> '$.nowhere' IS NOT NULL").length;
+    return said().filter((text) => text.startsWith("cannot run commands")).length;
   };
   const turn = (far) => { setFar(far); guri.paths.delete("host/near/run"); };
   expect(await notices("emilia")).toBe(0);

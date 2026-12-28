@@ -124,8 +124,8 @@ export function createHosts(guri) {
       const say = (text, more) => guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true, ...more } });
       const runs = host && (!found || found.runs);
       const writer = guri.writerOf(person);
-      const [told] = guri.sql("SELECT id FROM messages WHERE channel = ? AND content ->> '$.nowhere' = ? AND content ->> '$.solved' IS NULL ORDER BY id DESC LIMIT 1", channel, writer);
-      if (runs && told) guri.alter(told.id, { solved: true });
+      const [told] = guri.sql("SELECT id FROM messages WHERE channel = ? AND content ->> '$.nowhere' = ? ORDER BY id DESC LIMIT 1", channel, writer);
+      if (runs && told) guri.alter(told.id, { nowhere: null });
       if (found?.runs) say(`runs in ${found.runs}, as ${why}`);
       else if (!runs && !told) say(why ? `cannot run commands, as ${why}, and there is no other place` : "cannot run commands: there is no isolated place for them yet", { nowhere: writer });
       return message;
