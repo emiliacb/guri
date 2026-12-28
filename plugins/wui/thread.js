@@ -12,6 +12,7 @@ import { openMenu } from "./menu.js";
 import { drawOpened } from "./chats.js";
 import { createDrawn } from "./drawn.js";
 import { createPagePreviews } from "./previews.js";
+import { withHint } from "./tooltip.js";
 import { createTurns } from "./turns.js";
 import { workNode } from "./work.js";
 
@@ -22,10 +23,11 @@ const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit
 /** The picture or the name of who wrote, which opens their profile. */
 const faceNode = (name, called, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${called}` });
 
-const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, ...more });
+const actNode = (act, title, image) => withHint(button(act, `icon-button ${act}`, icon(image, { size: 14 })), title);
+const moreNode = () => Object.assign(button("more", "icon-button more", icon("more", { size: 14 })), { ariaLabel: "What to do with it", ariaHasPopup: "menu" });
 
 function messageNode() {
-  const acts = element("div", "message-acts", actNode("quote", "Quote", "reply", { title: "Quote" }), actNode("thread", "Thread", "message", { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Edit" }), actNode("remove", "Remove", "x", { title: "Remove" }));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", "reply"), actNode("thread", "Thread", "message"), moreNode(), actNode("take", "Edit", "edit"), actNode("remove", "Remove", "x"));
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), element("div", "offer"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
