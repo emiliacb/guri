@@ -239,7 +239,7 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
       const { length } = window.sent;
       const { clock } = await window.ask({});
       await settle(clock);
-      if (window.sent.length === length && !soon()) return;
+      if (window.sent.length === length && !globalThis.soon()) return;
       await Bun.sleep(1);
     }
   }
