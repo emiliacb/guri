@@ -23,16 +23,10 @@ export function createMoving({ app, parts, edit, told, channels }) {
   const remove = (channel) => edit("PATCH /channels/:channel", { channel, favorite: false });
 
   /** The channel that would be a favorite if this row is one, or nothing if it cannot be. */
-  function channelOf({ id, apart, of, channel, name, empty, naming, header, view, does }) {
+  function channelOf({ id, apart, channel, name, empty, naming, header, view, does }) {
     if (apart === "favorite") return channel;
-    if (apart === "part") return ofPart(of);
-    if (naming || header || view || ["whose", "me"].includes(apart)) return undefined;
+    if (naming || header || view || ["part", "whose", "me"].includes(apart)) return undefined;
     return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
-  }
-  /** The first page of a wiki. */
-  function ofPart(id) {
-    const view = app.views().find(({ path }) => path === id);
-    return view?.channel && app.places().find(({ name }) => name === `#${view.channel}`)?.id;
   }
 
   /** Puts a channel in the favorites before another one, or at the end. */
@@ -71,12 +65,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
   return {
     canMove, drop,
     /** Whether the mouse can take a row somewhere. */
-    canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
-    /** What makes the first page of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
-    favors(part) {
-      const channel = ofPart(part);
-      return channel && ((before) => { if (before !== undefined || !favorites().includes(channel)) favor(channel, before ?? null); });
-    },
+    canTake: (row) => canMove(row) || channelOf(row) !== undefined,
     /** The mouse takes a row. */
     take(row) { carried = { channel: channelOf(row), over: false }; },
     /** It is over Favorites, which stays open until the row is left. @returns {boolean} whether it opens now */

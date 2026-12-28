@@ -161,8 +161,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 .fly-back { background: var(--raised); box-shadow: 0 0 0 1px var(--line); }
 .fly-shade { box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 12px 32px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)); }
 .fly-pill { position: absolute; top: 0; left: 0; display: flex; align-items: center; height: var(--row); padding: 0 8px; isolation: isolate; transform-origin: 0 0; font-size: 12px; font-weight: 600; white-space: nowrap; will-change: transform, opacity; }
-.fly-pill.is-row { padding: 0; font-size: 14px; font-weight: 400; }
-.fly-pill.is-row > span, .fly-pill.is-row .part-top { flex: 1; min-width: 0; }
 .fly-face { position: absolute; z-index: -1; inset: 0; border-radius: var(--corner); background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 6px 18px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5)); }
 .carries::after { content: ""; position: fixed; z-index: 100; inset: 0; cursor: grabbing; } /* and not a cursor for each node, which would give all of the page its style again */
 .carries .fly { cursor: grabbing; }

@@ -51,9 +51,6 @@ pub struct Fly {
     pub wide: f32,
     tall: f32,
     pub pill_wide: f32,
-    /// Whether it is one row where it goes, and not a tab, and how far it is from the hand then.
-    pub is_row: bool,
-    pub nudge: f32,
     pub at: Live<[f32; 2]>,
     pub alpha: Live<f32>,
     pub surface: Live<[f32; 4]>,
@@ -68,12 +65,12 @@ impl Fly {
     pub fn new(id: &str, [x, y]: [f32; 2], grab: [f32; 2], is_tab: bool, scale: f32, wide: f32) -> Self {
         Self {
             id: id.to_string(), x: Spring::new(x, 0.1), y: Spring::new(y, 0.1), scale: Spring::new(scale, 0.001), tab: Spring::new(f32::from(u8::from(is_tab)), 0.004), up: Spring::new(0.0, 0.004), grab, is_held: true, fades: None,
-            head: Value::Null, rows: Vec::new(), open: false, wide, tall: ROW, pill_wide: ROW, is_row: false, nudge: 0.0, at: Live::new([x, y]), alpha: Live::new(1.0), surface: Live::new([0.0; 4]), back: Live::new(0.0), shade: Live::new(0.0), face: Live::new(0.0), card: Seen::new(), pill: Seen::new(),
+            head: Value::Null, rows: Vec::new(), open: false, wide, tall: ROW, pill_wide: ROW, at: Live::new([x, y]), alpha: Live::new(1.0), surface: Live::new([0.0; 4]), back: Live::new(0.0), shade: Live::new(0.0), face: Live::new(0.0), card: Seen::new(), pill: Seen::new(),
         }
     }
 
     pub fn fit_pill(&mut self) {
-        self.pill_wide = if self.is_row { self.wide - BESIDE } else { tab_width(crate::ui::string(&self.head, "label")) };
+        self.pill_wide = tab_width(crate::ui::string(&self.head, "label"));
     }
 
     pub fn fade(&mut self) {
@@ -105,13 +102,13 @@ impl Fly {
     /// One surface alone, that goes from the size of the part to the size of its tab. Where the others are only icons the name of the tab goes away with it. Below the `floor` its sidebar shows no rows, so there they come and go with it.
     pub fn publish(&self, is_among_icons: bool, floor: f32) {
         let (m, up, s) = (self.tab.x.clamp(0.0, 1.0), self.up.x.clamp(0.0, 1.0), self.scale.x);
-        let off = if self.is_row { 0.0 } else { (self.grab[0] - self.pill_wide + 10.0).max(0.0) } * if self.is_held { 1.0 } else { up };
+        let off = (self.grab[0] - self.pill_wide + 10.0).max(0.0) * if self.is_held { 1.0 } else { up };
         let [x, y] = self.grab.map(|grab| grab * (1.0 - s));
         let mix = |a: f32, b: f32| a + (b - a) * m;
         let last = ((m - 0.86) / 0.12).clamp(0.0, 1.0);
         let (wide, tall) = (self.wide + 2.0 * AROUND, self.tall + 2.0 * AROUND);
         let surface = [mix(x - AROUND * s, off), mix(y - AROUND * s, 0.0), mix(wide * s, self.pill_wide), mix(tall * s, ROW)];
-        self.at.set([self.x.x + self.nudge * m, self.y.x]);
+        self.at.set([self.x.x, self.y.x]);
         self.alpha.set(self.fades.as_ref().map_or(1.0, |fade| fade.x));
         self.surface.set(surface);
         self.back.set((up * 1.5).min(1.0) * (1.0 - last));
