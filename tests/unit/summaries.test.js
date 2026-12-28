@@ -59,6 +59,27 @@ test("a card says what the model wrote, which only gets the last message, as dat
   await says(emilia, "trip", "It booked the hotel");
 });
 
+test("a summary of a message that was deleted while it was written is not saved", async () => {
+  const emilia = await start();
+  await add("trip", done("hotel"));
+  const wait = Promise.withResolvers();
+  answer = () => wait.promise;
+  const later = Promise.withResolvers();
+  await write("trip", "about the hotel", done("breakfast"));
+  provider.at["guri/emilia/trip"] = [later.promise];
+  const { id } = guri.send("the SECRET", { channel: "@guri/trip", author: "emilia" });
+  asked = [];
+  await cards(emilia);
+  const failed = spyOn(console, "error").mockImplementation(() => {});
+  guri.call("DELETE /messages/:id", { id }, { person: "emilia" });
+  wait.resolve(said("about the SECRET"));
+  await until(() => failed.mock.calls.some(([text]) => text.includes("that message was deleted")));
+  failed.mockRestore();
+  expect(JSON.stringify(guri.sql("SELECT json(content) AS content FROM messages"))).not.toContain("SECRET");
+  later.resolve("ok");
+  await settle(guri);
+});
+
 test("it is written again only when there is something new, and never twice at once", async () => {
   const emilia = await start();
   answer = (_, count) => Bun.sleep(30).then(() => said(`summary ${count}`));
@@ -274,7 +295,7 @@ test("the sentence of another plugin is not on a card, and one that is saved wit
   expect(await noteOf(emilia, "trip")).toBe("an old one");
   expect(asked).toHaveLength(1);
 
-  await guri.call("chat/summary", { opening: id, key: summary.key, text: "a false one" }, { person: "emilia", plugin: "thief" });
+  await guri.call("chat/summary", { opening: id, last: id, key: summary.key, text: "a false one" }, { person: "emilia", plugin: "thief" });
   expect(await noteOf(emilia, "trip")).not.toBe("a false one");
   await says(emilia, "trip", "a summary");
 });

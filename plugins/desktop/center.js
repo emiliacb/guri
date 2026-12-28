@@ -1,40 +1,29 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
 import { addressOf, headingStart, placeBefore, partId } from "guri/ui";
-import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
+import { placesRows } from "./column.js";
+import { clearButton, filterBar, filterRows } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
-import { col, row } from "./elements.js";
-import { besideTree, boardTree, listTree, changeKey, logTree, profileTree, titled } from "./views.js";
+import { besideTree, boardTree, listTree, changeKey, logTree, placesTree, profileTree, titled } from "./views.js";
 
-const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
 const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, column: any, shift: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `column` is what createColumn() gives, and `writing` what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save }) {
+export function createCenter({ app, window, navigation, column, shift, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
-  let was; // the board that was drawn and whether its panel was open
-  let slides = 0; // until when the panel comes or goes
   let read; // the page that is only read
   const find = (id) => {
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
   };
 
-  /** A board, with the panel of its filters beside it, or over it where there is no room. */
   function boardWith(view, room, moves) {
     const { path, filters } = view;
     const draw = (width) => boardTree(app, view, center.chosen(), width, moves, view.note && filters?.on > 0 && clearButton());
-    if (!filters) return draw(room);
-    if (was?.path === path && was.open !== filters.open) slides = performance.now() + SLIDES_MS;
-    was = { path, open: filters.open };
-    const there = performance.now() > slides;
-    const by = isBeside(filters, room) ? PANEL : 0;
-    return row({ key: `filtered ${path}`, grow: 1, basis: 0, wide: true, middle: false, cuts: there, clips: true },
-      col({ key: "filtered", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: SLIDES_MS, pr: by }, draw(room - by)),
-      filters.open && panelTree(app, filters, center.chosen(), there, !by));
+    return filters ? column(path, { isOpen: filters.open, room, draw, inside: () => [filterRows(app, filters, center.chosen())] }) : draw(room);
   }
 
   async function run(action) {
@@ -67,7 +56,6 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       menu.open("On this page", () => [center.shown().page.outline.map(({ title }, i) => ({ title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
-    back: () => center.back(),
     profile: (name) => center.openProfile(name),
     picture: (name) => window.send({ pick: { title: "Change picture", do: ["picture", name] } }),
     animal: (name) => center.setPicture(name),
@@ -75,6 +63,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     log(id) {
       const { author } = app.messages(state.channel).find((one) => one.id === id);
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
+    },
+    /** What can be done with a message. */
+    more(id) {
+      const { does, message } = center.stops().find((one) => one.id === id);
+      menu.open(message.author, () => [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? edits.startOn(id) : center.run(id, key) }))], { key: `more ${id}`, align: "end" });
     },
     fold: (id) => center.run(id),
     /** Shows the lines of a folded part that was pressed. */
@@ -94,7 +87,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     run(id, i) {
       const { title, actions, beside, icon } = find(id);
-      if (icon || (!i && beside)) return center.run(id, i ? actions[i].key : undefined);
+      if (icon || (!i && (beside || actions[0]?.folds))) return center.run(id, i ? actions[i].key : undefined);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */
@@ -139,14 +132,12 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     now() {
       const view = center.shown();
       if (view?.kind === "log" || view?.kind === "profile") return { path: view.title, title: view.title, view };
-      const known = view && app.views().find(({ path }) => path === view.path);
-      if (view && !known) state.center = undefined; // its plugin was taken away
-      return known && { ...known, view };
+      return view && { ...(app.views().find(({ path }) => path === view.path) ?? navigation.column()), path: view.path, view };
     },
-    /** The row that is open next to the conversation, if there is one. */
-    beside(narrow) {
+    /** The data of the row whose conversation is open, if there is one. */
+    beside() {
       const open = center.beside();
-      return open && besideTree(open, center.chosen(), narrow);
+      return open && besideTree(open, center.chosen(), state.isNarrow);
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
@@ -159,7 +150,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
       if (chosen) return { ...pressed, ...found, ...options, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.hasKeys() ? { ...pressed, ...found } : {};
+      return center.hasKeys() ? { ...pressed, ...found, ...(center.covers() && { enter: ["press", "enter"] }) } : {};
     },
     /** The key of what has to be on the screen. */
     seen() {
@@ -191,6 +182,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       }
       if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
+      if (view.kind === "places") return placesTree(view, center.chosen(), () => placesRows(app, shift, navigation.sidebar("column", true), room));
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
     /** The row of the titles that has to be seen in their list. */
@@ -198,11 +190,4 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** What goes over it, in the header. */
     bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
-}
-
-/** The conversation, with the data of the row that is open next to it, or over it where there is no room. */
-export function withAbout(conversation, about, isNarrow) {
-  if (!about) return conversation;
-  if (isNarrow) return [about, ...conversation];
-  return row({ key: "with about", grow: 1, basis: 0, wide: true, middle: false }, about, col({ grow: 1, basis: 0, shrink: true, tall: true }, conversation));
 }

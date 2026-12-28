@@ -27,11 +27,11 @@ await call("PATCH /channels/:channel", { channel: join, status: "doing", deadlin
 await call("DELETE /sessions/:id", { id: "current" });
 ```
 
-Who asks is who logged in, never something in the input, and each path says in `by` the lowest role that can use it: `anyone` who did not log in, `guest`, `member`, `admin` or `owner`. A `bot` does for a person only what their role lets them, and with only that word they have to be a member. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
+Who asks is who logged in, never something in the input, and each path says in `by` the lowest role that can use it: `anyone` who did not log in, `guest`, `member`, `admin` or `owner`. A `bot` does for a person only what their role lets them, and with only that word they have to be a member. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as the guide make-plugin says.
 
 In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, with `Authorization: Bearer $GURI_TOKEN`, only until the turn ends. It acts as the bot, for the person of the turn, and reaches what says `bot` here, but for `path/call` and `bash/run`; one without a method is `POST /<its name>`. `GET /events` is not there.
 
-`GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
+`GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These have more detail here:
 
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
@@ -43,7 +43,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
 | PUT /sessions/current/password | guest | password. In a session that began without it, opens the accounts that they connected. Without it, a request that needs one answers 403 with `account.locked` |
 | DELETE /logins/:way | guest | Stops logging in with that service. Their other sessions are closed |
-| POST /logins/<way> | anyone, member | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
+| POST /logins/<way> | anyone, member | Of a plugin, as the guide make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | admin | name, or nothing for somebody new, and role, `admin`, `member` or `guest`, below the one of who invites: a member without it. Returns the `code`, the `link` that carries it, and `expires`. It works once. Only the owner gives a new password to somebody who had one |
 | POST /invites/read | anyone | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
 | PUT /agents/:name/role | admin | role, as in an invitation, for somebody below who asks. It counts at once |
@@ -52,15 +52,15 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /channels/:channel/members/:name | admin | Takes somebody below who asks out of a channel, and of the ones inside it |
 | GET /events | guest | The stream below |
 | PUT /screens/:screen | guest | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
-| GET /messages | guest, bot | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it. For a bot: the last ones of a channel, as it reads them, or with q the old ones that have those words |
+| GET /messages | guest, bot | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, `opens` is true in the first message of a chat, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it. For a bot: the last ones of a channel, as it reads them, or with q the old ones that have those words |
 | POST /messages | guest, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. Also once, a whole number that you make for each message: if no answer came, send it again with the same one and it is not written twice. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In a private conversation it is a chat whose goal is that answer. From a bot, the bot there does what it says |
 | PATCH /messages/:id | guest, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in, or for a guest only their own. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | guest, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
-| DELETE /messages/:id | guest | Takes back a message of theirs that no bot has read, and returns its text |
+| DELETE /messages/:id | guest | Deletes a message of theirs for everybody, and returns its text. With unread, only if no bot has read it. The first message of a chat stays |
 | PUT /messages/:id/offer | member | accept, and to accept it the to and the goal that the person saw: with others it is a 409. A message with an `offer` offers a task: `to` who would do it, its `goal`, maybe its deadline in `until`, in milliseconds, and in `offered` the agent that offers it. With accept true it opens the chat and returns it in `join`. With false it is dismissed. Everybody there finds the `answer` in the offer, with `by`, `accepted` and the `channel` of the chat if they can read it. The second one to answer gets a 409, and so does who accepts it when who would do it, or who it is for, is not there anymore. It goes away before anybody answers it if the text of the message changes, which gets no other one, or if the author of the message turns off the plugin that offered it, or they or who it is for are not there anymore |
 | message/offer | plugin, bot | message, to, goal of up to 200 characters, until. Offers a task on a message of the conversation where it is, which only a person there who is not a guest can accept. to is a person or an agent of it, and until a deadline in UTC, like 2027-01-31T18:00. In the private conversation of a bot with the person who asks, to can also be another person who is not a guest and whose access was not taken away, also one who has not come in yet: only who asks sees the offer, and if they accept it the chat opens in their name and the bot does not read it. The bot learns only if it was accepted or dismissed, which read says. An offer starts no turn, and at most 3 of bots wait for an answer in a channel. A bot can leave out message: it is then the one that it answers. A plugin only does it on the one that it hears |
 | message/before | plugin | Nothing. The last messages of people before the one that it hears, written while their author had it on |
-| message/<name>/heard | code | What a plugin does with each message that a person writes, as skills/make-plugin says |
+| message/<name>/heard | code | What a plugin does with each message that a person writes, as the guide make-plugin says |
 | PUT /channels/:channel/hearers/:plugin | guest | on, true or false, for what they write. It is on until they turn it off, and the channels inside take that choice unless they have their own |
 | DELETE /channels/:channel/turn | guest, bot | Stops what the bots do there |
 | POST /images | guest | data, in base64. Returns the mark that names it in a message |
@@ -81,7 +81,8 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
-| GET /guides/:name | bot | The text of one of these guides, for a bot that runs in another machine |
+| GET /guides | bot | Nothing. The guides of guri and of its plugins, each with its name and what it is for |
+| GET /guides/:name | bot | from, a character, for one that is long: the end of each part says from where to ask for the next one. The text of a guide |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
 | PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start from the plugin that is used. Only when the owner asks. It never runs what it writes |
 | DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes back to drafts |
@@ -112,9 +113,10 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | admin | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | admin | summaries, the name of a model, or off |
-| GET /wiki | member | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
+| GET /wiki | member | channel, the one of a page. The tree of the pages, and that one. Of the plugin wiki, like the next four |
 | POST /wiki/pages | member, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
-| PATCH /wiki/pages | member, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| PATCH /wiki/pages | member, bot | channel, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| DELETE /wiki/pages | member | channel. Only a person can: its text and all its versions go, and the pages inside it go one level up |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
 | browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
 | agent/forget, agent/compact | member, bot | Only as /clear and /compact, in the channel, and the tools with those names |
@@ -125,7 +127,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
-| own/read, own/open, own/keep, own/mark, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
+| own/read, own/open, own/delete, own/keep, own/mark, own/verify | plugin | none; name, inside; channel; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; deleting one, with what it says, and what is inside it goes one level up; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
 | attached/put, attached/list, attached/read, attached/own, attached/drop | plugin | name, about, does, path, data; none; id; id; id, text. A line with a button in the conversation where it is asked for, which everybody there sees; what it attached in the conversations that who asks can read, or one of them; the data of one that who asks asked for, also if they cannot read it anymore, and taking that one back, which leaves a line that says text |
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
@@ -139,7 +141,6 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | program/turn | plugin | command, listener. The program that does a whole turn in the machine of a bot, in the host of its turn. A plugin replaces it to do something around the turn |
 | agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
-| agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
 | bucket/find | plugin | The bucket that a plugin offers, with its key: endpoint, bucket, access_key_id, key, region, url, where who is not the gateway reaches it, and full. Nothing if there is none. A plugin replaces it to offer one |
 | person/access | plugin | name. Whether a person can log in, in `access`, their `role`, and in `since` when that was last given |
@@ -147,12 +148,12 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
 | model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
-| chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones with an agent that who asks can read, and keeping there the sentence that says what the chat does |
+| chat/read, chat/summary | plugin | channels; opening, last, key, text. The last messages of those chats and the one that opened each, of the ones with an agent that who asks can read, and keeping there the sentence that says what the chat does |
 | model/read | code | model, line, said. What a line that the program of a whole turn wrote says |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/guri.js says what they return |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
-| bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
+| bridge/<name>/open, /send, /typing | code | What connects another service, as the guide make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
 A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugin that has them run them, and the ones of plugin only a plugin that says it in its `uses`, while it does something for somebody.

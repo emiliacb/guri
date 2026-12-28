@@ -10,11 +10,11 @@
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
 import { commandOf } from "./bash.js";
-import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
 import { EMPTY, FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
+import { guidesPaths } from "./guides.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { offersPaths } from "./offers.js";
@@ -71,6 +71,12 @@ export function createPaths(guri) {
   const nameOf = (written) => String(written).replace(/^@/, "");
   /** The channel that was named, or the one of the turn. The person has to be in it. */
   const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", personOf(who));
+  /** The same id, if it is of a channel that somebody can see. */
+  const needPlace = (id) => {
+    const path = guri.channelPath(id);
+    if (guri.holdsPages(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    return id;
+  };
   const show = (channel, person) => {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
@@ -101,7 +107,7 @@ export function createPaths(guri) {
 
   /** The old ones that have some words, in all that a bot can use here. */
   function recall(wanted, { channel, bot, work }) {
-    const visible = guri.visible(bot, guri.channelPath(channel));
+    const visible = guri.visible(bot, guri.channelPath(channel)).filter((path) => !guri.holdsPages(path));
     const words = String(wanted).toLowerCase().split(/\s+/).filter(Boolean);
     const isHeard = heardAlone(guri, { bot, channel }, work.rows);
     const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
@@ -277,6 +283,7 @@ export function createPaths(guri) {
         }
         const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
+        needPlace(id);
         const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
@@ -300,8 +307,8 @@ export function createPaths(guri) {
     },
     "GET /messages/:id/log": { by: "guest bot", params: ["id"], help: "what a message had before each change, oldest first, with who made it", call: "{id}: what a message had before each change.", run: ({ id }, who) => guri.logOf("messages", messageOf(id, who).id) },
     "DELETE /messages/:id": {
-      by: "guest", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
-      run: ({ id }, { person }) => ({ text: guri.take(Number(id), person) }),
+      by: "guest", params: ["id", "unread?"], help: "delete a message of yours, for everybody. With unread, only if no bot has read it yet, to write it again",
+      run: ({ id, unread }, who) => ({ text: guri.take(messageOf(id, who).id, who.person, Boolean(unread)) }),
     },
     /** It has no name: a /command waits for the turn to end. */
     "DELETE /channels/:channel/turn": {
@@ -413,7 +420,7 @@ export function createPaths(guri) {
       async run({ channel: named }, who) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
-        const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
+        const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path).filter((one) => !guri.holdsPages(one)) : [];
         const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
         const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
         const { talks, sidebars, shortcuts } = guri.config;
@@ -432,6 +439,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri),
     ...resetPaths(guri),
+    ...guidesPaths(guri),
     ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
@@ -443,7 +451,7 @@ export function createPaths(guri) {
         const { person, starter = person, bot, channel, tool } = who;
         if (!tool) return seenBy(guri, person).rows.channel;
         const visible = guri.visible(bot, guri.channelPath(channel));
-        const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => progress || visible.includes(path));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => (progress || visible.includes(path)) && !guri.holdsPages(path));
         return { statuses: listStatuses(), channels };
       },
     },
@@ -454,7 +462,7 @@ export function createPaths(guri) {
         const bots = [nameOf(channel)];
         guri.sessions.needOpen(who, bots);
         guri.needAccounts(person, bots);
-        return { join: guri.enter(channel, person) };
+        return { join: needPlace(guri.enter(channel, person)) };
       },
     },
     ...membersPaths(guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }),
@@ -479,11 +487,11 @@ export function createPaths(guri) {
       /** `before` is the channel it goes above, or null for the end. */
       run({ channel, name, before, favorite, ...changes }, who) {
         if (![undefined, null, "", true, false].includes(favorite)) throw new Fatal("favorite is true or false", 400); // here, or what comes before it would be saved
-        const id = channelOf(channel, who);
+        const id = needPlace(channelOf(channel, who));
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
         if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
-        if (name && !retitle(guri, id, String(name), actorOf(who))) guri.rename(id, String(name), actorOf(who));
+        if (name) guri.rename(id, String(name), actorOf(who));
         guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },

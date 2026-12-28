@@ -19,15 +19,13 @@ const AT_END = 1; // pixels
 
 const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus", Add: "plus", Dismiss: "x" }; // the icon of what can be done with a message
-
 /** The picture or the name of who wrote, which opens their profile. */
 const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${name}` });
 
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, ...more });
 
 function messageNode() {
-  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote, { title: "Quote" }), actNode("thread", "Thread", ACTS.Thread, { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Edit" }), actNode("remove", "Remove", "x", { title: "Remove" }));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", "reply", { title: "Quote" }), actNode("thread", "Thread", "message", { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Edit" }), actNode("remove", "Remove", "x", { title: "Remove" }));
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), element("div", "offer"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
@@ -223,7 +221,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
       navigation.center.run(`message ${id}`, key);
       on.redraw();
     };
-    openMenu(author, [does.filter(({ name }) => name).map(({ name, key }) => ({ title: name, image: ACTS[name], run: () => key === "e" ? node.querySelector(".edit").click() : key === "q" || key === "t" ? answer(id, key) : run(key) }))], from, { from, close: () => {} });
+    openMenu(author, [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? node.querySelector(".edit").click() : key === "q" || key === "t" ? answer(id, key) : run(key) }))], from, { from, close: () => {} });
   }
 
   /** Quotes a message, or answers it in a thread, which opens if it is there. The field gets the keys, also on a phone: what comes next is to write. */

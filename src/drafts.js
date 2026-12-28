@@ -8,6 +8,7 @@ import { dirname, join, relative } from "node:path";
 import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
+import { pieceOf } from "./guides.js";
 
 const NAME = /^[a-z0-9_-]+$/;
 const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts when the gateway opens
@@ -147,14 +148,6 @@ export function draftsPaths(guri) {
   }
 
   return {
-    "GET /guides/:name": {
-      by: "bot", params: ["name"], help: "read a guide: make-plugin before you make or change a plugin or a screen of guri, and use-paths for all the paths",
-      run({ name }) {
-        const path = join(plugins.root, "skills", String(name), "SKILL.md");
-        if (!NAME.test(name) || !existsSync(path)) throw new Fatal(`there is no guide called ${name}`, 404);
-        return readFileSync(path, "utf8");
-      },
-    },
     "GET /drafts/:name/files": {
       by: "bot", params: ["name", "path?", "from?"], help: "read a plugin: the names of its files, or one of them with path, and from which character if it is long. It is the draft with that name, and without one, the plugin that guri uses",
       run({ name, path, from = 0 }, who) {
@@ -165,8 +158,7 @@ export function draftsPaths(guri) {
         if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files };
         if (!files.includes(path)) throw new Fatal(`${name} has no ${path}`, 404);
         const whole = readFileSync(join(folder, path), "utf8");
-        const end = Number(from) + guri.setting("bash_chars", guri.channelPath(who.channel));
-        return `${whole.slice(Number(from), end)}${end < whole.length ? `\n[it goes on: ask for it from ${end} of ${whole.length}]` : ""}`;
+        return pieceOf(whole, from, guri.setting("bash_chars", guri.channelPath(who.channel)));
       },
     },
     "PATCH /drafts/:name/files": {

@@ -35,11 +35,14 @@ async function help() {
 
 beforeAll(async () => {
   for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-  // It changes the code of guri from a tool, and goes on after that.
-  addPlugin(dir, "claude", `export const answer = async ({ messages }) => {
-    const last = JSON.stringify(messages.at(-1));
-    if (last.includes("tool_result")) return { content: [{ type: "text", text: last.includes("EDITED") ? "changed it" : "something else" }], stop: "end_turn" };
-    return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "paths.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
+  // The code of guri changes in the middle of a turn, which goes on after that. No command of a bot runs on this computer, so the plugin of the model writes it.
+  addPlugin(dir, "claude", `import { readFileSync, writeFileSync } from "node:fs";
+  const path = ${JSON.stringify(join(code, "src", "paths.js"))};
+  export const answer = async ({ messages }) => {
+    if (JSON.stringify(messages.at(-1)).includes("tool_result")) return { content: [{ type: "text", text: "changed it" }], stop: "end_turn" };
+    writeFileSync(path, readFileSync(path, "utf8").replace("this list", "the list of a bot"));
+    await Bun.sleep(2_000);
+    return { content: [{ type: "tool_use", id: "call_1", name: "call", input: { path: "GET /channels" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
   // Never the port of the real one, or it would take it while that one is opening again.

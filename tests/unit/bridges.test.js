@@ -59,6 +59,29 @@ test("somebody who is not linked gets nothing, and nothing of theirs is saved or
   expect([count(guri), downloads, pigeon.tried, provider.requests, pigeon.typing]).toEqual([before, 0, [], [], []]);
 });
 
+test("the answer to a deleted message goes where that one was written", async () => {
+  const guri = await linked();
+  provider.answers = ["one"];
+  await arrive(guri, { text: "from the phone" });
+  const slow = Promise.withResolvers();
+  provider.answers = [slow.promise];
+  const { id } = guri.send("from the page", { channel: "guri/emilia", author: "emilia" });
+  await until(() => guri.reading.get(`guri ${guri.channelId("guri/emilia")}`) === id || guri.turns.size);
+  guri.take(id, "emilia");
+  slow.resolve("two");
+  await settle(guri);
+  expect(texts()).toEqual(["one"]);
+
+  const later = Promise.withResolvers();
+  provider.answers = [later.promise];
+  const given = arrive(guri, { text: "from the phone again" });
+  await until(() => guri.turns.size);
+  guri.take(guri.lastId(), "emilia");
+  later.resolve("three");
+  await given;
+  expect(texts()).toEqual(["one", "three"]);
+});
+
 test("a person links their account with a code that only their screen shows, and writes as them", async () => {
   const guri = await openOn();
   const code = await codeFor(guri, "pigeon");

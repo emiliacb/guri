@@ -5,6 +5,9 @@
 /** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. One that is `locked` is of somebody else, for a guest. */
 export const canEdit = ({ person, edited, locked, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !locked && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
 
+/** The same that take() of guri.js lets. What `opens` a chat stays. */
+export const canDelete = ({ state }, { author, content: { text, system, child, first, opens } }) => Boolean(text) && author === state.person && !system && !child && !first && !opens;
+
 /** Whether a message has a sticker that the person does not have. */
 export const canKeep = (app, { content: { sticker } }) => Boolean(sticker) && !app.me().stickers?.some((one) => one.sticker === sticker);
 

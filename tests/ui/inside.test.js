@@ -36,7 +36,7 @@ const writes = (text) => guri.dispatch({ channel: guri.channelId("guri/emilia"),
 const sees = () => guri.attention.see("emilia", guri.channelId("guri/emilia"), guri.lastId());
 
 test("in the page", async () => {
-  const names = () => page.value('[...document.querySelectorAll("#left .list .nested")].map((one) => one.firstChild.textContent)');
+  const names = () => page.value('[...document.querySelectorAll("#left .list .nested:not(.status)")].map((one) => one.firstChild.textContent)');
   await page.click("#left .channel .open", "sales");
   await until(async () => (await names()).join() === [...FIVE, `Show all${COUNT}`].join());
   await page.click("#left .all .open");

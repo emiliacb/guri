@@ -1,12 +1,7 @@
-/** The filters of a board: what is over it, and the panel beside its columns. What there is to choose is in createCenter(). */
+/** The filters of a board: what is over it, and what the column beside them has. What there is to choose is in createCenter(). */
 import { calendarTree } from "./calendar.js";
+import { columnButton } from "./column.js";
 import { CORNER, avatar, button, col, counter, icon, row, text } from "./elements.js";
-
-export const PANEL = 248;
-const LEAST = 320; // of the board beside the panel. With less, the panel is over it
-
-/** Whether the board has its place beside the panel. */
-export const isBeside = (filters, room) => filters.open && room >= PANEL + LEAST;
 
 /** What the keys chose, below what it has. */
 const picked = (is, props) => is && col({ pin: [0, 0, 0, 0], radius: CORNER.medium, fill: "selected", keyed: true, ...props });
@@ -20,8 +15,7 @@ export function filterBar({ open, on, all, seen }, chosen, isShort) {
   return row({ key: "filter bar", gap: 4 },
     on > 0 && !isShort && text(`${seen} of ${all}`, { size: 13, tabular: true, color: "quiet", pr: 4, role: "status" }),
     on > 0 && row({ key: "clear", h: 32, px: 8, radius: CORNER.medium, group: true, ...lit("clear"), hover: "hover", role: "button", label: "Clear the filters", do: ["center", "follow", "clear"] }, ring("clear"), text("Clear", { color: "quiet", lit: "text" })),
-    row({ key: "filters", h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, ...lit("filters"), hover: open ? "selected" : "hover", ...(open && { fill: "selected" }), role: "button", label: on ? `Filters, ${on} on` : "Filters", expanded: open, do: ["center", "follow", "filters"] }, ring("filters"),
-      icon("filter", { size: 16, color: open ? "text" : "quiet", lit: "text" }), !isShort && text("Filters", { color: open ? "text" : "quiet", lit: "text" }), on > 0 && counter(on)));
+    columnButton("filters", { title: "Filters", image: "filter", isOpen: open, isShort, label: on ? `Filters, ${on} on` : "Filters", action: ["center", "follow", "filters"], ...lit("filters") }, ring("filters"), on > 0 && counter(on)));
 }
 
 /** The mark of one that is chosen: with others in a square, and alone in a circle. */
@@ -40,10 +34,8 @@ function choiceNode(app, { id, title, text: about, agent, count, checked, calend
   ];
 }
 
-/** @param {boolean} there whether it was there before, so it does not come from its side */
-export const panelTree = (app, { groups }, chosen, there, isOver) => col({ key: "filter panel", pin: [0, null, 0, 0], w: PANEL, enter: "left", there, fill: "back", sides: [0, 1, 0, 0], ...(isOver && { shadow: [8, 30, 0.14, 0.5] }) },
-  col({ key: "filter list", scroll: "y", grow: 1, basis: 0, wide: true, pl: 10, pr: 11, pt: 10, pb: 20, gap: 12 }, groups.map(({ name, title, many, rows }) => col({ key: `filter ${name}`, wide: true },
-    title && text(title, { size: 12, weight: 600, color: "quiet", pt: 8, px: 8, pb: 4, role: "heading" }), rows.map((one) => choiceNode(app, one, many, chosen))))));
+export const filterRows = (app, { groups }, chosen) => col({ wide: true, gap: 12 }, groups.map(({ name, title, many, rows }) => col({ key: `filter ${name}`, wide: true },
+  title && text(title, { size: 12, weight: 600, color: "quiet", pt: 8, px: 8, pb: 4, role: "heading" }), rows.map((one) => choiceNode(app, one, many, chosen)))));
 
 /** What is said when no card fits. */
 export const clearButton = () => button("Clear", ["center", "follow", "clear"], "", { small: true, key: "clear all" });

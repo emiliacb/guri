@@ -97,7 +97,7 @@ impl Places {
         if self.last == Some(clock) {
             return false;
         }
-        let dt = self.last.map_or(1.0 / 60.0, |last| (clock - last).min(0.05)) as f32;
+        let dt = self.last.map_or(0.0, |last| (clock - last).min(0.05)) as f32;
         let (mut on, mut changed) = (self.hand.is_some() || self.pull.is_some(), false);
         changed |= self.hold(dt, tx);
         for part in self.parts.iter_mut().chain(&mut self.gone) {

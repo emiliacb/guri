@@ -19,6 +19,9 @@ export const SAVED = "task";
 /** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. Between people, `to` is the one in charge of it, and `offered` the bot that proposed it. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
+/** Whether a path is the one that is left of a channel that was deleted: no name has a dot. */
+export const isGone = (path) => path.includes("/.");
+
 /** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
 function patched(value, fields) {
   const after = { ...value };
@@ -29,6 +32,10 @@ function patched(value, fields) {
   return after;
 }
 
+const FLUSH_MS = 1_000; // until it tries again to empty the file with the last writes
+
+/** What is left of a deleted message, so what came because of it still knows from where. */
+const STAYS = ["once", "via", "host", "asked", "routine", "quote"];
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
@@ -243,6 +250,29 @@ export class Db {
     this.save({ ...message, content: patched(message.content, fields) });
   }
 
+  /** Takes out of a message all that it says, also what it said before. */
+  blank({ id, content }) {
+    this.alter(id, { ...Object.fromEntries(Object.keys(content).filter((field) => !STAYS.includes(field)).map((field) => [field, null])), deleted: true });
+    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
+  }
+
+  /** Whether any message has a name in it, now or in what it said before. One that is closed here could have it. */
+  isNamed(name) {
+    if (!this.sealed) return this.sql("SELECT 1 FROM messages WHERE instr(json(content), ?1) OR instr(json(log), ?1) LIMIT 1", name).length > 0;
+    return this.each("1").some(({ id, content }) => content.closed || JSON.stringify([content, this.logOf("messages", id)]).includes(name));
+  }
+
+  /** Empties the file with the last writes, where what was deleted still is. While another program reads the database, like a bot, it cannot, and it tries again later without stopping anybody. */
+  flush() {
+    clearTimeout(this.flushing);
+    let isBusy = true;
+    try {
+      this.db.exec("PRAGMA busy_timeout = 0");
+      isBusy = Boolean(this.sql("PRAGMA wal_checkpoint(TRUNCATE)")[0].busy);
+    } catch {} finally { if (!this.stopped) this.db.exec("PRAGMA busy_timeout = 5000"); }
+    if (isBusy && !this.stopped) this.flushing = setTimeout(() => this.flush(), FLUSH_MS).unref();
+  }
+
   /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */
   versions({ id, author, at, content }) {
     const changes = this.logOf("messages", id).filter(({ was }) => "text" in was);
@@ -283,7 +313,7 @@ export class Db {
 
   /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position FROM channels WHERE NOT instr(path, '/.') ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
 
   /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
   wordsOf(id, path, fields, when) {
@@ -296,7 +326,7 @@ export class Db {
     const { goal: kept } = this.sealed ? hideWords(this.locks.keyOf(this.channelPath(id)), id, { goal }) : { goal };
     this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
   }
-  channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
+  channels = () => this.sql("SELECT path FROM channels WHERE NOT instr(path, '/.') ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string }[]} in their order */
   statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 

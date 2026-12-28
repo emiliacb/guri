@@ -28,7 +28,6 @@ beforeAll(async () => {
     guri.create(path, "emilia");
     guri.dispatch({ channel: guri.channelId(path), author: "emilia", content: { text } });
   }
-  guri.dispatch({ channel: guri.channelId("wiki"), author: "emilia", content: { text: "The home of the kitchen" } });
   guri.create("sales", "emilia");
   await open();
   await login();
@@ -166,7 +165,7 @@ test("one click on Wiki opens it once it is a link again, and nothing is unfolde
   await click("#left .open", "sales");
   await gone(".wiki .text");
   await click(".view-link", "Wiki");
-  await has(".wiki .text", "The home of the kitchen");
+  await has("#header h1", "Wiki");
   await gone("#left .open", "Menu");
 });
 
@@ -178,8 +177,9 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
-  await desktop.sees("The home of the kitchen");
+  await desktop.sees("Meals");
   await listView(guri);
+  await until(async () => desktop.nodes().some(({ label }) => label === "Menu") && !(await desktop.ask({})).moves, "it is still");
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
