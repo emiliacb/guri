@@ -58,6 +58,9 @@ test("the owner writes the address of guri, and only a safe one", async () => {
   await emilia.ask("PUT /url", { url: "https://guri.example.com, http://127.0.0.1:9" });
   expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).server.url).toEqual(["https://guri.example.com", "http://127.0.0.1:9"]);
   await expect(emilia.ask("PUT /url", { url: "http://guri.example.com" })).rejects.toThrow("https");
+  for (const url of ["localhost:4821", "ftp://localhost", "guri.example.com"]) await expect(emilia.ask("PUT /url", { url })).rejects.toThrow("not an address of the web");
+  await emilia.ask("PUT /url", { url: "https://guri.example.com/team?a=1" });
+  expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).server.url).toBe("https://guri.example.com");
   await expect(ana.ask("PUT /url", { url: "https://other.example.com" })).rejects.toThrow();
   await emilia.ask("PUT /url", { url: "" });
   expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).server.url).toBeUndefined();

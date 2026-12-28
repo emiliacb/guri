@@ -3,7 +3,7 @@ import { needsKey, ownOf, pluginsOf, setOwnField } from "./config.js";
 import { Fatal } from "./db.js";
 import { change, secret, write } from "./setting.js";
 
-const keysIn = (guri, name) => [...new Map(guri.plugins.paths().flatMap(({ plugin, key }) => plugin === name && key ? [[key.name, key]] : [])).values()];
+const keysIn = (guri, name, isAsked = () => true) => [...new Map(guri.plugins.paths().flatMap((path) => path.plugin === name && path.key && isAsked(path) ? [[path.key.name, path.key]] : [])).values()];
 
 const find = (list, name, what) => {
   const found = list.find((one) => one.name === name);
@@ -15,8 +15,7 @@ const titleOf = (key) => key.title.split(",")[0];
 
 /** The titles of the keys that a plugin asks for and are not there. */
 export async function missingKeys(guri, name) {
-  const asked = guri.plugins.paths().filter((path) => path.plugin === name && needsKey(path, guri.config));
-  const keys = [...new Map(asked.map(({ key }) => [key.name, key])).values()];
+  const keys = keysIn(guri, name, (path) => needsKey(path, guri.config));
   const there = await Promise.all(keys.map((key) => guri.hasKey(key)));
   return keys.filter((_, i) => !there[i]).map(titleOf);
 }
