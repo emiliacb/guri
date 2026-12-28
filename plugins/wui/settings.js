@@ -198,7 +198,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ name, title }) => Object.assign(element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), { section: name }), update: drawSection });
       if (isOther) body.scrollTop = 0;
       if (attends && section) api.focus();
-      document.title = `${section?.title ?? "Settings"} · guri`;
+      document.title = `${section?.title ?? "Settings"} · ${app.name ?? "guri"}`;
     },
     /** Gives it the keys, on the section that is open. */
     focus() {
