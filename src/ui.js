@@ -11,7 +11,7 @@ import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
+export { addressOf, pageOf, pickedIn, stepped, titleOf, viewOf } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -42,7 +42,6 @@ export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
-export { titleOf, viewOf } from "./view.js";
 export { critterOf } from "./critters.js";
 import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
@@ -279,8 +278,9 @@ export function createApp(where, { state, quit }) {
     app.onStartOver();
   }
 
-  /** The gateway said what it calls itself, which is nothing if it has no name. */
-  function named(given) {
+  /** The settings can have changed, and with them what the gateway calls itself, which is nothing if it has no name. */
+  function resettled(given) {
+    app.onSettings();
     const name = ownName(given);
     if (name === app.name) return;
     app.name = name;
@@ -292,13 +292,12 @@ export function createApp(where, { state, quit }) {
     if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
-      named(data.name);
       if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
       [last, lastAt] = [data.last, data.at];
       alerts.open(data.screen);
-      app.onSettings();
+      resettled(data.name);
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && app.can(by)).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
@@ -311,10 +310,7 @@ export function createApp(where, { state, quit }) {
     if (event === "ready") arrived();
     else if (event === "quit") return data.from === state.channel && app.quit();
     else if (event === "move") return data.from === state.channel && load(data.to).then(() => move(data.to));
-    else if (event === "refresh" && data.path === "GET /settings") {
-      named(data.name);
-      return app.onSettings();
-    } else if (event === "refresh") return refresh(data.path);
+    else if (event === "refresh") return data.path === "GET /settings" ? resettled(data.name) : refresh(data.path);
     else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
     else if (event === "message") {
       const thread = threads.get(data.channel);
