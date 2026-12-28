@@ -247,11 +247,12 @@ export function createHand({ stage, parts, sides, on }) {
   }
 
   /**
-   * The half of a part that is nearer says whether it goes above or below it. Only what has a list takes others as its tabs, with the middle of its title. Of Favorites all but the
-   * half of its title is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer.
+   * It goes to the nearest place of the ones that there are without it. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
+   * the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
    */
   function spotIn(side, middle, isAlone) {
     const { id } = stage.hand?.fly ?? press;
+    const { to } = stage.hand ?? {};
     const { row } = stage;
     const { top: over, at } = stage.sides[side];
     const y = middle - over + at;
@@ -261,14 +262,17 @@ export function createHand({ stage, parts, sides, on }) {
       const before = rest[i - 1];
       top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
       const size = stage.sizeOf(part);
-      if (!isAlone && part.ids.includes("favorites") && parts.favors(id)) {
-        if (y < top + row * 0.5) return { side, i };
-        if (y < top + size + (size > row ? 0 : row * 0.25)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+      const seen = part.y.to;
+      if (isAlone || !part.group.titled) {
+        if (y < top + (size + row) / 2) return { side, i };
+      } else if (part.ids.includes("favorites") && parts.favors(id)) {
+        if (y < seen + row / 2) return { side, i };
+        if (y < seen + size + (size > row ? 0 : row / 4)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
       } else {
-        const isList = part.ids.length > 1 || part.group.titled;
-        const [from, to] = size > row ? [0.5, 1.3] : [0.3, 0.7]; // of the title, in rows
-        if (!isAlone && isList && y >= top + row * from && y < top + row * to) return { side, i, join: true };
-        if (y < top + (isAlone ? (size + row) / 2 : isList ? row / 2 : size / 2)) return { side, i };
+        const isWith = to?.join && !to.favors && to.side === side && to.i === i; // its title went up to where the hand was
+        const [start, end] = isWith ? [top, top + 2 * row] : [seen + row * 0.2, seen + row * 1.1];
+        if (y < start) return { side, i };
+        if (y < end) return { side, i, join: true };
       }
       top += size;
     }
@@ -363,7 +367,8 @@ export function createHand({ stage, parts, sides, on }) {
       if (far > HOLD.still) letGo();
     } else if (far >= START) {
       press.isOn = true;
-      lift(press.id, x, y);
+      lift(press.id, press.x, press.y); // from where it was pressed, or it would stay behind the hand
+      if (stage.hand) Object.assign(stage.hand, { x, y });
     }
   });
   addEventListener("pointerup", ({ isPrimary }) => {

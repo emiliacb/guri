@@ -218,32 +218,38 @@ impl Places {
         self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "favors"))
     }
 
-    /// The half of a part that is nearer says whether it goes above or below it. Only what has a list takes others as its tabs, with the middle of its title. Of Favorites all but the half of its title is with it, for a wiki, which is a favorite there. The sums are without what is carried, so what moves away does not change the answer.
+    /// It goes to the nearest place of the ones that there are without it. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
     fn spot_in(&self, side: usize, id: &str, center: f32, joins: bool) -> Spot {
         let at = center - self.top(side) + self.sides[side].at;
         let rest = self.rest_of(side, id);
+        let aim = self.hand.as_ref().map(|hand| hand.to);
         let (mut y, mut before): (f32, Option<bool>) = (0.0, None);
         for (i, ids) in rest.iter().enumerate() {
             let Some(part) = self.part_of(ids[0]) else { continue };
             let titled = ids.len() > 1 || part.group.heads.iter().any(|head| string(head, "id") == ids[0] && crate::draw::is(head, "list"));
             let top = y + before.map_or(0.0, |before| if titled || before { AIR } else { SPACE });
-            let size = part.size();
-            if joins && ids.contains(&"favorites") && self.favors(id) {
-                if at < top + ROW * 0.5 {
-                    return Spot { side, i, join: false, before: None };
+            let (size, seen) = (part.size(), part.y.to);
+            let above = Spot { side, i, join: false, before: None };
+            if !joins || !titled {
+                if at < top + (size + ROW) / 2.0 {
+                    return above;
                 }
-                if at < top + size + if size > ROW { 0.0 } else { ROW * 0.25 } {
-                    return Spot { side, i, join: true, before: Some(part.row_at(at)) };
+            } else if ids.contains(&"favorites") && self.favors(id) {
+                if at < seen + ROW / 2.0 {
+                    return above;
                 }
-                (y, before) = (top + size, Some(titled));
-                continue;
-            }
-            let (from, to) = if size > ROW { (0.5, 1.3) } else { (0.3, 0.7) }; // of the title, in rows
-            if joins && titled && at >= top + ROW * from && at < top + ROW * to {
-                return Spot { side, i, join: true, before: None };
-            }
-            if at < top + if !joins { (size + ROW) / 2.0 } else if titled { ROW / 2.0 } else { size / 2.0 } {
-                return Spot { side, i, join: false, before: None };
+                if at < seen + size + if size > ROW { 0.0 } else { ROW / 4.0 } {
+                    return Spot { join: true, before: Some(part.row_at(at)), ..above };
+                }
+            } else {
+                let is_with = aim.is_some_and(|to| to == Spot { join: true, ..above }); // its title went up to where the hand was
+                let (start, end) = if is_with { (top, top + 2.0 * ROW) } else { (seen + ROW * 0.2, seen + ROW * 1.1) };
+                if at < start {
+                    return above;
+                }
+                if at < end {
+                    return Spot { join: true, ..above };
+                }
             }
             (y, before) = (top + size, Some(titled));
         }
