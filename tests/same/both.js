@@ -137,10 +137,24 @@ function hurry() {
   };
 }
 
+/** While there is a list in `held`, what a page moves by itself in each frame sees the instant `held.at`, and not the one that it is. */
+function pace() {
+  const next = requestAnimationFrame;
+  globalThis.requestAnimationFrame = (run) => next((now) => run(globalThis.held?.at ?? now));
+  globalThis.goOn = async (by) => {
+    const steps = Math.ceil(by / 40); // the sidebars go on for 50 ms at most in each frame
+    for (let i = 0; i < steps; i++) {
+      held.at += by / steps;
+      await new Promise((done) => next(() => next(done)));
+    }
+  };
+}
+
 const moving = "document.getAnimations().filter((one) => one.timeline === document.timeline)"; // and not what goes with a scroll
 /** Whatever ends in the page. What never does is the dot, which has the clock of the window. */
 const ending = `${moving}.filter((one) => one.effect.getTiming().iterations !== Infinity)`;
 
+const realNow = performance.now.bind(performance);
 const { setTimeout: realTimeout, clearTimeout: realClear, Date: RealDate } = globalThis;
 
 /** @param {string} chrome the `url` of openChrome() @param {any} world what openWorld() gives @param {{ mode?: "light" | "dark", width?: number, still?: boolean, out?: boolean }} [how] `still` is whether the person asked for less motion, and `out` if nobody is logged in */
@@ -160,6 +174,7 @@ export async function openBoth(chrome, world, { mode = "light", width = 1440, st
     closeWindow();
     await page.close();
     Object.assign(globalThis, { setTimeout: realTimeout, clearTimeout: realClear, Date: RealDate, held: undefined });
+    performance.now = realNow;
   }
 
   const resize = (width) => page.cdp("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 0, mobile: false });
@@ -195,7 +210,7 @@ export async function openBoth(chrome, world, { mode = "light", width = 1440, st
     await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); // another Chrome can take it away
     await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }); // they are there for a moment after each turn of the wheel
     await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 }); // browser.js has it faster, and UI SDK takes what begins behind that time as something that ended
-    await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${freeze})(${world.now}); (${hurry})(); document.addEventListener("DOMContentLoaded", () => document.body.style.caretAnimation = "manual")` });
+    await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${freeze})(${world.now}); (${hurry})(); (${pace})(); document.addEventListener("DOMContentLoaded", () => document.body.style.caretAnimation = "manual")` });
   } catch (error) { // nobody else can close what opened
     await close();
     throw error;
@@ -263,15 +278,18 @@ export async function openBoth(chrome, world, { mode = "light", width = 1440, st
     /** Stops the time in both: what begins to move stays in its first instant. The page takes away what closes after a while even if it did not end, so what it does later waits too. */
     async hold() {
       await rest();
-      await page.value("globalThis.held = []; undefined");
-      globalThis.held = [];
+      await page.value("globalThis.held = Object.assign([], { at: document.timeline.currentTime }); undefined");
+      globalThis.held = Object.assign([], { at: realNow() });
+      performance.now = () => globalThis.held.at;
       await page.cdp("Animation.setPlaybackRate", { playbackRate: 0 });
       await window.ask({ do: "hold" });
     },
     /** Goes some milliseconds on, to the instant `time` since hold(), and says whether each one still moves. */
     async pass(time, by) {
+      globalThis.held.at += by;
       const { clock, moves } = await window.ask({ pass: by });
-      const left = await page.value(`(() => {
+      const left = await page.value(`(async () => {
+        await goOn(${by});
         const ending = ${ending};
         const left = Math.max(0, ...ending.map((one) => one.effect.getComputedTiming().endTime - ${time}));
         for (const one of ${moving}) one.currentTime = ending.includes(one) ? ${time} : ${clock * 1000};
@@ -283,6 +301,7 @@ export async function openBoth(chrome, world, { mode = "light", width = 1440, st
       await page.value(`(() => { const all = held; held = undefined; ${ending}.forEach((one) => one.finish()); all.forEach((run) => run()); })()`);
       const { held } = globalThis;
       globalThis.held = undefined;
+      performance.now = realNow;
       held.forEach((run) => run());
       await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 });
       await window.ask({ do: "go on" });
