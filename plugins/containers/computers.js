@@ -58,7 +58,7 @@ function keep(dir, id, machines) {
   const link = linkOf(id);
   if (JSON.stringify(link.machines) === JSON.stringify(machines)) return false;
   // What was said of a container is said until it stops.
-  for (const one of machines) if (one.state === "asleep") notes.delete(`${dir} ${keyOf(one)}`);
+  for (const one of machines) if (one.state === "asleep" && notes.get(`${dir} ${keyOf(one)}`)?.computer === id) notes.delete(`${dir} ${keyOf(one)}`);
   update(dir, id, { machines });
   link.machines = machines;
   return true;

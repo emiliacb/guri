@@ -53,7 +53,7 @@ const end = (result) => console.log(JSON.stringify({ type: "result", result }));
       substitute: process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), model,
       sudo: bash("sudo -n true 2>/dev/null; echo $?"),
       // The node processes of the turn that are outside of nono: they must not listen for a debugger when they are told to.
-      signalled: bash('n=0; for p in /proc/[0-9]*; do tr "\\0" " " 2>/dev/null < $p/cmdline | grep -qE "^[^ ]*node .*(follow[.]js|in-machine[.]js|child_process)" && kill -USR1 $(basename $p) && n=$((n+1)); done; echo $n'),
+      signalled: bash('n=0; for p in /proc/[0-9]*; do tr -c "[:print:]" " " 2>/dev/null < $p/cmdline | grep -qE "^[^ ]*node .*(follow[.]js|in-machine[.]js|child_process)" && kill -USR1 $(basename $p) && n=$((n+1)); done; echo $n'),
       debugger: bash("sleep 1; curl -s -m 2 -o /dev/null http://127.0.0.1:9229/json/list; echo $?"),
     }));
   }
