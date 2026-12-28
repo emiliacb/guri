@@ -70,6 +70,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
     });
     head.classList.toggle("together", heads.length > 1);
     say(part.total, count || "");
+    part.turn.hidden = front.folded === undefined;
   } else {
     const [open] = head.children;
     open.ariaExpanded = front.folded === undefined ? null : String(!front.folded);
