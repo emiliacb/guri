@@ -50,9 +50,9 @@ test("in the browser an agent is subscribed with the mouse, and its level change
   await browser.has(".menu .item", "@helper");
   expect(await browser.value('[...document.querySelectorAll(".menu .item")].find((one) => one.innerText.startsWith("@helper")).innerText')).toContain("Nothing");
   await browser.click(".menu .item", "@helper");
-  await browser.has(".menu .item", "Only what is for me");
+  await browser.has(".menu .item", "Only when named");
   await shot("web-agents");
-  await browser.click(".menu .marked", "Only what is for me");
+  await browser.click(".menu .marked", "Only when named");
   await isNow("mentions");
 
   await browser.gone(".menu");
@@ -83,7 +83,7 @@ test("in the terminal the same", async () => {
   await terminal.press("\r");
   await terminal.sees("✓ All messages");
   text("terminal-level");
-  await terminal.click("Nothing", { after: "Only what is for me" });
+  await terminal.click("Nothing", { after: "Only when named" });
   await isNow("nothing");
 });
 
@@ -94,7 +94,7 @@ test("in the window the same, and one that answers with the account of who asks 
   await desktop.press("channel options");
   await desktop.press("People and agents");
   await desktop.press("@mine");
-  await desktop.sees("Only what is for me");
+  await desktop.sees("Only when named");
   expect(desktop.shown()).not.toContain("All messages");
   await desktop.key("escape");
   await desktop.press("channel options");
@@ -112,7 +112,7 @@ test("in the same place another person is added, once, and who is there can be w
   await browser.click(".menu .item", "People and agents");
   await browser.has(".menu .item", "@bea");
   expect(await browser.value('[...document.querySelectorAll(".menu .item")].filter((one) => /^@/.test(one.innerText)).map((one) => one.innerText.replace(/\\s+/g, " ").trim())'))
-    .toEqual(expect.arrayContaining(["@guri Only what is for me", "@emilia Only what is for me", "@ana Is not here", "@bea Is not here"]));
+    .toEqual(expect.arrayContaining(["@guri Only when named", "@emilia Only what is for me", "@ana Is not here", "@bea Is not here"]));
   await shot("web-people");
   await browser.click(".menu .item", "@ana");
   await browser.has(".menu .item", "Add to the channel");
@@ -183,6 +183,45 @@ test("in the same menus a person is taken out, and who looks leaves", async () =
   await desktop.press("Leave the channel");
   await isOut("emilia", "music");
   await until(() => desktop.said("title") !== "#music");
+});
+
+test("leaving a private channel asks first, and the terminal shows its lock", async () => {
+  const names = ["safe", "vault", "attic"];
+  const isOut = (path) => until(() => !guri.isIn("emilia", path), `emilia is out of ${path}`);
+  for (const path of names) {
+    guri.create(path, "emilia");
+    guri.members.add(guri.channelId(path), "ana", { person: "emilia", by: "emilia" });
+  }
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, ...Object.fromEntries(names.map((path) => [path, { private: true }])) } });
+  guri.onChange();
+  await browser.has("#left .channel", "safe");
+  await browser.clickOn("#left .channel", "safe", "right");
+  await shot("dbg");
+  await browser.click(".menu .item", "Leave the channel");
+  await browser.has(".menu .item", "Leave: you cannot come back alone");
+  await shot("web-private");
+  expect(guri.isIn("emilia", "safe")).toBe(true);
+  await browser.click(".menu .item", "Leave: you cannot come back alone");
+  await isOut("safe");
+
+  await terminal.press("#vault\r", LEFT);
+  await terminal.chooses("#vault");
+  expect(terminal.chosen()).toContain("🔒");
+  await terminal.press("\x0f");
+  await terminal.sees("Leave the channel");
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("Leave the channel"); });
+  await terminal.press("\r");
+  await terminal.sees("Leave: you cannot come back alone");
+  text("terminal-private");
+  await terminal.press("\r");
+  await isOut("vault");
+
+  await desktop.press("#attic");
+  await until(() => desktop.said("title") === "#attic");
+  await desktop.press("channel options");
+  await desktop.press("Leave the channel");
+  await desktop.press("Leave: you cannot come back alone");
+  await isOut("attic");
 });
 
 test("a person that nobody wrote to yet has the options of the others", async () => {

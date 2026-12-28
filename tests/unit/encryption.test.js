@@ -173,10 +173,15 @@ test("the key of a channel changes when a person leaves it, and nobody leaves on
   const trips = (await emilia.ask("POST /channels", { channel: "trips" })).join;
   guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, trips: { bots: [] } } });
   const leaving = (one, name) => one.ask(`DELETE /channels/${trips}/members/${name}`);
-  await expect(leaving(emilia, "emilia")).rejects.toThrow("the only one");
+  await expect(leaving(emilia, "emilia")).rejects.toThrow("the last one who can read #trips");
   await emilia.ask(`PUT /channels/${trips}/members/ana`);
   const had = Buffer.from(guri.locks.open.get(trips));
   expect(guri.locks.rowOf("ana").keys[trips]).toBeDefined();
+  const { dispatch } = guri;
+  guri.dispatch = () => { throw new Error("the disk is full"); };
+  expect(() => guri.members.remove(trips, "ana", { person: "ana", by: "ana" })).toThrow("the disk is full");
+  guri.dispatch = dispatch;
+  expect([guri.isIn("ana", "trips"), Buffer.from(guri.locks.open.get(trips)), guri.locks.rowOf("ana").keys[trips] !== undefined]).toEqual([true, had, true]);
   await leaving(ana, "ana");
   expect(guri.locks.rowOf("ana").keys[trips]).toBeUndefined();
   expect(guri.locks.open.get(trips)).not.toEqual(had);

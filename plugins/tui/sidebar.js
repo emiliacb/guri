@@ -7,6 +7,7 @@ import { clean, fit, short, tint } from "./text.js";
 import { HELD, NEWS, OPTIONS, tabsRow, titleRow } from "./titles.js";
 
 const STOP = "■";
+const LOCK = "🔒"; // a private channel
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: number }} Line the rows of one thing, and which of the list it is */
 
@@ -28,6 +29,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
   const style = chosen ? 7 : current ? 1 : shows && !apart ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
+    ...(row.private ? [{ text: LOCK }] : []),
     ...(fresh ? [{ text: NEWS }] : []),
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
     ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
