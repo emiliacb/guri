@@ -50,7 +50,7 @@ function updateHeader(node, { title, folded, count }) {
 }
 
 function channelNode() {
-  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "about")), element("span", "acts"), newsDot());
+  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "row-text")), element("span", "acts"), newsDot());
 }
 
 function updateChannel(node, row, app) {
