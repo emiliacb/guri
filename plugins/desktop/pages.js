@@ -85,9 +85,9 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
   const spy = outline.length > 0 && { page: key, count: outline.length, was };
-  const titleRow = ({ title }, i) => row({ key: `outline ${i}`, gap: 8, radius: CORNER.small, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
+  const titleRow = ({ title }, i) => row({ key: `outline ${i}`, gap: 10, radius: CORNER.small, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
     col({ w: 2, tall: true, fill: i === read ? "text" : "line" }), text(title, { size: 13, line: 18, color: i === read ? "text" : "quiet", pr: 8, py: 4, wrap: true, shrink: true }));
-  const aside = listed && col({ key: "titles", maxw: 190, pin: [HEAD, 19, 12, null] }, [col({ pl: 10, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
+  const aside = listed && col({ key: "titles", maxw: 190, pin: [HEAD, 19, 12, null] }, [col({ pl: 12, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
   const below = [
     (!written?.isOpen || view.failed) && middle(said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 })),
     chats.length > 0 && middle(col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id))),
