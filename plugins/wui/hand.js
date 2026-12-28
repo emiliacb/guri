@@ -373,7 +373,9 @@ export function createHand({ stage, parts, sides, on }) {
     }
   });
   addEventListener("pointerup", ({ isPrimary }) => {
-    if (!press || !isPrimary) return;
+    if (!isPrimary) return;
+    setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
+    if (!press) return;
     if (stage.hand) {
       isDropped = true;
       drop(true);
@@ -388,7 +390,7 @@ export function createHand({ stage, parts, sides, on }) {
     letGo();
   }
   addEventListener("pointercancel", ({ isPrimary }) => { if (press && isPrimary) cancel(); });
-  addEventListener("blur", () => { if (stage.hand) cancel(); }); // it can be let go out of the window
+  addEventListener("blur", cancel); // it can be let go out of the window
   addEventListener("click", (event) => {
     if (!isDropped) return;
     isDropped = false;
