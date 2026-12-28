@@ -12,6 +12,8 @@ function create() {
   guri.saveAgent({ name: "bea", model: null, password: null });
   guri.create("sales", "emilia");
 }
+const LEAVE = "DELETE /channels/:channel/members/:name";
+const leave = (person, channel = "sales", name = person) => guri.call(LEAVE, { channel, name }, { person });
 const add = (name, channel = "sales", person = "emilia") => guri.call(MEMBER, { channel, name }, { person });
 const peopleIn = (path, person = "emilia") => seenBy(guri, person).rows.channel.find((row) => row.path === path)?.people;
 
@@ -58,14 +60,56 @@ test("an agent does it for the person who asks, and only where that person is", 
   expect(lastRead()).toContain("you cannot use theirs here");
 });
 
+test("who leaves a channel is out of the ones inside it too, with one line, and is told of nothing more", () => {
+  create();
+  add("ana");
+  guri.create("sales/north", "ana");
+  expect(() => leave("bea")).toThrow("not in #sales");
+  leave("ana");
+  expect(guri.find("c.path = 'sales'").at(-1).content.text).toBe("ana left.");
+  expect([peopleIn("sales", "ana"), peopleIn("sales/north", "ana")]).toEqual([undefined, undefined]);
+  const { id } = guri.send("@ana look at this", { channel: "sales", author: "emilia" });
+  expect(guri.attention.reasonFor("ana", guri.find("m.id = ?", id)[0])).toBeUndefined();
+  expect(() => guri.call("GET /messages", { channel: "sales" }, { person: "ana" })).toThrow();
+  expect(() => leave("emilia", "@ana")).toThrow("cannot be left");
+});
+
+test("only who added a person, or the owner, takes them out", () => {
+  create();
+  add("ana");
+  add("bea", "sales", "ana");
+  expect(() => leave("bea", "sales", "ana")).toThrow("only who added ana");
+  leave("ana", "sales", "bea");
+  expect([guri.isIn("bea", "sales"), guri.find("c.path = 'sales'").at(-1).content.text]).toEqual([false, "ana took bea out."]);
+  add("bea", "sales", "ana");
+  leave("emilia", "sales", "bea");
+  expect(guri.isIn("bea", "sales")).toBe(false);
+});
+
+test("who is in a channel because of the one above leaves that one", () => {
+  create();
+  add("ana");
+  guri.create("sales/north", "emilia");
+  expect(() => leave("ana", "sales/north")).toThrow("because of #sales");
+});
+
+test("an agent takes a person out with the right of who asks", async () => {
+  create();
+  add("ana");
+  provider.answers = [[["call", { path: LEAVE, input: JSON.stringify({ channel: "sales", name: "ana" }) }]], "done"];
+  await say(guri, "take ana out of sales", "guri/emilia");
+  expect([guri.isIn("ana", "sales"), guri.find("c.path = 'sales'").at(-1).content.text]).toEqual([false, "guri took ana out for emilia."]);
+});
+
 test("everybody is in one list, with the same words for what each one gets", () => {
   const did = [];
   const everybody = [{ name: "guri", model: "one" }, { name: "mine", model: "two", account: "ready" }, { name: "emilia" }, { name: "ana" }, { name: "bea" }, { name: "leo" }];
-  const [{ inside }] = memberOptions({ agents: { guri: "mentions", mine: "nothing" }, people: { emilia: true, ana: true, bea: false }, usual: "mentions" }, everybody, {
-    me: "emilia", choose: (...given) => did.push(["choose", ...given]), add: (name) => did.push(["add", name]), write: (name) => did.push(["write", name]),
+  const [{ inside }] = memberOptions({ agents: { guri: "mentions", mine: "nothing" }, people: { emilia: true, ana: true, bea: false, leo: true }, takes: ["emilia", "leo"], usual: "mentions" }, everybody, {
+    me: "emilia", choose: (...given) => did.push(["choose", ...given]), add: (name) => did.push(["add", name]), write: (name) => did.push(["write", name]), remove: (name) => did.push(["remove", name]),
   });
-  expect(inside.map(({ title, key }) => `${title}: ${key}`)).toEqual(["@guri: Only when named", "@mine: Nothing", "@emilia: Only when named", "@ana: Is here", "@bea: Is not here"]);
+  expect(inside.map(({ title, key }) => `${title}: ${key}`)).toEqual(["@guri: Only when named", "@mine: Nothing", "@emilia: Only when named", "@ana: Is here", "@bea: Is not here", "@leo: Is here"]);
+  expect([3, 5].map((i) => inside[i].inside.map(({ title }) => title))).toEqual([["Write to ana"], ["Write to leo", "Take out of the channel"]]);
   expect(inside[1].inside.map(({ title }) => title)).toEqual(["Only when named", "Nothing"]);
   for (const one of inside) one.inside[0].run();
-  expect(did).toEqual([["choose", "all", "guri"], ["choose", "mentions", "mine"], ["choose", ""], ["write", "ana"], ["add", "bea"]]);
+  expect(did).toEqual([["choose", "all", "guri"], ["choose", "mentions", "mine"], ["choose", ""], ["write", "ana"], ["add", "bea"], ["write", "leo"]]);
 });

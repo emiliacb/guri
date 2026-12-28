@@ -23,7 +23,7 @@ const isFresh = ({ unseen, news }) => unseen > 0 || news;
 export function withPeople(app) {
   const places = app.places();
   const people = app.agents().filter(({ name, model }) => !model && name !== app.state.person).map(({ name }) => `@${name}`);
-  const missing = people.filter((name) => !places.some((one) => one.name === name)).map((name) => ({ id: name, name, empty: true }));
+  const missing = people.filter((name) => !places.some((one) => one.name === name)).map((name) => ({ id: name, name, empty: true, usual: "all" }));
   const isTalk = ({ name }) => places.some((one) => one.count && `${one.name}/`.startsWith(`${name}/`));
   const last = places.findLastIndex((one) => /^@[^/]+$/.test(one.name) && isTalk(one));
   const first = last < 0 ? places.findIndex(isDirect) : last + 1;
@@ -151,7 +151,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** The conversation with an agent, over its chats: the same one that is at the left, with the last thing that the agent said there. */
   function talkWith(agent) {
     const name = `@${agent}`;
-    const place = app.places().find((one) => one.name === name) ?? { id: name, name, empty: true };
+    const place = app.places().find((one) => one.name === name) ?? { id: name, name, empty: true, usual: "all" };
     return { ...place, title: agent, part: "chat", unseen: app.unseen(place.id), text: place.count ? peek(place).by?.[agent] ?? "" : "No messages yet" };
   }
 
@@ -364,7 +364,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (row?.apart === "me") return mineNow();
     if (row?.apart === "part") return parts.options(row.of);
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
-    if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
+    if (!row || row.naming || row.does) return [];
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);
     const isPage = keeper?.kind === "pages";
@@ -382,7 +382,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? memberOptions(row, app.agents(), {
         me: app.me().name, choose: (level, agent) => ask("PUT /channels/:channel/subscription", { agent, level })(),
-        add: (person) => ask("PUT /channels/:channel/members/:name", { name: person })(), write: (person) => go(`@${person}`),
+        add: (person) => ask("PUT /channels/:channel/members/:name", { name: person })(), remove: (person) => ask("DELETE /channels/:channel/members/:name", { name: person })(), write: (person) => go(`@${person}`),
       }) : [],
       [
         (row.more || row.back) && !isPage && { title: "Search inside", is: "find", run: () => seek({ inside: id }) },
@@ -391,6 +391,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
+        row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", run: () => ask("DELETE /channels/:channel/members/:name", { name: app.me().name })().then((output) => output && id === app.state.channel && go(null)).finally(redraw) },
         !shown && !isPage && adds && { title: "Add", is: "add", inside: adds() },
       ],
     ];

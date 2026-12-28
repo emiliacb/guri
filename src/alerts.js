@@ -16,11 +16,11 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
 /**
  * The option for who is in a channel, with everybody of this guri: what each one gets there, and inside what can be changed. An agent that gets nothing
  * is subscribed by choosing something for it, and a person who is not there is added. What another person is told of is only theirs.
- * @param {{ agents: Record<string, string>, people: Record<string, boolean>, alerts?: string, usual: string }} row `agents` has the level of each one, and `people` whether each one is there, both by name
+ * @param {{ agents: Record<string, string>, people: Record<string, boolean>, takes: string[], alerts?: string, usual: string }} row `agents` has the level of each one, and `people` whether each one is there, both by name. `takes` has who can be taken out by who looks
  * @param {any[]} everybody as the gateway gives them. An agent with an `account` cannot get all the messages
- * @param {{ me: string, choose: (level: string, agent?: string) => void, add: (person: string) => void, write: (person: string) => void }} does
+ * @param {{ me: string, choose: (level: string, agent?: string) => void, add: (person: string) => void, remove: (person: string) => void, write: (person: string) => void }} does
  */
-export function memberOptions(row, everybody, { me, choose, add, write }) {
+export function memberOptions(row, everybody, { me, choose, add, remove, write }) {
   const inside = everybody.flatMap(({ name, model, account }) => {
     const title = `@${name}`;
     if (model) {
@@ -30,7 +30,7 @@ export function memberOptions(row, everybody, { me, choose, add, write }) {
     if (name === me) return { title, key: LEVELS[row.alerts || row.usual], inside: levelOptions(row, choose) };
     const isIn = row.people[name];
     if (isIn === undefined) return [];
-    return { title, key: isIn ? "Is here" : "Is not here", inside: [isIn ? { title: `Write to ${name}`, run: () => write(name) } : { title: "Add to the channel", run: () => add(name) }] };
+    return { title, key: isIn ? "Is here" : "Is not here", inside: isIn ? [{ title: `Write to ${name}`, run: () => write(name) }, ...(row.takes.includes(name) ? [{ title: "Take out of the channel", run: () => remove(name) }] : [])] : [{ title: "Add to the channel", run: () => add(name) }] };
   });
   return [{ title: "People and agents", is: "members", inside }];
 }

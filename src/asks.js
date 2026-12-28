@@ -9,7 +9,7 @@ const SAYS = [
   ["replace the sentence of a chat", "chat/summary"],
   ["replace the texts in its own channel", "own/keep"],
   ["say that a text in its own channel is right, in the name of who asks", "own/verify"],
-  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "own/open"],
+  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "DELETE /channels/:channel/members/:name", "own/open"],
   ["create and change bots and people", "POST /agents", "PATCH /agents/:name"],
   ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "POST /channels/:channel/progress", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
   ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],

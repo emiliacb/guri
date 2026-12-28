@@ -132,25 +132,6 @@ export function createAttention(guri) {
     levels: (person, path) => ({ alerts: ownLevel(person, path), usual: usualOf(person, path) }),
     /** The level of each bot in a channel, by its name. In a private conversation there is nothing to choose. */
     agentsIn: (path) => guri.pair(path) ? undefined : Object.fromEntries(guri.agents().filter(({ model }) => model).map(({ name }) => [name, subscriptionOf(name, path).level])),
-    /** What says for a path whether each person is in it, by their name, as isIn(). Of a private one it only has the ones who are, because nobody can add another. */
-    members() {
-      const joined = Map.groupBy(guri.sql("SELECT agent, c.path FROM seen JOIN channels c ON c.id = channel WHERE joined"), ({ path }) => path);
-      const people = guri.agents().filter(({ model }) => !model);
-      const isIn = (name, path) => Boolean(joined.get(path)?.some(({ agent }) => agent === name)) || (path.includes("/") && !guri.fenced(path) && isIn(name, path.slice(0, path.lastIndexOf("/"))));
-      return (path) => guri.pair(path) ? undefined : Object.fromEntries(people.map(({ name }) => [name, isIn(name, path)]).filter(([, is]) => is || !guri.isPrivate(path)));
-    },
-    /** Somebody who is in a channel adds another person, who could get into it alone. */
-    add(channel, name, { by, isBot }) {
-      const path = guri.channelPath(channel);
-      const agent = guri.agent(name);
-      if (!agent) throw new Fatal(`there is nobody called ${name}`, 404);
-      if (agent.model) throw new Fatal(`${name} is an agent: choose what it gets there`, 400);
-      if (guri.isPrivate(path)) throw new Fatal(`#${path} is private. Only the owner of guri can open it to others, in config.json`, 403);
-      if (guri.isIn(name, path)) return `${name} is in ${path} already.`;
-      guri.addMember(path, name);
-      guri.dispatch({ channel, author: by, content: { text: `${by} added ${name}.`, system: true, added: name, ...(isBot && { sent: true }) } });
-      return `Added ${name} to ${path}.`;
-    },
     /** The bots that somebody subscribed to any channel. */
     subscribed: () => guri.sql("SELECT DISTINCT agent FROM seen JOIN agents ON name = agent WHERE level IS NOT NULL AND model IS NOT NULL").map(({ agent }) => agent),
     gets: (bot, path) => subscriptionOf(bot, path).level !== "nothing",

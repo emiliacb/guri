@@ -323,6 +323,16 @@ export class Locks {
     }
   }
 
+  /** A person is not in some channels anymore: the ones that they held get a new key, as in out(). Somebody else has to be in each one. */
+  leave(person) {
+    const { id, keys } = this.rowOf(person);
+    for (const root of Object.keys(keys).map(Number).filter((one) => !this.db.isIn(person, this.db.channelPath(one)))) {
+      this.db.sql("UPDATE agents SET keys = json_remove(keys, ?) WHERE id = ?", fieldOf(root), id);
+      if (this.open.has(root)) this.renew(root);
+      else this.db.sql("UPDATE channels SET key = ? || key WHERE id = ? AND key NOT LIKE ?", RENEW, root, `${RENEW}%`);
+    }
+  }
+
   forget() {
     for (const kept of [this.open, this.people, this.roots]) kept.clear();
     this.late = false;

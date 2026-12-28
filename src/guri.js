@@ -38,6 +38,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
+import { createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
@@ -379,6 +380,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.members = createMembers(this);
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);
