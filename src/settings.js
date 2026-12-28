@@ -446,6 +446,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["code"], help: "bring back, with your recovery code, what you held before an invitation gave you another password",
     run({ code }, who) {
       guri.locks.recover(who.person, String(code), passOf(guri, who));
+      guri.chats.load();
       guri.onChange();
       return { text: "What you held is open again." };
     },

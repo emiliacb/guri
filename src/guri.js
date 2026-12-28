@@ -85,9 +85,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
- *   - `task`: comes with the `text` that opens a chat, and only opens() of db.js reads it: what its agent has to do, `from` which channel, and the chats that it `waits` for. A person started it `anyway` then, without them.
+ *   - `task`: comes with the `text` that opens a chat, and only opens() of db.js reads it: what its agent has to do, `from` which channel, and the chats that it `waits` for. A person started it `anyway` then, without them. Between people, `to` is who has to do it, and `offered` the bot that proposed it.
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
- *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done.
+ *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done. A person ends no turn, so theirs counts at once, and only it changes a chat between people.
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
@@ -127,7 +127,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
- * @property {{ from: number, waits: number[], anyway?: number }} [task]
+ * @property {{ from: number, waits: number[], anyway?: number, to?: string, offered?: string }} [task]
  * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
  * @property {import("./chats.js").End} [end]
  * @property {number} [from]
@@ -476,8 +476,13 @@ export class Guri extends Db {
     for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
       try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
-    if (this.sealed) this.locks.unlock(person, key);
+    if (this.sealed) this.openLocks(person, key);
     this.unlocked.set(person, { key, accounts });
+  }
+
+  openLocks(person, key) {
+    this.locks.unlock(person, key);
+    this.chats.load();
   }
 
   /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost: a plugin still waits for its secret. */
@@ -489,7 +494,7 @@ export class Guri extends Db {
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
     if (this.sealed && this.unlocked.has(person)) this.locks.repass(person, key);
-    else if (this.sealed) this.locks.unlock(person, key);
+    else if (this.sealed) this.openLocks(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -762,10 +767,10 @@ export class Guri extends Db {
   }
 
   /**
-   * One inside a private conversation needs a goal. An agent there starts with it.
+   * One inside a private conversation needs a goal, and is a chat: who is in charge of it is the other one there, or between two people the author if it is `mine`. An agent starts with it.
    * @returns {number} the id of a new channel
    */
-  create(target, author, by = author, goal = "", host = undefined) {
+  create(target, author, by = author, goal = "", host = undefined, mine = false) {
     const path = this.pathOf(target, author);
     const inside = path.includes("/");
 
@@ -775,9 +780,7 @@ export class Guri extends Db {
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
-    if (pair?.some(({ model }) => model)) {
-      return this.chats.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
-    }
+    if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());

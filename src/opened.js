@@ -2,7 +2,7 @@
  * The channels that the messages of a conversation opened. The ones that one author opened in a row are one line, below what they said, and the line of more than
  * one opens the list of them in its place. In that list, one that opened others opens them in the same way. The browser loads this file too.
  */
-import { lineOf } from "./jobs.js";
+import { isFor, lineOf } from "./jobs.js";
 import { plainText } from "./markdown.js";
 
 const NAMED = 2; // how many names the line says
@@ -20,7 +20,6 @@ function openersOf(places) {
 }
 
 const titleOf = ({ name }) => name.split("/").at(-1);
-const isAsking = ({ progress }) => progress?.state === "needs";
 const said = (...parts) => parts.filter(Boolean).join(", ");
 
 /** Whether an agent wrote that in the turn that opened those channels: it had read all that it answers before. */
@@ -32,9 +31,11 @@ const isOfTurn = ({ type, message }, first) => type === "message" && !message.pe
  * @param {any[]} items
  * @param {any[]} places what app.places() gives
  * @param {(id: string) => boolean} isOpen
+ * @param {string} [me] who looks
  * @returns {any[]}
  */
-export function withOpened(items, places, isOpen) {
+export function withOpened(items, places, isOpen, me) {
+  const isAsking = ({ progress }) => Boolean(progress) && isFor(progress, me);
   const joined = [];
   for (const item of items) {
     const { type, message } = item;
