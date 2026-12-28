@@ -4,7 +4,7 @@
  */
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isSafe } from "./client.js";
+import { NAME_CHARS, isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
 
@@ -92,8 +92,6 @@ export const setDefaults = (guri, values) => setValues(guri, DEFAULTS, values, (
 
 /** Changes how an agent works. */
 export const setAgent = (guri, name, values) => setValues(guri, OF_AGENTS, values, (config, given) => { config.agents = { ...config.agents, [name]: { ...config.agents?.[name], ...given } }; });
-
-const NAME_CHARS = 60;
 
 /** What the screens call this guri. Without one they say its address. */
 export function setName(guri, name = "") {

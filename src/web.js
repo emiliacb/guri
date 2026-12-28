@@ -60,6 +60,14 @@ function filesOf(plugins, { plugin, browser }) {
   return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
 }
 
+/** The policy of the page, which can also ask the saved workspaces of the person for their names. Their origins come in a cookie, which anybody can write: only what is a plain origin goes on, or it could add something else to the policy. */
+function policyFor(request) {
+  const name = `guri-workspaces-${new URL(request.url).port}=`; // the ports of a computer share their cookies
+  const saved = request.headers.get("cookie")?.split("; ").find((one) => one.startsWith(name))?.slice(name.length).split("|") ?? [];
+  const origins = saved.filter((one) => /^https?:\/\/[a-z\d-]+(\.[a-z\d-]+)*(:\d+)?$/.test(one) && URL.parse(one)?.origin === one && isSafe(one));
+  return HEADERS["content-security-policy"].replace("connect-src 'self'", ["connect-src 'self'", ...origins].join(" "));
+}
+
 /** What changes when a file of the page does. */
 function codeOf(plugins, page) {
   return `"${Bun.hash([...filesOf(plugins, page)].map(([path, file]) => `${path} ${Bun.file(file).lastModified} ${Bun.file(file).size}`).join("\n"))}"`;
@@ -87,13 +95,16 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
 
   async function answer(request, from) {
     const { pathname } = new URL(request.url);
+    const { method } = request;
     const origin = request.headers.get("origin");
+    const isName = pathname === "/name" && method === "GET";
     // Another name that points here, or a page of another site, could use what this browser is allowed to reach. A hosting service asks for the health with a name of its own.
-    const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || origins.includes(origin));
-    const file = known && page && request.method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
+    const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || isName || origins.includes(origin));
+    const file = known && page && method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
-    const code = pathname === "/" && file ? { etag: codeOf(plugins, page) } : {}; // the page asks for it to know if it has to be loaded again
+    const code = pathname === "/" && file ? { etag: codeOf(plugins, page), "content-security-policy": policyFor(request) } : {}; // the page asks for it to know if it has to be loaded again
     const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } }) : await api(request, from);
+    if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }

@@ -396,6 +396,7 @@ export const settingsPaths = (guri) => ({
       return setAgent(guri, name, values);
     },
   },
+  "GET /name": { by: "anyone", help: "the name of this guri, if it has one, and nothing else. A page of any other address can read it too", run: () => ({ name: guri.config.server?.name }) },
   "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
   "PUT /url": { by: "owner", params: ["url?"], help: "say the address that people open guri with, which other services send the browser back to", run: ({ url }) => setUrl(guri, url) },
   "PUT /keys": {
