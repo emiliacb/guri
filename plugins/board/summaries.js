@@ -79,7 +79,7 @@ function shownIn(messages, opening) {
 
 function tell({ model, jobs }, { id, goal, progress: { state, until, needs, result } }, { opening, summary, messages }) {
   const shown = shownIn(messages, opening);
-  const last = messages.findLast(({ content }) => !content.system);
+  const last = messages.findLast(({ content }) => !content.system && content.from !== id); // what guri writes in a chat when its wait ends is from the chat itself
   if (!model || needs || until || ["todo", "stopped"].includes(state) || !last || last.id === opening || (result && result.length <= SHORT)) return shown;
 
   // Only what is in the key asks the model again: with the goal or the state in it, each change of them would spend.

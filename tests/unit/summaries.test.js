@@ -1,5 +1,5 @@
 /** The summaries of the board, with a model that is not real. */
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { newKey } from "../../src/sealed.js";
 import { addPlugin, client, close, createData, createGateway, provider, settle, until } from "../setup.js";
 
@@ -25,7 +25,10 @@ async function start({ key } = {}) {
   guri = createGateway(dir);
   return client(guri).login("emilia");
 }
-afterEach(() => guri.close());
+afterEach(() => {
+  setSystemTime();
+  guri.close();
+});
 
 async function add(name, answers, person = "emilia") {
   provider.at[`guri/${person}/${name}`] = answers;
@@ -101,6 +104,27 @@ test("only another last message or an edit of it asks again: not its goal, its s
   guri = createGateway(dir);
   emilia = await client(guri).login("emilia");
   await looks(2);
+});
+
+test("when a wait ends, what guri writes to the agent is not the last message", async () => {
+  const emilia = await start();
+  const time = Math.ceil(Date.now() / 60_000) * 60_000 + 3_600_000;
+  await add("trip", [call("chat/wait", { until: new Date(time).toISOString().slice(0, 16) }), "I look again in an hour"]);
+  await cards(emilia);
+  expect(asked).toEqual([]);
+
+  const thinking = Promise.withResolvers();
+  provider.at["guri/emilia/trip"] = [thinking.promise];
+  setSystemTime(new Date(time));
+  guri.pump();
+  const texts = () => guri.find("m.channel = ?", guri.channelId("guri/emilia/trip")).map(({ content }) => content.text);
+  await until(() => texts().at(-1)?.startsWith("The time that this chat waited for came"));
+  await cards(emilia);
+  await says(emilia, "trip", "a summary");
+  await cards(emilia);
+  expect(asked.map((request) => dataOf(request).message)).toEqual([{ from: "guri", text: "I look again in an hour" }]);
+  thinking.resolve("ok");
+  await settle(guri);
 });
 
 test("a few at a time, and the screens ask for the board again when one is there", async () => {
