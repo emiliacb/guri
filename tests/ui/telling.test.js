@@ -135,3 +135,23 @@ test("and the terminal, where the options of the chat have them for the keys", a
   await terminal.press("2099-01-31 09:00\r");
   await isIn("menu", "waiting");
 });
+
+test("the board has them in every interface, and its filter says who does each one", async () => {
+  await browser.click("#left .view-link", "Board");
+  await browser.has(".goal-card", "contract");
+  await browser.click(".filter-button", "Filters");
+  await browser.has("#filters h2", "Who");
+  await shoot("page-board");
+  for (const [theme, one] of Object.entries(windows)) {
+    await one.press("Board");
+    await one.press("filters");
+    await one.sees("Who");
+    if (isDrawn) await one.ask({ picture: join(PICTURES, `window-board-${theme}.png`) });
+  }
+  for (const text of ["contract", "invoice", "Needs you"]) expect(desktop.shown()).toContain(text);
+  await terminal.click("Board");
+  await terminal.sees("contract");
+  await terminal.click("≡ Filters");
+  await terminal.sees("Who");
+  if (PICTURES) await Bun.write(join(PICTURES, "terminal-board.txt"), terminal.seen());
+});

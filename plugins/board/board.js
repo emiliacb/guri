@@ -1,14 +1,15 @@
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { FIRST, checkedOf, inTurn, seenOf } from "guri/ui";
+import { FIRST, checkedOf, inTurn, isFor, seenOf } from "guri/ui";
 import { OFF, chosen, tellAll } from "./summaries.js";
 
-/** The chats of the person who looks, as cards in columns. The core has all that there is to know of them, in the `progress` of each channel. */
+/** The chats of the person who looks, of agents and of people, as cards in columns. The core has all that there is to know of them, in the `progress` of each channel. */
 const COLUMNS = { "to do": "To do", "in progress": "In progress", blocked: "Blocked", done: "Done" };
 
-function cardOf({ id, path, goal, last, progress: { agent, state, step, since, until, needs, result, host } }, { note, ...shown }) {
+function cardOf({ id, path, goal, last, progress }, { note, ...shown }, { person, bots }) {
+  const { agent, state, step, since, until, needs, result, host } = progress;
   return {
-    id, agent, since, needs: state === "needs", title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? ([step, step && host].filter(Boolean).join(" · ") || result), at: until, live: state === "working", ...shown, last,
+    id, agent, since, needs: isFor(progress, person), title: path.split("/").slice(2).join("/"), text: goal, note: note ?? ([step, step && host].filter(Boolean).join(" · ") || needs?.text || result), at: until, live: state === "working" && bots.has(agent), ...shown, last,
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }],
   };
 }
@@ -43,8 +44,9 @@ const lastOf = ({ progress }, last = 0) => Math.max(progress.since, last);
 export async function board(_, who) {
   const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
   const told = await tellAll(found, who);
+  const how = { person: who.person, bots: new Set((await who.call("GET /agents")).filter(({ model }) => model).map(({ name }) => name)) }; // only their turns have a clock
   const chats = found.map((chat) => ({ ...chat, last: lastOf(chat, told.get(chat.id).last) })).sort((a, b) => b.last - a.last || b.id - a.id);
-  return { kind: "board", title: "Board", filters: { chosen: chosenBy(who), path: "PUT /board/filters" }, columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id))) })) };
+  return { kind: "board", title: "Board", filters: { chosen: chosenBy(who), path: "PUT /board/filters" }, columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id), how)) })) };
 }
 
 /** GET /board/short, with the chats that the filters of the person leave. It asks no model for summaries: a sidebar can show it all day. */
@@ -53,7 +55,7 @@ export async function short(_, who) {
   const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
   const read = mine.active === FIRST.active ? [] : await who.call("chat/read", { channels: found.map(({ id }) => id) });
   const last = new Map(read.map(({ channel, messages }) => [channel, messages.at(-1)?.at]));
-  const chats = seenOf(found.map((chat) => ({ ...chat, agent: chat.progress.agent, needs: chat.progress.state === "needs", last: lastOf(chat, last.get(chat.id)) })), mine);
+  const chats = seenOf(found.map((chat) => ({ ...chat, agent: chat.progress.agent, needs: isFor(chat.progress, who.person), last: lastOf(chat, last.get(chat.id)) })), mine);
   return { rows: Object.entries(COLUMNS).map(([column, title]) => ({ id: column, title, count: chats.filter(({ progress }) => progress.column === column).length })) };
 }
 
@@ -62,7 +64,7 @@ export async function settings(_, { call, settings }) {
   return {
     options: [{
       name: "summaries", type: "choice", title: "Summaries of the chats", value: chosen(settings, models), choices: [{ value: OFF, title: "Off" }, ...models.map(({ name }) => ({ value: name, title: name }))],
-      help: "The model that reads the last messages of each chat and writes what its agent is doing. It spends your key, a little for each chat that has something new while somebody looks at the board. Without a summary, a card says how its chat is",
+      help: "The model that reads the last messages of each chat and writes what its agent is doing. It never gets a chat between people. It spends your key, a little for each chat that has something new while somebody looks at the board. Without a summary, a card says how its chat is",
       change: { path: "PATCH /board/settings", field: "summaries" },
     }],
   };
