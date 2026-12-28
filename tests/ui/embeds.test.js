@@ -70,6 +70,9 @@ test("the field of a page shows the same, and what changes in one is seen in the
   await mode("Live preview");
   const drawn = () => value('[...document.querySelectorAll(".writer .rubric-drawn")].map(({ shadowRoot }) => shadowRoot.firstChild.shadowRoot.querySelector(".text").innerText.replace(/\\s+/g, " ").trim())');
   await until(async () => (await drawn()).join() === SEEN.join(), "the field shows them");
+  const hints = () => value('[...document.querySelector(".writer .rubric-drawn").shadowRoot.firstChild.shadowRoot.querySelectorAll(".page-link")].map(({ textContent, title }) => [textContent, title])');
+  await until(async () => (await hints()).length === 2, "its links are drawn");
+  expect(await hints()).toEqual([["Flour", ""], ["#Bread", "recipes#Bread"]]);
   await save("wiki/recipes", TEXTS["wiki/recipes"].replace("Water", "Milk"));
   await until(async () => (await drawn())[0] === BREAD.replace("Water", "Milk"), "the field has the change");
   const [x, y] = await value('(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelectorAll(".writer .rubric-drawn")[1].shadowRoot.firstChild.shadowRoot.querySelector(".open").getBoundingClientRect())');

@@ -186,6 +186,39 @@ if (findProgram()) {
     }
   });
 
+  test("a divider is between the links and the lists while a part is carried, also without any of them, and what goes over it changes", async () => {
+    const divider = async () => (await drawn("Between the links and the lists"))[0]?.[1];
+    const isLink = (id) => guri.config.sidebars.emilia.places?.links.includes(id);
+    /** Takes a part near the divider, and then to its other side, as far from it as `by` says. */
+    async function cross(name, id, by) {
+      expect(await divider()).toBeUndefined();
+      const from = await take(name);
+      await ask({ frames: 30 });
+      const near = [from[0], await divider() - 40 * Math.sign(by)];
+      await carry(from, near, 12);
+      await mouse("move", near, 40);
+      const to = [from[0], await divider() - 16 * Math.sign(by) + by];
+      await carry(near, to, 12);
+      await mouse("move", to, 30);
+      await mouse("up", to);
+      await until(() => isLink(id) === by < 0, () => JSON.stringify(guri.config.sidebars.emilia));
+      await settle();
+      expect(await divider()).toBeUndefined();
+    }
+    await cross("Files", "GET /files", 8);
+    await cross("Files", "GET /files", -8);
+    for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
+    await until(() => on("left").length === 3);
+    await settle();
+    await cross("Channels", "channels", -8);
+    await cross("Channels", "channels", 8);
+    await cross("Channels", "channels", -8);
+    for (const part of ["favorites", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+    await until(() => on("left").length === 1);
+    await settle();
+    await cross("Channels", "channels", 8);
+  });
+
   test("Channels among the links opens in the column, with what is chosen beside it, until the column is hidden", async () => {
     await desktop.ask({ do: "size", x: 1440, y: 760 }); // with room for the column
     await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
