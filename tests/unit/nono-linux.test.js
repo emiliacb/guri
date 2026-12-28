@@ -65,7 +65,7 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
     socket.stop(true);
     expect((await run("systemd-run --user --wait true")).code).not.toBe(0);
 
-    const { url, substitute } = await guard.proxy({ upstream: `http://127.0.0.1:${model.port}`, header: "Authorization", format: "Bearer {}" }, key);
+    const { url, substitute } = await guard.proxy({ upstream: `http://127.0.0.1:${model.port}`, header: "Authorization", format: "Bearer {}", paths: ["/v1/messages", "/v1/messages/**"] }, key);
     const post = `curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $SUBSTITUTE" $URL`;
     const env = { SUBSTITUTE: substitute, URL: url };
     expect((await run(`${post}/v1/messages?beta=true`, env)).out).toBe("200");
