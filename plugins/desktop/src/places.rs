@@ -28,9 +28,6 @@ const START: f32 = 12.0;
 /// A button, and what is after it in a header.
 const BUTTON: f32 = 28.0;
 const GAP: f32 = 8.0;
-/// At each side of a conversation, at the least, and from its line to its texts. thread.js has the same.
-const EDGE: f32 = 20.0;
-const WORDS: f32 = 46.0;
 const TAIL: f32 = 28.0;
 
 pub fn side_name(side: usize) -> &'static str {
@@ -270,10 +267,6 @@ pub struct Places {
     /// Whether the person asked for less motion.
     pub calm: Cell<bool>,
     pub last: Option<f64>,
-    /// How wide the conversation is, if that is what is open.
-    column: Option<f32>,
-    /// From the line of that column to the name in the header, which by default is where the texts of a conversation are.
-    words: f32,
     pub start_at: Live<[f32; 2]>,
     pub path_at: Live<[f32; 2]>,
     pub tools_at: Live<[f32; 2]>,
@@ -283,7 +276,7 @@ pub struct Places {
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, words: WORDS, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 
@@ -333,8 +326,6 @@ impl Places {
                 None => groups.extend(self.groups.iter().filter(|group| group.side == i).cloned()),
             }
         }
-        self.column = number(node.get("column"));
-        self.words = number(node.get("words")).unwrap_or(WORDS);
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
@@ -363,10 +354,9 @@ impl Places {
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
-    pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
+    pub fn heads(&self, left: f32) -> (f32, f32) {
         let at = (left + START).max(LIGHTS);
-        let name = self.column.map(|column| left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE) + self.words);
-        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP - 6.0))) // the name is 6 inside its box
+        (at, at + BUTTON + GAP)
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.
@@ -376,8 +366,8 @@ impl Places {
 
     /// Where the header starts in that tree, and how wide the room of its button is.
     pub fn start(&self) -> (f32, f32) {
-        let [left, right] = self.beside();
-        let (at, name) = self.heads(left, right);
+        let [left, _] = self.beside();
+        let (at, name) = self.heads(left);
         (at - left, name - GAP - at)
     }
 

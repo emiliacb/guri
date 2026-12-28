@@ -28,7 +28,7 @@ const CONTROLS = {
   switch: ({ title, value, now }, at) => [now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys }, at) => [small(keys, ["set", "wait", at])],
-  action: ({ label, danger }, at) => [small(label, ["set", "action", at], danger ? "bad" : "text")],
+  action: ({ label, danger, copy }, at) => [copy && small("Copy", ["set", "copy", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
 const METER = 148;
@@ -48,7 +48,7 @@ function optionNode(option, at, first, now, who) {
 /**
  * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void }} options `shortcuts` is what navigation.shortcuts has
  */
-export function createSettings({ app, window, focus, form, menu, shortcuts, redraw }) {
+export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
   const panel = createPanel({ app, redraw });
   const opened = new Set(); // the ones of a list, by name
   let shown = []; // each option that is drawn, by its number
@@ -192,6 +192,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     secret: (i) => ask(shown[i]),
     remove: (i) => ask({ title: shown[i].title, type: "secret", danger: true, ...shown[i].remove }),
+    copy: (i) => copy(shown[i].copy),
     action: (i) => shown[i].confirm || shown[i].fields?.length ? ask(shown[i]) : save(shown[i], shown[i].change, {}),
   };
 

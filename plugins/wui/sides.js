@@ -14,6 +14,9 @@ const INSTANT = { response: 0.001 };
 const BETWEEN = "#header, #goal, #center, footer"; // what is between the sidebars, whose content moves when one comes or goes
 const boxesIn = (node) => [...node.children].flatMap((child) => getComputedStyle(child).display === "contents" ? boxesIn(child) : child);
 
+/** The drawers leave room for the keyboard, which the library measures when the screen changes. Then the sidebars are still beside the conversation, so the page is wider than a phone and that is wrong until it looks again. */
+const measure = () => { visualViewport.dispatchEvent(new Event("resize")); };
+
 /**
  * @param {object} options
  * @param {HTMLElement} options.chat
@@ -44,6 +47,7 @@ export function createSides({ chat, nodes, on }) {
     narrow.addEventListener("change", () => {
       put(side);
       on.redraw();
+      requestAnimationFrame(() => requestAnimationFrame(measure));
     });
     return [where, side];
   }));

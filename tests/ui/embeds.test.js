@@ -96,17 +96,17 @@ test("a message shows one, also while it is written, and its button opens it", a
   await has(".wiki h1", "Recipes");
 });
 
-test("what is shown is as wide as a code of the page, and its own code is copied, also in the field", async () => {
+test("what is shown stays in the column of the text, and its own code is copied, also in the field", async () => {
   await value("navigator.clipboard.writeText = async (text) => { window.wrote = text; }");
   await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
-  const right = (node) => `Math.round(${node}.getBoundingClientRect().right)`;
-  const [shown, code, words] = await value(`[${right('document.querySelector(".wiki .embed")')}, ${right('document.querySelector(".wiki .text > .code")')}, ${right('document.querySelector(".wiki .text > p")')}]`);
-  expect([shown, code - words > 50]).toEqual([code, true]);
+  const sides = (node) => `(({ left, right }) => [Math.round(left), Math.round(right)])(${node}.getBoundingClientRect())`;
+  const [shown, own, code, words] = await value(`[${['.wiki .embed', '.wiki .embed .code', '.wiki .text > p ~ .code', '.wiki .text > p'].map((one) => sides(`document.querySelector("${one}")`))}]`);
+  expect([shown, own[1], code[1] - words[1] > 50]).toEqual([words, words[1], true]);
   await mode("Live preview");
   const inside = (selector) => `document.querySelector(".writer .rubric-drawn")?.shadowRoot.firstChild.shadowRoot.querySelector("${selector}")`;
   await until(() => value(`Boolean(${inside(".copy-code")})`), "the field shows it");
-  expect(await value(`[${right(inside(".embed"))}, ${right('document.querySelector(".writer .rubric-fence")')}]`)).toEqual([code, code]);
+  expect(await value(`[${sides(inside(".embed"))}, ${sides(inside(".embed .code"))}]`)).toEqual([words, own]);
   const [x, y] = await value(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${inside(".copy-code")}.getBoundingClientRect())`);
   await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
@@ -130,27 +130,29 @@ test("the titles of a page that is shown inside another one are not titles of th
   const off = () => value('(() => { const page = document.querySelector(".wiki").closest(".page"); const { x, width } = document.querySelector(".wiki article").getBoundingClientRect(); return Math.round(x + width / 2 - page.getBoundingClientRect().x - page.clientWidth / 2); })()');
   /** Where the two buttons end and begin. */
   const spot = () => value('[document.querySelector(".mode").getBoundingClientRect().right, document.querySelector(".outline-button").getBoundingClientRect().left].join()');
-  /** From where the title begins to where the name in the bar does. */
-  const named = () => value('(() => { const name = document.querySelector("#header h1 .part"); return name.getBoundingClientRect().x + parseFloat(getComputedStyle(name).paddingLeft) - document.querySelector(".wiki h1").getBoundingClientRect().x; })()');
+  /** How far the name in the bar is from the button of the left sidebar. */
+  const named = () => value('document.querySelector("#header h1").getBoundingClientRect().x - document.querySelector("#header .side").getBoundingClientRect().right');
+  /** Where the title begins. */
+  const begins = () => value('document.querySelector(".wiki h1").getBoundingClientRect().x');
   /** How far the drawing of each button of a sidebar is from its end of the bar. */
   const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list beside a text in the middle
   await has(".outline-button[aria-pressed=true]");
-  await until(async () => await off() < -50, "the page makes room for the list");
-  const at = await spot();
-  expect(await named()).toBeGreaterThan(0); // the title is near the edge, and the button is first
+  expect(await off()).toBe(0);
+  const [at, title, name] = [await spot(), await begins(), await named()];
+  expect(name).toBeLessThan(24);
   const [left, right] = await ends();
   expect(Math.abs(left - right)).toBeLessThan(1);
   await click(".outline-button[aria-pressed=true]"); // beside Edit
-  await until(async () => await off() === 0, "the page is in the middle");
-  expect(await spot()).toBe(at);
-  await until(async () => Math.abs(await named()) < 1, "the name goes to where the title does");
+  await has(".outline-button[aria-pressed=false]");
+  expect([await spot(), await begins(), await named(), await off()]).toEqual([at, title, name, 0]);
   await click(".mode");
   await has(".mode[aria-label=Done]");
   expect(await spot()).toBe(at); // nothing moves them
   await click(".mode");
   await click(".outline-button[aria-pressed=false]");
-  await until(async () => await off() < -50, "the page makes room again");
+  await has(".outline-button[aria-pressed=true]");
+  expect(await begins()).toBe(title);
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
