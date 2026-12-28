@@ -86,7 +86,7 @@ export class Sessions {
         if (!right) this.fail(GUESTS, MAX_PAUSE_MS);
         resolve(right);
       }).catch(reject) });
-      if (this.line.length > MAX_IN_LINE) this.take(this.lanes().reduce((most, lane) => lane.length > most.length ? lane : most)).reject(new Fatal("too many people are logging in. Try again in a moment", 429));
+      if (this.line.length > MAX_IN_LINE) this.take(anyOf(this.longest())).reject(new Fatal("too many people are logging in. Try again in a moment", 429));
       if (!this.isServing) this.serveLine();
     });
   }
@@ -102,6 +102,12 @@ export class Sessions {
 
   /** The line by address, each one with the same chance, so many tries from one address do not leave the others behind. */
   lanes = () => [...Map.groupBy(this.line, ({ address }) => address).values()];
+
+  longest() {
+    const lanes = this.lanes();
+    const most = Math.max(...lanes.map((lane) => lane.length));
+    return lanes.filter((lane) => lane.length === most);
+  }
 
   /** By chance and not in order: who fills the line again and again would always be first. */
   take(lane) {
