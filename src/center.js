@@ -3,7 +3,6 @@
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { withoutIds } from "./blocks.js";
-import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
@@ -69,7 +68,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   let found = 0; // how many times a message was looked for
   let wanted; // the heading of a link that was followed, until its page is there
   const filtering = createFiltering({ state, edit, redraw });
-  const unfolded = new Set(); // the changes that say what there was before
+  const log = createLog({ changes, choose: (id) => { at = id; } });
 
   const covers = () => Boolean(state.center);
   /** Whether what is written goes somewhere: to the conversation, or to the page that is being changed. */
@@ -142,16 +141,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     askEach(action.fields, save);
   }
 
-  /** The changes of something, of kind `log`. */
-  function logShown(place) {
-    const { log, error } = changes.of(place) ?? {};
-    const now = place.now ?? byId(app.messages(state.channel), place.message)?.content.text;
-    const rows = changesOf(log ?? [], now, place.restore && withoutIds).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
-    return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
-  }
-
   function openLog(place) {
-    unfolded.clear();
+    log.clear();
     at = marked = undefined;
     changes.ask(place);
     Object.assign(state, { center: { log: place }, notice: "" });
@@ -259,7 +250,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
-    if (state.center?.log) return logShown(state.center.log);
+    if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
     if (state.center?.profile) return profileShown(state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
@@ -385,10 +376,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       ...(readPicture ? does.map(({ id }) => stop(id, id === "picture" ? "asks for an image" : "uses it", () => id === "picture" ? askPicture(name) : setPicture(name))) : []),
       ...doing.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
     ],
-    log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
-      versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
-      restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
-    ].filter(Boolean) })),
+    log: (view) => log.stops(view, state.center.log.restore),
     list: ({ rows, path }) => stopsOf(rows, path),
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
