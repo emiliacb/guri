@@ -39,7 +39,7 @@ test("the button and the field say Search, and what is not found says so and can
   const button = () => desktop.nodes().find((node) => node.key === "search");
   expect(button().label).toBe("Search…");
   await key("cmd+k");
-  await until(() => desktop.focus() === "find");
+  await until(() => desktop.focus() === "searched");
   await write("zzz");
   await sees("No results");
   await sees("Create #zzz");
