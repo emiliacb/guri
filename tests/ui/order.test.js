@@ -339,7 +339,11 @@ describe.skipIf(!findProgram())("in the window", () => {
     const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
     for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: true }, "emilia");
     guri.onChange();
-    await until(async () => (await rows()).some(({ name }) => name === "Favorites") && !(await desktop.ask({})).moves, desktop.shown);
+    await until(async () => {
+      const names = (await rows()).map(({ name }) => name);
+      const inside = names.slice(names.indexOf("Favorites") + 1, names.indexOf("Channels"));
+      return ["#sales", "#website"].every((name) => inside.includes(name)) && !(await desktop.ask({})).moves;
+    }, desktop.shown);
     const kept = favorites().map((id) => id === ids(["sales"])[0] ? "sales" : "website");
     await pull(`#${kept[1]}`, `#${kept[0]}`, -4);
     await isKept(kept.toReversed());
