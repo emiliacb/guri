@@ -1,6 +1,6 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
 import { isLink, stepped, withoutSpaces } from "guri/ui";
-import { CORNER, arrow, button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
+import { CORNER, arrow, button, col, dialog, field, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;

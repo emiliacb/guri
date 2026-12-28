@@ -93,7 +93,6 @@ fn span_of(run: &Value, from: usize, to: usize, size: f32) -> Span {
 fn side(name: &str) -> Side {
     match name {
         "top" => Side::Top,
-        "left" => Side::Left,
         "right" => Side::Right,
         _ => Side::Bottom,
     }
@@ -102,7 +101,6 @@ fn side(name: &str) -> Side {
 fn align(name: &str) -> Align {
     match name {
         "end" => Align::End,
-        "center" => Align::Center,
         _ => Align::Start,
     }
 }
@@ -135,7 +133,7 @@ impl Drawing<'_> {
         if is(node, "mono") {
             font = font.mono();
         }
-        if is(node, "italic") { font.italic() } else { font }
+        font
     }
 
     /// A text whose runs can be bold, code or a link.
@@ -370,9 +368,6 @@ impl Drawing<'_> {
         if let Some(fill) = color("hover") {
             made = made.hover_fill(fill);
         }
-        if let Some(from) = color("fading") {
-            made = made.gradient(from, from.alpha(0.0));
-        }
         if let Some(ink) = color("color") {
             made = made.color(ink);
         }
@@ -453,7 +448,7 @@ impl Drawing<'_> {
     fn press(&self, node: &Value, mut made: El) -> El {
         if let Some(role) = node.get("role").and_then(Value::as_str) {
             // Rune keeps the role for as long as the app runs, and these are all of them.
-            const ROLES: [&str; 18] = ["menu", "menuitem", "button", "link", "heading", "switch", "radio", "checkbox", "tab", "navigation", "main", "complementary", "article", "list", "listitem", "option", "dialog", "status"];
+            const ROLES: [&str; 17] = ["menu", "menuitem", "button", "link", "heading", "switch", "radio", "checkbox", "tab", "navigation", "main", "complementary", "article", "list", "option", "dialog", "status"];
             if let Some(known) = ROLES.into_iter().find(|known| *known == role) {
                 made = made.role(known);
             }

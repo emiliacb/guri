@@ -81,10 +81,10 @@ export function createEdits({ app, window, redraw, focus, center }) {
       return now?.id === id ? col({ wide: true, pt: 4 }, longField(FIELD, { value: now.text, size: 15, problem: now.problem, label: `What ${now.author} wrote`, line: 22.5 }, ...WAYS)) : undefined;
     },
     /** Who changed it, which opens what it said before. */
-    linkOf({ id, edited }, size = 12) {
+    linkOf({ id, edited }) {
       if (!edited) return undefined;
       const says = editedBy(edited);
-      return quietLink(says, ["center", "log", id], size, { key: `versions ${id}` });
+      return quietLink(says, ["center", "log", id], 12, { key: `versions ${id}` });
     },
   };
 }

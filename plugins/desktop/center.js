@@ -34,7 +34,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     const by = isBeside(filters, room) ? PANEL : 0;
     return row({ key: `filtered ${path}`, grow: 1, basis: 0, wide: true, middle: false, cuts: there, clips: true },
       col({ key: "filtered", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: SLIDES_MS, pr: by }, draw(room - by)),
-      filters.open && panelTree(app, filters, center.chosen(), there, !by));
+      filters.open && panelTree(app, filters, center.chosen(), !by));
   }
 
   async function run(action) {
@@ -151,7 +151,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
-    tree({ view, title }, room, moves) {
+    tree({ view }, room, moves) {
       if (view.kind === "pages") {
         const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
         const { channel } = state;

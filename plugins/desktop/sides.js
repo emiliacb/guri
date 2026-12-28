@@ -1,5 +1,5 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
-import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, edge, icon, iconButton, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, edge, iconButton, part, row, text } from "./elements.js";
 import { rowsOf } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take

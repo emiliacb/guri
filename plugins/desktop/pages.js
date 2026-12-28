@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { embedsOf } from "guri/ui";
-import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { CORNER, around, button, col, dot, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";

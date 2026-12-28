@@ -517,8 +517,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     }
     const [name, ...given] = said.act ?? [];
     if (name && !places.hear(said) && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
-      if (!["press", "near", "early", "naming", "read"].includes(name)) keepName();
-      if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
+      if (!["press", "near", "naming", "read"].includes(name)) keepName();
+      if (!["press", "center", "near", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
     redraw();

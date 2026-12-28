@@ -54,8 +54,7 @@ function choiceNode(app, { id, title, text: about, agent, count, checked, calend
   ];
 }
 
-/** @param {boolean} there whether it was there before, so it does not come from its side */
-export const panelTree = (app, { groups }, chosen, there, isOver) => col({ key: "filter panel", pin: [0, null, 0, 0], w: PANEL, enter: "left", there, fill: "back", sides: [0, 1, 0, 0], ...(isOver && { shadow: [8, 30, 0.14, 0.5] }) },
+export const panelTree = (app, { groups }, chosen, isOver) => col({ key: "filter panel", pin: [0, null, 0, 0], w: PANEL, enter: "left", fill: "back", sides: [0, 1, 0, 0], ...(isOver && { shadow: [8, 30, 0.14, 0.5] }) },
   col({ key: "filter list", scroll: "y", grow: 1, basis: 0, wide: true, pl: 10, pr: 11, pt: 10, pb: 20, gap: 12 }, groups.map(({ name, title, many, rows }) => col({ key: `filter ${name}`, wide: true },
     title && text(title, { size: 12, weight: 600, color: "quiet", pt: 8, px: 8, pb: 4, role: "heading" }), rows.map((one) => choiceNode(app, one, many, chosen))))));
 
