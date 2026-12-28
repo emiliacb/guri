@@ -230,13 +230,13 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       seek: navigation.seek,
       grow: () => { navigation.grow(); redraw(); },
       home: navigation.home,
-      does: (row, index) => ({
+      does: (row) => ({
         open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         settings: () => settings.open(),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, index, row, part: row.of } }),
+        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, row, part: row.of } }),
       }),
     };
   }
