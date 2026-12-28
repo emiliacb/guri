@@ -304,7 +304,7 @@ export function createChats(guri) {
     const person = who.starter ?? who.person;
     const path = guri.pathOf(channel, person);
     if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
-    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Say to the person what they could ask", 403);
+    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Offer it to the person with the call message/offer", 403);
     return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 
