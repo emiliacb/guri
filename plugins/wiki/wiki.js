@@ -220,7 +220,7 @@ export async function verify({ channel, from }, who) {
 }
 
 /** GET /wiki/settings */
-export const settings = (_, { settings: kept }) => ({ options: [{ name: "days", type: "write", kind: "number", title: "Days that a verification lasts", help: "After them a page says that its verification expired. With 0 it never does", value: kept?.days ?? 0, min: 0, max: MOST_DAYS, change: { path: "PUT /wiki/settings", field: "days" } }] });
+export const settings = (_, { settings: kept }) => ({ options: [{ name: "days", type: "write", kind: "number", title: "Days that a verification lasts", help: "After them a page says that it expired. With 0, never", value: kept?.days ?? 0, min: 0, max: MOST_DAYS, change: { path: "PUT /wiki/settings", field: "days" } }] });
 
 export async function saveSettings({ days }, { call }) {
   const number = /^\d{1,4}$/.test(String(days)) ? Number(days) : NaN;
@@ -231,7 +231,7 @@ export async function saveSettings({ days }, { call }) {
 }
 
 /** GET /wiki/mode */
-export const modeSettings = (_, who) => ({ options: [{ name: "mode", type: "choice", title: "Open pages in", help: "Source shows the Markdown as it is written, Live preview hides its marks where you are not writing, and Preview is only to read. The terminal has no Live preview", value: keptOf(who).mode, choices: MODES.map(({ name, title }) => ({ value: name, title })), change: { path: "PUT /wiki/mode", field: "mode" } }] });
+export const modeSettings = (_, who) => ({ options: [{ name: "mode", type: "choice", title: "Open pages in", value: keptOf(who).mode, choices: MODES.map(({ name, title }) => ({ value: name, title })), change: { path: "PUT /wiki/mode", field: "mode" } }] });
 
 export async function saveMode({ mode }, who) {
   if (!MODES.some(({ name }) => name === mode)) throw new Fatal(`the mode is one of ${MODES.map(({ name }) => name).join(", ")}`, 400);

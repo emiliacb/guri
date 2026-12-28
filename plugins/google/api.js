@@ -8,7 +8,7 @@ import { GIVES } from "./gives.js";
 
 const REQUEST_MS = 30_000;
 const MAX_CHARS = 25_000; // of an answer
-const PLACE = "Accounts of the settings";
+const PLACE = "Gmail and Calendar of the settings";
 /** What nobody sees in a text and a model reads: marks of direction, spaces without width and the letters of tags. */
 const UNSEEN = /[\u{200b}\u{200e}\u{200f}\u{202a}-\u{202e}\u{2060}-\u{2069}\u{feff}\u{e0000}-\u{e007f}]/gu;
 

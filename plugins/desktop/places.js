@@ -10,6 +10,7 @@ export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
   let said; // what was done, with its `undo`
   let timer;
   let hand; // the part that the mouse has
+  let from; // the spot where it was, counted with Favorites, which can be there only while something is carried
   let left = -LANDS_MS; // when it was let go
   let count = 0; // how many things the program said of them
   let went; // the last part that a menu sent somewhere, and how many there were, so the program takes it there
@@ -27,6 +28,7 @@ export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
       quiet();
       if (menu.isOpen()) menu.act("close");
       parts().take(id);
+      from = parts().carried()?.to;
     },
     aim(spot) { if (parts().carried()) parts().aim(spotOf(spot)); },
     place(spot) {
@@ -70,7 +72,7 @@ export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
     hand: () => hand,
     areMoving: () => Boolean(hand) || performance.now() < left + LANDS_MS,
     /** What the program has to know of them. */
-    now: () => ({ n: count, ...(went && { went }), ...(hand && { carried: hand }), ...(!hand && parts().carried() && { held: parts().carried().id }) }),
+    now: () => ({ n: count, ...(went && { went }), ...(hand && { carried: hand, from }), ...(!hand && parts().carried() && { held: parts().carried().id }) }),
     /** The options of a part, with their icons. */
     imaged: (groups) => groups.map((group) => group.map((option) => ({ ...option, image: option.part ? parts().all().find(({ id }) => id === option.part).icon : IMAGES[option.is] ?? option.image }))),
     toast: () => said && row({ key: "did", pin: [null, 0, 132, 0], center: true, enter: "question" }, row({ key: "said so", h: 38, pl: 14, pr: said.undo ? 6 : 14, gap: 12, maxw: 560, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: said.text },

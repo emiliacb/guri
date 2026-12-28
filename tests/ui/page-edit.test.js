@@ -7,7 +7,7 @@ import { createTerminal } from "../terminal.js";
 const guri = createGateway();
 const terminal = createTerminal(guri);
 const archive = (path) => guri.call("PATCH /channels/:channel", { channel: path, status: "archived" }, { person: "emilia" });
-const { cdp, click, close, errors, gone, has, login, open, press, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, press, unfold, value } = createBrowser(guri);
 
 beforeAll(async () => {
   guri.create("sales", "emilia"); // the terminal waits for it
@@ -24,6 +24,7 @@ afterAll(async () => {
 
 test("a page has one button to write it and to read it again, and the ways to see it are with its options", async () => {
   await click(".view-link", "Wiki");
+  await unfold("Wiki");
   await click("#left .row .open", "Prices");
   await has(".wiki h1", "Prices");
   await has(".mode[aria-label=Edit]");

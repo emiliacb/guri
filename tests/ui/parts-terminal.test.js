@@ -12,6 +12,7 @@ const COUNT = 8;
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
+  guri.editChannel(guri.enter("@guri", "emilia"), { favorite: true }, "emilia");
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);
@@ -53,6 +54,17 @@ test("a title goes to the other sidebar with the mouse, and Ctrl+Z takes it back
   await press("\x15");
 });
 
+test("a link that is left over the first list is a list, and one that is left over all is a link", async () => {
+  const { y } = spotOf("Favorites");
+  await drag("Files", { x: 5, y: y - 1 }, "Files: above Favorites in the left sidebar");
+  await until(() => places().links.join() === "GET /board,GET /wiki,GET /routines");
+  await drag("Favorites", { x: 5, y: 1 }, "Favorites: above Board in the left sidebar");
+  await until(() => places().links[0] === "favorites");
+  expect(places().links.length).toBe(4);
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await until(() => spotOf("Board").y < spotOf("Files").y && spotOf("Files").y < spotOf("Favorites").y - 1);
+});
+
 test("in a narrow terminal the way to take it back fits whole", async () => {
   await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
   terminal.screen.terminal.resize(60, 20);
@@ -73,10 +85,8 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");
   await until(() => places().left[0][0] === "GET /board");
-  await drag("Routines", spotOf("Board"), "Routines: together with Board");
-  await until(() => together().startsWith("GET /board+GET /routines"));
-  await click("Routines", { after: "guri" });
-  await until(() => places().on.includes("GET /routines"));
+  await drag("Routines", spotOf("Board"), "Routines: above Board in the left sidebar"); // a view is never a tab
+  await until(() => places().left[0][0] === "GET /routines");
   await press(UNDO);
   await until(() => together() === "channels+direct");
 });
@@ -195,7 +205,7 @@ test("on a narrow terminal the line below is whole while a part is taken", async
 
 test("a channel gets another name while the left sidebar has nothing", async () => {
   terminal.screen.terminal.resize(160, 40);
-  await guri.call("PUT /sidebars", { places: { left: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });
+  await guri.call("PUT /sidebars", { places: { left: [], links: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });
   await press("#sales\r");
   await until(() => !/^ Channels/m.test(seen()));
   await press("\x0f");

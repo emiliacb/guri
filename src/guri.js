@@ -40,7 +40,7 @@ import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
@@ -73,7 +73,7 @@ export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
 /** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The `bots` get what names them, unless somebody chose another thing in the options of the channel, which is in the table seen, and the first one attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
-const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
+const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries({ ...DEFAULTS, ...OF_AGENTS }).map(([name, { first }]) => [name, first])) };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -214,7 +214,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, agents?: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -246,7 +246,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
- * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "machines", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {string} [settings] the section of GET /settings where what it returns goes: "plugin" for the one of its plugin, "machines", or "agent" for each agent, whose name comes in `agent`. It is { title?, options }, for the person who asks: what an admin or the owner has to reach, by its `by`, is for everybody, and the rest of each person. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
@@ -691,11 +691,11 @@ export class Guri extends Db {
 
   // Who is in each channel, and what they can read
 
-  /** @returns {any} the value of the channel, or of the closest one above */
-  setting(name, channel) {
-    const value = (channel === "/" ? this.config.defaults : this.config.channels[channel])?.[name];
+  /** @returns {any} the value of the channel, or of the closest one above, and then the one of the `bot` */
+  setting(name, channel, bot) {
+    const value = (channel === "/" ? { ...this.config.defaults, ...this.config.agents?.[bot] } : this.config.channels[channel])?.[name];
     if (value !== undefined) return value;
-    return channel === "/" ? SETTINGS[name] : this.setting(name, parentOf(channel));
+    return channel === "/" ? SETTINGS[name] : this.setting(name, parentOf(channel), bot);
   }
 
   /** @returns {Member[] | undefined} the two agents of a private conversation, nothing if it is not one */

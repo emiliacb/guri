@@ -1,12 +1,13 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addPlugin, addRoutine, createGateway, say, until } from "../setup.js";
+import { addPlugin, addRoutine, createGateway, listView, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
 const { chooses, click, listed, press, seen, sees } = terminal;
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card of the board is, for the plugin
+const WIKI = ` Wiki${" ".repeat(15)}`; // the first page, and not the title of the list, which has its buttons there
 const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
@@ -115,7 +116,9 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
   await reads("Lisbon trip");
-  await click("   Wiki"); // the first page, below the title
+  await listView(guri);
+  await until(() => seen().split("\n").some((row) => row.startsWith(WIKI)), seen);
+  await click(WIKI);
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
@@ -123,15 +126,15 @@ test("a page is written where it is read, and its links go to other pages, or ma
 });
 
 test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
-  await click("   Wiki");
+  await click(WIKI);
   await sees("the plan is in Lisbon trip");
   await click("Edit");
   await sees("Writing Wiki");
   await press("half ");
   await sees("half");
-  await click("   Lisbon trip"); // the row of the left
+  await click("Lisbon trip", { after: "@guri" }); // the row of the left
   await reads("Lisbon trip");
-  await click("   Wiki");
+  await click(WIKI);
   await sees("Not saved");
   expect(seen()).toContain("half");
   await click("Edit");
@@ -153,7 +156,7 @@ test("a page that is emptied says that there is nothing", async () => {
     await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, { person: "emilia" });
     return page.body.text;
   };
-  await click("   Wiki");
+  await click(WIKI);
   await sees("the plan is in Lisbon trip");
   const before = await save("");
   await sees("Nothing here yet");
@@ -174,7 +177,7 @@ test("[[ completes the name of a page while one is written", async () => {
 });
 
 test("a new page gets its name in the list of the pages", async () => {
-  await click("+", { after: "Board" }); // of the title of the wiki
+  await click("+", { after: "@guri" }); // of the title of the wiki
   await press("museums\r");
   await reads("Museums");
   await click("Edit");
@@ -194,7 +197,7 @@ test("Ctrl+O shows the options of the page that the keys chose in the list", asy
   await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
   await press("\x0f");
   await click("Rename");
-  await until(() => seen().includes("Enter renames it") && seen().includes("   Lisbon trip"), seen); // its name, and not where it is
+  await until(() => seen().includes("Enter renames it") && /^ Lisbon trip/m.test(seen()), seen); // its name, and not where it is
   await press(ESCAPE, ESCAPE);
   await until(() => !seen().includes("Escape goes back"));
 });
@@ -218,13 +221,13 @@ test("a page gets another name, and one inside it, from its options", async () =
   await sees("Enter creates it");
   await press("blue\r");
   await until(() => seen().includes("Wiki/Tiles/Blue"));
-  await click("Tiles", { after: "Board" });
+  await click("Tiles", { after: "@guri" });
   await reads("Tiles");
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");
   await press("\r", "museums\r");
   await reads("Museums");
-  await click("   Wiki");
+  await click(WIKI);
   await reads("Wiki");
   await press("\x0f");
   await sees("New page inside");
