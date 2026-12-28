@@ -26,7 +26,7 @@ test("a link is completed with the pages, the headings of one after its #, and n
     { name: "Mañana", title: "Mañana", channel: 4, link: "mañana", also: [], where: "Wiki" },
   ];
   const texts = { 1: "# Home", 2: "# Near\n# A | B\n# Far", 3: "", 4: "" };
-  const app = { state: { channel: 1 }, views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ loaded: true, pages }), call: async (_, { of }) => ({ text: texts[of] }) };
+  const app = { state: { channel: 1 }, views: () => [{ kind: "pages", path: "GET /wiki", paths: { list: "GET /wiki/pages" } }], view: () => ({ loaded: true, pages }), call: async (_, { of }) => ({ text: texts[of] }) };
   const inserts = async (words) => (await completeLink(app, words)).options.map(({ insert }) => insert);
   expect((await completeLink(app, "hot")).options).toEqual([{ title: "Hotels", text: "Wiki", insert: "Hotels" }, { title: "Hotels", text: "Wiki / Rome", insert: "rome/hotels" }]);
   expect(await inserts("")).toEqual(["Wiki", "Hotels", "rome/hotels", "Mañana"]);
@@ -46,7 +46,7 @@ test("a link is completed with the pages, the headings of one after its #, and n
 
 test("the options of a link that ended, or of another page, are not the ones of the next", async () => {
   let pages = [{ title: "One", channel: 1, link: "one", also: [], where: "" }, { title: "Two", channel: 2, link: "two", also: [], where: "" }];
-  const app = { state: { channel: 1 }, views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages }), call: async (_, { of }) => ({ text: `# of ${of}` }) };
+  const app = { state: { channel: 1 }, views: () => [{ kind: "pages", path: "GET /wiki", paths: { list: "GET /wiki/pages" } }], view: () => ({ pages }), call: async (_, { of }) => ({ text: `# of ${of}` }) };
   const optionsFor = createLinkWords(app, () => {});
   const titles = async (words) => {
     const before = optionsFor(words).map(({ title }) => title);

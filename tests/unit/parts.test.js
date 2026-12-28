@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { arranged, changed, sidePartsOf } from "../../src/arrangement.js";
 import { createSidebars } from "../../src/sidebar.js";
 
-const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
+const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki", paths: { delete: "DELETE /wiki/pages" } }, { path: "GET /notes", title: "Notes" }];
 const LISTS = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },

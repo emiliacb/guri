@@ -7,9 +7,10 @@ import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
+import { createInto } from "./into.js";
 import { createLog } from "./log.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
-import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
+import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, pathsOf, placeIn } from "./links.js";
 import { aboutOf, textOf } from "./page-text.js";
 import { CHOOSE, EMPTY, placesOf } from "./none-open.js";
 import { profileOf } from "./profile.js";
@@ -64,6 +65,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   let found = 0; // how many times a message was looked for
   let wanted; // the heading of a link that was followed, until its page is there
   const filtering = createFiltering({ app, edit, redraw });
+  const into = createInto({ app, edit, redraw, rows: () => shown()?.rows ?? [], path: () => state.center.path });
   const log = createLog({ changes, choose: (id) => { at = id; }, called: (name, since) => shownName(app, name, since) });
 
   const covers = () => Boolean(state.center);
@@ -231,10 +233,10 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       const inside = byId(all, state.center?.inside);
       const { isBeside, isPlace } = column() ?? {};
       const isInColumn = (one) => isBeside && isPlace(one);
-      const items = nested(all, inside?.id).filter((one) => !isInColumn(one));
+      const items = nested(into.placed(all), inside?.id).filter((one) => !isInColumn(one));
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
       const adds = actionsOf(app.views().find((one) => one.path === path)?.adds);
-      return [{ ...(inside && { title: inside.title }), rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about: inside ? "" : about, adds: inside ? [] : adds }, inside || !all.some(isInColumn) ? rows.length : all.length, rows.length ? "" : CHOOSE];
+      return [{ ...(inside && { title: inside.title }), rows: into.marked(rows).map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about: inside ? "" : about, adds: inside ? [] : adds }, inside || !all.some(isInColumn) ? rows.length : all.length, rows.length ? "" : CHOOSE];
     },
     board(view) {
       const { all, seen } = boardOf(view);
@@ -310,13 +312,13 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
   function ask({ start = "", ...options } = {}) {
     const { renames: channel, inside } = options;
-    const rename = (name) => name === start.toLowerCase() || edit("PATCH /channels/:channel", { channel, name });
-    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name.toLowerCase()) : create(name, inside) };
+    const rename = (name) => name === start || edit("PATCH /channels/:channel", { channel, name });
+    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name) : create(name, inside) };
   }
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
-    const output = await edit(`${pagesPath(app).replace("GET", "POST")}/pages`, { name, inside });
+    const output = await edit(pathsOf(app).create, { name, inside });
     if (output) go(output.join);
     redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
@@ -362,7 +364,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       !archived && { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
-      canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
+      canVerify(text) && { title: "verifies it", key: "v", run: () => edit(pathsOf(app, path).verify, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: text.content.text, title: `Changes of ${title}`, restore: archived ? undefined : (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...(mode === "source" ? [] : codeStops(body.text, "page")),
@@ -406,8 +408,8 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     ];
   }
 
-  /** Whether a stop is a card that can go to another column. */
-  const canMove = (stop) => stop?.column >= 0 && Boolean(shown().filters || shown().columns?.some(({ drop }) => drop));
+  /** Whether a stop is a card that can go to another column, or a row that can go into another one. */
+  const canMove = (stop) => stop?.column >= 0 ? Boolean(shown().filters || shown().columns?.some(({ drop }) => drop)) : into.screens.canTake(stop?.id);
 
   /** A conversation starts at its last message, and a page at its text. */
   const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ id, column }) => id !== ADDS && (column === undefined || column >= 0)) ?? all[0] : beside() ? all[0] : all.at(-1);
@@ -444,7 +446,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   /** Leaves the keys for the input. */
   function rest() {
     by = held = undefined;
-    filtering.leave();
+    into.leave(), filtering.leave();
   }
 
   /** Does something of a stop: the first thing, or the one of a key. */
@@ -485,11 +487,12 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     seen() {
       reach();
       const text = String(at).startsWith("block ") && shown()?.page?.body.text;
-      return text && placeIn(text, `^${at.slice("block ".length)}`) ? at : chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined);
+      return text && placeIn(text, `^${at.slice("block ".length)}`) ? at : into.held()?.to ?? chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined);
     },
     takesLetters,
     open(path) {
       at = held = marked = undefined;
+      into.leave();
       state.notice = "";
       state.center = { path };
       if (column()?.isBeside && !app.views().some((one) => one.path === path)) {
@@ -539,7 +542,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
         filtering.toggle(false);
         return true;
       }
-      if (held) {
+      if (into.leave() || held) {
         held = undefined;
         return true;
       }
@@ -560,12 +563,12 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       rest();
       at = undefined;
     },
-    move,
-    takesPlace,
+    move, takesPlace,
+    ...into.screens,
     /** Opens or closes the panel of the filters. */
     filter: filtering.toggle,
-    /** Whether the arrows and Enter are for a card that was taken or for the calendar of the filters. */
-    holds: () => Boolean(held) || filtering.isPicking(),
+    /** Whether the arrows and Enter are for a card or a row that was taken or for the calendar of the filters. */
+    holds: () => Boolean(held ?? into.held()) || filtering.isPicking(),
     /** @returns {boolean | undefined} nothing if the key is not for the center */
     press(key) {
       if (!hasKeys()) return void rest();
@@ -573,6 +576,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
         filtering.press(key);
         return true;
       }
+      if (into.held()) return into.press(key, shown()), true;
       if (held) {
         const { columns } = shown();
         const { cards } = columns[held.to];
@@ -584,7 +588,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       const all = stops();
       const from = chosen(all);
       if (key === app.master() && canMove(from)) {
-        held = { id: from.id, from: from.column, to: from.column };
+        if (from.column === undefined) into.take(from.id); else held = { id: from.id, from: from.column, to: from.column };
         at = from.id;
         return true;
       }
@@ -607,12 +611,13 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     /** What can be done with the chosen one, or nothing if the keys are for the input. The mouse presses each one. */
     ways() {
       if (filtering.isPicking()) return hints({ "left right up down": "choose a day", enter: "takes it", escape: "goes back" });
+      if (into.held()) return hints({ "up down": "choose where it goes", enter: "leaves it there", escape: "puts it back" });
       if (held) return hints({ "left right": "move it", ...(takesPlace(held.id, held.to) && { "up down": "order it" }), enter: "leaves it there", escape: "puts it back" });
       const { id, does: all_ = [], column } = chosen() ?? {};
       const does = takesLetters() ? all_ : all_.slice(0, 1);
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       if (!hasKeys()) return undefined;
-      const all = [...(options(id).flat().length ? [...hintsOfActions(does.slice(0, 1)), ...hints({ "ctrl+o": "options" })] : hintsOfActions(does)), ...hints(canMove({ column }) ? { [app.master()]: "takes it" } : {})];
+      const all = [...(options(id).flat().length ? [...hintsOfActions(does.slice(0, 1)), ...hints({ "ctrl+o": "options" })] : hintsOfActions(does)), ...hints(canMove({ id, column }) ? { [app.master()]: "takes it" } : {})];
       const leaves = hasInput() || covers() || at !== undefined;
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },

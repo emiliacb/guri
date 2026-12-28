@@ -3,7 +3,7 @@
  * The bytes go to the bucket if there is one that people can reach, and if not to the folder of the data, always under who asked. A folder is a channel of each person,
  * with a message for each file that they moved there.
  */
-import { NAMES, isPath } from "guri";
+import { fold } from "guri";
 import { shownName } from "guri/ui";
 import { bucketFor, inMachine } from "./files.js";
 import { folderOf } from "./folder.js";
@@ -72,9 +72,9 @@ async function folderFor(id, who) {
 }
 
 function nameOf(given) {
-  const name = String(given).trim().toLowerCase();
-  if (!isPath(name) || name.includes("/")) throw refused(`the name of a folder can only have ${NAMES}`);
-  if (/^deleted-\d+$/.test(name)) throw refused("a folder that was deleted has that name"); // what is inside one is not seen
+  const name = String(given).trim();
+  if (name.includes("/")) throw refused("the name of a folder cannot have /, which separates it from what is inside");
+  if (/^deleted-\d+$/i.test(name)) throw refused("a folder that was deleted has that name"); // what is inside one is not seen
   return name;
 }
 
@@ -115,6 +115,8 @@ const KINDS = new Map(Object.entries({
 }).flatMap(([icon, ends]) => ends.split(" ").map((end) => [end, icon])));
 const kindOf = (name) => KINDS.get(name.toLowerCase().split(".").at(-1)) ?? "file";
 const sizeOf = (size) => size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`;
+const stopOf = ({ id, name, inBucket: isThere }) => ({ title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${isThere ? "Its links stop working" : "It is deleted from guri"}` });
+
 const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, isMoved, inBucket: isThere }, me) => ({
   id, title: name, icon: kindOf(name), facts: [`${shownName(app, bot, at)} for ${shownName(app, by, at)}`, place.startsWith("@") ? shownName(app, place.slice(1), at) : place, sizeOf(size)], at,
   actions: [
@@ -122,13 +124,13 @@ const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, is
     { title: "go to its conversation", path: "GET /channels/:channel", input: { channel: conversation }, key: "g" },
     { title: "move to a folder", path: "POST /files/:id/move", input: { id }, key: "f", fields: [{ name: "folder", title: "Folder, like trips/lisbon" }] },
     ...(isMoved ? [{ title: "take out of its folder", path: "POST /files/:id/move", input: { id }, key: "o" }] : []),
-    ...(from === me ? [{ title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${isThere ? "Its links stop working" : "It is deleted from guri"}` }] : []),
+    ...(from === me ? [stopOf({ id, name, inBucket: isThere })] : []),
   ],
 });
 
 const countOf = (count) => `${count} ${count === 1 ? "file" : "files"}`;
 const folderRow = ({ id }, title, inside, count) => ({
-  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", "", count ? countOf(count) : "Empty"],
+  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", "", count ? countOf(count) : "Empty"], drop: { path: "POST /files/:id/move", input: { into: id }, as: "id" },
   actions: [
     { title: "new folder inside", path: "POST /files/folders", input: { inside: id }, key: "n", fields: [{ name: "name", title: "New folder" }] },
     { title: "rename", path: "PATCH /files/folders/:id", input: { id }, key: "r", fields: [{ name: "name", title: "Folder", value: title }] },
@@ -161,27 +163,36 @@ const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => 
 /** GET /files/tree, for the sidebars, which have no room for more than the names. */
 export const tree = async (_, who) => ({ rows: onlyNames(await rowsFor(who, await hasLinks(who))) });
 
+/** The ones that the person asked for where they are not anymore: they do not read them, and can only stop sharing them. */
+async function leftRows(who, goesOut) {
+  const left = (await who.call("attached/asked")).filter(({ data }) => goesOut || !data.inBucket);
+  return left.sort((a, b) => b.at - a.at).map(({ id, at, data: { name, size, inBucket: isThere } }) => ({
+    id, title: name, icon: kindOf(name), facts: ["", "", sizeOf(size)], at, status: "Where you are not anymore", stays: true,
+    actions: [stopOf({ id, name, inBucket: isThere })],
+  }));
+}
+
 /** GET /files, the view. */
 export async function list(_, who) {
   const goesOut = await hasLinks(who);
-  const rows = await rowsFor(who, goesOut);
+  const rows = [...await rowsFor(who, goesOut), ...await leftRows(who, goesOut)];
   return {
     about: goesOut ? "Shared in your conversations. A link lasts 1 hour, and opens for anyone who has it" : "Shared in your conversations",
     rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }],
   };
 }
 
-/** POST /files/:id/move, to a folder by its path. It moves only for who moves it. */
-export const move = change(async ({ id, folder = "" }, who) => {
+/** POST /files/:id/move, to a folder by its path, or `into` one by its id. It moves only for who moves it. */
+export const move = change(async ({ id, folder = "", into }, who) => {
   const found = (await placesOf(who)).files.find((one) => one.id === Number(id));
   if (!found) throw missing();
   const names = String(folder).split("/").filter((one) => one.trim()).map(nameOf);
-  if (!names.length) {
+  if (into === undefined && !names.length) {
     if (found.isMoved) await who.call("own/drop", { channel: found.channel, id: found.message });
     return {};
   }
-  let to = await homeOf(who);
-  for (const name of names) to = (await who.call("own/open", { name, inside: to })).id;
+  let to = into === undefined ? await homeOf(who) : (await folderFor(into, who)).folder.id;
+  if (into === undefined) for (const name of names) to = (await who.call("own/open", { name, inside: to })).id;
   if (found.isMoved) await who.call("own/move", { channel: found.channel, id: found.message, to });
   else await who.call("own/put", { channel: to, text: found.name, data: { file: found.file } });
   return {};
@@ -201,7 +212,7 @@ export const renameFolder = change(async ({ id, name: given }, who) => {
   const { folder, channels } = await folderFor(id, who);
   const path = `${folder.path.slice(0, folder.path.lastIndexOf("/"))}/${name}`;
   if (path === folder.path) return {};
-  if (channels.some((one) => one.path === path)) throw refused("there is already a folder with that name", 409);
+  if (channels.some((one) => one !== folder && fold(one.path) === fold(path))) throw refused("there is already a folder with that name", 409);
   await who.call("PATCH /channels/:channel", { channel: folder.id, name });
   return {};
 });
