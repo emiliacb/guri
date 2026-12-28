@@ -165,11 +165,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   function profileShown(name) {
-    const { model, profile, picture } = app.agents().find((one) => one.name === name) ?? {};
+    const { model, profile, picture, unaccepted } = app.agents().find((one) => one.name === name) ?? {};
     const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
     const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
     const doing = doingOf(app.places(), name, state.person);
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
+    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Agents of the settings.\n\n" : ""}${profile || empty}`, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
   }
 
   /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
@@ -340,7 +340,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
-    { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
+    (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
