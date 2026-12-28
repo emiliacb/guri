@@ -137,22 +137,44 @@ test("the master key takes a card to another column, also an empty one, and only
 });
 
 test("a channel that a view of pages keeps is a page", () => {
-  center.open("GET /wiki");
-  expect(did).toEqual(["go #wiki"]);
   app.state.channel = 5;
   expect([center.covers(), center.hasInput(), center.chosen()]).toEqual([false, false, "text"]);
   press("up", "up", "enter");
   center.run("link New one");
   center.run("link trip");
-  expect(did.slice(1)).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
+  expect(did).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
   press("x");
-  expect(did.slice(4)).toEqual([]); // there is nowhere to write
+  expect(did.slice(3)).toEqual([]); // there is nowhere to write
   center.run("text", "e");
-  expect(did.slice(4)).toEqual(["change see [[trip]] and [[New one]]"]);
+  expect(did.slice(3)).toEqual(["change see [[trip]] and [[New one]]"]);
   app.state.editing = {};
   expect(center.hasInput()).toBe(true);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
+});
+
+test("the wiki opens the last page that the person opened, unless they went somewhere else meanwhile, and with no pages there is what makes one", async () => {
+  app.can = () => true;
+  let last = 6;
+  app.call = async () => ({ last });
+  center.open("GET /wiki");
+  expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "", adds: [] });
+  await Bun.sleep(0);
+  expect(did).toEqual(["go 6"]);
+  center.open("GET /wiki");
+  center.open("GET /list");
+  await Bun.sleep(0);
+  expect(did).toEqual(["go 6"]);
+  last = undefined;
+  center.open("GET /wiki");
+  await Bun.sleep(0);
+  expect(center.shown().note).toBe("Choose one at the left.");
+  const { pages } = data["GET /wiki"];
+  data["GET /wiki"].pages = [];
+  expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });
+  press("enter");
+  expect(center.naming().hint).toBe("name of the page");
+  data["GET /wiki"].pages = pages;
 });
 
 test("a page can be asked for while something else is in the center", async () => {

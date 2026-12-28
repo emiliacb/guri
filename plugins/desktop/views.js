@@ -84,8 +84,11 @@ export function profileTree(app, { name, role, about, does, doing, idle }, chose
 }
 
 /** What the column has, where there is no room for one, or what is said beside it. */
-export const placesTree = (view, rows) => view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18 }, said(view))
-  : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, rows()));
+export function placesTree(view, chosen, rows) {
+  const makes = view.adds.map(({ title }) => row({}, button(titled(title), ["center", "follow", ADDS], "", { small: true, icon: "plus", key: ADDS, ring: chosen === ADDS })));
+  return view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18, gap: 12 }, said(view), makes)
+    : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, said(view, { px: 8, py: 8 }), makes, rows()));
+}
 
 /** The data of the row that is open, over its conversation. */
 export function besideTree({ about, groups, actions, hides }, chosen, narrow) {

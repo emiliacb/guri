@@ -1,5 +1,5 @@
 /**
- * The pages of a wiki as rows of a sidebar, below the link that opens it: the tree and the field where a name is written. The browser loads this file too.
+ * The pages of a wiki as rows of a sidebar, below the link that opens them: the tree and the field where a name is written. The browser loads this file too.
  */
 
 import { byId } from "./view.js";
@@ -16,15 +16,15 @@ function wayTo(pages, channel) {
   return way;
 }
 
-/** The pages without the ones in `away`: what is inside one goes to its place. The first one stays. */
-export function pagesOut([first, ...pages], away) {
+/** The pages without the ones in `away`: what is inside one goes to its place. */
+export function pagesOut(pages, away) {
   const over = []; // the depths of the ones away that the next page can be inside of
-  return first ? [first, ...pages.flatMap((page) => {
+  return pages.flatMap((page) => {
     while (over.length && page.depth <= over.at(-1)) over.pop();
     const depth = page.depth - over.length;
     if (away.includes(page.channel)) over.push(page.depth);
     return away.includes(page.channel) ? [] : [{ ...page, depth }];
-  })] : [];
+  });
 }
 
 /** The page that the field is for: the one that it renames, or after all that is inside the one that gets another. */
@@ -40,9 +40,9 @@ function withField(rows, naming) {
 
 /**
  * @param {any} app
- * @param {{ top: string, pages: any[], naming: any }} view `top` is the row of the link, the first of the `pages` is the one of that link, and `naming` is the name that is being written
+ * @param {{ top: string, pages: any[], naming: any }} view `top` is the row of the link, and `naming` is the name that is being written
  */
-export function pageRows(app, { top, pages: [, ...pages], naming }) {
+export function pageRows(app, { top, pages, naming }) {
   const { state } = app;
   const way = new Set([...wayTo(pages, state.channel), ...wayTo(pages, naming?.inside)]);
   const isOpen = (id) => {

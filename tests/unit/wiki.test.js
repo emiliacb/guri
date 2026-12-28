@@ -18,18 +18,29 @@ const save = async (channel, text, from) => emilia.ask("PATCH /wiki/pages", { ch
 const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter(channel, "emilia") });
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
-test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", isHome: true, channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
+test("a new wiki has no pages, and what keeps them is neither a page nor a channel for anybody", async () => {
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [], lists: [] });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", isHome: true, channel: guri.channelId("wiki"), link: "wiki", also: [], version: "", inside: [] },
     { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
   await expect(create("x", guri.channelId("terminal"))).rejects.toMatchObject({ status: 400 });
+
+  const root = guri.channelId("wiki");
+  expect((await read(root)).page).toBeUndefined();
+  expect((await emilia.ask("GET /channels")).map(({ name }) => name)).not.toContain("#wiki");
+  expect(JSON.stringify(await call("GET /channels", {}))).not.toContain('"wiki"');
+  for (const channel of [root, "wiki", "#wiki"]) {
+    await expect(write(channel, "hello")).rejects.toMatchObject({ status: 404 });
+    await expect(emilia.ask("DELETE /wiki/pages", { channel })).rejects.toMatchObject({ status: 404 });
+    await expect(emilia.ask("PATCH /wiki/pages", { channel, text: "hello", from: "0.0" })).rejects.toMatchObject({ status: 404 });
+  }
+  for (const input of [{ status: "archived" }, { name: "notes" }, { favorite: true }]) await expect(emilia.ask(`PATCH /channels/${root}`, input)).rejects.toMatchObject({ status: 404 });
+  await expect(call("wiki/read", { channel: "wiki" })).rejects.toMatchObject({ status: 404 });
 });
 
 test("a page is one text, which is saved whole over the version that was read", async () => {
@@ -95,7 +106,7 @@ test("an archived page, and the ones inside it, are only in the list of archived
   await emilia.ask(`PATCH /channels/${old}`, { status: "archived" });
   const home = await read();
   expect(home.pages.map(({ name }) => name)).not.toContain("old plans");
-  expect(home.page.lists.find(({ title }) => title === "Archived").rows).toEqual([{ title: "Old plans", link: "old plans", channel: old }]);
+  expect(home.lists.at(-1)).toEqual({ title: "Archived", folds: true, rows: [{ title: "Old plans", channel: old }] });
   expect(await emilia.ask("GET /wiki/search?q=walrus")).toEqual([]);
   expect((await read(inside)).page).toMatchObject({ archived: old, body: { text: "the secret word is walrus" } });
   expect(await create("old plans")).toBe(old); // a link to it opens it, and makes no other one
@@ -159,16 +170,17 @@ test("a link still goes to a page that has another name now, or that is not the 
   }
 });
 
-test("below the first page are the last pages that the person opened, and the last ones that anybody edited", async () => {
+test("below the pages are the last ones that the person opened, and the last ones that anybody edited", async () => {
   const [ideas, plan] = [await create("ideas"), await create("plan")];
   await save(ideas, "A [[boat trip]]");
   for (const page of [plan, ideas, ideas]) await read(page);
-  const lists = async (who) => (await who.ask(`GET /wiki?channel=${guri.channelId("wiki")}`)).page.lists;
+  const lists = async (who) => (await who.ask("GET /wiki")).lists;
   const [opened, edited] = await lists(emilia);
   expect([opened.title, edited.title]).toEqual(["Opened lately", "Edited lately"]);
-  expect(opened.rows.slice(0, 2)).toEqual([{ title: "Ideas", link: "ideas" }, { title: "Plan", link: "plan" }]);
+  expect(opened.rows.slice(0, 2)).toEqual([{ title: "Ideas", channel: ideas }, { title: "Plan", channel: plan }]);
+  expect((await read()).last).toBe(ideas);
   expect(edited.rows).toHaveLength(5);
-  expect(edited.rows[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), link: "ideas" });
+  expect(edited.rows[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), channel: ideas });
   const ana = await client(guri).login("ana");
   expect((await lists(ana)).flatMap(({ title, rows }) => title === "Opened lately" ? rows.map((row) => row.title) : [])).not.toContain("Plan");
 });
@@ -177,7 +189,7 @@ test("words are found in the pages that the person sees, whatever their accents 
   await save(await create("breakfast"), `${"Far away. ".repeat(20)}The **Café** is [[near]] the river`);
   await save(await create("river cafe"), "Closed");
   const find = async (q, who = emilia) => who.ask(`GET /wiki/search?q=${encodeURIComponent(q)}`);
-  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", where: "Wiki", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
+  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", where: "Wiki", text: "Closed" }, { title: "Breakfast", where: "Wiki", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
   expect(await find("CAFÉ IS")).toHaveLength(1);
   expect([await find(" "), await find("nowhere at all")]).toEqual([[], []]);
   expect(await find("river", await client(guri).login("ana"))).toEqual([]);
@@ -240,14 +252,14 @@ test("a page is verified without changing it, by a person or by an agent, until 
   await save(page, "High at six");
   const before = (await read(page)).page;
   expect(before.verified).toEqual(before.changed);
-  const inHome = async () => (await read(guri.channelId("wiki"))).page.lists.find(({ title }) => title === "Edited lately");
-  const lately = await inHome();
+  const edited = async () => (await read()).lists.find(({ title }) => title === "Edited lately");
+  const lately = await edited();
   await Bun.sleep(2);
   expect(await call("POST /wiki/pages/verify", { channel: "wiki/tides", from: before.body.from })).toBe("Verified.");
   const after = (await read(page)).page;
   expect(after).toMatchObject({ changed: before.changed, verified: { by: "guri" }, body: { text: "High at six", from: before.body.from, edited: true } });
   expect(after.verified.at).toBeGreaterThan(before.changed.at);
-  expect(await inHome()).toEqual(lately);
+  expect(await edited()).toEqual(lately);
   expect(changesOf(await emilia.ask(`GET /messages/${after.body.id}/log`), "High at six")).toMatchObject([{ title: expect.stringMatching(/^guri verified it, /), versions: [] }]);
   await Bun.sleep(2);
   await save(page, "High at seven");
@@ -294,7 +306,7 @@ test("a verification expires after the days that the owner says, and never witho
 test("the screens ask again when a page changes, and its channel says that it is of the view", async () => {
   const refreshes = () => emilia.of("refresh").filter(({ path }) => path === "GET /wiki").length;
   const before = refreshes();
-  const id = await write(guri.channelId("wiki"), "Hello");
+  const id = await write(guri.channelId("wiki/food"), "Hello");
   await until(() => refreshes() > before);
   await Bun.sleep(300);
   const written = refreshes();
@@ -336,7 +348,7 @@ test("a page made only of messages of its channel is emptied, and own/keep needs
 
 test("who is not in a page does not see it", async () => {
   const ana = await client(guri).login("ana");
-  expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toMatchObject({ channel: null, body: { text: "" } });
+  expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toBeUndefined();
   expect(JSON.stringify(await ana.ask("GET /wiki"))).not.toContain("food");
   await expect(ana.ask("PATCH /wiki/pages", { channel: guri.channelId("wiki/food"), text: "hello" })).rejects.toMatchObject({ status: 404 });
 });
@@ -370,8 +382,8 @@ test("each person chooses the mode in which they open the pages", async () => {
   await expect(emilia.ask("PUT /wiki/mode", { mode: "loud" })).rejects.toMatchObject({ status: 400 });
   const page = await create("modes");
   expect((await read(page)).page.mode).toBe("source"); // and it is still there after a page is opened
-  expect((await guri.call("GET /wiki", {}, { person: "ana" })).page.mode).toBe("preview");
-  expect((await read()).page.lists[0].rows[0]).toMatchObject({ title: "Modes" });
+  expect((await guri.call("GET /wiki", {}, { person: "ana" })).page).toBeUndefined();
+  expect((await read()).lists[0].rows[0]).toMatchObject({ title: "Modes" });
 });
 
 test("a page keeps each byte that was written", async () => {

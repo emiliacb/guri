@@ -177,7 +177,7 @@ export function createCenter({ app, window, navigation, column, menu, form, form
       }
       if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
-      if (view.kind === "places") return placesTree(view, () => placesRows(app, navigation.sidebar("column", true), room));
+      if (view.kind === "places") return placesTree(view, center.chosen(), () => placesRows(app, navigation.sidebar("column", true), room));
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
     /** The row of the titles that has to be seen in their list. */

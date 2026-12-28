@@ -177,7 +177,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
-      if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
+      if (isNew(note, "words", [view.note, view.filters?.on, view.kind === "places" && view.adds])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []),
+        ...(view.kind === "places" ? view.adds : []).map(({ title }) => Object.assign(button("run", "stop button small-button", icon("plus", { size: 14 }), capital(title)), { stop: ADDS })));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of [node, wiki.corner].flatMap((where) => [...where.querySelectorAll(".stop")])) one.classList.toggle("chosen", one.stop === chosen);

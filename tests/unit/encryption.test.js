@@ -87,6 +87,12 @@ test("what guri did before, it does with the messages encrypted", async () => {
   await emilia.ask("PATCH /wiki/pages", { channel: page, text: "The ketch has two masts, see [[harbour]]", from });
   expect((await emilia.ask(`GET /wiki?channel=${page}`)).page.body.text).toBe("The ketch has two masts, see [[harbour]]");
   expect(await emilia.ask("GET /wiki/search?q=ketch")).toHaveLength(1);
+  const dinghy = (await emilia.ask("POST /wiki/pages", { name: "dinghy", text: "It has oars" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, "wiki/dinghy": { private: true } } });
+  const oars = (await emilia.ask("POST /wiki/pages", { name: "oars", text: "They are of ash", inside: dinghy })).join;
+  await emilia.ask("DELETE /wiki/pages", { channel: dinghy });
+  expect((await emilia.ask(`GET /wiki?channel=${oars}`)).page.body.text).toBe("They are of ash");
+  expect(guri.locks.rootOf("wiki/oars")).toBe(oars);
 
   const plans = (await emilia.ask("POST /channels", { channel: "terminal/plans" })).join;
   guri.send("the regatta is in May", { channel: plans, author: "emilia" });

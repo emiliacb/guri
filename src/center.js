@@ -267,6 +267,13 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     },
   };
 
+  /** The places of a part while none is open. The ones of a view with pages can be none. */
+  function placesOf({ title, isBeside }, { pages, lists = [], loaded, error } = {}) {
+    const isEmpty = Boolean(loaded && !error && !pages.length && !lists.length);
+    const note = isEmpty ? EMPTY.pages : !isBeside || state.center.isGoing ? "" : error || CHOOSE; // the list itself says what failed
+    return { path: state.center.path, kind: "places", title, isBeside, note, failed: Boolean(error && note === error), adds: isEmpty && app.can("member") ? [{ title: "new page", key: "n" }] : [] };
+  }
+
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
     if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
@@ -278,16 +285,18 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       state.center = undefined;
       return shown();
     }
-    if (state.center?.path && open && (open.list || open.kind === "pages")) return { path, kind: "places", title: open.title, isBeside: open.isBeside, note: open.isBeside ? CHOOSE : "", failed: false };
+    if (state.center?.path && open?.list) return placesOf(open);
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
+    const own = app.views().find((one) => one.path === path);
+    if (state.center?.path && own?.kind === "pages") return placesOf(open ?? { ...own, isBeside: true }, { ...view, loaded, error });
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
     const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;
-    return { path, kind, title: title || app.views().find((one) => one.path === path)?.title || "", ...what, note: error || note, failed: Boolean(error) };
+    return { path, kind, title: title || own?.title || "", ...what, note: error || note, failed: Boolean(error) };
   }
 
   /** The text of a page, as a message that anybody can change: what saves it is another path, and there is something to change before it is written. */
   function textOf(path, { channel, title, body: { text, images, from }, changed }) {
-    const input = { channel: channel ?? undefined };
+    const input = { channel };
     return {
       id: `page ${channel}`, channel, title, author: changed?.by ?? state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
       save: (now, over) => app.call(`${path.replace("GET", "PATCH")}/pages`, { ...input, text: now, from: over }),
@@ -303,7 +312,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     at = undefined;
     if (!page) return isMissing(pages, { name }) && create(name);
     wanted = heading ? { channel: page.channel, heading } : undefined;
-    go(page.channel ?? `#${app.views().find(({ kind }) => kind === "pages").channel}`);
+    go(page.channel);
   }
 
   /** The heading of the link that was followed, when its page is there. First nothing is, so one that was already asked for is asked for again. */
@@ -318,6 +327,15 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     const place = placeIn(page.body.text, wanted.heading);
     wanted = undefined;
     if (place) [at, went, marked] = [place, place, undefined];
+  }
+
+  /** To the last page that the person opened, unless they went somewhere else, or write the name of one, before it is known. */
+  async function openLast(place) {
+    place.isGoing = true;
+    const { last } = await app.call(place.path).catch(() => ({})); // what went wrong is said where the pages would be
+    place.isGoing = false;
+    if (last && state.center === place && !naming) go(last);
+    redraw();
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -409,7 +427,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
-    places: () => [],
+    places: ({ adds }) => adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => ask() }] })),
   };
 
   /** Whether the way to the places around this one is to go back to them. */
@@ -512,14 +530,11 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     takesLetters,
     open(path) {
       const view = app.views().find((one) => one.path === path);
-      const was = state.center;
       at = held = marked = undefined;
       state.notice = "";
       state.center = { path };
-      if (view?.kind === "pages" && column()?.isBeside !== false) {
-        state.center = was;
-        go(`#${view.channel}`);
-      } else if (!view && column()?.isBeside) {
+      if (view?.kind === "pages" && column()?.isBeside !== false) void openLast(state.center);
+      else if (!view && column()?.isBeside) {
         state.center = undefined; // what a view covered can be one of that list
         if (column()?.id !== path) state.center = { path };
       }

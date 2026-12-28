@@ -50,11 +50,35 @@ test("each part has its title and what it lists, and only what can be seen is as
   expect([did, titles(), asked]).toEqual([["view GET /notes", "view GET /wiki", "view GET /wiki", "view GET /board"], before, []]);
 });
 
-test("the first page of a wiki where nobody wrote yet opens its channel", () => {
-  lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
+test("below the pages are the lists of the view, which open them and have their options", () => {
+  lists["GET /wiki"] = { ...lists["GET /wiki"], lists: [{ title: "Opened lately", rows: [{ channel: 4, title: "Trip", text: "" }] }, { title: "Archived", folds: true, rows: [{ channel: 4, title: "Trip" }] }] };
+  me = { ...me, sidebars: { favorites: [] } };
   run("left", "part GET /wiki", "To the right sidebar");
-  sides.click("right", "home GET /wiki");
-  expect(did.at(-1)).toBe("go #wiki");
+  const rows = () => sides.sidebar("right", true).rows.map(({ title }) => title).slice(titles("right").indexOf("Wiki"));
+  expect(rows()).toEqual(["Wiki", "Home", "Trip", "Opened lately", "Trip", "Archived"]);
+  sides.click("right", "/Archived of GET /wiki");
+  sides.click("right", "/Opened lately of GET /wiki");
+  expect(rows()).toEqual(["Wiki", "Home", "Trip", "Opened lately", "Archived", "Trip"]);
+  sides.click("right", "Archived 4 of GET /wiki");
+  expect(did.at(-1)).toBe("go 4");
+  expect(sides.options("right", "Archived 4 of GET /wiki").flat().map(({ title }) => title)).toEqual(sides.options(undefined, 4).flat().map(({ title }) => title));
+});
+
+test("a page is deleted only after its confirmation, which says what goes up, and what is open then is the wiki", async () => {
+  const wanted = [];
+  sides = createSidebars({ app, edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return {}; }, go: (id) => did.push(`go ${id}`), view: (path) => did.push(`view ${path}`), sure: (one) => wanted.push(one), mine: () => [], pages: { naming() {} } });
+  app.places().push({ id: 8, name: "#wiki/trip/hotels", usual: "all" }, { id: 9, name: "#wiki/trip/hotels/rome", usual: "all" });
+  const last = (id) => sides.options(undefined, id).flat().at(-1);
+  expect([last(4).title, last(1).title]).toEqual(["Delete", expect.not.stringMatching("Delete")]);
+  app.state.channel = 4;
+  for (const id of [4, 9]) last(id).run();
+  expect(wanted.map(({ confirm }) => confirm)).toEqual(["Delete Trip? Its text and all its versions go, and cannot be brought back. The page inside it goes one level up", "Delete Rome? Its text and all its versions go, and cannot be brought back"]);
+  expect(did).toEqual([]);
+  wanted[0].run();
+  await Bun.sleep(0);
+  expect(did).toEqual(['DELETE /wiki/pages {"channel":4}', "go null", "view GET /wiki"]);
+  app.can = () => false;
+  expect(sides.options(undefined, 4).flat().map(({ title }) => title)).not.toContain("Delete");
 });
 
 test("a view is never a tab, and a tab comes to the front unfolded", () => {

@@ -106,15 +106,15 @@ test("a page is said by its title, as on the screens", async () => {
   const guri = openOn();
   turnOn(guri);
   await later(guri, 60);
-  for (const name of ["wiki", "wiki/lisbon trip"]) {
+  for (const name of ["wiki", "wiki/lisbon trip", "wiki/food"]) {
     guri.create(name, "ana");
     guri.join(name, "emilia");
   }
   write(guri, "@emilia look", "wiki/lisbon trip");
   await later(guri, 1);
-  for (const name of ["wiki", "wiki/lisbon trip"]) write(guri, "@emilia look", name);
+  for (const name of ["wiki/food", "wiki/lisbon trip"]) write(guri, "@emilia look", name);
   await later(guri, 1);
-  expect(texts()).toEqual(["ana named you in Lisbon trip", "2 new messages in Wiki, Lisbon trip"]);
+  expect(texts()).toEqual(["ana named you in Lisbon trip", "2 new messages in Food, Lisbon trip"]);
 });
 
 test("with a screen open it waits a minute for somebody to see it, and a screen that closed can be opening again", async () => {

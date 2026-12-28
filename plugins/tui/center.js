@@ -384,7 +384,7 @@ export function centerRows(view, width, height, on) {
       ...(view.note ? filters?.on ? emptyLines(view.note, width, on) : said(view, width) : boardLines(view, width, on)),
     ],
     pages: () => [],
-    places: () => said(view, width),
+    places: () => [...said(view, width), ...view.adds.map(({ title }) => ({ index: ADDS, rows: [rowOf(" ", { text: paint(on.chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => on.run(ADDS) })] }))],
   }[view.kind]();
   const rows = view.kind === "pages" ? titledRows(view, width, height, followed, on) : scrolled(lines, height, followed, on.place);
   return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];

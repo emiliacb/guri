@@ -10,7 +10,7 @@ import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
-import { createLists, headOf } from "./lists.js";
+import { createLists, headOf, isAlias } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
 import { actionsOf, addressOf, byId, capital, titleOf, viewOf } from "./view.js";
@@ -300,10 +300,23 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (action.save) return void download(path, input);
     const show = action.open && opens(); // before the path answers: a browser opens a tab only while the press lasts
     void edit(path, input).then((output) => {
+      if (output) action.after?.();
       show?.(addressOf(output?.open));
       if (Number.isInteger(output?.join)) go(output.join);
       if (view) app.refresh(view);
     });
+  }
+
+  /** Asks before a page goes, with what goes and what stays. */
+  function deletePage(channel, path) {
+    const name = app.placeName(channel);
+    const { length: count } = app.places().filter((one) => one.name.startsWith(`${name}/`) && !one.name.slice(name.length + 1).includes("/"));
+    const goesUp = count ? `. ${count === 1 ? "The page inside it goes" : `The ${count} pages inside it go`} one level up` : "";
+    act(path, { title: "Delete", confirm: `Delete ${titleOf(app.views(), name)}? Its text and all its versions go, and cannot be brought back${goesUp}`, path: `${path.replace("GET", "DELETE")}/pages`, input: { channel }, after() {
+      if (state.channel !== channel) return;
+      go(null);
+      view(path);
+    } }, true);
   }
 
   /** The field of an action, in the place of the row if it has something to change there, or below it. */
@@ -404,7 +417,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (row?.apart === "me") return mine();
     if (row?.apart === "part") return parts.options(row.of);
     if (!row && String(id).startsWith("part ")) return parts.options(id.slice("part ".length)); // a title that is not seen
-    if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
+    if (isAlias(row)) return rowOptions(undefined, row.channel);
     if (!row || row.naming || row.does || row.apart === "whose") return [];
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);
@@ -430,11 +443,12 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         (row.more || row.back) && !isPage && { title: "Search inside", is: "find", run: () => seek({ inside: id }) },
         !progress && app.can("member") && { title: `New ${isPage ? "page" : "channel"} inside`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
         app.can("member") && canRename({ ...row, listed: isPage || row.listed }) && { title: "Rename", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
-        isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
+        isPage && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", ...(row.private || !app.can("member") ? { inside: [{ title: "Leave: you cannot come back alone", run: leaveIt }] } : { run: leaveIt }) },
         changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
         !shown && !isPage && adds && app.can("member") && { title: "Add", is: "add", inside: adds() },
+        isPage && app.can("member") && { title: "Delete", is: "delete", danger: true, run: () => deletePage(id, keeper.path) },
       ],
     ];
     const ofView = () => [row.actions.map((action, i) => !action.folds && { title: capital(action.title), key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [inside]];
@@ -529,7 +543,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function waysOf(row) {
     if (row.apart === "part") return [...hints({ enter: row.says, space: "takes it", ...(resize && row.front && row.folded === false && { "+ -": "more or fewer rows" }) }), ...shortcuts.hintsOf("Sidebars", "options")];
     if (row.apart === "whose") return [...hints({ "left right": "change the tab" }), ...(row.leads ? shortcuts.hintsOf("Sidebars", "options") : [])];
-    if (row.does) return [...hints({ enter: row.says }), ...(row.apart === "favorite" ? shortcuts.hintsOf("Sidebars", "options") : [])];
+    if (row.does) return [...hints({ enter: row.says }), ...(isAlias(row) ? shortcuts.hintsOf("Sidebars", "options") : [])];
     if (row.header) return hints({ enter: row.folded ? "unfolds it" : "folds it" });
     const [opens, stays, menu, rename] = shortcuts.hintsOf("Sidebars", "enter", "space", "options", "rename");
     return [...(row.view ? hintsOfActions(row.actions) : [opens, stays]), options(side.where, row.id).length > 0 && menu, app.can("member") && canRename(row) && rename].filter(Boolean);
