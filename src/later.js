@@ -34,8 +34,7 @@ export function createLater(guri) {
 
   /** Whether a person can be asked for what was left at a time: not if they lost their access, also if somebody has that name again. */
   function canAsk(author, name, at) {
-    const talk = guri.pathOf(`@${name}`, author);
-    return Boolean(guri.agent(name).password) && at >= guri.sessions.accessOf(name).since && [author, name].every((one) => guri.isIn(one, talk));
+    return Boolean(guri.agent(name).password) && at >= guri.sessions.accessOf(name).since;
   }
 
   /** What is kept for somebody to do it, an agent or a person. */
@@ -69,7 +68,7 @@ export function createLater(guri) {
   }
 
   /** The last times that one was written where a person can read, each one with the answer that it got, if it did. */
-  const runsOf = ({ id }, person) => guri.find(WRITTEN("m."), { id }).filter(({ path }) => guri.isIn(person, path)).slice(-RUNS).map((run, i, all) => {
+  const runsOf = ({ id }, person) => guri.find(WRITTEN("m."), { id }).filter(({ path, content }) => guri.isIn(person, path) && (!content.system || content.failed)).slice(-RUNS).map((run, i, all) => {
     if (run.content.failed) return { id: run.id, at: run.at, end: { failed: true } };
     if (guri.chats.has(run.channel)) {
       const chat = guri.chats.rowOf(run.channel);
@@ -147,7 +146,7 @@ export function createLater(guri) {
       const message = own(plugin, id, person);
       const [talk, [doer]] = [talkOf(message), doersOf(message)];
       if (text !== undefined) checkText(text);
-      const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? doer, text ?? message.content.text, message) : undefined;
+      const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
       return amend(message, person, {
         ...(given ? { ...(talk && { to: null }), ...given } : text !== undefined && { text: botsOf(text).length ? text : `@${doer} ${text}` }),
         ...(first !== undefined && { first: new Date(first).toISOString() }),
