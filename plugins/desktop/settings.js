@@ -32,11 +32,9 @@ const CONTROLS = {
 };
 
 const METER = 148;
-const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role: "meter", label: `${title}: ${said}` },
-  text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
-  row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
-
-const loadRow = ({ title, value }) => col({ gap: 2, wide: true }, text(`${title} ${Math.round(value * 100)}%`, { size: 12, color: "quiet" }),
+/** With `wide` it takes its whole box, with what it says in one line. */
+const meterNode = ({ title, value, text: said }, wide) => col({ ...(wide === true ? { wide } : { w: METER }), gap: 4, role: "meter", label: `${title}: ${said}` },
+  ...(wide === true ? [row({ gap: 8, wide: true }, text(title, { size: 12, color: "quiet", grow: 1 }), text(said, { size: 12 }))] : [text(title, { size: 12, color: "quiet" }), text(said, { size: 12 })]),
   row({ wide: true, h: 4, radius: 2, fill: "line" }, col({ grow: value, basis: 0, h: 4, radius: 2, fill: "accent" }), col({ grow: 1 - value, basis: 0 })));
 
 /** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
@@ -45,9 +43,9 @@ function nodeBox({ name, title, state, off, load, about, agents, options }, fill
   const more = (said) => said && text(said, { size: 12, color: "quiet", wrap: true });
   return col({ radius: CORNER.large, border: fill ?? "strong", wide: true },
     col({ key: `box ${name}`, gap: 6, px: 12, py: 10, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", name] },
-      text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map(loadRow), isOpen && more(about),
-      agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map(loadRow)))),
-    isOpen && options.map((option) => nodeOf(option)));
+      text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map((one) => meterNode(one, true)), isOpen && about.map(more),
+      agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map((one) => meterNode(one, true))))),
+    isOpen && options.map((option) => nodeOf(option.type === "action" ? { ...option, title: "" } : option)));
 }
 
 /** The computers around the one of the gateway, each with a line to it. The ones of a side share one that goes from the first to the last. */
@@ -59,7 +57,7 @@ function mapNode({ middle, around }, how) {
     return col({ grow: 1, basis: 0, shrink: true }, boxes.map((one, i) => {
       const box = col({ grow: 1, basis: 0, shrink: true, py: 6 }, nodeBox(one, undefined, how));
       const out = col({ w: 20 }, col({ grow: 1, basis: 0 }), line(), col({ grow: 1, basis: 0 }));
-      const trunk = boxes.length > 1 && col({ w: 1 }, half(i > 0), half(i < boxes.length - 1));
+      const trunk = boxes.length > 1 && col({ w: 1, tall: true }, half(i > 0), half(i < boxes.length - 1));
       return row({ wide: true }, ...(part ? [trunk, out, box] : [box, out, trunk]));
     }));
   };
@@ -73,7 +71,7 @@ function optionNode(option, at, first, now, who) {
   const { isNew, isChoosing, isWaiting, problem, form } = now;
   return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, who && avatar(who.app, title),
     col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }), type === "meters" && option.meters.length > 0 && row({ gap: 24, pt: 8, wide: true }, option.meters.map(meterNode))),
-    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" ? `${node.label}: ${title}` : node.label }))), form);
+    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" && title ? `${node.label}: ${title}` : node.label }))), form);
 }
 
 /**

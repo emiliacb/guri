@@ -2,8 +2,9 @@
  * The section of the settings with the computers of the agents. Each host says what it is like, and how loaded its computers are, with
  * `host/<name>/status`: `places`, each with `facts` in words, `to`, the section where it is changed, and `missing`, why it cannot be used,
  * and `loads`, only when it is asked for them, with what loadOf() gives of each one. A load is only asked for while somebody looks at the section.
- * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, its own `options`, and with `load`, the one of the
- * whole of it. With more than the computer of the gateway there is a map, which has all that there is to say of each one, and no groups.
+ * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, its own `options`, and with `load`, the one of
+ * the whole of it. A place is `here` if it is in the computer of the gateway, so the map draws its agents there. Once there is something to draw, the
+ * map has all that there is to say of each one, and there are no groups.
  */
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
@@ -33,8 +34,6 @@ function metersOf({ cpu, memory, disk } = {}) {
   return [cpu !== undefined && { title: "Processor", value: cpu, text: `${Math.round(cpu * 100)}%` }, of("Memory", memory), of("Disk", disk)].filter(Boolean);
 }
 
-const partsOf = (load) => metersOf(load).map(({ title, value }) => ({ title, value }));
-
 /** What the agent of a machine does now for its person, by the name of the tool only. */
 function doing(guri, { bot, channel, person }) {
   const turn = guri.turns.get(`${bot} ${channel}`);
@@ -59,6 +58,7 @@ export async function overview(guri, { person }, wanted) {
   const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
   const titleOf = new Map(); // of each place, by the key of its machine
   const map = { middle: undefined, around: [] };
+  const inside = []; // the places that are in the computer of the gateway
 
   const groups = hosts.map((host, i) => {
     const { places = [{}], loads = [] } = statuses[i];
@@ -78,14 +78,14 @@ export async function overview(guri, { person }, wanted) {
       const own = (place.options ?? []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` }));
       const id = `${host.name}.${place.id ?? ""}`;
       const helpOf = (one) => [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · ");
-      const drawn = { name: id, title, state: [missing ?? state, sleeping && `${sleeping} asleep`].filter(Boolean).join(" · "), off: Boolean(missing || place.away),
-        load: partsOf(place.load), about,
+      const drawn = { name: id, title, state: missing ?? state, sleeping, missing, off: Boolean(missing || place.away),
+        load: metersOf(place.load), about: about ? [about] : [],
         agents: its.map((one) => (one.state === "asleep"
-          ? { title: called(one), asleep: true, load: [], help: [isOther(one) && `for @${one.person}`, `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken by a message`].filter(Boolean).join(" · ") }
-          : { title: called(one), load: partsOf(load.get(keyOf(one))), help: helpOf(one) })),
+          ? { title: called(one), asleep: true, load: [], help: [isOther(one) && `for @${one.person}`, `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
+          : { title: called(one), load: metersOf(load.get(keyOf(one))), help: helpOf(one) })),
         options: [...own, ...(isOwner && place.to ? [{ name: `machines.to.${id}`, type: "text", title: "Its settings", value: "", to: place.to }] : [])] };
       if (host.name === HERE) map.middle = drawn;
-      else map.around.push(drawn);
+      else (place.here ? inside : map.around).push(drawn);
       return { title, options: [
         { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: about, value: "", to: isOwner ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
@@ -98,6 +98,19 @@ export async function overview(guri, { person }, wanted) {
     });
   }).flat();
 
+  // The computer of the gateway is only of the owner, and the others still hang from it.
+  const middle = map.middle ?? { name: HERE, title: guri.hosts.titleOf(HERE), state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
+  for (const one of inside) {
+    middle.sleeping += one.sleeping;
+    middle.agents.push(...one.agents);
+    middle.options.push(...one.options);
+    middle.about.push(`${one.title}: ${one.missing ?? one.about.join(" · ")}`);
+    if (one.missing) middle.state = [middle.state, `${one.title} cannot be used`].join(" · ");
+  }
+  map.middle = middle;
+  for (const box of [middle, ...map.around]) box.state = [box.state, box.sleeping && `${box.sleeping} asleep`].filter(Boolean).join(" · ");
+  const isDrawn = map.around.length > 0 || middle.agents.length > 0;
+
   const asleep = machines.filter(({ state }) => state === "asleep");
   const on = machines.filter(({ state }) => state === "on").length;
   const limits = isOwner ? hosts.flatMap(({ name, title }) => {
@@ -109,8 +122,8 @@ export async function overview(guri, { person }, wanted) {
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
-    ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : groups),
-    ...(asleep.length && !map.around.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken by a message", options: asleep.map((one) => ({
+    ...(isDrawn ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : groups),
+    ...(asleep.length && !isDrawn ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken to run something", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
     })) }] }] }] : []),
   ];

@@ -45,6 +45,12 @@ const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).comput
 
 const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
 
+/** How loaded a computer says it is, with only what is a load. */
+function loadSaid({ cpu, memory, disk } = {}) {
+  const pair = (one) => Array.isArray(one) && one.length === 2 && one.every((n) => Number.isFinite(n) && n >= 0) && one[1] > 0 ? one : undefined;
+  return { cpu: Number.isFinite(cpu) && cpu >= 0 && cpu <= 1 ? cpu : undefined, memory: pair(memory), disk: pair(disk) };
+}
+
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
   if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each environment does", 400);
@@ -144,10 +150,10 @@ export const options = (_, { url }) => ({ title: "", options: [
 ] });
 
 /** host/computer/status */
-export const statusFar = (_, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
+export const statusFar = ({ load } = {}, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
   const away = !links.get(id)?.send;
   return {
-    id, name, person, away, at: away ? at : undefined,
+    id, name, person, away, at: away ? at : undefined, load: load && !away ? links.get(id).load : undefined,
     options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `No agent will run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   };
 }) });
@@ -186,11 +192,12 @@ function hear(link) {
 }
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
-export async function stream({ token, open, jobs, machines }, who) {
+export async function stream({ token, open, jobs, machines, load }, who) {
   const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   link.cut?.();
+  link.load = loadSaid(load ?? undefined);
   let beat;
   let cut;
   const body = new ReadableStream({
@@ -243,11 +250,12 @@ function sendTo(link, job, open = link.open) {
 }
 
 /** POST /computers/results. What arrives twice is heard once. It returns the jobs that nobody waits for here. */
-export async function results({ token, events, machines }, who) {
+export async function results({ token, events, machines, load }, who) {
   const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   hear(link);
+  link.load = loadSaid(load ?? undefined);
   if (keep(who.dir, id, machines)) await who.call("agent/machines/refresh");
   const unknown = new Set();
   for (const { job: name, n, line, ran, error } of events) {

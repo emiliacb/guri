@@ -4,8 +4,8 @@
  *
  * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
  */
-import { mkdirSync, renameSync } from "node:fs";
-import { hostname } from "node:os";
+import { mkdirSync, readFileSync, renameSync, statfsSync } from "node:fs";
+import { cpus, freemem, homedir, hostname, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
 import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
@@ -17,6 +17,38 @@ const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
 const ENDING_MS = 10_000; // for the jobs to end before their containers are turned off
+
+const LOAD_EVERY_MS = 5_000;
+let measured = { at: 0, busy: 0, all: 0, load: undefined };
+
+/** Bytes used of the memory. What the system only keeps for later, like the files that it read, is free. */
+function usedMemory() {
+  try {
+    if (process.platform === "darwin") {
+      const said = Bun.spawnSync(["vm_stat"]).stdout.toString();
+      const pages = (name) => Number(said.match(new RegExp(`${name}:\\s+(\\d+)`))[1]);
+      return (pages("Pages wired down") + pages("Pages active") + pages("Pages occupied by compressor")) * Number(said.match(/page size of (\d+)/)[1]);
+    }
+    return totalmem() - Number(readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+(\d+)/m)[1]) * 1024;
+  } catch {
+    return totalmem() - freemem();
+  }
+}
+
+/** How loaded this computer is, as loadOf() says it of a container. The processor is what it did since the last time, and the first one since it started. */
+function loadHere() {
+  if (Date.now() - measured.at < LOAD_EVERY_MS) return measured.load;
+  let [busy, all] = [0, 0];
+  for (const { times: { user, nice, sys, irq, idle } } of cpus()) [busy, all] = [busy + user + nice + sys + irq, all + user + nice + sys + irq + idle];
+  const cpu = all > measured.all ? (busy - measured.busy) / (all - measured.all) : undefined;
+  let disk;
+  try {
+    const { blocks, bfree, bavail, bsize } = statfsSync(homedir());
+    disk = [(blocks - bfree) * bsize, (blocks - bfree + bavail) * bsize];
+  } catch {}
+  measured = { at: Date.now(), busy, all, load: { cpu, memory: [usedMemory(), totalmem()], disk } };
+  return measured.load;
+}
 
 /** join/ui/open. @returns {Promise<() => void>} what closes it */
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
@@ -62,7 +94,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       let size = 0;
       const last = events.findIndex((one, i) => (size += JSON.stringify(one).length) > MAX_CHARS && i);
       const now = events.slice(0, last < 0 ? undefined : last); // a copy, because more can be said while it goes
-      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
+      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines(), load: loadHere() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
       return events.length;
@@ -99,7 +131,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   async function listen() {
     const silent = new AbortController();
     const waiting = new Set([...jobs.keys(), ...events.map(({ job }) => job)]);
-    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines() }, silent.signal);
+    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines(), load: loadHere() }, silent.signal);
     let timer;
     const heard = () => {
       clearTimeout(timer);

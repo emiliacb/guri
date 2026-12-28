@@ -117,6 +117,9 @@ button.setting > .icon { color: var(--quiet); }
 .map .node .setting { flex-wrap: wrap; gap: 8px; padding: 8px 0 0; }
 .map .state, .map .box-head .more { font-size: 13px; color: var(--quiet); }
 .map .off .state { color: var(--bad); }
+.map .meter { grid-template-columns: 1fr auto; }
+.map .meter i { grid-column: 1 / -1; }
+.map .setting.bare > :not(.control) { display: none; }
 .map .box-head .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
 @media (max-width: 700px) {
   .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
