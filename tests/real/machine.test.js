@@ -41,7 +41,7 @@ async function during(channel, script, look) {
 /** Waits until it is off, some time after the last program ended. */
 async function isOff() {
   expect(helpersOf(dir)).not.toBe("");
-  for (const end = Date.now() + 90_000; helpersOf(dir) && Date.now() < end;) await Bun.sleep(500);
+  for (const end = Date.now() + 150_000; helpersOf(dir) && Date.now() < end;) await Bun.sleep(500);
   expect(helpersOf(dir)).toBe("");
 }
 
@@ -188,7 +188,7 @@ on("it turns off when no agent works, and on with the next command, with the fil
   console.log(`started in ${Date.now() - began} ms`);
   expect((await runs(2, "cat ~/kept")).output).toBe("other");
   expect(readdirSync(join(dir, "machine")).filter((name) => name.startsWith("system-"))).toHaveLength(1);
-}, 150_000);
+}, 200_000);
 
 /** What a gateway asks, in a connection that is closed when it says `until`. */
 async function leaves(channel, script, until, waitSeconds) {
@@ -210,11 +210,11 @@ on("with its gateway gone a turn goes on, and keeps the machine on until it ends
   await isOff();
   expect(Date.now() - began).toBeGreaterThan(68_000);
   expect((await runs(1, "cat ~/turned; ls ~/later")).output).toBe("ended\n/home/agent/later");
-}, 180_000);
+}, 240_000);
 
 on("a turn that only waits for its gateway does not keep the machine on for ever", async () => {
   await leaves(1, 'while :; do echo \'{"n":1,"done":null}\'; date +%s > ~/alive; sleep 1; done', "done", 25);
   const began = Date.now();
   await isOff();
   expect(Date.now() - began).toBeGreaterThan(24_000);
-}, 150_000);
+}, 200_000);

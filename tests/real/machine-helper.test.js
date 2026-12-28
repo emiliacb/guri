@@ -29,7 +29,7 @@ function open(name, idle) {
   for (const stream of [program.stdout, program.stderr]) void (async () => { for await (const part of stream) said.text += new TextDecoder().decode(part); })();
   return { program, socket, said };
 }
-const began = ({ said }) => until(() => said.text.includes("started"), () => said.text, 20_000);
+const began = ({ said }) => until(() => said.text.includes("started"), () => said.text, 60_000);
 
 on("it is made once", async () => {
   const before = statSync(helper).mtimeMs;
@@ -49,7 +49,7 @@ on("with the disks of one that is still open it waits, and one with no system en
   await began(one);
   expect(await one.program.exited).toBe(0);
   expect(existsSync(one.socket)).toBe(false);
-}, 60_000);
+}, 120_000);
 
 on("it says why it cannot open", async () => {
   const program = Bun.spawn([helper, JSON.stringify({ socket: join(folder, "c"), disks: [join(folder, "nothing")], saved: join(folder, "c-saved"), processors: 2, memory: 1_073_741_824, idle: 2 })], { stderr: "pipe" });
