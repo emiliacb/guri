@@ -164,7 +164,7 @@ export function createLinkWords(app, redraw) {
     if (words === asked.words && channel === asked.channel) return options;
     if (words === undefined || channel !== asked.channel) options = [];
     const now = asked = { words, channel };
-    if (words !== undefined) completeLink(app, words).catch(() => ({})).then((found) => {
+    if (words !== undefined) void completeLink(app, words).catch(() => ({})).then((found) => {
       if (asked !== now) return;
       options = found.options ?? [];
       redraw();

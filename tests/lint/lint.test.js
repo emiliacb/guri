@@ -16,27 +16,18 @@ const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), 
 const scripts = files.filter(({ path }) => path.endsWith(".js") && !made(path));
 
 const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, "").replace(/^\s*(\/\/|--).*$/gm, "");
-const importsOf = (code) => [...code.matchAll(/^import (?:(.+?) from )?"(.+?)"/gm)].map(([, names = "", from]) => ({ names, from }));
+const importsOf = (code) => [...code.matchAll(/^import (?:.+? from )?"(.+?)"/gm)].map(([, from]) => ({ from }));
 /** The files where something is wrong, to see them all at once. */
 const wrong = (list, check) => list.filter(check).map(({ path }) => path);
 
-test("every script can be read", () => {
-  expect(paths).toContain("src/guri.js");
-  for (const { path, code } of scripts) expect(() => new Bun.Transpiler({ loader: "js" }).scan(code), path).not.toThrow();
-});
+test("bun lint finds nothing", () => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, "lint", "--max-warnings=0"], { cwd: ROOT, env: { ...process.env, NO_COLOR: "1" } });
+  expect({ exitCode, output: exitCode ? `${stdout}${stderr}` : "" }).toEqual({ exitCode: 0, output: "" });
+}, 60_000);
 
 test(`no file has more than ${MAX_LINES} lines of code`, () => {
+  expect(paths).toContain("src/guri.js");
   expect(wrong(files.filter(({ path }) => !made(path)), ({ code }) => withoutComments(code).split("\n").filter((line) => line.trim()).length > MAX_LINES)).toEqual([]);
-});
-
-test("nothing is imported or declared without using it", () => {
-  const unused = scripts.flatMap(({ path, code }) => {
-    const body = withoutComments(code);
-    const imported = importsOf(body).flatMap(({ names }) => names.replace(/\w+ as /g, "").match(/\w+/g) ?? []);
-    const declared = [...body.matchAll(/^(?:const|let|function|async function|class) (\w+)/gm)].map((match) => match[1]);
-    return [...imported, ...declared].filter((name) => body.match(new RegExp(`\\b${name}\\b`, "g")).length < 2).map((name) => `${path}: ${name}`);
-  });
-  expect(unused).toEqual([]);
 });
 
 /** The arrows say one thing in every screen, so only these draw the one that opens in place. */

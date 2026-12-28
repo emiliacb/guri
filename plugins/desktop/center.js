@@ -164,7 +164,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
-    tree({ view, title }, room, moves) {
+    tree({ view }, room, moves) {
       if (view.kind === "pages") {
         const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
         const { channel } = state;
