@@ -8,7 +8,7 @@ import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { serve } from "../../src/server.js";
 import { newPort, until } from "../setup.js";
-import { createTerminal } from "../terminal.js";
+import { DOWN, createTerminal } from "../terminal.js";
 
 const boat = openBoat();
 const guri = turnOn(boat);
@@ -55,6 +55,7 @@ test("in the window", async () => {
   await desktop.press("Files");
   await desktop.sees("report.txt");
   await desktop.key("down");
+  await desktop.key("down");
   await desktop.key("enter");
   await until(() => desktop.downloaded, "it is downloaded");
   expect([desktop.downloaded.name, await desktop.downloaded.blob.text()]).toEqual(["report.txt", "twelve sales\n"]);
@@ -73,6 +74,8 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
   process.env.HOME = home;
   try { await terminal.open(); } finally { process.env.HOME = HOME; }
   await terminal.click("Files");
+  await terminal.chooses("New folder");
+  await terminal.press(DOWN);
   await terminal.chooses("report.txt");
   for (const name of ["report.txt", "report (1).txt"]) {
     await terminal.press("\r");
@@ -83,4 +86,17 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
   await terminal.sees("Stop sharing report.txt?");
   await terminal.press("\r");
   await terminal.sees(EMPTY);
+});
+
+test("a folder is made from the menu of another one, which opens to show it", async () => {
+  await desktop.press("More of Files");
+  await desktop.press("New folder");
+  await desktop.write("Trips");
+  await desktop.key("enter");
+  await desktop.sees("trips");
+  await desktop.press(desktop.nodes().find(({ key }) => /^more GET \/files\S* folder/.test(key ?? "")).key);
+  await desktop.press("new folder inside");
+  await desktop.write("lisbon");
+  await desktop.key("enter");
+  await desktop.sees("lisbon");
 });
