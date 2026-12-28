@@ -71,6 +71,13 @@ test("when the line is full of addresses with one try each, chance says which on
   expect(statuses.slice(-20)).toContain(429); // not only the ones that waited longest
 });
 
+test("the line counts an IPv6 address by its /64, and an IPv4 written as IPv6 as IPv4", () => {
+  const guri = createGuri();
+  const lanes = [["2001:db8::1", "2001:DB8:0:0:ffff::2"], ["2001:db8:0:1::1"], ["::ffff:1.2.3.4", "1.2.3.4", "::ffff:102:304"], ["fe80::1%en0", "fe80::2"], ["this computer"], [undefined]];
+  guri.sessions.line = lanes.flat().map((address) => ({ address }));
+  expect(guri.sessions.lanes().map((lane) => lane.map(({ address }) => address))).toEqual(lanes);
+});
+
 test("an open session waits only for its own wrong passwords", async () => {
   const guri = createGuri();
   const [one, other] = [await login(guri, "emilia"), await login(guri, "emilia")].map(({ token }) => ({ person: "emilia", screen: guri.sessions.find(token), address: "1.1.1.1" }));
