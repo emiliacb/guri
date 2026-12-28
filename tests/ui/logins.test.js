@@ -10,7 +10,7 @@ import { createTerminal, plain } from "../terminal.js";
 const google = createGoogle();
 const guri = createGateway(dataWith(google, { url: PAGE }));
 const browser = createBrowser(guri);
-const { cdp, isHome, login, opens, place, value, write } = browser;
+const { cdp, isHome, login, opens, value, write } = browser;
 const terminals = [];
 
 guri.keys = { "google-client-secret": SECRET };

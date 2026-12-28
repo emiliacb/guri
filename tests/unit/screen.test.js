@@ -48,7 +48,7 @@ test("one inside the conversation with an agent is a chat, so its goal is asked 
     "a name inside a row": () => app.visit("@guri/my trip"),
   };
   for (const way of Object.values(ways)) {
-    way();
+    await way();
     await until(() => goal() === "The goal of @guri/my trip", () => `${goal()}: ${state.notice}`);
     navigation.finish(); // nothing is written yet
     expect(goal()).toBeDefined();

@@ -1,4 +1,4 @@
-/** The screen where no conversation is open: the last ones, and who the next message goes to. */
+/** The screen where no conversation is open: who the next message goes to, and where it runs. */
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { SOCKET } from "../../src/server.js";
@@ -18,39 +18,38 @@ function submit(text) {
   field.value = "";
   navigation.submit(text);
 }
-const say = (text, channel, author = "ana") => guri.dispatch({ channel: guri.channelId(channel), author, content: { text } });
-const group = (title) => navigation.recent().find((one) => one.title === title).rows;
 const said = (channel) => guri.find("c.id = ?", guri.channelId(channel)).map(({ content }) => content.text);
 
-test("without conversations both groups are there with nothing", () => {
-  expect(navigation.recent()).toEqual([{ title: "Channels", rows: [] }, { title: "Team", rows: [] }]);
+test("the arrows are for the text, because there is nothing over it to choose", () => {
+  for (const name of ["one", "two", "three"]) guri.create(name, "emilia");
+  expect(["up", "down"].map((key) => navigation.press(key))).toEqual([false, false]);
+  expect(navigation.greeting).toEndWith("?");
 });
 
-test("the last three channels are apart from the last people and agents, with who said the last words", async () => {
-  for (const name of ["one", "two", "three", "four", "nothing"]) guri.create(name, "emilia");
-  guri.join("@ana", "emilia");
-  for (const name of ["one", "two", "three", "four"]) {
-    say(`words of ${name}`, name);
-    await Bun.sleep(2);
-  }
-  say("see [image 0123456789abcdef.jpg]", guri.channelPath(guri.enter("@ana", "emilia")));
-  await until(() => group("Team")[0]?.text);
-  await until(() => group("Channels")[0].text);
-  expect(group("Channels").map(({ name, text }) => [name, text])).toEqual([["#four", "ana: words of four"], ["#three", "ana: words of three"], ["#two", "ana: words of two"]]);
-  expect(group("Team")).toMatchObject([{ name: "@ana", text: "see [image]", when: expect.stringMatching(/^\d\d:\d\d$/) }]);
-});
-
-test("Down goes to the last conversations, Up comes back from the first one, and Enter opens it", () => {
-  const press = (...keys) => keys.map((key) => navigation.press(key)).at(-1);
-  press("down");
-  expect(navigation.picked()).toBe(group("Channels")[0].id);
-  press("down", "down", "down");
-  expect(navigation.picked()).toBe(group("Team")[0].id);
-  press("up", "up", "up", "up");
-  expect(navigation.picked()).toBeUndefined();
-  press("down", "enter");
-  expect(app.placeName(state.channel)).toBe("#four");
-  navigation.open(null);
+test("the computer is chosen from a list that is written over its button, without what cannot be used", async () => {
+  const [hosts, computer] = [app.hosts, app.computer];
+  const ran = [];
+  app.hosts = () => ["Auto", "Boat", "Far server"].map((short, i) => ({ title: short, short, about: i ? undefined : "Auto runs in Boat now", checked: i === 1, run: () => ran.push(short) }));
+  app.computer = () => ({ value: "Boat", lines: ["The computer of guri is asleep"] });
+  navigation.chooseHost();
+  expect(navigation.small()).toMatchObject({ place: true, over: "host", about: "Auto runs in Boat now\nThe computer of guri is asleep" });
+  expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["Auto", "Boat", "Far server"]);
+  expect(navigation.drawer().items[navigation.drawer().chosen].title).toBe("Boat");
+  navigation.type("FAR");
+  expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["Far server"]);
+  navigation.type("nowhere");
+  expect(navigation.drawer().items.at(-1)).toMatchObject({ title: "Nothing has that name", header: true });
+  navigation.finish("nowhere");
+  expect(ran).toEqual([]);
+  navigation.type("far");
+  navigation.finish("far");
+  expect(ran).toEqual(["Far server"]);
+  expect(navigation.small()).toBeUndefined();
+  app.hosts = () => ["Auto", "Boat"].map((short) => ({ title: short, short, checked: false, run: () => ran.push(short) })); // the one that was chosen cannot be used
+  navigation.chooseHost();
+  navigation.finish("");
+  expect(ran).toEqual(["Far server", "Auto"]);
+  Object.assign(app, { hosts, computer });
 });
 
 test("a message without a place is not sent or lost: the place is asked for, and the next Enter sends it there, once", async () => {
@@ -111,7 +110,7 @@ test("the full name of a page does not offer to create a channel with it", async
   app.views = () => [{ channel: "wiki", kind: "pages" }];
   navigation.seek();
   navigation.type("wiki/trip");
-  expect(navigation.drawer().items).toEqual([]);
+  expect(navigation.drawer().items).toMatchObject([{ title: "Nothing has that name", header: true }]);
   navigation.leave();
   app.views = views;
 });

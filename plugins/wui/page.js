@@ -1,32 +1,32 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
 import { EMBEDS, LINKS, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
-import { avatar, paintAvatars } from "./avatar.js";
+import { paintAvatars } from "./avatar.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createDraft } from "./draft.js";
+import { createFoot } from "./foot.js";
 import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, capital, element, named } from "./element.js";
 import { createFilters } from "./filters.js";
 import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
-import { arrow, icon } from "./icon.js";
+import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
 import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
-import { askToNotify, notifyState, showNotifications } from "./notify.js";
+import { showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
-import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
 import { createSidebars } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
@@ -367,10 +367,14 @@ function openChat(app) {
     },
   });
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
-  const recent = createRecent(document.getElementById("recent"), app, navigation);
+  const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
-    on: { place: (from) => goTo(from), host: (from) => openMenu(app.computer().lines.join("\n"), app.host(state.channel ?? state.to) ? [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]] : [], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
+    on: { place: (from) => goTo(from), host(from) {
+      if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
+      places.from(from);
+      navigation.chooseHost();
+    }, attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
   const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
@@ -383,21 +387,12 @@ function openChat(app) {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
     nodes.left.querySelector(".top").append(home);
-    const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), arrow(15));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(named(hide, text));
     }
-    me.ariaLabel = state.person;
-    me.setAttribute("aria-haspopup", "menu");
-    me.addEventListener("click", () => openMenu("", [
-      [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
-      ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
-      ...workspaces.options(),
-      [{ title: "Log out", image: "log-out", run: app.quit }],
-    ], me, { side: "top", from: me, look: "mine", close: focusField }));
-    nodes.left.append(me);
+    nodes.left.append(createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField }));
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -433,8 +428,7 @@ function openChat(app) {
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
-    document.getElementById("recent").hidden = !isHome;
-    if (isHome) recent.update();
+    greeting.hidden = !isHome;
     over.update(view);
     filters.update(view);
     beside.update(full ? undefined : navigation.center.beside());

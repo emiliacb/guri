@@ -5,7 +5,7 @@
  * of the system, by the address of its workspace and by the screen.
  */
 import { join } from "node:path";
-import { UNSAFE, connect, isSafe, nameFor, whereOf } from "./client.js";
+import { UNSAFE, connect, isSafe, nameFor, tellApart, whereOf } from "./client.js";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { invitationOf } from "./secrets.js";
@@ -54,7 +54,8 @@ export function createWorkspaces(dir, secrets, screen) {
 
   const api = {
     reach,
-    list: () => read().list,
+    /** With the names as they are read. */
+    list: () => tellApart(read().list),
     /** The one that this screen had in front, if it had one. */
     front() {
       const { list, front } = read();
@@ -67,11 +68,12 @@ export function createWorkspaces(dir, secrets, screen) {
       keep: (token) => attempt(() => secrets.set({ ...placeOf(address), value: token })),
       forget: () => attempt(() => secrets.delete(placeOf(address))),
     }),
-    /** Keeps one, in its place if it was there. @param {Workspace} workspace */
-    put(workspace) {
+    /** Keeps one, in its place if it was there. @param {{ name?: string, address: string, person?: string }} workspace without a name it keeps the one that it had */
+    put({ address, name, ...more }) {
       const { list } = read();
-      const at = list.findIndex(({ address }) => address === workspace.address);
-      save({ list: at < 0 ? [...list, workspace] : list.with(at, { ...list[at], ...workspace }) });
+      const at = list.findIndex((one) => one.address === address);
+      const one = { ...list[at], name: name ?? list[at]?.name ?? nameFor(address), address, ...more };
+      save({ list: at < 0 ? [...list, one] : list.with(at, one) });
     },
     /** One place before or after. @param {1 | -1} step */
     move(address, step) {

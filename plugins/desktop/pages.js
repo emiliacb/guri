@@ -55,7 +55,7 @@ function textNodes(app, page, { written, chosen }) {
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
     isOpen ? middle(noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined, missing: Object.fromEntries(missingIn(app.pages(), words)) })) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
-    body.text && middle(isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
+    body.text && middle(isHalf && isOpen ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && !isHalf && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
 }
 
 /**
@@ -80,7 +80,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const listed = isWide && !isClosed && page?.outline.length > 0;
   const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // the buttons of a table go out of the text. Nothing goes under the list, and opening it moves nothing
   // Nothing moves them: not the list, and not the writing.
-  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
+  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, written?.isHalf && !written.isOpen && row({ h: 28 }, text("Not saved", { size: 13, color: "warn" })), !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
@@ -94,8 +94,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" }))),
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
-  // Where it can be written its title does not scroll, so it is always seen. The first word and the last icon of the bar are where the text starts and ends.
-  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ px: 8, pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 26 }, bar())), row({ px: 8, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore && middle(restore), words, below), middle(lateNode(NOTE, written)))
+  // Where it can be written its title does not scroll, so it is always seen. The border of the bar starts and ends where the text does, as in the page.
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ px: 8, pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, bar(Math.min(WIDEST, room - 40)))), row({ px: 8, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore && middle(restore), words, below), middle(lateNode(NOTE, written)))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: 12, pr: 12 }, row({ middle: false, grow: 1, shrink: true, maxw: wide, tall: true }, center), aside, corner);
 }

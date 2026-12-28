@@ -125,6 +125,17 @@ test("an answer of a proxy that has no gateway behind does not end the session, 
   await cdp("Input.insertText", { text: "" });
 });
 
+test("two of this computer have their port, while there are two", async () => {
+  const before = await value('localStorage.getItem("guri workspaces emilia")');
+  await value(`localStorage.setItem("guri workspaces emilia", ${JSON.stringify(before.replace('"Office"', '"This computer"'))})`);
+  await click(".me");
+  await has(".menu .item", `This computer ${PORT}`);
+  await has(".menu .item", `This computer ${door.port}`);
+  await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await until(() => value('!document.querySelector(".menu")'), "the menu closes");
+  await value(`localStorage.setItem("guri workspaces emilia", ${JSON.stringify(before)})`);
+});
+
 test("another person on this browser does not see the list", async () => {
   expect(await value('Object.keys(localStorage).filter((key) => key.startsWith("guri workspaces"))')).toEqual(["guri workspaces emilia"]);
 });

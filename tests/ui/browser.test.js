@@ -26,7 +26,7 @@ test("it only answers to its own page", async () => {
 
 test("it asks for the password", async () => {
   await login();
-  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["#", "Message…"]);
+  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["Choose a place", "Message…"]);
   await write("#terminal");
   await until(async () => (await place()).includes("#terminal"), "#terminal is open");
 });
@@ -118,11 +118,11 @@ test("a channel is dragged to another place, without a status that is not seen t
   await press("d", "d");
   expect(await value('document.querySelector("#field").value')).toBe("d");
   await press("Backspace");
-  const [start, end] = [await boxOf("sales"), await boxOf("terminal")];
+  const [start, end] = [await boxOf("sales"), await boxOf("trip")];
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y + 8 });
-  await mouse("mouseMoved", { ...start, y: end.y + 60 });
-  await mouse("mouseReleased", { ...start, y: end.y + 60 });
+  await mouse("mouseMoved", { ...start, y: end.y + 10 });
+  await mouse("mouseReleased", { ...start, y: end.y + 10 });
   await shows("left", "terminal,·trip,sales");
   expect(guri.channelRows().filter(({ status }) => status).map(({ path }) => path)).toEqual(["terminal"]);
 });

@@ -630,6 +630,9 @@ export class Guri extends Db {
     return [...inside, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
   }
 
+  /** Whether a channel is a page of a view, which its errors call by that. */
+  isPagePath = (path) => this.views().some(({ channel, kind }) => kind === "pages" && path.startsWith(`${channel}/`));
+
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
   rename(id, wanted, by) {
     this.readConfig();
@@ -639,7 +642,7 @@ export class Guri extends Db {
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
-    if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
+    if (this.exists(to) || this.agent(to)) throw new Fatal(this.isPagePath(from) ? `there is already a page called ${name}` : `there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
     try {
@@ -733,7 +736,7 @@ export class Guri extends Db {
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
     const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
-    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
+    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid ${this.isPagePath(path) ? "page" : "channel"}. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw this.people.missing(author, `there is nobody called ${name}`);
     return path;
   }
@@ -778,7 +781,7 @@ export class Guri extends Db {
 
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
-    if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
+    if (this.exists(path)) throw new Fatal(this.isPagePath(path) ? `there is already a page called ${path.slice(path.lastIndexOf("/") + 1)}` : `#${path} already exists`, 409);
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
@@ -874,7 +877,7 @@ export class Guri extends Db {
    */
   dispatch(draft) {
     const message = this.save({ ...draft, content: { ...draft.content, sticker: this.stickers.named(draft) } });
-    const { person, author, channel, path, content } = message;
+    const { person, author, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
     this.chats.changed(message);
@@ -917,10 +920,10 @@ export class Guri extends Db {
    * @param {{ text: string, from: number, by: string, person: string }} change `from` is how many versions it had when they read it, and `person` who it is changed for, also when a bot does it
    * @returns {Message}
    */
-  edit(message, { text, from, by, person }) {
+  edit(message, { text, from, by, person, page }) {
     const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
-    if (!text.trim()) throw new Fatal("text is missing", 400);
+    if (!text.trim() && !page) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     this.people.checkEdit(id, by, person);
     if (!this.amend(message, by, { text })) return message;
