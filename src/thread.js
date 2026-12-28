@@ -43,11 +43,12 @@ function untilText(until) {
 const offeredText = ({ to, offered, called }, author) => `${called.offered} suggests ${to === offered || to === author ? "this for" : "asking"} ${called.to}`;
 
 /**
- * The line of the task that a message offers, below its text, until somebody dismisses it, or the way to the settings that solve what it says.
- * @returns {{ text: string, isOpen?: boolean, channel?: number, settings?: string } | undefined} it `isOpen` until somebody answers it, and then `channel` is its chat, for who can read it. `settings` is the section that it opens
+ * The line below the text of a message: the task that it offers, until somebody dismisses it, the way to the settings that solve what it says, or the button of what is attached to it.
+ * @returns {{ text: string, isOpen?: boolean, channel?: number, settings?: string, file?: string } | undefined} it `isOpen` until somebody answers it, and then `channel` is its chat, for who can read it. `settings` is the section that it opens
  */
-export function offerOf({ author, content: { offer, nowhere } }) {
+export function offerOf({ author, content: { offer, nowhere, attached } }) {
   if (nowhere) return { text: "Open Computers", settings: "machines" };
+  if (attached) return { text: attached.about, file: attached.does === "open" ? "Open" : "Download" };
   if (!offer || offer.answer?.accepted === false) return undefined;
   const { goal, until, answer } = offer;
   return { text: [`${offer.offered && !answer ? offeredText(offer, author) : offer.called.to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };

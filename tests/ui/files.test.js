@@ -1,6 +1,6 @@
 /** The Files tab with no bucket, in the three screens: how to get the first file, and one that an agent shares, which is downloaded and not shared anymore. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, turnOn } from "../boat.js";
 import { createBrowser } from "../browser.js";
@@ -94,6 +94,31 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
   await terminal.sees("Stop sharing report.txt?");
   await terminal.press("\x1b[A", "\r");
   await terminal.sees(EMPTY);
+});
+
+test("the message of the agent in the conversation gives the file, in the three screens", async () => {
+  await guri.call("file/share", { path: "report.txt" }, who);
+  const got = async (from) => {
+    await until(() => from() === "twelve sales\n", "it is downloaded");
+  };
+  await browser.click("#left .row .open", "terminal");
+  await browser.has("#thread .offer", "Download");
+  rmSync(join(browser.downloads, "report.txt"), { force: true });
+  await browser.click("#thread .offer-act", "Download");
+  await got(() => existsSync(join(browser.downloads, "report.txt")) && readFileSync(join(browser.downloads, "report.txt"), "utf8"));
+  expect(browser.errors).toEqual([]);
+
+  await desktop.press("#terminal");
+  desktop.downloaded = undefined;
+  await desktop.press("Download");
+  await until(() => desktop.downloaded, "it is downloaded in the window");
+  expect(await desktop.downloaded.blob.text()).toBe("twelve sales\n");
+
+  await terminal.press("\x1b");
+  await terminal.click("terminal");
+  await terminal.sees("13 B  Download");
+  await terminal.click("13 B  Download");
+  await terminal.sees("Saved in ~/Downloads/report");
 });
 
 test("a folder is made with the button of the page and with the menu of another one, which opens to show it", async () => {
