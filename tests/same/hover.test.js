@@ -16,8 +16,8 @@ const PLACES = [
   ["the board", [view("Board")], [[".goal-card"]]],
   ["the routines", [view("Routines")], [[".entry"]]],
   ["what a chat asks", [click("#right .job", "prices page")], [["#question .option", "Year"], ["#question button", "Month"], ["#right .job", "prices page"]]],
-  ["the profile", [section("Profile")], [[".sections button", "People"], ["#page .page button", "Change"], ["#page .page button", "Another"], [".dot-choice"]]],
-  ["the people", [section("People")], [["button.setting", "@ana"]]],
+  ["the profile", [section("Profile")], [[".sections button", "Team"], ["#page .page button", "Change"], ["#page .page button", "Another"], [".dot-choice"]]],
+  ["the team", [section("Team")], [["button.setting", "@ana"]]],
   ["the plugins", [section("Plugins")], [["[role=switch]"]]],
 ];
 

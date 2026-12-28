@@ -40,9 +40,11 @@
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item small { color: var(--quiet); font-size: 12px; }
+.item .act { margin: -4px -5px -4px 0; visibility: hidden; }
 .item[data-highlighted], .item[data-open] { background: var(--hover); }
-.item.marked { padding-left: 30px; }
-.marked ui-menu-item-indicator { position: absolute; left: 9px; }
+.item.marked { padding-left: 34px; }
+.marked ui-menu-item-indicator { position: absolute; left: 10px; }
+@media (hover: hover) and (pointer: fine) { .item[data-highlighted] .act { visibility: visible; } }
 .separator { display: block; height: 1px; margin: 5px 4px; background: var(--line); }
 
 /* ─── What fits, over the field, and the place to go to ─── */
@@ -112,6 +114,14 @@
 @media (hover: hover) and (pointer: fine) { .slot:not(:hover, :focus-within) .remove { opacity: 0; } .slot .remove:hover { background: var(--hover); color: var(--text); } }
 .picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
 @media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
+
+/* ─── The colors ─── */
+
+.shader { display: grid; gap: 10px; width: min(260px, 100vw - 16px); padding: 10px; }
+.shades { position: relative; height: 148px; border-radius: var(--corner-small); outline: 0; touch-action: none; cursor: crosshair; }
+.shades i { position: absolute; top: calc(var(--down) * 100%); left: calc(var(--across) * 100%); width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 4px rgb(0 0 0 / 0.3); transform: translate(-50%, -50%); }
+[data-by="keys"] .shades:focus-visible i { outline: 2px solid var(--text); outline-offset: 2px; }
+.shader .buttons { align-items: center; justify-content: space-between; margin: 0; }
 
 /* ─── Dialogs ─── */
 
@@ -212,7 +222,10 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .select select { font-size: 16px; }
   .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
 }
-@media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
+@media (pointer: coarse) {
+  [data-by="pointer"] .item small { display: none; } /* only the keys */
+  .item .act { display: none; } /* a finger that stays does it */
+}
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
   .tile:active { transform: none; }
@@ -228,8 +241,8 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .did button, .away button { height: 44px; }
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
-  .item.marked { padding-left: 42px; }
-  .marked ui-menu-item-indicator { left: 14px; }
+  .item.marked { padding-left: 48px; }
+  .marked ui-menu-item-indicator { left: 17px; }
   :is(.label, .explains) { padding: 6px 14px; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

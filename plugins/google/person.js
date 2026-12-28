@@ -16,11 +16,11 @@ export async function account(_, who) {
   const about = { name: "account", type: "text", title: "Gmail and Calendar" };
   if (mine === "locked") return { options: [{ ...about, value: "Locked", help: "Log out and log in again with your password to see it" }] };
   if (!mine && !id) return { options: [] };
-  if (!mine && missing.length) return { options: [{ ...about, value: "Not ready", help: person === owner ? "Finish its setup first, at the end of Plugins" : `@${owner} has to finish its setup first` }] };
+  if (!mine && missing.length) return { options: [{ ...about, value: "Not ready", help: person === owner ? "Finish the steps below" : `@${owner} has to finish its setup first` }] };
 
   const connecting = {
     name: "connect", type: "action", title: mine ? "Change what you give, or the account" : "Connect Gmail and Calendar", label: mine ? "Change" : "Connect",
-    help: "You choose what the agents that you ask can do, and accept it in Google. It is kept encrypted, and only used for you", change: { path: "POST /google/account" },
+    help: "You choose what your agents can do, and accept it in Google. It is kept encrypted", change: { path: "POST /google/account" },
     fields: Object.entries(GIVES).map(([name, { title, usual }]) => ({ name, title, type: "choice", value: mine ? mine.gives.includes(name) : Boolean(usual), choices: [{ value: true, title: "Yes" }, { value: false, title: "No" }] })),
   };
   if (!mine) return { options: [connecting] };

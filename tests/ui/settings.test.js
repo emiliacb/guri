@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { placeOf, shadeAt } from "../../src/shades.js";
+import { colorOf } from "../../src/who.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, provider, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
@@ -48,15 +50,14 @@ test("/settings opens them in the place of the conversation, and the arrows go t
   await title("Settings › Profile");
   await chooses("Profile");
   expect(shown()).not.toContain("#sales");
-  for (const name of ["You", "This guri", "Accounts", "Agents", "People", "Plugins", "Advanced", "Encryption", "It cannot be changed yet"]) expect(shown()).toContain(name);
+  for (const name of ["You", "This guri", "Accounts", "Team", "Plugins", "Advanced", "Encryption", "It cannot be changed yet"]) expect(shown()).toContain(name);
   await press(DOWN);
   await title("Settings › Accounts");
   await press(UP, UP);
-  await title("Settings › Encryption");
-  await press(UP);
-  await title("Settings › Advanced");
+  await title("Settings › Wiki"); // the plugins are the last ones
+  while (!shown().startsWith(" Settings › Advanced")) await press(UP);
   await press(RIGHT);
-  await chooses("Effort");
+  await chooses("Longest command");
   await press(LEFT);
   await chooses("Advanced");
   await press(ESCAPE);
@@ -66,9 +67,17 @@ test("/settings opens them in the place of the conversation, and the arrows go t
   await press(ESCAPE);
 });
 
-test("a color is chosen or written, and a wrong one can be written again", async () => {
+test("a color is chosen from a few, or in a grid of all of them with the name in it", async () => {
   await go("profile");
   await press(DOWN, "\r");
+  await chooses("Teal");
+  await press(UP, "\r"); // nobody chose one yet, so it begins at the one that they have
+  const [across, down] = placeOf(colorOf({ colorOf() {} }, "emilia"));
+  const first = shadeAt([Math.round(across * 24) / 24, Math.round(down * 6) / 6]);
+  await until(() => terminal.output.includes(`${Bun.color(first, "ansi-16m")}@emilia`));
+  await press(ESCAPE);
+  await chooses("Color");
+  await press("\r");
   await chooses("Teal");
   await press(DOWN, "\r");
   await until(() => guri.agent("emilia").color === "#2b7a3d");
@@ -77,11 +86,20 @@ test("a color is chosen or written, and a wrong one can be written again", async
   await chooses("✓ Green");
   await press(UP, UP);
   await chooses("Another one");
-  await press("\r", "nocolor\r");
-  await sees('I do not know the color "nocolor"');
-  await press("\x15", "orange\r");
-  await until(() => guri.agent("emilia").color === "#ffa500");
-  await sees("● #ffa500");
+  await press("\r");
+  await sees("Enter saves");
+  const painted = () => terminal.output.lastIndexOf(`${Bun.color(colorAt(), "ansi-16m")}@emilia`);
+  let cell = [9, 5]; // the closest one to green
+  const colorAt = () => shadeAt([cell[0] / 24, cell[1] / 6]);
+  await until(() => painted() >= 0);
+  cell = [10, 4];
+  await press(RIGHT, UP);
+  await until(() => painted() >= 0);
+  await press(ESCAPE);
+  expect(guri.agent("emilia").color).toBe("#2b7a3d"); // it stays as it was
+  await press("\r", UP, UP, "\r", RIGHT, UP, "\r");
+  await until(() => guri.agent("emilia").color === colorAt());
+  await sees(`@emilia  ● ${colorAt()}`);
 });
 
 test("a long text keeps its line breaks, the arrows move in it, and Escape leaves it as it was", async () => {
@@ -214,8 +232,34 @@ test("where to be told of what is not seen is chosen once there is a service, al
   guri.bridges.save({ links: [] });
 });
 
+test("an agent has a view of its own, with its picture and how it works", async () => {
+  await go("team");
+  await chooses("@guri");
+  await press("\r");
+  await title("Settings › Team › @guri");
+  await chooses("the little animal");
+  await press("\r", "nothing\r");
+  await sees("there is no image there");
+  const face = join(dir, "face.png");
+  writeFileSync(face, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  await press("\x15", `${face}\r`);
+  await until(() => guri.agent("guri").picture);
+  await chooses("its own");
+  await press("\r", DOWN);
+  await chooses("Remove");
+  await press("\r");
+  await until(() => !guri.agent("guri").picture);
+  while (!chosen().includes("Steps")) await press(DOWN);
+  await press("\r", "\x15", "40\r");
+  await until(() => config().agents?.guri.max_steps === 40);
+  await press(ESCAPE);
+  await title("Settings › Team");
+  await chooses("@guri");
+});
+
 test("a person is invited and removed", async () => {
-  await go("people");
+  await go("team");
+  while (!chosen().includes("Invite somebody")) await press(DOWN);
   await press("\r", "bea\r");
   await chooses("✓ Member");
   await sees("Invite only who you trust");
@@ -227,11 +271,10 @@ test("a person is invited and removed", async () => {
   await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));
   await press("\r");
   await sees("@bea");
-  await press(DOWN, DOWN);
-  await chooses("@ana");
+  while (!chosen().includes("@ana")) await press(UP);
   await press("\r");
-  await title("Settings › People › @ana");
-  await chooses("Role");
+  await title("Settings › Team › @ana");
+  await chooses("the little animal");
   while (!chosen().includes("[Remove]")) await press(DOWN);
   await press("\r");
   await sees("@ana loses their access now");
@@ -247,10 +290,10 @@ test("with the mouse: a section, an option, one of its choices and the way back"
   await title("Settings › Profile");
   await terminal.click("Advanced");
   await title("Settings › Advanced");
-  await terminal.click("Effort");
-  await sees("✓ ");
+  await terminal.click("Longest command");
+  await sees("Enter goes on");
   await terminal.click("Escape goes back");
-  await gone("✓ ");
+  await gone("Enter goes on");
   await terminal.click("Escape goes back");
   await terminal.click("Escape goes to the conversation");
   await until(() => !shown().startsWith(" Settings"));
@@ -272,11 +315,33 @@ test("a plugin says what happens and what it waits for, and a number is checked"
   await chooses("● on");
 
   await go("advanced");
-  await press(DOWN, "\r", "0\r");
-  await sees("a whole number from 1 to 1000");
+  await press("\r", "\x15", "0\r");
+  await sees("a whole number from 1 to");
   await press("\x15", "40\r");
-  await until(() => config().defaults.max_steps === 40);
+  await until(() => config().defaults.bash_seconds === 40);
   await chooses("40");
+});
+
+test("Right opens the view of a plugin, which is also in the menu, and each one has its way back", async () => {
+  await go("plugins");
+  while (!chosen().includes("Wiki")) await press(DOWN);
+  expect(chosen()).toContain("● on ›");
+  await sees("Right opens its options");
+  await press(RIGHT);
+  await title("Settings › Plugins › Wiki");
+  await sees("Open pages in");
+  await press(LEFT);
+  await title("Settings › Plugins");
+  await chooses("Wiki");
+  await terminal.click("Right opens its options");
+  await title("Settings › Plugins › Wiki");
+  await press(ESCAPE, ESCAPE);
+  while (!shown().startsWith(" Settings › Wiki")) await press(DOWN);
+  await press(RIGHT);
+  await chooses("Open pages in");
+  await press(LEFT);
+  await title("Settings › Wiki");
+  await chooses("Wiki");
 });
 
 test("what was written and the conversation are there on the way back, and what arrives does not break anything", async () => {
@@ -307,12 +372,12 @@ test("what was written and the conversation are there on the way back, and what 
 });
 
 test("a change in the code opens them again where they were", async () => {
-  await go("agents");
+  await go("team");
   await press(DOWN, "\r");
-  await title("Settings › Agents › @helper");
+  await title("Settings › Team › @helper");
   const path = join(terminal.code, "plugins", "tui", "settings.js");
   writeFileSync(path, readFileSync(path, "utf8").replace('"Settings"', '"SETTINGS"'));
-  await title("SETTINGS › Agents › @helper");
+  await title("SETTINGS › Team › @helper");
   await press(ESCAPE);
   await chooses("@helper");
   await press(ESCAPE, ESCAPE);
@@ -328,7 +393,7 @@ test("it fits at any width, also with many agents", async () => {
       const seen = shown().split("\n");
       if (columns > 64) for (const row of seen.slice(2, seen.lastIndexOf(""))) expect(row[19], row).toBe("│");
     };
-    for (const section of ["profile", "accounts", "notifications", "agents", "people", "plugins", "advanced"]) {
+    for (const section of ["profile", "accounts", "notifications", "team", "@guri", "plugins", "advanced"]) {
       await press(`/settings ${section}\r`, DOWN);
       await until(() => chosen());
       fits();

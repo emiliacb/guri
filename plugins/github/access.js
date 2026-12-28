@@ -22,9 +22,9 @@ const idOf = (who) => JSON.stringify([who.dir, who.bot, who.channel, askerOf(who
 function allowed(who) {
   const { dir, bot, owner } = who;
   const app = appOf(dir, bot);
-  if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Agents`);
+  if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Team`);
   const asker = askerOf(who);
-  if (asker !== owner && !app.people?.includes(asker)) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Agents`);
+  if (asker !== owner && !app.people?.includes(asker)) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Team`);
   return app;
 }
 

@@ -251,7 +251,7 @@ export function createWork(guri) {
       for (;;) {
         const work = look();
         if (work?.type === "step") {
-          if (whole && !isFull(work)) return { id: WHOLE, program: await whole.open(work) };
+          if (whole && !isFull(bot, work)) return { id: WHOLE, program: await whole.open(work) };
           await trying(at, step);
           if (next()?.type !== "tool") return;
           continue;
@@ -323,13 +323,13 @@ export function createWork(guri) {
         }
         const work = look();
         if (end !== undefined) conclude(bot, work, end);
-        return { stop: end === undefined && work.type === "step" && isFull(work) };
+        return { stop: end === undefined && work.type === "step" && isFull(bot, work) };
       },
       /** Whether its answer ended the turn. If it has to go on without the program, it is because it did too much. */
       isOver({ text }) {
         const work = next();
         if (!isMine(work)) return true;
-        if (!isFull(work)) throw new Error(`the program of ${bot} ended without an answer: ${text}`);
+        if (!isFull(bot, work)) throw new Error(`the program of ${bot} ended without an answer: ${text}`);
         return false;
       },
     };
@@ -393,7 +393,7 @@ export function createWork(guri) {
   }
 
   /** Whether a turn did all that one answer can have. */
-  const isFull = ({ rows, steps, channel }) => steps >= guri.setting("max_steps", guri.channelPath(channel)) || rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0) >= TURN_CHARS;
+  const isFull = (bot, { rows, steps, channel }) => steps >= guri.setting("max_steps", guri.channelPath(channel), bot) || rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0) >= TURN_CHARS;
 
   /** When a turn began, if it has a step. */
   function beganIn({ rows }) {
@@ -404,7 +404,7 @@ export function createWork(guri) {
   const saveStep = (bot, work, blocks, there, began) => say(bot, work, { blocks, ...(!work.steps && { began, inside: there ? true : undefined }) });
 
   async function step(bot, work, signal, { there }) {
-    const isCut = isFull(work);
+    const isCut = isFull(bot, work);
     const began = beganIn(work) ?? Date.now();
     const { content, stop, text } = await (isCut ? lastWords(bot, work, signal, began, guri.chats.has(work.channel), Boolean(there)) : ask(bot, work.channel, work.rows, signal, began, Boolean(there)));
     signal.throwIfAborted();
@@ -528,8 +528,8 @@ export function createWork(guri) {
       history: historyOf(bot, channel, rows, began),
       // In a machine the rest is a request to the API.
       tools: guri.usable({ ...who, tool: true }).filter(({ path }) => !inside || path === "bash/run").map(toolSpec),
-      effort: guri.setting("effort", path),
-      maxTokens: guri.setting("max_tokens", path),
+      effort: guri.setting("effort", path, bot),
+      maxTokens: guri.setting("max_tokens", path, bot),
       seconds: guri.setting("api_seconds", path),
     };
     if (began) fixed.set(key, { id, request });
@@ -560,7 +560,7 @@ export function createWork(guri) {
       const isCut = turn === past.at(-1) && turn.at(-1).content.cut;
       const messages = toChat((isCut ? endOf(turn) : turn).map((row) => wholeAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
-      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !isCut && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
+      if (size > guri.setting("history_chars", guri.channelPath(channel), bot) && !isCut && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
       turns.unshift(messages);
     }
     if (summary) turns.unshift([{ role: "user", content: `[Summary of what came before, added by guri]\n  ${indented(summary)}` }]);

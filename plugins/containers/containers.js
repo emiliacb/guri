@@ -299,7 +299,7 @@ export const missingHere = (_, who) => lacks(settingsOf(who).program);
 export async function status({ load }, who) {
   const { program, image, idle_seconds: idle } = settingsOf(who);
   const missing = await lacks(program);
-  const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins/containers" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async (one) => {
     const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, computerKey(one)), "/bin/bash", "-c", `${CLEAN}\n${LOAD}`], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
@@ -315,12 +315,12 @@ export function settings(_, who) {
   const { program, image, idle_seconds: idle } = settingsOf(who);
   const field = (name, title, value, help) => ({ name, type: "write", kind: "line", title, value, help, change: { path: "PATCH /containers/settings", field: name } });
   return { options: [
-    field("program", "Program", program, "The program that isolates the environments in the computer of the gateway: docker, podman or container"),
-    field("image", "Image", image, "The image that the next environment of an agent is made from"),
+    field("program", "Program", program, "docker, podman or container"),
+    field("image", "Image", image, "For the next environments"),
     {
-      name: "idle_seconds", type: "choice", title: "Waiting time of the environments", value: String(idle),
+      name: "idle_seconds", type: "choice", title: "Stop after", value: String(idle),
       choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: `${seconds / 60} minutes` })),
-      help: "How long the environment of an agent stays on when nobody writes to it, before it stops",
+      help: "When nobody writes to its agent",
       change: { path: "PATCH /containers/settings", field: "idle_seconds" },
     },
   ] };

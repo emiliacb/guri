@@ -362,11 +362,11 @@ export async function settings(_, who) {
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
     : { value: "In the data folder of the gateway", help: bucket ? "Only the person that a file was shared with downloads it" : "They work now. A bucket adds copies of the computers" };
   if (bucket) masterOf(who.dir);
-  return { title: "Files", options: [
+  return { options: [
     { name: "where", type: "text", title: "Shared files", ...where },
     ...(bucket ? [{
       name: "copies", type: "text", title: "Copies of the computers", value: `Up to ${(bucket.url ? LIMIT : LIMIT_THROUGH) / 2 ** 20} MB each`,
-      help: bucket.url ? "The computers send them to the bucket by themselves. A bigger home is not copied" : "They go through the gateway, because the computers cannot reach the bucket, so they are slow. A bigger home is not copied",
-    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] : []),
+      help: bucket.url ? "The computers send them to the bucket. A bigger home is not copied" : "They go through the gateway, which is slow, because the computers cannot reach the bucket. A bigger home is not copied",
+    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies open only with this file, and nobody can make it again. Keep another one apart" }] : []),
   ] };
 }

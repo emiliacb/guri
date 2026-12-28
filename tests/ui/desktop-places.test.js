@@ -33,7 +33,7 @@ async function carry([x, y], [toX, toY], frames) {
 
 if (findProgram()) {
   beforeAll(async () => {
-    for (const path of ["alpha", "beta", "sales"]) guri.create(path, "emilia");
+    for (const path of ["alpha", "beta", "sales", "wiki"]) guri.create(path, "emilia");
     guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
     await desktop.open();
     await desktop.login();
@@ -108,11 +108,31 @@ if (findProgram()) {
     }
   });
 
-  test("one that is thrown goes to where its speed takes it", async () => {
+  test("one that is thrown over the conversation goes back too, and not to the other sidebar", async () => {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);
     await mouse("up", [660, 280]);
-    await isThere("right", "Favorites");
+    await settle();
+    expect(on("left")).toContain("Favorites");
+  });
+
+  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
+    guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
+    await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
+    await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
+    await settle();
+    const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
+    const from = await take("Wiki"); // which can go in it
+    await carry(from, [660, 400], 20);
+    await until(() => on("left").includes("Favorites"));
+    await mouse("move", [660, 400], 10);
+    expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
+    await mouse("up", [660, 400]);
+    await until(() => !on("left").includes("Favorites"));
+    await settle();
+    expect(sides()).toEqual(before);
+    expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
+    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
   });
 
   test("one that is still when it is left over the conversation goes back", async () => {
@@ -133,6 +153,47 @@ if (findProgram()) {
     expect(on("left").filter((name) => name.includes("+"))).toEqual([]);
   });
 
+  test("a link goes above or below another one by the half that is nearer, never as its tab, and can always go back", async () => {
+    const [[, wiki], [, routines]] = [(await drawn("Wiki"))[0], (await drawn("Routines"))[0]];
+    for (const [title, by, wanted] of [["Files", 0.3, "Board,Routines,Files,Wiki"], ["Files", -0.3, "Board,Routines,Wiki,Files"], ["Board", -0.3, "Wiki,Board,Routines,Files"], ["Board", 0.3, "Board,Wiki,Routines,Files"]]) {
+      const [[x, y]] = await drawn(title);
+      const from = await take("Wiki");
+      const to = [x, y + by * (routines - wiki)];
+      await carry(from, to, 12);
+      await mouse("move", to, 30);
+      await mouse("up", to);
+      await until(() => on("left").slice(0, 4).join() === wanted, () => `${title} ${by}: ${wanted}, and not ${on("left")}`);
+      await settle();
+      await ask({ frames: 60 });
+    }
+  });
+
+  test("between the last link and the first list it is one or the other by the nearer", async () => {
+    const titled = () => nodes().filter(({ t }) => t === "group").find(({ front }) => front === "GET /wiki").titled;
+    for (const [by, isList] of [[48, true], [18, false]]) {
+      const [[x, y]] = await drawn("Files");
+      const from = await take("Wiki");
+      await carry(from, [x, y + by], 12);
+      await mouse("move", [x, y + by], 30);
+      await mouse("up", [x, y + by]);
+      await until(() => on("left").slice(0, 5).join() === "Board,Routines,Files,Wiki,Favorites" && titled() === isList, () => `${by}: ${titled()} ${on("left")}`);
+      await settle();
+      await ask({ frames: 60 });
+    }
+  });
+
+  test("Channels among the links unfolds there, one step inside, and the same click folds it", async () => {
+    await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
+    await until(() => on("left")[1] === "Channels");
+    await settle();
+    expect(await drawn("#alpha")).toEqual([]);
+    await press("Channels");
+    await until(() => nodes().some(({ label, pl }) => label === "#alpha" && pl > 8));
+    await settle();
+    await press("Channels");
+    await until(() => !nodes().some(({ label }) => label === "#alpha"));
+  });
+
   test("a slow one does", async () => {
     const [title] = await drawn("Channels");
     const from = await take("Direct messages");
@@ -141,6 +202,16 @@ if (findProgram()) {
     await mouse("move", over, 30);
     await mouse("up", over);
     await isThere("left", "Channels+Direct messages");
+  });
+
+  test("an open list does too from above, and stays it under the same hand", async () => {
+    const [title] = await drawn("Direct messages");
+    const from = await take("Channels");
+    await carry(from, title, 20);
+    await mouse("move", title, 60);
+    expect(on("left")).toContain("Direct messages+Channels");
+    await mouse("up", title);
+    await isThere("left", "Direct messages+Channels");
   });
 
   test("Escape takes it back to where it was", async () => {

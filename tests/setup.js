@@ -263,6 +263,8 @@ export async function codeFor(guri, bridge, channel = "guri/emilia", person = "e
 }
 
 /** What the provider got in its last request. */
+/** Puts a view below the lists of the left sidebar, where what it has is seen. */
+export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars", { part: path, side: "left", before: null }, { person: "emilia" });
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */

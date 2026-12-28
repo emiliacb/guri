@@ -69,7 +69,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
   }
 
   return {
-    canMove, drop,
+    canMove, drop, ofPart,
     /** Whether the mouse can take a row somewhere. */
     canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
     /** What makes the first page of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
@@ -85,7 +85,9 @@ export function createMoving({ app, parts, edit, told, channels }) {
       return carried.over = true;
     },
     isOver: () => Boolean(carried?.over),
-    /** It is left in the favorites, `before` another one or null for the end, or `out` of them, or as it was. */
+    /** Whether the mouse has a row that can be a favorite. */
+    isCarrying: () => carried?.channel !== undefined,
+    /** It is left in the favorites, `before` another one or null for the end, or `out` of them, which takes it back to its part, or as it was. */
     leave({ before, out } = {}) {
       const { channel } = carried ?? {};
       carried = undefined;

@@ -13,6 +13,21 @@ export function saidApart(text, shown) {
 }
 
 /**
+ * Where a person is in the settings: the section that is open, the ones of the menu, which one of them is `lit`, and the one `above`, where the way back goes.
+ * One that is gone, like plugins/dice when that plugin is turned off, leaves its place to the one before the /.
+ * @param {import("./settings.js").Section[]} sections
+ * @param {string} [name]
+ * @param {boolean} [fromMenu] it was opened from there, so there is no other way back
+ */
+export function placeIn(sections, name, fromMenu) {
+  const find = (one) => sections.find((section) => section.name === one);
+  const found = find(name) ?? find(name?.split("/")[0]);
+  const section = found ?? sections[0];
+  const above = fromMenu && section?.part ? undefined : find(section?.under);
+  return { listed: sections.filter(({ part }) => part), section, isKnown: Boolean(found), above, lit: section?.part ? section : above };
+}
+
+/**
  * @param {object} options
  * @param {any} options.app what createApp() gives
  * @param {() => void} options.redraw

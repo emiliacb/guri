@@ -14,7 +14,7 @@ afterAll(() => {
 });
 
 test("nobody has an account until they connect it", async () => {
-  expect(await use(guri, SEARCH)).toBe("Error: emilia has not connected Gmail and Calendar. Only they can, in Accounts of the settings");
+  expect(await use(guri, SEARCH)).toBe("Error: emilia has not connected Gmail and Calendar. Only they can, in Gmail and Calendar of the settings");
   await connect(emilia, { read: true });
 });
 
@@ -89,9 +89,9 @@ test("a token that ended is changed once, and when Google ends the access its pe
   fake.grants.clear();
   fake.passes.clear();
   const wrong = await use(guri, SEARCH);
-  expect(wrong).toBe("Error: Google ended the access to the account of emilia. They connect it again in Accounts of the settings");
+  expect(wrong).toBe("Error: Google ended the access to the account of emilia. They connect it again in Gmail and Calendar of the settings");
   expect(await use(guri, SEARCH)).toBe(wrong);
-  const { sections } = await emilia.ask("GET /settings?section=accounts");
+  const { sections } = await emilia.ask("GET /settings?section=plugins/google");
   expect(JSON.stringify(sections)).toContain("Google ended the access. Connect it again");
 });
 
@@ -124,7 +124,7 @@ test("with machines of their own for the agents, none of them gets anything of t
 
 test("a person who took mail back has none, and an agent cannot connect or see an account", async () => {
   await connect(emilia, { see: true });
-  expect(await use(guri, SEARCH)).toBe("Error: emilia did not let the agents do this: read my mail. Only they can change it, in Accounts of the settings");
+  expect(await use(guri, SEARCH)).toBe("Error: emilia did not let the agents do this: read my mail. Only they can change it, in Gmail and Calendar of the settings");
   for (const path of ["POST /google/account", "GET /google/account", "DELETE /google/account", "google/client", "google/forget", "secret/read", "PUT /google/client"]) await use(guri, path, { read: true, id: "x", name: "google/account" }).then((said) => expect(said).toContain("path can be"));
   expect(lastRead()).not.toContain("REFRESH-");
   expect(await emilia.status(SEARCH)).toBe(404); // only for the agents
