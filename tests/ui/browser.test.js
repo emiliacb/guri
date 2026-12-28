@@ -206,12 +206,12 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await write("@guri a long one");
   await thread("Thinking");
   await write("@guri another");
-  await thread("@guri another");
+  await thread("@Guri another");
   await press("ArrowUp");
   await until(async () => await value('document.querySelector("#field").value') === "@guri another", "the text is back");
   expect(guri.find("m.content ->> '$.text' = '@guri another'")).toHaveLength(0);
   await write(" more");
-  await thread("@guri another more");
+  await thread("@Guri another more");
   await press("Escape");
   await thread("emilia stopped guri.");
   await thread("after it");
@@ -225,7 +225,7 @@ test("the private conversations have what is inside below them too", async () =>
   await press("ArrowLeft");
   await press("ArrowDown");
   await press(" ", " ");
-  await opens("@guri/plan");
+  await opens("guri/plan");
   await shows("direct", "ana,guri,>·plan,helper");
   await press("Escape");
   await write("#sales");

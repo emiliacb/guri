@@ -76,7 +76,11 @@ function inOrder(messages) {
  */
 export function threadOf(messages, busy) {
   // When an account has its limit again is said with the clock of who reads.
-  const sorted = inOrder(messages).map((one) => one.content.resets ? { ...one, content: { ...one.content, text: `${one.content.text}. It can go on ${goesOn(one.content.resets, one.at)}` } } : one);
+  const sorted = inOrder(messages).map((one) => {
+    if (!one.content.resets) return one;
+    const goes = `. It can go on ${goesOn(one.content.resets, one.at)}`;
+    return { ...one, drawn: one.drawn + goes, content: { ...one.content, text: one.content.text + goes } };
+  });
   // What /clear answers. Only the last one gets a line: the bots do not see what is above it.
   const cleared = sorted.findLast(({ content }) => content.system && /starts? fresh\. The messages are still saved/.test(content.text));
   const items = [];
