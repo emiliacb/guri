@@ -18,7 +18,7 @@ export const withoutEntities = (text) => text.replace(/&(?:#(\d{1,7})|#x([0-9a-f
 const tidy = (text) => text.split("\n").map((line) => line.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /** What somebody would read of a page, with where its links go. */
-export function fromHtml(html) {
+function fromHtml(html) {
   let text = "";
   let hidden = 0;
   new HTMLRewriter().on("*", {

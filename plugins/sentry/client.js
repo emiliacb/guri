@@ -3,7 +3,7 @@ import { Fatal } from "guri";
 
 const MAX_CHARS = 25_000;
 /** What nobody sees in a text and a model reads: marks of direction, spaces without width, the letters of tags and what moves a terminal. */
-export const UNSEEN = /[\u{0}-\u{8}\u{b}-\u{1f}\u{7f}-\u{9f}\u{200b}\u{200e}\u{200f}\u{202a}-\u{202e}\u{2060}-\u{2069}\u{feff}\u{e0000}-\u{e007f}]/gu;
+const UNSEEN = /[\u{0}-\u{8}\u{b}-\u{1f}\u{7f}-\u{9f}\u{200b}\u{200e}\u{200f}\u{202a}-\u{202e}\u{2060}-\u{2069}\u{feff}\u{e0000}-\u{e007f}]/gu;
 
 const HIDDEN = [
   [/-----BEGIN [A-Z ]+-----[^]*?(-----END [A-Z ]+-----|$)/g, "[a key]"],
@@ -116,7 +116,7 @@ export async function ask({ token, url }, route, input = {}, signal) {
 }
 
 const PAGE = 100; // the most that Sentry gives at once
-export const OPEN = "is:unresolved";
+const OPEN = "is:unresolved";
 
 /** @param {{ query?: string, cursor?: string, limit?: number, sort?: "date" | "new" }} what @returns {Promise<{ issues: any[], next?: string }>} the last ones to happen first, or to be new */
 export async function list(account, { query = OPEN, cursor, limit = PAGE, sort = "date" } = {}) {

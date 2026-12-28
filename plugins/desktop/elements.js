@@ -87,7 +87,7 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 
 const MOST = 14; // lines that are seen of a long field
 
-export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change" }), button("Save", save, "primary", { small: true, key: "save the change" }));
+const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change" }), button("Save", save, "primary", { small: true, key: "save the change" }));
 
 const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
 
