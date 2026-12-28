@@ -167,6 +167,32 @@ if (findProgram()) {
     }
   });
 
+  test("between the last link and the first list it is one or the other by the nearer", async () => {
+    const titled = () => nodes().filter(({ t }) => t === "group").find(({ front }) => front === "GET /wiki").titled;
+    for (const [by, isList] of [[48, true], [18, false]]) {
+      const [[x, y]] = await drawn("Files");
+      const from = await take("Wiki");
+      await carry(from, [x, y + by], 12);
+      await mouse("move", [x, y + by], 30);
+      await mouse("up", [x, y + by]);
+      await until(() => on("left").slice(0, 5).join() === "Board,Routines,Files,Wiki,Favorites" && titled() === isList, () => `${by}: ${titled()} ${on("left")}`);
+      await settle();
+      await ask({ frames: 60 });
+    }
+  });
+
+  test("Channels among the links unfolds there, one step inside, and the same click folds it", async () => {
+    await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
+    await until(() => on("left")[1] === "Channels");
+    await settle();
+    expect(await drawn("#alpha")).toEqual([]);
+    await press("Channels");
+    await until(() => nodes().some(({ label, pl }) => label === "#alpha" && pl > 8));
+    await settle();
+    await press("Channels");
+    await until(() => !nodes().some(({ label }) => label === "#alpha"));
+  });
+
   test("a slow one does", async () => {
     const [title] = await drawn("Channels");
     const from = await take("Direct messages");
