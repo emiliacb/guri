@@ -153,6 +153,7 @@ describe("with Channels and Favorites among the links", () => {
     await terminal.press(MOVE(there), LEAVE(there));
     await until(() => channels() === `${below} ${over}`, channels);
     expect(kept()).toBe("");
+    await until(() => terminal.seen().indexOf(`#${below}`) < terminal.seen().indexOf(`#${over}`), terminal.seen);
     await terminal.press(PRESS(spot("#sales")), MOVE(spot("Board")));
     await sees("›"); // both titles do not fit
     await terminal.press(MOVE(spot("›").replace(/^\d+/, (at) => String(at - 1))));
