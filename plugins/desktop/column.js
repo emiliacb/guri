@@ -25,13 +25,13 @@ export function createColumn() {
     const by = isOpen && hasRoom(room) ? COLUMN : 0;
     return row({ key: `with column ${id}`, grow: 1, basis: 0, wide: true, middle: false, cuts: there, clips: true },
       col({ key: "beside the column", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: SLIDES_MS, pr: by }, draw(room - by)),
-      isOpen && col({ key: "column", pin: [0, null, 0, 0], w: COLUMN, enter: "left", there, fill: "back", sides: [0, 1, 0, 0], ...(!by && { shadow: [8, 30, 0.14, 0.5] }) },
+      isOpen && col({ key: "column", pin: [0, null, 0, 0], w: COLUMN, enter: "left", there, fill: "side", radius: [0, 0, 0, CORNER.large], sides: [0, 1, 0, 0], ...(!by && { shadow: "over" }) },
         col({ key: "column list", scroll: "y", grow: 1, basis: 0, wide: true, pl: 10, pr: 11, pt: 10, pb: 20 }, inside())));
   };
 }
 
 /** What shows and hides it, in the header. */
-export const columnButton = (key, { title, image, isOpen, isShort, label = title, action, ...props }, before, after) => row({ key, h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, hover: isOpen ? "selected" : "hover", ...(isOpen && { fill: "selected" }), role: "button", label, expanded: isOpen, do: action, ...props }, before,
+export const columnButton = (key, { title, image, isOpen, isShort, label = title, action, ...props }, before, after) => row({ key, h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, hover: isOpen ? "back" : "hover", ...(isOpen && { fill: "raised" }), role: "button", label, expanded: isOpen, do: action, ...props }, before,
   icon(image, { size: 16, color: isOpen ? "text" : "quiet", lit: "text" }), !isShort && text(title, { color: isOpen ? "text" : "quiet", lit: "text" }), after);
 
 /** The rows of the places around what is open. @param {any} list what navigation.sidebar() says of the column */

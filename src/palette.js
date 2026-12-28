@@ -122,6 +122,26 @@ export function paletteOf({ start, end, accent } = PRESETS[0].colors) {
   return { light: modeOf(MODES.light, chosen), dark: modeOf(MODES.dark, chosen) };
 }
 
+/** A color of that hue that is read as well over black as over white, because nobody knows which one a terminal has behind. */
+function between(spread, hue) {
+  let [least, most] = [0.3, 0.8];
+  for (let i = 0; i < 12; i++) {
+    const half = (least + most) / 2;
+    if (contrast(colorAt(half, spread, hue), "#000000") < Math.sqrt(21)) least = half;
+    else most = half;
+  }
+  return colorAt(most, spread, hue);
+}
+
+/** What a terminal paints its words with, which has no depths: the `lead` and the `quiet` ones have the hue of the surfaces, and the accent is of what waits. */
+export function inksOf({ start, end, accent } = PRESETS[0].colors) {
+  const [first, last, waiting] = [start, end, accent].map(hueOf);
+  return {
+    lead: between(0.12 * last.much, last.hue), quiet: between(0.03 * first.much, first.hue), accent: between(0.17 * waiting.much, waiting.hue),
+    good: between(0.12, GOOD), warn: between(0.12, WARN), bad: between(0.16, BAD),
+  };
+}
+
 export const isPalette = (one, other) => PARTS.every(({ name }) => one[name] === other[name]);
 
 /** The three colors of a screen, or nothing for the usual ones: what the person tries now goes over what they have. */

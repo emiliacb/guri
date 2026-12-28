@@ -15,7 +15,7 @@ use crate::drag;
 use crate::motion;
 use crate::reading;
 use crate::tooltip::tooltip;
-use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
+use crate::ui::{DRAFT, NOTE, Ui, act, depth_of, files, number, say, string};
 
 pub mod ends;
 mod sticky;
@@ -29,8 +29,26 @@ const CODE_SIDE: f32 = 0.3045;
 /// How far out of the window something is asked for, in points.
 const NEAR: f32 = 1000.0;
 
+/// The ones of page.css, by their names: what is nearer has the light on its upper edge and more below it, and what is sunk has its shadow inside.
+pub fn shadows(name: &str, color: impl Fn(&str) -> Color) -> Vec<Shadow> {
+    let made = |y, blur, spread, name: &str, inset| Shadow { x: 0.0, y, blur, spread, color: color(name), inset };
+    let rim = made(1.0, 0.0, 0.0, "rim", true);
+    match name {
+        "low" => vec![rim, made(1.0, 2.0, 0.0, "dim", false), made(3.0, 8.0, 0.0, "dim", false)],
+        "floating" => vec![rim, made(2.0, 5.0, 0.0, "dim", false), made(14.0, 36.0, 0.0, "deep", false)],
+        "panel" => vec![rim, made(1.0, 3.0, 0.0, "dim", false)],
+        "sunk" => vec![made(1.0, 3.0, 0.0, "dim", true), made(0.0, 0.0, 1.0, "line", true)],
+        "dot" => vec![made(1.0, 3.0, 0.0, "deep", false)],
+        "up" => vec![rim, Shadow { y: -10.0, ..made(0.0, 24.0, -12.0, "deep", false) }],
+        "asks" => vec![made(3.0, 10.0, 0.0, "dim", false)],
+        _ => vec![made(8.0, 30.0, 0.0, "deep", false)],
+    }
+}
+
 struct Drawing<'a> {
     ui: &'a Ui,
+    /// How near what it draws on is, by the last thing around it with the name of a depth as its `fill`.
+    depth: usize,
     /// The field of Rubric, until the node that it goes in is drawn.
     note: &'a Cell<Option<El>>,
     dark: bool,
@@ -56,20 +74,20 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
     let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };
-    let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
+    let drawing = Drawing { ui, depth: 1, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(tooltip(ui, dark, drawing.less));
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
         cx.web_focus();
     }
-    let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
+    let back = if ui.light.is_empty() { Color::srgb(if dark { 0 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     drag::takes_out(motion::still(rune::col()).key("window")).w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
         .children(ui.ghost.as_ref().map(|ghost| ghost.draw(ui, dark)))
 }
 
 /// What a field of Rubric shows of another page.
-pub fn embed(ui: &Ui, tree: &Value, dark: bool) -> El {
-    Drawing { ui, note: &Cell::new(None), dark, chosen: false, group: "", less: true, clicks: false }.node(tree)
+pub fn embed(ui: &Ui, tree: &Value, depth: usize, dark: bool) -> El {
+    Drawing { ui, depth, note: &Cell::new(None), dark, chosen: false, group: "", less: true, clicks: false }.node(tree)
 }
 
 fn children(node: &Value) -> &[Value] {
@@ -111,7 +129,7 @@ fn align(name: &str) -> Align {
 
 impl Drawing<'_> {
     fn color(&self, name: &str) -> Color {
-        self.ui.color(name, self.dark)
+        self.ui.color(name, self.depth, self.dark)
     }
 
     fn part(&self, name: &str) -> El {
@@ -226,7 +244,13 @@ impl Drawing<'_> {
         made
     }
 
+    /// What is raised on something that floats is a depth back, because there is none over it.
     fn node(&self, node: &Value) -> El {
+        let depth = depth_of(string(node, "fill")).map(|depth| if depth == 6 && self.depth == 7 { 5 } else { depth });
+        Drawing { depth: depth.unwrap_or(self.depth), ..*self }.made(node)
+    }
+
+    fn made(&self, node: &Value) -> El {
         if let Some(how) = node.get("stays") {
             return self.stays(node, how);
         }
@@ -364,8 +388,8 @@ impl Drawing<'_> {
 
     fn look(&self, node: &Value, mut made: El) -> El {
         let color = |name: &str| node.get(name).and_then(Value::as_str).map(|name| self.color(name));
-        if let Some(fill) = color("fill") {
-            made = made.fill(fill);
+        if let Some(fill) = node.get("fill").and_then(Value::as_str) {
+            made = made.fill(self.color(if depth_of(fill).is_some() { "back" } else { fill }));
         }
         if let Some(fill) = color("hover") {
             made = made.hover_fill(fill);
@@ -400,8 +424,8 @@ impl Drawing<'_> {
         if let Some(ink) = color("lit") {
             made = if self.chosen { made.color(ink) } else { made.group_color(ink) };
         }
-        if let Some([y, blur, light, dark, spread]) = node.get("shadow").and_then(Value::as_array).map(|shadow| [0, 1, 2, 3, 4].map(|i| number(shadow.get(i)).unwrap_or(0.0))) {
-            made = made.box_shadow(Shadow { x: 0.0, y, blur, spread, color: Color::srgb(0).alpha(if self.dark { dark } else { light }), inset: false });
+        if let Some(name) = node.get("shadow").and_then(Value::as_str) {
+            made = shadows(name, |name| self.color(name)).into_iter().fold(made, El::box_shadow);
         }
         if is(node, "select") {
             made = made.selectable(true).selection_color(self.color("picked"));

@@ -1,7 +1,8 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
+import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, FRAME, colorsIn, framed, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
+import { wear } from "./colors.js";
 import { COLUMN, createColumn, hasRoom, placesRows } from "./column.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree, placeTree } from "./composer.js";
@@ -66,6 +67,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
   const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app), embeds: embedsOf(app) }) });
+  let worn = JSON.stringify(saved.colors);
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -131,6 +133,9 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     return drawn.cut(navigation.opened(threadOf(app.messages(state.channel), false))).flatMap(({ line, rows }) => line ? [line, ...rows] : []);
   }
 
+  /** Whether something in the middle waits for the person: then what waits in a sidebar is not the nearest one. */
+  const asksHere = () => !center.isAlone() && Boolean(navigation.question.shown() || (center.now() ? navigation.center.shown().columns?.some(({ cards: all }) => all.some(({ needs }) => needs)) : cards().some(({ asks }) => asks)));
+
   function toast() {
     const words = (!app.link && state.notice) || navigation.done();
     return words && !navigation.small()?.place && noticeTree(words, { isDone: !state.notice });
@@ -166,17 +171,21 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Both sidebars, also the ones that are not seen while the mouse has a part that can go there. */
   function drawSides() {
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
-    for (const where of SIDES) drawn[where] = navigation.sidebar(where, drawn.asked[where]);
+    const asks = asksHere();
+    for (const where of SIDES) drawn[where] = { ...navigation.sidebar(where, drawn.asked[where]), isNearest: !asks || (where === "right" && isNarrow()) };
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
     drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show }));
     return drawn;
   }
 
   function draw() {
+    const { name: me, colors } = app.me();
+    if (me) wear(window, colorsIn(app));
+    if (me && !app.tried && worn !== (worn = JSON.stringify(colors))) save({ colors }); // for the door, the next time
     const isOpen = (where) => isSeen(where) && navigation.sidebar(where).groups.length > 0;
     const beside = { left: isOpen("left"), right: isOpen("right") && !isNarrow() };
     edges.follow(beside);
-    const room = window.width - SIDES.reduce((sum, where) => sum + (beside[where] ? edges.width(where) : 0), 0);
+    const room = edges.room();
     state.isNarrow = !hasRoom(room);
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
@@ -217,7 +226,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     list = lists;
     drawClocks();
     const column = navigation.column();
-    const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - (column?.isBeside ? COLUMN : 0))); // as with both sidebars, so its lines stay while one comes or goes
+    const wide = Math.max(LEAST, Math.min(WIDE, framed(window.width, { left: true, right: !isNarrow() }) - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - (column?.isBeside ? COLUMN : 0))); // as with both sidebars, so its lines stay while one comes or goes
     const isHome = !shownView && channel === null;
     breadth = Math.min(isHome ? HOME : wide, room - (column?.isBeside ? COLUMN : 0) - AROUND);
     window.show("place", placeTree(app, choosing()));
@@ -226,7 +235,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, room, draw: conversation, inside: () => placesRows(app, shift, navigation.sidebar("column", true)) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
+      { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") + FRAME }, right: { open: open.right, wide: widthOf("right") + (isNarrow() ? 0 : FRAME), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), column: column && { ...column, isNarrow: state.isNarrow, goesBack: navigation.center.goesBack() }, filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field

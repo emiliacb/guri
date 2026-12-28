@@ -66,7 +66,7 @@ export function createFormat({ window, menu, writer, focus }) {
         shown.filter(({ length }) => length).map((group) => [line(3), group.map((one) => tool(one, on))]),
         cut.length > 0 && iconButton("more", "All the formats", ["format", "end"], { key: END, help: "All the formats", ...(menu.isAt(END) && { fill: "selected" }) }));
     },
-    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: CORNER.large, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },
+    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: CORNER.large, border: "strong", fill: "floating", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },
       SHORT.map((one) => tool(one, now.on)), line(), iconButton("more", "All the formats", ["format", "more"], { key: MORE, ...(menu.isAt(MORE) && { fill: "selected" }) })),
   };
 }

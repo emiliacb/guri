@@ -2,7 +2,7 @@
 import { hostname } from "node:os";
 import { createApp, invitationOf, nameFor, problemAt, waysOf, whereOf } from "guri/ui";
 import { createChat } from "./chat.js";
-import { COLORS } from "./colors.js";
+import { wear } from "./colors.js";
 import { CORNER, col, row, text } from "./elements.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
@@ -33,7 +33,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
    */
   async function update() {
     const old = kept.window;
-    const say = (words) => old.show("over", col({ pin: [0, 0, 0, 0] }, row({ pin: [60, 0, null, 0], center: true }, row({ px: 14, py: 9, radius: CORNER.large, fill: "raised", border: "line", role: "status", label: words }, text(words, { size: 13.5, color: "quiet", wrap: true, maxw: 420 })))));
+    const say = (words) => old.show("over", col({ pin: [0, 0, 0, 0] }, row({ pin: [60, 0, null, 0], center: true }, row({ px: 14, py: 9, radius: CORNER.large, fill: "floating", border: "line", role: "status", label: words }, text(words, { size: 13.5, color: "quiet", wrap: true, maxw: 420 })))));
     say("Updating guri…");
     kept.updating = true; // a change that arrives while it builds does not build again
     try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
@@ -357,7 +357,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
-  window.send({ theme: COLORS, icons: ICONS });
+  wear(window, saved?.colors);
+  window.send({ icons: ICONS });
   for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
   listenAll(); // before the one in front, which can take its time
   await comeBack();

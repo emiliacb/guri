@@ -36,7 +36,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, placeIn, saidApart } from "./panel.js";
-export { DEPTHS, colorsIn, isPalette, paletteOf, tryColors } from "./palette.js";
+export { DEPTHS, colorsIn, inksOf, isPalette, paletteOf, tryColors } from "./palette.js";
 export { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "./shades.js";
 export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
@@ -46,7 +46,7 @@ export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./op
 export { critterOf } from "./critters.js";
 import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
-export { PIXELS, widthsOf } from "./widths.js";
+export { FRAME, PIXELS, framed, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
 

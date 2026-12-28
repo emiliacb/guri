@@ -53,7 +53,7 @@ const STATES = {
     "a message that waits": [go("@helper/test on phones")],
     "what went wrong": [go("#website"), menuOf("website"), click(".menu .item", "Rename"), all, write("WRONG!"), press("Enter")],
     "what a routine asked": [go("#terminal")],
-    ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, [section(name)]])),
+    ...Object.fromEntries(["Profile", "Colors", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, [section(name)]])),
     "a text of the settings that is written": [section("Profile"), click("#page .page button", "Edit")],
     "a question before an action": [section("Team"), click("#page .page button", "@ana"), click("#page .page button", "Remove")],
     "what a form asks": [section("Profile"), click("#page .page button", "Change")],

@@ -19,5 +19,10 @@ export function widthsOf({ left, right, center }, asked, all, seen) {
   };
 }
 
+/** What is seen of the frame of a page and of a window around the sidebars and the conversation, in pixels. */
+export const FRAME = 8;
+/** What is left between the frame, with the sidebars that are `seen`. */
+export const framed = (all, seen) => all - FRAME * (2 + Object.values(seen).filter(Boolean).length);
+
 /** Of a page and of a window, in pixels. */
 export const PIXELS = { left: { least: 200, first: 248, most: 420 }, right: { least: 220, first: 264, most: 480 }, center: 440 };

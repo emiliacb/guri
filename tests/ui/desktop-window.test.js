@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProgram, startWindow } from "../../plugins/desktop/window.js";
-import { COLORS } from "../../plugins/desktop/colors.js";
+import { paletteOf } from "../../src/palette.js";
 import { ICONS } from "../../plugins/desktop/icons.js";
 import { until } from "../setup.js";
 
@@ -30,7 +30,7 @@ beforeAll(() => {
   if (!isBuilt) return;
   window = startWindow({ args: ["--headless", "600", "400"] });
   window.onSay = (said) => heard.push(said);
-  window.send({ theme: COLORS, icons: ICONS });
+  window.send({ theme: paletteOf(), icons: ICONS });
   window.show("words", text("a part of its own"));
   window.show("root", col({ wide: true, tall: true, gap: 8, pad: 20 }, text("the title", { role: "heading" }), field("name", { submit: ["sent"], label: "Name" }), button("Press me", ["pressed", 1]), part("words")));
 });

@@ -62,7 +62,7 @@ export function headerTree(app, { left, right, news, empty, center, naming, colu
     !channel && (center || !left) && text(center?.title ?? "guri", { pl: 6, size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
     { t: "tools", in: [filters, column && !column.isNarrow && columnButton("listing", { title: column.title, image: "list", isOpen: column.isBeside, isShort: room < 640, label: `${column.isBeside ? "Hide" : "Show"} the list of ${column.title}`, action: ["column"] }), room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search" })
-      : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: CORNER.medium, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
+      : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: CORNER.medium, fill: "floating", hover: "hover", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     sideButton("right", right, news.right, empty.right)].filter(Boolean) });
 }

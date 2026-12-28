@@ -19,8 +19,8 @@ export const CLOSING = { why: "what closes keeps the look that the mouse gave it
  * @type {{ why: string, at: string, by?: number, limit?: number, around?: number }[]}
  */
 export const KNOWN = [
-  { why: "the buttons of the window are before the name of the left sidebar", at: "#left .top", by: 62 },
-  { why: "the buttons of the window are before the title of the settings", at: ".sections .top", by: 70 },
+  { why: "the buttons of the window are before the name of the left sidebar", at: "#left .top", by: 54 },
+  { why: "the buttons of the window are before the title of the settings", at: ".sections .top", by: 62 },
   { why: "what is chosen of a password is as tall as its dots in the page, and as its line in the window", at: "input[type=password]", limit: 1161 },
   { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, .option small", limit: 93 },
   { why: "what is picked of a line goes to the end of its last space in the page, and only to half of it in the window", at: ".body p", limit: 368 },

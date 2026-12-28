@@ -1,5 +1,5 @@
 /** The edge of each sidebar, which the mouse or the keys move. */
-import { PIXELS, widthsOf } from "/ui.js";
+import { PIXELS, framed, widthsOf } from "/ui.js";
 import { element } from "./element.js";
 
 const KEPT = "guri.widths"; // beside the one of the hidden sidebars
@@ -18,7 +18,7 @@ export function createEdges({ chat, nodes, take, redraw }) {
   let widths;
 
   function put() {
-    widths = widthsOf(PIXELS, asked, innerWidth, seen);
+    widths = widthsOf(PIXELS, asked, framed(innerWidth, seen), seen);
     for (const [where, { now }] of Object.entries(widths)) chat.style.setProperty(`--${where}`, `${now}px`);
   }
 

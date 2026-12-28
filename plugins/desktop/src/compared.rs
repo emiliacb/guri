@@ -31,11 +31,20 @@ pub fn hear(known: &mut HashMap<String, Compared>, node: &Value, theme: &Theme, 
     }
 }
 
+/// Other colors, also in the ones that are drawn.
+pub fn paint(known: &mut HashMap<String, Compared>, theme: &Theme) {
+    for one in known.values_mut() {
+        if let Ok(changes) = &mut one.changes {
+            changes.set_theme(Theme { height: 1.5, ..*theme });
+        }
+    }
+}
+
 pub fn draw(ui: &Ui, node: &Value, dark: bool) -> El {
     let Some(Compared { changes, .. }) = ui.compared.get(string(node, "key")) else { return rune::el() };
     let changes = match changes {
         Ok(changes) => changes,
-        Err(error) => return rune::text(format!("What changed cannot be shown: {error}")).font(TextStyle::new(13.0, 400.0).lh(19.5)).color(ui.color("bad", dark)).wrap(),
+        Err(error) => return rune::text(format!("What changed cannot be shown: {error}")).font(TextStyle::new(13.0, 400.0).lh(19.5)).color(ui.color("bad", 4, dark)).wrap(),
     };
     let opens = node.get("opens").and_then(Value::as_array).unwrap_or(&[]).to_vec();
     changes.view(dark, move |_: &mut Ui, part, _| {
