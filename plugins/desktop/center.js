@@ -9,9 +9,9 @@ import { besideTree, boardTree, listTree, changeKey, logTree, placesTree, profil
 const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
- * @param {{ app: any, window: any, navigation: any, column: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `column` is what createColumn() gives, and `writing` what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, column: any, shift: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `column` is what createColumn() gives, and `writing` what createWriting() has
  */
-export function createCenter({ app, window, navigation, column, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save }) {
+export function createCenter({ app, window, navigation, column, shift, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let read; // the page that is only read
@@ -177,7 +177,7 @@ export function createCenter({ app, window, navigation, column, menu, form, form
       }
       if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
-      if (view.kind === "places") return placesTree(view, () => placesRows(app, navigation.sidebar("column", true), room));
+      if (view.kind === "places") return placesTree(view, () => placesRows(app, shift, navigation.sidebar("column", true), room));
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
     /** The row of the titles that has to be seen in their list. */

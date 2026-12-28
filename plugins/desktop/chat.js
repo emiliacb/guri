@@ -83,7 +83,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
   const withColumn = createColumn();
-  const center = createCenter({ app, window, navigation, column: withColumn, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save });
+  const center = createCenter({ app, window, navigation, column: withColumn, shift, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save });
   let focused = true;
   let queued = false;
   let closed = false;
@@ -224,7 +224,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const goal = !center.isAlone() && goalTree(app, wide);
     const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
-    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, room, draw: conversation, inside: () => placesRows(app, navigation.sidebar("column", true)) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
+    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, room, draw: conversation, inside: () => placesRows(app, shift, navigation.sidebar("column", true)) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), column: column && { ...column, isNarrow: state.isNarrow, goesBack: navigation.center.goesBack() }, filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),

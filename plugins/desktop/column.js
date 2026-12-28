@@ -5,7 +5,6 @@ import { bodyOf } from "./sides.js";
 export const COLUMN = 248;
 const LEAST = 320; // of what is beside it
 const SLIDES_MS = 200; // what motion.rs says that it takes
-const STILL = { of: () => undefined }; // the mouse takes nothing from here
 
 /** Whether there is room for it and for what is beside it. */
 export const hasRoom = (room) => room >= COLUMN + LEAST;
@@ -36,4 +35,4 @@ export const columnButton = (key, { title, image, isOpen, isShort, label = title
   icon(image, { size: 16, color: isOpen ? "text" : "quiet", lit: "text" }), !isShort && text(title, { color: isOpen ? "text" : "quiet", lit: "text" }), after);
 
 /** The rows of the places around what is open. @param {any} list what navigation.sidebar() says of the column */
-export const placesRows = (app, list, width = COLUMN) => list.groups.map((group) => col({ key: `places ${group.front}`, gap: SPACE, wide: true }, bodyOf(app, STILL, group, list, "column", width)));
+export const placesRows = (app, shift, list, width = COLUMN) => list.groups.map((group) => col({ gap: SPACE, wide: true, ...shift.under([group.front]), key: `places ${group.front}` }, bodyOf(app, shift, group, list, "column", width)));

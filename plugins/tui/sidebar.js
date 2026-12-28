@@ -136,7 +136,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const follow = { index: followed, id: rows[followed]?.id };
   const goesHere = taken?.moves && taken.spot.side === where;
   const isNear = (ids) => Boolean(goesHere && taken.near?.some((id) => ids.includes(id)));
-  const placed = (line, over) => ({ ...line, rows: line.rows.map((row) => under(row || blank, inner, isSide ? { over: { side: where, ...over } } : {})) });
+  const placed = (line, over) => ({ ...line, rows: line.rows.map((row) => under(row || blank, inner, { over: { side: where, ...over } })) });
 
   function linesOf(row, index) {
     const { depth = 0 } = row;
