@@ -307,7 +307,7 @@ impl Drawing<'_> {
                     "basis" => made.flex_basis(n),
                     "grow" => made.grow(n),
                     "radius" => made.radius(n),
-                    "opacity" => made.opacity(n),
+                    "opacity" => made.opacity(n).opacity_motion(Anim::INSTANT),
                     "lines" => made.max_lines(n as usize),
                     "level" => made.level(n as u32),
                     _ => made,
