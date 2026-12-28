@@ -368,7 +368,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     view: navigation.openView,
     home: navigation.home,
-    adds: () => navigation.center.ask(),
+    adds: () => navigation.askPage(),
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
@@ -442,7 +442,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
         navigation.close();
         return actions.me();
       } else if (key === "ctrl+o" && where) {
-        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !(row.empty && row.does)) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
+        if (row && ["part", "favorite", undefined].includes(row.apart) && !(row.empty && row.does)) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
         return;
       }
       keys.press(key);

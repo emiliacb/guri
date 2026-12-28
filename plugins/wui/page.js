@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath, viewOf } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
@@ -319,7 +319,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
@@ -483,7 +483,7 @@ function openChat(app) {
   });
   addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
     const { key, target } = event;
-    if (target.closest("input, textarea, #field, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    if (target.isContentEditable || target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });

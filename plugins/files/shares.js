@@ -53,7 +53,7 @@ async function placesOf(who) {
   const channels = (await who.call("own/read")).filter(({ path, gone }) => !gone && `${path}/`.startsWith(`${root}/`));
   const moved = new Map(channels.flatMap(({ id: channel, messages }) => messages.flatMap(({ id: message, content: { data } }) => data ? [[data.file, { channel, message }]] : [])));
   const above = channels.find(({ path }) => path === root)?.id;
-  const files = (await who.call("attached/list")).map(({ data, ...one }) => ({ ...data, id: one.id, place: one.place, conversation: one.channel, at: one.at, channel: above, ...moved.get(data.file), isMoved: moved.has(data.file) }));
+  const files = (await who.call("attached/list")).map(({ data, asked, ...one }) => ({ ...data, by: asked, id: one.id, place: one.place, conversation: one.channel, at: one.at, channel: above, ...moved.get(data.file), isMoved: moved.has(data.file) }));
   return { root, above, channels, files };
 }
 
@@ -97,7 +97,7 @@ export async function share({ path: given }, who) {
   try {
     ({ place } = await who.call("attached/put", {
       name, about: sizeOf(kept.size), does: goesOut ? "open" : "save", path: goesOut ? "POST /files/:id/open" : "GET /files/:id/file",
-      data: { ...file, name, from: placeOf(who), bot: who.bot, by: who.starter ?? who.person, size: kept.size },
+      data: { ...file, name, from: placeOf(who), bot: who.bot, size: kept.size },
     }));
   } catch (error) {
     await removeBytes(file, who);

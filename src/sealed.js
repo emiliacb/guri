@@ -2,8 +2,8 @@
  * What a message keeps sealed, and how a key is given to a person. Only known pieces, all of node:crypto: the AES-256-GCM of vault.js,
  * X25519 with HKDF-SHA256, and the scrypt that makes a key from a password, also there.
  *
- * A message is sealed whole, with the key of its channel. Next to it stays a copy for the queries, which is never what is read: what
- * says how it is used as it is, and a * in the place of the rest: {"text": "*", "sent": true, "asked": 7, "sealed": "..."}.
+ * A message is sealed whole, with the key of its channel. Next to it stays a copy for the queries: what says how it is used as it is,
+ * and a * in the place of the rest. Of the copy only `by` is read, which changes with the user name of its person: {"text": "*", "sent": true, "asked": 7, "sealed": "..."}.
  */
 import { createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
 import { seal, unseal } from "./vault.js";
@@ -56,9 +56,9 @@ export function hide(key, place, content) {
 }
 
 /** It throws if the key or the place is another one, and if there is nothing sealed: what was put there in clear is of nobody. */
-export function show(key, place, { sealed }) {
+export function show(key, place, { sealed, by }) {
   if (!sealed) throw new Error("this message is not sealed");
-  return JSON.parse(unseal(key, place, sealed));
+  return { ...JSON.parse(unseal(key, place, sealed)), ...(by !== undefined && { by }) };
 }
 
 /** What can be read of a content without its key, with an empty text if it had one. Nothing proves it. */

@@ -14,12 +14,12 @@ function cardOf({ id, path, goal, last, progress }, { note, ...shown }, { person
   };
 }
 
-/** Which chats a person sees and in what order, in board.json by the name of each one, after a `change` of it if there is one. */
-function chosenBy({ dir, person }, change) {
+/** Which chats a person sees and in what order, in board.json by the holder of each one, after a `change` of it if there is one. */
+function chosenBy({ dir, holder }, change) {
   const path = join(dir, "board.json");
   const all = readJson(path);
-  const mine = { ...FIRST, ...all[person], ...change };
-  if (change) writeWhole(path, JSON.stringify({ ...all, [person]: mine }));
+  const mine = { ...FIRST, ...all[holder], ...change };
+  if (change) writeWhole(path, JSON.stringify({ ...all, [holder]: mine }));
   return mine;
 }
 

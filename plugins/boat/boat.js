@@ -51,7 +51,7 @@ const machines = new Map();
 const accounts = new Map();
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
-const labelsOf = ({ dir, bot, channel, starter, person, removed }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person, removed: removed && String(removed) });
+const labelsOf = ({ dir, bot, channel, holder, removed }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: holder, removed: removed && String(removed) });
 
 function machineOf(who) {
   const name = `${who.dir} ${computerKey(who)}`;
