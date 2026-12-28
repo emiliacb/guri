@@ -114,6 +114,26 @@ test("the old file takes a name that is free and fits, keeps its extension, and 
   expect(readdirSync(other.home).filter((name) => name.includes("(old"))).toHaveLength(4);
 });
 
+test("an old file does not take the name of another one of the copy, nor of one that was cut to the same", async () => {
+  const { first, next } = await start();
+  const long = ["1", "2"].map((end) => `${"n".repeat(250)}${end}`);
+  const old = { notes: "old notes", "folder/in": "in folder", "folder (old)/in": "in its own", [long[0]]: "text 1", [long[1]]: "text 2" };
+  for (const [name, text] of Object.entries(old)) first.put(name, text, 1_000_000);
+  first.put("notes (old)", "its own", 2_000_000); // later and newer, so it comes after and would be written over an older one
+  await first.copy(who);
+  const other = next();
+  for (const name of ["notes", "folder", ...long]) other.put(name, "new");
+  bucket.fail = { method: "GET", match: "/packs/", kind: "500" };
+  await expect(other.back(who)).rejects.toThrow();
+  bucket.fail = undefined;
+  await other.back(who);
+  expect(["notes", "folder", ...long].map(other.read)).toEqual(["new", "new", "new", "new"]);
+  expect(["notes (old)", "notes (old 2)"].map(other.read)).toEqual(["its own", "old notes"]);
+  expect(["folder (old)/in", "folder (old 2)/in"].map(other.read)).toEqual(["in its own", "in folder"]);
+  const cut = readdirSync(other.home).filter((name) => name.startsWith("nnn") && name.includes("(old"));
+  expect(cut.map(other.read).sort()).toEqual(["text 1", "text 2"]);
+});
+
 test("what is written while a file is coming stays", async () => {
   const { dir, first } = await start();
   for (const name of ["a", "b"]) first.put(name, "from the copy. ".repeat(100), 2_000_000);

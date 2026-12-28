@@ -214,8 +214,14 @@ function besideOf(path, n) {
   return join(dirname(path), name + mark + ext);
 }
 
+/** The next free name beside one of the copy, from `n`. `taken` has all the paths of the copy, as they are there, and the ones that were given already: two long names can be cut to the same. */
+function freeBeside(path, taken, n) {
+  while (taken.has(besideOf(path, n))) n++;
+  return { name: besideOf(path, n), n: n + 1 };
+}
+
 /** Where each folder of the copy goes, by its path there: with another name if something that is not a folder has its own, so nothing goes out of the home through a link. */
-function placesOf(files) {
+function placesOf(files, taken = new Set(files.map(({ path }) => path))) {
   const places = new Map([[".", { path: "." }]]);
   for (const one of files.filter(({ type }) => type === "d")) {
     const parent = places.get(dirname(one.path));
@@ -223,7 +229,11 @@ function placesOf(files) {
     const own = join(parent.path, basename(one.path));
     let path = own;
     let here = statOf(path);
-    for (let n = 1; here && !here.isDirectory(); n++) here = statOf(path = besideOf(own, n));
+    for (let n = 1, name; here && !here.isDirectory();) {
+      ({ name, n } = freeBeside(one.path, taken, n));
+      here = statOf(path = join(parent.path, basename(name)));
+      if (!here || here.isDirectory()) taken.add(name);
+    }
     places.set(one.path, { path, isNew: !here, instead: path === own ? undefined : own });
   }
   return places;
@@ -278,18 +288,21 @@ async function back({ record, skel }) {
   }
 
   const kept = [];
-  const places = placesOf(files);
+  const taken = new Set(files.map(({ path }) => path)); // before any of them changes
+  const places = placesOf(files, taken);
   const folders = files.filter(({ type, path }) => type === "d" && places.has(path)).map((one) => ({ one, ...places.get(one.path) }));
   for (const { path, isNew, instead } of folders) {
     if (isNew) fs.mkdirSync(join(HOME, path));
     if (instead) kept.push({ path: instead, as: path });
   }
-  /** Beside the one that has its name. It says nothing if a return that failed later had already left it there. */
-  function besideFor(one, path) {
-    for (let n = 1; ; n++) {
-      const as = besideOf(path, n);
+  /** Beside the one that has its name in `path`. It returns nothing if a return that failed later had already left it there, which `isIt` says. */
+  function besideFor(one, own, path, isIt) {
+    for (let n = 1, name; ;) {
+      ({ name, n } = freeBeside(own, taken, n));
+      const as = join(dirname(path), basename(name));
       const here = statOf(as);
-      if (here && !isBack(one, as, here)) continue;
+      if (here && !isIt(as, here)) continue;
+      taken.add(name);
       kept.push({ path, as });
       one.path = as;
       return here ? undefined : join(HOME, as);
@@ -298,13 +311,14 @@ async function back({ record, skel }) {
   for (const one of files.filter(({ type }) => type !== "d").sort((a, b) => (a.pack ?? "").localeCompare(b.pack ?? "") || a.at - b.at)) {
     const folder = places.get(dirname(one.path));
     if (!folder) throw new Error("the copy names a file without its folder");
-    const path = join(folder.path, basename(one.path));
+    const own = one.path;
+    const path = join(folder.path, basename(own));
     one.path = path;
     const here = statOf(path);
     if (isBack(one, path, here)) continue;
     let full = join(HOME, path);
     if (one.type === "l") {
-      if (here) full = besideFor(one, path);
+      if (here) full = besideFor(one, own, path, (as, there) => isBack(one, as, there));
       if (full) fs.symlinkSync(one.to, full);
       continue;
     }
@@ -321,8 +335,9 @@ async function back({ record, skel }) {
     fs.closeSync(into);
     fs.chmodSync(temp, one.mode);
     fs.utimesSync(temp, one.time / 1_000, one.time / 1_000);
+    const isIt = (as, there) => there.isFile() && isEqual(temp, join(HOME, as));
     const now = statOf(path);
-    if (now && (stays(one, path, now, skel) || now.mtimeMs !== here?.mtimeMs)) full = isEqual(temp, full) ? undefined : besideFor(one, path); // it can have been written while this one was coming
+    if (now && (stays(one, path, now, skel) || now.mtimeMs !== here?.mtimeMs)) full = isIt(path, now) ? undefined : besideFor(one, own, path, isIt); // it can have been written while this one was coming
     if (!full) {
       fs.rmSync(temp, { force: true });
       continue;
