@@ -69,7 +69,7 @@ function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
   history.replaceState(null, "", location.pathname); // who logs in next can be another person
-  location.reload();
+  if (!workspaces.goOn()) location.reload();
 }
 
 /** The gateway started from zero: the page starts again with only the session. */
@@ -545,7 +545,7 @@ const loaded = code(); // of what was loaded, and not of what is there after a l
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 app.onStartOver = startOver;
-const workspaces = createWorkspaces({ call: app.call, copy: (text) => copy(text).then(() => true, () => false) });
+const workspaces = createWorkspaces({ call: app.call, copy: (text) => copy(text).then(() => true, () => false), quit: app.quit });
 const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, ({ status }) => {
   if (status === 401) for (const key in saved) delete saved[key]; // who logs in now can be another person

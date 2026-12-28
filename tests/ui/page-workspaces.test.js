@@ -27,25 +27,39 @@ afterAll(async () => {
   other.close();
 });
 
-test("with one there is no column, and the menu of the person adds another", async () => {
-  expect(await value('document.querySelector("#workspaces").checkVisibility()')).toBe(false);
+const items = () => value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.querySelector("span:not([class])")?.textContent ?? one.textContent)');
+const kept = () => value('JSON.parse(localStorage.getItem("guri workspaces")).map(({ name }) => name)');
+
+test("with one there is only how to add another, in the menu of the person", async () => {
   await click(".me");
+  await has(".menu .item", "Add a workspace");
+  expect((await items()).filter((one) => /workspace|list/.test(one))).toEqual(["Add a workspace"]);
   await click(".menu .item", "Add a workspace");
   await has("ui-dialog-content input");
   await write("http://guri.example.com");
   await has(".problem", "https");
   await value('document.querySelector("ui-dialog-content input").value = ""');
   await write(address);
-  await has("#workspaces .square");
-  expect(await value('[...document.querySelectorAll("#workspaces a")].map((one) => [one.href, one.getAttribute("aria-current")])')).toEqual([[`http://127.0.0.1:${PORT}/`, "page"], [`${address}/`, null]]);
+  await until(() => value('!document.querySelector("ui-dialog-content")'), "the dialog closes");
+  await click(".me");
+  await has(".menu .item", new URL(address).host);
+  expect(await items()).toEqual(expect.arrayContaining([`127.0.0.1:${PORT}`, new URL(address).host, "Move this workspace", "Leave this workspace", "Take out of the list"]));
 });
 
-test("a square opens the other one, which gets no session and cannot read what the first one keeps", async () => {
+test("the person orders them", async () => {
+  await click(".menu .item", "Move this workspace");
+  await click(".menu .item", `After ${new URL(address).host}`);
+  expect(await kept()).toEqual([new URL(address).host, `127.0.0.1:${PORT}`]);
+  await until(() => value('!document.querySelector(".menu")'), "the menu closes");
+});
+
+test("the menu opens the other one, which gets no session and cannot read what the first one keeps", async () => {
   await value('dispatchEvent(new Event("pagehide"))'); // when the page keeps its session
   const token = await value('JSON.parse(sessionStorage.getItem("guri")).token');
   expect(token).toMatch(/\S{20}/);
   await value('localStorage.setItem("probe", "of the first one")');
-  await click("#workspaces a:not([aria-current])");
+  await click(".me");
+  await click(".menu .item", new URL(address).host);
   await until(() => value(`location.origin === "${address}" && Boolean(document.querySelector("#door input"))`), "the door of the other one");
   expect(await value('[localStorage.getItem("probe"), localStorage.getItem("guri workspaces"), sessionStorage.getItem("guri")]')).toEqual([null, null, null]);
   expect(heard.length).toBeGreaterThan(0);
@@ -53,5 +67,13 @@ test("a square opens the other one, which gets no session and cannot read what t
   expect(JSON.stringify(heard)).not.toContain(token);
   await cdp("Page.navigate", { url: `http://127.0.0.1:${PORT}` });
   await has("#left .row", "sales"); // its session is still there
+});
+
+test("leaving this one closes its session and goes to the other", async () => {
+  await click(".me");
+  await click(".menu .item", "Leave this workspace");
+  await click("ui-dialog-content button", "Leave");
+  await until(() => value(`location.origin === "${address}"`), "the other one");
+  expect(guri.sql("SELECT * FROM sessions")).toEqual([]);
   expect(errors).toEqual([]);
 });

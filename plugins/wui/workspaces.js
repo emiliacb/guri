@@ -1,15 +1,8 @@
-/** The other guris of the person, as links at the far left. Each one is its own origin and has its own session, so a page knows of the others only the name and the address, and never asks them for anything. */
-import { formDialog } from "./form.js";
-import { element } from "./element.js";
-import { keep } from "./keep.js";
-import { phone } from "./phone.js";
+/** The other guris of the person, in the menu of their name. Each one is its own origin and has its own session, so a page knows of the others only the name and the address, and never asks them for anything. */
+import { movesIn } from "/ui.js";
+import { formDialog, sureDialog } from "./form.js";
 
 const KEPT = "guri workspaces";
-
-/** @returns {{ name: string, address: string }[]} */
-function read() {
-  try { return JSON.parse(localStorage.getItem(KEPT) ?? "[]").filter(({ address }) => originOf(address) === address); } catch { return []; }
-}
 
 /** The origin of an address that a browser can open safely, or nothing. */
 function originOf(text) {
@@ -18,57 +11,65 @@ function originOf(text) {
   return url && (url.protocol === "https:" || isHere) ? url.origin : undefined;
 }
 
-/** The first letter of its first two words. */
-const lettersOf = (name) => name.split(/[\s.-]+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
+/** @returns {{ name: string, address: string }[]} */
+function read() {
+  try { return JSON.parse(localStorage.getItem(KEPT) ?? "[]").filter(({ address }) => originOf(address) === address); } catch { return []; }
+}
 
-/** @param {{ call: Function, copy: (text: string) => Promise<boolean> }} options */
-export function createWorkspaces({ call, copy }) {
-  const node = document.getElementById("workspaces");
-  const list = element("div", "squares");
-  const plus = Object.assign(element("button", "square add", "+"), { type: "button", title: "Add a workspace" });
-  let mine = location.host;
-  /** This one first, and the others in the order in which they were added. */
-  const all = () => [{ name: mine, address: location.origin }, ...read().filter(({ address }) => address !== location.origin)];
+/** @param {{ call: Function, copy: (text: string) => Promise<boolean>, quit: () => Promise<void> }} options */
+export function createWorkspaces({ call, copy, quit }) {
+  const here = { name: location.host, address: location.origin };
+  let next; // where the page goes once its session is closed
+  const isHere = ({ address }) => address === here.address;
+  /** In the order of the person. This one is always there. */
+  const all = () => read().some(isHere) ? read().map((one) => isHere(one) ? here : one) : [here, ...read()];
+  const save = (list) => localStorage.setItem(KEPT, JSON.stringify(list));
 
-  function draw() {
-    node.hidden = all().length < 2;
-    document.documentElement.toggleAttribute("data-workspaces", !node.hidden);
-    keep(list, all(), {
-      key: ({ address }) => address,
-      make: ({ address }) => Object.assign(element("a", "square"), { href: address, rel: "noreferrer" }),
-      update(square, { name, address }) {
-        square.textContent = lettersOf(name);
-        square.title = name;
-        square.setAttribute("aria-label", name);
-        if (address === location.origin) square.setAttribute("aria-current", "page");
-      },
-    });
+  const add = () => formDialog({ title: "Add a workspace", label: "Add", fields: [
+    { name: "address", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "write" },
+    { name: "name", title: "Name", help: "Without one it is its address", type: "write", optional: true },
+  ] }, { copy, async save({ address = "", name }) {
+    const [link] = address.match(/https?:\/\/\S+#invite=[\w-]+/i) ?? [];
+    const origin = originOf(link ?? address.trim());
+    if (!origin) return "Write an address with https, like https://guri.example.com";
+    if (origin === here.address) return "This is the one that is open";
+    save([...all().filter((one) => one.address !== origin), { name: name?.trim() || new URL(origin).host, address: origin }]);
+    if (link) location.assign(link);
+  } });
+
+  async function leave() {
+    if (!await sureDialog({ title: "Leave this workspace?", confirm: "It closes your session here and goes to the next one. Your account stays.", label: "Leave", danger: true })) return;
+    next = all().find((one) => !isHere(one)).address;
+    await quit();
   }
 
-  function add() {
-    formDialog({ title: "Add a workspace", label: "Add", fields: [
-      { name: "address", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "write" },
-      { name: "name", title: "Name", help: "Without one it is its address", type: "write", optional: true },
-    ] }, { copy, async save({ address = "", name }) {
-      const [link] = address.match(/https?:\/\/\S+#invite=[\w-]+/i) ?? [];
-      const origin = originOf(link ?? address.trim());
-      if (!origin) return "Write an address with https, like https://guri.example.com";
-      if (origin === location.origin) return "This is the one that is open";
-      localStorage.setItem(KEPT, JSON.stringify([...read().filter((one) => one.address !== origin), { name: name?.trim() || new URL(origin).host, address: origin }]));
-      draw();
-      if (link) location.assign(link);
-    } });
+  function move(step) {
+    const list = all();
+    const at = list.findIndex(isHere);
+    save(list.with(at, list[at + step]).with(at + step, here));
   }
 
-  plus.onclick = add;
-  node.replaceChildren(list, plus);
-  call("GET /health").then(({ name }) => {
-    if (name) mine = name;
-    draw();
-  }, () => {});
-  addEventListener("storage", ({ key }) => { if (key === KEPT) draw(); });
-  draw();
-  const items = () => all().length < 2 ? [] : all().map(({ name, address }) => ({ title: name, checked: address === location.origin, run() { if (address !== location.origin) location.assign(address); } }));
-  /** The groups of the menu of the person: the workspaces where there is no room for the column, and to add one. That waits until the menu has given back the keys. */
-  return { options: () => [...(phone.matches && items().length ? [items()] : []), [{ title: "Add a workspace", image: "plus", run: () => setTimeout(add) }]] };
+  call("GET /health").then(({ name }) => { if (name) here.name = name; }, () => {});
+  return {
+    /** Goes to another one, if this one was left. */
+    goOn() {
+      if (next) location.assign(next);
+      return Boolean(next);
+    },
+    /** The groups of the menu of the person. A dialog waits until the menu has given back the keys. */
+    options() {
+      const list = all();
+      const others = list.filter((one) => !isHere(one));
+      const adding = { title: "Add a workspace", image: "plus", run: () => setTimeout(add) };
+      if (!others.length) return [[adding]];
+      return [
+        list.map((one) => ({ title: one.name, checked: isHere(one), run() { if (!isHere(one)) location.assign(one.address); } })),
+        [
+          adding, { title: "Move this workspace", image: "chevrons-up-down", inside: movesIn(list, list.findIndex(isHere), move) },
+          { title: "Leave this workspace", image: "x", run: () => setTimeout(leave) },
+          { title: "Take out of the list", image: "hide", inside: others.map((one) => ({ title: one.name, run: () => save(all().filter(({ address }) => address !== one.address)) })) },
+        ],
+      ];
+    },
+  };
 }
