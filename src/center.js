@@ -47,6 +47,7 @@ function aboutOf({ changed, verified }) {
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message or a page again
  * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
+ * @param {(id: number) => void} options.takeOut removes a message that waits
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
@@ -58,7 +59,7 @@ function aboutOf({ changed, verified }) {
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -338,6 +339,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
     canEdit(message) && { title: "changes it", name: "Edit", image: "edit", key: "e", run: () => change(message) },
+    message.waiting && message.author === state.person && { title: "removes it", name: "Remove", image: "trash", key: "r", run: () => takeOut(message.id) },
     canKeep(app, message) && { title: "saves the sticker", name: "Save", image: "plus", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", image: "copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", image: "reply", key: "q", run: () => quote(message) },
@@ -349,7 +351,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
     message.edited && { title: "shows its changes", name: "Changes", image: "clock", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
-    canDelete(app, message) && { title: "deletes it", name: "Delete", image: "trash", key: "x", run: () => act(undefined, { title: "delete", confirm: "This message goes away for everybody, and it cannot be undone", path: "DELETE /messages/:id", input: { id: message.id } }) },
+    !message.waiting && canDelete(app, message) && { title: "deletes it", name: "Delete", image: "trash", key: "x", run: () => act(undefined, { title: "delete", confirm: "This message goes away for everybody, and it cannot be undone", path: "DELETE /messages/:id", input: { id: message.id } }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];

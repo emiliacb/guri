@@ -69,9 +69,9 @@ impl Spring {
         }
         if self.how.z == 0.0 {
             self.t += dt;
-            let left = 1.0 - (self.t / self.how.r).min(1.0);
-            self.x = self.to + (self.from - self.to) * left.powi(4); // as --ease-out of the page
-            self.v = (self.to - self.from) * 4.0 * left.powi(3) / self.how.r;
+            let (gone, speed) = ease_out((self.t / self.how.r).min(1.0));
+            self.x = if gone < 1.0 { self.from + (self.to - self.from) * gone } else { self.to };
+            self.v = (self.to - self.from) * speed / self.how.r;
             return true;
         }
         let (w, d, v, z) = (TAU / self.how.r, self.x - self.to, self.v, self.how.z);
@@ -87,6 +87,22 @@ impl Spring {
         }
         true
     }
+}
+
+/// --ease-out of the page, cubic-bezier(0.23, 1, 0.32, 1): how much is gone at a part of its time, and how fast it goes then.
+fn ease_out(time: f32) -> (f32, f32) {
+    if time >= 1.0 {
+        return (1.0, 0.0);
+    }
+    let (mut low, mut high) = (0.0f32, 1.0f32);
+    for _ in 0..24 {
+        let s = (low + high) / 2.0;
+        let left = 1.0 - s;
+        if 3.0 * left * s * (0.23 * left + 0.32 * s) + s.powi(3) < time { low = s } else { high = s }
+    }
+    let (s, left) = (low, 1.0 - low);
+    let across = 3.0 * (0.23 * left * left + 0.18 * left * s + 0.68 * s * s);
+    (1.0 - left.powi(3), 3.0 * left * left / across)
 }
 
 /// How much something gives when it is taken `over` its end.
