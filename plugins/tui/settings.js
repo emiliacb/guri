@@ -278,7 +278,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   function mapRows({ middle, around }, room) {
     const rows = (one, first, rest) => [
       `${first}${paint(1, oneLine(one.title))} ${paint(one.off ? 31 : 90, oneLine(one.state))}`,
-      ...one.agents.flatMap((agent) => [`${rest}● ${oneLine(agent.title)}`, ...agent.load.map((part) => `${rest}  ${fit(part.title, 10)}${"█".repeat(Math.round(part.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(part.value * BAR)))} ${Math.round(part.value * 100)}%`)]),
+      ...one.agents.flatMap((agent) => [`${rest}● ${oneLine(agent.title)}`, ...agent.load.map((part) => `${rest}  ${fit(part.title, 10)}${"█".repeat(Math.round(part.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(part.value * BAR)))} ${part.text}`)]),
     ];
     return [...rows(middle, " ", " │ "), ...around.flatMap((one, i) => (i === around.length - 1 ? rows(one, " └─ ", "      ") : rows(one, " ├─ ", " │    ")))].map((line) => Bun.stringWidth(line) > room ? `${fit(line, room)}\x1b[0m` : line);
   }

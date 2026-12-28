@@ -36,12 +36,9 @@ const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role
   text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
   row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
 
-const loadRow = ({ title, value }) => col({ gap: 2 }, text(`${title} ${Math.round(value * 100)}%`, { size: 12, color: "quiet" }),
-  row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
-
 const nodeBox = ({ title, state, off, agents }, fill) => col({ gap: 6, px: 12, py: 10, radius: CORNER.large, border: fill ?? "strong", wide: true },
   text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }),
-  agents.map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6 }, text(agent.title, { size: 13, wrap: true }), agent.load.map(loadRow))));
+  agents.map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6 }, text(agent.title, { size: 13, wrap: true }), agent.load.map(meterNode))));
 
 /** The computers around the one of the gateway, each with a line to it. */
 function mapNode({ middle, around }) {
