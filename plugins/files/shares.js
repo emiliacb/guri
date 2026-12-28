@@ -251,7 +251,6 @@ async function drop(file, who) {
 
 /** DELETE /files/:id */
 export const unshare = change(async ({ id }, who) => {
-  const found = (await placesOf(who)).files.find((one) => one.id === id);
-  if (found) await drop(found, who);
+  await drop(await fileOf(id, who), who);
   return {};
 });

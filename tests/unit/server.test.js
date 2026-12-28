@@ -48,7 +48,7 @@ test("each path of the core says who can reach it", () => {
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | member", "PUT /channels/:channel/hearers/:plugin | guest", "GET /agents | guest", "POST /agents | admin bot agent",
     "PATCH /agents/:name | guest bot profile", "GET /agents/:name/log | member bot", "PUT /agents/:name/accounts/:model | member", "DELETE /agents/:name/accounts/:model | member", "secret/read | plugin", "secret/save | plugin",
     "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin",
-    "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/mark | plugin", "own/verify | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "model/offered | plugin", "chat/read | plugin",
+    "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin",
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
     "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "GET /settings | guest /settings", "PATCH /config | admin", "PUT /keys | guest",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",

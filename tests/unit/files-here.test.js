@@ -59,7 +59,7 @@ test("without a bucket a shared file is of its person only, and comes as a downl
   expect(await rows(ana)).toEqual([]);
   expect((await fileOf(ana, row)).status).toBe(404);
   expect((await fileOf(client(guri), row)).status).toBe(401);
-  await ana.ask(`DELETE /files/${row.id}`);
+  await expect(ana.ask(`DELETE /files/${row.id}`)).rejects.toThrow("no file");
   await expect(emilia.ask(`POST /files/${row.id}/open`)).rejects.toThrow("no file");
   for (const id of ["..%2F..%2Ffiles.key", "0".repeat(16)]) expect((await fileOf(emilia, { id })).status).toBe(404);
 

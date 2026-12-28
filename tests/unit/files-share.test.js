@@ -40,7 +40,7 @@ test("a file that an agent shares is read with its link, is in the tab of its pe
   expect([await answer.text(), answer.headers.get("content-type")]).toEqual(["<h1>hi</h1>", "text/html; charset=utf-8"]);
   expect(await rows("somebody")).toEqual([]);
   await expect(link(row, "somebody")).rejects.toThrow("no file");
-  await guri.call("DELETE /files/:id", row.actions[1].input, { person: "somebody" });
+  await expect(guri.call("DELETE /files/:id", row.actions[1].input, { person: "somebody" })).rejects.toThrow("no file");
   expect(await rows()).toHaveLength(1);
   await guri.call("DELETE /files/:id", row.actions[1].input, { person: who.person });
   expect(await rows()).toEqual([]);
