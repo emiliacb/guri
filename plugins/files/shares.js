@@ -4,7 +4,7 @@
  */
 import { NAMES, isPath } from "guri";
 import { bucketFor, inMachine } from "./files.js";
-import { folderOf, isId } from "./folder.js";
+import { folderOf } from "./folder.js";
 import { placeOf } from "./owners.js";
 
 const ROOT = "files"; // the channel of its view in plugin.json
@@ -13,7 +13,6 @@ const PART = 2 * 2 ** 20; // what comes from the computer each time
 const refused = (text, status = 400) => Object.assign(new Error(text), { status });
 const NOT_SHARED = ".env files and logins are not shared";
 const IN_BUCKET = `Anyone who has a link can read the file, and a link lasts 1 hour. ${NOT_SHARED}`;
-const IN_FOLDER = `Only you can open it, from guri. ${NOT_SHARED}`;
 const missing = () => refused("there is no file with that id", 404);
 const hasLinks = async (who) => Boolean((await bucketFor(who))?.url); // a link to a bucket that only the gateway reaches opens nothing
 const inBucket = (does, input, who) => who.call("files/bucket", { does, ...input });
@@ -39,29 +38,50 @@ const sharedBefore = async (who) => [
   ...(await hasLinks(who) ? await inBucket("list", {}, who) : []).map((one) => ({ ...one, inBucket: true })),
 ];
 
-async function channelsOf(who) {
-  const root = `${ROOT}/${placeOf(who)}`;
-  return (await who.call("own/read")).filter(({ path, gone }) => !gone && `${path}/`.startsWith(`${root}/`));
+/** The last change of each person. */
+const changes = new Map();
+
+/** A change reads the folders and then writes what it read, so the ones of a person go one after another: a file that is moved while its folder is deleted would be lost. */
+function alone(who, run) {
+  const person = placeOf(who);
+  const mine = Promise.resolve(changes.get(person)).then(run);
+  const ended = mine.then(() => {}, () => {}).then(() => { if (changes.get(person) === ended) changes.delete(person); });
+  changes.set(person, ended);
+  return mine;
 }
 
-/** The channel of the person, which gets the files that were shared before there was one when it is made. They are read first: once it is made nobody looks for them again. */
+/** The channel of the person with the ones inside it, which are the folders, and the files of all of them. `isListed` is whether it has what was shared before there were messages. */
+async function placesOf(who) {
+  const root = `${ROOT}/${placeOf(who)}`;
+  const channels = (await who.call("own/read")).filter(({ path, gone }) => !gone && `${path}/`.startsWith(`${root}/`));
+  const all = channels.flatMap(({ id: channel, messages }) => messages.flatMap(({ id: message, content: { data } }) => data ? { ...data, channel, message } : []));
+  return { root, channels, files: all.filter(({ id }) => id), isListed: all.some((one) => one.isListed) };
+}
+
+/** The channel of the person, which gets once the files that were shared before there was one. It says that it has them after the last one, so what stops in the middle goes on the next time. */
 async function rootOf(who) {
-  const before = (await channelsOf(who)).length ? [] : await sharedBefore(who);
-  const { id: channel, made } = await who.call("own/open", { name: placeOf(who), mine: true });
-  if (made) for (const { name, ...one } of before) await who.call("own/put", { channel, text: name, data: { name, ...one } });
+  const { root, channels, files, isListed } = await placesOf(who);
+  if (isListed) return channels.find(({ path }) => path === root).id;
+  const before = await sharedBefore(who);
+  const { id: channel } = await who.call("own/open", { name: placeOf(who), mine: true });
+  for (const { name, ...one } of before) if (!files.some(({ id }) => id === one.id)) await who.call("own/put", { channel, text: name, data: { name, ...one } });
+  await who.call("own/put", { channel, text: "What was shared before is here", data: { isListed: true } });
   return channel;
 }
 
-/** The channel of the person with the ones inside it, which are the folders, and the files of all of them. */
-async function placesOf(who) {
-  let channels = await channelsOf(who);
-  if (!channels.length && (await sharedBefore(who)).length) {
-    await rootOf(who);
-    channels = await channelsOf(who);
-  }
-  const files = channels.flatMap(({ id: channel, messages }) => messages.flatMap(({ id: message, content: { data } }) => data ? { ...data, channel, message } : []));
-  return { root: `${ROOT}/${placeOf(who)}`, channels, files };
+/** What a person sees. Who has nothing gets no channel for looking. */
+async function seenOf(who) {
+  const places = await placesOf(who);
+  if (places.isListed || (!places.channels.length && !(await sharedBefore(who)).length)) return places;
+  await alone(who, () => rootOf(who));
+  return placesOf(who);
 }
+
+/** Something that a person does with their files, after what they did before. */
+const change = (run) => async (input, who) => {
+  await seenOf(who);
+  return alone(who, () => run(input, who));
+};
 
 /** One of the folders of the person, with the ones inside it and the files of all of them. */
 async function folderFor(id, who) {
@@ -93,7 +113,7 @@ export async function share({ path: given }, who) {
   const name = path.split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");
   if (!name) throw refused("say which file to share");
   const goesOut = await hasLinks(who);
-  const channel = await rootOf(who); // first: a closed channel would leave the bytes without their message
+  const channel = await alone(who, () => rootOf(who)); // first: a closed channel would leave the bytes without their message
   const { id, size } = goesOut ? await inBucket("add", { path, name, limit: MOST }, who) : await folderOf(who).add({ name, bot: who.bot }, partsOf(path, who));
   try {
     await who.call("own/put", { channel, text: name, data: { id, name, size, bot: who.bot, at: Date.now(), inBucket: goesOut } });
@@ -140,7 +160,7 @@ function treeOf({ channels, files }, above, isInside = false) {
 }
 
 async function rowsFor(who, goesOut) {
-  const { root, channels, files } = await placesOf(who);
+  const { root, channels, files } = await seenOf(who);
   const above = channels.find(({ path }) => path === root);
   return above ? treeOf({ channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above) : [];
 }
@@ -161,25 +181,25 @@ export async function list(_, who) {
 }
 
 /** POST /files/:id/move, to a folder by its path. */
-export async function move({ id, folder = "" }, who) {
+export const move = change(async ({ id, folder = "" }, who) => {
   const { channel, message } = await fileOf(id, who);
   const names = String(folder).split("/").filter((one) => one.trim()).map(nameOf);
   let to = await rootOf(who);
   for (const name of names) to = (await who.call("own/open", { name, inside: to })).id;
   await who.call("own/move", { channel, id: message, to });
   return {};
-}
+});
 
 /** POST /files/folders */
-export async function createFolder({ name: given, inside }, who) {
+export const createFolder = change(async ({ name: given, inside }, who) => {
   const name = nameOf(given);
   const above = inside === undefined ? await rootOf(who) : (await folderFor(inside, who)).folder.id;
   await who.call("own/open", { name, inside: above });
   return {};
-}
+});
 
 /** PATCH /files/folders/:id */
-export async function renameFolder({ id, name: given }, who) {
+export const renameFolder = change(async ({ id, name: given }, who) => {
   const name = nameOf(given);
   const { folder, channels } = await folderFor(id, who);
   const path = `${folder.path.slice(0, folder.path.lastIndexOf("/"))}/${name}`;
@@ -187,17 +207,17 @@ export async function renameFolder({ id, name: given }, who) {
   if (channels.some((one) => one.path === path)) throw refused("there is already a folder with that name", 409);
   await who.call("PATCH /channels/:channel", { channel: folder.id, name });
   return {};
-}
+});
 
 /** DELETE /files/folders/:id, with the number of `files` that the person was told that go. The channel stays, archived and with another name, because what is said is never without its channel. */
-export async function deleteFolder({ id, files: told }, who) {
+export const deleteFolder = change(async ({ id, files: told }, who) => {
   const { folder, files } = await folderFor(id, who);
   if (files.length !== Number(told)) throw refused(`it has ${countOf(files.length)} now. Look at it again before you delete it`, 409);
   if (files.some((one) => one.inBucket) && !await hasLinks(who)) throw refused("some of its files are in a bucket that cannot be reached now", 409);
   for (const one of files) await drop(one, who);
   await who.call("PATCH /channels/:channel", { channel: folder.id, name: `deleted-${folder.id}`, status: "archived" });
   return {};
-}
+});
 
 /** POST /files/:id/open, for one of the bucket. */
 export async function open({ id }, who) {
@@ -225,9 +245,8 @@ async function drop(file, who) {
 }
 
 /** DELETE /files/:id */
-export async function unshare({ id }, who) {
-  const found = isId(id) && (await placesOf(who)).files.find((one) => one.id === id);
-  if (!found) return {};
-  await drop(found, who);
+export const unshare = change(async ({ id }, who) => {
+  const found = (await placesOf(who)).files.find((one) => one.id === id);
+  if (found) await drop(found, who);
   return {};
-}
+});

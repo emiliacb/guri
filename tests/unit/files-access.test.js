@@ -27,7 +27,7 @@ async function start() {
   } };
 }
 const rows = async (screen) => (await screen.ask("GET /files/tree")).rows;
-const message = () => guri.find("m.content -> '$.data' IS NOT NULL OR m.content ->> '$.sealed' IS NOT NULL").find(({ content }) => content.data);
+const message = () => guri.find("m.content -> '$.data' IS NOT NULL OR m.content ->> '$.sealed' IS NOT NULL").find(({ content }) => content.data?.id);
 
 test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a guest", async () => {
   const { emilia, ana, share } = await start();
@@ -127,4 +127,47 @@ test("what was shared before there were messages is listed once, and does not co
   expect((await rows(ana)).map((row) => [row.id, row.title])).toEqual([[id, "old.txt"]]);
   await ana.ask(`DELETE /files/${id}`);
   expect(await rows(ana)).toEqual([]);
+});
+
+test("what stops in the middle of the first listing goes on the next time, with each file once", async () => {
+  const { ana } = await start();
+  const folder = folderOf({ dir: guri.dir, person: "ana" });
+  const bytes = async function* () { yield Buffer.from("old"); };
+  for (const name of ["one.txt", "two.txt", "three.txt"]) await folder.add({ name, bot: "guri" }, bytes());
+  const { dispatch } = guri;
+  let left = 1;
+  guri.dispatch = (message) => {
+    if (message.content.data && !left--) throw new Error("it stopped");
+    return dispatch.call(guri, message);
+  };
+  await expect(rows(ana)).rejects.toThrow();
+  guri.dispatch = dispatch;
+  expect((await rows(ana)).map(({ title }) => title).sort()).toEqual(["one.txt", "three.txt", "two.txt"]);
+});
+
+test("a file that is moved while its folder is deleted is not lost", async () => {
+  const { ana, share } = await start();
+  await share("ana");
+  const [{ id }] = await rows(ana);
+  const move = (folder) => ana.ask(`POST /files/${id}/move`, { folder });
+  const trips = async () => (await rows(ana)).find(({ title }) => title === "trips");
+  const isWhole = async () => {
+    expect(JSON.stringify(await rows(ana))).toContain("secret-plan.txt");
+    expect((await ana.raw(`GET /files/${id}/file`)).status).toBe(200);
+  };
+  await ana.ask("POST /files/folders", { name: "trips" });
+  const erase = async (files) => ana.ask(`DELETE /files/folders/${(await trips()).id.split(" ")[1]}`, { files });
+  await Promise.allSettled([move("trips"), erase(0)]);
+  await isWhole();
+  await move("trips");
+  await Promise.allSettled([move(""), erase(1)]);
+  if ((await rows(ana)).length) await isWhole(); // or it was deleted first, with its message
+  else expect((await ana.raw(`GET /files/${id}/file`)).status).toBe(404);
+});
+
+test("what a bot shares is of its person, so nothing waits to be read where nobody can", async () => {
+  const { ana, share } = await start();
+  await share("ana");
+  expect([message().author, message().content.data.bot]).toEqual(["ana", "guri"]);
+  expect((await ana.ask("GET /channels")).filter(({ unseen }) => unseen)).toEqual([]);
 });

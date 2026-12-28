@@ -65,6 +65,18 @@ test("what was in the bucket before there were messages is listed, also if the b
   close(guri);
 });
 
+test("a file that reached the bucket, which then does not answer, is taken away", async () => {
+  const { guri, share, rows, runs } = start();
+  await runs("echo new > new.txt");
+  await rows();
+  bucket.fail = { method: "HEAD", match: "shared/", kind: "500" };
+  await expect(share("new.txt")).rejects.toThrow();
+  bucket.fail = undefined;
+  expect([...bucket.objects.keys()].filter((name) => name.startsWith("shared/"))).toEqual([]);
+  expect(await rows()).toEqual([]);
+  close(guri);
+});
+
 test("a share that comes first to an empty bucket leaves it ready for the copies", async () => {
   const { guri, share, runs } = start();
   await runs("echo hi > page.txt");

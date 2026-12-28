@@ -59,8 +59,8 @@ export function readingPaths(guri) {
   }
   function withData(channel, id, who) {
     placeIn(channel, who);
-    const message = textsOf(Number(channel)).find((one) => one.id === Number(id) && one.content.data);
-    if (!message) throw new Fatal("there is no message like that", 404);
+    const [message] = guri.find("m.id = ? AND m.channel = ?", Number(id), Number(channel));
+    if (!message?.content.data) throw new Fatal("there is no message like that", 404);
     return message;
   }
 
@@ -137,10 +137,10 @@ export function readingPaths(guri) {
       },
     },
     "own/put": {
-      by: "plugin", params: ["channel", "text", "data"], help: "write a message in one of those channels, with what the plugin keeps in it. No bot answers it",
+      by: "plugin", params: ["channel", "text", "data"], help: "write a message in one of those channels, with what the plugin keeps in it. It is of the person who asks, also through a bot, and no bot answers it",
       run({ channel, text, data }, who) {
         placeIn(channel, who);
-        return { id: guri.dispatch({ channel: Number(channel), author: authorOf(who), content: { text: String(text), data, quiet: true, ...(who.tool && { sent: true }) } }).id };
+        return { id: guri.dispatch({ channel: Number(channel), author: personOf(who), content: { text: String(text), data, quiet: true } }).id };
       },
     },
     "own/move": {
