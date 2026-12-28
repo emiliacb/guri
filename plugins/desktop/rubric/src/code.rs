@@ -1,4 +1,4 @@
-// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! The button that copies a block of code, seen while the mouse is over the block.
 use std::time::{Duration, SystemTime};
 

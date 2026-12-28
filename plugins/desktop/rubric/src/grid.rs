@@ -1,5 +1,7 @@
-// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! What the keys and the writing do in a table, which is drawn with its cells also while the cursor is in it. The core says where the cells are.
+use std::ops::Range;
+
 use rune::Tx;
 
 use crate::field::{Field, HasField, edit};
@@ -75,6 +77,13 @@ impl Field {
     /// It is false if the cursor is not in a table that is drawn with its cells.
     pub(crate) fn in_table(&mut self, what: InTable) -> bool {
         !self.shows_marks && self.note.in_table(what)
+    }
+
+    /// The lines of the table of one, with its rule.
+    pub(crate) fn rows_of(&self, line: usize) -> Range<usize> {
+        let is_of_table = |&line: &usize| self.is_rule(line) || !self.cells(line).is_empty();
+        let first = (0..line).rev().take_while(is_of_table).last().unwrap_or(line);
+        first..(line..self.note.lines.len()).take_while(is_of_table).last().unwrap_or(line) + 1
     }
 
     /// The row after or before one, past the rule.

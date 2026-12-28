@@ -102,7 +102,7 @@ test("what is shown stays in the column of the text, and its own code is copied,
   await has(".wiki .embed", "stir");
   const sides = (node) => `(({ left, right }) => [Math.round(left), Math.round(right)])(${node}.getBoundingClientRect())`;
   const [shown, own, code, words] = await value(`[${['.wiki .embed', '.wiki .embed .code', '.wiki .text > p ~ .code', '.wiki .text > p'].map((one) => sides(`document.querySelector("${one}")`))}]`);
-  expect([shown, own[1], code[1] - words[1] > 50]).toEqual([words, words[1], true]);
+  expect([shown, own[1], code]).toEqual([words, words[1], words]);
   await mode("Live preview");
   const inside = (selector) => `document.querySelector(".writer .rubric-drawn")?.shadowRoot.firstChild.shadowRoot.querySelector("${selector}")`;
   await until(() => value(`Boolean(${inside(".copy-code")})`), "the field shows it");

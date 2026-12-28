@@ -1,4 +1,4 @@
-// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -6,7 +6,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use rune::text::TextHighlight;
-use rune::{Cursor, Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHelp, TextHit, TextStyle, Tx};
+use rune::{Cursor, Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollPos, ScrollSource, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHelp, TextHit, TextStyle, Tx};
 
 use crate::cards::{self, Below, Cards};
 use crate::code::{self, Copies};
@@ -52,6 +52,8 @@ pub struct Field {
     /// What is being composed, which is not yet in the text.
     composed: String,
     pub(crate) tools: Tools,
+    /// The first line of the table that was scrolled last, and how far.
+    slid: (usize, f32),
     pub(crate) is_focused: bool,
     /// The selection whose marks were seen when the mouse was pressed. They stay until it is left, so that what is under it does not move.
     held: Option<Option<(usize, usize)>>,
@@ -170,7 +172,7 @@ pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
 
 impl Field {
     pub fn new(key: &'static str, text: &str, styler: Styler) -> Self {
-        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), missing: HashMap::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), copies: Copies::default(), key, styles: styles(), styler, composed: String::new(), tools: Tools::default(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
+        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), missing: HashMap::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), copies: Copies::default(), key, styles: styles(), styler, composed: String::new(), tools: Tools::default(), slid: (0, 0.0), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
     }
 
     /// Another text, as when a message was sent: nothing of the one before can be undone.
@@ -298,7 +300,39 @@ impl Field {
 
     fn show(&self, tx: &mut Tx) {
         tx.scroll_into_view_in(self.scroller.as_deref().unwrap_or(self.key), self.cursor_key());
+        let (line, at) = self.note.place_of(self.note.head);
+        let cells = self.cells(line);
+        if !cells.is_empty() {
+            tx.scroll_into_view_in(self.key, format!("{}:{}/cursor", self.note.lines[line].id, cell_at(&cells, at)));
+        }
         tx.instant();
+    }
+
+    /// How far a table is scrolled, by its first line.
+    fn slid(&self, first: usize) -> f32 {
+        if self.slid.0 == first { self.slid.1 } else { 0.0 }
+    }
+
+    /// A row of a table scrolled, and takes the others with it, or is new, and goes where they are.
+    fn slide(&mut self, id: u64, at: ScrollPos, tx: &mut Tx) {
+        let Some(line) = self.note.lines.iter().position(|line| line.id == id) else { return };
+        let rows = self.rows_of(line);
+        let left = at.offset[0];
+        if (left - self.slid(rows.start)).abs() < 0.5 {
+            return;
+        }
+        if at.source == ScrollSource::None {
+            return tx.scroll_to_instant(self.cells_key(line), self.slid(rows.start).min(at.max[0]), 0.0);
+        }
+        for other in rows.clone().filter(|&other| other != line) {
+            tx.scroll_to_instant(self.cells_key(other), left, 0.0);
+        }
+        self.slid = (rows.start, left);
+    }
+
+    /// The name of what scrolls in a row of a table, if it does.
+    fn cells_key(&self, line: usize) -> String {
+        format!("{}/lines/{}/cells", self.key, self.note.lines[line].id)
     }
 
     fn cursor_key(&self) -> String {
@@ -743,11 +777,19 @@ struct Places {
     from: (usize, usize),
     to: (usize, usize),
     /// By the first line of each table. They are measured when one of its lines is drawn.
-    columns: RefCell<HashMap<usize, Rc<Vec<f32>>>>,
+    columns: RefCell<HashMap<usize, Rc<Columns>>>,
     is_dark: bool,
     copy: Option<code::Button>,
     /// The cell that the buttons of a table are for, after the first line of that table.
     over: Option<(usize, Over)>,
+}
+
+/// How wide the words of each column are, and the longest one of them. If these do not fit the table scrolls.
+#[derive(Default)]
+struct Columns {
+    whole: Vec<f32>,
+    least: Vec<f32>,
+    is_wide: bool,
 }
 
 /// What Rune needs to draw the words of some pieces.
@@ -840,20 +882,21 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
     words
 }
 
-/// How many times the size of the text are the space at the sides of a cell, the one above and below its words, the narrowest column and one that can fold.
+/// How many times the size of the text are the space at the sides of a cell, the one above and below its words, and the narrowest column.
 const SIDE: f32 = 0.5;
 const ABOVE: f32 = 0.15;
 const NARROW: f32 = 2.5;
-const WIDE: f32 = 5.0;
 
-/// A line of a table: each cell has its borders, and is as wide as the widest one of its column. The narrow columns keep their width when they do not fit.
-fn row<S: HasField>(field: &Field, index: usize, first: usize, widths: &[f32], whole: &Style, places: &Places, colors: &Colors) -> El {
+/// A line of a table: each cell has its borders, and is as wide as the widest one of its column, or less if they do not fit. A line is drawn only when it is near, so in a table that scrolls each one does, all at the same place.
+fn row<S: HasField>(field: &Field, index: usize, first: usize, columns: &Columns, whole: &Style, places: &Places, colors: &Colors) -> El {
     let (note, theme) = (&field.note, &field.theme);
     let id = note.lines[index].id;
     let height = (theme.size * whole.size * theme.height).round();
     let cells = field.cells(index);
     let cursor = (places.cursor.0 == index && field.is_focused).then(|| cell_at(&cells, places.cursor.1));
-    let boxes = widths.iter().enumerate().map(|(column, &width)| {
+    let around = theme.size * SIDE * 2.0 + 2.0; // with room for the borders, so that the words do not fold
+    let buttons = |column: usize| places.over.filter(|(table, (_, over))| *table == index && *over == column).map(|(_, over)| tools::of_column::<S>(field, over, colors));
+    let boxes = columns.whole.iter().zip(&columns.least).enumerate().map(|(column, (&whole_width, &least))| {
         let inside = if let Some(cell) = cells.get(column) {
             let mut words = words(field, &field.cell_pieces(index, cell, places.cursor), whole, index, places, colors);
             let (at, start) = (words.cursor, words.start);
@@ -868,20 +911,28 @@ fn row<S: HasField>(field: &Field, index: usize, first: usize, widths: &[f32], w
         };
         let top = if index == first { 1.0 } else { 0.0 };
         let left = if column == 0 { 1.0 } else { 0.0 };
-        // With room for the borders, so that the words do not fold.
-        let full = width + theme.size * SIDE * 2.0 + 2.0;
-        let cell = rune::col().w(full).px(theme.size * SIDE).py(theme.size * ABOVE).border_sides([top, 1.0, 1.0, left], colors.line).child(inside);
+        let cell = rune::col().w(around + if columns.is_wide { least } else { whole_width }).px(theme.size * SIDE).py(theme.size * ABOVE).border_sides([top, 1.0, 1.0, left], colors.line).child(inside);
         let cell = if index == first { cell.fill(colors.fill) } else { cell };
-        let buttons = places.over.filter(|(table, (_, over))| *table == index && *over == column).map(|(_, over)| tools::of_column::<S>(field, over, colors));
-        let cell = tools::watch::<S>(cell.children(buttons), (id, column));
-        if width > theme.size * WIDE { cell.min_w(theme.size * (WIDE + SIDE * 2.0)).shrink() } else { cell }
+        let cell = tools::watch::<S>(cell.children(buttons(column).filter(|_| !columns.is_wide)), (id, column));
+        if columns.is_wide { cell } else { cell.min_w(around + least).shrink() }
     });
-    let buttons = places.over.filter(|(_, (over, _))| *over == id).map(|(_, over)| tools::of_row::<S>(field, over, colors));
-    rune::row().w_full().children(boxes).children(buttons)
+    let of_row = places.over.filter(|(_, (over, _))| *over == id).map(|(_, over)| tools::of_row::<S>(field, over, colors));
+    let place = rune::row().w_full();
+    if !columns.is_wide {
+        return place.children(boxes).children(of_row);
+    }
+    let left = field.slid(first);
+    let cells = rune::row().key("cells").w_full().min_w(0.0).scroll_x().scroll_margin(theme.size * SIDE + 2.0).on_scroll_offset_state(move |state: &mut S, at, tx| state.field_mut().slide(id, at, tx)).children(boxes);
+    // Out of what scrolls, which would cut them.
+    let above = (0..columns.least.len()).filter_map(|column| Some((column, buttons(column)?))).map(|(column, buttons)| {
+        let before: f32 = columns.least[..column].iter().map(|width| width + around).sum();
+        rune::el().pin(Some(before - left), Some(0.0), None, None).size(columns.least[column] + around, 0.0).child(buttons)
+    });
+    place.child(cells).children(above).children(of_row)
 }
 
 /// The first line of the table of a line, and how wide its columns are.
-fn columns(field: &Field, index: usize, places: &Places, colors: &Colors) -> (usize, Rc<Vec<f32>>) {
+fn columns(field: &Field, index: usize, places: &Places, colors: &Colors) -> (usize, Rc<Columns>) {
     let look = |line: usize| (line < field.note.lines.len()).then(|| field.note.look(line, None)).map(|look| field.style_of(&look, colors)).filter(|whole| whole.is_row);
     let mut first = index;
     while !places.columns.borrow().contains_key(&first) && first > 0 && look(first - 1).is_some() {
@@ -891,20 +942,24 @@ fn columns(field: &Field, index: usize, places: &Places, colors: &Colors) -> (us
         // What is after the end of that table is of another one.
         return (first, columns.clone());
     }
-    let mut columns: Vec<f32> = Vec::new();
+    let mut columns = Columns::default();
     for (line, whole) in (first..).map_while(|line| Some((line, look(line)?))) {
         if line == first + 1 {
             continue;
         }
         for (column, cell) in field.cells(line).iter().enumerate() {
             let words = words(field, &field.cell_pieces(line, cell, places.cursor), &whole, line, places, colors);
-            let width = rune::text::measure(&words.text, &words.spans, font(&whole, &field.theme), None).0.ceil();
-            if column == columns.len() {
-                columns.push(field.theme.size * NARROW);
+            let width = |room| rune::text::measure(&words.text, &words.spans, font(&whole, &field.theme), room).0.ceil();
+            if column == columns.whole.len() {
+                columns.whole.push(field.theme.size * NARROW);
+                columns.least.push(field.theme.size * NARROW);
             }
-            columns[column] = f32::max(columns[column], width);
+            columns.whole[column] = columns.whole[column].max(width(None));
+            columns.least[column] = columns.least[column].max(width(Some(1.0)));
         }
     }
+    let least: f32 = columns.least.iter().map(|width| width + field.theme.size * SIDE * 2.0 + 2.0).sum();
+    columns.is_wide = field.width > 0.0 && least > field.width;
     let columns = Rc::new(columns);
     places.columns.borrow_mut().insert(first, columns.clone());
     (first, columns)
@@ -938,9 +993,9 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
     let size = theme.size * whole.size;
     let height = (size * theme.height).round();
     if whole.is_row && !field.shows_marks {
-        let (first, widths) = columns(field, index, places, colors);
+        let (first, columns) = columns(field, index, places, colors);
         if index != first + 1 {
-            return row::<S>(field, index, first, &widths, &whole, places, colors);
+            return row::<S>(field, index, first, &columns, &whole, places, colors);
         }
         // The rule is the border below the first line, and is seen as it is written while the cursor is in it.
         if !(field.is_focused && places.cursor.0 == index) {
