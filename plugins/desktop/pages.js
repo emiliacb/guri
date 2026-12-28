@@ -1,5 +1,5 @@
 /** Pages that people and agents write together: the one that is open. */
-import { embedsOf } from "guri/ui";
+import { embedsOf, missingIn } from "guri/ui";
 import { CORNER, around, button, col, dot, iconButton, lateNode, noteField, quietLink, row, text } from "./elements.js";
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
@@ -38,9 +38,6 @@ function markLines(nodes, text) {
   return nodes;
 }
 
-/** A code takes all the width, a table as much as it needs, and what is read stays in the middle. */
-const placed = (node) => node.t === "table" ? row({ wide: true, center: true }, { ...node, column: WIDEST }) : node.fill === "raised" ? node : middle(node);
-
 /** The text, where each heading is something to go to. */
 function bodyNodes(app, { text: message }, text, chosen) {
   let headings = 0;
@@ -48,7 +45,7 @@ function bodyNodes(app, { text: message }, text, chosen) {
     if (node.role !== "heading") return node;
     const key = `heading ${headings++}`;
     return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, CORNER.medium), node));
-  }).map(placed);
+  }).map(middle);
 }
 
 /** What the page says, or the field where it is `written`. */
@@ -57,7 +54,7 @@ function textNodes(app, page, { written, chosen }) {
   const { isOpen, isHalf, canVerify, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
-    isOpen ? middle(noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined })) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
+    isOpen ? middle(noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined, missing: Object.fromEntries(missingIn(app.pages(), words)) })) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
     body.text && middle(isHalf && isOpen ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && !isHalf && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
 }
 
@@ -81,7 +78,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     retyped || (page && !page.archived ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", here.channel] }, name) : name),
     page && row({ w: 122 })); // the buttons of the corner are over it
   const listed = isWide && !isClosed && page?.outline.length > 0;
-  const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // nothing goes under the list, and opening it moves nothing
+  const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // the buttons of a table go out of the text. Nothing goes under the list, and opening it moves nothing
   // Nothing moves them: not the list, and not the writing.
   const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, written?.isHalf && !written.isOpen && row({ h: 28 }, text("Not saved", { size: 13, color: "warn" })), !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
