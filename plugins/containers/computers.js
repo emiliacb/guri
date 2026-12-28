@@ -47,7 +47,7 @@ const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof on
 
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
-  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each container does", 400);
+  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each environment does", 400);
 }
 
 /** Keeps what the containers of a computer do. It is also saved, so a gateway that opens again knows which turns can be running there before the computer is back. */

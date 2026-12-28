@@ -116,9 +116,9 @@ export function createHosts(guri) {
     inChannel,
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
-      const picked = name === "auto" && auto(person, channel?.path);
-      // With no plugin left it is what it would be with nothing chosen, so the computer of the gateway is still chosen on purpose.
-      const host = picked ? check(picked === HERE ? usual(person, channel?.path) : picked, person) : name ? check(String(name), person) : inChannel(person, channel);
+      // Auto is what it is with nothing chosen, unless that cannot be used now.
+      const there = name === "auto" && inChannel(person, channel);
+      const host = there ? check(find(there)?.missing ? auto(person, channel.path) : there, person) : name ? check(String(name), person) : inChannel(person, channel);
       last.set(person, host);
       return host;
     },

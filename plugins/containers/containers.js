@@ -32,7 +32,7 @@ export const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** The place of a container in containers.json: the channel by its id, because its name can change. */
 function keyOf({ bot, channel, starter, person }) {
-  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a container is for"); // without all of them, two people could get the same one
+  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who an environment is for"); // without all of them, two people could get the same one
   return `${bot}/${channel}/${starter ?? person}`;
 }
 

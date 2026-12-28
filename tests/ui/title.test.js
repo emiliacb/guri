@@ -21,7 +21,7 @@ const retype = async (text) => {
 const enter = () => press("Enter", "\r");
 
 beforeAll(async () => {
-  for (const path of ["sales", "trips", "trips/north", "wiki", "wiki/old name"]) guri.create(path, "emilia");
+  for (const path of ["sales", "trips", "trips/north", "wiki", "wiki/old name", "wiki/notes"]) guri.create(path, "emilia");
   guri.join("@guri", "emilia");
   await terminal.open(); // one after the other: the gateway makes a second login of the same person wait while the first one is checked
   await browser.open();
@@ -144,4 +144,41 @@ test("in the terminal a click on the name writes another one there", async () =>
   expect(terminal.seen().split("\n")[0]).toContain("#trips/bay    ");
   await terminal.press("gulf\r");
   await exists("trips/gulf");
+});
+
+test("two clicks on the title of a page that is read give it another name, in the terminal and in the window", async () => {
+  await terminal.press("#wiki/notes\r");
+  await terminal.sees("Notes");
+  await terminal.click("Notes", { after: "◧" });
+  await terminal.sees("Enter renames it");
+  await terminal.press(ESCAPE);
+  await desktop.hear({ act: ["go", guri.channelId("wiki/notes")] });
+  await desktop.press("Rename this page");
+  expect(desktop.focus()).not.toBe("small name");
+  await desktop.press("Rename this page");
+  await until(() => desktop.focus() === "small name");
+  await desktop.key("escape");
+});
+
+test("on a phone two taps on the title of a page write another one there, and the first page says that it keeps it", async () => {
+  await browser.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
+  const twoTaps = async () => {
+    await has(".wiki header h1");
+    await browser.still();
+    const { x, y } = await value('(({ x, y, height }) => ({ x: x + 10, y: y + height / 2 }))(document.querySelector(".wiki header h1").getBoundingClientRect())');
+    for (const type of ["touchStart", "touchEnd", "touchStart", "touchEnd"]) await browser.cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x, y }] : [] });
+  };
+  await value('location.hash = "#/channels/wiki/notes"'); // on a phone Enter does not send
+  await reads("Notes");
+  await twoTaps();
+  await has(".wiki header h1[contenteditable]");
+  await browser.cdp("Input.insertText", { text: "Ideas" });
+  await enter();
+  await exists("wiki/ideas");
+  await value('location.hash = "#/channels/wiki"');
+  await has(".wiki header h1", "Wiki");
+  await twoTaps();
+  await has(".toasts", "This page keeps its name");
+  expect(errors).toEqual([]);
 });
