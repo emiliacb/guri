@@ -15,10 +15,11 @@ const squareOf = ({ name, address }, i, isFront, isNew) => row({ key: `workspace
 export const railTree = (list, front, hasNews) => list.length < 2 ? col({}) : col({ key: "workspaces", w: RAIL, tall: true, pt: TOP, gap: 8, middle: true, fill: "back", sides: { right: "line" }, role: "navigation", label: "Workspaces" }, list.map((one, i) => squareOf(one, i, one.address === front, one.address !== front && hasNews(one))), iconButton("plus", "Add a workspace", ["newWorkspace"], { w: 36, h: 36, radius: CORNER.medium }));
 
 /** The window as the screens of a workspace see it: what they show goes beside the column, and it has its shortcuts. */
-export function besideRail(window, isSeen, addresses) {
+export function besideRail(window, ticketOf, isSeen, addresses) {
+  const keysOf = (keys) => ({ ...keys, ...Object.fromEntries(addresses().slice(0, SHORTCUTS).map((address, i) => [`cmd+${i + 1}`, ["workspace", address]])) });
   return Object.create(window, {
     width: { get: () => window.width - (isSeen() ? RAIL : 0) },
     show: { value: (name, tree) => window.show(name, name === "root" && tree && isSeen() ? row({ key: "beside", wide: true, tall: true, middle: false }, part("workspaces"), col({ grow: 1, basis: 0, tall: true, shrink: true }, tree)) : tree) },
-    send: { value: (line) => window.send(line.keys && isSeen() ? { ...line, keys: { ...line.keys, ...Object.fromEntries(addresses().slice(0, SHORTCUTS).map((address, i) => [`cmd+${i + 1}`, ["workspace", address]])) } } : line) },
+    send: { value: ({ keys, notify, ...line }) => window.send({ ...line, ...(keys && { keys: isSeen() ? keysOf(keys) : keys }), ...(notify && { notify: { ...notify, id: ticketOf(Number(notify.id)) } }) }) },
   });
 }

@@ -59,3 +59,13 @@ test("one that is not in front has a dot when there is something new", async () 
   one.send("@emilia look", { channel: one.enter("terminal", "ana"), author: "ana" });
   await until(hasDot, "the dot");
 });
+
+test("a notification of the other one says its name, and a click on it goes there", async () => {
+  const id = one.enter("kitchen", "emilia");
+  desktop.state.open.get(workspaces.list()[0].address).app.onNotify({ channel: id, title: "ana wrote", text: "look" });
+  const notify = said("notify");
+  expect(notify.title).toBe("This computer: ana wrote");
+  await desktop.hear({ act: ["told", Number(notify.id)] });
+  await until(() => desktop.app.state.channel === id, "the channel of the notification");
+  expect(squares()[0]).toBe("This computer in front");
+});

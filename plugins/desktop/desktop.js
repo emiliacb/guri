@@ -44,7 +44,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   }
 
   /** The column of the workspaces, and what the screens show beside it. */
-  const beside = besideRail(window, () => workspaces.list().length > 1, () => workspaces.list().map(({ address }) => address));
+  const beside = besideRail(window, (channel) => ticketOf(kept.address, channel), () => workspaces.list().length > 1, () => workspaces.list().map(({ address }) => address));
   const drawRail = () => window.show("workspaces", railTree(workspaces.list(), kept.address, ({ address }) => {
     const { app } = kept.open.get(address) ?? {};
     return Boolean(app?.places().some(({ id }) => app.unseen(id) > 0));
@@ -115,6 +115,22 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     } catch ({ message }) { return message; }
   }
 
+  kept.told ??= []; // what each notification opens
+  /** The program only gives back a number, and the one of a channel is in every workspace. These are below zero. */
+  const ticketOf = (address, channel) => String(-kept.told.push({ address, channel }));
+
+  /** A notification of one that is not in front says its name. A click on it opens that one. */
+  function tell(address, { channel, title, text }) {
+    const { name } = workspaces.list().find((one) => one.address === address) ?? {};
+    if (name) window.send({ notify: { id: ticketOf(address, channel), title: `${name}: ${title}`, text } });
+  }
+
+  /** Opens the channel of a notification, in the workspace that it was for. */
+  async function openTold({ address, channel }) {
+    await go(address);
+    chat?.hear({ act: ["told", channel] }, kept.focused);
+  }
+
   /** The ones that are not in front listen too, for their dots. One that does not answer, or where the session ended, waits until it is opened. */
   async function listenTo(address) {
     if (address === kept.address || kept.open.has(address)) return;
@@ -123,6 +139,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     await newApp(address);
     const { app } = kept.open.get(address);
     app.onChange = drawRail;
+    app.onNotify = (one) => tell(address, one);
     await app.login({ token }).then(drawRail, () => {});
   }
 
@@ -135,7 +152,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       here().app.look(false); // or what arrives there would be taken as seen
     }
     leaveChat();
-    here().app.onChange = drawRail;
+    const { address: before } = kept;
+    Object.assign(here().app, { onChange: drawRail, onNotify: (one) => tell(before, one) });
     window.forget("name", "password", "draft", "find", "naming", "note");
     code = undefined;
     kept.address = address;
@@ -223,6 +241,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
     if (said.act?.[0] === "workspace") go(said.act[1]);
+    else if (said.act?.[0] === "told" && said.act[1] < 0) openTold(kept.told[-said.act[1] - 1]);
     else if (chat) chat.hear(said, kept.focused);
     else if (door.busy) return;
     else if (said.typed === "name") readInvitation(said.text);

@@ -252,8 +252,8 @@ test("the account that an agent needs is asked for in a dialog, and never writte
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
-  expect(said("notify")).toEqual({ id: String(channel), title: "ana wrote in #sales", text: "hello" });
-  await desktop.hear({ act: ["told", channel] });
+  expect(said("notify")).toMatchObject({ title: "ana wrote in #sales", text: "hello" });
+  await desktop.hear({ act: ["told", Number(said("notify").id)] });
   expect([said("front"), desktop.app.state.channel]).toEqual([true, channel]);
 });
 
