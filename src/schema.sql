@@ -194,7 +194,7 @@ CREATE TABLE IF NOT EXISTS seen (
   -- only the ones that name it, and with nothing none. Without one it is mentions if it is in the bots of config.json for that channel. A
   -- private channel does not take the one of the channel above, and in a private conversation a bot has none, because it gets everything.
   level TEXT,
-  -- 1 if they joined it. Being in one is being in the ones inside, except for the private ones.
+  -- 1 if they joined it, -1 if they made it, and if another one added them the id of the message that says so. Being in one is being in the ones inside, except for the private ones.
   joined INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (agent, channel)
 ) WITHOUT ROWID;
