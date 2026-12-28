@@ -3,10 +3,10 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, say, until } from "../setup.js";
+import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, unfold, value, write } = createBrowser(guri);
 const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",
@@ -53,6 +53,7 @@ test("a page that is opened by its address shows them too", async () => {
 
 test("a page shows others where they are written, and one of them opens with its button", async () => {
   await click(".view-link", "Wiki");
+  await unfold("Wiki");
   await click("#left .open", "Menu");
   await has(".wiki .embed", "Of wheat");
   expect(await embeds(".wiki .text")).toEqual(SEEN);
@@ -156,12 +157,13 @@ test("the titles of a page that is shown inside another one are not titles of th
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
-test("one click on Wiki opens it, with its pages, also after they were seen", async () => {
+test("one click on Wiki opens it once it is a link again, and nothing is unfolded under it", async () => {
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
   await click("#left .open", "sales");
   await gone(".wiki .text");
   await click(".view-link", "Wiki");
   await has(".wiki .text", "The home of the kitchen");
-  await has("#left .open", "Menu");
+  await gone("#left .open", "Menu");
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
@@ -172,7 +174,8 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
-  await desktop.sees("The home of the kitchen"); // one click, although its pages were unfolded before
+  await desktop.sees("The home of the kitchen");
+  await listView(guri);
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");

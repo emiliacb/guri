@@ -5,7 +5,7 @@ import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, login, open, opens, value, write } = createBrowser(guri, ["--host-resolver-rules=MAP garden.example 127.0.0.1", "--autoplay-policy=no-user-gesture-required"]); // only the browser of the test goes there
+const { cdp, click, close, errors, login, open, opens, unfold, value, write } = createBrowser(guri, ["--host-resolver-rules=MAP garden.example 127.0.0.1", "--autoplay-policy=no-user-gesture-required"]); // only the browser of the test goes there
 const say = (text) => guri.send(text, { channel: "sales", author: "ana" });
 const timesOf = (path) => asked.filter((one) => one.path === path).length;
 const shows = (expression, wanted) => {
@@ -67,6 +67,7 @@ test("a video whose address does not say it has the same player once it is known
 test("a video of a page of the wiki has its player too, where it is read and where it is written", async () => {
   await guri.call("POST /wiki/pages", { name: "films", text: `![clip](${at("/file/clip.webm?page")})\n\nthe end` }, { person: "emilia" });
   await click(".view-link", "Wiki");
+  await unfold("Wiki");
   await click("#left .row .open", "Films");
   for (const how of ["Preview", "Live preview"]) {
     await click("#header .more");

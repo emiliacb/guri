@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createDesktop } from "../desktop.js";
-import { client, createGateway, until } from "../setup.js";
+import { client, createGateway, listView, until } from "../setup.js";
 
 const BOARD = `export const board = () => ({ kind: "board", title: "Jobs", columns: [
   { title: "To do", cards: [{ id: 1, title: "one", text: "the first", agent: "guri", actions: [{ title: "drop", path: "POST /drop", input: { id: 1 }, confirm: "It goes away" }] }] },
@@ -235,6 +235,7 @@ test("the headings of a page go to their place, and below it is who links to it"
 test("a letter does nothing on a page, and nothing is framed until an arrow chooses", async () => {
   const framed = () => desktop.nodes().filter((node) => node.chosen === true || node.ring).map(({ key: name }) => name);
   const letters = () => Object.keys(desktop.state.window.said?.("keys") ?? desktop.said("keys") ?? {}).filter((name) => /^[a-z]$/.test(name));
+  await listView(guri);
   await press("Food");
   await sees("Grilled");
   await desktop.hear({ act: ["center", "follow", "heading 1"] });
@@ -285,7 +286,7 @@ test("a page gets another name, and one inside it, from its options", async () =
 });
 
 test("Ctrl+O has the options of the page that the arrows chose", async () => {
-  await press("Wiki");
+  await press("Lisbon trip");
   await key("left"); // to the pages, which are at the left
   await key("down");
   const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^row \d/.test(name)).key;
@@ -297,7 +298,7 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
 });
 
 test("the program is told once what completes the links, and gets the pages for both fields", async () => {
-  await press("Wiki");
+  await press("Breakfast");
   await press("Lisbon trip");
   const links = desktop.sent.filter(({ plugin }) => plugin?.name === "links");
   expect(links.map(({ plugin }) => plugin.draft)).toEqual([false, true]);

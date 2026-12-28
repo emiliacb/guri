@@ -89,7 +89,6 @@ test("going to another channel leaves the message as it was", async () => {
 test("a page is changed where it is read, and what was being written comes back after", async () => {
   await press("\x15");
   await click("Wiki");
-  await click("   Wiki"); // the first page, below the title
   await sees("Eat fish");
   await click("Edit");
   await sees("Writing Wiki");
