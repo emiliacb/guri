@@ -1,10 +1,11 @@
 /** Where the person writes: the place that it goes to, and the field with what can be added to it. */
 import { NOWHERE, signedOf } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { avatar, pictured } from "./avatar.js";
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { openMenu } from "./menu.js";
+import { signs } from "./shortcuts.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
 
@@ -24,10 +25,11 @@ const keyboardClosed = () => new Promise((done) => {
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {() => any} options.computer what app.computer() says, while it has to be seen
+ * @param {() => any[]} options.additions what navigation.additions() says
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
+ * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
  */
-export function createComposer({ where, box, field, app, computer: computerNow, work, on }) {
+export function createComposer({ where, box, field, app, computer: computerNow, additions, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   /** One of what is chosen over the field, which says what it has now. */
@@ -62,10 +64,7 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
     const wasTyping = typing;
     typing = false;
     if (wasTyping) await keyboardClosed();
-    openMenu("", [[
-      { title: "Images", image: "image", run: () => files.click() },
-      { title: "Stickers", image: "sticker", run: () => on.stickers(add) },
-    ]], add, { from: add, side: "top", close: () => on.added(wasTyping) });
+    openMenu("", [additions().map((one) => ({ ...one, key: one.key && !touch.matches ? signs(one.key) : "" }))], add, { from: add, side: "top", close: () => on.added(wasTyping) });
   });
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
@@ -91,22 +90,23 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
   setInterval(computer, 1_000);
 
   return {
-    place,
+    place, add,
+    pickImages: () => files.click(),
     /**
      * @param {string} asks what to write there, if it is not only a message
      * @param {{ text: string }[]} [ways] what the keys do with what they chose
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const { title, name, face, icon: own } = signedOf(app, state.channel ?? state.to);
+      const { title, name, face, picture, icon: own } = signedOf(app, state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
-      if (isNew(place, "name", [title, face, own])) {
+      if (isNew(place, "name", [title, face, picture, own])) {
         place.said.textContent = name || NOWHERE;
-        sign.replaceChildren(own ? icon(own, { size: 14 }) : avatar(app, face));
+        sign.replaceChildren(own ? pictured(app, picture, icon(own, { size: 14 })) : avatar(app, face));
         place.classList.toggle("none", !name);
         place.ariaLabel = title || "Choose a channel, a person or an agent";
       }

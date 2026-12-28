@@ -26,8 +26,8 @@ test("while there is no channel, its place over the field is gray", async () => 
   const [text, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
   await shot("label-none");
-  expect(terminal.shown().split("\n").at(-1)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
+  expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
   expect((await colors()).split("|")[0]).not.toBe(text);
@@ -83,8 +83,8 @@ test("in the browser a channel gets its name in its row, also with a key", async
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "r", code: "KeyR", windowsVirtualKeyCode: 82, modifiers: 2 });
   await fieldHas("trip");
   await shot("rename");
-  await browser.write("Long");
-  await until(async () => (await said()).includes("a name can only have"), "the error");
+  await browser.write("Lоng");
+  await until(async () => (await said()).includes("cannot mix"), "the error");
   await browser.value("document.activeElement.select()");
   await browser.write("long trip");
   await until(() => guri.exists("terminal/long trip"));
@@ -108,7 +108,7 @@ test("in the terminal a channel gets its name in its row", async () => {
   await terminal.press(ESCAPE);
 });
 
-const drawer = () => browser.value('[...document.querySelectorAll(".option")].map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
+const drawer = () => browser.value('[...document.querySelectorAll(".option")].filter((one) => one.checkVisibility()).map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
 const lists = (text) => until(async () => await drawer() === text, async () => `${text}, and not ${await drawer()}`);
 const erase = () => browser.value('document.activeElement.select()');
 
@@ -134,7 +134,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
   await Bun.sleep(100);
   await isClosed(); // it has no shortcut
-  await browser.clickOn(".find", "Search");
+  await browser.click(".find");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
@@ -145,9 +145,9 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
   await browser.clickOn("#where .place", "terminal");
   await fieldHas("terminal/a new place");
-  await browser.write("#terminal/Not this");
+  await browser.write("#terminal/Not] this");
   await until(() => browser.value('document.querySelector(".places .options").innerText === "Nothing has that name"'), "a name that cannot be made is not offered");
-  expect(await small()).toBe("#terminal/Not this");
+  expect(await small()).toBe("#terminal/Not] this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
   await until(async () => (await drawer()).endsWith(">sales"), drawer);
@@ -228,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Leave the channel");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Leave the channel"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Change picture"); // the last ones are below
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Change picture,Leave the channel"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {

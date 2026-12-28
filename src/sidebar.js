@@ -7,7 +7,7 @@
 import { awayOptions, hearerOptions, levelOptions, memberOptions } from "./alerts.js";
 import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
-import { pagesPath } from "./links.js";
+import { pagesPath, pathsOf } from "./links.js";
 import { canRename, inGroups, renameOf } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, aboveOf, fewer, inArchive, isWithin } from "./inside.js";
@@ -63,6 +63,8 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {(channel: number) => (() => void) | undefined} [options.copies] what copies the page of a channel, if it is the one that is open
  * @param {(channel: number) => import("./options.js").Option[]} [options.says] what the person can say of a chat with another one
+ * @param {(channel: number, data?: string) => Promise<any>} options.setPicture the one of the center
+ * @param {(channel: number) => void} [options.pickPicture] opens what chooses the file of a picture, in a UI that has it. In another one `readPicture` reads the path that is written
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  * @param {() => void} [options.settings] opens the settings, from a row after the one of the person
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
@@ -71,7 +73,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(asked: { title: string, confirm: string, run: () => void }) => void} [options.sure] asks before something is taken away, in a UI that has where. Without it that is chosen as the options of a row
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, openRow, createPage, changes, log, copies, modesOf = () => [], says = () => [], mine = () => [], settings, retitled = () => false, adds, told, resize, opens, asks, sure }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, openRow, createPage, changes, log, copies, modesOf = () => [], says = () => [], mine = () => [], settings, retitled = () => false, setPicture, pickPicture, readPicture, adds, told, resize, opens, asks, sure }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -90,6 +92,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   const calls = (one) => hasProgress(one) ? isFor(one.progress, app.me()?.name) || isWritten(one) : isNew(one);
   /** The view where a channel is shown. */
   const keeperOf = ({ name }) => viewOf(app.views(), name);
+  const canHavePicture = (row) => app.can("member") && /^#[^/]+$/.test(row.name) && !row.empty && !keeperOf(row);
 
   // ─── What there is ─────────────────────────────────────────────────────────────────────────────
 
@@ -269,26 +272,27 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     state.only = path;
   }
 
-  /** Opens a field in the sidebar that shows the row where it goes, or in the one of its `part`, which is shown if it was not. */
-  function askIn(from, part, naming) {
+  /** Opens a field in the row of a channel, or below it, wherever that is seen. Without one, in the `part`, which is shown if it was not. */
+  function askIn(id, { start = "", ...naming }, part = partOf(id)) {
+    const from = id === undefined ? undefined : sideOf(id) ?? sideOf(`favorite ${id}`);
     const where = from ?? (hasView(part) ? "column" : ["left", "right"].find((one) => parts.places()[one].flat().includes(part)) ?? "left");
     if (where === "column" && (state.isNarrow || section(false)?.id !== part)) view(part);
-    side = { where, id: NAMING, part: from ? undefined : part, naming };
+    side = { where, id: NAMING, part: from ? undefined : part, naming: { id, start, back: side?.naming ? side.naming.back : side, ...naming } };
     state.notice = "";
   }
-
-  /** Opens the field for another name of the channel that has an id. */
-  function askName(id) {
-    const name = app.placeName(id);
-    const back = side?.naming ? side.naming.back : side;
-    askIn(sideOf(id) ?? sideOf(`favorite ${id}`), keeperOf({ name })?.path ?? (name.startsWith("@") ? "direct" : "channels"), { ...renameOf(app, id, edit), back });
-  }
+  const partOf = (id) => { const name = app.placeName(id); return keeperOf({ name })?.path ?? (name.startsWith("@") ? "direct" : "channels"); };
 
   /** Opens the field for the name of a new page, which can be `inside` another one. */
   function askPage(inside) {
     if (inside !== undefined) unfold({ id: inside }, true);
-    askIn(inside === undefined ? undefined : sideOf(inside), pagesPath(app), { id: inside, isBelow: inside !== undefined, start: "", hint: "name of the page", says: "creates it", save: (name) => createPage(name, inside) });
+    askIn(inside, { isBelow: inside !== undefined, hint: "name of the page", says: "creates it", back: undefined, save: (name) => createPage(name, inside) }, pagesPath(app));
   }
+
+  /** Asks for the path of a file, where nothing else can choose one. */
+  const askPicture = (id) => askIn(id, { isBelow: true, hint: "Path of an image", save(path) {
+    state.notice = "";
+    try { return setPicture(id, readPicture(path)); } catch ({ message }) { state.notice = message; }
+  } });
 
   /** Does an action of a view, for the person. One with a `confirm` asks it before, and unless it `stays` the sidebar gives up the keys. */
   function act(view, action, stays, at = side) {
@@ -319,7 +323,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const name = app.placeName(channel);
     const { length: count } = app.places().filter((one) => one.name.startsWith(`${name}/`) && !one.name.slice(name.length + 1).includes("/"));
     const goesUp = count ? `. ${count === 1 ? "The page inside it goes" : `The ${count} pages inside it go`} one level up` : "";
-    act(path, { title: "Delete", confirm: `Delete ${shownPlace(app, name)}? Its text and all its versions go, and cannot be brought back${goesUp}`, path: `${path.replace("GET", "DELETE")}/pages`, input: { channel }, after() {
+    act(path, { title: "Delete", confirm: `Delete ${shownPlace(app, name)}? Its text and all its versions go, and cannot be brought back${goesUp}`, path: pathsOf(app, path).delete, input: { channel }, after() {
       if (state.channel !== channel) return;
       go(null);
       view(path);
@@ -449,7 +453,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       [
         (row.more || row.back) && !isPage && { title: "Search inside", is: "find", run: () => seek({ inside: id }) },
         !progress && app.can("member") && { title: `New ${isPage ? "page" : "channel"} inside`, is: "create", run: () => isPage ? askPage(id) : seek(`${name}/`) },
-        app.can("member") && canRename({ ...row, listed: isPage || row.listed }) && { title: "Rename", is: "rename", run: () => retitled(id) || askName(id) },
+        app.can("member") && canRename({ ...row, listed: isPage || row.listed }) && { title: "Rename", is: "rename", run: () => retitled(id) || askIn(id, renameOf(app, id, edit)) },
+        ...(canHavePicture(row) ? [{ title: "Change picture", is: "picture", run: () => pickPicture ? pickPicture(id) : askPicture(id) }, row.picture && { title: "Use the icon", is: "icon", run: () => setPicture(id) }] : []),
         isPage && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", ...(row.private || !app.can("member") ? { inside: [{ title: "Leave: you cannot come back alone", run: leaveIt }] } : { run: leaveIt }) },

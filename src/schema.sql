@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What the messages, the agents and the screens keep.
   id INTEGER PRIMARY KEY,
   -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
+  -- They are kept as they were written, and places.js says which ones are good and which ones are the same place, like Sales and sales.
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   -- One that was deleted stays as the first level, a dot and its id, like wiki/.12, with nothing in its messages, so no other one gets its id.
@@ -55,6 +56,8 @@ CREATE TABLE IF NOT EXISTS channels (
   log BLOB,
   -- The order inside its level. NULL until somebody moves one, and those go last, by path.
   position INTEGER,
+  -- The file of the folder of the images with its picture, as pictures.js writes it. NULL for its icon.
+  picture TEXT,
   -- Only in a sealed database. Where a bot reads, and where none of its people holds it yet: the key of this channel, sealed with the
   -- one of the gateway, which is never in this folder, so the bots go on after the gateway opens again with nobody there. Where no bot
   -- reads: only a stamp of that key, made with the one of the gateway, with a ! before if it has to change when one of its people

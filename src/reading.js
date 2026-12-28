@@ -128,12 +128,11 @@ export function readingPaths(guri) {
         else guri.create(root, person);
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
-        const wanted = String(name).trim().toLowerCase();
-        const path = `${above}/${wanted}`;
+        const path = guri.pathOf(`${above}/${String(name).trim()}`, person);
         const made = !guri.exists(path);
         if (made && mine) {
           guri.readConfig();
-          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [guri.pathOf(path, person)]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
+          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [path]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
           guri.addMember(path, person);
           return { id: guri.channelId(path), path, made };
         }
@@ -254,6 +253,16 @@ export function readingPaths(guri) {
     "attached/read": {
       by: "plugin", params: ["id"], help: "one of those, if who asks can read its conversation now",
       run: ({ id }, who) => attachmentOf(oneAttached(id, who), who),
+    },
+    "attached/asked": {
+      by: "plugin", help: "what it attached for who asks in conversations that they cannot read anymore, each with its id and its data",
+      run(_, who) {
+        const person = personOf(who);
+        const read = new Set(readable(who));
+        return guri.find("m.content ->> '$.attaches' = 1") // an encrypted one says who asked only once it is read
+          .filter(({ path, at, content: { attached } }) => attached?.plugin === who.plugin && attached.asked === person && !read.has(path) && at >= guri.sessions.sinceOf(path, person))
+          .map(({ id, at, content }) => ({ id, at, data: content.attached.data }));
+      },
     },
     "attached/own": {
       by: "plugin", params: ["id"], help: "the data of one that who asks asked for, also if they cannot read its conversation anymore",

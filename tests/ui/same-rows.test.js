@@ -12,7 +12,7 @@ const put = (part, side, link) => guri.call("PATCH /sidebars", { part, side, bef
 beforeAll(async () => {
   for (const path of ["sales", "sales/north", "website"]) guri.create(path, "emilia");
   guri.channelId("guri/emilia/plan");
-  for (const [name, inside] of [["Trips"], ["Lisbon", "wiki/trips"], ["Rubric"]]) await guri.call("POST /wiki/pages", { name, inside }, person);
+  for (const [name, inside] of [["Trips"], ["Lisbon", "wiki/Trips"], ["Rubric"]]) await guri.call("POST /wiki/pages", { name, inside }, person);
   await open();
   await login();
 }, 30_000);
