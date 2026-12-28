@@ -17,8 +17,8 @@ const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
 const KEPT = 3; // the last copies of each computer
 const DAYS = 7; // and the last one of each of the last days that have copies
-const WAIT_S = 60; // what a command waits for the files of a new computer
-const WAIT_MOST_S = 600;
+/** What a command waits for the files of a new computer. The tests wait less. */
+export const waiting = { ms: 60_000 };
 const NOT_BACK = 503; // the status of a command that did not run because of them
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
@@ -260,7 +260,7 @@ function work(computer, who, what, pass) {
  * @returns {Promise<boolean>} whether they are back. If not, no copy is known, and the command can run
  */
 async function bringBack(computer, who) {
-  const end = Date.now() + Math.min(who.settings?.wait_seconds ?? WAIT_S, WAIT_MOST_S) * 1_000;
+  const end = Date.now() + waiting.ms;
   for (let pause = 500; ; pause = Math.min(2 * pause, 10_000)) {
     if (await work(computer, who, "back")) {
       computer.said = undefined;

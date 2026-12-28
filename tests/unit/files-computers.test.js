@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "../../plugins/files/files.js";
+import { run, waiting } from "../../plugins/files/files.js";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { close, createGuri, provider, say, until } from "../setup.js";
@@ -15,9 +15,9 @@ afterEach(() => {
   boat = undefined;
 });
 
-function filesOn(guri, more) {
+function filesOn(guri) {
   bucket = openBucket();
-  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 0.1, wait_seconds: 0.6, ...more } };
+  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 0.1 } };
   guri.saveConfig(guri.config);
   guri.keys["files-secret-key"] = bucket.secret;
   guri.readPaths();
@@ -26,11 +26,12 @@ function filesOn(guri, more) {
   return told;
 }
 
-function start(settings) {
+function start(ms = 600) {
+  waiting.ms = ms;
   boat = openBoat();
   boat.program("node", `#!/bin/sh\nBUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec ${process.execPath} "$@"\n`);
   const guri = turnOn(boat);
-  const told = filesOn(guri, settings);
+  const told = filesOn(guri);
   const who = { ...at(guri), host: "boat" };
   const runs = (command) => guri.call("bash/run", { command }, who);
   const records = () => [...bucket.objects.keys()].filter((name) => name.includes("/records/")).length;
@@ -98,7 +99,7 @@ test("while the bucket does not answer nothing runs in a new computer that has c
 });
 
 test.each([["comes back", { kind: "500" }, 1_500], ["is slow", { match: "/packs/", method: "GET", kind: "slow", ms: 1_500 }, 0]])("commands wait for the files of a new computer while the bucket %s", async (_, fail, ms) => {
-  const { guri, told, runs, records, loseDisk } = start({ wait_seconds: 20 });
+  const { guri, told, runs, records, loseDisk } = start(20_000);
   await runs("echo hello > note");
   await until(() => records() === 1);
   loseDisk();
@@ -110,7 +111,7 @@ test.each([["comes back", { kind: "500" }, 1_500], ["is slow", { match: "/packs/
 });
 
 test("a computer that has no copies does not wait, nor one whose person turned off the plugin", async () => {
-  const { guri, told, runs, records, loseDisk } = start({ wait_seconds: 20 });
+  const { guri, told, runs, records, loseDisk } = start(20_000);
   bucket.fail = { kind: "500" };
   expect(await runs("echo hello > note; cat note")).toBe("hello");
   expect(await runs("ls")).toBe("note");

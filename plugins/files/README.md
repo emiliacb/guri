@@ -42,6 +42,6 @@ A copy is made a minute after a command, or after the `seconds` of the settings,
 
 A turn that runs whole in the computer is copied after it, like a command.
 
-A new computer gets the last whole copy before its first command or turn. **While it cannot get it, no command nor whole turn runs there**, or what they write would take the place of the old files. It is tried for a minute, or the `wait_seconds` of the settings, and then the command fails and says it to the agent, which can still read and write in the channel. The person sees one line. To go on without the old files, turn off this plugin. A computer that has no copies does not wait.
+A new computer gets the last whole copy before its first command or turn. **While it cannot get it, no command nor whole turn runs there**, or what they write would take the place of the old files. It is tried for a minute, and then the command fails and says it to the agent, which can still read and write in the channel. The person sees one line. To go on without the old files, turn off this plugin. A computer that has no copies does not wait.
 
 If the computer already has a newer file with the name of an old one, both stay: the old one goes beside it, like `notes (old).md`, and the person sees which. Nothing is deleted. A copy that stops in the middle leaves the one before.
