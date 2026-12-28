@@ -116,6 +116,24 @@ if (findProgram()) {
     expect(on("left")).toContain("Favorites");
   });
 
+  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
+    guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
+    await until(() => !on("left").includes("Favorites"));
+    await settle();
+    const before = sides();
+    const from = await take("Direct messages");
+    await carry(from, [660, 400], 20);
+    await until(() => on("left").includes("Favorites"));
+    await mouse("move", [660, 400], 10);
+    expect(on("left").slice(-3)).toEqual(["Favorites", "Channels", "Direct messages"]);
+    await mouse("up", [660, 400]);
+    await until(() => !on("left").includes("Favorites"));
+    await settle();
+    expect(sides()).toEqual(before);
+    expect(guri.config.sidebars?.emilia?.places).toBeUndefined();
+    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+  });
+
   test("one that is still when it is left over the conversation goes back", async () => {
     const from = await take("Favorites");
     await carry(from, [500, 280], 12);

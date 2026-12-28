@@ -6,7 +6,7 @@ use rune::{Live, TextStyle};
 
 use crate::draw::is;
 use crate::fly::Fly;
-use crate::hand::{Hand, Pull};
+use crate::hand::{Hand, Pull, Spot};
 use crate::spring::{CLOSE, How, OPEN, FADE, Spring};
 use crate::ui::{number, say, string};
 
@@ -336,6 +336,12 @@ impl Places {
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
+        }
+        if let (Some(hand), Some(from)) = (&mut self.hand, node.get("from").and_then(Spot::read)) {
+            if hand.to == hand.from {
+                hand.to = from;
+            }
+            hand.from = from;
         }
         let now = by_keys || was_empty;
         let went = node.get("went").and_then(Value::as_array).unwrap_or(&[]);

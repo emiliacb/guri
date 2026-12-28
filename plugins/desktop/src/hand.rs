@@ -37,6 +37,11 @@ pub struct Spot {
 }
 
 impl Spot {
+    pub fn read(node: &Value) -> Option<Self> {
+        let side = usize::from(string(node, "side") == side_name(1));
+        Some(Self { side, i: node.get("i").and_then(Value::as_u64)? as usize, join: crate::draw::is(node, "join"), link: crate::draw::is(node, "link"), before: None })
+    }
+
     fn told(self) -> Value {
         json!({ "side": side_name(self.side), "i": self.i as i64, "join": self.join, "link": self.link, "before": self.before.map_or(Value::Null, |before| Value::from(before as i64)) })
     }
@@ -382,13 +387,14 @@ impl Places {
         inside.min(full - wide - PAD).max(PAD)
     }
 
-    /// Leaves it where it was seen to go. If it `cancels` it goes back to where it was.
+    /// Leaves it where it was seen to go. If it `cancels`, or if it is out of the sidebars, it goes back to where it was.
     fn leave(&mut self, cancels: bool, clock: f64) {
         let Some(hand) = self.hand.take() else { return };
         let speed = if cancels { [0.0; 2] } else { hand.past.speed(clock) };
         let is_thrown = speed[0].hypot(speed[1]) > THROW;
         let calm = self.calm.get();
-        let to = if cancels { hand.from } else { hand.to };
+        let is_back = cancels || hand.over.is_none();
+        let to = if is_back { hand.from } else { hand.to };
         let Some(at) = self.flies.iter().position(|fly| fly.id == hand.id) else { return };
         let how = if is_thrown { THROWN } else { MOVE };
         let fly = &mut self.flies[at];
@@ -408,7 +414,7 @@ impl Places {
         if !is_favorite {
             self.lands(&hand.id);
         }
-        self.tell(json!(["place", if cancels { Value::Null } else { to.told() }]));
+        self.tell(json!(["place", if is_back { Value::Null } else { to.told() }]));
         if calm || is_favorite {
             self.lay(false, None);
             if let Some(part) = self.parts.iter_mut().find(|part| part.group.has(&hand.id)) {

@@ -124,7 +124,7 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: number }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any, index: number) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any, index: number) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
@@ -146,7 +146,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
-    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
+    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over };
     const on = does(row, index);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
