@@ -1,7 +1,7 @@
 //! What a conversation says of where it is scrolled: that the end is far, and that the person is near what is drawn first or last.
 use std::cell::Cell;
 
-use rune::El;
+use rune::{El, Tx};
 use rune::rune_json::{Value, json};
 
 use super::is;
@@ -41,4 +41,23 @@ pub fn scrolled(made: El, node: &Value) -> El {
         }
         tx.live_only();
     })
+}
+
+/// What a tree with more or other messages than the one before says of the conversation.
+fn kept(tree: &Value) -> Option<u64> {
+    tree.get("keeps").and_then(Value::as_u64).or_else(|| tree.get("in")?.as_array()?.iter().find_map(kept))
+}
+
+/// When more are drawn at one end, what is read stays where it is, also while the person scrolls, when Rune holds nothing by itself.
+pub fn keep(before: Option<&Value>, after: &Value, tx: &mut Tx) {
+    if before.and_then(kept).is_none_or(|was| kept(after).is_none_or(|is| is == was)) {
+        return;
+    }
+    tx.read_elements(|_: &mut Ui, all, tx| {
+        let tops = |start: &'static str| all.iter().filter_map(move |one| Some((one.key.as_deref().filter(|key| !one.exiting && key.starts_with(start))?, one.rect[1])));
+        let Some((_, top)) = tops("thread ").next() else { return };
+        if let Some((key, _)) = tops("around ").filter(|(_, y)| *y >= top).min_by(|a, b| a.1.total_cmp(&b.1)) {
+            tx.keep_on_screen(key);
+        }
+    });
 }

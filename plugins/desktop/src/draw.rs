@@ -16,7 +16,7 @@ use crate::reading;
 use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
-mod ends;
+pub mod ends;
 mod sticky;
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
