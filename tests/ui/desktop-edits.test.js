@@ -99,7 +99,8 @@ test("a change that cannot be saved after its conversation was left says so, and
 });
 
 test("what waits for its image is not sent when a message begins to be changed meanwhile, or is left", async () => {
-  const { app, window } = desktop.state;
+  const { app } = desktop;
+  const { window } = desktop.state;
   const { call } = app;
   const before = guri.find("true").length;
   for (const [first, then] of [[() => {}, () => press(`change ${id}`)], [() => press(`change ${id}`), () => press("cancel the change")]]) {

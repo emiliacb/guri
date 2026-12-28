@@ -2,6 +2,7 @@
 import { formDialog } from "./form.js";
 import { element } from "./element.js";
 import { keep } from "./keep.js";
+import { phone } from "./phone.js";
 
 const KEPT = "guri workspaces";
 
@@ -26,12 +27,13 @@ export function createWorkspaces({ call, copy }) {
   const list = element("div", "squares");
   const plus = Object.assign(element("button", "square add", "+"), { type: "button", title: "Add a workspace" });
   let mine = location.host;
+  /** This one first, and the others in the order in which they were added. */
+  const all = () => [{ name: mine, address: location.origin }, ...read().filter(({ address }) => address !== location.origin)];
 
   function draw() {
-    const others = read();
-    node.hidden = !others.length;
-    document.documentElement.toggleAttribute("data-workspaces", others.length > 0);
-    keep(list, [{ name: mine, address: location.origin }, ...others.filter(({ address }) => address !== location.origin)], {
+    node.hidden = all().length < 2;
+    document.documentElement.toggleAttribute("data-workspaces", !node.hidden);
+    keep(list, all(), {
       key: ({ address }) => address,
       make: ({ address }) => Object.assign(element("a", "square"), { href: address, rel: "noreferrer" }),
       update(square, { name, address }) {
@@ -66,5 +68,7 @@ export function createWorkspaces({ call, copy }) {
   }, () => {});
   addEventListener("storage", ({ key }) => { if (key === KEPT) draw(); });
   draw();
-  return { add };
+  const items = () => all().length < 2 ? [] : all().map(({ name, address }) => ({ title: name, checked: address === location.origin, run() { if (address !== location.origin) location.assign(address); } }));
+  /** The groups of the menu of the person: the workspaces where there is no room for the column, and to add one. That waits until the menu has given back the keys. */
+  return { options: () => [...(phone.matches && items().length ? [items()] : []), [{ title: "Add a workspace", image: "plus", run: () => setTimeout(add) }]] };
 }

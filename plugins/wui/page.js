@@ -38,6 +38,7 @@ import { addTooltip } from "./tooltip.js";
 import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
+import { createWorkspaces } from "./workspaces.js";
 
 const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
@@ -393,6 +394,7 @@ function openChat(app) {
     me.addEventListener("click", () => openMenu("", [
       [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
+      ...workspaces.options(),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, look: "mine", close: focusField }));
     nodes.left.append(me);
@@ -543,6 +545,7 @@ const loaded = code(); // of what was loaded, and not of what is there after a l
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 app.onStartOver = startOver;
+const workspaces = createWorkspaces({ call: app.call, copy: (text) => copy(text).then(() => true, () => false) });
 const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, ({ status }) => {
   if (status === 401) for (const key in saved) delete saved[key]; // who logs in now can be another person
