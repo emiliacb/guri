@@ -3,7 +3,7 @@ import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embe
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
-import { composerTree } from "./composer.js";
+import { composerTree, machineTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
 import { CORNER, FLOATING, act, button, col, icon, part, row, text } from "./elements.js";
@@ -26,7 +26,7 @@ import { DRAWER, sideTree } from "./sides.js";
 import { headColumn, pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
-import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { PAGE, WIDE, threadTree, workTree } from "./thread.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -266,7 +266,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
-    window.show("machines", machinesTree(app));
+    window.show("machines", machineTree(app));
     if (!settings.isOpen()) drawSides().trees();
   }
 
@@ -381,7 +381,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (!writing.press(value) && value === "escape") focus = "";
     },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
-    host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
+    host: () => menu.open(app.computer().lines.join("\n"), () => [app.hosts(state.channel ?? state.to)].filter((one) => one.length), { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
       navigation.choose("right", path || undefined);

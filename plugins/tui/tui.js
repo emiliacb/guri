@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, createApp, createNavigation, createPreviews, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -319,10 +319,9 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
-    const quiet = work ? [] : machineLines(app.machines(state.channel));
-    moves = quiet.some((line) => line.moves);
-    const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
-    const extra = (reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))])).map((text) => rowOf({ text, run: stop }));
+    const computer = app.computer();
+    moves = computer?.moves;
+    const extra = (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     const fromEnd = ({ start }) => all.length - start - (start > thread.split ? extra.length : 0);
@@ -361,8 +360,9 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
-    const host = app.host(state.channel ?? state.to);
+    const host = computer?.host;
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
+    if (computer?.lines.length && !view) status.push(paint(computer.mark === "failed" ? 31 : 90, short(clean(computer.lines.join(" · ")), Math.max(10, width - Bun.stringWidth(status.map(textOf).join("")) - 2))), "  ");
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));

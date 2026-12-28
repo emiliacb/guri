@@ -30,7 +30,7 @@ afterAll(async () => {
   guri.close();
 });
 
-test("the terminal says what a machine does in the place of the work, and in a quiet line without it", async () => {
+test("the terminal says what a machine does in the place of the work, and over the field without it", async () => {
   const { press, sees, shown } = terminal;
   await until(() => !shown().includes("Message…"));
   expect(shown()).not.toContain("computer");
@@ -62,14 +62,17 @@ test("the page says it in the same words and places", async () => {
   const { cdp, errors, login, open, opens, value, write } = browser;
   const text = () => value('document.querySelector("#thread").innerText');
   const says = (words) => until(async () => (await text()).includes(words), words);
-  const quiet = () => value('document.querySelector(".machines").innerText');
+  const quiet = () => value('(() => { const host = document.querySelector("#where .host"); return host.checkVisibility() ? host.ariaLabel : ""; })()');
+  const marked = (mark) => until(() => value(`document.querySelector("#where .host").dataset.mark === "${mark}"`), `the button has the mark of ${mark}`);
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
   await does("starting");
   await open();
   await login();
   await write("#terminal");
   await opens("#terminal");
-  await until(async () => /^Starting the computer of guri for this channel · \d+s$/.test(await quiet()), "the quiet line");
+  await until(async () => /^Starting the computer of guri for this channel · \d+s$/.test(await quiet()), "the words of the button");
+  await marked("starting");
+  expect(await text()).not.toContain("computer");
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
   await write("@guri again");
@@ -82,10 +85,17 @@ test("the page says it in the same words and places", async () => {
   await says("one more answer");
   expect(await text()).not.toContain("computer");
   await does("asleep");
-  await says("The computer of guri is asleep. It wakes up when it has to run something");
+  await until(async () => await quiet() === "The computer of guri is asleep. It wakes up when it has to run something", "asleep");
+  await marked("asleep");
+  expect(await text()).not.toContain("computer");
+  await browser.click("#where .host");
+  await browser.has(".menu .label", "asleep");
   await shot("machine-asleep");
+  await browser.press("Escape");
+  await browser.gone(".menu");
   await does("failed", { text: "there is no <b>money</b>" });
-  await says("The computer of guri did not start: there is no <b>money</b>");
+  await until(async () => await quiet() === "The computer of guri did not start: there is no <b>money</b>", "failed");
+  await marked("failed");
   await write("#sales");
   await opens("#sales");
   await until(async () => await quiet() === "", "nothing of it in another channel");

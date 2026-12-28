@@ -181,7 +181,7 @@ export function createWork(guri) {
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
   }
 
-  const giveUp = (bot, work, { message }) => say(bot, work, { text: `${bot} could not finish: ${message}`, system: true, failed: true });
+  const giveUp = (bot, work, { message, reached, resets }) => say(bot, work, { text: reached ? `${bot} reached ${reached}` : `${bot} could not finish: ${message}`, system: true, failed: true, ...(resets && { resets }) });
 
   /** Does something, and again after a while if it fails and that can help. */
   async function trying(at, act) {

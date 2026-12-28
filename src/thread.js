@@ -45,7 +45,8 @@ function inOrder(messages) {
  * @returns {{ type: "message" | "reply" | "cleared", message?: any, again?: boolean, asks?: boolean }[]}
  */
 export function threadOf(messages, busy) {
-  const sorted = inOrder(messages);
+  // When an account has its limit again is said with the clock of who reads.
+  const sorted = inOrder(messages).map((one) => one.content.resets ? { ...one, content: { ...one.content, text: `${one.content.text}. It can go on at ${when(one.content.resets)}` } } : one);
   // What /clear answers. Only the last one gets a line: the bots do not see what is above it.
   const cleared = sorted.findLast(({ content }) => content.system && /starts? fresh\. The messages are still saved/.test(content.text));
   const items = [];

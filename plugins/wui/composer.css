@@ -13,6 +13,10 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 #where { position: relative; } /* on a phone the formats of what is selected go over it */
 #where .host { flex: none; --icon-button: 24px; }
 #where .host.missing { color: var(--bad); }
+#where .host[data-mark] { position: relative; }
+#where .host[data-mark]::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--quiet); }
+#where .host:is([data-mark="starting"], [data-mark="waking"])::after { background: var(--accent); }
+#where .host[data-mark="failed"]::after { background: var(--bad); }
 [data-by="pointer"] .ways { display: none; }
 
 /* ─── While no conversation is open ─── */
