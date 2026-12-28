@@ -155,7 +155,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (door.busy) return;
     else if (said.typed === "name") readInvitation(said.text);
     else if (said.act?.[0] === "invited") invited();
-    else if (said.act?.[0] === "login") login(said.act[1]);
+    else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
   window.send({ theme: COLORS, icons: ICONS });

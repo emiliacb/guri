@@ -101,7 +101,7 @@ export class Sessions {
         resolve(right);
       }).catch(reject) });
       if (this.line.length > MAX_IN_LINE) this.take(anyOf(this.longest())).reject(new Fatal("too many people are logging in. Try again in a moment", 429));
-      if (!this.isServing) this.serveLine();
+      if (!this.isServing) void this.serveLine();
     });
   }
 

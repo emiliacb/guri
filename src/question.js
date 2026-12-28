@@ -86,7 +86,7 @@ export function createQuestion({ app, field, edit }) {
       if (!needs) return false;
       const { channel } = state;
       const { at, marked } = progress(needs);
-      answer(needs, needs.questions[at].many ? [...marked, text] : text).then((taken) => { if (!taken && state.channel === channel && !field.text()) field.set(text); });
+      void answer(needs, needs.questions[at].many ? [...marked, text] : text).then((taken) => { if (!taken && state.channel === channel && !field.text()) field.set(text); });
       return true;
     },
   };

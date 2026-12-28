@@ -283,7 +283,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (typeof action.open === "string") return void opens()(action.open);
     if (action.save) return void download(path, input);
     const show = action.open && opens(); // before the path answers: a browser opens a tab only while the press lasts
-    edit(path, input).then((output) => {
+    void edit(path, input).then((output) => {
       show?.(addressOf(output?.open));
       if (Number.isInteger(output?.join)) go(output.join);
       if (view) app.refresh(view);

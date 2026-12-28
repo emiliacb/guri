@@ -234,7 +234,7 @@ async function startAll(account) {
       queue.splice(queue.indexOf(one), 1);
       one.resolve(made);
     } catch (error) {
-      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who))) continue;
+      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who).catch(() => false))) continue;
       if (Object.hasOwn(error, "code") && ["limit_reached", "rate_limited"].includes(error.code)) {
         one.took = false;
         account.refused = { error, until: Date.now() + (error.wait ?? REFUSED_MS) };
@@ -258,7 +258,7 @@ function ignite(who, how, act) {
   const one = { who, ...how, act, resolve, reject };
   account.queue.push(one);
   if (account.refused?.until > Date.now()) refuse(account, one);
-  startAll(account);
+  void startAll(account);
   return promise;
 }
 
@@ -512,7 +512,7 @@ async function runThere(program, who) {
       return await execute(who, id, { command: bash(script), env, input, seconds: limit, maxChars });
     } catch (error) {
       if (!error.passing) await kill(); // it can go on there, next to the one that is sent again
-      if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
+      if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`, { cause: error });
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);
     } finally {
@@ -534,7 +534,7 @@ export async function turn({ command, listener }, who) {
   const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
   machine.running++;
   who.signal.stopped.addEventListener("abort", stop); // not who.signal, which also ends when the gateway closes, and the program goes on then
-  if (who.signal.stopped.aborted) stop(); // while it was starting
+  if (who.signal.stopped.aborted) void stop(); // while it was starting
 
   /** @returns {Promise<number | undefined>} how the program ended, or nothing if the stream did before */
   async function follow() {
