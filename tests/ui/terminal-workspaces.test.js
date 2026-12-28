@@ -75,7 +75,18 @@ test("the row takes the keys: the arrows choose, Enter opens and Escape gives th
 test("a dot says that there is something new in the other one", async () => {
   expect(top()).toBe("1 Home   2 Office");
   two.send("@emilia look", { channel: two.enter("garden", "ana", true), author: "ana" });
-  await until(() => /2 Office \S/.test(top()), () => top());
+  await until(() => /2 Office ●1/.test(top()), () => top()); // it names her
+});
+
+test("the menu of the row moves one, and its number goes with it", async () => {
+  await press("\x0c", "\x0f"); // Ctrl+L and Ctrl+O
+  await click("Move this workspace");
+  await click("After Office");
+  await until(() => /^1 Office ●1 +2 Home$/.test(top()), () => top());
+  await press("\x0c", "\x0f");
+  await click("Move this workspace");
+  await click("Before Office");
+  await until(() => top().startsWith("1 Home"), () => top());
 });
 
 test("Ctrl+C keeps the sessions, each one by its address, and the next time nobody asks for a password", async () => {

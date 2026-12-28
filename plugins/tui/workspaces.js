@@ -1,4 +1,5 @@
 /** The row over all the rest, with the workspaces of the person in their order. With only one there is no row. */
+import { movesIn } from "guri/ui";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
@@ -8,23 +9,25 @@ const ACROSS = { left: -1, right: 1 };
 const NAME = 24;
 const NUMBERS = 9; // Alt and a number, because a terminal does not get the main key with one
 
-const says = ({ name }, i, isNew) => ` ${i < NUMBERS ? `${i + 1} ` : ""}${short(clean(name), NAME)}${isNew ? ` ${NEWS}` : ""} `;
+const says = ({ name }, i, { isNew, named }) => ` ${i < NUMBERS ? `${i + 1} ` : ""}${short(clean(name), NAME)}${isNew ? ` ${NEWS}${named || ""}` : ""} `;
 
 /**
  * @param {object} options
  * @param {() => { name: string, address: string }[]} options.list
  * @param {string} options.front the address of the one that is open
- * @param {(address: string) => boolean} options.hasNews
+ * @param {(address: string) => { isNew: boolean, named: number }} options.newsOf `named` is how many of the new messages name the person
  * @param {(address: string) => void} options.go
  * @param {() => void} options.add
  * @param {(address: string) => void} options.leave
+ * @param {(address: string, step: 1 | -1) => void} options.move
  * @param {(options: { title: string, run?: () => void, inside?: any[] }[]) => void} options.offer shows what to choose from
  */
-export function createRow({ list, front, hasNews, go, add, leave, offer }) {
+export function createRow({ list, front, newsOf, go, add, leave, move, offer }) {
   let all = list();
   let chosen; // the address of the one that has the keys
   let drawn; // what is on the screen
 
+  const moves = (address) => ({ title: address === front ? "Move this workspace" : "Move it", inside: movesIn(all, all.findIndex((one) => one.address === address), (step) => move(address, step)) });
   const adds = { title: "Add a workspace", run: () => add() };
   const leaves = (address) => ({ title: address === front ? "Leave this workspace" : "Leave it", inside: [{ title: "Leave", key: "it closes your session there, and your account stays", run: () => leave(address) }, { title: "Cancel", run() {} }] });
 
@@ -44,13 +47,13 @@ export function createRow({ list, front, hasNews, go, add, leave, offer }) {
         const one = chosen;
         row.leave();
         if (key === "enter") go(one);
-        else if (key === "ctrl+o") offer([...(one === front ? [] : [{ title: "Open", run: () => go(one) }]), leaves(one), adds]);
+        else if (key === "ctrl+o") offer([...(one === front ? [] : [{ title: "Open", run: () => go(one) }]), moves(one), leaves(one), adds]);
         else return key === "escape" || key === "up" || key === "down";
       }
       return true;
     },
     /** What the person can do with the one that is open. */
-    mine: () => all.length > 1 ? [adds, leaves(front)] : [adds],
+    mine: () => all.length > 1 ? [adds, moves(front), leaves(front)] : [adds],
     /** Alt and a number opens the one of that number. False if there is none. */
     goTo(key) {
       const { address } = (all.length > 1 && all[/^alt\+([1-9])$/.exec(key)?.[1] - 1]) || {};
@@ -59,7 +62,7 @@ export function createRow({ list, front, hasNews, go, add, leave, offer }) {
     },
     /** @param {number} width what does not fit at the left goes out, so the one that has the keys, or else the one in front, is always seen */
     draw(width) {
-      const items = all.map((one, i) => ({ address: one.address, text: says(one, i, one.address !== front && hasNews(one.address)) }));
+      const items = all.map((one, i) => ({ address: one.address, text: says(one, i, one.address === front ? {} : newsOf(one.address)) }));
       const at = items.findIndex(({ address }) => address === (chosen ?? front));
       let first = at;
       for (let used = 0; first >= 0 && (used += Bun.stringWidth(items[first].text) + 1) <= width; first--);

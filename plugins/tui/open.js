@@ -100,11 +100,8 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     const { address } = state;
     const { app } = state.open.get(address);
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
-    const hasNews = (other) => {
-      const one = state.open.get(other)?.app;
-      return Boolean(one?.places().some(({ id }) => one.unseen(id) > 0));
-    };
-    screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, hasNews, go, add, leave } });
+    const newsOf = (other) => state.open.get(other)?.app?.news() ?? {};
+    screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, newsOf, go, add, leave, move } });
     if (closed) screen.stop();
   }
 
@@ -133,6 +130,11 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     if (found.address === state.address) throw new Error("This is the one that is open");
     return await enter(found.address, found) && found.address;
   });
+
+  function move(address, step) {
+    workspaces.move(address, step);
+    screen.redraw();
+  }
 
   /** Closes the session of a workspace here, and takes it out of the row. */
   async function leave(address) {
