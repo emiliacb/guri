@@ -63,10 +63,10 @@ export function createOffers(guri) {
     }
   }
 
-  /** Whether an agent can offer to a person, in the private conversation of the two, to ask somebody who is not in it: only another person with access. */
+  /** Whether an agent can offer to a person, in the private conversation of the two, to ask somebody who is not in it: only another person with access who is not a guest. */
   function canAsk(bot, person, path, name) {
     const { model, password } = guri.agent(name) ?? {};
-    return !model && Boolean(password) && [bot, person].every((one) => guri.pair(path)?.some((other) => other.name === one));
+    return !model && Boolean(password) && !guri.people.isGuest(name) && [bot, person].every((one) => guri.pair(path)?.some((other) => other.name === one));
   }
 
   /** Opens the chat of an offer. Who accepts one for themselves does it for the other person: the one of the conversation, or who wrote the message. @returns {number} its channel */
@@ -116,6 +116,7 @@ export function createOffers(guri) {
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
       const name = String(to).replace(/^@/, "");
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name) && !(tool && canAsk(bot, who.starter, message.path, name))) throw new Fatal(`${name} is not in this conversation`, 400);
+      if (guri.people.isGuest(name)) throw new Fatal(`${name} is a guest, and nobody asks them for tasks`, 400);
       const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
@@ -185,11 +186,11 @@ export const offersPaths = (guri, messageOf) => ({
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {
-    by: "person", params: ["id", "accept", "to?", "goal?"], help: "accept the task that a message offers, with accept true and the to and the goal that the person saw, which opens its chat, or dismiss it with false. Only once, for everybody there",
+    by: "member", params: ["id", "accept", "to?", "goal?"], help: "accept the task that a message offers, with accept true and the to and the goal that the person saw, which opens its chat, or dismiss it with false. Only once, for everybody there",
     run: ({ id, ...answer }, who) => guri.offers.answer(messageOf(id, who), answer, who),
   },
   "PUT /channels/:channel/hearers/:plugin": {
-    by: "person", params: ["channel", "plugin", "on"], help: "let a plugin hear what is written in a channel, or not, with on true or false. It is off until everybody who is there turns it on",
+    by: "guest", params: ["channel", "plugin", "on"], help: "let a plugin hear what is written in a channel, or not, with on true or false. It is off until everybody who is there turns it on",
     run({ channel, plugin, on }, { person }) {
       const id = guri.enter(channel, person);
       guri.offers.turn(id, plugin, on, person);

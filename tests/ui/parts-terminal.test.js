@@ -53,6 +53,16 @@ test("a title goes to the other sidebar with the mouse, and Ctrl+Z takes it back
   await press("\x15");
 });
 
+test("in a narrow terminal the way to take it back fits whole", async () => {
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  terminal.screen.terminal.resize(60, 20);
+  await until(() => seen().split("\n").some((row) => row.includes("Ctrl+Z undoes it") && Bun.stringWidth(row) <= 60));
+  await press(UNDO);
+  terminal.screen.terminal.resize(160, 40);
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
+  expect(sideOf("favorites")).not.toBe("right");
+});
+
 test("on the words of another title it is its tab, after them it goes over it, and a click puts one in front", async () => {
   await drag("Direct messages", spotOf("Channels"), "Direct messages: together with Channels");
   await until(() => together() === "channels+direct");
