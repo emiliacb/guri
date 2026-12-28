@@ -59,7 +59,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
     /**
      * Opens GET /events. It throws if the gateway does not give it.
      * @param {(event: string, data: any, id?: number) => void} onEvent
-     * @param {number} [after] the id of the last message that arrived, for what was missed since
+     * @param {number | string} [after] the id of the last message that arrived, for what was missed since. With a colon and its `at`, `hello` says in `other` if the data is another one
      * @returns {Promise<{ cut: Promise<void> }>} once it is open, with what ends when it is cut
      */
     async listen(onEvent, after) {
