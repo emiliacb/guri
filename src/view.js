@@ -20,7 +20,7 @@ export const line = (value) => String((Array.isArray(value) ? value.map(written)
 /** A time as it is written here. An hour alone is the next one that there is. */
 function timeOf(written) {
   const [, hour, minute] = written.match(/^(\d\d?):(\d\d)$/) ?? [];
-  if (!(hour < 24 && minute < 60)) return Date.parse(written.replace(" ", "T"));
+  if (!(hour < 24 && minute < 60)) return Date.parse(/^\d{4}-\d\d-\d\d$/.test(written) ? `${written}T00:00` : written.replace(" ", "T")); // a day alone would be the one of London
   const at = new Date();
   if (at.setHours(hour, minute, 0, 0) <= Date.now()) at.setDate(at.getDate() + 1);
   return at.getTime();
@@ -36,10 +36,10 @@ export function stepped(written, part, by) {
   return at.toLocaleString("sv").slice(0, 16);
 }
 
-/** The day and the hour that a picker is on: the ones that are written, or now if that is no time. */
+/** The day and the hour that a picker is on: the ones that are written, the day alone while its hour is half written, or now. */
 export function pickedIn(written) {
-  const at = stepped(written, "Date", 0);
-  return (/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(at) ? at : new Date().toLocaleString("sv")).slice(0, 16).split(" ");
+  const all = [written, written.trim().slice(0, 10)].map((one) => stepped(one, "Date", 0));
+  return (all.find((one) => /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(one)) ?? new Date().toLocaleString("sv")).slice(0, 16).split(" ");
 }
 
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */

@@ -69,6 +69,11 @@ test.skipIf(!findProgram())("the date of its form is chosen in a calendar, with 
   const date = () => desktop.state.window.field("form 1").text;
   const picks = (name) => desktop.nodes().some((node) => node.key === name && node.checked);
   const before = date();
+  const chosen = `2099-03-28 ${before.slice(11, 13)}:30`;
+  await desktop.press("pick 1");
+  await sees("January 2099");
+  await desktop.press("pick 1");
+  await until(() => !shown().includes("January 2099"));
   await desktop.press("pick 1");
   await desktop.press("next month");
   expect(date()).toBe(before); // only looked at
@@ -80,14 +85,14 @@ test.skipIf(!findProgram())("the date of its form is chosen in a calendar, with 
   await key("tab");
   for (const one of ["down", "right", "pagedown"]) await key(one);
   await key("enter");
-  expect(date()).toBe("2099-03-28 09:30");
+  expect(date()).toBe(chosen);
   await until(() => !shown().includes("March 2099"));
   await key("down");
   await sees("March 2099");
   if (process.env.PICTURES) await ask({ picture: join(process.env.PICTURES, `window-calendar-keys-${DARK ? "dark" : "light"}.png`) });
   await key("left");
   await key("escape");
-  expect(date()).toBe("2099-03-28 09:30"); // as it was
+  expect(date()).toBe(chosen); // as it was
   await desktop.press("pick 1");
   if (process.env.PICTURES) await ask({ picture: join(process.env.PICTURES, `window-calendar-${DARK ? "dark" : "light"}.png`) });
   await key("backspace");

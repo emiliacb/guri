@@ -32,6 +32,7 @@ export function createForm({ window, redraw, focus, menu }) {
 
   const does = {
     pick(i) {
+      if (picker) return does.picked();
       picker = createPicker({ field: `date ${i}`, read: () => window.field(keyOf(i)).text, write: (text) => window.write(keyOf(i), text), close: does.picked });
       focus(keyOf(i));
     },
@@ -81,6 +82,7 @@ export function createForm({ window, redraw, focus, menu }) {
      */
     open(asked) {
       if (form) window.forget(...form.fields.map((_, i) => keyOf(i)));
+      picker = undefined;
       const fields = (asked.fields ?? []).flatMap((one) => one.again ? [one, { ...one, again: "again" }] : [one]);
       form = { ...asked, fields, chosen: fields.map(({ value }) => value), problem: "" };
       fields.forEach((one, i) => { if (isWritten(one)) window.write(keyOf(i), String(one.value ?? "")); });

@@ -146,5 +146,7 @@ test("a written time moves by its parts, and a month without that day gives its 
   expect(stepped("2028-02-29 09:00", "FullYear", 1)).toBe("2029-02-28 09:00");
   expect(stepped("2027-01-31 23:30", "Minutes", 30)).toBe("2027-02-01 00:00");
   expect(pickedIn("2027-01-31 09:00")).toEqual(["2027-01-31", "09:00"]);
+  expect(pickedIn("2027-01-31")).toEqual(["2027-01-31", "00:00"]);
+  expect(pickedIn("2027-01-31 09:")).toEqual(["2027-01-31", "00:00"]);
   expect(pickedIn("some day")[0]).toMatch(/^\d{4}-\d\d-\d\d$/);
 });
