@@ -100,13 +100,15 @@ export function readingPaths(guri) {
       run({ name, inside, mine }, who) {
         const root = channelOf(guri, who.plugin);
         const person = personOf(who);
-        const home = guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
-        if (name === undefined) return { id: home };
         const above = inside ? guri.pathOf(inside, person) : root;
+        const isApart = name !== undefined && (mine || guri.members.onlyOf(above) === person);
+        if (isApart) guri.channelId(root); // it is there, but nobody joins it: where channels start private, only the first one could
+        const home = isApart ? undefined : guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
+        if (name === undefined) return { id: home };
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
         const wanted = String(name).trim().toLowerCase();
-        if (wanted === titleOfFirst(guri, root)) {
+        if (!isApart && wanted === titleOfFirst(guri, root)) {
           if (above === root) return { id: home, path: root, made: false };
           throw new Fatal(`there is already a page called ${wanted}`, 409);
         }
