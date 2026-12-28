@@ -20,7 +20,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   let door = {};
   let ways = [];
   let code; // of an invitation
-  let empty; // there is no owner yet
+  let first; // whether there is no owner yet, as the gateway says of that code
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
 
   /**
@@ -43,7 +43,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   function showDoor(how = {}) {
     door = how;
     window.show("over");
-    window.show("root", doorTree({ ways, code, empty, ...door }));
+    window.show("root", doorTree({ ways, code, first, ...door }));
     window.send({ keys: code ? { escape: ["invited"] } : {} });
     window.send({ focus: how.problem === undefined ? "name" : "password" });
   }
@@ -56,7 +56,6 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     kept.createApp = createApp;
     kept.app = ready(createApp({ url, unix }, { state: kept.state, quit: () => kept.quit() }));
     ways = await kept.app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
-    ({ empty } = await kept.app.call("GET /health").catch(() => ({})));
   }
 
   /** Who logs out goes back to the door. To close the window is not to log out. */
@@ -77,11 +76,17 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   /** With an invitation the door asks for a new password. Without one, it is the door of always. */
   function invited(given, problem) {
     code = given;
+    first = false;
     trying.abort();
     window.forget("name", "password");
     window.show("root"); // or the same door would not make them again
     showDoor({ problem });
     window.send({ focus: "name" });
+    if (given) kept.app.call("POST /invites/read", { code }).then((invite) => {
+      if (!invite.first || code !== given) return;
+      first = true;
+      showDoor(door);
+    }, () => {}); // the login says what is wrong with it
   }
 
   /** Who pastes an invitation as their username has not written it yet. */

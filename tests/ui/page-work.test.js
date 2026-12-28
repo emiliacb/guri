@@ -79,10 +79,8 @@ test("the chat of an agent is over its chats, which stay when it is open", async
   await opens("#sales");
 });
 
-test("the keys choose a chat and open it, and the tabs over them", async () => {
+test("the keys choose a chat and open it, and the avatars over them", async () => {
   await press("ArrowRight");
-  await has("#right .part-tab.chosen", "Agents");
-  await press("ArrowDown");
   await has("#right .agent.chosen", "All");
   expect(await value('getComputedStyle(document.querySelector("#right .agent.chosen")).boxShadow')).not.toBe("none");
   await press("ArrowDown");
