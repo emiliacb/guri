@@ -12,7 +12,7 @@ const problem = (status, message, more) => Response.json({ error: { code: status
 const wrong = (error, status = 400) => Response.json({ error, error_description: "SAID-BY-GOOGLE" }, { status });
 const hashOf = (text) => new Bun.CryptoHasher("sha256").update(text).digest("base64url");
 
-export function openGoogle(redirect) {
+function openGoogle(redirect) {
   const fake = { redirect, email: "emilia@example.com", leaves: [], asked: [], codes: new Map(), grants: new Map(), passes: new Map(), revoked: [], requests: [], mails: [], sent: [], drafts: [], events: [], zone: "America/Montevideo" };
   const nameOf = (what) => `${what}-${crypto.randomUUID()}`;
 

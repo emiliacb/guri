@@ -3,7 +3,7 @@
 /**
  * How many device pixels can differ in each element, of two for each point. They are the most that a real run has, and not 0 because Chrome and Rune do not draw the edges the same: a letter begins at a fraction of a pixel that each one rounds (`word`, and so any element can be one pixel away), and the shadow of a menu ends in another step of grey over the avatar that is below it (`box`).
  */
-export const LIMITS = { word: 2, icon: 0, box: 10 };
+const LIMITS = { word: 2, icon: 0, box: 10 };
 
 /** The same while something grows or fades: a line that is between two pixels, as the one below the icon of the wiki, which is 14 wide, goes to one or to the other. */
 export const MOVING = { word: 8, icon: 14, box: 26 };
@@ -31,7 +31,7 @@ export const KNOWN = [
 ];
 
 /** Every word, icon and box that is seen, with its place. */
-export function elements() {
+function elements() {
   const found = [];
   /** What is dark behind a dialog is seen through it. */
   const seen = (node, { x, y, width, height }) => [0.1, 0.5, 0.9].every((part) => {
@@ -87,7 +87,7 @@ export function elements() {
 }
 
 /** @param {{ data: Uint8ClampedArray, width: number, height: number }[]} pictures of the page and of the window @param {any[]} known @returns {any[]} what differs in each element */
-export function differences([page, window], found, known, few, colors) {
+function differences([page, window], found, known, few, colors) {
   const special = known.filter(({ limit }) => limit);
   const around = special.filter(({ around }) => around).flatMap((one) => [...document.querySelectorAll(one.at)].filter((node) => node.checkVisibility()).map((node) => [one, node.getBoundingClientRect()]));
   const knownOf = (node, x, y) => around.find(([{ around }, box]) => x > box.left - around && x < box.right + around && y > box.top - around && y < box.bottom + around)?.[0] ?? special.find(({ at }) => node?.closest(at));

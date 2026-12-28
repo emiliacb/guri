@@ -33,7 +33,7 @@ export function eventOf({ type = "TypeError", value = "card is undefined", tags 
   };
 }
 
-export function openSentry() {
+function openSentry() {
   const fake = { requests: [], issues: [], events: {}, keys: { [KEY]: SCOPES }, organizations: [ORGANIZATION], allowed: Infinity, windowMs: 1_000, people: [["1", "Ana García"], ["2", "Bo"]], used: new Map() };
 
   /** The answer of a list, with the page in the header Link. */
