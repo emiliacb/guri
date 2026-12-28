@@ -376,7 +376,12 @@ export function createPaths(guri) {
         return isKept(guri, name, model) ? giveSecret(name, model, whole) : guri.connect(name, model, whole);
       },
     },
-    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
+    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps",
+      run({ name, model }, who) {
+        if (!guri.agent(own(name, who)).subscriptions[model]) throw new Fatal(`you have not connected ${model}`, 404);
+        return isKept(guri, name, model) ? giveSecret(name, model, "") : guri.connect(name, model, null);
+      },
+    },
     ...keptPaths(guri),
     ...bridgesPaths(guri),
     ...laterPaths(guri),

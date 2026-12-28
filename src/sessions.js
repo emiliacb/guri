@@ -223,8 +223,10 @@ export class Sessions {
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
     this.removals.set(name, (this.removals.get(name) ?? 0) + 1);
+    const hadAccess = Boolean(guri.agent(name).password);
     guri.editPassword(name, null, by);
-    guri.sql("DELETE FROM invites WHERE agent = ?", name);
+    const invited = guri.sql("DELETE FROM invites WHERE agent = ? RETURNING code", name).length;
+    if (!hadAccess && !invited) throw new Fatal(`${name} cannot log in already`, 409);
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out

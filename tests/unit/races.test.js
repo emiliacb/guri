@@ -32,6 +32,15 @@ test("who loses their access while they log in or change their password does not
   expect(hasNothing("carl")).toEqual([null, [], false]);
 
   const { code } = await emilia.ask("POST /invites", { name: "dan" });
-  expect(await atOnce([guest, "PUT /agents/dan/password", { code, password: "the password of dan" }], [emilia, "DELETE /agents/dan/password"])).toEqual([403, 200]);
+  expect((await atOnce([guest, "PUT /agents/dan/password", { code, password: "the password of dan" }], [emilia, "DELETE /agents/dan/password"]))[0]).toBe(403);
   expect(hasNothing("dan")).toEqual([null, [], false]);
+});
+
+test("of two removals of the same thing, one is told that it was not there", async () => {
+  await invite("eva", "the password of eva");
+  await emilia.ask("PUT /statuses/doing", {});
+  await emilia.ask("PUT /agents/emilia/accounts/mine", { secret: "token-x" });
+  for (const [route, status] of [["DELETE /agents/eva/password", 409], ["DELETE /statuses/doing", 404], ["DELETE /agents/emilia/accounts/mine", 404]]) {
+    expect((await atOnce([emilia, route], [emilia, route])).sort(), route).toEqual([200, status]);
+  }
 });

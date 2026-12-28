@@ -124,7 +124,7 @@ const ROUTES = {
   "PUT /channels/terminal/subscription": [{ level: "all" }, 401, 200, 200],
   "GET /statuses": [undefined, 401, 200, 200],
   "PUT /statuses/doing": [{}, 401, 200, 200],
-  "DELETE /statuses/doing": [undefined, 401, 200, 200],
+  "DELETE /statuses/doing": [undefined, 401, 200, 404],
   "GET /board": [undefined, 401, 200, 200],
   "GET /board/short": [undefined, 401, 200, 200],
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
