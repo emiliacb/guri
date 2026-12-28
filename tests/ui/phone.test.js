@@ -540,4 +540,19 @@ test("a setting with a long choice leaves room to read what it is", async () => 
   await has("#header");
 });
 
+test("the filters of a board are not under the camera of a phone on its side", async () => {
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { left: 47, right: 47 } });
+  await size(700, 360);
+  await value("location.hash = '#/board'");
+  await tap(".filter-button");
+  await has(".sheet .choice", "Any time");
+  await still();
+  const { left, right } = await boxOf(".sheet .choice");
+  expect([left >= 47, right <= 653]).toEqual([true, true]);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".sheet .choice");
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  await size(390, 760);
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
