@@ -7,8 +7,9 @@
  */
 import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
+import { deleteChannel, empty } from "./deleting.js";
 import { sizesIn } from "./gateway.js";
-import { titleOfFirst } from "./titles.js";
+import { placeName } from "./rows.js";
 
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
@@ -43,8 +44,8 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, title, data } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, title, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, data } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
@@ -65,14 +66,32 @@ export function readingPaths(guri) {
     return message;
   }
 
-  /** Without what it had, but with its row: without one the next message could get its id, and no screen would get that one. */
-  function empty({ id, channel, author }) {
-    guri.save({ id, channel, author, content: {} });
-    guri.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
-    guri.onChange({ id, channel });
-  }
-
   const authorOf = (who) => who.tool ? who.bot : who.person;
+
+  /** What a plugin attached in the conversations that who asks can read now. `data` is only for that plugin. */
+  function attachedTo(who, id) {
+    const channels = JSON.stringify(readable(who).map((path) => guri.channelId(path)));
+    return guri.find("m.channel IN (SELECT value FROM json_each(?1)) AND m.content ->> '$.attaches' = 1 AND (?2 IS NULL OR m.id = ?2)", channels, id ?? null)
+      // One whose key is not open has none, and what is older than the name of a person was of who had it before.
+      .filter(({ path, at, content }) => content.attached?.plugin === who.plugin && at >= guri.sessions.sinceOf(path, personOf(who)));
+  }
+  const attachmentOf = (message, who) => {
+    const { id, channel, path, at, content: { attached } } = message;
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, data: attached.data };
+  };
+  function oneAttached(id, who) {
+    const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];
+    if (!message) throw new Fatal("there is nothing like that in the conversations that you can read", 404);
+    return message;
+  }
+  /** One that who asks asked for, also if they cannot read its conversation anymore. */
+  function ownAttached(id, who) {
+    const person = personOf(who);
+    const [message] = guri.find("m.id = ? AND m.content ->> '$.attaches' = 1", Number(id));
+    if (message?.content.attached?.plugin === who.plugin && message.content.attached.asked === person && message.at >= guri.sessions.sinceOf(message.path, person)) return message;
+    oneAttached(id, who); // who cannot read it does not learn that it is there
+    throw new Fatal("only who asked for it can stop sharing it", 403);
+  }
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
   /** The ones of those channels that who asks can read and are chats, with the message that opened each one. Not the ones between people: what reads them sends their messages to a model. */
@@ -85,7 +104,7 @@ export function readingPaths(guri) {
     "own/read": {
       by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
       run(_, who) {
-        const pages = seen(who).sort().map((path) => ({ id: guri.channelId(path), path }));
+        const pages = seen(who).map((path) => ({ id: guri.channelId(path), path }));
         const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
         const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
         const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
@@ -96,27 +115,22 @@ export function readingPaths(guri) {
       },
     },
     "own/open": {
-      by: "plugin", params: ["name?", "inside?", "mine?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
+      by: "plugin", params: ["name", "inside?", "mine?"], help: "get the person who asks in a new or old channel inside the one of its view. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
       run({ name, inside, mine }, who) {
         const root = channelOf(guri, who.plugin);
         const person = personOf(who);
         const above = inside ? guri.pathOf(inside, person) : root;
-        const isApart = name !== undefined && (mine || guri.members.onlyOf(above) === person);
+        const isApart = mine || guri.members.onlyOf(above) === person;
         if (isApart) guri.channelId(root); // it is there, but nobody joins it: where channels start private, only the first one could
-        const home = isApart ? undefined : guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
-        if (name === undefined) return { id: home };
+        else if (guri.exists(root)) guri.join(root, person);
+        else guri.create(root, person);
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
-        const wanted = String(name).trim().toLowerCase();
-        if (!isApart && wanted === titleOfFirst(guri, root)) {
-          if (above === root) return { id: home, path: root, made: false };
-          throw new Fatal(`there is already a page called ${wanted}`, 409);
-        }
-        const path = `${above}/${wanted}`;
+        const path = guri.pathOf(`${above}/${String(name).trim()}`, person);
         const made = !guri.exists(path);
         if (made && mine) {
           guri.readConfig();
-          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [guri.pathOf(path, person)]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
+          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [path]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
           guri.addMember(path, person);
           return { id: guri.channelId(path), path, made };
         }
@@ -160,7 +174,7 @@ export function readingPaths(guri) {
         if (Number(to) === message.channel) return { id: message.id };
         const moved = guri.db.transaction(() => { // written again and not moved: the seal of a message is of its channel
           const saved = guri.save({ channel: Number(to), author: message.author, content: message.content });
-          empty(message);
+          empty(guri, message);
           return saved;
         })();
         guri.refreshViewOf(path);
@@ -171,8 +185,17 @@ export function readingPaths(guri) {
       by: "plugin", params: ["channel", "id"], help: "delete one of the messages with data",
       run({ channel, id }, who) {
         const message = withData(channel, id, who);
-        empty(message);
+        empty(guri, message);
         guri.refreshViewOf(guri.channelPath(message.channel));
+        return {};
+      },
+    },
+    "own/delete": {
+      by: "plugin", params: ["channel"], help: "delete one of the channels inside the one of its view, with all that was said in it. What it has inside goes one level up",
+      async run({ channel }, who) {
+        const path = pathOwn(channel, who);
+        if (path === channelOf(guri, who.plugin)) throw new Fatal("there is no channel like that", 404);
+        await deleteChannel(guri, Number(channel), authorOf(who));
         return {};
       },
     },
@@ -208,6 +231,50 @@ export function readingPaths(guri) {
         return {};
       },
     },
+    "attached/put": {
+      by: "plugin", params: ["name", "about", "does", "path", "data"], help: "attach something in the conversation where it is asked for, which everybody there sees, with a button: does is open or save, and path, one of its own, gets the id of the message",
+      run({ name, about, does, path, data }, who) {
+        if (guri.paths.get(path)?.plugin !== who.plugin || !["open", "save"].includes(does)) throw new Fatal("the button is of a path of the plugin, and opens or saves", 400);
+        const person = personOf(who);
+        // A chat between two agents is read by no person: it goes where the person asked for it.
+        const place = guri.chats.placesOf(who.channel).find((one) => guri.isIn(person, one));
+        if (!place) throw new Fatal("there is no conversation of yours to attach it in", 403);
+        const attached = { plugin: who.plugin, about: String(about), does, path, data, asked: person };
+        const message = guri.dispatch({ channel: guri.channelId(place), author: authorOf(who), content: { text: String(name), attaches: true, attached, quiet: true, sent: true } });
+        return { id: message.id, place: placeName(guri, place, person) };
+      },
+    },
+    "attached/list": {
+      by: "plugin", help: "what it attached in the conversations that who asks can read, each with its id, where it is and its data",
+      run: (_, who) => attachedTo(who).map((message) => attachmentOf(message, who)),
+    },
+    "attached/read": {
+      by: "plugin", params: ["id"], help: "one of those, if who asks can read its conversation now",
+      run: ({ id }, who) => attachmentOf(oneAttached(id, who), who),
+    },
+    "attached/asked": {
+      by: "plugin", help: "what it attached for who asks in conversations that they cannot read anymore, each with its id and its data",
+      run(_, who) {
+        const person = personOf(who);
+        const read = new Set(readable(who));
+        return guri.find("m.content ->> '$.attaches' = 1") // an encrypted one says who asked only once it is read
+          .filter(({ path, at, content: { attached } }) => attached?.plugin === who.plugin && attached.asked === person && !read.has(path) && at >= guri.sessions.sinceOf(path, person))
+          .map(({ id, at, content }) => ({ id, at, data: content.attached.data }));
+      },
+    },
+    "attached/own": {
+      by: "plugin", params: ["id"], help: "the data of one that who asks asked for, also if they cannot read its conversation anymore",
+      run: ({ id }, who) => ({ data: ownAttached(id, who).content.attached.data }),
+    },
+    "attached/drop": {
+      by: "plugin", params: ["id", "text"], help: "take back one that who asks asked for, which leaves a line that says text",
+      run({ id, text }, who) {
+        const { id: message, channel, author } = ownAttached(id, who);
+        guri.save({ id: message, channel, author, content: { text: String(text), system: true, quiet: true, sent: true } });
+        guri.onChange({ id: message, channel });
+        return {};
+      },
+    },
     "model/offered": {
       by: "plugin", help: "the models that it can ask with model/ask, each with whether guri has the key that it needs",
       run: () => keyModels(guri).map((name) => {
@@ -232,10 +299,11 @@ export function readingPaths(guri) {
       },
     },
     "chat/summary": {
-      by: "plugin", params: ["opening", "key", "text"], help: "replacing the sentence that everybody sees on a chat",
-      run({ opening, key, text }, who) {
+      by: "plugin", params: ["opening", "last", "key", "text"], help: "replacing the sentence that everybody sees on a chat, which comes from the message with the id last",
+      run({ opening, last, key, text }, who) {
         const [message] = guri.find("m.id = ?", Number(opening));
         if (!message || !chatsOf([message.channel], who).some((chat) => chat.opening === message.id)) throw new Fatal("there is no chat like that", 404);
+        if (guri.find("m.id = ? AND m.channel = ?", Number(last), message.channel)[0]?.content.text === undefined) throw new Fatal("that message was deleted", 409);
         guri.alter(message.id, { summary: { key: String(key), text: String(text), by: who.plugin } });
         return {};
       },

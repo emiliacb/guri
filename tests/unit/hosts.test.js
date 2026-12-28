@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { offerOf } from "../../src/thread.js";
+import { openBoat, turnOn } from "../boat.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
@@ -160,6 +161,57 @@ test("Auto goes where it can run, and nowhere without a place", async () => {
   expect(guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toBeUndefined();
 });
 
+const PAID = { ...FACTS, "host/far/run": { ...FACTS["host/far/run"], key: { name: "far-key", title: "key of far" } } };
+/** With a computer of guri in each place, for emilia. The far one goes before when nothing else decides. */
+function createBoth(facts = FACTS) {
+  createFar(createGuri, facts);
+  guri.keys["far-key"] = "x";
+  guri.create("sales", "emilia");
+  guri.machines = ["far", "near"].map((host) => ({ bot: "guri", channel: guri.channelId("terminal"), person: "emilia", state: "asleep", at: 1, host }));
+}
+const autoIn = (channel, person = "emilia") => guri.hosts.choose("auto", person, { id: guri.channelId(channel), path: channel });
+
+test("Auto goes where the last tool of an agent of that conversation ran, for that person, while its computer is there", async () => {
+  createBoth();
+  expect(autoIn("terminal")).toBe("far");
+  await bash("near");
+  expect([autoIn("terminal"), autoIn("sales"), autoIn("terminal", "ana")]).toEqual(["near", "far", "far"]);
+  await bash("far", "x", "ana"); // what runs for another person changes nothing
+  expect(autoIn("terminal")).toBe("near");
+  await bash("far");
+  expect(autoIn("terminal")).toBe("far");
+  await bash("near");
+  guri.machines.pop();
+  expect(autoIn("terminal")).toBe("far");
+});
+
+test("a tool that did not run in the computer does not count for Auto", async () => {
+  createBoth();
+  await bash("near");
+  globalThis.farFails = true;
+  await bash("far");
+  provider.answers = [[["call", { path: "GET /channels", input: "{}" }]], "done"];
+  await post("@guri look", "far");
+  await settle(guri);
+  expect(autoIn("terminal")).toBe("near");
+});
+
+test("a paid machine that only talked is not chosen", async () => {
+  createBoth(PAID);
+  provider.answers = ["hello"];
+  await post("@guri hello", "far");
+  await settle(guri);
+  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]); // ana has no other one
+});
+
+test("Auto takes one that is free before one that costs, also where the agents worked", async () => {
+  createBoth(PAID);
+  await bash("far");
+  expect(autoIn("terminal")).toBe("near");
+  guri.paths.delete("host/near/run");
+  expect(autoIn("terminal")).toBe("far");
+});
+
 const said = () => guri.find("m.content ->> '$.system' IS NOT NULL").map(({ content }) => content.text);
 
 test("a place of the settings that cannot be used gives way to another one of a plugin, and the conversation says why", async () => {
@@ -213,4 +265,19 @@ test("what was saved for a place that does not exist takes what Auto takes", asy
   await until(() => ran.length);
   await settle(guri);
   expect(ran).toEqual(["guri emilia echo old"]);
+});
+
+test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("this Mac is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {
+  const boat = openBoat();
+  guri = turnOn(boat);
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, machine: {}, containers: {} }, defaults: { ...guri.config.defaults, host: "containers" } });
+  guri.readPaths();
+  guri.paths.delete("host/near/run");
+  await guri.hosts.readPeople();
+  const { nameHere } = await guri.plugins.load("machine");
+  expect(guri.hosts.of("emilia").map(({ name, title, missing }) => [name, title, Boolean(missing)])).toEqual([["boat", "Boat", false], ["machine", nameHere(), false]]);
+  expect([autoIn("terminal"), guri.hosts.usual("emilia"), guri.hosts.instead("emilia")]).toEqual(["machine", "machine", undefined]);
+  expect(seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "#terminal").host).toBe("machine");
+  expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain(nameHere());
+  boat.close();
 });

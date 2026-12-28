@@ -98,7 +98,7 @@ function optionNode(option, at, first, now, lead) {
  * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void }} options `shortcuts` is what navigation.shortcuts has
  */
 export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
-  const panel = createPanel({ app, redraw });
+  const panel = createPanel({ app, redraw, colors: true });
   const shades = createShades();
   const opened = new Set(); // the ones of a list, by name
   let shown = []; // each option that is drawn, by its number
@@ -284,7 +284,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, title.startsWith("@") && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, to?.startsWith("@") && avatar(app, to), text(title, { weight: 500, grow: 1, basis: 0, shrink: true, cut: true }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "lying", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }

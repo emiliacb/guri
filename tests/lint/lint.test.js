@@ -72,13 +72,13 @@ test("the core does not know any provider, or its models", () => {
 
 test("only the plugin of a service of machines names it, and no host knows who answers for the bots", () => {
   expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
-  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|containers)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|machine)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
 test("a plugin that is not a UI does not know any", () => {
   const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => ({ folder: path.replace("plugin.json", ""), opened: code.match(/"([a-z0-9_-]+)\/ui\/open"/)?.[1] }));
   const uis = manifests.filter(({ opened }) => opened);
-  expect(uis.map(({ opened }) => opened)).toEqual(["join", "desktop", "tui", "wui"]);
+  expect(uis.map(({ opened }) => opened)).toEqual(["desktop", "join", "tui", "wui"]);
   const others = files.filter(({ path }) => path.startsWith("plugins/") && !uis.some(({ folder }) => path.startsWith(folder)));
   expect(wrong(others, ({ code }) => uis.some(({ opened }) => code.includes(`${opened}/`)))).toEqual([]);
 });
@@ -99,11 +99,15 @@ const ON_PURPOSE = {
   "setting terminal: wui": "src/panel.js takes those options out for a screen that is not a terminal",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
   "offers sure: wui": "the browser shows what is asked in its own dialog",
-  "row folds: desktop,tui": "src/center.js and src/sidebar.js fold the rows for every screen, and the browser has a spring with that name",
+  "row folds: tui": "src/center.js opens what a row has inside, and only a click and an address have to know which rows do",
+  "card last: wui": "src/center.js orders the cards by it for every screen, and the others have something else with that name",
+  "offers pickPicture: tui": "a terminal cannot choose a file: its path is written",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
+  "card needs: tui": "only the page and the window give a card that waits for the person the color of what waits",
+  "type palette: tui": "only the page and the window have the colors of the person, so src/panel.js takes that section out for the others",
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
 };
 

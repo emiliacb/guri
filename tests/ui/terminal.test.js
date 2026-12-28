@@ -47,23 +47,23 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press("\x15");
 });
 
-const AROUND = ["guri", "Board", "Wiki", "Routines", "Files", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Direct messages", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Files", "Channels", "Direct messages", "emilia"]);
-  await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Direct messages", "guri", "emilia"]);
+  await is("#sales", "#terminal", "trip", "ana", "helper");
   await press("#sales\r");
-  await is("#sales", "#terminal", "@ana", "@guri", "@helper");
+  await is("#sales", "#terminal", "ana", "helper");
   await press("#terminal/trip/hotel\r");
-  await is("#sales", "#terminal", "trip", "hotel", "@ana", "@guri", "@helper");
+  await is("#sales", "#terminal", "trip", "hotel", "ana", "helper");
   await press(LEFT);
   await chooses("hotel");
   await press(LEFT);
   await chooses("trip");
   await press(LEFT);
-  await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
+  await is("#sales", "#terminal", "trip", "ana", "helper");
   await press(LEFT);
   await chooses("#terminal");
   await press("\r");
@@ -155,7 +155,7 @@ test("a change in a file of src or in tui gets to the screen that is open", asyn
 
 test("a bot that needs an account asks for it, and the message goes after", async () => {
   await press("@helper do it\r");
-  await sees("Connect your Mine account to talk to @helper");
+  await sees("Connect your Mine account to talk to helper");
   await sees("get a token");
   await press("hello\r");
   await sees("that is not a token");
@@ -207,11 +207,18 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await press("@guri a long one\r");
   await sees("Esc stops it");
   await press("@guri wrong\r", "@guri another\r");
-  await sees("@guri another");
+  await sees("@Guri another");
   await press(UP);
   await until(() => !guri.find("m.content ->> '$.text' = '@guri another'").length);
   await press("\x05 more\r");
-  await sees("@guri another more");
+  await sees("@Guri another more");
+  await press("@guri nothing\r");
+  await sees("@Guri nothing");
+  await press("\x18"); // the last message
+  await sees("r removes it");
+  await press("r");
+  await until(() => !guri.find("m.content ->> '$.text' = '@guri nothing'").length, "it is removed");
+  await until(() => !shown().includes("@Guri nothing"), "it is not on the screen");
   await press("draft", ESCAPE);
   await sees("emilia stopped guri.");
   await sees("after it");
@@ -324,7 +331,7 @@ test("a part of a sidebar that is hidden is not asked for until it is opened", a
 });
 
 test("it draws the Markdown of a message, and nothing in it can send codes to the terminal", async () => {
-  const words = () => shown().split("@guri draw").at(-1).replaceAll(" (https://example.com/a_b)", "").replace(/\s+|[│─┼]/g, " ").replace(/ +/g, " ");
+  const words = () => shown().split("@Guri draw").at(-1).replaceAll(" (https://example.com/a_b)", "").replace(/\s+|[│─┼]/g, " ").replace(/ +/g, " ");
   rows.clear();
   terminal.output = "";
   terminal.screen.terminal.resize(88, 50);
@@ -359,7 +366,7 @@ test("Ctrl+C copies what is selected, a whole message as it was written and a pa
     await until(() => existsSync(copied) && readFileSync(copied, "utf8") === text, `${text}\ncopied, and not:\n${existsSync(copied) && readFileSync(copied, "utf8")}`);
   };
   await copies("The plan", "**not closed", MARKDOWN);
-  await copies("@guri draw", "**not closed", `@guri draw\n\n@guri ${MARKDOWN}`);
+  await copies("@Guri draw", "**not closed", `@guri draw\n\nguri ${MARKDOWN}`);
   await copies("First", "not very wide", "First, with a guide (https://example.com/a_b) and a text that is long enough to go on in the next row of any screen that is not very wide");
   await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
   writeFileSync(copied, "");

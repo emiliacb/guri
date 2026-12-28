@@ -5,7 +5,7 @@ mod table;
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
@@ -18,7 +18,10 @@ use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, depth_of, files, number, say, string};
 
 pub mod ends;
+pub mod shadows;
 mod sticky;
+
+use shadows::shadows;
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
@@ -28,22 +31,6 @@ const CODE_SIDE: f32 = 0.3045;
 
 /// How far out of the window something is asked for, in points.
 const NEAR: f32 = 1000.0;
-
-/// The ones of page.css, by their names: what is nearer has the light on its upper edge and more below it, and what is sunk has its shadow inside.
-pub fn shadows(name: &str, color: impl Fn(&str) -> Color) -> Vec<Shadow> {
-    let made = |y, blur, spread, name: &str, inset| Shadow { x: 0.0, y, blur, spread, color: color(name), inset };
-    let rim = made(1.0, 0.0, 0.0, "rim", true);
-    match name {
-        "low" => vec![rim, made(1.0, 2.0, 0.0, "dim", false), made(3.0, 8.0, 0.0, "dim", false)],
-        "floating" => vec![rim, made(2.0, 5.0, 0.0, "dim", false), made(14.0, 36.0, 0.0, "deep", false)],
-        "panel" => vec![rim, made(1.0, 3.0, 0.0, "dim", false)],
-        "sunk" => vec![made(1.0, 3.0, 0.0, "dim", true), made(0.0, 0.0, 1.0, "line", true)],
-        "dot" => vec![made(1.0, 3.0, 0.0, "deep", false)],
-        "up" => vec![rim, Shadow { y: -10.0, ..made(0.0, 24.0, -12.0, "deep", false) }],
-        "asks" => vec![made(3.0, 10.0, 0.0, "dim", false)],
-        _ => vec![made(8.0, 30.0, 0.0, "deep", false)],
-    }
-}
 
 struct Drawing<'a> {
     ui: &'a Ui,
@@ -232,6 +219,9 @@ impl Drawing<'_> {
         if is(node, "secret") {
             made = made.secure();
         }
+        if is(node, "idle") {
+            made = made.inert();
+        }
         let (edited, typed) = (name.clone(), name.clone());
         made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
         if name == NOTE {
@@ -311,7 +301,7 @@ impl Drawing<'_> {
                     "minw" => made.min_w(n),
                     "minh" => made.min_h(n),
                     "maxw" => made.max_w(n),
-                    "maxh" => made.max_h(n),
+                    "maxh" => made.max_h(number(node.get("leaves")).map_or(n, |left| n.min((self.ui.places.size.get()[1] - left).max(0.0)))),
                     "pad" => made.padding(n),
                     "gap" => made.gap(n),
                     "basis" => made.flex_basis(n),
@@ -432,6 +422,9 @@ impl Drawing<'_> {
         }
         if node.get("cuts").and_then(Value::as_bool).is_some_and(|cuts| cuts || self.ui.by_keys) {
             made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
+        }
+        if is(node, "raised") {
+            made = made.raise().on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
             made = made.mount_whole();

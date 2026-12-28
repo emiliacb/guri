@@ -39,7 +39,7 @@ export function createQuotes(guri) {
     /** What a person sees of it, if it is one that `isSeen` says that they can read. Without it nobody knows whether it is gone or not theirs. */
     shown(id, isSeen) {
       const message = find(id);
-      return message && isSeen(message) ? { id, channel: message.channel, author: message.author, text: message.content.text.slice(0, SHOWN) } : { id };
+      return message && isSeen(message) ? { id, channel: message.channel, author: message.author, at: message.at, text: message.content.text.slice(0, SHOWN) } : { id };
     },
     /** The messages that quote any of those. */
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],

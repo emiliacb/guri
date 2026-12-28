@@ -1,4 +1,5 @@
 /** What an agent asks to go on, over the field: one question at a time. What was answered until now is in createQuestion(). */
+import { shownName } from "guri/ui";
 import { CORNER, around, avatar, button, col, icon, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
@@ -14,10 +15,11 @@ const KINDS = { Next: "primary", Send: "primary" };
 export function questionTree(app, { text: asked, why, many, failed, step, choices, chosen }) {
   const place = app.places().find(({ id }) => id === app.state.channel);
   const { agent } = place.progress;
+  const called = shownName(app, agent);
   const all = choices.map((choice, i) => ({ ...choice, do: ["ask", i], ring: i === chosen }));
   const after = all.filter(({ number }) => !number).toSorted((a, b) => (a.title in KINDS) - (b.title in KINDS));
-  return col({ key: "question", pb: 6, wide: true, enter: "question" }, col({ key: "asked", wide: true, border: "waitedge", thick: 2, radius: CORNER.huge, fill: "lying", shadow: "asks", px: 14, py: 15, role: "status", label: `${agent} asks` },
-    row({ gap: 8, px: 1, wide: true }, avatar(app, agent), text(`${agent} ${failed ? "could not go on" : "asks"}`, { size: 13, color: "quiet", grow: 1 }), step && text(step, { size: 13, tabular: true, color: "quiet" })),
+  return col({ key: "question", pb: 6, wide: true, enter: "question" }, col({ key: "asked", wide: true, border: "waitedge", thick: 2, radius: CORNER.huge, fill: "lying", shadow: "asks", px: 14, py: 15, role: "status", label: `${called} asks` },
+    row({ gap: 8, px: 1, wide: true }, avatar(app, agent), text(`${called} ${failed ? "could not go on" : "asks"}`, { size: 13, color: "quiet", grow: 1 }), step && text(step, { size: 13, tabular: true, color: "quiet" })),
     text(asked, { size: 16, line: 21.6, weight: 600, track: -0.005, px: 1, pt: 8, wrap: true, pretty: true, select: true, role: "heading" }),
     why && text(why, { color: "quiet", px: 1, pt: 2, wrap: true, select: true }),
     all.some(({ number }) => number) && col({ wide: true, pt: 10 }, col({ wide: true, gap: 2, py: 5, key: `options ${step}`, scroll: "y", maxh: 296 }, all.filter(({ number }) => number).map(({ number, title, note, picked, ring, do: action }) =>

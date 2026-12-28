@@ -57,16 +57,16 @@ test("the computer is only there while an agent is going to work", async () => {
   guri.onChange();
   await isComputer(false);
   await write("@ana");
-  await opens("@ana");
+  await opens("ana");
   await isComputer(false);
   await write("@guri");
-  await opens("@guri");
+  await opens("guri");
   await isComputer(true);
 }, 60_000);
 
 async function opensInPlace(prefix) {
   await shot(`${prefix}closed`);
-  for (const [which, name] of [["place", "guri"], ["host", "Auto"]]) {
+  for (const [which, name] of [["place", "guri"], ["host", "Auto: Far server"]]) {
     const before = await boxes(which);
     await click(`#where .${which}`);
     await has(".places .option");
@@ -83,6 +83,36 @@ async function opensInPlace(prefix) {
 
 test("each one is written in its place, and its list goes up from the bar", () => opensInPlace(""), 60_000);
 
+test("the field has four round corners, its place has its icon, and the messages are cut at the bar without fading", async () => {
+  for (let i = 0; i < 40; i++) guri.send(`line ${i}`, { channel: guri.channelId("sales"), author: "emilia" });
+  await write("#sales");
+  await opens("#sales");
+  await has("#thread .message", "line 39");
+  await value('document.querySelector("#scroll").scrollTop = 200'); // there are messages below
+  await still();
+  const { corners, scrolled, bar, faded, painted } = await value(`(() => {
+    const styleOf = (selector, part) => getComputedStyle(document.querySelector(selector), part);
+    const box = styleOf("#box");
+    return {
+      corners: ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => parseFloat(box[\`border\${corner}Radius\`])),
+      scrolled: document.querySelector("#scroll").getBoundingClientRect().bottom, bar: document.querySelector("#where").getBoundingClientRect().top,
+      faded: styleOf("#scroll").getPropertyValue("--fade-end"),
+      painted: ["#view", "footer", "#where"].flatMap((selector) => [undefined, "::before", "::after"].map((part) => styleOf(selector, part).backgroundImage)).filter((image) => image !== "none"),
+    };
+  })()`);
+  expect(Math.min(...corners)).toBeGreaterThan(8);
+  expect(new Set(corners).size).toBe(1);
+  expect([scrolled, faded, painted]).toEqual([bar, "0px", []]);
+
+  const sign = () => value('(({ style, offsetWidth, offsetHeight }) => [style.getPropertyValue("--icon"), offsetWidth, offsetHeight])(document.querySelector("#where .place .sign .icon"))');
+  const closed = await sign();
+  expect(closed).toEqual([expect.stringContaining("/hash.svg"), 14, 14]);
+  await click("#where .place");
+  await has(".places .option");
+  expect(await sign()).toEqual(closed); // the name is written after it
+  await press("Escape");
+}, 60_000);
+
 test("on a phone too, also with a long name", async () => {
   await write(`#'${LONG}'`);
   await opens(`#${LONG}`);
@@ -91,7 +121,7 @@ test("on a phone too, also with a long name", async () => {
   await shot("long");
   await clear();
   await write("@guri");
-  await opens("@guri");
+  await opens("guri");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");

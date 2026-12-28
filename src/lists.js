@@ -1,11 +1,14 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf, sidePartsOf } from "./arrangement.js";
 import { pageRows, pagesOut } from "./pages.js";
-import { byId, channelIn, titleOf, viewOf } from "./view.js";
+import { byId, channelIn, viewOf } from "./view.js";
+import { shownPlace } from "./who.js";
 
 export const headOf = (id) => `part ${id}`;
 /** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
 const isFresh = ({ part, news, unseen, unfolded }) => Boolean(part && part !== "chat" ? news : unseen > 0 || (news && !unfolded));
+/** Whether a row is only another way to a channel, whose options it has. */
+export const isAlias = (row) => ["favorite", "again"].includes(row?.apart);
 const WHOSE = "whose work"; // the id of the row that chooses the agent
 const isFolder = (item) => Boolean(item.actions[0]?.folds);
 
@@ -24,20 +27,19 @@ const isFolder = (item) => Boolean(item.actions[0]?.folds);
  * @param {any} [options.pages]
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
- * @param {() => boolean} options.isCarrying whether the person has something that can go to Favorites
  * @param {(path: string, item: any) => void} options.open shows a row of a view, or what a folder of it has, beside the column
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver, isCarrying }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
   function favorites() {
     const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).flatMap((place) => {
       const view = viewOf(app.views(), place.name);
-      const isFirst = place.name === `#${view?.channel}`;
-      return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isFirst && { link: view.path }) }];
+      const isWhole = place.name === `#${view?.channel}`;
+      return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) }];
     });
-    return { rows, note: rows.length ? "" : isCarrying() ? "Leave it here" : "Drag here what you use the most", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
+    return { rows, note: rows.length ? "" : "Leave it here", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
 
   function conversations(kind) {
@@ -52,12 +54,16 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress?.state)).length, news: app.places().some((one) => isChat(one) && calls(one)) };
   }
 
-  /** @param {number[]} [away] the pages that are somewhere else, and not here */
+  /** The pages, and below them the lists of the view, which have some of them `again`. @param {number[]} [away] the pages that are somewhere else, and not here */
   function pagesOf(part, visible, away = []) {
-    const { pages: all = [], loaded, error } = app.view(part.view, visible);
-    const { channel } = app.views().find(({ path }) => path === part.view) ?? {};
-    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...pagesOut(all, away)], naming: pages.naming() })
-      .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => go(`#${channel}`) } : row); // the first page, before somebody opens the wiki
+    const { pages: all = [], lists = [], loaded, error } = app.view(part.view, visible);
+    const rows = pageRows(app, { top: headOf(part.id), pages: pagesOut(all, away), naming: pages.naming() });
+    for (const { title, folds, rows: some } of lists) {
+      const id = `/${title} of ${part.id}`;
+      const folded = state.folded[id.slice(1)] ?? Boolean(folds);
+      const inside = some.map(({ channel, title: name, text }) => ({ id: `${title} ${channel} of ${part.id}`, channel, parent: id, apart: "again", name: app.placeName(channel) ?? "", title: name, text, depth: 1, says: "opens it", does: () => go(channel) }));
+      rows.push({ id, name: "", title, header: true, folded, count: some.length, depth: 1 }, ...(folded ? [] : inside));
+    }
     return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
 
@@ -209,9 +215,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    const isUnused = (ids, i) => where === "left" && i === now.links.length && ids.length === 1 && ids[0] === "favorites" && !isCarrying() && !favorites().rows.length; // empty, and where it is at first
-    const seen = now[where].filter((ids, i) => !isUnused(ids, i));
-    return seen.map((ids) => groupOf(ids, now, visible, naming, seen.length === 1));
+    return now[where].map((ids) => groupOf(ids, now, visible, naming, now[where].length === 1));
   }
 
   /** The row that is marked as the open one: the channel itself, or what it is inside of. */

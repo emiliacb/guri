@@ -1,6 +1,4 @@
 /** What moves by itself when something changes, besides what the styles do. What the keys do is there at once, and so is what is only drawn again. */
-import { FRAME } from "/ui.js";
-
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const style = getComputedStyle(document.documentElement);
 
@@ -61,7 +59,7 @@ const SIDE = 200; // milliseconds
 
 /** A sidebar comes from its edge or goes back to it. */
 export function slide(node, side, comes, done) {
-  const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(calc(${side === "left" ? -1 : 1} * (100% + ${FRAME}px)))` }, { duration: SIDE }];
+  const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(calc(${side === "left" ? -1 : 1} * (100% + 8px)))` }, { duration: SIDE }];
   move(node, comes ? away : {}, comes ? {} : away, { ...how, done });
 }
 

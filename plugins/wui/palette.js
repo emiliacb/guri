@@ -1,5 +1,5 @@
 /**
- * The colors of the page, as variables that its styles and what the plugins paint take: --s1 to --s7 are the depths, and page.css says which one each thing has.
+ * The colors of the page, as variables that its styles and what the plugins paint take: --s1 to --s7 are the depths, and depth.css says which one each thing has.
  * This is loaded before the rest, so the page never begins in other colors: the browser keeps the ones that the person had the last time.
  */
 import { paletteOf } from "/palette.js";
@@ -26,5 +26,5 @@ export function wear(colors, mine) {
   else localStorage.removeItem(KEPT);
 }
 
-const last = JSON.parse(localStorage.getItem(KEPT) ?? "null") ?? undefined;
-wear(last, last);
+const kept = JSON.parse(localStorage.getItem(KEPT) ?? "null") ?? undefined;
+wear(kept, kept);

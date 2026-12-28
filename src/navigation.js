@@ -1,22 +1,23 @@
 /** What the keys do in a conversation and around it, the same way in every screen. The browser loads this file too. */
+import { createAdditions } from "./additions.js";
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
-import { withOpened } from "./opened.js";
 import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { renameOf } from "./options.js";
 import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
-import { NOBODY, createSeeker } from "./seek.js";
+import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
+import { createUnfolding } from "./unfolding.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen, pagesPath } from "./links.js";
-import { isAgent } from "./who.js";
+import { isAgent, shownName, shownPlace, storedAs, userName } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -36,10 +37,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(file: { name: string, blob: Blob }) => string | Promise<string>} options.keeps leaves a file that was downloaded where the person can open it, and says where
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
+ * @param {(channel: number) => void} [options.pickPicture] opens what chooses the file of the picture of a channel, in the others
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
- * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
+ * @param {() => Record<string, (() => void) | undefined>} [options.adds] for createAdditions()
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
@@ -51,18 +53,18 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
-  let picked; // the id of what withOpened() gives, selected with the arrows
-  const unfolded = new Set(); // the ones of withOpened() that show what they opened
+  const opened = createUnfolding({ app, field, cards, go });
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   let titled; // the field of another name over the conversation, in a UI that has no one of its own
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
+  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen(), added: () => additions.all() });
+  const additions = createAdditions({ app, field, adds, edit, shortcuts, terminal: keys === "terminal" });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
   const optionsFor = createLinkWords(app, redraw);
@@ -74,19 +76,13 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
-  /** Where what is written runs, over the button of the computer. */
   const chooseHost = () => {
     release();
-    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, help: "" }));
-    const start = app.computer().value;
-    seeker.openList((text) => {
-      const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
-      return found.length ? found : [NOBODY];
-    }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
+    seeker.openHosts();
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -113,16 +109,16 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     center.ask(options);
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, column: () => sides.column(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
+  const center = createCenter({ app, column: () => sides.column(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
-  app.onGoal = (place, stays) => {
-    const who = place.startsWith("@") ? place.slice(1).split("/")[0] : undefined;
-    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${who}`], ["I do it", true]] : [[`Create ${place}`]];
-    seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+  app.onGoal = (given, stays) => {
+    const [place, who] = given.startsWith("@") ? [storedAs(given), storedAs(given).slice(1).split("/")[0]] : [given];
+    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${shownName(app, who)}`], ["I do it", true]] : [[`Create ${who ? userName(place) : place}`]];
+    seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${shownPlace(app, place)}`, hint: "what has to be true to end it" });
     redraw();
   };
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
@@ -181,7 +177,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     above?.leave();
     sides.close();
     center.rest();
-    picked = undefined;
+    opened.rest();
     drawer.chosen = 0;
   }
 
@@ -232,36 +228,6 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   // ─── What the keys do with the text ────────────────────────────────────────────────────────────
 
-  function turnOpened(id) {
-    if (!unfolded.delete(id)) unfolded.add(id);
-    else if (String(picked).startsWith(`${id} `)) picked = id;
-  }
-
-  function pressOpened({ id, channel }) {
-    if (channel === undefined) turnOpened(id);
-    else go(channel);
-  }
-
-  /** Right opens the chosen one in its place, and Left closes it. */
-  function turnPicked(key) {
-    const one = state.channel === null || field.text() ? undefined : byId(cards(), picked);
-    if (one?.open !== { left: true, right: false }[key]) return false;
-    turnOpened(one.id);
-    return true;
-  }
-
-  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
-  function pressCard(key) {
-    if (state.channel === null) return false;
-    const shown = cards();
-    const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
-    if (key === "enter" && shown[at].channel === undefined) return turnPicked(shown[at].open ? "left" : "right");
-    picked = { up: at < 0 ? shown.at(-1) : shown[Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
-    if (key === "enter") pressOpened(shown[at]);
-    return ["up", "down", "enter"].includes(key);
-  }
-
   /** What a key does in the words that fit. False if it is for the text. */
   function pressWord(key) {
     const { items, whole } = words();
@@ -287,10 +253,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
-  /** Takes back a message that nobody read, and what it quoted is quoted again. @returns {Promise<string | undefined>} what it said */
-  async function takeBack(id) {
+  /** Takes back a message that waits, and what it quoted is quoted again. With `edits` only one that nobody read, to write it again. @returns {Promise<string | undefined>} what it said */
+  async function takeBack(id, edits) {
     const { quote } = byId(app.messages(state.channel), id)?.content ?? {};
-    const taken = await edit("DELETE /messages/:id", { id });
+    const taken = await edit("DELETE /messages/:id", { id, unread: edits || undefined });
     if (taken && quote?.channel === state.channel) quoting.start(quote);
     return taken?.text;
   }
@@ -301,7 +267,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    void takeBack(last.id)
+    void takeBack(last.id, true)
       .then((text) => text && field.set([text, field.text()].filter(Boolean).join("\n"))) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;
@@ -311,7 +277,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function pressText(key) {
     if (key === "backspace" && erase()) return true;
     const { choosing } = words();
-    if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && picked === undefined && takeLast()) || pressCard(key)) return true;
+    if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && opened.picked() === undefined && takeLast()) || opened.press(key)) return true;
     drawer.hidden = !choosing && Boolean(STEP[key]); // a command from the history must not catch the next arrow
     drawer.chosen = 0;
     return false;
@@ -376,20 +342,25 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       telling.leave();
       return true;
     }
-    if (inText && picked === undefined && quoting.now()) quoting.leave();
-    else if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    if (inText && opened.picked() === undefined && quoting.now()) quoting.leave();
+    else if (inText && opened.picked() === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
     release();
     drawer.hidden = true;
     return true;
   }
 
-  /** Whether there is nothing to choose in the center, and so its keys are for its column. */
-  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places");
+  /** Whether there is nothing to choose in the center, and so its keys are for its column, or nothing more before the one that is below it. */
+  function goesToColumn(key) {
+    const [view, last, column] = [center.shown(), center.stops().at(-1), sides.column()];
+    if (!last) return view && (column?.isBeside || view.kind === "places");
+    return key === "down" && view?.kind === "places" && !view.isBeside && column?.hasRows && center.chosen() === last.id;
+  }
 
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (isShortcut && additions.press(key, center.hasInput())) return true;
     if (anywhere.has(key) && (isShortcut || !TYPED.has(key))) {
       anywhere.get(key)();
       return true;
@@ -421,14 +392,14 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       removeSticker(word.slice(1, -1));
       return true;
     }
-    if (goesToColumn() && (STEP[key] || key === "enter")) {
+    if (goesToColumn(key) && (STEP[key] || key === "enter")) {
       sides.enter("column");
       return true;
     }
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
-      if (turnPicked(key)) return true;
+      if (opened.turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
       sides.enter(key === "left" && sides.column()?.isBeside ? "column" : key);
@@ -463,7 +434,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function ways() {
     if (seeker.asked() || sides.isOpen()) return;
     const { author, title } = editing.now() ?? {};
-    return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
+    return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : shownName(app, author)} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
   }
 
   /** What did not reach the gateway goes back to the field. */
@@ -557,12 +528,14 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       release();
       go(channel);
     },
+    /** A click on the part of a name that a view keeps. */
+    openView: (path) => { release(); center.open(path); },
     /** A click on what opened() gives: it goes to the channel of one that has it, and opens or closes the others in their place. */
     pressOpened(one) {
       release();
-      pressOpened(one);
+      opened.enter(one);
     },
-    turnOpened,
+    turnOpened: opened.turn,
     /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
     turnColumn() {
       if (center.goesBack() && state.isNarrow) return center.back();
@@ -603,7 +576,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     removeSticker,
     copy,
     seek,
-    chooseHost,
+    /** The button of the computer: the places to choose from, or the settings if there is none. */
+    chooseHost: () => { if (app.computer().settings) { release(); openSettings(app.computer().settings); } else chooseHost(); },
+    additions: additions.list,
     /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
     computer() {
       const now = app.computer();
@@ -617,9 +592,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     connect: secrets.connect,
     cancel: secrets.cancel,
     done: () => done?.text,
-    picked: () => picked,
+    picked: opened.picked,
     /** What withOpened() says of what threadOf() gives. */
-    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name, app.now()),
+    opened: opened.within,
     /** What is over the field while no conversation is open. */
     greeting: "What are we working on?",
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */

@@ -33,6 +33,22 @@ test("a folder with the name of an included plugin replaces it", async () => {
   for (const name of ["../tui", "nothing", ""]) expect(plugins.has(name)).toBe(false);
 });
 
+test("what goes in the + of the field needs a route that a person can reach, and a shortcut that is not only a letter", () => {
+  const guri = createGuri();
+  const read = (path, more) => {
+    addPlugin(guri.dir, "dice", "export const roll = () => 'rolled';", { [path]: { function: "roll", help: "roll a die", plus: "Roll a die", ...more } });
+    guri.readPaths();
+  };
+  expect(() => read("POST /dice", {})).toThrow('is in the + of the field, so it needs a role in "by"');
+  expect(() => read("dice/roll", { by: "member" })).toThrow("and a route");
+  expect(() => read("POST /dice", { by: "member", shortcut: "d" })).toThrow('has a "shortcut" that is not');
+  const refused = ["main", "ctrl", "cmd"].flatMap((main) => [`${main}+a`, ...[..."cdhijmvxyz"].flatMap((letter) => [`${main}+${letter}`, `${main}+shift+${letter}`])]);
+  for (const shortcut of refused) expect(() => read("POST /dice", { by: "member", shortcut })).toThrow(`has the "shortcut" ${shortcut}, which the system or a terminal needs`);
+  for (const shortcut of ["main+shift+a", "alt+j"]) expect(() => read("POST /dice", { by: "member", shortcut })).not.toThrow();
+  read("POST /dice", { by: "member", shortcut: "main+shift+u" });
+  expect(guri.additions("emilia")).toEqual([{ id: "POST /dice", title: "Roll a die", keys: "main+shift+u" }]);
+});
+
 test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, a view, one that it replaces and a UI from scratch", async () => {
   const [manifest, code] = blocksOf("make-plugin", "json", "js");
   const dir = createData();
@@ -88,7 +104,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
 });
 
 test("a sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
-  const state = { channel: 3 };
+  const state = { channel: 3, person: "emilia" };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
   const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
@@ -157,6 +173,8 @@ test("every path says what it does, and a plugin with one that does not is refus
   for (const { path, help, params } of paths) expect([path, /^\S.{5,}/.test(help), Array.isArray(params)]).toEqual([path, true, true]);
   addPlugin(guri.dir, "dice", "", { "dice/roll": "roll" });
   expect(() => guri.readPaths()).toThrow('dice/roll, of the plugin dice, needs a "help"');
+  addPlugin(guri.dir, "dice", "", { "GET /dice": { function: "rolls", by: "member", help: "the dice that were rolled", view: "Dice", kind: "pages", paths: { list: "GET /dice/pages", save: "PATCH /dice/pages" } } });
+  expect(() => guri.readPaths()).toThrow(/so it needs in "paths" .*: create, delete, mark, verify$/);
   close(guri);
 });
 

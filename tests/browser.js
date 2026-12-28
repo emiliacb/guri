@@ -14,7 +14,7 @@ const PREFERENCES = { credentials_enable_service: false, profile: { password_man
 
 const FASTER = 20; // what moves in the page
 
-export { PORT, URL };
+export { FASTER, PORT, URL };
 
 /** The server apart of a gateway, which serves the page. */
 export const servePage = (guri, port = newPort()) => ({
@@ -139,6 +139,15 @@ export function createBrowser(guri, more = [], there = {}) {
     if (await value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=false]"))`)) await click(".part-top", title);
     await until(() => value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=true]"))`), `${title} is unfolded`);
   }
+  /** Makes the first page of an empty wiki, and shows the pages at the left. */
+  async function makes(title) {
+    await click("#left .view-link", "Wiki");
+    await click(".stop.button", "New page");
+    await until(() => value('document.activeElement.matches(".small")'), "the field of its name");
+    await write(title);
+    await has(".wiki h1", title);
+    await unfold("Wiki");
+  }
   /** Chooses an option of the menu of a part of the sidebars. */
   async function ofPart(title, option) {
     await has(".part-of", title);
@@ -192,5 +201,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
 }

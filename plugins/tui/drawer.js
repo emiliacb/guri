@@ -13,11 +13,11 @@ const CHOOSER = 48; // columns of one that is over a name of the input
  * @param {number} width
  * @param {(key: string) => void} press what a click on the name of a key does
  */
-export function accountRows({ heading, about, label, bot, title, command, connected, problem }, width, press) {
+export function accountRows({ heading, about, label, called, title, command, connected, problem }, width, press) {
   const line = "─".repeat(width - 2);
   const room = width - 4;
   const texts = heading ? [paint(1, heading), "", about, ""] : [
-    paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
+    paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to ${clean(called)}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
     "2. Paste the token here and press Enter. guri saves it encrypted and only uses it for you",
@@ -155,8 +155,9 @@ export function tellingRows({ says, choices }, width, pick) {
  * @param {string} line
  * @param {number} cursor
  * @param {number} width
+ * @param {number} [least] rows, also while what is written needs fewer
  */
-export function inputRows(label, line, cursor, width) {
+export function inputRows(label, line, cursor, width, least = 1) {
   const rows = [label];
   const start = Bun.stringWidth(label);
   const indent = start <= width / 2 ? start : 0;
@@ -185,6 +186,7 @@ export function inputRows(label, line, cursor, width) {
   if (!place && column >= width) next();
   spots.push({ at, row: rows.length - 1, column });
   place ??= { row: rows.length - 1, column };
+  while (rows.length < least) rows.push("");
   /** Where the cursor is one row up or down, if there is one. */
   const near = (step) => {
     const row = spots.filter((spot) => spot.row === place.row + step);

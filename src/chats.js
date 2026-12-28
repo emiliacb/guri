@@ -12,14 +12,18 @@ import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
 import { AWAY, isPutAway, lastMove, moveOf, peoplesState } from "./people-chats.js";
+import { sameIn } from "./places.js";
 import { askedIn, decide, isCommand } from "./turns.js";
+import { shownName } from "./who.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
 const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
 const ANYWAY = "Go on anyway";
 const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waiting: "blocked", stopped: "blocked", done: "done" }; // one that is archived is in none
-const COLUMNS = ["to do", "in progress", "blocked", "done"];
+export const COLUMNS = ["to do", "in progress", "blocked", "done"];
+/** The column that a status puts a chat in. A status can have it with other capitals. */
+const columnOf = (status) => sameIn(COLUMNS, status ?? "");
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true } | { came: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered`, and only theirs says that its time `came` */
@@ -37,9 +41,13 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** The path of a new channel inside another one, whose name is the first words of a text. */
 export function pathFrom(guri, above, text, other = "chat") {
   const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
-  let path = `${above}/${words}`;
-  for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
-  return path;
+  return numbered(guri, `${above}/${words}`);
+}
+/** The path itself, or with the first number that nothing has. */
+function numbered(guri, path) {
+  let free = path;
+  for (let i = 2; guri.exists(guri.placed(free)); i++) free = `${path} ${i}`;
+  return free;
 }
 
 /** @param {import("./guri.js").Guri} guri */
@@ -71,6 +79,7 @@ export function createChats(guri) {
   const isPeoples = (path) => Boolean(guri.pair(path)?.every(({ model }) => !model));
   /** The bot that a chat sends messages to, and that can write in it: the one that opened it, or the one of the channel where a person did. Between people only the one that offered it, or any bot of that channel could write in what is theirs. */
   const openerOf = (message) => !message.person ? message.author : isPeoples(message.path) ? opens(message).offered : guri.botsIn(guri.channelPath(opens(message).from))[0];
+  const called = (name) => shownName(guri, name);
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
@@ -143,16 +152,17 @@ export function createChats(guri) {
     const { archived } = opening.content;
     const { from, offered } = opens(opening);
     if (chat.asker) {
-      const { state, ...more } = peoplesState(chat);
+      const { state, ...more } = peoplesState(chat, called);
       return { agent, by: opening.author, from, offered, state, column: COLUMN[state], waits: [], ...more };
     }
-    const host = guri.hosts.label(guri.hosts.ofMessage(lastAsk(chat)));
+    const asked = lastAsk(chat);
+    const host = guri.hosts.label(guri.hosts.ofMessage(asked), guri.attention.starterOf(asked));
     const on = guri.pair(opening.path)?.find(({ model }) => !model)?.name;
     const row = (state, step, since, more) => ({ agent, by: opening.author, ...(state === "needs" && { on }), from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
-    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
+    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${shownName(guri, archived.by)}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
 
     const stop = stopOf(chat);
-    if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
+    if (stop) return row("stopped", `Stopped by ${shownName(guri, stop.content.by)}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
     const key = stateKey(agent, channel);
@@ -187,8 +197,8 @@ export function createChats(guri) {
     if (!chat) return undefined;
     const row = stateOf(chat);
     const [{ status }] = guri.sql("SELECT status FROM channels WHERE id = ?", channel);
-    if (row.state === "archived" || !COLUMNS.includes(status)) return row;
-    return { ...row, column: status };
+    const column = columnOf(status);
+    return row.state === "archived" || !column ? row : { ...row, column };
   }
 
   /** Somebody puts a chat in a column. */
@@ -219,13 +229,13 @@ export function createChats(guri) {
   function move(channel, person, how) {
     const chat = known.get(channel);
     if (!chat.asker) throw new Fatal(`${chat.agent} says how this chat is. Write to it`, 400);
-    const { id } = guri.dispatch({ channel, author: person, content: moveOf(chat, person, how) });
+    const { id } = guri.dispatch({ channel, author: person, content: moveOf(chat, person, called(person), how) });
     guri.pump(); // for what waits for this chat, and for the time that it waits for
     return id;
   }
 
   /** What was put in a column goes where what happens says. */
-  const release = (channel) => guri.sql(`UPDATE channels SET status = NULL WHERE id = ? AND status IN (${COLUMNS.map(() => "?")})`, channel, ...COLUMNS);
+  const release = (channel) => guri.sql("UPDATE channels SET status = NULL WHERE id = ? AND lower(status) IN (SELECT value FROM json_each(?))", channel, JSON.stringify(COLUMNS));
 
   /** Whether the agent of a chat put it in its column since then. What it says next, to end that turn, does not take it out. */
   const movedBy = ({ agent, channel }, since) => guri.logOf("channels", channel).some(({ at, by, was }) => "status" in was && by === agent && at >= since);
@@ -295,7 +305,8 @@ export function createChats(guri) {
     const { id: asked } = askedIn(work.rows);
     checkChain(asked);
 
-    return start(pathFrom(guri, above, name || String(goal)), bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
+    const path = name ? numbered(guri, guri.pathOf(`${above}/${name}`, starter)) : pathFrom(guri, above, String(goal));
+    return start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
   }
 
   /** Makes the channel that a bot wants, which is a chat inside the conversation with an agent. One inside any other always has a goal. */
@@ -401,7 +412,7 @@ export function createChats(guri) {
     }
     const theirs = [...known.values()].filter((chat) => chat.asker && !isArchived(chat)).flatMap((chat) => ({ ...chat, until: lastMove(chat)?.content.end.until })).filter(({ until }) => until);
     for (const { channel, agent, asker, until } of theirs) {
-      if (until <= now && isOpen(channel)) guri.dispatch({ channel, author: asker, content: { text: `The time that ${agent} waited for came.`, system: true, end: { came: true } } }); // from the other one, or it would not be new for who is in charge
+      if (until <= now && isOpen(channel)) guri.dispatch({ channel, author: asker, content: { text: `The time that ${called(agent)} waited for came.`, system: true, end: { came: true } } }); // from the other one, or it would not be new for who is in charge
     }
     const next = Math.min(...[...waiting, ...theirs].map(({ until }) => until).filter((until) => until > now));
     if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));
@@ -437,7 +448,13 @@ export function createChats(guri) {
       const endsTurn = author === chat.agent && !content.child && !content.sent && (!content.system || content.failed);
       if (id === ask.id || (endsTurn && (content.end?.done !== undefined || !movedBy(chat, ask.at)))) release(channel);
     },
-    isColumn: (status) => COLUMNS.includes(status),
+    /** Somebody deleted a message. What a plugin says of the chat goes too, because it can come from there. */
+    deleted({ channel }) {
+      if (!known.has(channel)) return;
+      guri.alter(known.get(channel).opening.id, { summary: null });
+      read(channel);
+    },
+    columnOf,
   };
 }
 

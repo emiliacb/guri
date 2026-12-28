@@ -1,6 +1,6 @@
 /** The board in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createBrowser } from "../browser.js";
+import { FASTER, createBrowser } from "../browser.js";
 import { addPlugin, addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -52,7 +52,7 @@ test("the right sidebar that the person hid stays hidden in the board", async ()
 });
 
 test("the agents at the right leave the work of one there, and not in the board", async () => {
-  await click("#right .agent[title='helper']");
+  await click("#right .agent[aria-label='The work of helper']");
   await gone("#right", "header");
   await has(".goal-card", "header");
   await click("#right .agent", "All");
@@ -62,8 +62,10 @@ test("the agents at the right leave the work of one there, and not in the board"
 test("with less motion the filters only come and go", async () => {
   const moves = () => value('document.querySelector(".column:has(#filters)").getAnimations().flatMap((one) => one.effect.getKeyframes()).map(({ transform, opacity }) => [transform, opacity].join(" ")).join()');
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await cdp("Animation.setPlaybackRate", { playbackRate: 0 }); // or it can be over before it is looked at
   await value('document.querySelector(".filter-button").click()');
   await until(async () => await moves() === "none 0,none 1", "it comes");
+  await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
   await value('document.querySelector(".filter-button").click()');
   await gone("#filters");
   await cdp("Emulation.setEmulatedMedia", { features: [] });
@@ -116,6 +118,10 @@ test("a card that an event moves while it is dragged is still the same one", asy
   const from = await placeOf("header");
   await mouse("mousePressed", from);
   await mouse("mouseMoved", { ...from, y: from.y - 20 });
+  const time = () => value('document.querySelector(".cards .since").textContent');
+  const before = await time();
+  await until(async () => await time() !== before, "its time goes on");
+  expect(errors).toEqual([]);
   columnOf[2] = 0;
   guri.onRefresh("GET /board");
   await has(".board section:nth-child(1)", "header");

@@ -126,6 +126,17 @@ test("the shortcuts that are used most are seen, the rest is folded, and only a 
   expect(folded((await groups(true))[2].options)).toContain("keys.next-part");
 });
 
+test("the colors are only offered by a screen that is painted with them", async () => {
+  const names = async (more) => {
+    const panel = createPanel({ app: { call: () => ana.ask("GET /settings") }, redraw() {}, ...more });
+    panel.read();
+    await until(() => panel.read().sections.length);
+    return panel.read().sections.map(({ name }) => name);
+  };
+  expect(await names({ colors: true })).toContain("colors");
+  for (const more of [{}, { terminal: true }]) expect(await names(more)).not.toContain("colors");
+});
+
 test("keys that a shortcut of the terminal has say so, because no other screen shows it", async () => {
   const search = await option(ana, "keys.search");
   await expect(change(ana, search, "main+r")).rejects.toThrow("of a shortcut of the terminal, the one that renames. Choose others, or change that one first in the settings of a terminal");
@@ -354,7 +365,7 @@ test("the link with another service, and who loses their access loses it too", a
   await until(() => globalThis.pigeonForSettings);
   const receive = (message) => globalThis.pigeonForSettings.call("bridge/receive", { bridge: "pigeon", ...message });
   const start = await option(ana, "link.pigeon.start");
-  expect(start.fields[0].choices.find(({ value }) => value === start.fields[0].value).title).toBe("@guri");
+  expect(start.fields[0].choices.find(({ value }) => value === start.fields[0].value).title).toBe("guri");
   const sales = guri.create("sales", "emilia");
   await expect(change(ana, start, { channel: sales })).rejects.toMatchObject({ status: 403 });
   const { code, copy, text } = await change(ana, start, { channel: start.fields[0].value });
@@ -363,7 +374,7 @@ test("the link with another service, and who loses their access loses it too", a
   expect(JSON.stringify(await read(ana)) + JSON.stringify(await read(emilia))).not.toContain(code);
   expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere", to: "accounts" });
   await receive({ from: "7", name: "Ana", text: code, to: "her loft" });
-  expect(await option(ana, "link.pigeon.who")).toMatchObject({ value: "Ana writes in @guri" });
+  expect(await option(ana, "link.pigeon.who")).toMatchObject({ value: "Ana writes in guri" });
   expect(await option(emilia, "link.pigeon.who")).toBeUndefined();
 
   const away = await option(ana, "notifications.away");

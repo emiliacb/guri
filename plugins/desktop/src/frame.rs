@@ -16,7 +16,7 @@ impl Places {
         let folds = |how: How| self.parts.iter().any(|part| part.folding.is_some_and(|one| one.r == how.r) || (part.group.open == (how.r == OPEN.r) && part.fold.to != f32::from(u8::from(!part.group.open))));
         let pace = if folds(CLOSE) { CLOSE } else if folds(OPEN) { OPEN } else { MOVE };
         for side in 0..2 {
-            let (mut y, mut before, mut is_past) = (0.0, None, false);
+            let (mut y, mut before, mut is_past, mut links_end) = (0.0, None, false, 0.0);
             for part in self.parts.iter_mut().filter(|part| part.group.side == side) {
                 part.air = air_over(&part.group, before.as_ref());
                 let to = y + part.air;
@@ -33,10 +33,14 @@ impl Places {
                 part.folding = None;
                 part.up.goes(f32::from(u8::from(part.group.open)), ARROW, now || calm);
                 y = to + part.size();
+                if !part.group.titled {
+                    links_end = y + AIR / 2.0 - 1.0;
+                }
                 before = Some(part.group.clone());
                 is_past |= after == Some(part.key);
             }
             self.sides[side].end.goes(y, pace, now || calm || is_past);
+            self.sides[side].divider.goes(links_end, pace, now || calm);
             self.sides[side].tall = y + 12.0 + SIDE;
         }
     }
@@ -97,7 +101,7 @@ impl Places {
         if self.last == Some(clock) {
             return false;
         }
-        let dt = self.last.map_or(1.0 / 60.0, |last| (clock - last).min(0.05)) as f32;
+        let dt = self.last.map_or(0.0, |last| (clock - last).min(0.05)) as f32;
         let (mut on, mut changed) = (self.hand.is_some() || self.pull.is_some(), false);
         changed |= self.hold(dt, tx);
         for part in self.parts.iter_mut().chain(&mut self.gone) {
@@ -111,7 +115,12 @@ impl Places {
         let count = self.gone.len();
         self.gone.retain(|part| !part.alpha.still());
         changed |= count != self.gone.len();
+        let carries = self.hand.is_some() || self.held.is_some();
         for side in &mut self.sides {
+            side.shade.go(f32::from(u8::from(carries)), FADE);
+            let was_seen = side.shade.x > 0.0;
+            on |= side.shade.step(dt) | side.divider.step(dt);
+            changed |= was_seen != (side.shade.x > 0.0);
             on |= side.end.step(dt) | side.out.step(dt) | side.give.step(dt);
             // The conversation takes its new width once, when the sidebar is still, or when it already goes away: not in the frame that a part is left, which has enough to do. Until then it only moves.
             let is_full = !side.over && side.give.to == side.wide;
@@ -195,6 +204,8 @@ impl Places {
         for (i, side) in self.sides.iter().enumerate() {
             side.out_at.set([if i == 0 { side.out.x - side.wide } else { side.wide - side.out.x }, 0.0]);
             side.end_at.set([0.0, side.end.x]);
+            side.divider_at.set([0.0, side.divider.x]);
+            side.divider_shade.set(side.shade.x);
         }
         let now = [0, 1].map(|i| self.sides[i].give.x);
         let will = self.beside();

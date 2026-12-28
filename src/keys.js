@@ -52,7 +52,7 @@ export const KEYS = {
   Center: [
     { keys: "up down", does: "choose" },
     { keys: "left right", does: "go to another column, and to the filters of a board" },
-    { keys: "master", does: "takes a card, and the arrows move it to another column or order it by hand" },
+    { keys: "master", does: "takes a card, and the arrows move it to another column or order it by hand. A file goes to a folder" },
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },
@@ -63,6 +63,7 @@ export const KEYS = {
     { keys: "o", does: "goes to that task once it is added" },
     { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
+    { keys: "x", does: "deletes it, if you wrote it" },
     { keys: "m", does: "shows a page as Source, Live preview or Preview", terminal: true },
     { keys: "/", does: "opens the search, on a page" },
   ],
@@ -102,7 +103,9 @@ export function moves(list, key, count) {
  * @typedef {{ main?: "ctrl" | "cmd" | "option", [name: string]: string | undefined }} Mine
  */
 const MAINS = { ctrl: "ctrl", cmd: "cmd", option: "alt" };
-const COMBINATION = /^(main|ctrl|cmd|alt)\+(shift\+)?(up|down|left|right|tab|[^\s+A-Z])$/;
+export const COMBINATION = /^(main|ctrl|cmd|alt)\+(shift\+)?(up|down|left|right|tab|[^\s+A-Z])$/;
+/** What no plugin can take: copy, paste, cut, undo, redo and select all, and what a terminal reads as another key or closes with. */
+export const RESERVED = /^(main|ctrl|cmd)\+((shift\+)?[cdhijmvxyz]|a)$/;
 const KEPT = { "ctrl+c": "closes the terminal", "ctrl+d": "closes the terminal", "ctrl+h": "is Backspace in a terminal", "ctrl+i": "is Tab in a terminal", "ctrl+j": "starts a new line in a terminal", "ctrl+m": "is Enter in a terminal" };
 
 /**
@@ -149,9 +152,9 @@ export function warningOf(mine, name) {
 
 /**
  * The shortcuts of the person in a screen.
- * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd", inSidebar?: () => boolean }} options `usual` is the main key of who did not choose one, and `inSidebar` whether a sidebar has the keys
+ * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd", inSidebar?: () => boolean, added?: () => import("./additions.js").Addition[] }} options `usual` is the main key of who did not choose one, `inSidebar` whether a sidebar has the keys, and `added` what the + of the field has, whose `keys` are shortcuts too
  */
-export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSidebar = () => true }) {
+export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSidebar = () => true, added = () => [] }) {
   /** Cmd does not arrive to a terminal. */
   const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual;
   const here = (keys) => keys.replace("main", main());
@@ -159,12 +162,17 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSide
   const has = (one) => terminal || !one.terminal;
   const listed = (one) => has(one) ? now(one) : one.keys.replace("main", "ctrl");
 
+  /** The shortcut of a combination that was pressed, as the code calls it: its usual one with Ctrl, or `add` and the id of what the + has. It is empty for one that the person left, and nothing for what never was one. */
+  function read(pressed) {
+    const all = SHORTCUTS.filter((one) => has(one) && (!one.sidebar || inSidebar())).map((one) => ({ now: now(one), usual: one.keys.replace("main", "ctrl") }));
+    const one = added().find(({ keys }) => keys && here(keys) === pressed);
+    return all.find((one) => one.now === pressed)?.usual ?? (one && `add ${one.id}`) ?? (pressed.includes("+") && all.some(({ usual }) => usual === pressed) ? "" : undefined);
+  }
+
   return {
-    /** The shortcut of a combination that was pressed, as the code calls it: its usual one with Ctrl. It is empty for one that the person left, and nothing for what never was one. */
-    read(pressed) {
-      const all = SHORTCUTS.filter((one) => has(one) && (!one.sidebar || inSidebar())).map((one) => ({ now: now(one), usual: one.keys.replace("main", "ctrl") }));
-      return all.find((one) => one.now === pressed)?.usual ?? (pressed.includes("+") && all.some(({ usual }) => usual === pressed) ? "" : undefined);
-    },
+    read,
+    /** What is pressed for one that the + has, or nothing while that is of another shortcut. */
+    ofAdded: ({ id, keys }) => keys && read(here(keys)) === `add ${id}` ? here(keys) : undefined,
     /** A combination as it is kept, with `main` if it has it. */
     kept: (pressed) => pressed.startsWith(`${main()}+`) ? pressed.replace(main(), "main") : pressed,
     textOf: (keys) => textOf(here(keys)),

@@ -1,6 +1,6 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
 import { EMBEDS, LINKS, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
-import { addressOf, createAddress } from "./address.js";
+import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
 import { createBeside } from "./beside.js";
@@ -10,6 +10,7 @@ import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createDraft } from "./draft.js";
 import { createFoot } from "./foot.js";
+import { createFollowing } from "./following.js";
 import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, capital, element, named } from "./element.js";
@@ -27,6 +28,7 @@ import { imageFor, openMenu } from "./menu.js";
 import { showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
+import { createSearch } from "./search.js";
 import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
@@ -119,7 +121,6 @@ function openChat(app) {
   let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
-  let shown; // the address of what is on the screen, and its `channel` and `center`
 
   const field = createDraft(area);
   const selected = followSelected(field);
@@ -172,7 +173,7 @@ function openChat(app) {
   }
 
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -186,6 +187,7 @@ function openChat(app) {
     if (taken) release();
     navigation.press(combination);
     if (["ctrl+k", "ctrl+g"].includes(shortcut) && !page.hidden) leave(); // they are of the chat
+    places.update(); // without waiting for all the rest to be drawn, or the letters typed next would go to the message
   });
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
@@ -215,6 +217,7 @@ function openChat(app) {
     places.from(from);
     sides.close();
     navigation.seek(start);
+    places.update();
   }
 
   /**
@@ -253,17 +256,11 @@ function openChat(app) {
     return true;
   }
 
-  /** Of the view in the center, or else of the conversation. */
-  function wanted() {
-    const { path, inside, id = inside } = state.center?.path ? state.center : navigation.center.beside() ? state.beside : {};
-    return path ? [path.replace("GET /", ""), ...(id === undefined ? [] : [encodeURIComponent(id)])].join("/") : addressOf(app.placeName(state.channel));
-  }
-
   /** Goes back to the conversation from a page or a view. */
   function leave() {
     if (page.hidden && !state.center?.path) return;
     if (state.center?.path) state.center = undefined;
-    if (address.here() !== wanted()) address.show(wanted());
+    following.leave();
     redraw();
   }
 
@@ -274,41 +271,9 @@ function openChat(app) {
     leave();
   }
 
-  /** What is on the screen and the address say the same: the one that changed since the last time changes the other. */
-  function followAddress() {
-    const here = address.here();
-    const viewAt = (name) => app.views().find(({ path }) => path === `GET /${name}`);
-    const pathAt = (name) => viewAt(name)?.path ?? (navigation.parts.places().links.includes(name) ? name : undefined);
-    let lost = false;
-    if (here !== shown?.address) {
-      const [, list, row] = here.match(/^([^/@]+)\/([^/]+)$/) ?? [];
-      const path = pathAt(here);
-      const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
-      const beside = row && viewAt(list)?.kind !== "pages" ? viewAt(list)?.path : undefined;
-      lost = Boolean(here) && !path && !beside && id === null;
-      if (beside) {
-        const { items, loaded } = app.view(beside, true);
-        if (!loaded) return void (state.center = { path: beside }); // the address stays until its rows are here
-        const one = items.find((item) => String(item.id) === decodeURIComponent(row));
-        if (one?.beside || one?.actions[0]?.folds) navigation.center.openRow(beside, one);
-        else state.center = { path: beside };
-      } else if (path) {
-        state.beside = undefined;
-        navigation.center.open(path);
-      }
-      else if (!shown) state.channel = id; // the page was loaded again: the one that was kept is only for what closes a page or a view
-      else if (id !== state.channel || state.center || state.beside) navigation.open(id);
-      if (lost) state.notice = "There is nothing at that address, or you cannot read it";
-    } else if (state.center?.path && !pathAt(state.center.path.replace("GET /", ""))) state.center = undefined;
-    const now = { address: wanted(), channel: state.channel, center: state.center && [state.center.path, state.center.inside].join() };
-    const renamed = shown && now.channel === shown.channel && now.center === shown.center;
-    if (now.address !== here) address.show(now.address, lost || renamed);
-    shown = now;
-  }
-
-  /** Takes back a message that nobody read, to write it again or to forget it. */
+  /** Takes back a message that waits, to write it again or to forget it. */
   async function takeBack(id, edits) {
-    const text = await navigation.takeBack(id);
+    const text = await navigation.takeBack(id, edits);
     if (!edits) navigation.quoting.leave();
     else if (text) editor.open([text, field.value].filter(Boolean).join("\n"));
   }
@@ -335,6 +300,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
+  const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
@@ -363,14 +329,14 @@ function openChat(app) {
     openMenu("", [...images, [{ title: "Settings", image: "sliders", run: () => address.go("settings") }]], from, { from, close: focusField });
   }
 
+  const search = createSearch({ app, navigation, open: () => goTo(search.node, ""), close: focusField });
   const top = createHeader({
-    header, goal, app, navigation, presses: [filters.bar, sidebars.press],
+    header, goal, app, navigation, search, presses: [filters.bar, sidebars.press],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
         else sides.toggle(where);
       },
-      search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu("", id, from, from, { rename: () => top.rename(id) });
       },
@@ -380,19 +346,21 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, additions: navigation.additions, work,
     on: { place: (from) => goTo(from), host(from) {
       if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
       places.from(from);
       navigation.chooseHost();
-    }, attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
+    }, attach: editor.attach, send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
+
+  const foot = createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
 
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
@@ -403,7 +371,7 @@ function openChat(app) {
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(named(hide, text));
     }
-    nodes.left.append(createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField }));
+    nodes.left.append(foot.node);
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -430,7 +398,7 @@ function openChat(app) {
   function draw() {
     const { name, of } = address.at();
     const full = pages[name];
-    if (!full) followAddress();
+    if (!full) following.follow();
     const changes = page.hidden === Boolean(full);
     app.look(!full && !state.center && !document.hidden && document.hasFocus());
     const hadKeys = document.activeElement !== document.body;
@@ -461,6 +429,7 @@ function openChat(app) {
     quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
+    foot.update();
     words.update();
     stickers.update();
     places.update();
@@ -492,7 +461,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > *, [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {

@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, ofPart, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, makes, ofPart, open, opens, press, settled, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
   await has("#left .small");
@@ -45,8 +45,7 @@ beforeAll(async () => {
 afterAll(close);
 
 test("a page is written in its place, and is read with its links", async () => {
-  await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await makes("Notes");
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
@@ -60,7 +59,7 @@ test("a page is written in its place, and is read with its links", async () => {
   await opens("Lisbon trip");
   await has(".lists", "Links to this page");
   expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Notes");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 
@@ -102,14 +101,14 @@ test("a page is read by its title everywhere, and is never called a channel", as
 
 test("a page is changed where it is, with its changes", async () => {
   await adds("Two places near the river");
-  await has(".part .changed", "Edited and verified by emilia, ");
+  await has(".about .changed", "Edited and verified by emilia, ");
   await writes();
   await type(", open on Mondays");
   await press("Enter", "\r"); // a line more
   await saves();
   await mode("Preview");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await click(".part .changed", "Edited and verified by emilia");
+  await click(".about .changed", "Edited and verified by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .rubric-changes", "Two places near the river");
   await click(".change .button", "Restore what it said before");
@@ -132,7 +131,7 @@ test("what is half written in a page waits there while another one is open", asy
 });
 
 test("who saves over a page that somebody else changed is told, and nothing is lost", async () => {
-  const channel = guri.channelId("wiki/lisbon trip/where to eat");
+  const channel = guri.channelId("wiki/Lisbon trip/where to eat");
   await writes();
   await type(" and in winter");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
@@ -142,7 +141,7 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await saves();
   await mode("Preview");
   await has(".part .text", "and in winter");
-  await click(".part .changed", "Edited and verified by emilia");
+  await click(".about .changed", "Edited and verified by emilia");
   await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
   await press("Escape");
 });
@@ -231,7 +230,7 @@ test("a chat that was asked for in a page is at its end until it is done", async
   addChats(guri, { "guri/emilia/hours": chat });
   await until(() => value("!window.loaded && Boolean(window.settled)"), "the screen is loaded again, as the plugins are others");
   const child = guri.channelId("guri/emilia/hours");
-  guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a chat", child } });
+  guri.dispatch({ channel: guri.channelId("wiki/Lisbon trip/where to eat"), author: "guri", content: { text: "opened a chat", child } });
   await has(".wiki .goal-line", "Working now");
   chat.state = "done";
   guri.onChange();

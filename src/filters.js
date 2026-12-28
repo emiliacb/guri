@@ -47,6 +47,7 @@ export const monthOf = (day, chosen) => ({ title: startOf(day).toLocaleDateStrin
 
 // ─── The filters ─────────────────────────────────────────────────────────────────────────────────
 
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 const isSpan = (value) => typeof value === "object" && value !== null;
 const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(day.slice(0, 4) !== dayOf(new Date()).slice(0, 4) && { year: "numeric" }) }) : "…";
 
@@ -54,14 +55,14 @@ const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: 
  * `isOn` says if it hides something, `fits` whether a card is still seen, `takes` whether a value can be kept, and `rows` what a person chooses in it: each one with what it `changes`.
  * With `many` more than one can be chosen.
  */
-export const FILTERS = [
+const FILTERS = [
   {
     name: "agents", title: "Who", many: true,
     takes: (value) => Array.isArray(value) && value.every((one) => typeof one === "string"),
     isOn: (value) => value.length > 0,
     fits: ({ agent }, value) => value.includes(agent),
-    rows: (value, cards) => [...new Set([...cards.map(({ agent }) => agent).filter(Boolean).sort(), ...value])]
-      .map((agent) => ({ id: agent, title: agent, agent, count: cards.filter((card) => card.agent === agent).length, checked: value.includes(agent), changes: value.includes(agent) ? value.filter((one) => one !== agent) : [...value, agent] })),
+    rows: (value, cards, called) => [...new Set([...cards.map(({ agent }) => agent).filter(Boolean).sort((a, b) => byName.compare(called(a), called(b))), ...value])]
+      .map((agent) => ({ id: agent, title: called(agent), agent, count: cards.filter((card) => card.agent === agent).length, checked: value.includes(agent), changes: value.includes(agent) ? value.filter((one) => one !== agent) : [...value, agent] })),
   },
   {
     name: "active", title: "Last activity",
@@ -104,8 +105,8 @@ const onIn = (chosen) => FILTERS.filter(({ name, isOn }) => isOn(chosen[name]));
 export const countOn = (chosen) => onIn(chosen).length;
 /** What there is to change so none is on. */
 export const cleared = () => Object.fromEntries(FILTERS.map(({ name }) => [name, FIRST[name]]));
-/** What a panel has, in its groups. */
-export const groupsOf = (chosen, cards) => [...FILTERS, ORDER].map(({ name, title, many = false, rows }) => ({ name, title, many, rows: rows(chosen[name], cards) }));
+/** What a panel has, in its groups. `called` gives the name that is shown of somebody. */
+export const groupsOf = (chosen, cards, called) => [...FILTERS, ORDER].map(({ name, title, many = false, rows }) => ({ name, title, many, rows: rows(chosen[name], cards, called) }));
 /** The cards that are still seen. */
 export function seenOf(cards, chosen) {
   const on = onIn(chosen);
@@ -113,8 +114,6 @@ export function seenOf(cards, chosen) {
 }
 
 // ─── The order ───────────────────────────────────────────────────────────────────────────────────
-
-const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /** The cards of a column in the order that was chosen. The board gives them by their last activity, and by hand a new one is at the top. */
 export function sorted(cards, { sort, hand }) {

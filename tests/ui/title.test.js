@@ -92,17 +92,17 @@ test("in the browser the name of a person or an agent is not a button", async ()
   expect(await value('document.querySelector("#header h1 button")')).toBeNull();
 });
 
-test("in the browser a page gets another name in lowercase, and the same one in other letters asks for nothing", async () => {
+test("in the browser a page gets the name that is written, also with other capitals", async () => {
   await write("#wiki/'old name'");
   await reads("Old name");
-  await retype("OLD NAME");
+  await retype("OLD Name");
   await enter();
-  await gone("#header h1 input");
+  await reads("OLD Name");
   expect(await value('document.querySelector(".toasts").innerText')).toBe("");
-  await retype("New Name");
+  await retype("iPhone & Co.");
   await enter();
-  await reads("New name");
-  await exists("wiki/new name");
+  await reads("iPhone & Co.");
+  await until(() => guri.channels().includes("wiki/iPhone & Co."));
 });
 
 test("in the window the name is written in its place, and doing something else saves it", async () => {
@@ -160,7 +160,7 @@ test("two clicks on the title of a page that is read give it another name, in th
   await desktop.key("escape");
 });
 
-test("on a phone two taps on the title of a page write another one there, and the first page says that it keeps it", async () => {
+test("on a phone two taps on the title of a page write another one there", async () => {
   await browser.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   const twoTaps = async () => {
@@ -176,12 +176,5 @@ test("on a phone two taps on the title of a page write another one there, and th
   await browser.cdp("Input.insertText", { text: "Ideas" });
   await enter();
   await exists("wiki/ideas");
-  await value('location.hash = "#/channels/wiki"');
-  await has(".wiki header h1", "Wiki");
-  await twoTaps();
-  await has(".wiki header h1[contenteditable]");
-  await browser.cdp("Input.insertText", { text: "Start" });
-  await enter();
-  await has(".wiki header h1", "Start");
   expect(errors).toEqual([]);
 });

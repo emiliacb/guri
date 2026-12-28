@@ -1,10 +1,12 @@
 /** The one button of a page, which writes it and goes back to reading it, and the ways to see it. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { addPlugin, createData, createGateway, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
-const guri = createGateway();
+const dir = createData();
+addPlugin(dir, "far", 'export const run = () => ({ output: "", errors: "", code: 0 });', { "host/far/run": { function: "run", title: "Far server", help: "run it far" } });
+const guri = createGateway(dir);
 const terminal = createTerminal(guri);
 const archive = (path) => guri.call("PATCH /channels/:channel", { channel: path, status: "archived" }, { person: "emilia" });
 const { cdp, click, close, errors, gone, has, login, open, press, unfold, value } = createBrowser(guri);
@@ -39,6 +41,21 @@ test("a page has one button to write it and to read it again, and the ways to se
   await has(".mode[aria-label=Edit]");
   await gone(".part.writable");
   expect(errors).toEqual([]);
+});
+
+test("a page does not say where it runs, as a channel does", async () => {
+  const menuOf = async (row) => {
+    await click("#left .row .open", row);
+    await has("#header h1", row);
+    await click("#header .more");
+    await has(".menu .item", "Notify me of");
+    const all = await value('[...document.querySelectorAll(".menu .item")].map((one) => one.textContent)');
+    await press("Escape");
+    await gone(".menu");
+    return all;
+  };
+  expect(await menuOf("sales")).toContain("Run it in");
+  expect(await menuOf("Prices")).not.toContain("Run it in");
 });
 
 test("an archived page has no way to write it with its options either", async () => {
@@ -104,7 +121,7 @@ test("a link to a page that is not there looks the same while it is written", as
   await click("#left .row .open", "Garden");
   await has(".wiki h1", "Garden");
   await has(".page-link.missing", "the plan");
-  const looks = (links) => value(`[...document.querySelectorAll("${links}")].map((one) => [one.textContent, one.title, getComputedStyle(one).color])`);
+  const looks = (links) => value(`[...document.querySelectorAll("${links}")].map((one) => [one.textContent, one.title || one.parentElement.payload?.text, getComputedStyle(one).color])`);
   const read = await looks(".page-link.missing");
   expect(read.map((one) => one.slice(0, 2))).toEqual([["the plan", "There is no page with this name. A click makes it"]]);
   await click(".mode");
@@ -128,5 +145,19 @@ test("a cell that a row of a table lacks is written when it is pressed, and keep
   await until(() => value('[...document.querySelectorAll(".rubric-box")].at(-1).firstChild.nodeName !== "BR"'), "the cell");
   await cdp("Input.insertText", { text: "Beans" });
   await until(() => value('[...document.querySelectorAll(".rubric-box")].at(-1).textContent.trim() === "Beans"'), "the word");
+  expect(errors).toEqual([]);
+});
+
+test("a new table from the bar shows its cells, and the first one is written", async () => {
+  await guri.call("POST /wiki/pages", { name: "pots", text: "" }, { person: "emilia" });
+  await click("#left .row .open", "Pots");
+  await has(".wiki h1", "Pots");
+  await click(".mode");
+  await has(".part.writable .rubric");
+  await click(".page-bar [aria-label=Table]");
+  const cells = () => value('[...document.querySelectorAll(".writer .rubric-box")].map((one) => one.getBoundingClientRect()).filter(({ width, height }) => width > 20 && height > 15).length');
+  await until(async () => await cells() === 4, "two rows of two cells");
+  await cdp("Input.insertText", { text: "Clay" });
+  await until(() => value('document.querySelector(".writer .rubric-box").textContent.trim() === "Clay"'), "the word");
   expect(errors).toEqual([]);
 });

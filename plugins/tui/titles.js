@@ -7,6 +7,7 @@ import { clean, fit, short } from "./text.js";
 export const NEWS = "●"; // there is something new for the person
 export const OPTIONS = "…";
 export const HELD = "↕";
+const SIGNS = { bell: "!", board: "╥", book: "¶", bot: "@", clock: "○", hash: "#", link: "∞", star: "*", users: "@" }; // of the links, by their icon: only what the oldest fonts have, one cell wide
 
 /**
  * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view or a link. Without any, the end. `link` is over all, where it can be the first link.
@@ -17,8 +18,8 @@ export const HELD = "↕";
 export function targetOf(parts, { id, seen }, over) {
   const own = spotOf(seen, id);
   const rest = over ? without(seen, id)[over.side] : [];
-  const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
-  const link = Boolean(rest[at]) && (Boolean(over.link) || seen.links.includes(rest[at][0]));
+  const at = over?.link ? 0 : over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
+  const link = Boolean(over?.link || (rest[at] && seen.links.includes(rest[at][0])));
   const isPast = over?.is === "after" || (over?.is === "with" && own.side === over.side && own.i <= at); // on a title that it cannot be with, it goes to its other side
   const spot = !over || at < 0 ? own : over.is === "with" && !link && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at, link };
   const moves = !isSame(spot, own);
@@ -67,7 +68,8 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
     return rowOf(row, { text: " ".repeat(left), ...does(main) }, ...tail);
   }
   const mark = isHeld(main.id) ? ` ${HELD}` : main.news ? ` ${NEWS}` : "";
-  const name = ` ${short(clean(main.title), room - 1 - Bun.stringWidth(mark))}${mark}`;
+  const sign = titled ? "" : `${SIGNS[main.icon] ?? "·"} `;
+  const name = ` ${sign}${short(clean(main.title), room - 1 - sign.length - Bun.stringWidth(mark))}${mark}`;
   const is = chosen ? 7 : isOver ? "7;36" : isCurrent(main.id) ? 1 : main.news ? 39 : titled ? "1;90" : 90;
   return rowOf({ text: paint(is, name), ...doesOn(main) }, { text: paint(style, fit("", room - Bun.stringWidth(name))), ...does(main) }, ...tail);
 }

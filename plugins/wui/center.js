@@ -8,9 +8,10 @@ import { drawChanges } from "./changes.js";
 import { drawChats } from "./chats.js";
 import { icon } from "./icon.js";
 import { imageData } from "./images.js";
+import { createInto } from "./into.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
-import { createWiki } from "./wiki.js";
+import { createWiki, listNode } from "./wiki.js";
 
 const HOLD = { ms: 450, still: 9 }; // of a finger on a line, which scrolls the page until then
 
@@ -21,11 +22,13 @@ function lineNode() {
   return element("div", "stop entry thin", button("run", "open"), more);
 }
 
-function updateLine(node, { title, icon: kind, facts, at, depth }) {
+function updateLine(node, { title, icon: kind, facts, at, depth, held, aimed }) {
   const [open] = node.children;
   if (isNew(node, "words", [title, kind, facts, at])) open.replaceChildren(icon(kind, { size: 16 }), element("b", "", title),
     element("span", "facts", ...facts.map((fact) => element("small", "", fact))), element("small", "thin-at", at));
   node.style.setProperty("--depth", depth);
+  node.classList.toggle("dragged", Boolean(held));
+  node.classList.toggle("aimed", Boolean(aimed));
 }
 
 function itemNode({ header, icon: kind }) {
@@ -62,12 +65,12 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about, does, doing, idle }, app) {
+function drawProfile(node, { name, called, role, about, does, doing, idle }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
   const lines = element("div", "goal-lines");
   drawChats(lines, doing, app);
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
-    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", called), element("p", "quiet", role))),
     element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))),
     element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
@@ -80,7 +83,19 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
   const wiki = createWiki(app, navigation, { ...on, reveal });
-  const draw = { ...DRAW, pages: wiki.draw, places: (into, { isBeside }) => { if (!isBeside && places().parentElement !== into) into.append(places()); } };
+  const draw = { ...DRAW, pages: wiki.draw, places: drawPlaces };
+  /** What a view of pages has while none is open, and below it its column, where there is no room for one. */
+  function drawPlaces(into, { title, start, under, isBeside }) {
+    if (start) {
+      if (!into.start) into.prepend(into.start = element("div", "view-start", element("h1"), element("div", "lists"), element("h2")));
+      const [heading, lists, pages] = into.start.children;
+      heading.textContent = title;
+      pages.textContent = under;
+      pages.hidden = !under;
+      if (isNew(into.start, "rows", start)) lists.replaceChildren(...start.map(listNode));
+    }
+    if (!isBeside && places().parentElement !== into) into.append(places());
+  }
   let shown; // what is there
   let below; // what `body` has
 
@@ -106,6 +121,7 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   createCarry(node, center);
   let held; // the line that a finger is on, until its menu is open or it is let go
   const menuOf = (line, place, from) => on.menu(line.stop, place, from);
+  createInto(node, { center, menu: (line, at) => menuOf(line, { ...at, width: 0, height: 0 }, line) });
   function letGo() {
     clearTimeout(held?.timer);
     held = undefined;
@@ -113,7 +129,7 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   node.addEventListener("pointerdown", ({ target, isPrimary, pointerType, clientX: x, clientY: y }) => {
     letGo();
     const line = target.closest(".thin");
-    if (!line || !isPrimary || pointerType !== "touch" || target.closest('[aria-haspopup="menu"]')) return;
+    if (!line || !isPrimary || pointerType !== "touch" || target.closest('[aria-haspopup="menu"]') || center.canTake(line.stop)) return;
     held = { x, y, timer: setTimeout(() => {
       held.isOpen = true; // and the click that comes when it is let go is not one
       menuOf(line, { x, y, width: 0, height: 0 }, line);
@@ -141,7 +157,7 @@ export function createCenterPage({ node, app, navigation, places, on }) {
     if (pressed?.act === "picture") Object.assign(files, { who: pressed.who }).click();
     if (pressed?.act === "animal") center.setPicture(pressed.who);
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
-    const { stop } = pressed.closest(".stop");
+    const { stop } = pressed.closest(".stop, .about");
     center.run(stop, pressed.key);
     if (!pressed.key) reveal(stop); // with one it does something where it is, which can be far from the start of what is chosen
     on.redraw();
@@ -149,6 +165,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
+    /** Chooses the file of the picture of somebody, by name, or of a channel, by id. A browser only opens it while a press lasts. */
+    pickPicture: (who) => Object.assign(files, { who }).click(),
     /** The menu of the row that the keys chose, below it. */
     showMenu(id) {
       const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();
@@ -161,7 +179,7 @@ export function createCenterPage({ node, app, navigation, places, on }) {
       if (node.hidden) return;
       const isOver = view.kind === "log" || view.kind === "profile";
       if (!isOver && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
-        Object.assign(body, { list: undefined, board: undefined, wiki: undefined });
+        Object.assign(body, { list: undefined, board: undefined, wiki: undefined, start: undefined });
         body.replaceChildren();
       }
       if (view.kind !== "pages") node.append(note);
@@ -177,7 +195,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
-      if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
+      if (isNew(note, "words", [view.note, view.filters?.on, view.kind === "places" && view.adds])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []),
+        ...(view.kind === "places" ? view.adds : []).map(({ title }) => Object.assign(button("run", "stop button small-button", icon("plus", { size: 14 }), capital(title)), { stop: ADDS })));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of [node, wiki.corner].flatMap((where) => [...where.querySelectorAll(".stop")])) one.classList.toggle("chosen", one.stop === chosen);

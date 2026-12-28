@@ -1,7 +1,7 @@
 /** The rows of the sidebars: the ones of the channels, the people and the pages, the work of the agents, and what is over them. */
 import { isOver, lasted, plainText } from "guri/ui";
 import { smallField } from "./naming.js";
-import { CORNER, LOW, ROW, act, arrow, avatar, badge, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, LOW, ROW, act, arrow, avatar, badge, col, dot, icon, pictured, row, text } from "./elements.js";
 
 const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
@@ -39,7 +39,7 @@ function leadOf(app, item) {
   const { icon: own, depth, name } = item;
   if (depth) return undefined;
   if (own !== undefined) return own ? icon(own, { size: 15, color: "faint" }) : col({ w: 5, h: 5, radius: 3, round: true, fill: "faint" });
-  return name.startsWith("@") ? avatar(app, name) : icon(item.private ? "lock" : "hash", { size: 15, color: "faint" });
+  return name.startsWith("@") ? avatar(app, name) : pictured(item.picture, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }), { isPrivate: item.private });
 }
 
 /** A channel, a person, a page, a favorite or a row of a view. */
@@ -52,7 +52,7 @@ function placeRow(app, item, how, side) {
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
   text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, help: title, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
-  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
+  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
   tail(item, side));
 }
 
@@ -72,7 +72,7 @@ const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `ro
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
 /** The work of everybody, or of one. Where its part has no title, it has the options of the part. */
-const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, wide: true, group: true, chosen: how.chosen },
+const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, ...(how.over && { pr: 32 }), wide: true, group: true, chosen: how.chosen },
   row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "back" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "raised", shadow: LOW, ...ringed(how) }),
   }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" })))),
@@ -100,7 +100,7 @@ function jobRow(app, { id, title, text: said, live, fresh, news, agent, progress
  * What draws a row of a part, with the name of what begins with it. All of them say how high they are, because the program puts the next part below without waiting to see this one.
  * @param {any} app
  * @param {any} item as lists.js says
- * @param {{ current: boolean, chosen: boolean, before?: any, wide: number, isNearest?: boolean }} how `before` is the row over it, `wide` its sidebar, and `isNearest` whether nothing in the middle waits for the person
+ * @param {{ current: boolean, chosen: boolean, before?: any, wide: number, isNearest?: boolean, over?: boolean }} how `before` is the row over it, `wide` its sidebar, `isNearest` whether nothing in the middle waits for the person, and `over` whether that is over the conversation, with its button on the line of the agents
  * @param {string} side where its part is
  */
 export function rowsOf(app, item, how, side) {

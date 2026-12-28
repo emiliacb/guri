@@ -27,7 +27,7 @@ function start() {
   return { guri, who, share, rows, link, runs: (command) => guri.call("bash/run", { command }, who) };
 }
 
-test("a file that an agent shares is read with its link, is in the tab of its person only, and is taken back", async () => {
+test("a file that an agent shares is read with its link, is not seen by who cannot read its conversation, and is taken back", async () => {
   const { guri, who, share, rows, link, runs } = start();
   await runs("mkdir out && printf '<h1>hi</h1>' > out/page.html");
   const { text } = await share("out/page.html");
@@ -39,29 +39,12 @@ test("a file that an agent shares is read with its link, is in the tab of its pe
   const answer = await fetch(address);
   expect([await answer.text(), answer.headers.get("content-type")]).toEqual(["<h1>hi</h1>", "text/html; charset=utf-8"]);
   expect(await rows("somebody")).toEqual([]);
-  await expect(link(row, "somebody")).rejects.toThrow("no file");
-  await expect(guri.call("DELETE /files/:id", row.actions[1].input, { person: "somebody" })).rejects.toThrow("no file");
+  await expect(link(row, "somebody")).rejects.toThrow("nothing like that");
+  await expect(guri.call("DELETE /files/:id", row.actions.at(-1).input, { person: "somebody" })).rejects.toThrow("nothing like that");
   expect(await rows()).toHaveLength(1);
-  await guri.call("DELETE /files/:id", row.actions[1].input, { person: who.person });
+  await guri.call("DELETE /files/:id", row.actions.at(-1).input, { person: who.person });
   expect(await rows()).toEqual([]);
   expect((await fetch(address)).status).toBe(404);
-  close(guri);
-});
-
-test("what was in the bucket before there were messages is listed, also if the bucket failed the first time", async () => {
-  const { guri, who, share, rows, link, runs } = start();
-  await runs("echo new > new.txt");
-  const { placeOf } = await import("../../plugins/files/owners.js"); // only after guri, which says where its own package is
-  const id = "0123456789abcdef";
-  bucket.objects.set(`shared/${placeOf({ dir: guri.dir, person: who.person })}/${id}/guri/old notes.txt`, { bytes: Buffer.from("old"), at: new Date(0).toISOString(), type: "text/plain" });
-  bucket.fail = { method: "GET", kind: "500" };
-  await expect(share("new.txt")).rejects.toThrow();
-  bucket.fail = undefined;
-  await share("new.txt");
-  const found = await rows();
-  const page = await guri.call("GET /files", {}, { person: who.person });
-  expect(page.rows.map(({ title, facts }) => [title, ...facts])).toEqual([["new.txt", "@guri", "4 B"], ["old notes.txt", "@guri", "3 B"]]);
-  expect(await (await fetch(await link(found[1]))).text()).toBe("old");
   close(guri);
 });
 

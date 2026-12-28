@@ -1,6 +1,7 @@
 /** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`, and both go through program/. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isOff, readJson } from "./config.js";
 import { Fatal } from "./db.js";
 import { RELEASE } from "./nono.js";
 import { NOT_HIDDEN } from "./machines.js";
@@ -22,10 +23,18 @@ const filesIn = (guri, folder, names) => [
 ];
 
 /**
- * The words that go before a command so it runs under nono, in a machine where nono ran before.
- * @param {import("./guri.js").Guri} guri
+ * The words that go before a command so it runs under nono, in a machine where nothing runs without it.
+ * @param {{ plugins: import("./plugins.js").Plugins }} guri
  */
 export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
+
+/**
+ * What the agents that are programs need in a machine for Linux on arm64, as `program` of their paths says: the `name` that it gets, the `path` of its file in the .tgz
+ * of `url`, with its `sha256`, and the `size` and the `sha512` of all of it.
+ * @param {{ plugins: import("./plugins.js").Plugins, config?: Record<string, any> }} guri
+ * @returns {{ name: string, path: string, sha256: string, url: string, size: number, sha512: string }[]}
+ */
+export const programsOf = ({ plugins, config = {} }) => plugins.names().filter((name) => !isOff(name, config)).flatMap((name) => Object.values(readJson(join(plugins.folderOf(name), "plugin.json"))).flatMap(({ program }) => program ?? []));
 
 /**
  * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.

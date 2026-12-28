@@ -5,6 +5,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Locks } from "./locks.js";
+import { sameIn } from "./places.js";
 import { CLOSED, WORDS, closed, hide, hideWords, placeOf, show, showWords } from "./sealed.js";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -19,6 +20,9 @@ export const SAVED = "task";
 /** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. Between people, `to` is the one in charge of it, and `offered` the bot that proposed it. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
+/** Whether a path is the one that is left of a channel that was deleted: no name is a dot and a number. */
+export const isGone = (path) => /\/\.\d+(\/|$)/.test(path);
+
 /** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
 function patched(value, fields) {
   const after = { ...value };
@@ -29,6 +33,10 @@ function patched(value, fields) {
   return after;
 }
 
+const FLUSH_MS = 1_000; // until it tries again to empty the file with the last writes
+
+/** What is left of a deleted message, so what came because of it still knows from where. */
+const STAYS = ["once", "via", "host", "asked", "routine", "quote"];
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
@@ -92,7 +100,8 @@ export class Db {
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
-    for (const column of ["picture", "creator"]) this.addColumn("agents", column, "TEXT");
+    for (const column of ["fullname", "picture", "creator"]) this.addColumn("agents", column, "TEXT");
+    this.addColumn("channels", "picture", "TEXT");
     /** Whether the messages are sealed, as sealed.js says. Only the owner makes them so, with convert() of locks.js. */
     this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
     try {
@@ -137,7 +146,7 @@ export class Db {
   /** The people and the bots, which each message asks for many times. They are kept until sql() writes one, and frozen because everybody gets the same ones. */
   everybody() {
     if (this.kept) return this.kept;
-    const list = Object.freeze(this.sql("SELECT name, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
+    const list = Object.freeze(this.sql("SELECT name, fullname, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
       .map((row) => Object.freeze({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions, (_, value) => Object.freeze(value)) })));
     const [first] = this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1");
     const all = { list, byName: new Map(list.map((agent) => [agent.name, agent])), owner: first?.name };
@@ -243,6 +252,29 @@ export class Db {
     this.save({ ...message, content: patched(message.content, fields) });
   }
 
+  /** Takes out of a message all that it says, also what it said before. */
+  blank({ id, content }) {
+    this.alter(id, { ...Object.fromEntries(Object.keys(content).filter((field) => !STAYS.includes(field)).map((field) => [field, null])), deleted: true });
+    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
+  }
+
+  /** Whether any message has a name in it, now or in what it said before. One that is closed here could have it. */
+  isNamed(name) {
+    if (!this.sealed) return this.sql("SELECT 1 FROM messages WHERE instr(json(content), ?1) OR instr(json(log), ?1) LIMIT 1", name).length > 0;
+    return this.each("1").some(({ id, content }) => content.closed || JSON.stringify([content, this.logOf("messages", id)]).includes(name));
+  }
+
+  /** Empties the file with the last writes, where what was deleted still is. While another program reads the database, like a bot, it cannot, and it tries again later without stopping anybody. */
+  flush() {
+    clearTimeout(this.flushing);
+    let isBusy = true;
+    try {
+      this.db.exec("PRAGMA busy_timeout = 0");
+      isBusy = Boolean(this.sql("PRAGMA wal_checkpoint(TRUNCATE)")[0].busy);
+    } catch {} finally { if (!this.stopped) this.db.exec("PRAGMA busy_timeout = 5000"); }
+    if (isBusy && !this.stopped) this.flushing = setTimeout(() => this.flush(), FLUSH_MS).unref();
+  }
+
   /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */
   versions({ id, author, at, content }) {
     const changes = this.logOf("messages", id).filter(({ was }) => "text" in was);
@@ -281,9 +313,9 @@ export class Db {
   /** Changes the path of a channel, and of the ones inside. */
   moveChannel = (from, to) => this.sql("UPDATE channels SET path = $to || substr(path, length($from) + 1) WHERE path = $from OR substr(path, 1, length($from) + 1) = $from || '/'", { from, to });
 
-  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
+  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number, picture?: string }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position, picture FROM channels ORDER BY position IS NULL, position, path COLLATE NOCASE, path`).filter(({ path }) => !isGone(path)).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
 
   /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
   wordsOf(id, path, fields, when) {
@@ -296,7 +328,7 @@ export class Db {
     const { goal: kept } = this.sealed ? hideWords(this.locks.keyOf(this.channelPath(id)), id, { goal }) : { goal };
     this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
   }
-  channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
+  channels = () => this.sql("SELECT path FROM channels ORDER BY path COLLATE NOCASE, path").map(({ path }) => path).filter((path) => !isGone(path));
   /** @returns {{ name: string }[]} in their order */
   statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 
@@ -316,6 +348,7 @@ export class Db {
    */
   editRow(table, key, { before, ...changes }, by) {
     const after = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined).map(([field, value]) => [field, value || null]));
+    if (after.status) after.status = sameIn(this.statuses().map(({ name }) => name), after.status) ?? after.status;
     if (after.status === WORKING) throw new Fatal(`a channel is ${WORKING} only while a bot answers in it`);
     if (after.status && !this.statuses().some(({ name }) => name === after.status)) throw new Fatal(`there is no status called ${after.status}. Create it first`);
     const old = table === "agents" ? this.agent(key) : this.channelRows().find((row) => row.id === key);

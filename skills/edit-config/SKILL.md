@@ -3,7 +3,7 @@ name: edit-config
 description: Change config.json by hand, with what each field is, of guri and of each included plugin
 ---
 
-`config.json` is in the folder of the data, `~/.guri`. It has no secrets. guri reads it again with each message and each request, so a change needs nothing else, except in the `listen`, `url` and `web` of `server`, and in which plugins are on: those wait for the gateway to open again. Every field is optional. The settings of guri change most of them too.
+`config.json` is in the folder of the data, `~/.guri`. It has no secrets. guri reads it again with each message and each request, so a change needs nothing else, except in the `listen`, `url` and `web` of `server`, and in which plugins are on: those wait for the gateway to open again. Every field is optional. The settings of guri change most of them too. An agent does not reach the file: it reads it with `GET /config`, and tells the person what to change and where.
 
 ```json
 {
@@ -36,7 +36,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 |---|---|
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
 | `defaults.private` | `true` if nobody else can join, not even who is in the channel above, until who made it or an admin who is in it adds them. `false` |
-| `defaults.host` | Where the agents run their commands when nobody chooses another place, like `containers` or `boat`. Without it, or if it cannot be used, the best one that works now |
+| `defaults.host` | Where the agents run their commands when nobody chooses another place, like `machine`, which is the Linux machine in the computer of the gateway, or `boat`. Without it, or if it cannot be used, the best one that works now |
 | `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
 | `defaults.max_steps` | The most that an agent can do for one answer, 100 |
@@ -67,7 +67,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## colors
 
-`colors` has, by person, the three colors that all of their screens are made of, the two ends of a gradient and an accent, like `{ "ana": { "start": "#4a659c", "end": "#25758b", "accent": "#f2ab3f" } }`. Better in Colors of the settings, which shows them.
+`colors` has, by person, the three colors that the page is made of for them, the two ends of a gradient and an accent, like `{ "ana": { "start": "#4a659c", "end": "#25758b", "accent": "#f2ab3f" } }`. Better in Colors of the settings, which shows them.
 
 ## roles
 
@@ -75,7 +75,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, files, own-bucket, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -83,9 +83,6 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
-| `plugins.containers.program` | The program of containers: `docker`, `podman`, `container`, or the path of one. Without it, the one that is installed |
-| `plugins.containers.image` | What a new container is made from, `"node:24"` |
-| `plugins.containers.idle_seconds` | How long an agent does nothing before its container stops, 1800 |
 | `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed, unless a plugin offers a bucket |
 | `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
 | `plugins.files.region` | The region of the bucket, if its S3 asks for one |

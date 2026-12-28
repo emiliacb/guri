@@ -7,4 +7,4 @@ export function sinceNode(since, app) {
   return Object.assign(element("time", "since", says()), { says });
 }
 
-setInterval(() => { for (const node of document.querySelectorAll(".since")) node.textContent = node.says(); }, 1000);
+setInterval(() => { for (const node of document.querySelectorAll(".since")) if (node.says) node.textContent = node.says(); }, 1000); // the copy of a card that the hand carries has none

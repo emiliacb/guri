@@ -10,16 +10,18 @@
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
 import { commandOf } from "./bash.js";
-import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
-import { EMPTY, FIELDS } from "./db.js";
+import { FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
+import { fullNameFor } from "./fullname.js";
+import { guidesPaths } from "./guides.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { offersPaths } from "./offers.js";
 import { laterPaths } from "./later.js";
 import { membersPaths } from "./members.js";
+import { nameOf } from "./named.js";
 import { modelPaths } from "./models.js";
 import { readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
@@ -28,7 +30,7 @@ import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
 import { partOf, seenBy } from "./rows.js";
-import { picturesPaths, savePicture } from "./pictures.js";
+import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
@@ -37,6 +39,7 @@ import { stickersPaths } from "./stickers.js";
 import { peoplePaths } from "./people.js";
 import { chatsPaths } from "./chats.js";
 import { askedIn } from "./turns.js";
+import { userName } from "./who.js";
 
 const PAGE = 500; // messages in one answer
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
@@ -54,7 +57,7 @@ export function createPaths(guri) {
     const { work } = who;
     if (!work) throw new Error("write it in the channel, as a /command");
     needPerson(who);
-    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write @${who.bot} alone to go to yours`);
+    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write ${userName(who.bot)} alone to go to yours`);
     return work;
   };
 
@@ -68,16 +71,22 @@ export function createPaths(guri) {
   /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
   const actorOf = ({ tool, bot, person }) => tool ? bot : person;
-  const nameOf = (written) => String(written).replace(/^@/, "");
   /** The channel that was named, or the one of the turn. The person has to be in it. */
   const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", personOf(who));
+  /** The same id, if it is of a channel that somebody can see. */
+  const needPlace = (id) => {
+    const path = guri.channelPath(id);
+    if (guri.holdsPages(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    return id;
+  };
   const show = (channel, person) => {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
   };
   const listStatuses = () => guri.statuses().map(({ name }) => name).join("\n");
   /** What is of a person, like their accounts, only they change. */
-  const own = (name, { person }) => {
+  const own = (written, { person }) => {
+    const name = nameOf(written);
     if (name !== person) throw new Fatal(`only ${name} can do that`, 403);
     return name;
   };
@@ -101,7 +110,7 @@ export function createPaths(guri) {
 
   /** The old ones that have some words, in all that a bot can use here. */
   function recall(wanted, { channel, bot, work }) {
-    const visible = guri.visible(bot, guri.channelPath(channel));
+    const visible = guri.visible(bot, guri.channelPath(channel)).filter((path) => !guri.holdsPages(path));
     const words = String(wanted).toLowerCase().split(/\s+/).filter(Boolean);
     const isHeard = heardAlone(guri, { bot, channel }, work.rows);
     const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
@@ -127,7 +136,7 @@ export function createPaths(guri) {
    * and the place are the ones of the sidebar, for everybody.
    * @returns {Member} how it is now
    */
-  function editAgent({ name, profile, picture, model, color, status, before }, who) {
+  function editAgent({ name, fullname, profile, picture, model, color, status, before }, who) {
     const { person, bot, tool } = who;
     const agent = guri.agent(nameOf(name));
     const hex = color && Bun.color(color, "hex");
@@ -142,7 +151,7 @@ export function createPaths(guri) {
     if ((profile !== undefined && agent.model) || model || (!tool && (status !== undefined || before !== undefined))) needAdmin(who, "change an agent");
 
     guri.checkModel(model);
-    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), fullname: fullNameFor(guri, fullname, agent, who), model: model || undefined, color: hex || undefined, picture, profile: profile === "-" ? "" : profile }, actorOf(who));
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -191,7 +200,7 @@ export function createPaths(guri) {
 
     "POST /sessions": {
       by: "anyone", params: ["name", "password", "device?"], help: "log in: get the token that says who you are in every other request, as Authorization: Bearer. device is a name for where you are",
-      run: (attempt, { address }) => guri.sessions.open(attempt, address),
+      run: ({ name, ...attempt }, { address }) => guri.sessions.open({ ...attempt, name: nameOf(name) }, address),
     },
     "GET /sessions": { by: "guest", help: "where you are logged in", run: (_, { person, screen }) => guri.sessions.list(person).map((row) => ({ ...row, current: row.id === screen?.id })) },
     "DELETE /sessions/:id": {
@@ -213,9 +222,10 @@ export function createPaths(guri) {
     "PUT /agents/:name/password": {
       by: "anyone", params: ["name", "password", "code?", "old?"],
       help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, the computers that you added are disconnected, and the accounts of other services that you log in with are taken away",
-      async run({ name, ...given }, who) {
-        await guri.sessions.setPassword(String(name), given, who);
-        await guri.call("person/removed", { name: String(name) }, who);
+      async run({ name: written, ...given }, who) {
+        const name = nameOf(written);
+        await guri.sessions.setPassword(name, given, who);
+        await guri.call("person/removed", { name }, who);
         return "Your password changed, your other sessions were closed and your computers disconnected. If you logged in with an account of another service, link it again.";
       },
     },
@@ -277,6 +287,7 @@ export function createPaths(guri) {
         }
         const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
+        needPlace(id);
         const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
@@ -300,8 +311,8 @@ export function createPaths(guri) {
     },
     "GET /messages/:id/log": { by: "guest bot", params: ["id"], help: "what a message had before each change, oldest first, with who made it", call: "{id}: what a message had before each change.", run: ({ id }, who) => guri.logOf("messages", messageOf(id, who).id) },
     "DELETE /messages/:id": {
-      by: "guest", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
-      run: ({ id }, { person }) => ({ text: guri.take(Number(id), person) }),
+      by: "guest", params: ["id", "unread?"], help: "delete a message of yours, for everybody. With unread, only if no bot has read it yet, to write it again",
+      run: ({ id, unread }, who) => ({ text: guri.take(messageOf(id, who).id, who.person, Boolean(unread)) }),
     },
     /** It has no name: a /command waits for the turn to end. */
     "DELETE /channels/:channel/turn": {
@@ -324,23 +335,23 @@ export function createPaths(guri) {
     "POST /agents": {
       by: "admin bot", as: "agent", params: ["name", "model?", "profile?"], texts: ["name", "profile"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
       tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
-      run({ name, model, profile }, who) {
+      run({ name: written, model, profile }, who) {
         needPerson(who);
+        const name = nameOf(written);
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
         guri.saveAgent({ name, model: model || null, password: null, creator: actorOf(who) });
         editAgent({ name, profile }, who);
-        return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
+        return `Created ${name}. Write ${userName(name)} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
       },
     },
     "PATCH /agents/:name": {
-      by: "guest bot", as: "profile", params: ["name", "profile?", "picture?"], texts: ["profile"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created",
+      by: "guest bot", as: "profile", params: ["name", "fullname?", "profile?", "picture?"], texts: ["fullname", "profile"], help: "change what an agent has: its full name, which people see instead of the name and is only of its person, or of a bot and then an admin changes it; its profile; and its picture, which is the bytes of an image in base64, 4 MB at most, or - for the little animal. An empty full name, or a profile with -, is removed",
+      tool: { params: ["name", "profile?", "picture?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created" },
       async run(changes, who) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
-        if (picture === "") throw new Fatal(EMPTY, 400);
-        const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
-        const { name, profile } = editAgent({ ...changes, picture: file }, who);
+        const { name, profile } = editAgent({ ...changes, picture: picture === undefined ? undefined : await pictureFor(guri, picture) }, who); // without one nothing waits, so it is changed when the call returns
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
         return `${name}: ${profile ?? "it has no profile"}`;
       },
@@ -348,21 +359,22 @@ export function createPaths(guri) {
     "GET /agents/:name/log": {
       by: "member bot", params: ["name"], help: "what an agent had before each change, oldest first, with who made it: its model, color, profile and status, and whether it could log in",
       call: "{name}: what an agent had before each change.",
-      run({ name }) {
-        if (!guri.agent(name)) throw new Fatal(`there is no agent called ${name}. Write the name without the @`, 404);
+      run({ name: written }) {
+        const name = nameOf(written);
+        if (!guri.agent(name)) throw new Fatal(`there is no agent called ${name}`, 404);
         return guri.logOf("agents", name);
       },
     },
     "PUT /agents/:name/accounts/:model": {
       by: "member", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model, or give a secret that a plugin asked you for",
-      run({ name, model, secret }, who) {
-        own(name, who);
+      run({ name: written, model, secret }, who) {
+        const name = own(written, who);
         guri.sessions.needOpen(who);
         const whole = withoutSpaces(String(secret));
         return isKept(guri, name, model) ? giveSecret(name, model, whole) : guri.connect(name, model, whole);
       },
     },
-    "DELETE /agents/:name/accounts/:model": { by: "member", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
+    "DELETE /agents/:name/accounts/:model": { by: "member", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => { const mine = own(name, who); return isKept(guri, mine, model) ? giveSecret(mine, model, "") : guri.connect(mine, model, null); } },
     ...keptPaths(guri),
     ...bridgesPaths(guri),
     ...laterPaths(guri),
@@ -413,7 +425,7 @@ export function createPaths(guri) {
       async run({ channel: named }, who) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
-        const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
+        const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path).filter((one) => !guri.holdsPages(one)) : [];
         const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
         const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
         const { talks, sidebars, colors, shortcuts } = guri.config;
@@ -432,6 +444,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri),
     ...resetPaths(guri),
+    ...guidesPaths(guri),
     ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
@@ -443,7 +456,7 @@ export function createPaths(guri) {
         const { person, starter = person, bot, channel, tool } = who;
         if (!tool) return seenBy(guri, person).rows.channel;
         const visible = guri.visible(bot, guri.channelPath(channel));
-        const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => progress || visible.includes(path));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => (progress || visible.includes(path)) && !guri.holdsPages(path));
         return { statuses: listStatuses(), channels };
       },
     },
@@ -454,10 +467,10 @@ export function createPaths(guri) {
         const bots = [nameOf(channel)];
         guri.sessions.needOpen(who, bots);
         guri.needAccounts(person, bots);
-        return { join: guri.enter(channel, person) };
+        return { join: needPlace(guri.enter(channel, person)) };
       },
     },
-    ...membersPaths(guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }),
+    ...membersPaths(guri, { channelOf, personOf, actorOf, checkScreen, moving }),
     "POST /channels": {
       by: "member bot", params: ["channel", "goal?", "host?", "mine?"], texts: ["goal", "text"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, which the other one there is asked for, or with mine true who creates it does for them if both are people, and from an agent any one inside another does. An agent starts with it, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },
@@ -473,18 +486,21 @@ export function createPaths(guri) {
       },
     },
     "PATCH /channels/:channel": {
-      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "before?"],
-      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
-      call: `{channel?, name?, favorite?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
+      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "picture?", "before?"],
+      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it, but not the picture. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The picture is only of a channel that is not inside another one: the bytes of an image in base64, 4 MB at most, or - for its icon again. The status of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
+      call: `{channel?, name?, favorite?, picture?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it, but not the picture. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. picture is only of a channel that is not inside another one: the bytes of an image in base64, 4 MB at most, or - for its icon again. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
-      run({ channel, name, before, favorite, ...changes }, who) {
+      async run({ channel, name, before, favorite, picture, ...changes }, who) {
         if (![undefined, null, "", true, false].includes(favorite)) throw new Fatal("favorite is true or false", 400); // here, or what comes before it would be saved
-        const id = channelOf(channel, who);
+        const id = needPlace(channelOf(channel, who));
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
+        const path = guri.channelPath(id);
 
-        if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
-        if (name && !retitle(guri, id, String(name), actorOf(who))) guri.rename(id, String(name), actorOf(who));
-        guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
+        if (picture !== undefined) needPictured(guri, path, personOf(who));
+        if (given.status !== undefined && guri.agentIn(path, personOf(who))) needAdmin(who, "change the status of an agent");
+        const file = picture === undefined ? undefined : await pictureFor(guri, picture); // without one nothing waits, so it is changed when the call returns
+        if (name) guri.rename(id, String(name), actorOf(who));
+        guri.editChannel(id, { ...given, favorite, picture: file, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },
@@ -506,7 +522,7 @@ export function createPaths(guri) {
         if (guri.pair(path)) throw new Fatal("in a private conversation its agent gets everything", 400);
         if (who.tool && guri.isPrivate(path)) throw new Fatal("in a private channel only a person can choose what an agent gets, in its options", 403); // what the agent read could have asked for it
         guri.attention.setLevel(name, id, level ?? "mentions");
-        return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
+        return `${userName(name)} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
     },
     "GET /statuses": { by: "guest", help: "the statuses that a channel or an agent can have, in their order", run: () => guri.statuses() },

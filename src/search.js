@@ -1,10 +1,10 @@
 /** What a person finds with some words and operators: what each plugin that finds something has, and the messages. */
 import { partOf } from "./jobs.js";
 import { dayOf, parseQuery } from "./operators.js";
+import { bare as bareName } from "./places.js";
 import { previewOf } from "./quoting.js";
 import { placeName } from "./rows.js";
 import { viewOf } from "./view.js";
-
 const MOST = 20; // of each kind
 const AROUND = 60; // characters at each side of what was found
 
@@ -24,24 +24,35 @@ export function excerptOf(words, text) {
   return from ? `…${around.replace(/^\S*\s/, "")}` : around;
 }
 
-const LINK = /https?:\/\/\S/i;
-const IMAGE = /\[image [^\]]*\]/;
+const HAS = {
+  link: ({ text }) => /https?:\/\/\S/i.test(text),
+  image: ({ text }) => /\[image [^\]]*\]/.test(text),
+  file: ({ attaches }) => Boolean(attaches),
+};
 
 /** A name of a person or of a place as it is compared, with or without its sign. */
-export const plain = (name) => bare(name.replace(/^[@#]/, "").replace(/\/$/, ""));
+export const plain = (name) => bareName(name.replace(/^[@#]/, "").replace(/\/$/, ""));
 const isOpen = (state) => !["done", "archived"].includes(state);
 
+/** The user name of who is asked for, also by their full name if nobody else has it. */
+function userOf(guri, asked) {
+  const name = plain(asked);
+  const all = guri.agents();
+  const [one, ...others] = all.filter(({ fullname }) => fullname && plain(fullname) === name);
+  return !one || others.length || all.some((agent) => agent.name === name) ? name : one.name;
+}
+
 /** Whether a message is what the operators ask for, but not where it is. */
-function testOf(pieces, zone) {
-  const { from, has, since = 0, until = Infinity } = askedBy(pieces, zone);
-  return ({ author, at, content }) => from.every((name) => plain(author) === name) && has.every((what) => (what === "link" ? LINK : IMAGE).test(content.text)) && at >= since && at < until;
+function testOf(guri, pieces, zone) {
+  const { from, has, since = 0, until = Infinity } = askedBy(guri, pieces, zone);
+  return ({ author, at, content }) => from.every((name) => plain(author) === name) && has.every((what) => HAS[what](content)) && at >= since && at < until;
 }
 
 /** What the operators ask of what was written, but not where it is: by whom, with what, and between which instants. */
-function askedBy(pieces, zone) {
+function askedBy(guri, pieces, zone) {
   const asked = { from: [], has: [] }; // `since` and `until` only if a day is asked for: a plugin gets it as JSON
   for (const { name, value } of pieces) {
-    if (name === "from") asked.from.push(plain(value));
+    if (name === "from") asked.from.push(userOf(guri, value));
     if (name === "has") asked.has.push(value.toLowerCase());
     if (name === "after" || name === "on") asked.since = Math.max(asked.since ?? 0, dayOf(value, zone, name === "after" ? 1 : 0));
     if (name === "before" || name === "on") asked.until = Math.min(asked.until ?? Infinity, dayOf(value, zone, name === "on" ? 1 : 0));
@@ -101,11 +112,11 @@ export async function search(guri, q, who, zone) {
     const finder = finders.find((one) => one.path === `${path}/search`);
     const others = pieces.filter((one) => one !== kept);
     if (!finder || others.some(({ name }) => name === "in" || name === "is")) return [];
-    return [await foundBy(finder, written, who, others.length ? askedBy(others, zone) : {})].filter(({ items }) => items.length);
+    return [await foundBy(finder, written, who, others.length ? askedBy(guri, others, zone) : {})].filter(({ items }) => items.length);
   }
   const found = pieces.length ? [] : await Promise.all(finders.map((one) => foundBy(one, written, who)));
   const places = await placesFor(guri, who, pieces);
   const chats = !words.length && pieces.every(({ name }) => name === "is" || name === "in") && pieces.some(({ name }) => name === "is");
-  const last = chats ? { title: "Chats", items: places.map(({ id, name }) => ({ channel: id, title: name })).slice(0, MOST) } : { title: "Messages", items: messagesWith(guri, who.person, places, words, testOf(pieces, zone)) };
+  const last = chats ? { title: "Chats", items: places.map(({ id, name }) => ({ channel: id, title: name })).slice(0, MOST) } : { title: "Messages", items: messagesWith(guri, who.person, places, words, testOf(guri, pieces, zone)) };
   return [...found, last].filter(({ items }) => items.length);
 }

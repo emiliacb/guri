@@ -3,7 +3,7 @@
  * any screen draws it. The browser loads this file too.
  */
 
-import { whole } from "./places.js";
+import { fold } from "./places.js";
 import { when } from "./thread.js";
 
 /** How a time in a list of parts is written, in the clock of who looks. */
@@ -60,20 +60,33 @@ export const byId = (list, id) => list.find((one) => one.id === id);
 /** The view that keeps a channel, by its name, and then it is not with the others. */
 export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
 
+/** What a part of the name of a channel opens: its `channel`, or the `view` that keeps all that is inside it, if that one is of pages or the person has no such channel. */
+export function wayTo(app, path) {
+  const view = app.views().find(({ channel }) => channel && path === `#${channel}`);
+  const place = app.places().find(({ name }) => name === path);
+  return view && (view.kind === "pages" || !place) ? { view: view.path } : { channel: place?.id };
+}
+
+/** The name of a page as a person reads it: as it was written, or with a first capital letter if it has none. */
+export const pageTitle = (name) => /\p{Lu}/u.test(name) ? name : capital(name);
+
 /** How a person reads the name of a channel. A page is its title, and nobody has to know that it is a channel. */
 export function titleOf(views, name) {
   const view = viewOf(views, name);
   if (view?.kind !== "pages") return name;
-  const last = view.home && name === `#${view.channel}` ? view.home : name.slice(1).split("/").at(-1);
-  return last[0].toUpperCase() + last.slice(1);
+  return pageTitle(name.slice(1).split("/").at(-1));
 }
 
-/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, which is none for who has a face, and its whole `title`. */
+/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, or the `face` of who a private conversation is with, its whole `title`, and the `picture` that a channel has over its icon. */
 export function signedOf(app, channel) {
   const title = app.titleOf(channel);
   const full = app.placeName(channel);
-  return { title, name: title.replace(/^[@#]/, ""), icon: title.startsWith("@") ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash" };
+  const face = full.startsWith("@") ? full : undefined;
+  return { title, name: title.replace(/^#/, ""), face, icon: face ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash", picture: pictureIn(app, full) };
 }
+
+/** The file of the picture of a channel by its name, or nothing for its icon. */
+export const pictureIn = (app, name) => app.places().find((one) => one.name === name)?.picture;
 
 /** The channel that a row opens, which it says in its first action. */
 export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
@@ -99,9 +112,9 @@ const besideOf = ({ about, groups = [], actions, ...beside }) => ({
 });
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, icon, facts = [], at }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, drop, stays, icon, facts = [], at }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(drop && { drop }), ...(stays && { stays }), ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
@@ -113,27 +126,30 @@ const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = 
 }));
 
 /** The tree in one list, each page with its `depth`, its `version`, which is another one when what it says changes, and `where` it is: the titles of the ones that it is inside of. */
-const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, version, also = [], inside = [], isHome }) => {
+const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, version, also = [], inside = [] }) => {
   if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
-  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), version, also, depth: above.length, where: isHome ? "" : [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name), version, also, depth: above.length, where: [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
 });
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
 export function pageOf(pages, name) {
-  const word = whole(name.trim().toLowerCase());
-  return pages.find(({ link }) => link === word) ?? pages.find(({ also }) => also.includes(word));
+  const word = name.trim();
+  const isIt = (one) => fold(one) === fold(word);
+  return pages.find(({ link }) => link === word) ?? pages.find(({ link }) => isIt(link)) ?? pages.find(({ also }) => also.some(isIt));
 }
+
+const listsOf = (lists = []) => lists.map(({ rows, ...list }) => ({ ...list, rows: rows.map(({ text, at, ...row }) => ({ ...row, text: [text, at && when(at)].filter(Boolean).join(", ") })) }));
 
 /**
  * It throws if something is wrong.
  * @param {any} [data] without a `kind` it is a list
- * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], page?: any, about?: string }} only a list has `items`
+ * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], start?: any[], lists?: any[], page?: any, about?: string }} only a list has `items`
  */
-export function readView({ kind = "list", title, about, rows = [], columns = [], filters, pages = [], page } = {}) {
+export function readView({ kind = "list", title, about, rows = [], columns = [], filters, pages = [], start, lists, page } = {}) {
   const read = {
     list: () => ({ items: rowsOf(rows), ...(about && { about: line(about) }) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
-    pages: () => ({ items: [], pages: pagesOf(pages, line(pages.find(({ isHome }) => isHome)?.title ?? title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
+    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), start: listsOf(start), lists: listsOf(lists), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: listsOf(page.lists) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };

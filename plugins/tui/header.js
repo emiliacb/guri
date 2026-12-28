@@ -10,13 +10,13 @@ const TOGGLES = { left: "◧", right: "◨" };
 
 /**
  * The name of a view that covers the conversation goes in the place of the one of the channel.
- * @param {any[]} places
+ * @param {any} app
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, column?: { title: string, isBeside: boolean, isNarrow: boolean, goesBack: boolean, turn: () => void }, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `column` is the one of the center, `sides` are the ones with something in them, and `field` the one of another name while it is written
+ * @param {{ view?: any, column?: { title: string, isBeside: boolean, isNarrow: boolean, goesBack: boolean, turn: () => void }, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, open: (view: string) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `column` is the one of the center, `sides` are the ones with something in them, and `field` the one of another name while it is written
  */
-export function headerRow(places, channel, width, { view, column, filters, views, sides, go, rename, field, search, menu, toggle }) {
-  const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
+export function headerRow(app, channel, width, { view, column, filters, views, sides, go, open, rename, field, search, menu, toggle }) {
+  const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(app, channel);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
   const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
@@ -28,7 +28,7 @@ export function headerRow(places, channel, width, { view, column, filters, views
     room -= Bun.stringWidth(shown);
     return shown;
   };
-  const name = places.find((one) => one.id === channel)?.name ?? "";
+  const name = app.places().find((one) => one.id === channel)?.name ?? "";
   /** A click on the name of where the person is writes another one in its place. */
   function last(title, i) {
     if (field) {
@@ -38,9 +38,9 @@ export function headerRow(places, channel, width, { view, column, filters, views
     }
     return { text: paint(1, cut(title)), ...(!view && rename && renamesHere(name, views) && { run: rename }) };
   }
-  const names = parts.flatMap(({ title, id }, i) => [
+  const names = parts.flatMap(({ title, id, view: path }, i) => [
     ...(i ? [paint(90, cut("/"))] : []),
-    i === parts.length - 1 ? last(title, i) : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
+    i === parts.length - 1 ? last(title, i) : { text: paint(90, cut(title)), ...((path || id) && { run: () => path ? open(path) : go(id) }) },
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
   return rowOf(...start, ...names, ...options, ...says, " ".repeat(Math.max(0, room)), ...end);

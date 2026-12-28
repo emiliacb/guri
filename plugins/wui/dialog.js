@@ -52,7 +52,7 @@ export function questionDialog([action, cancel], answer) {
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-export function accountDialog({ heading, about, label, send: goes, problem: wrong, bot, title, command, connected }, on) {
+function accountDialog({ heading, about, label, send: goes, problem: wrong, called, title, command, connected }, on) {
   const secret = Object.assign(element("input"), { type: "password", autocomplete: heading ? "current-password" : "off", required: true });
   const copyButton = plain("button small-button", icon("copy"), "Copy");
   const cancelButton = plain("button", "Cancel");
@@ -61,7 +61,7 @@ export function accountDialog({ heading, about, label, send: goes, problem: wron
   const problem = Object.assign(element("p", "problem", wrong ?? ""), { role: "alert" });
   const asks = (text) => element("ui-field", "", element("ui-field-label", "", text), wrapped("ui-input", secret));
   const fields = heading ? [element("p", "", about), asks(label[0].toUpperCase() + label.slice(1))] : [
-    element("p", "", `${bot} answers you with your own account. Run this in a terminal of yours:`),
+    element("p", "", `${called} answers you with your own account. Run this in a terminal of yours:`),
     element("div", "command", element("code", "", command), copyButton),
     asks("The token that it gives you"),
     element("p", "", "guri saves it encrypted and only uses it for you."),
@@ -117,13 +117,13 @@ export function createDialogs(navigation, on) {
   return {
     update() {
       const asking = navigation.asking();
-      const { items } = navigation.drawer();
+      const { items, about } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
       const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list && !navigation.small().over ? "list" : question ? "question" : undefined;
       if (wanted === open?.what) return open?.dialog.update?.();
       open?.dialog.api.close();
       if (open && !wanted && !navigation.small()) on.close();
-      open = wanted && { what: wanted, dialog: wanted === "list" ? listDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
+      open = wanted && { what: wanted, dialog: wanted === "list" ? listDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog([{ ...items[0], help: about }, items[1]], navigation.pick) };
       open?.dialog.update?.();
     },
   };

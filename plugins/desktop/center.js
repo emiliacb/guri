@@ -15,6 +15,7 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
   const { state } = app;
   const { center } = navigation;
   let read; // the page that is only read
+  let carried; // the row that the mouse has
   const find = (id) => {
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
@@ -25,6 +26,11 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     const draw = (width) => boardTree(app, view, center.chosen(), width, moves, view.note && filters?.on > 0 && clearButton());
     return filters ? column(path, { isOpen: filters.open, room, draw, inside: () => [filterRows(app, filters, center.chosen())] }) : draw(room);
   }
+
+  const movesOf = (id) => ({
+    ...(center.canTake(id) && { carries: { to: "center", id }, tells: ["center", "carry", id] }),
+    ...(carried !== undefined && center.takes(carried, id) && { takes: ["center", "into", id] }),
+  });
 
   async function run(action) {
     if (typeof action.open === "string") return window.send({ open: action.open });
@@ -61,8 +67,13 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
-      const { author } = app.messages(state.channel).find((one) => one.id === id);
-      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
+      const { called } = app.messages(state.channel).find((one) => one.id === id);
+      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${called} wrote` });
+    },
+    /** What can be done with a message. */
+    more(id) {
+      const { does, message } = center.stops().find((one) => one.id === id);
+      menu.open(message.called, () => [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? edits.startOn(id) : center.run(id, key) }))], { key: `more ${id}`, align: "end" });
     },
     fold: (id) => center.run(id),
     /** Shows the lines of a folded part that was pressed. */
@@ -72,6 +83,10 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
+    /** Leaves a row in the one with the id `to`. */
+    into: (to, { id }) => void center.moveInto(id, to),
+    /** @param {"start" | "end"} step What was left somewhere was said before its end. */
+    carry(id, step) { carried = step === "start" ? id : undefined; },
     day(day) {
       center.forget();
       center.shown().filters.calendar?.pick(day);
@@ -136,11 +151,13 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
+    /** Whether something in the middle waits for the person, with the chats that are there: then what waits in a sidebar is not the nearest one. */
+    asks: (chats) => Boolean((!center.covers() && navigation.question.shown()) || (center.shown() ? center.shown().columns?.some(({ cards }) => cards.some(({ needs }) => needs)) : chats.some(({ asks }) => asks))),
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const options = chosen && navigation.options("center", chosen.id).length > 0 && { "ctrl+o": ["press", "ctrl+o"] };
-      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
+      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(["board", "list"].includes(center.shown()?.kind) ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
       const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
@@ -177,8 +194,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
       }
       if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
-      if (view.kind === "places") return placesTree(view, () => placesRows(app, shift, navigation.sidebar("column", true), room));
-      return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
+      if (view.kind === "places") return placesTree(view, center.chosen(), () => placesRows(app, shift, navigation.sidebar("column", true), room));
+      return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen(), movesOf);
     },
     /** The row of the titles that has to be seen in their list. */
     titleRow: () => titles.row,

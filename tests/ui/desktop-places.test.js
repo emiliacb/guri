@@ -121,15 +121,14 @@ if (findProgram()) {
     expect(on("left")).toContain("Favorites");
   });
 
-  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
+  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
     guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
     const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
-    const from = await take("Wiki"); // which can go in it
+    const from = await take("Wiki");
     await carry(from, [660, 400], 20);
-    await until(() => on("left").includes("Favorites"));
     await mouse("move", [660, 400], 10);
     expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
@@ -185,6 +184,39 @@ if (findProgram()) {
       await settle();
       await ask({ frames: 60 });
     }
+  });
+
+  test("a divider is between the links and the lists while a part is carried, also without any of them, and what goes over it changes", async () => {
+    const divider = async () => (await drawn("Between the links and the lists"))[0]?.[1];
+    const isLink = (id) => guri.config.sidebars.emilia.places?.links.includes(id);
+    /** Takes a part near the divider, and then to its other side, as far from it as `by` says. */
+    async function cross(name, id, by) {
+      expect(await divider()).toBeUndefined();
+      const from = await take(name);
+      await ask({ frames: 30 });
+      const near = [from[0], await divider() - 40 * Math.sign(by)];
+      await carry(from, near, 12);
+      await mouse("move", near, 40);
+      const to = [from[0], await divider() - 16 * Math.sign(by) + by];
+      await carry(near, to, 12);
+      await mouse("move", to, 30);
+      await mouse("up", to);
+      await until(() => isLink(id) === by < 0, () => JSON.stringify(guri.config.sidebars.emilia));
+      await settle();
+      expect(await divider()).toBeUndefined();
+    }
+    await cross("Files", "GET /files", 8);
+    await cross("Files", "GET /files", -8);
+    for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
+    await until(() => on("left").length === 3);
+    await settle();
+    await cross("Channels", "channels", -8);
+    await cross("Channels", "channels", 8);
+    await cross("Channels", "channels", -8);
+    for (const part of ["favorites", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+    await until(() => on("left").length === 1);
+    await settle();
+    await cross("Channels", "channels", 8);
   });
 
   test("Channels among the links opens in the column, with what is chosen beside it, until the column is hidden", async () => {

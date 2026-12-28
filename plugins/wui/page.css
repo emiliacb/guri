@@ -29,7 +29,7 @@
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
 .pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
-[data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
+[data-phone] :is(#header .icon-button, .find, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
   height: var(--height);
@@ -90,7 +90,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: var(--hover); color: var(--text); }
   .button:hover:not(.primary, .danger) { background: var(--hover); }
-  .button.primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .button.primary:hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
   .button.danger:hover { background: color-mix(in srgb, var(--bad) 90%, var(--text)); }
 }
 
@@ -119,6 +119,8 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   user-select: none;
 }
 
+.avatar.pictured { position: relative; display: inline-grid; place-items: center; }
+.locked { position: absolute; right: -4px; bottom: -4px; padding: 2px; border-radius: 50%; background: var(--fill); color: var(--quiet); }
 .avatar.medium { width: 26px; height: 26px; }
 .avatar.big { width: 34px; height: 34px; }
 /* There is something new for the person: the only mark of the sidebars. It has the color of what waits only where an agent waits. */
@@ -138,9 +140,11 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #page { height: 100%; }
 /* The frame is seen between the parts of the window. A phone has no room for it. */
 :root:not([data-phone]) body { padding: 8px; }
+[data-phone] body { background: linear-gradient(transparent 50%, var(--s4) 50%) var(--s2); } /* over the page is the bar of the phone, with the color of the header, and below it the conversation goes on */
 :root:not([data-phone]) :is(#chat, #page) { gap: 8px; }
 :root:not([data-phone]) :is(#chat, #page) > :is(nav, #conversation, .page) { border: 0; border-radius: var(--corner-large); box-shadow: inset 0 1px 0 var(--rim), 0 1px 3px var(--dim); }
 :root:not([data-phone]) #header { border-radius: var(--corner-large) var(--corner-large) 0 0; }
+:root:not([data-phone]) #center { border-radius: 0 0 var(--corner-large) var(--corner-large); }
 :root:not([data-phone]) .column { border-bottom-left-radius: var(--corner-large); } /* what is inside is not cut, or it would not be seen while it slides with a sidebar */
 
 #conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fill); }
@@ -149,10 +153,10 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; margin: 0 -6px; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
-#header h1 > .up:first-child { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
+#header h1 > :first-child:not(.last) { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
-#header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
-#header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
+#header h1 .part > *, #header > .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
+#header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); color: var(--quiet); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }
 #header .joined { display: contents; }
@@ -165,7 +169,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1:has(+ .more:not([hidden])) { margin-right: calc(-1 * var(--gap)); }
 #chat .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: var(--corner-mark); color: var(--quiet); }
 [data-phone] #header h1 .part { padding: 0 3px; }
-[data-phone] #header h1 > .slash { width: 11px; } /* the circle of the dots is 3 pixels from the box */
+[data-phone] #header h1 > .slash { width: 11px; }
 #header h1 .renaming { background: var(--fill); box-shadow: inset 0 0 0 1px var(--accent); }
 .retype { display: inline-grid; min-width: 3ch; overflow: hidden; }
 .retype::after { grid-area: 1 / 1; padding-right: 1px; content: attr(data-text); visibility: hidden; white-space: pre; }
@@ -173,16 +177,8 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header p { flex: 1 1 0; min-width: 0; overflow: hidden; padding-left: 6px; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { #chat .up:hover, #header h1 button.part:hover { background: var(--hover); color: var(--text); } }
 
-.find { display: flex; flex: 0 1 200px; align-items: center; gap: 8px; min-width: 34px; height: 32px; padding: 0 9px; border: 1px solid transparent; border-radius: var(--corner); background: var(--fill); color: var(--quiet); font-size: 13.5px; text-align: left; box-shadow: var(--shadow); }
-.find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.find kbd { color: var(--faint); font: inherit; font-size: 12px; }
-:root:not([data-phone]) .short { display: none; }
-[data-phone] .find { display: none; }
-@media (max-width: 759.98px) {
-  .find { display: none; }
-  :root:not([data-phone]) .short { display: inline-grid; }
-}
-@media (hover: hover) and (pointer: fine) { .find:hover { background: var(--hover); } }
+.find { position: relative; flex: 0 1 200px; min-width: 34px; height: 32px; } /* the room of Search, which popups.css draws */
+@media (max-width: 759.98px) { .find { flex: none; width: var(--icon-button); height: var(--icon-button); } }
 
 #goal { display: flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 20px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 13px; }
 #goal .up { flex: none; margin: 0; }
@@ -190,10 +186,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 
 @media (max-width: 759.98px) {
   #header { --gap: 4px; padding: 0 8px; }
-  #header h1 > .up { min-width: 28px; }
+  #header h1 > .part:not(.last) { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
-  :root:not([data-phone]) #header .more.icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
-  #header h1 > .up:first-child { max-width: 6em; }
+  #header h1 > :first-child:not(.last) { max-width: 6em; }
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
 }
@@ -217,9 +212,10 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
   .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
 
-  #header .icon-button { border: 3px solid transparent; border-radius: 50%; background: var(--fill) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
+  .find { flex: none; width: 44px; height: 44px; }
+  #header :is(.icon-button, .find) { border: 3px solid transparent; border-radius: 50%; background: var(--fill) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
   #header .joined { display: flex; flex: none; gap: 2px; }
-  #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
+  #header .joined > :is(.icon-button, .find) { border-inline-width: 0; border-radius: 11px; }
   #header .joined > :first-child { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
   #header .joined > button:not([hidden], :has(~ button:not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }

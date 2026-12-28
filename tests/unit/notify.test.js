@@ -34,7 +34,7 @@ test("one of a chat says what happened with it, in the same words for a person a
 
 test("one says who, where and the text, and several that came together are one", async () => {
   const told = [];
-  const alerts = createAlerts({ call() {}, placeName: (channel) => `#${channel}`, notify: (one) => told.push(one) });
+  const alerts = createAlerts({ call() {}, called: (name) => name, drawn: (text) => text, placeName: (channel) => `#${channel}`, notify: (one) => told.push(one) });
   const message = (channel, notify, text = "hello\n  there") => ({ channel, author: "guri", content: { text }, notify });
   alerts.add(message(1, undefined));
   await Bun.sleep(200);
