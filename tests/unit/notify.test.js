@@ -34,6 +34,9 @@ test("one says who, where and the text, and several that came together are one",
   alerts.add(message(1, "answer", `hello\n  ${"x".repeat(300)}`));
   await Bun.sleep(200);
   expect(told.splice(0)).toEqual([{ channel: 1, title: "guri answered in #1", text: `hello ${"x".repeat(194)}…` }]);
+  alerts.add(message(1, "answer", `a${"😀".repeat(200)}`));
+  await Bun.sleep(200);
+  expect(told.splice(0)[0].text.isWellFormed()).toBe(true); // half of an emoji is drawn as �
   alerts.look(4);
   for (const channel of [1, 2, 4, 1]) {
     alerts.add(message(channel, "new"));
