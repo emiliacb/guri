@@ -93,6 +93,8 @@ function linksTo(read, pages, { id }) {
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
+const HAS = { link: /https?:\/\/\S/i, image: /\[image [^\]]*\]/ };
+
 /**
  * The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened
  * last first. The operators of a search also ask who wrote a part of it or changed it last (`from`), what it has (`has`) and when it last changed.
@@ -100,7 +102,7 @@ function linksTo(read, pages, { id }) {
 export async function search({ q, from = [], has = [], since, until }, who) {
   /** Whether a page is what they ask for. */
   const fits = ({ text, parts, changed }) => [from].flat().every((name) => [changed?.by, ...parts.map(({ author }) => author)].some((one) => one && plain(one) === name))
-    && [has].flat().every((what) => (what === "link" ? /https?:\/\/\S/i : /\[image [^\]]*\]/).test(text))
+    && [has].flat().every((what) => HAS[what]?.test(text))
     && !(since && !(changed?.at >= since)) && !(until !== undefined && !(changed?.at < until));
   const words = wordsIn(q);
   if (!words.length && q !== "") return []; // only a search with its operator and nothing else asks for all of them
