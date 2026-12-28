@@ -2,7 +2,7 @@
 import { isLink } from "/ui.js";
 import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
-import { icon } from "./icon.js";
+import { arrow } from "./icon.js";
 import { isNew } from "./keep.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
@@ -87,6 +87,6 @@ export function updateOption(node, option) {
   }
   const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
   control.replaceChildren(...made);
-  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(icon("chevron-down", { size: 13 }));
+  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(arrow(13));
   if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
 }

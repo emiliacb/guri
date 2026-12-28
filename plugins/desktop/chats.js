@@ -1,6 +1,6 @@
 /** The chats that were asked for in a page, and the channels that were opened in a conversation. */
 import { lineOf, plainText } from "guri/ui";
-import { CORNER, avatar, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, arrow, avatar, col, dot, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
 
@@ -20,12 +20,11 @@ export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: 
 /** What withOpened() gives of a message: its line, or one of its rows. Its hover is 8 px around what it says. */
 function openedNode({ id, channel, title, rest, text: says, asks, waits, open, depth = 0, label }, isPicked) {
   const goes = channel !== undefined;
-  const arrow = (turned) => icon("chevron-down", { size: 14, turn: turned ? 180 : 0 });
   const go = col({ key: id, minh: 32, px: 8, py: 4, radius: CORNER.medium, shrink: true, hover: "hover", role: "button", label, do: ["opened", id, ...(goes ? [channel] : [])], ...(!goes && { expanded: open }), ...(says !== undefined && { grow: 1, basis: 0 }), ...(isPicked && { ring: true }) },
-    row({ gap: 7, wide: true, minh: 24 }, text(title, { size: 14, weight: 500, cut: true, shrink: true }), rest && text(rest, { size: 14, color: "quiet" }), waits && dot(), goes ? icon("chevron-right", { size: 14 }) : arrow(open),
+    row({ gap: 7, wide: true, minh: 24 }, text(title, { size: 14, weight: 500, cut: true, shrink: true }), rest && text(rest, { size: 14, color: "quiet" }), waits && dot(), goes ? icon("chevron-right", { size: 14 }) : arrow(open, { size: 14 }),
       says && !asks && row({ grow: 1, end: true, pl: 5 }, text(says, { size: 13, color: "quiet" }))),
     asks && text(says, { size: 13, color: "accent", wrap: true }));
-  return row({ wide: true, maxw: 540, pl: 20 * depth }, go, goes && open !== undefined && row({ key: `turn ${id}`, w: 28, h: 28, radius: CORNER.small, center: true, hover: "hover", role: "button", label: "What it opened", expanded: open, do: ["turn", id] }, arrow(open)));
+  return row({ wide: true, maxw: 540, pl: 20 * depth }, go, goes && open !== undefined && row({ key: `turn ${id}`, w: 28, h: 28, radius: CORNER.small, center: true, hover: "hover", role: "button", label: "What it opened", expanded: open, do: ["turn", id] }, arrow(open, { size: 14 })));
 }
 
 export const openedNodes = (all, picked) => all.map((one) => openedNode(one, one.id === picked));

@@ -1,6 +1,6 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
 import { isLink, stepped, withoutSpaces } from "guri/ui";
-import { CORNER, button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
+import { CORNER, arrow, button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;
@@ -9,10 +9,10 @@ const PARTS = [["Date", "Day"], ["Hours", "Hour"], ["Minutes", "Min"]];
 /** The picker of a date and time: what is written in the field, a day, an hour or a minute before or after. */
 const picker = (i) => row({ gap: 5 }, PARTS.map(([part, name]) => row({ gap: 2 }, [-1, 1].map((by) => button(`${by < 0 ? "−" : "+"} ${name}`, ["form", "step", i, part, by], "", { small: true, key: `${part} ${by} ${i}` })))));
 
-function inputNode({ title, help, type, kind, value, choices, again, time }, i, last, chosen) {
+function inputNode({ title, help, type, kind, value, choices, again, time }, i, last, chosen, isChoosing) {
   const label = again === "again" ? `${title}, again` : title;
   const input = type === "choice"
-    ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), icon("chevron-down", { size: 14 }))
+    ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), arrow(isChoosing, { size: 14 }))
     : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: last ? ["form", "save"] : ["focus", keyOf(i + 1)] }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"] } });
   return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, time !== undefined && picker(i), help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
 }
@@ -106,7 +106,7 @@ export function createForm({ window, redraw, focus, menu }) {
         col({ gap: 14, wide: true, pt: fields.length ? 8 : 6, shrink: true }, folder ? col({ key: "what it asks", gap: 14, wide: true, scroll: "y", shrink: true }, lines(), text(folder, { size: 12.5, color: "quiet", wrap: true })) : says(help),
           command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
           command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: CORNER.large, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
-          fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
+          fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i], menu.isAt(`choice ${i}`))),
           says(confirm),
           problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
           row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" }))));
