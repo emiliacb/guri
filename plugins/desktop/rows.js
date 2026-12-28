@@ -30,7 +30,7 @@ const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
     item.more && row({ key: `turn ${item.id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(item.unfolded), do: ["unfold", item.id] }, arrow(item.unfolded, { size: 15, lit: "text" }))));
 
 /** A field to write a name, in the place of the row that gets it. */
-const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD - 2 : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
 
 /** The icon of a row. One inside another has none, and one of a view has a dot. */
 function leadOf(app, item) {

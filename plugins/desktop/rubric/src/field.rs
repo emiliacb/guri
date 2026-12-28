@@ -676,7 +676,7 @@ impl Words {
 
 fn font(whole: &Style, theme: &Theme) -> TextStyle {
     let size = theme.size * whole.size;
-    TextStyle::new(size, whole.weight).family(theme.font).lh((size * theme.height).round())
+    TextStyle::new(size, whole.weight).family(theme.font).lh(size * theme.height)
 }
 
 fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &Places, colors: &Colors) -> Words {
@@ -740,7 +740,7 @@ fn row(field: &Field, index: usize, pieces: &[Piece], whole: &Style, places: &Pl
     let columns = columns(field, index, places, colors);
     let gap = theme.size * GAP;
     if whole.is_rule {
-        let height = (theme.size * theme.height).round();
+        let height = theme.size * theme.height;
         let across = rune::el().h(1.0).fill(colors.line).pin(Some(0.0), Some(height / 2.0), None, None).w(columns.iter().sum::<f32>() + gap * (columns.len() - 1) as f32).max_w_full();
         return rune::col().w_full().child(rune::text("").key(id.to_string()).font(font(whole, theme)).w_full()).child(across);
     }
@@ -795,7 +795,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
     let pictures = field.shown(index, &look);
     let theme = field.theme;
     let size = theme.size * whole.size;
-    let height = (size * theme.height).round();
+    let height = size * theme.height;
     let pieces = field.pieces(index, look, places.cursor);
     if pieces.iter().any(|piece| field.is_gap(piece)) {
         return row(field, index, &pieces, &whole, places, colors);
@@ -806,7 +806,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
 
     let shows_cursor = places.cursor.0 == index && field.is_focused;
     if shows_cursor {
-        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent)));
+        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent).caret_width(1.0)));
     }
     let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });
     for (at, sign) in signs {
@@ -820,8 +820,8 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
         let ([width, height], drawn) = field.draw_picture(picture);
         line = line.inline(at, InlineBox::new(width, height).align(InlineAlign::TextTop), drawn);
     }
-    // As high as its line, so that this is seen whole. In small letters that would make the line higher.
-    let tall = if size < theme.size { height - 2.0 } else { height };
+    // As high as its line, so that this is seen whole. In small letters, or in a line that is not of whole points, that would make the line higher.
+    let tall = if size < theme.size || height.fract() > 0.0 { height - 2.0 } else { height };
     if let Some(start) = start.filter(|_| field.is_focused && note.head != note.selected().start) {
         let place = rune::el().key("start").size(0.0, tall).on_layout(|state: &mut S, rect| {
             let field = state.field_mut();
@@ -888,7 +888,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
         (None, None) => place.h_full().scroll(ScrollSpec::default()),
     };
     let is_empty = field.composed.is_empty() && note.lines.len() == 1 && note.lines[0].text.is_empty();
-    let font = TextStyle::new(theme.size, 400.0).family(theme.font).lh((theme.size * theme.height).round());
+    let font = TextStyle::new(theme.size, 400.0).family(theme.font).lh(theme.size * theme.height);
     let hint = is_empty.then(|| rune::text(field.hint.as_str()).font(font).color(colors.quiet).truncate().pin(Some(0.0), Some(0.0), Some(0.0), None));
     place
         .padding(theme.padding)
