@@ -169,6 +169,20 @@ test("a time that came while the chat of two people was closed is told once one 
   expect(guri.attention.reasonFor("ana", guri.find("m.id = ? AND m.id > ?", guri.lastId(), moved)[0])).toBe("time");
 });
 
+test("the key of a channel changes when a person leaves it, and nobody leaves one that only they can read", async () => {
+  const trips = (await emilia.ask("POST /channels", { channel: "trips" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, trips: { bots: [] } } });
+  const leaving = (one, name) => one.ask(`DELETE /channels/${trips}/members/${name}`);
+  await expect(leaving(emilia, "emilia")).rejects.toThrow("the only one");
+  await emilia.ask(`PUT /channels/${trips}/members/ana`);
+  const had = Buffer.from(guri.locks.open.get(trips));
+  expect(guri.locks.rowOf("ana").keys[trips]).toBeDefined();
+  await leaving(ana, "ana");
+  expect(guri.locks.rowOf("ana").keys[trips]).toBeUndefined();
+  expect(guri.locks.open.get(trips)).not.toEqual(had);
+  expect(guri.find("c.path = 'trips'").at(-1).content.text).toBe("ana left.");
+});
+
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));
