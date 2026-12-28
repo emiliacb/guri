@@ -156,7 +156,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   }
 
   /** The one that Enter takes before the arrows move. */
-  const best = () => seeking.over ? items().length - 1 : firstOf(items());
+  const best = () => seeking.over && !seeking.list ? items().length - 1 : firstOf(items());
 
   /** Asks again if what is looked for changed, and chooses the best one. */
   function follow() {
@@ -178,11 +178,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   };
 
   /** @param {(text: string) => any[]} list */
-  const openList = (list, { hint, heading, isKeys = false }) => begin({ start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys });
+  const openList = (list, { hint, heading, isKeys = false, over, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over });
 
   return {
     asked: () => seeking,
-    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key. */
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key, and `over` the button that it opens over, if it is not alone. */
     openList,
     /** Looks for what a channel has inside by its name, in all its levels and also in what is archived. */
     openInside(id) {
@@ -195,7 +195,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
      */
     open(given, { stays, missing, pieces = [] } = {}) {
-      const over = given === undefined; // from the name over the field, which is what is written in
+      const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
       const start = given ?? (app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }) });
       seeking.chosen = best();

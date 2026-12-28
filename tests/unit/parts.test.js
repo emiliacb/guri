@@ -33,7 +33,7 @@ beforeEach(() => {
   };
   sides = createSidebars({
     app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
-    pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
+    pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Log out", run() {} }]],
   });
 });
 const titles = (where = "left") => sides.sidebar(where, true).rows.map(({ title }) => title);
@@ -268,7 +268,7 @@ test("the options of the conversation on the screen are of no side", () => {
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
   expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Activity", "Put all as at first"]]);
-  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Put all as at first", "Log out"]);
 });
 
 test("a part that is alone in its sidebar has no title and is not folded, and its first line has its menu", async () => {
