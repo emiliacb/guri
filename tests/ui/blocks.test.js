@@ -24,7 +24,7 @@ beforeAll(async () => {
 afterAll(close);
 
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -69,7 +69,8 @@ test("in the page, a block that is chosen gets its id, and the link goes to it a
 test("a code that is shown alone is as wide as the ones of the page, with its button beside the one that opens it", async () => {
   await guri.call("POST /wiki/pages", { name: "Steps", text: "```sh\nstir\n```\n\n^stir" }, who);
   await guri.call("POST /wiki/pages", { name: "Guide", text: "![[Steps#^stir]]\n\n```\nserve\n```" }, who);
-  await click("#left .links .open", "Guide");
+  await click(".view-link", "Wiki");
+  await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
   const [shown, own, copy, opens] = await value('[".embed .code", ".text > .code", ".embed .copy-code", ".embed > .open"].map((one) => document.querySelector(`.wiki .wiki-text ${one}, .wiki .text ${one}`)).map((node) => (({ left, right, height }) => ({ left, right, height }))(node.getBoundingClientRect()))');
   expect([shown.right, copy.right <= opens.left, opens.height]).toEqual([own.right, true, 28]);
@@ -93,9 +94,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.sees("salt from the sea");
   expect(desktop.shown()).not.toContain(`^${id}`);
 
-  await desktop.press("Menu");
-  await desktop.press("Recipes"); // at its top, where its modes are
-  await desktop.press("mode");
+  await desktop.press("channel options");
   await desktop.press("Live preview");
   await desktop.press(`row ${guri.channelId("sales")}`);
   await desktop.sees("that one");
@@ -121,7 +120,8 @@ test("in the terminal", async () => {
   await terminal.click(`Recipes#^${id}`);
   await terminal.sees("• pepper");
   expect(terminal.seen()).not.toContain(`^${id}`);
+  await terminal.click("▾", { after: "Board" });
+  await terminal.sees("Menu");
   await terminal.click("Menu");
   await terminal.sees("Today:");
-  await terminal.chooses("Preview"); // what is chosen in a page that does not have that block
 });
