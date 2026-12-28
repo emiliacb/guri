@@ -60,6 +60,10 @@ function needWay(guri, { way }, { plugin }) {
 
 /** The paths that createPaths() adds to the others. The ones of a "plugin" are for the one of a way, and only for its own. */
 export const loginPaths = (guri) => ({
+  "POST /invites/read": {
+    by: "guest", params: ["code"], help: "what the code of an invitation is for: first says that the gateway has no owner yet, and who uses it will be",
+    run: ({ code }) => ({ first: Boolean(guri.sessions.invited(code)) && !guri.owner() }),
+  },
   "DELETE /logins/:way": {
     by: "person", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
     run: ({ way }, who) => ({ text: guri.logins.unlink(who, way) }),

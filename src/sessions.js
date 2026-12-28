@@ -197,6 +197,13 @@ export class Sessions {
     return { code, expires };
   }
 
+  /** The invitation of a code. It throws if it is not good, or not for that name. */
+  invited(code, name) {
+    const [invite] = this.guri.sql("SELECT code, agent AS name FROM invites WHERE code = ? AND expires > ?", hashOf(code), Date.now());
+    if (!invite || (name && (invite.name ?? name) !== name)) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
+    return invite;
+  }
+
   /**
    * Gives a person their password: with the code of an invitation, or with the password that they have. Their other sessions close, and the accounts of other
    * services that they log in with go away, because somebody who knew the old one could have linked theirs. With a code also the accounts that they had connected,
@@ -209,8 +216,7 @@ export class Sessions {
     const { guri } = this;
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
     if (code) {
-      const [invite] = guri.sql("SELECT code, agent AS name FROM invites WHERE code = ? AND expires > ?", hashOf(code), Date.now());
-      if (!invite || (invite.name ?? name) !== name) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
+      const invite = this.invited(code, name);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
       if (!invite.name) guri.saveAgent({ name, model: null, password: null });
       guri.sql("DELETE FROM invites WHERE code = ?", invite.code);
