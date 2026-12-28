@@ -104,8 +104,8 @@ test("a gateway without an address for a browser says what is missing", async ()
   const alone = createGuri();
   const who = { person: "emilia" };
   const [option] = (await alone.call("GET /github/apps/:agent", { agent: "guri" }, who)).options;
-  expect(option).toMatchObject({ type: "text", title: "Connect to GitHub", help: expect.stringContaining('Put "server"') });
-  await expect(alone.call("POST /github/apps/:agent", { agent: "guri" }, who)).rejects.toThrow('Put "server"');
+  expect(option).toMatchObject({ type: "text", title: "Connect to GitHub", help: expect.stringContaining("Advanced of the settings") });
+  await expect(alone.call("POST /github/apps/:agent", { agent: "guri" }, who)).rejects.toThrow("Advanced of the settings");
   alone.db.close();
   alone.lock.close();
 });
