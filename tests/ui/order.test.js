@@ -234,9 +234,12 @@ describe.skipIf(!findProgram())("in the window", () => {
   async function pull(name, other, by, at = 0) {
     await until(async () => !(await desktop.ask({})).moves, "it is still");
     const found = await rows();
-    const [{ x, y }, to] = [name, other].map((one) => found.filter((row) => row.name === one)[at]);
+    const named = (some, one) => some.filter((row) => row.name === one)[at];
+    const { x, y } = named(found, name);
     await desktop.ask({ do: "down", x, y });
-    await desktop.ask({ do: "move", x, y: y + (to.y - y) / 2 });
+    await desktop.ask({ do: "move", x, y: y - 12 });
+    await until(async () => (await rows()).some((row) => row.name === "Favorites") && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    const to = named(await rows(), other);
     await desktop.ask({ do: "move", x, y: to.y + by });
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window-${name}-${at}.png` });
     await desktop.ask({ do: "up", x, y: to.y + by });
@@ -297,10 +300,11 @@ describe.skipIf(!findProgram())("in the window", () => {
     await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
     await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
     const [row, title] = ["@helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));
-    const now = await rows();
-    const [from, to] = [row(now), title(now)];
+    const from = row(await rows());
     await desktop.ask({ do: "down", x: from.x, y: from.y });
     await desktop.ask({ do: "move", x: from.x, y: from.y - 12 });
+    await until(async () => title(await rows()) && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    const to = title(await rows());
     await desktop.ask({ do: "move", x: to.x, y: to.y });
     await until(() => desktop.shown().includes("Leave it here"), desktop.shown);
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window 1 over Favorites.png` });
