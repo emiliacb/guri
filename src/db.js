@@ -5,6 +5,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Locks } from "./locks.js";
+import { sameIn } from "./places.js";
 import { CLOSED, WORDS, closed, hide, hideWords, placeOf, show, showWords } from "./sealed.js";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
@@ -19,8 +20,8 @@ export const SAVED = "task";
 /** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. Between people, `to` is the one in charge of it, and `offered` the bot that proposed it. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
-/** Whether a path is the one that is left of a channel that was deleted: no name has a dot. */
-export const isGone = (path) => path.includes("/.");
+/** Whether a path is the one that is left of a channel that was deleted: no name is a dot and a number. */
+export const isGone = (path) => /\/\.\d+(\/|$)/.test(path);
 
 /** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
 function patched(value, fields) {
@@ -314,7 +315,7 @@ export class Db {
 
   /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number, picture?: string }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline, position, picture FROM channels WHERE NOT instr(path, '/.') ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position, picture FROM channels ORDER BY position IS NULL, position, path COLLATE NOCASE, path`).filter(({ path }) => !isGone(path)).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
 
   /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
   wordsOf(id, path, fields, when) {
@@ -327,7 +328,7 @@ export class Db {
     const { goal: kept } = this.sealed ? hideWords(this.locks.keyOf(this.channelPath(id)), id, { goal }) : { goal };
     this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
   }
-  channels = () => this.sql("SELECT path FROM channels WHERE NOT instr(path, '/.') ORDER BY path").map(({ path }) => path);
+  channels = () => this.sql("SELECT path FROM channels ORDER BY path COLLATE NOCASE, path").map(({ path }) => path).filter((path) => !isGone(path));
   /** @returns {{ name: string }[]} in their order */
   statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 
@@ -347,6 +348,7 @@ export class Db {
    */
   editRow(table, key, { before, ...changes }, by) {
     const after = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined).map(([field, value]) => [field, value || null]));
+    if (after.status) after.status = sameIn(this.statuses().map(({ name }) => name), after.status) ?? after.status;
     if (after.status === WORKING) throw new Fatal(`a channel is ${WORKING} only while a bot answers in it`);
     if (after.status && !this.statuses().some(({ name }) => name === after.status)) throw new Fatal(`there is no status called ${after.status}. Create it first`);
     const old = table === "agents" ? this.agent(key) : this.channelRows().find((row) => row.id === key);

@@ -3,7 +3,7 @@
  * The bytes go to the bucket if there is one that people can reach, and if not to the folder of the data, always under who asked. A folder is a channel of each person,
  * with a message for each file that they moved there.
  */
-import { NAMES, isPath } from "guri";
+import { fold } from "guri";
 import { shownName } from "guri/ui";
 import { bucketFor, inMachine } from "./files.js";
 import { folderOf } from "./folder.js";
@@ -72,9 +72,9 @@ async function folderFor(id, who) {
 }
 
 function nameOf(given) {
-  const name = String(given).trim().toLowerCase();
-  if (!isPath(name) || name.includes("/")) throw refused(`the name of a folder can only have ${NAMES}`);
-  if (/^deleted-\d+$/.test(name)) throw refused("a folder that was deleted has that name"); // what is inside one is not seen
+  const name = String(given).trim();
+  if (name.includes("/")) throw refused("the name of a folder cannot have /, which separates it from what is inside");
+  if (/^deleted-\d+$/i.test(name)) throw refused("a folder that was deleted has that name"); // what is inside one is not seen
   return name;
 }
 
@@ -201,7 +201,7 @@ export const renameFolder = change(async ({ id, name: given }, who) => {
   const { folder, channels } = await folderFor(id, who);
   const path = `${folder.path.slice(0, folder.path.lastIndexOf("/"))}/${name}`;
   if (path === folder.path) return {};
-  if (channels.some((one) => one.path === path)) throw refused("there is already a folder with that name", 409);
+  if (channels.some((one) => one !== folder && fold(one.path) === fold(path))) throw refused("there is already a folder with that name", 409);
   await who.call("PATCH /channels/:channel", { channel: folder.id, name });
   return {};
 });

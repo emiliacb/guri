@@ -17,7 +17,7 @@ import { channelText } from "./thread.js";
 import { createUnfolding } from "./unfolding.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen, pagesPath } from "./links.js";
-import { isAgent, shownName, shownPlace, userName } from "./who.js";
+import { isAgent, shownName, shownPlace, storedAs, userName } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -116,7 +116,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const peek = createPeeks(app, redraw);
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
   app.onGoal = (given, stays) => {
-    const [place, who] = given.startsWith("@") ? [given.toLowerCase(), given.slice(1).toLowerCase().split("/")[0]] : [given];
+    const [place, who] = given.startsWith("@") ? [storedAs(given), storedAs(given).slice(1).split("/")[0]] : [given];
     const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${shownName(app, who)}`], ["I do it", true]] : [[`Create ${who ? userName(place) : place}`]];
     seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${shownPlace(app, place)}`, hint: "what has to be true to end it" });
     redraw();

@@ -12,6 +12,7 @@ import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
 import { AWAY, isPutAway, lastMove, moveOf, peoplesState } from "./people-chats.js";
+import { sameIn } from "./places.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 import { shownName } from "./who.js";
 
@@ -20,7 +21,9 @@ const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
 const ANYWAY = "Go on anyway";
 const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waiting: "blocked", stopped: "blocked", done: "done" }; // one that is archived is in none
-const COLUMNS = ["to do", "in progress", "blocked", "done"];
+export const COLUMNS = ["to do", "in progress", "blocked", "done"];
+/** The column that a status puts a chat in. A status can have it with other capitals. */
+const columnOf = (status) => sameIn(COLUMNS, status ?? "");
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true } | { came: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered`, and only theirs says that its time `came` */
@@ -38,9 +41,13 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** The path of a new channel inside another one, whose name is the first words of a text. */
 export function pathFrom(guri, above, text, other = "chat") {
   const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
-  let path = `${above}/${words}`;
-  for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
-  return path;
+  return numbered(guri, `${above}/${words}`);
+}
+/** The path itself, or with the first number that nothing has. */
+function numbered(guri, path) {
+  let free = path;
+  for (let i = 2; guri.exists(guri.placed(free)); i++) free = `${path} ${i}`;
+  return free;
 }
 
 /** @param {import("./guri.js").Guri} guri */
@@ -189,8 +196,8 @@ export function createChats(guri) {
     if (!chat) return undefined;
     const row = stateOf(chat);
     const [{ status }] = guri.sql("SELECT status FROM channels WHERE id = ?", channel);
-    if (row.state === "archived" || !COLUMNS.includes(status)) return row;
-    return { ...row, column: status };
+    const column = columnOf(status);
+    return row.state === "archived" || !column ? row : { ...row, column };
   }
 
   /** Somebody puts a chat in a column. */
@@ -227,7 +234,7 @@ export function createChats(guri) {
   }
 
   /** What was put in a column goes where what happens says. */
-  const release = (channel) => guri.sql(`UPDATE channels SET status = NULL WHERE id = ? AND status IN (${COLUMNS.map(() => "?")})`, channel, ...COLUMNS);
+  const release = (channel) => guri.sql("UPDATE channels SET status = NULL WHERE id = ? AND lower(status) IN (SELECT value FROM json_each(?))", channel, JSON.stringify(COLUMNS));
 
   /** Whether the agent of a chat put it in its column since then. What it says next, to end that turn, does not take it out. */
   const movedBy = ({ agent, channel }, since) => guri.logOf("channels", channel).some(({ at, by, was }) => "status" in was && by === agent && at >= since);
@@ -297,7 +304,8 @@ export function createChats(guri) {
     const { id: asked } = askedIn(work.rows);
     checkChain(asked);
 
-    return start(pathFrom(guri, above, name || String(goal)), bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
+    const path = name ? numbered(guri, guri.pathOf(`${above}/${name}`, starter)) : pathFrom(guri, above, String(goal));
+    return start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
   }
 
   /** Makes the channel that a bot wants, which is a chat inside the conversation with an agent. One inside any other always has a goal. */
@@ -445,7 +453,7 @@ export function createChats(guri) {
       guri.alter(known.get(channel).opening.id, { summary: null });
       read(channel);
     },
-    isColumn: (status) => COLUMNS.includes(status),
+    columnOf,
   };
 }
 

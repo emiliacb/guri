@@ -1,7 +1,7 @@
 /** The links from a text to a page: [[page]], [[page#heading]], [[page#^block]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
 import { blockOf, blockText, blocksIn, linkableBlocks, parsePage, withoutIds } from "./blocks.js";
 import { inField } from "./editing.js";
-import { bare } from "./places.js";
+import { bare, fold } from "./places.js";
 import { line, pageOf, readView } from "./view.js";
 
 const LINK = /!?\[\[([^[\]\n]+)\]\]/;
@@ -150,7 +150,7 @@ export async function completeLink(app, words) {
       .slice(0, MOST).map((title) => ({ title, text: page.title, insert: `${name}#${title}` })) };
   }
   return { help: "# for a heading, #^ for a block, | for the text that is shown", options: pages.filter(({ title, link }) => [title, link].some((one) => bare(one).includes(bare(name)))).slice(0, MOST)
-    .map(({ title, link, where }) => ({ title, text: where, insert: title.toLowerCase() === link ? title : link })) };
+    .map(({ title, link, where }) => ({ title, text: where, insert: fold(title) === fold(link) ? title : link })) };
 }
 
 /** The same for a screen that draws them itself: what it returns gives the last ones that arrived, and draws again with the next. */
