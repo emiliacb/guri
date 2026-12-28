@@ -62,7 +62,7 @@ test("a link that is left over the first list is a list, and one that is left ov
   await until(() => places().links[0] === "favorites");
   expect(places().links.length).toBe(4);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  await until(() => !places());
+  await until(() => spotOf("Board").y < spotOf("Files").y && spotOf("Files").y < spotOf("Favorites").y - 1);
 });
 
 test("on the words of another title it is its tab, after them it goes over it, and a click puts one in front", async () => {

@@ -38,6 +38,20 @@ test("the clock of a chat that says nothing is in line with its name", async () 
   expect(Math.abs(await middle(".since") - await middle("b"))).toBeLessThanOrEqual(1);
 });
 
+test("the note of an empty list among the links is in line with the rows of another one", async () => {
+  const id = guri.channelId("orders");
+  const startOf = (selector) => value(`(({ x }, { paddingLeft }) => Math.round(x + parseFloat(paddingLeft)))(document.querySelector('${selector}').getBoundingClientRect(), getComputedStyle(document.querySelector('${selector}')))`);
+  const places = { left: [["favorites"], ["channels"], ["GET /wiki"], ["direct"]], links: ["favorites", "channels", "GET /wiki"], folded: { favorites: false, channels: false } };
+  guri.editChannel(id, { favorite: false }, "emilia");
+  await guri.call("PUT /sidebars", { places }, { person: "emilia" });
+  await has("#left .note", "Drag here what you use the most");
+  await has("#left .nested .name", "team-1");
+  expect(await startOf("#left .note:not([hidden])")).toBe(await startOf("#left .nested .name"));
+  guri.editChannel(id, { favorite: true }, "emilia");
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await has("#left .titled", "Favorites");
+});
+
 test("a sidebar that was closed, or is a drawer now, is where it was left", async () => {
   const at = (top) => until(() => value(`document.querySelector("#left .list").scrollTop === ${top}`), `the list is at ${top}`);
   const tap = (button) => value(`document.querySelector('${button}').click()`); // the one of the drawer is not seen beside the conversation
