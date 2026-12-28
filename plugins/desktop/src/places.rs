@@ -239,6 +239,7 @@ pub struct Side {
     pub roll: Option<(Spring, Option<f32>)>,
     pub most: f32,
     pub out_at: Live<[f32; 2]>,
+    pub alpha: Live<f32>,
     pub end_at: Live<[f32; 2]>,
     pub divider_at: Live<[f32; 2]>,
     pub divider_shade: Live<f32>,
@@ -246,7 +247,7 @@ pub struct Side {
 
 impl Side {
     fn new() -> Self {
-        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), divider: Spring::new(0.0, 0.1), shade: Spring::new(0.0, 0.01), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]), divider_at: Live::new([0.0; 2]), divider_shade: Live::new(0.0) }
+        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), divider: Spring::new(0.0, 0.1), shade: Spring::new(0.0, 0.01), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), alpha: Live::new(1.0), end_at: Live::new([0.0; 2]), divider_at: Live::new([0.0; 2]), divider_shade: Live::new(0.0) }
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
@@ -255,6 +256,10 @@ impl Side {
     /// What it has of the frame of the window, at its side and over it.
     pub fn frame(&self) -> f32 {
         if self.over { 0.0 } else { FRAME }
+    }
+    /// How far past the edge it begins, for its shadow not to be seen.
+    pub fn spare(&self) -> f32 {
+        if self.over { 32.0 } else { 0.0 }
     }
     /// Where the scroll will be.
     pub fn goal(&self) -> f32 {

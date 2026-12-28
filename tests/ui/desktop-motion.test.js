@@ -16,12 +16,10 @@ describe.skipIf(!findProgram())("Search", () => {
   const right = ([x, , w]) => Math.round(x + w);
   const isBetween = (now, field, panel) => [2, 3].every((i) => now[i] > field[i] + 0.15 * (panel[i] - field[i]) && now[i] < panel[i] - 0.15 * (panel[i] - field[i]));
   const rest = () => ask({ pass: 1500 });
+  const click = async ([x, y, w, h]) => { for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 }); };
   async function open(how = "keys") {
     if (how === "keys") await key("cmd+k");
-    else {
-      const [x, y, w, h] = await box();
-      for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 });
-    }
+    else await click(await box());
     await until(isOpen);
     await ask({}); // the program has it too
   }
@@ -91,11 +89,10 @@ describe.skipIf(!findProgram())("Search", () => {
     await open();
     await rest();
     const [x, y, w, h] = await box();
-    const click = async (at) => { for (const what of ["down", "up"]) await ask({ do: what, ...at }); };
-    await click({ x: x + w / 2, y: y + h - 3 });
+    await click([x, y + h - 3, w, 0]);
     await write("sal");
     await desktop.sees("Create #sal");
-    await click({ x: x + w / 2, y: 700 });
+    await click([x, 700, w, 0]);
     await until(() => !isOpen());
     await rest();
   });
@@ -119,5 +116,18 @@ describe.skipIf(!findProgram())("Search", () => {
     expect([(await box())[2], (await ask({ frames: 1 })).moves]).toEqual([520, true]);
     await close();
     expect((await box())[2]).toBe(200);
+  });
+
+  test("a sidebar that fades over the field does not take its click", async () => {
+    await ask({ do: "size", x: 1000, y: 760 });
+    await rest();
+    await desktop.press("Show the right sidebar");
+    await until(() => nodes().some(({ label }) => label === "Hide the right sidebar"));
+    await rest();
+    await click(await find(({ name }) => name === "Hide the right sidebar"));
+    await until(() => !nodes().some(({ label }) => label === "Hide the right sidebar"));
+    const { moves } = await ask({ pass: 60 });
+    await open("mouse");
+    expect([moves, isOpen()]).toEqual([true, true]);
   });
 });
