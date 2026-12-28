@@ -1,5 +1,5 @@
 /** The rows of a conversation, and where there is something to do in them. */
-import { createDrawn, drawnOf, pagesOf, pagesPath, threadOf } from "guri/ui";
+import { createDrawn, cutOf, pagesOf, pagesPath, threadOf } from "guri/ui";
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
@@ -31,20 +31,20 @@ export function holdScroll(thread, { state, all, under, room, chosenId, followin
 
 /** Which part of the conversation on the screen has its rows made: some of its messages, so a long one costs what a short one does. */
 export function createDrawnThread({ app, navigation, redraw }) {
-  const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => navigation.center.beside(), end: () => { app.state.scroll = 0; } });
+  let isReset = false; // it went to the end, so there is nothing to hold
+  const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => navigation.center.beside(), end: () => { app.state.scroll = 0; isReset = true; redraw(); } });
   let channel;
   return {
     more: drawn.more,
     toEnd: drawn.toEnd,
-    /** @returns {{ items: any[], above: boolean, isCut: boolean }} with `above` and `isCut` there is more over them and under them */
+    /** @returns {{ items: any[], above: boolean, isCut: boolean, isReset: boolean }} what cutOf() gives. With `isReset` it is the end, whatever was read before */
     of(busy) {
       if (channel !== app.state.channel) drawn.of(channel = app.state.channel);
       const messages = app.messages(channel);
-      if (drawn.bring(messages)) app.state.scroll = 0;
-      const all = navigation.opened(threadOf(messages, busy));
-      const { size, until, above, below } = drawn.how();
-      const { from, to } = drawnOf(all, size, until);
-      return { items: all.slice(from, to), above: from > 0 || above, isCut: to < all.length || below };
+      if (drawn.bring(messages)) [app.state.scroll, isReset] = [0, true];
+      const cut = { ...cutOf(navigation.opened(threadOf(messages, busy)), drawn.how()), isReset };
+      isReset = false;
+      return cut;
     },
   };
 }

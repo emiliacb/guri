@@ -1,7 +1,7 @@
 /** A conversation with thousands of messages in the browser: only what is seen and a margin is on the page. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, provider, until } from "../setup.js";
 
 const N = 5_000;
 const guri = createGateway();
@@ -125,4 +125,43 @@ test("the quote of a message that is far brings the ones around it, and the end 
   await value('document.querySelector("#latest").click(), true');
   await sees("about that");
   expect(errors).toEqual([]);
+});
+
+test("going down to the end after a jump nothing jumps, and the answer on its way is only below the last one", async () => {
+  guri.create("far", "emilia");
+  const insert = guri.db.query("INSERT INTO messages (at, channel, author, content) VALUES (?, ?, 'emilia', jsonb(?)) RETURNING id");
+  const channel = guri.channelId("far");
+  const far = guri.db.transaction(() => Array.from({ length: 1_007 }, (_, i) => insert.get(Date.now() - (1_007 - i) * 60_000, channel, JSON.stringify({ text: `row ${i}` })).id))();
+  provider.answers = [new Promise(() => {})];
+  guri.send("about the row", { channel: "far", author: "emilia", quote: far[249] });
+  await write("#far");
+  await sees("about the row");
+  guri.send("@guri wait", { channel: "far", author: "emilia" });
+  const replies = () => value('document.querySelectorAll("#scroll .message.reply").length');
+  await until(async () => await replies() === 1, "the answer on its way");
+  await value('document.querySelector("#latest").click(), true');
+  await click("#scroll .message button.quoted", "row 249");
+  await sees("row 249");
+  expect(await replies()).toBe(0);
+  // What is below comes late, so what is seen is read before it.
+  await value(`(() => { const real = window.real = fetch; window.fetch = async (address, ...rest) => (String(address).includes("after=") && await new Promise((done) => setTimeout(done, 300)), real(address, ...rest)); return true; })()`);
+  for (let i = 0; i < 20 && !(await seen()).includes("@guri wait"); i++) {
+    await value('new Promise((done) => { document.querySelector("#scroll").scrollTop = 1e9; setTimeout(done, 100); })');
+    const before = await seen();
+    if (!before.includes("@guri wait")) expect(await replies()).toBe(0);
+    await Bun.sleep(900);
+    expect(await seen()).toEqual(before);
+  }
+  expect(await seen()).toContain("@guri wait");
+  await value("(window.fetch = window.real, true)");
+});
+
+test("when what is above cannot be asked for, it is not asked for over and over", async () => {
+  await write("#mixed");
+  await value('document.querySelector("#latest").click(), true');
+  await value(`(() => { window.asks = 0; const real = fetch; window.fetch = (address, ...rest) => String(address).includes("before=") ? (window.asks++, Promise.reject(new TypeError("no network"))) : real(address, ...rest); return true; })()`);
+  for (let i = 0; i < 60 && !await value("window.asks"); i++) await scrollBy(-2_000);
+  await Bun.sleep(1_000);
+  expect(await value("window.asks")).toBeGreaterThan(0);
+  expect(await value("window.asks")).toBeLessThan(5);
 });

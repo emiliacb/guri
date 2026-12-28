@@ -49,7 +49,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, titles, readPicture }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -301,7 +301,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => sides.where() && widen(sides.where(), to === sides.where() ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {
@@ -424,10 +424,13 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   }
 
   /** What did not reach the gateway goes back to the field. */
-  const send = (text, quoted) => app.send(text, state.channel, quoted).then((sent) => {
-    if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
-    if (sent === false && quoted) state.quoting = quoted;
-  });
+  const send = (text, quoted) => {
+    sends?.(); // who writes goes to the end, also from far up
+    return app.send(text, state.channel, quoted).then((sent) => {
+      if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
+      if (sent === false && quoted) state.quoting = quoted;
+    });
+  };
 
   /** What was written goes to who has asked for it, or to the conversation. */
   function submit(text) {

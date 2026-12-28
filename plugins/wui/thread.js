@@ -158,7 +158,8 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).map((message) => ({ ...message, waiting: queued.has(message.id) })); // one that is read at once is never seen as waiting
-    const blocks = blocksOf(navigation.opened(threadOf(list, Boolean(doing))), Boolean(doing));
+    const isBusy = Boolean(doing) && !app.hasNewer(state.channel); // the answer is written at the end
+    const blocks = blocksOf(navigation.opened(threadOf(list, isBusy)), isBusy);
     drawEmpty(!app.loading(state.channel) && !blocks.length);
     const keyOf = (id) => id === undefined ? undefined : blocks.find(({ message }) => message?.id === id)?.key;
     const target = keyOf(picked);
@@ -187,7 +188,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     tick();
     for (const node of nodes()) node.classList.toggle("chosen", `message ${node.message.id}` === chosen);
     const slid = place?.node.isConnected ? place.node.getBoundingClientRect().top - place.at : 0;
-    if (place?.node.isConnected) { if (slid) scroll.scrollTop += slid; } // writing it stops a scroll that goes on its own on a phone
+    if (place?.node.isConnected) {
+      if (slid) scroll.scrollTop += slid; // writing it stops a scroll that goes on its own on a phone
+      if (scroll.clientHeight) state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop); // more can have come below
+    }
     else if (lost !== undefined) scroll.scrollTop = scrollTop;
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     drawn.measure();

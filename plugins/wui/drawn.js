@@ -1,5 +1,5 @@
 /** Of the blocks of the conversation on the page only the ones that are seen and a margin are in it. The rest is a gap with their height. */
-import { createWindowing } from "/ui.js";
+import { createWindowing } from "./windowing.js";
 
 const MARGIN = 1500; // pixels over and under what is seen
 const KEPT = 600; // nodes that are not on the page, so what was formatted is not formatted again
@@ -52,7 +52,10 @@ export function createDrawn(scroll, messages) {
     },
     forget: windowing.forget,
     /** What another channel had is made again when it comes back, as what was open in it. */
-    leave: () => nodes.clear(),
+    leave() {
+      nodes.clear();
+      windowing.forget();
+    },
     /** Whether a selection goes over something that is not on the page. */
     isSplit() {
       const selection = getSelection();
