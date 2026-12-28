@@ -20,23 +20,23 @@ const notice = () => world.notice("the disk of the gateway is almost full");
 
 /** What the person does before, with the time running, then how long the longest thing that moves lasts in the page, and what begins it. The hints are not here: Rune has one curve for them, which is not the one of the page. */
 const MOVES = {
-  "a menu opens": [[go("ideas")], 150, options],
-  "a menu closes": [[go("ideas"), options], 150, away],
-  "the menu of a row opens": [[go("ideas")], 150, row],
-  "where to go opens": [[go("ideas")], 150, click("button.place")],
-  "where to go closes": [[go("ideas"), click("button.place"), mouse(".popup input", "", "move")], 150, away],
-  "the menu of the person opens": [[go("ideas")], 150, click(".me")],
-  "a menu inside another opens": [[go("ideas"), options], 150, click(".menu .item", "Notify")],
+  "a menu opens": [[go("#ideas")], 150, options],
+  "a menu closes": [[go("#ideas"), options], 150, away],
+  "the menu of a row opens": [[go("#ideas")], 150, row],
+  "where to go opens": [[go("#ideas")], 150, click("button.place")],
+  "where to go closes": [[go("#ideas"), click("button.place"), mouse(".popup input", "", "move")], 150, away],
+  "the menu of the person opens": [[go("#ideas")], 150, click(".me")],
+  "a menu inside another opens": [[go("#ideas"), options], 150, click(".menu .item", "Notify")],
   "a dialog opens": [[section("Profile")], 200, click("#page .page button", "Change")],
   "a dialog closes": [[section("Profile"), click("#page .page button", "Change")], 125, click(".dialog button", "Cancel"), CLOSING],
-  "a notice comes": [[go("ideas")], 200, notice],
-  "a notice goes": [[go("ideas"), notice], 125, click(".toast button"), CLOSING],
+  "a notice comes": [[go("#ideas")], 200, notice],
+  "a notice goes": [[go("#ideas"), notice], 125, click(".toast button"), CLOSING],
   "a switch turns on": [[section("Plugins")], 180, click("[role=switch]")],
   "one of a list opens": [[section("People")], 150, click("button.setting", "@ana")],
-  "what is inside a channel opens": [[go("ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
-  "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
-  "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar beside the conversation comes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "what is inside a channel opens": [[go("#ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
+  "an agent asks": [[go("#ideas")], 200, click("#right .job", "prices page")],
+  "the sidebar beside the conversation goes": [[go("#ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "the sidebar beside the conversation comes": [[go("#ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
   "the filters open": [[view("Board")], 200, click(".filter-button")],
   "the filters close": [[view("Board")], 200, click(".filter-button")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
@@ -45,17 +45,17 @@ const MOVES = {
 
 /** What is there at once: what the keys do, and the way to another channel. */
 const AT_ONCE = {
-  "all the keys, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace")], press("?")],
-  "no keys any more, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace"), press("?")], press("Escape")],
-  "no menu any more, with the keys": [[go("ideas"), options], press("Escape")],
-  "the sidebar beside the conversation, with the keys": [[go("ideas"), sidebar], sidebar],
-  "another channel": [[go("ideas")], click(LEFT, "terminal")],
+  "all the keys, with the keys": [[go("#ideas"), mouse("#where", "", "move"), press("Backspace")], press("?")],
+  "no keys any more, with the keys": [[go("#ideas"), mouse("#where", "", "move"), press("Backspace"), press("?")], press("Escape")],
+  "no menu any more, with the keys": [[go("#ideas"), options], press("Escape")],
+  "the sidebar beside the conversation, with the keys": [[go("#ideas"), sidebar], sidebar],
+  "another channel": [[go("#ideas")], click(LEFT, "terminal")],
 };
 
 /** Where the right sidebar goes over the conversation. */
 const NARROW = {
-  "the sidebar comes": [[go("ideas")], 476, click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar goes": [[go("ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right .part-top", "", "move")], 476, click(".backdrop")],
+  "the sidebar comes": [[go("#ideas")], 476, click('#header button[aria-label$="right sidebar"]')],
+  "the sidebar goes": [[go("#ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right .part-top", "", "move")], 476, click(".backdrop")],
 };
 
 /** The same with less motion, where it does not come from the side. */
