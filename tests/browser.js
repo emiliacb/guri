@@ -40,7 +40,7 @@ export function createBrowser(guri, more = []) {
     let seen;
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
   };
-  const place = () => value('document.querySelector("#where .place")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
+  const place = () => value('document.querySelector("#where .place")?.ariaLabel ?? ""');
   const opens = (name) => until(async () => (await place()).endsWith(name) && !await isHome(), `${name} is open`);
   const isHome = () => value('Boolean(document.querySelector(".home"))');
 

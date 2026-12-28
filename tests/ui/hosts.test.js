@@ -34,6 +34,7 @@ const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
+  for (const path of ["terminal", "sales"]) guri.attention.setLevel("guri", guri.channelId(path), "all"); // it works with everything there, so its computer is always seen
   await open();
   await login();
   await write("#terminal");
@@ -52,7 +53,7 @@ test("with only one place there is nothing to choose, and with more it is next t
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
-  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["#terminal", "Auto"]);
+  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto"]);
   await click("#where .host");
   await has(".places .option", "Gateway computer");
   await has(".places .explains", "Auto runs in Far server now");
@@ -113,35 +114,31 @@ test("a chat says where it runs", async () => {
   expect(errors).toEqual([]);
 }, 30_000);
 
-test("on the home the usual one is seen, and what is chosen there is used for the place that is picked then", async () => {
+test("on the home it is chosen once there is a place, and it goes with what is written there", async () => {
+  const isSeen = () => value('document.querySelector("#where .host").checkVisibility()');
+  const picks = async (name) => {
+    await click(".place");
+    await click(".places .option", name);
+    await until(() => value(`document.querySelector(".place").textContent === "${name}"`), "the place is chosen");
+  };
   await click("#left .start");
   await has("#chat.home #box");
-  await runsIn("Far server"); // no place is picked yet
+  expect(await isSeen()).toBe(false);
   const [height, corner] = await value('(box => [box.getBoundingClientRect().height, getComputedStyle(box).borderTopLeftRadius === getComputedStyle(box).borderTopRightRadius])(document.querySelector("#box"))');
   expect([height > 80, corner]).toEqual([true, true]);
+  await picks("sales");
   await click("#where .host");
   await click(".places .option", "Gateway computer");
-  await runsIn("Gateway computer");
-  await click(".place");
-  await click(".places .option", "sales");
-  await until(() => value('document.querySelector(".place").textContent === "#sales"'), "the place is chosen");
   await runsIn("Gateway computer");
   await write("from the home");
   await wrote("from the home", "here");
   await opens("#sales");
   await runsIn("Gateway computer");
-  await write("#terminal");
-  await opens("#terminal");
-  // Nothing runs where no agent is, so what was picked on the home does not go there.
   guri.join("@ana", "emilia");
   await click("#left .start");
   await has("#chat.home #box");
-  await click("#where .host");
-  await click(".places .option", "Gateway computer");
-  await click(".place");
-  await click(".places .option", "ana");
-  await until(() => value('document.querySelector(".place").textContent === "@ana"'), "the place is chosen");
-  expect(await value('document.querySelector("#where .host").checkVisibility()')).toBe(false);
+  await picks("ana");
+  expect(await isSeen()).toBe(false); // nothing runs where no agent is
   await write("#terminal");
   await opens("#terminal");
 }, 30_000);
@@ -173,7 +170,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await sees("Auto ▾");
   await clickOn("Auto ▾");
   await sees("Auto runs in Far server now");
-  await clickOn("Where it runs", { after: "├" });
+  await clickOn("Auto", { after: "├" });
   await Bun.sleep(200);
   expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Gateway computer");
@@ -189,7 +186,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await shotOfTerminal("terminal-closed");
   await clickOn("▾", { after: "#terminal ▾" });
   await sees("Gateway computer");
-  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*├─+┤[^]*Where it runs[^]*╰─+╯/); // the list and its field are one box
+  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*├─+┤[^]*Auto[^]*╰─+╯/); // the list and its field are one box
   await shotOfTerminal("terminal-open");
   await clickOn("Gateway computer");
   await sees("Gateway computer ▾");
