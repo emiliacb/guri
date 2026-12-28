@@ -59,7 +59,7 @@ test("in a narrow terminal the way to take it back fits whole", async () => {
   await until(() => seen().split("\n").some((row) => row.includes("Ctrl+Z undoes it") && Bun.stringWidth(row) <= 60));
   await press(UNDO);
   terminal.screen.terminal.resize(160, 40);
-  await sees("Agents");
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
   expect(sideOf("favorites")).not.toBe("right");
 });
 

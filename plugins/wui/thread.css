@@ -204,4 +204,10 @@
 [data-phone] {
   .edit, .message-acts { --icon-button: 44px; top: -14px; }
   .changed, .answers { min-height: 44px; }
+  .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 88px; }
+  .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -24px; }
+  .message.again:has(.text > .code:first-child) .body .message-acts { top: 2px; right: 46px; background: none; } /* in the row of the button to copy: higher they cover the message above */
+  .message.again:not(.waiting) .text > .code:first-child { padding-right: 90px; }
+  .message.again:not(.waiting) .quoted:has(~ .text > .code:first-child) { margin-right: 90px; }
+  .message.again.waiting:has(.text > .code:first-child) .body .message-acts { right: 0; } /* its text already leaves them room */
 }
