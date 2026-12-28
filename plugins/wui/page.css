@@ -245,7 +245,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 
 /* ─── A page in the place of the conversation ─── */
 
-.paged :is(#goal, #view, #question, #where) { display: none; }
+.paged :is(#goal, #view, #question, #telling, #where) { display: none; }
 .reading #view { display: none; }
 .silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
 .page { flex: 1; min-height: 0; overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }

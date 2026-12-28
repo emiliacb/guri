@@ -1,5 +1,5 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, isAgent, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, emptyText, isAgent, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element, hide } from "./element.js";
@@ -97,7 +97,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     empty.replaceChildren(...(beside ? [element("h2", "", "Nothing was written yet")] : progress ? [
       avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`),
+      element("p", "", emptyText(app, progress)),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
