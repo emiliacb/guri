@@ -1,6 +1,5 @@
 /** The filters of a board: what is over it, and what the column beside them has. What there is to choose is in createCenter(). */
 import { calendarTree } from "./calendar.js";
-import { columnButton } from "./column.js";
 import { CORNER, avatar, button, col, counter, icon, row, text } from "./elements.js";
 
 /** What the keys chose, below what it has. */
@@ -15,7 +14,8 @@ export function filterBar({ open, on, all, seen }, chosen, isShort) {
   return row({ key: "filter bar", gap: 4 },
     on > 0 && !isShort && text(`${seen} of ${all}`, { size: 13, tabular: true, color: "quiet", pr: 4, role: "status" }),
     on > 0 && row({ key: "clear", h: 32, px: 8, radius: CORNER.medium, group: true, ...lit("clear"), hover: "hover", role: "button", label: "Clear the filters", do: ["center", "follow", "clear"] }, ring("clear"), text("Clear", { color: "quiet", lit: "text" })),
-    columnButton("filters", { title: "Filters", image: "filter", isOpen: open, isShort, label: on ? `Filters, ${on} on` : "Filters", action: ["center", "follow", "filters"], ...lit("filters") }, ring("filters"), on > 0 && counter(on)));
+    row({ key: "filters", h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, hover: open ? "selected" : "hover", ...(open && { fill: "selected" }), ...lit("filters"), role: "button", label: on ? `Filters, ${on} on` : "Filters", expanded: open, do: ["center", "follow", "filters"] }, ring("filters"),
+      icon("filter", { size: 16, color: open ? "text" : "quiet", lit: "text" }), !isShort && text("Filters", { color: open ? "text" : "quiet", lit: "text" }), on > 0 && counter(on)));
 }
 
 /** The mark of one that is chosen: with others in a square, and alone in a circle. */

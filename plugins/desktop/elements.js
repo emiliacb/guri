@@ -41,8 +41,8 @@ export const counter = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("quiet", props));
 
-/** Pulls a sidebar to make it wider, in the frame of the window. */
-export const edge = (where) => row({ key: `edge ${where}`, pin: where === "left" ? [FRAME, -FRAME, FRAME, null] : [FRAME, null, FRAME, -FRAME], w: FRAME, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 3], w: 2, fill: "quiet", hovered: true, fades: 150 }));
+/** Pulls a sidebar, in the frame of the window, or the column to make it wider. */
+export const edge = (where) => row({ key: `edge ${where}`, pin: { left: [FRAME, -FRAME, FRAME, null], right: [FRAME, null, FRAME, -FRAME], column: [0, -6, 0, null] }[where], w: FRAME, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 3], w: 2, fill: "quiet", hovered: true, fades: 150 }));
 
 /** All of the window behind what is open next to something, where a click closes it. */
 export const away = (key, action) => col({ key: "away", behind: key, wide: true, tall: true, rest: action });

@@ -65,13 +65,13 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   const inside = room - 40;
   const whole = inside < 378 ? 1 : inside < 532 ? 2 : 3; // and a half of the next one, so it is known that there are more
   const wide = Math.max(COLUMN, (inside - 14 * whole) / (whole + 0.5));
-  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => {
+  return col({ key: "board", moves, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, row({ middle: false, gap: 14, ...(fits && { wide: true }) }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
-    return col({ key: `column ${title}`, whole: true, pad: 8, radius: CORNER.large, fill: "sunk", shadow: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
+    return col({ key: `column ${title}`, pad: 8, radius: CORNER.large, fill: "sunk", shadow: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
       place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),
       col({ key: `cards ${title}`, wide: true }, cards.length ? cards.map((card, at) => place(at, { key: `place ${card.id}`, enter: "card", py: 4 }, cardNode(app, card, card.id === chosen, i === columns.length - 1, (drop || filters) && { to: "center", id: card.id, column: i, at }))) : text("Nothing", { size: 13, color: "quiet", px: 4, py: 4 })),
       cards.length > 0 && place(cards.length, { grow: 1, side: "over" }));
-  }));
+  })));
 }
 
 export function profileTree(app, { name, called, role, about, does, doing, idle }, chosen) {
@@ -102,12 +102,12 @@ export function placesTree(view, chosen, rows) {
 }
 
 /** The data of the row that is open, over its conversation. */
-export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
+export function besideTree({ about, groups, actions, hides }, chosen, narrow, isCornered) {
   const line = (props, ...inside) => row({ flow: true, gap: 16, wide: true, ...props }, inside);
   const fact = ([name, value], i) => row({ key: `fact ${i}`, gap: 6 }, text(name, { size: 13, color: "quiet" }), text(value, { size: 13, tabular: true, wrap: true }));
   const acts = row({ gap: 6, ...(narrow && { flow: true, wide: true }) }, actions.map(({ title, key }) => button(titled(title), ["center", "follow", "beside", key], "", { small: true, key: `${title} beside` })));
   const name = text(about, { size: 15, line: 22, weight: 600, wrap: true, role: "heading", lines: 2, ...(!narrow && { grow: 1, basis: 0, shrink: true }) });
-  return col({ key: "about it", wide: true, gap: 6, px: 20, pt: 12, pb: 12, sides: [0, 0, 1, 0], ...(["beside", "whole"].includes(chosen) && { ring: true }) },
+  return col({ key: "about it", wide: true, gap: 6, pl: isCornered ? 58 : 20, pr: 20, pt: 12, pb: 12, sides: [0, 0, 1, 0], ...(["beside", "whole"].includes(chosen) && { ring: true }) },
     narrow ? [name, acts] : row({ middle: false, gap: 16, wide: true }, name, acts),
     groups.map(({ title, facts, empty }, i) => line({ key: `group ${i}` }, title && text(title, { size: 13, color: "quiet" }), facts.length ? facts.map(fact) : text(empty, { size: 13, color: "quiet" }))),
     hides && line({ key: "not all", gap: 10 }, text("Not all of this channel is shown.", { size: 13, color: "quiet" }), button("Show the whole channel", ["center", "follow", "whole"], "", { small: true, key: "whole channel" })));

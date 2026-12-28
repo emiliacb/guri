@@ -224,7 +224,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   function openRow(path, row) {
     at = marked = undefined;
     if (row.beside) openBeside(path, row);
-    else Object.assign(state, { center: { path, inside: row.id }, notice: "" });
+    else Object.assign(state, { center: { path, inside: row.id }, showsColumn: false, notice: "" });
   }
 
   /** What each kind of view has, and how many things there are in it. */
@@ -495,7 +495,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     open(path) {
       at = held = marked = undefined;
       into.leave();
-      Object.assign(state, { center: { path }, notice: "" });
+      Object.assign(state, { center: { path }, showsColumn: false, notice: "" });
       if (column()?.isBeside && !app.views().some((one) => one.path === path)) {
         state.center = undefined; // what a view covered can be one of that list
         if (column()?.id !== path) state.center = { path };

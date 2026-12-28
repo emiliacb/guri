@@ -8,6 +8,7 @@ use crate::compared::{self, Compared};
 use crate::drag::Ghost;
 use crate::places::Places;
 use crate::draw::ends;
+use crate::reading::reveal;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
@@ -38,7 +39,7 @@ const HIGHEST: f32 = 304.0;
 /// The name of the field of Rubric where a page is written, which there is one of. writer.js has the same.
 pub const NOTE: &str = "note";
 /// How much of what scrolls fades at its top.
-const FADE: f32 = 24.0;
+pub const FADE: f32 = 24.0;
 
 /// The one of the messages, which is of Rubric too where it has a core. It and the note are never seen at once.
 pub const DRAFT: &str = "draft";
@@ -488,7 +489,7 @@ impl Ui {
                         tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
                     }
                 },
-                "reveal" => tx.scroll_into_view(&self.place(value.as_str().unwrap_or(""))),
+                "reveal" => reveal(self.place(value.as_str().unwrap_or("")), tx),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
                     tx.scroll_key_to(key, 12.0);

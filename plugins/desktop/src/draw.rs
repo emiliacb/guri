@@ -485,7 +485,7 @@ impl Drawing<'_> {
             made = made.expanded(on);
         }
         if is(node, "off") {
-            return made.disabled(true);
+            return made.aria_disabled(true).focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
         }
         if let Some(what) = node.get("do").cloned() {
             let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
@@ -497,7 +497,8 @@ impl Drawing<'_> {
                 }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
-            made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
+            made = made.focusable(true).preserve_focus_on_press(!self.clicks);
+            made = if self.clicks { made.focus_on_press() } else { made.keyboard_focus_only() };
             if is(node, "framed") { made = made.focus_within_ring(2.0, 1.0, self.color("accent")); } // also when the program moved the keys to it
         }
         if let Some(what) = node.get("rest").cloned() {

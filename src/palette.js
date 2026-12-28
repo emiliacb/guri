@@ -122,37 +122,17 @@ export function paletteOf({ start, end, accent } = PRESETS[0].colors) {
   return { light: modeOf(MODES.light, chosen), dark: modeOf(MODES.dark, chosen) };
 }
 
-/** A color of that hue that is read as well over black as over white, because nobody knows which one a terminal has behind. */
-function evenly(spread, hue) {
-  let [least, most] = [0.3, 0.8];
-  for (let i = 0; i < 12; i++) {
-    const half = (least + most) / 2;
-    if (contrast(colorAt(half, spread, hue), "#000000") < Math.sqrt(21)) least = half;
-    else most = half;
-  }
-  return colorAt(most, spread, hue);
-}
-
-/** What a terminal paints its words with, which has no depths: the `lead` and the `quiet` ones have the hue of the surfaces, and the accent is of what waits. */
-export function inksOf({ start, end, accent } = PRESETS[0].colors) {
-  const [first, last, waiting] = [start, end, accent].map(hueOf);
-  return {
-    lead: evenly(0.12 * last.much, last.hue), quiet: evenly(0.03 * first.much, first.hue), accent: evenly(0.17 * waiting.much, waiting.hue),
-    good: evenly(0.12, GOOD), warn: evenly(0.12, WARN), bad: evenly(0.16, BAD),
-  };
-}
-
 export const isPalette = (one, other) => PARTS.every(({ name }) => one[name] === other[name]);
 
 /** The three colors of a screen, or nothing for the usual ones: what the person tries now goes over what they have. */
 export function colorsIn(app) {
   const mine = app.me().colors;
-  if (app.tried && mine && isPalette(app.tried, mine)) app.tried = undefined;
-  return app.tried ?? mine;
+  if (mine && Object.entries(app.tried ?? {}).every(([name, color]) => mine[name] === color)) app.tried = undefined;
+  return app.tried ? { ...PRESETS[0].colors, ...mine, ...app.tried } : mine;
 }
 
 /** Shows some of the three colors in the whole screen before they are saved, and until they are. Without them it goes back to the ones that the person has. */
 export function tryColors(app, some) {
-  app.tried = some && { ...PRESETS[0].colors, ...colorsIn(app), ...some };
+  app.tried = some && { ...app.tried, ...some };
   app.onChange();
 }

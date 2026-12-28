@@ -37,7 +37,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, placeIn, saidApart } from "./panel.js";
-export { DEPTHS, colorsIn, inksOf, isPalette, paletteOf, tryColors } from "./palette.js";
+export { colorsIn, isPalette, paletteOf, tryColors } from "./palette.js";
 export { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "./shades.js";
 export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
@@ -46,7 +46,7 @@ export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offer
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { critterOf } from "./critters.js";
 export { colorOf, fullnameOf, isAgent, pictureOf, shownName, shownPlace, userName } from "./who.js";
-export { FRAME, PIXELS, framed, widthsOf } from "./widths.js";
+export { FRAME, PIXELS, besideText, framed, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
 
@@ -364,8 +364,9 @@ export function createApp(where, { state, quit }) {
   async function login(attempt) {
     if (attempt.token) gateway.token = attempt.token;
     else {
-      if (attempt.code) await gateway.call("PUT /agents/:name/password", attempt);
-      await gateway.call("POST /sessions", attempt);
+      // An invitation can be used by a screen that closed before the answer: who has the password that was chosen then goes on.
+      const used = attempt.code && await gateway.call("PUT /agents/:name/password", attempt).then(() => undefined, (error) => { if (error.status === 403) return error; throw error; });
+      await gateway.call("POST /sessions", attempt).catch((error) => { throw used && error.status === 401 ? used : error; });
     }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });

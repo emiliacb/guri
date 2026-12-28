@@ -28,7 +28,6 @@ export async function buildProgram() {
 export function createWindow(send) {
   const parts = new Map(); // what each one shows, to send only the ones that changed
   const fields = new Map(); // what is written in each one
-  let worn; // the colors that it has
   let notes = 0; // how many were opened, because what is said of the one before can come late
   const drawn = new Set(); // the images that were made here and the program has
 
@@ -45,11 +44,6 @@ export function createWindow(send) {
     onEnd: () => {},
     speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
-    /** Paints it with what paletteOf() gives. */
-    wear(theme) {
-      if (theme !== worn) send({ theme });
-      worn = theme;
-    },
     hasRubric: true, // until the program says that there is none for this computer
     send,
     /** Gets what the program says. */

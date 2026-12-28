@@ -1,7 +1,7 @@
 /** The chats that an agent archives, when the person who asked for them does not want them anymore. */
 import { expect, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
-import { chatWith, close, createGuri, lastRead, provider, settle } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, rest, settle } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 const write = (guri, text, channel = "terminal", author = "emilia") => guri.send(text, { channel, author });
@@ -11,8 +11,6 @@ const progressOf = (guri, path, person) => rowOf(guri, path, person)?.progress;
 const idOf = (guri, path) => guri.channelId(path);
 const person = { person: "emilia" };
 const send = (channel, text) => call("POST /messages", { channel, text });
-/** settle() would wait for the ones that never answer. */
-const rest = () => Bun.sleep(100);
 
 /** With helper, another bot, in #terminal. */
 function create(dir) {
@@ -25,7 +23,7 @@ function create(dir) {
 async function open(guri, chats, { channel = "terminal", author = "emilia" } = {}) {
   provider.at[channel] = [chats.map((chat) => chatWith({ agent: "helper", text: `do ${chat.name}`, goal: `${chat.name} is there`, ...chat })), "I asked for it", ...(provider.at[channel] ?? [])];
   write(guri, "@guri do it", channel, author);
-  await rest();
+  await rest(guri);
 }
 
 test("an agent cancels a chain that it opened when the person asks, none of it starts, and only the person opens it again", async () => {
@@ -122,16 +120,16 @@ test("a chat that is cancelled takes the open ones that it opened with it, and t
   for (const [top, cancel] of [["a", async (id) => {
     provider.at.terminal = [[call("POST /channels/:channel/archive", { channel: id })], "cancelled"];
     write(guri, "@guri cancel it");
-    await rest();
+    await rest(guri);
   }], ["b", (id) => guri.call("POST /channels/:channel/archive", { channel: id }, person)]]) {
     const [middle, low, over, later] = ["middle", "low", "over", "later"].map((name) => `${top} ${name}`);
     provider.at = { [path(top)]: [[chat(middle), chat(over)], "on its way"], [path(middle)]: [[chat(low)], "on its way"], [path(low)]: [never], [path(over)]: [[call("chat/done", { result: "R" })], "ok"] };
     await open(guri, [{ name: top }]);
     provider.at[path(top)] = [[chat(later, { waits: [idOf(guri, path(middle))] })], "ok"];
     write(guri, "one more", path(top));
-    await rest();
+    await rest(guri);
     guri.create(`@helper/${top}/hers`, "emilia", "emilia", "it is hers");
-    await rest();
+    await rest(guri);
     expect(states(middle, low, over, later)).toEqual(["waiting", "working", "done", "todo"]);
     await cancel(idOf(guri, path(top)));
     await settle(guri);

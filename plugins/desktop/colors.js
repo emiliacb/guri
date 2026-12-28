@@ -1,12 +1,10 @@
 /** The colors of the window, which come out of the three that a person has. */
 import { colorsIn, paletteOf } from "guri/ui";
 
-let look, theme; // the last ones, because every drawing asks for them
-
 export function wear(window, colors) {
   const next = JSON.stringify(colors ?? null);
-  if (next !== look) [look, theme] = [next, paletteOf(colors)];
-  window.wear(theme);
+  if (window.look !== next) window.send({ theme: paletteOf(colors) });
+  window.look = next;
 }
 
 /** Wears the ones of who is here, which are also kept for the door the next time. */

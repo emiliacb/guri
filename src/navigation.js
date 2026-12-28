@@ -132,6 +132,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
+    state.showsColumn = false;
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (channel !== state.channel) titled = undefined;
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
@@ -295,7 +296,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => ["left", "right"].includes(sides.where()) && widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => sides.where() && widen(sides.where(), (to === "right") === (sides.where() === "right") ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {
@@ -325,7 +326,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
    */
   function turn(step) {
     const now = above?.hasKeys() ? "above" : sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: !sides.isBare("left"), column: Boolean(sides.column()?.isBeside) || center.shown()?.kind === "places", center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), column: Boolean(sides.column()?.isSeen) || center.shown()?.kind === "places", center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -336,6 +337,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** Escape goes back from where the keys are to the text, and there it takes the quote away or stops the work. */
   function escape() {
+    if (sides.column()?.isOver) return sides.closeColumn();
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
     if (inText && telling.now()) {
@@ -352,7 +354,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   /** Whether there is nothing to choose in the center, and so its keys are for its column, or nothing more before the one that is below it. */
   function goesToColumn(key) {
     const [view, last, column] = [center.shown(), center.stops().at(-1), sides.column()];
-    if (!last) return view && (column?.isBeside || view.kind === "places");
+    if (!last) return view && (column?.isSeen || view.kind === "places");
     return key === "down" && view?.kind === "places" && !view.isBeside && column?.hasRows && center.chosen() === last.id;
   }
 
@@ -402,7 +404,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       if (opened.turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
-      sides.enter(key === "left" && sides.column()?.isBeside ? "column" : key);
+      sides.enter(key === "left" && sides.column()?.isSeen ? "column" : key);
       state.notice = "";
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
@@ -536,12 +538,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       opened.enter(one);
     },
     turnOpened: opened.turn,
-    /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
+    /** Hides the column of what is in the center, or shows it. Without room for both it opens over the text, or a terminal goes back to what the column has. */
     turnColumn() {
-      if (center.goesBack() && state.isNarrow) return center.back();
-      const hides = sides.column().isBeside; // the keys can be what shows it
+      if (sides.column().isSeen) return sides.closeColumn(); // the keys can be what shows it
+      if (state.isNarrow && center.goesBack()) return keys === "terminal" ? center.back() : state.showsColumn = true;
       sides.close();
-      state.hidesColumn = hides;
+      state.hidesColumn = false;
     },
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },
