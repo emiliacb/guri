@@ -72,6 +72,7 @@ export function messageRows({ person, author, called: whole, drawn: said, conten
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer?.file) rows.push(`${paint(90, clean(offer.text))}  ${paint(1, offer.file)}`);
   else if (offer?.settings) rows.push(paint(1, short(offer.text, room)));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
@@ -125,9 +126,9 @@ export function pinnedRows(asked, first, room, width) {
 export const TOKEN = fill(idle, "token", paint(36, "token> "));
 
 /** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing, or has the field of its name. */
-const chooser = (value, style, run, none, field) => {
+const chooser = (value, style, run, none, field, opens = true) => {
   if (field) return { text: fill(idle, `${field}${arrowOf(true)}`, `${field}${paint(36, arrowOf(true))} `), keeps: true, run() {} };
-  const text = `${value || none} ${arrowOf(false)}`;
+  const text = `${value || none}${opens ? ` ${arrowOf(false)}` : ""}`;
   return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
 };
 
@@ -136,10 +137,10 @@ const chooser = (value, style, run, none, field) => {
  * @param {(over: "place" | "host", most: number, sign?: string) => string | undefined} fieldOf what is drawn while the name of one is written, in so many columns at most with the # or @ that goes before it
  */
 export const choosersOf = (place, computer, width, { seek, chooseHost }, fieldOf) => {
-  const [third, quarter] = [Math.floor(width / 3), Math.floor(width / 4)];
+  const third = Math.floor(width / 3);
   return [
     chooser(short(clean(place ?? ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third, /^[@#]/.exec(place)?.[0])),
-    ...(computer ? [chooser(short(clean(computer.value), quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter))] : []),
+    ...(computer ? [chooser(short(clean(computer.value), computer.settings ? Math.floor(width / 2) : third), computer.host.missing && 31, chooseHost, "", fieldOf("host", third), !computer.settings)] : []),
   ];
 };
 

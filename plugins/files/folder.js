@@ -1,6 +1,6 @@
 /**
  * The files that agents share while there is no bucket: in the folder `files` of the data, one folder for each person. Each file has another
- * one beside it, with its name and who shared it, which is written last: a file is there when that one is.
+ * one beside it, with its size, which is written last: a file is there when that one is.
  */
 import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
@@ -24,8 +24,9 @@ function writeWhole(file, bytes) {
   }
 }
 
-export function folderOf(who) {
-  const folder = join(who.dir, FOLDER, placeOf(who));
+/** The one of who asks, or with `from` of another person, to read what they shared. */
+export function folderOf(who, from = placeOf(who)) {
+  const folder = join(who.dir, FOLDER, from);
   const names = () => { try { return readdirSync(folder); } catch { return []; } };
   const factsOf = (id) => { try { return JSON.parse(readFileSync(join(folder, id + FACTS), "utf8")); } catch { return undefined; } };
   const used = () => names().reduce((sum, name) => sum + (statSync(join(folder, name), { throwIfNoEntry: false })?.size ?? 0), 0);
@@ -39,22 +40,14 @@ export function folderOf(who) {
   }
 
   return {
-    list: () => names().filter((name) => name.endsWith(FACTS)).flatMap((name) => {
-      const id = name.slice(0, -FACTS.length);
-      const facts = isId(id) && factsOf(id);
-      return facts ? { id, ...facts } : [];
-    }),
-    /** @returns {{ name: string, path: string } | undefined} */
-    find(id) {
-      const facts = isId(id) && factsOf(id);
-      return facts ? { name: facts.name, path: join(folder, id) } : undefined;
-    },
+    /** @returns {string | undefined} where its bytes are */
+    find: (id) => isId(id) && factsOf(id) ? join(folder, id) : undefined,
     remove(id) {
       rmSync(join(folder, id + FACTS), { force: true });
       rmSync(join(folder, id), { force: true });
     },
     /** Keeps the bytes as they come, and nothing if they do not all come. @param {AsyncIterable<Buffer>} parts */
-    async add({ name, bot }, parts) {
+    async add(parts) {
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       sweep();
       const id = randomBytes(8).toString("hex");
@@ -70,8 +63,9 @@ export function folderOf(who) {
         }
         renameSync(half, join(folder, id));
         const facts = openSync(halfFacts, "wx", 0o600);
-        try { writeWhole(facts, Buffer.from(JSON.stringify({ name, bot, size, at: Date.now() }))); } finally { closeSync(facts); }
+        try { writeWhole(facts, Buffer.from(JSON.stringify({ size }))); } finally { closeSync(facts); }
         renameSync(halfFacts, join(folder, id + FACTS));
+        return { id, size };
       } catch (error) {
         for (const path of [half, halfFacts, join(folder, id)]) rmSync(path, { force: true });
         throw error;

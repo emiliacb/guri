@@ -132,6 +132,16 @@ test("a page is written where it is read, and its links go to other pages, or ma
   expect(listed()).not.toContain("#wiki");
 });
 
+test("a link to a page that does not exist is greyer than one to a page that does", async () => {
+  await guri.call("POST /wiki/pages", { name: "greys", text: "[[Lisbon trip]] and [[Nowhere at all]]" }, { person: "emilia" });
+  await press("#wiki/greys\r");
+  await sees("Nowhere at all");
+  const look = (words) => [...terminal.rows.values()].join("\n").match(new RegExp(`\\x1b\\[([\\d;]+)m${words}`))?.[1];
+  await until(() => look("Nowhere at all") === "90", () => `gray, and not ${look("Nowhere at all")}`);
+  expect(terminal.seen()).toContain("Lisbon trip and Nowhere at all");
+  expect([...terminal.rows.values()].join("\n")).toMatch(/\x1b\[1mLisbon trip\x1b\[[\d;]*m and /);
+});
+
 test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
   await click(NOTES);
   await sees("the plan is in Lisbon trip");

@@ -1,4 +1,4 @@
-/** The files that an agent shares with nobody but its person: the ones that the gateway keeps, and who reaches them after a person is gone. With the computers of tests/boat.js. */
+/** The bytes of the files that an agent shares: the ones that the gateway keeps, and who reaches them after a person is gone. With the computers of tests/boat.js. */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ async function start() {
   guri.close = serve(guri);
   return { emilia: await client(guri).login("emilia"), ana: await client(guri).login("ana") };
 }
-const whoOf = (person) => ({ ...at(guri, "guri", "terminal", person), host: "boat" });
+const whoOf = (person) => ({ ...at(guri, "guri", guri.pathOf("@guri", person), person), host: "boat" });
 const runs = (command, person = "emilia") => guri.call("bash/run", { command }, whoOf(person));
 const share = (path, person = "emilia") => guri.call("file/share", { path }, whoOf(person));
 const rows = async (screen) => (await screen.ask("GET /files/tree")).rows;
@@ -44,11 +44,11 @@ const fileOf = (screen, { id }) => screen.raw(`GET /files/${id}/file`);
 /** What is in the folder of the shared files, whoever it is of. */
 const kept = () => existsSync(join(guri.dir, "files")) ? readdirSync(join(guri.dir, "files"), { recursive: true }).filter((name) => name.includes("/")) : [];
 
-test("without a bucket a shared file is of its person only, and comes as a download", async () => {
+test("without a bucket a shared file of a direct message is of its person, and comes as a download", async () => {
   const { emilia, ana } = await start();
   expect((await emilia.ask("GET /files")).rows[0].text).toContain("Ask an agent to share a file");
   await runs("printf '<script>1</script>' > \"it's ñ.html\"");
-  expect((await share("it's ñ.html")).text).toContain("Only they can open it");
+  expect((await share("it's ñ.html")).text).toContain("Everybody there sees it");
   const [row, ...others] = await rows(emilia);
   expect([row.title, others]).toEqual(["it's ñ.html", []]);
   const answer = await fileOf(emilia, row);
@@ -60,13 +60,13 @@ test("without a bucket a shared file is of its person only, and comes as a downl
   expect(await rows(ana)).toEqual([]);
   expect((await fileOf(ana, row)).status).toBe(404);
   expect((await fileOf(client(guri), row)).status).toBe(401);
-  await expect(ana.ask(`DELETE /files/${row.id}`)).rejects.toThrow("no file");
+  await expect(ana.ask(`DELETE /files/${row.id}`)).rejects.toThrow("nothing like that");
   await expect(emilia.ask(`POST /files/${row.id}/open`)).rejects.toThrow("no file");
-  for (const id of ["..%2F..%2Ffiles.key", "0".repeat(16)]) expect((await fileOf(emilia, { id })).status).toBe(404);
+  for (const id of ["..%2F..%2Ffiles.key", "999999"]) expect((await fileOf(emilia, { id })).status).toBe(404);
 
   const [folder] = readdirSync(join(guri.dir, "files"));
   expect(folder).toMatch(/^[0-9a-f]{32}$/);
-  expect([join("files"), join("files", folder), join("files", folder, row.id)].map((path) => statSync(join(guri.dir, path)).mode & 0o777)).toEqual([0o700, 0o700, 0o600]);
+  expect([join("files"), join("files", folder), join("files", folder, readdirSync(join(guri.dir, "files", folder)).sort()[0])].map((path) => statSync(join(guri.dir, path)).mode & 0o777)).toEqual([0o700, 0o700, 0o600]);
   await emilia.ask(`DELETE /files/${row.id}`);
   expect([await rows(emilia), kept()]).toEqual([[], []]);
 });
@@ -89,15 +89,14 @@ test("a file of several parts arrives whole, and what the computer says of it is
 });
 
 test("bytes that did not get to be listed are not kept, and what is being written is", async () => {
-  const { emilia } = await start();
+  await start();
   await runs("echo one > one.txt");
   await share("one.txt");
-  const [row] = await rows(emilia);
   const folder = join(guri.dir, "files", readdirSync(join(guri.dir, "files"))[0]);
   const names = () => readdirSync(folder).sort();
-  const listed = [row.id, `${row.id}.json`];
-  const parts = async function* () { yield Buffer.from("two"); };
-  await expect(folderOf({ dir: guri.dir, person: "emilia" }).add({ name: "two.txt", bot: 1n }, parts())).rejects.toThrow(); // it cannot be written as JSON
+  const listed = names();
+  const stops = async function* () { yield Buffer.from("two"); throw new Error("it stops"); };
+  await expect(folderOf({ dir: guri.dir, person: "emilia" }).add(stops())).rejects.toThrow("it stops");
   expect(names()).toEqual(listed);
 
   const long = new Date(Date.now() - 2 * 3_600_000);
@@ -136,7 +135,7 @@ test.each([["in the gateway", false], ["in the bucket", true]])("who gets the na
   const next = await client(guri).login("ana", "another one");
   expect(await rows(next)).toEqual([]);
   expect((await fileOf(next, row)).status).toBe(404);
-  await expect(next.ask(`POST /files/${row.id}/open`)).rejects.toThrow("no file");
+  await expect(next.ask(`POST /files/${row.id}/open`)).rejects.toThrow("nothing like that");
   await expect(share("hers.txt", "ana")).rejects.toThrow("no file"); // their computer is a new one
   await runs("echo new > hers.txt", "ana");
   await share("hers.txt", "ana");
