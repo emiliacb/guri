@@ -593,5 +593,5 @@ export function createWork(guri) {
     "Use agent, profile, clear, compact and quit, and in call the paths that create, join or rename a channel, only when a person asks you to or to delegate as said above. People have few /commands, so they ask you for the rest: channels, statuses, profiles, the settings of config.json and the color of their name. What is only theirs they do themselves on their screen, with /settings: their password, their accounts, writing from another service, and for an admin the people and the plugins.",
   ].filter(Boolean).join("\n\n");
 
-  return { pump, stop, meet, run, ask, turnsIn, queueOf, isWorking: (key) => working.has(key) };
+  return { pump, stop, meet, run, ask, turnsIn, queueOf, isWorking: (key) => working.has(key), beganOf: (key) => working.get(key)?.began };
 }
