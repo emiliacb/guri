@@ -3,15 +3,16 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
+import { placeOf, shadeAt, stepIn } from "../../src/shades.js";
 import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.js";
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
 addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'fly', title: 'Fly', type: 'action', label: 'Fly', change: { path: 'GET /pigeon/lofts' } }, { name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }, { name: 'eggs', title: 'Eggs', type: 'list', items: [{ name: 'all', title: '2 eggs in the loft', help: 'they hatch when somebody has sat on them for long enough', options: [{ name: 'egg', title: 'Egg', type: 'text', value: 'warm' }] }] }] });", {
-  about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
+  about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugin" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -85,6 +86,7 @@ test("what is turned on or off says when it changes", async () => {
 });
 
 test("an address opens with a click, and nothing else is a link", async () => {
+  await go("Pigeon");
   await has("#page .setting", "javascript:alert(1)");
   expect(await value('[...document.querySelectorAll("#page a")].map((one) => [one.href, one.target, one.rel].join(" ")).join()')).toBe("https://example.com/loft _blank noreferrer");
   await value('{ const all = [...document.querySelectorAll("#page a, #page button")]; all[all.findIndex((one) => one.matches("a")) - 1].focus(); }');
@@ -172,15 +174,56 @@ test("what is written while a form waits is not lost", async () => {
   }
 });
 
-test("a color out of the list is written, and an invitation stays until it is closed", async () => {
+test("another color is chosen in a surface, with the little animal in it, and saved once", async () => {
+  await go("Profile");
+  await has("#page .setting p", "Your little animal, and your name in a terminal");
+  const chosen = () => value('document.querySelector(".shades").ariaValueText');
   await click("#page .setting button", "Another");
-  await write("nocolor");
-  await has(".dialog .problem", "I do not know the color");
-  await value('document.querySelector(".dialog input").select()');
-  expect(await value('getComputedStyle(document.activeElement).outlineStyle')).toBe("none"); // it has a ring of its own
-  await write("orange");
-  await gone(".dialog");
-  await until(() => guri.agent("emilia").color !== "#2b7a3d");
+  await focused("Color");
+  expect(await chosen()).toBe(shadeAt(placeOf("#2b7a3d")));
+  const before = await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage');
+  const { x, y, width, height } = await value('(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(".shades").getBoundingClientRect())');
+  await mouse("mousePressed", { x: x + 5, y: y + height / 2 });
+  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height / 2 });
+  await mouse("mouseReleased", { x: x + width * 0.75, y: y + height / 2 });
+  expect(await chosen()).toBe(shadeAt([0.75, 0.5]));
+  expect(await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage')).not.toBe(before);
+  await press("Escape");
+  await gone(".shader");
+  await has("#page h1", "Profile");
+  expect(guri.agent("emilia").color).toBe("#2b7a3d"); // it stays as it was
+
+  await click("#page .setting button", "Another");
+  for (const key of ["ArrowRight", "ArrowUp", "Enter"]) await press(key);
+  const next = shadeAt(stepIn(stepIn(placeOf("#2b7a3d"), "right"), "up"));
+  await until(() => guri.agent("emilia").color === next);
+  await gone(".shader");
+  await focused("Another");
+  await has(`#page .dot-choice[title="${next}"][aria-pressed="true"]`);
+});
+
+test("a gear opens the view of a plugin, which is in the menu while it is on", async () => {
+  await go("Plugins");
+  expect(await value('[...document.querySelectorAll("#page .setting .control")].every((one) => one.querySelector(".switch"))')).toBe(true); // nothing is below the list
+  await click('#page [aria-label="Options of Pigeon"]');
+  await has("#page h1", "Pigeon");
+  await has("#page .setting", "Loft");
+  expect(await value("[location.hash, document.querySelector('.sections .current').textContent].join()")).toBe("#/settings/plugins%2Fpigeon,Pigeon");
+  await click('#page [aria-label="Back to Plugins"]');
+  await has("#page h1", "Plugins");
+  await click("#page .open", "Wiki");
+  await has("#page h1", "Wiki");
+  expect(await value('document.querySelector("#page [aria-label=\'Back to Plugins\']")?.checkVisibility() ?? false')).toBe(false); // it came from the menu
+  await go("Plugins");
+  await click('#page .switch[aria-label="Wiki"]');
+  await click(".dialog button", "Turn it off").catch(() => {});
+  await gone('#page [aria-label="Options of Wiki"]');
+  expect(await value('document.querySelector(".sections").textContent')).not.toContain("Wiki");
+  await click('#page .switch[aria-label="Wiki"]');
+  await has('#page [aria-label="Options of Wiki"]');
+});
+
+test("an invitation stays until it is closed", async () => {
   await go("People");
   await click("#page .setting button", "Invite");
   await type("bea");
@@ -258,7 +301,7 @@ test("a view opens from its top, also when the one before was scrolled", async (
 
 test("on a phone a long value of a row leaves room for its name", async () => {
   await size(390);
-  await value('location.hash = "#/settings/plugins"');
+  await value('location.hash = "#/settings/plugins%2Fpigeon"');
   await has("#page button.setting", "2 eggs in the loft");
   const [name, said, row] = await value('(() => { const row = [...document.querySelectorAll("#page button.setting")].find((one) => one.textContent.includes("eggs")); return [row.querySelector("div"), row.querySelector(".value"), row].map((one) => { const box = one.getBoundingClientRect(); return { left: box.left, right: box.right, cut: one.scrollWidth > one.clientWidth }; }); })()');
   expect(name.cut).toBe(false);
@@ -268,6 +311,8 @@ test("on a phone a long value of a row leaves room for its name", async () => {
 });
 
 test("everything can be done with the keys", async () => {
+  await press("Escape");
+  await has("#page h1", "Plugins");
   await press("Escape");
   await gone("#page");
   await focused("field");

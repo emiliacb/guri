@@ -2,7 +2,7 @@
 import { isLink } from "/ui.js";
 import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
-import { arrow } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
@@ -27,14 +27,14 @@ function lineForm({ title, value, kind, min, max }) {
   return form;
 }
 
-function dots({ title, choices, value, other }) {
+function dots({ title, choices, value, color }) {
   const group = element("span", "dots", ...choices.map((choice) => {
     const dot = Object.assign(button("pick", "dot-choice"), { choice, title: choice.title, ariaLabel: choice.title, ariaPressed: String(choice.value === value) });
     dot.style.setProperty("--color", choice.color);
     return dot;
   }));
   Object.assign(group, { role: "group", ariaLabel: title });
-  return [group, ...(other ? [press("other", "Another")] : [])];
+  return [group, Object.assign(press("shade", "Another"), { color, ariaHasPopup: "dialog" })];
 }
 
 function meterNode({ title, value, text }) {
@@ -48,8 +48,9 @@ const CONTROLS = {
   text: ({ value, to, label = "Change" }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", label), { to })] : [])],
   meters: ({ meters }) => meters.map(meterNode),
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
-  choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
-  switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
+  color: dots,
+  choice: (option) => [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
+  switch: ({ title, value, now, to }) => [...(to ? [Object.assign(button("go", "icon-button", icon("gear", { size: 16 })), { to, title: "Options", ariaLabel: `Options of ${title}` })] : []), ...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
   keys: (option) => [option, option.pair].filter(Boolean).map((one) => Object.assign(press("keys", one.keys), { option: one, title: "Change these keys" })),
   action: ({ label, danger, copy }) => [...(copy ? [press("copy", "Copy")] : []), press("action", label, danger ? "takes" : "")],
