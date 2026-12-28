@@ -61,6 +61,33 @@ test("a page has another version when any part of what it says changes, and not 
   expect(all[0].map((_, i) => new Set(all.map((versions) => versions[i])).size)).toEqual([4, 1]);
 });
 
+test("the id of a block is no version and says nothing of who verified the page, and who was writing loses neither their words nor it", async () => {
+  const page = await create("routes");
+  await save(page, "By sea\n\nBy land");
+  const below = await write(page, "By air");
+  const { page: { body, verified, changed } } = await read(page);
+  const before = (await emilia.ask("GET /wiki/pages")).pages.find(({ channel }) => channel === page).version;
+  const mark = (source, id) => emilia.ask("POST /wiki/pages/mark", { channel: page, source, id });
+  await mark("By land", "l1");
+  await mark("By air", "a1"); // in another message
+  await mark("By air", "a1");
+  const now = (await read(page)).page;
+  expect(now).toMatchObject({ body: { ...body, text: "By sea\n\nBy land ^l1\n\nBy air ^a1" }, changed });
+  expect(now.verified).toEqual(verified);
+  expect(await emilia.ask(`GET /messages/${below}/log`)).toEqual([]);
+  expect((await emilia.ask("GET /wiki/pages")).pages.find(({ channel }) => channel === page).version).not.toBe(before);
+  await expect(mark("By air", "b2")).rejects.toMatchObject({ status: 409 });
+  await expect(mark("By train", "b2")).rejects.toMatchObject({ status: 409 });
+  await expect(mark("By sea", "b 2")).rejects.toMatchObject({ status: 400 });
+
+  await save(page, "By sea, slowly\n\nBy land\n\nBy air", body.from); // it was half written before the ids
+  expect((await bodyOf(page)).text).toBe("By sea, slowly\n\nBy land ^l1\n\nBy air ^a1");
+  await save(page, "By sea\n\nBy land ^l1\n\nBy air");
+  expect((await bodyOf(page)).text).toBe("By sea\n\nBy land ^l1\n\nBy air ^a1"); // nobody who wrote had that one yet
+  await save(page, "By sea\n\nBy land\n\nBy air ^a1");
+  expect((await bodyOf(page)).text).toBe("By sea\n\nBy land\n\nBy air ^a1"); // and the other one was seen, and taken away
+});
+
 test("an archived page, and the ones inside it, are only in the list of archived ones until it is brought back", async () => {
   const old = await create("old plans");
   const inside = await create("notes", old);
