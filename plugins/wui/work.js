@@ -1,7 +1,7 @@
 /**
  * How the work of the agents is seen: a line in the conversation, and a region that tells its end. It only
  * says what the gateway says today: the first agent that works in each channel, with the tool that it uses. The steps of a turn, several
- * agents in one channel, when a turn really started and whether it failed go here too when the gateway sends them.
+ * agents in one channel and whether it failed go here too when the gateway sends them.
  */
 import { createWork, workTexts } from "/ui.js";
 import { button, element, named } from "./element.js";

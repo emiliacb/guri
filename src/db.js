@@ -12,6 +12,7 @@ import SCHEMA from "./schema.sql" with { type: "text" };
 export const FIELDS = ["status", "goal", "description", "deadline"];
 /** The status of the channels where a bot is answering. */
 export const WORKING = "working";
+export const EMPTY = "that file is empty";
 
 /** The name that what a chat is opened with has in its first message, in chat.db. */
 export const SAVED = "task";
@@ -55,7 +56,7 @@ export class Fatal extends Error {
 /** Throws if the input lacks something that a path needs, or has something else than the text that it takes. */
 export function need({ params = [], texts = [], tool }, input, bot = false) {
   const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
-  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
+  if (missing) throw new Fatal(missing === "data" && input.data === "" ? EMPTY : `"${missing}" is missing`, 400);
   const other = texts.find((name) => input[name] != null && typeof input[name] !== "string"); // or String() would save it as something else
   if (other) throw new Fatal(`"${other}" has to be a text`, 400);
 }
