@@ -6,4 +6,4 @@ It is built once from the source, with Rust: without it, `guri desktop` says the
 
 ## Is it like the page?
 
-`PICTURES=<folder> bun test tests/same` compares it with the page, element by element, in each state and at each instant of what moves. It needs a Mac with Chrome and the window built from the same code, and nothing else can build it at the same time. It leaves in that folder the two pictures of each state, with what differs in a `.json`. `tests/same/same.js` has the limits and what is known to differ.
+`bun tests/same/run.js` compares it with the page, element by element, in each state, in light and in dark, or only in the ones that have a text in their name: `bun tests/same/run.js "the wiki"`. `PICTURES=<folder> bun test tests/same` does it at each instant of what moves. Both need a Mac with Chrome and the window built from the same code, and nothing else can build it at the same time. In `dist/same`, or in the folder `PICTURES`, are the page, the window and the difference side by side for each one that differs, and `differs.txt` has the list. `tests/same/same.js` has the limits and what is known to differ.
