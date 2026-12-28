@@ -68,6 +68,14 @@ test("one that cannot be used says so, and its computer is red", async () => {
   guri.readPaths();
   guri.onChange();
   await press("#sales");
+  await runsIn("Far server"); // the one of the settings cannot be used, so another one that a plugin adds
+  await press("host");
+  await sees("Auto: Far server, as Shut server cannot be used now");
+  await key("escape");
+  const { far: _, ...only } = guri.config.plugins;
+  guri.saveConfig(guri.config = { ...guri.config, plugins: only });
+  guri.readPaths();
+  guri.onChange();
   const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
   expect(button.in[0]).toMatchObject({ color: "bad" });
   expect(nodes().find(({ label }) => label === "Add").in[0]).toMatchObject({ color: "quiet" });
@@ -80,7 +88,7 @@ test("an agent with a profile that the owner has not accepted says it there", as
   await press("@guri");
   await until(() => nodes().find(({ label }) => label === "Gateway computer cannot be used now"), "it says so");
   await press("host");
-  await press("Gateway computer · cannot be used now");
+  await press("Auto: nothing runs, as Gateway computer cannot be used now");
   await sees("you have not accepted the profile of its agent");
   guri.people.accept("guri", "emilia");
   guri.onChange();

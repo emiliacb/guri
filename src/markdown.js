@@ -196,16 +196,16 @@ function bodyOf(lines, raw, start, indent, inner) {
   return body.slice(0, size);
 }
 
-/** @param {number[]} [starts] gets the line where each block starts @returns {Block[]} */
-function blocksOf(raw, depth = 0, starts = []) {
+/** @param {Place[]} [places] gets where each block is @returns {Block[]} */
+function blocksOf(raw, depth = 0, places = []) {
   const lines = raw.map(spaced);
   const blocks = [];
   let apart = false;
   let at = 0;
 
-  function add(block) {
+  function add(block, size, items) {
     blocks.push({ ...block, apart: apart && blocks.length > 0 });
-    starts.push(at);
+    places.push({ at, size, items });
     apart = false;
   }
 
@@ -238,6 +238,7 @@ function blocksOf(raw, depth = 0, starts = []) {
 
   function readList() {
     const items = [];
+    const inside = [];
     const isOrdered = (mark) => /\d/.test(mark);
     let ordered;
     let next = at;
@@ -250,21 +251,25 @@ function blocksOf(raw, depth = 0, starts = []) {
       ordered = isOrdered(mark);
       body[0] = body[0].slice(box.length);
       const marks = [ordered ? mark : !box && "•", box && (state === " " ? "☐" : "☑")];
-      items.push({ mark: marks.filter(Boolean).join(" "), apart: i > next, blocks: blocksOf(body, depth + 1) });
+      const within = [];
+      items.push({ mark: marks.filter(Boolean).join(" "), apart: i > next, blocks: blocksOf(body, depth + 1, within) });
+      inside.push({ at: i, size: body.length, places: within });
       next = i + body.length;
       i = next - 1;
     }
-    return [{ type: "list", ordered, items }, next - at];
+    return [{ type: "list", ordered, items }, next - at, inside];
   }
 
   while (at < lines.length) {
     const line = lines[at];
     const last = blocks.at(-1);
-    const [block, size] = line.trim() ? read(line) ?? [] : [];
-    if (block) add(block);
+    const [block, size, items] = line.trim() ? read(line) ?? [] : [];
+    if (block) add(block, size, items);
     else if (!line.trim()) apart = true;
-    else if (last?.type === "paragraph" && !apart) last.lines.push(line.trimEnd());
-    else add({ type: "paragraph", lines: [line.trimEnd()] });
+    else if (last?.type === "paragraph" && !apart) {
+      last.lines.push(line.trimEnd());
+      places.at(-1).size++;
+    } else add({ type: "paragraph", lines: [line.trimEnd()] }, 1);
     at += size ?? 1;
   }
   return blocks.map(({ lines: written, ...block }) => written ? { ...block, spans: spansOf(written.join("\n")) } : block);
@@ -272,11 +277,15 @@ function blocksOf(raw, depth = 0, starts = []) {
 
 const linesOf = (text) => text.replace(/\r/g, "").split("\n");
 
-/** The line where each block of parseMarkdown() starts. */
-export function startsOf(text) {
-  const starts = [];
-  blocksOf(linesOf(text), 0, starts);
-  return starts;
+/**
+ * Where each block of parseMarkdown() is. A code that does not end has one line more than there are.
+ * @typedef {{ at: number, size: number, items?: { at: number, size: number, places: Place[] }[] }} Place in lines, and in an item from where it starts
+ * @returns {Place[]}
+ */
+export function placesOf(text) {
+  const places = [];
+  blocksOf(linesOf(text), 0, places);
+  return places;
 }
 
 const known = new Map();

@@ -13,6 +13,10 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 #where { position: relative; } /* on a phone the formats of what is selected go over it */
 #where .host { flex: none; --icon-button: 24px; }
 #where .host.missing { color: var(--bad); }
+#where .host[data-mark] { position: relative; }
+#where .host[data-mark]::after { content: ""; position: absolute; top: calc(50% - 9px); right: calc(50% - 9px); width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--quiet); }
+#where .host:is([data-mark="starting"], [data-mark="waking"])::after { background: var(--accent); }
+#where .host[data-mark="failed"]::after { background: var(--bad); }
 [data-by="pointer"] .ways { display: none; }
 
 /* ─── While no conversation is open ─── */
@@ -40,6 +44,12 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 
 /* ─── What a chat asks ─── */
 
+#telling { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; margin-bottom: 8px; padding: 0 1px 0 var(--words); }
+#telling span { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 759.98px), (pointer: coarse) {
+  #telling { gap: 6px 4px; padding: 0; }
+  #telling span { flex: 1 0 100%; }
+}
 #question { overflow: clip; margin-bottom: 12px; padding: 14px; border: 1px solid var(--strong); border-radius: var(--corner-huge); background: var(--raised); box-shadow: var(--shadow); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 #question header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 13px; }
 #question header span { flex: 1; }
@@ -104,3 +114,12 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
   #where .host { --icon-button: 40px; }
   .send { width: 40px; height: 40px; border-radius: var(--corner); }
   #field { padding-block: 11px; font-size: 16px; }}
+
+[data-phone] {
+  #where, .place, #where .host, .send { height: 44px; }
+  #where .host { --icon-button: 44px; }
+  .send { width: 44px; }
+  #box .send { margin-bottom: 1px; } /* or the box grows with its margin */
+  #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
+  #quoting .icon-button { --icon-button: 44px; }
+}

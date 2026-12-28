@@ -4,7 +4,7 @@
  */
 import { LEVELS } from "./alerts.js";
 import { createAway } from "./away.js";
-import { Fatal } from "./db.js";
+import { Fatal, opens } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
 export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a message or an @, before they ask the person
@@ -88,20 +88,30 @@ export function createAttention(guri) {
     return Boolean(cause) && !cause.person && !guri.asks(message.author, cause, true);
   }
 
+  /** What a message says to a person of how a chat is, if it says something that they have to know. */
+  function newsOf(person, { channel, content }) {
+    const { end = {} } = content;
+    if (opens({ content }) || end.reopened) return opens(guri.chats.openingOf(channel))?.to === person ? "asked" : undefined;
+    return Object.entries({ done: "done", failed: "refused", questions: "question", came: "time" }).find(([is]) => end[is] !== undefined)?.[1];
+  }
+
   /**
    * The only rule of what notifies a person, for the screens and for when none is open. It does not say if they have seen it already.
    * @param {string} person
    * @param {import("./guri.js").Message} message
-   * @returns {"answer" | "failed" | "mention" | "new" | undefined} why it does, as alerts.js says it, or nothing
+   * @returns {"answer" | "failed" | "mention" | "new" | "asked" | "done" | "refused" | "question" | "time" | "added" | undefined} why it does, as alerts.js says it, or nothing
    */
   function reasonFor(person, message) {
-    const { author, path, content: { text = "", system, failed, sent, child, first, asked, by } } = message;
-    if (!guri.isIn(person, path) || author === person || by === person) return undefined;
-    if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
+    const { author, path, content: { text = "", system, failed, sent, child, first, asked, by, end, added } } = message;
+    if (!guri.isIn(person, path) || (author === person && !(end?.came && guri.pair(path)?.every(({ name }) => name === person))) || by === person) return undefined; // the time of a chat with oneself comes in one's own name
+    if (!text.trim() || (text.trim() === ACK && !end) || child || first || (message.person && asked && !opens(message))) return undefined;
     const level = levelOf(person, path);
+    if (added === person && level !== "nothing") return "added";
     const named = !system && mentionsOf(text).includes(person);
     if (level === "nothing" || (isAsked(message) && !named) || guri.bridges.takes(message, person)) return undefined;
-    if (!message.person && (failed || (!sent && !isAside(message))) && askedBy(message) === person) return failed ? "failed" : "answer";
+    const news = newsOf(person, message);
+    if (message.person && news) return news;
+    if (!message.person && (failed || (!sent && !isAside(message))) && askedBy(message) === person) return failed ? "failed" : news ?? "answer";
     if (named) return "mention";
     return level === "all" && !system ? "new" : undefined;
   }

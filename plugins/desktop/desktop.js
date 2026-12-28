@@ -23,6 +23,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   let chat;
   let door = {};
   let code; // of an invitation
+  let first; // whether there is no owner yet, as the gateway says of that code
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
 
   /**
@@ -78,9 +79,9 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     door = how;
     window.show("over");
     const others = workspaces.list().filter(({ address }) => address !== kept.address);
-    const { ways = [], empty } = here() ?? {};
+    const { ways = [] } = here() ?? {};
     const isKept = Boolean(find(kept.address));
-    window.show("root", doorTree({ ways, code, empty, others, isKept, ...((door.opens || door.away || (others.length && isKept)) && { name: nameOf(kept.address) }), ...door }));
+    window.show("root", doorTree({ ways, code, first, others, isKept, ...((door.opens || door.away || (others.length && isKept)) && { name: nameOf(kept.address) }), ...door }));
     front.send({ keys: code ? { escape: ["invited"] } : door.away ? { enter: ["retry"] } : {} });
     if (!door.away && !door.opens) window.send({ focus: how.problem === undefined && !window.field("name").text ? "name" : "password" });
   }
@@ -88,8 +89,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, { ...on, open: (link) => window.send({ open: link }) }).finally(() => window.send({ front: true })) });
 
   /** The app calls the `quit` of the last time that this was loaded. */
-  async function newApp(address, { name, empty }) {
-    const one = { createApp, name, empty };
+  async function newApp(address, { name }) {
+    const one = { createApp, name };
     const app = one.app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.open.get(address) === one && kept.quit(address) })); // not one that another took the place of
     one.ways = await app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
     one.draft = kept.open.get(address)?.draft;
@@ -235,11 +236,17 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   /** With an invitation the door asks for a new password. Without one, it is the door of always. */
   function invited(given, problem) {
     code = given;
+    first = false;
     trying.abort();
     window.forget("name", "password");
     window.show("root"); // or the same door would not make them again
     showDoor({ problem });
     window.send({ focus: "name" });
+    if (given) here().app.call("POST /invites/read", { code }).then((invite) => {
+      if (!invite.first || code !== given) return;
+      first = true;
+      showDoor(door);
+    }, () => {}); // the login says what is wrong with it
   }
 
   /** Who pastes an invitation as their username has not written it yet. */

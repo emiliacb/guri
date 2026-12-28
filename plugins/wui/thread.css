@@ -25,8 +25,7 @@
 .message.again .side time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
 .text { overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-wrap; }
 .system { font-size: 14px; }
-.system .text, .system .who b { color: var(--quiet); }
-.system .who b { font-weight: 500; }
+.system .text { color: var(--quiet); }
 .text > :not(.code, .wide, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
 .text:has(> p > .embed:not(.quiet)) { container-type: inline-size; }
 .text > p > .embed:not(.quiet) { width: 100cqw; } /* and another page can have them */
@@ -116,7 +115,7 @@
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
-.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: var(--icon-button); }
 .body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
 .message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
 .message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
@@ -135,6 +134,17 @@
 .quoted b { font-weight: 600; }
 .quoted:disabled { cursor: default; }
 @media (hover: hover) and (pointer: fine) { button.quoted:not(:disabled):hover { border-color: var(--faint); color: var(--text); } .answers:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+
+.offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; max-width: 600px; margin-top: 3px; color: var(--quiet); font-size: 13px; transition: opacity 150ms ease; }
+.offer[hidden] { display: none; }
+@starting-style { .offer { opacity: 0; } }
+.offer > span:first-child, .offer-go span { min-width: 0; overflow-wrap: anywhere; }
+.offer-acts { display: flex; gap: 12px; }
+.offer-act { border-radius: var(--corner-mark); color: var(--text); font-weight: 500; }
+.offer-act:last-child { color: var(--quiet); }
+.offer-go { display: flex; align-items: center; gap: 5px; min-width: 0; border-radius: var(--corner-mark); color: var(--quiet); text-align: left; }
+@media (hover: hover) and (pointer: fine) { :is(.offer-act, .offer-go):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+@media (pointer: coarse) { :is(.offer-act, .offer-go) { min-height: 44px; } .offer-act { min-width: 44px; } .offer { align-items: center; } }
 
 .day { display: flex; align-items: center; gap: 12px; margin-top: 20px; color: var(--quiet); font-size: 12px; font-weight: 500; }
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -178,8 +188,6 @@
 
 /* ─── The work of an agent ─── */
 
-.machines { display: grid; gap: 4px; padding: 14px 0 0 var(--words); color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
-.machines:empty { display: none; }
 
 .work { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 14px; }
 .doing { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
@@ -202,4 +210,15 @@
   .message:not(.waiting) .message-acts .more { display: inline-grid; }
   .body:has(.edit:not([hidden])) .message-acts { right: 0; }
   #thread :is(.message:not(.again), .message.waiting) .message-acts { opacity: 1; pointer-events: auto; }
+}
+
+[data-phone] {
+  .edit, .message-acts { --icon-button: 44px; top: -14px; }
+  .changed, .answers { min-height: 44px; }
+  .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 88px; }
+  .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -24px; }
+  .message.again:has(.text > .code:first-child) .body .message-acts { top: 2px; right: 46px; background: none; } /* in the row of the button to copy: higher they cover the message above */
+  .message.again:not(.waiting) .text > .code:first-child { padding-right: 90px; }
+  .message.again:not(.waiting) .quoted:has(~ .text > .code:first-child) { margin-right: 90px; }
+  .message.again.waiting:has(.text > .code:first-child) .body .message-acts { right: 0; } /* its text already leaves them room */
 }

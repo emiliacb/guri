@@ -1,6 +1,7 @@
 /** The text of a page while it can be written in its place: what is half written, who saves it and over what, and the names that complete a link. The browser loads this file too. */
 import { halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-import { createLinkWords, linkOf, linksIn } from "./links.js";
+import { withoutIds } from "./blocks.js";
+import { createLinkWords, linkOf, linksIn, markChosen } from "./links.js";
 import { isAddress } from "./markdown.js";
 import { linksFor } from "./words.js";
 
@@ -53,38 +54,46 @@ export function createWriting({ app, center, field, redraw }) {
   /** What was saved is what the field changes now, and what was written meanwhile goes over it. */
   async function settle(message, text) {
     const saved = await message.last();
-    if (saved.content.text !== text) return; // somebody else saved it after
+    if (withoutIds(saved.content.text) !== withoutIds(text)) return !halfIn(saved); // somebody else saved it after. The ids that others wrote meanwhile are in it too
     const half = halfIn(message);
     keepHalf(app, message.id);
     if (half && half.written !== text) keepHalf(app, saved.id, { from: versionsOf(saved), written: half.written });
-    if (now?.message.id !== message.id) return;
-    if (saved.id !== message.id) starts = field.hasKeys(); // the first page has no id until it is saved
-    else Object.assign(now, { message: saved, from: versionsOf(saved) });
+    if (now?.message.id === message.id) {
+      if (saved.id !== message.id) starts = field.hasKeys(); // the first page has no id until it is saved
+      else Object.assign(now, { message: saved, from: versionsOf(saved) });
+    }
+    return !halfIn(saved);
   }
 
   async function save(message) {
     const { id, channel } = message;
     const half = halfIn(message);
-    if (!half || saving.has(id)) return;
+    if (!half) return true;
+    if (saving.has(id)) return false;
     saving.add(id);
     delete problems[id];
+    redraw();
+    let isSaved = false;
     try {
       const theirs = await saveText(app, message, half.written, half.from);
       if (theirs) {
         const from = versionsOf(theirs);
         keepHalf(app, id, { from, written: halfIn(message)?.written ?? half.written });
         if (now?.message.id === id) now.from = from;
-        problems[id] = `${theirs.edited.author} changed it while you were writing. Save again to leave yours. The other one stays in its changes.`;
-      } else await settle(message, half.written);
+        problems[id] = `${theirs.edited.author} changed it while you were writing. Finish again to leave yours. The other one stays in its changes.`;
+      } else isSaved = await settle(message, half.written);
     } catch (error) { problems[id] = error.message; }
     saving.delete(id);
     if (problems[id] && state.channel !== channel) tellUnsaved(app, channel, problems[id]);
     redraw();
+    return isSaved;
   }
 
   function complete(i) {
     const { items, typed } = found();
-    if (items[i]) field.complete(typed, items[i].word);
+    if (!items[i]) return;
+    field.complete(typed, items[i].word);
+    markChosen(app, items[i].post);
   }
 
   return {
@@ -102,7 +111,7 @@ export function createWriting({ app, center, field, redraw }) {
       }
       const { items } = isOpen ? found() : { items: [] };
       if (chosen >= items.length) chosen = 0;
-      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), canVerify: center.canVerify(message), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
+      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), isSaving: saving.has(id), canVerify: center.canVerify(message), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
     },
     /** The person changed what is in the field. */
     wrote() {

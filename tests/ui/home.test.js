@@ -127,7 +127,7 @@ test("on a phone the groups are one over the other, and big enough for a finger"
 });
 
 test("in the window it is the same", async () => {
-  const { focus, key, nodes, state: { app }, text, write } = desktop;
+  const { app, focus, key, nodes, text, write } = desktop;
   for (const words of ["Channels", "Team", "only for you"]) await desktop.sees(words);
   await write("from the window");
   await desktop.press("send");

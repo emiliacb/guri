@@ -261,8 +261,13 @@ impl Drawing<'_> {
                 self.image(node, image)
             }
             "table" => {
-                let (track, rows) = self.rows(node);
-                return self.press(node, self.look(node, self.lay(node, rune::el().grid_columns(&[track])))).children(rows);
+                let (track, most, rows) = self.rows(node);
+                let mut table = self.lay(node, rune::el().grid_columns(&[track]));
+                // In a column of text it is as wide as that one, or as what it has, at both sides of it.
+                if let Some(column) = number(node.get("column")) {
+                    table = table.max_w(most.max(column));
+                }
+                return self.press(node, self.look(node, table)).children(rows);
             }
             _ => rune::col(),
         };
@@ -476,6 +481,7 @@ impl Drawing<'_> {
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
+            if is(node, "framed") { made = made.focus_within_ring(2.0, 1.0, self.color("accent")); } // also when the program moved the keys to it
         }
         if let Some(what) = node.get("rest").cloned() {
             made = made.on_press(move |ui: &mut Ui| {

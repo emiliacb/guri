@@ -4,8 +4,8 @@ import { button, col, field, text } from "./elements.js";
 
 const labeled = (label, node) => col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), node);
 
-/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, empty?: boolean, name?: string, isKept?: boolean, away?: boolean, opens?: boolean, others?: { name: string, address: string }[] }} how `name` is the one of the workspace, `isKept` whether it is in the list of the person, `away` whether it did not answer, `opens` whether it is being asked, `others` are the workspaces that the person can go to, `code` is the one of an invitation, `empty` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
-export function doorTree({ ways, problem, busy, waits, code, empty, away, opens, isKept, name = "guri", others = [] }) {
+/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, first?: boolean, name?: string, isKept?: boolean, away?: boolean, opens?: boolean, others?: { name: string, address: string }[] }} how `name` is the one of the workspace, `isKept` whether it is in the list of the person, `away` whether it did not answer, `opens` whether it is being asked, `others` are the workspaces that the person can go to, `code` is the one of an invitation, `first` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
+export function doorTree({ ways, problem, busy, waits, code, first, away, opens, isKept, name = "guri", others = [] }) {
   const page = (...children) => col({ wide: true, tall: true, middle: true, center: true, fill: "back", drag: true }, col({ w: 320, gap: 14 }, children));
   const heading = (words) => text(words, { wrap: true, size: 22, line: 28.6, weight: 600, track: -0.02, role: "heading" });
   if (opens) return page(text(`Opening ${name}…`, { color: "quiet", role: "status" }));
@@ -17,7 +17,7 @@ export function doorTree({ ways, problem, busy, waits, code, empty, away, opens,
   return page(
     col({ gap: 6, pb: 6 },
       heading(code ? `Welcome to ${name}` : `Log in to ${name}`),
-      text(code ? empty ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
+      text(code ? first ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
     labeled("Username", field("name", { submit: ["focus", "password"], label: "Username" })),
     labeled(secret, field("password", { secret: true, submit: send, label: secret })),
     problem && text(problem, { color: "bad", size: 13, wrap: true, role: "status" }),

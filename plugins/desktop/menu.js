@@ -55,6 +55,7 @@ export function createMenu({ redraw, focus }) {
     step(by) {
       const at = menu.chosen.length ? menu.chosen : [by < 0 ? 0 : -1];
       const { length } = around(at);
+      if (!length) return;
       menu.chosen = [...at.slice(0, -1), (at.at(-1) + by + length) % length];
       shown = `menu ${menu.chosen.join(" ")}`;
     },
@@ -85,12 +86,15 @@ export function createMenu({ redraw, focus }) {
     tree() {
       const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y, long }, chosen } = menu;
       const beside = [];
-      for (let depth = 1, options = all(); depth <= chosen.length && (options = options[chosen[depth - 1]]?.inside); depth++) beside.push({ at: chosen.slice(0, depth), options });
+      for (let depth = 1, options = all(); depth <= chosen.length && options[chosen[depth - 1]]?.inside; depth++) {
+        const { inside, about } = options[chosen[depth - 1]];
+        beside.push({ at: chosen.slice(0, depth), options: options = inside, about });
+      }
       let count = 0;
       return [x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }), away(key, ["menu", "close"]),
         col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title || "Choices" }, title && text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
           listed(long, groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))]))),
-        beside.map(({ at, options }) => col({ key: `menu inside ${at.join(" ")}`, ...BOX, over: { key: `beside ${at.join(" ")}`, side: "right", align: "start", gap: 0 } }, options.map((option, i) => lineNode(option, [...at, i]))))];
+        beside.map(({ at, options, about }) => col({ key: `menu inside ${at.join(" ")}`, ...BOX, over: { key: `beside ${at.join(" ")}`, side: "right", align: "start", gap: 0 } }, about && text(about, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }), options.map((option, i) => lineNode(option, [...at, i]))))];
     },
   };
 }

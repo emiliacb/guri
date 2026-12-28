@@ -41,6 +41,6 @@ const FITS = 5; // the pages that are shown at once
 export function linksFor(optionsFor, text, at) {
   const [typed, words] = /^[^[\]\n]*\]\]/.test(text.slice(at)) ? [] : text.slice(0, at).match(/\[\[([^[\]\n]*)$/) ?? [];
   const found = optionsFor(words);
-  const items = typed === undefined ? [] : found.slice(0, FITS).map(({ title, text: help, insert }) => ({ word: `[[${insert}]]`, title, help, space: false }));
+  const items = typed === undefined ? [] : found.slice(0, FITS).map(({ title, text: help, insert, post }) => ({ word: `[[${insert}]]`, title, help, space: false, post }));
   return { items, typed, choosing: items.length > 0 };
 }

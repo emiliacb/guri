@@ -46,7 +46,7 @@ const screens = files.filter(({ path }) => /^(src|plugins)\/.*\.(js|css|rs)$/.te
 test("the arrow of what opens or closes is the one of src/arrows.js", () => {
   expect(wrong(screens, ({ code }) => /[▸▾▴]|chevron-(down|up)/.test(withoutComments(code)))).toEqual(["plugins/desktop/src/draw/sides.rs"]); // Rune draws the one of a section itself, and frame.rs turns it
   // An arrow to the right goes to another view or to a list at the side.
-  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/chats.js", "plugins/desktop/filters.js", "plugins/desktop/menu.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js"]);
+  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/calendar.js", "plugins/desktop/chats.js", "plugins/desktop/menu.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js"]);
   expect(wrong(screens.filter(({ path }) => path.startsWith("plugins/wui/") && path !== "plugins/wui/thread.css"), ({ code }) => /\.icon[^{}]*\{[^}]*rotate\(-?90deg/.test(code))).toEqual([]);
 });
 
@@ -102,10 +102,10 @@ test("the text is tidy", () => {
 
 /** What one screen has and another does not, on purpose. */
 const ON_PURPOSE = {
-  "card needs: wui,tui": "only the filters read it, in src/filters.js",
   "preview isVideo: wui,desktop": "the card of Rubric reads it there",
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
+  "setting terminal: wui": "src/panel.js takes those options out for a screen that is not a terminal",
   "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",

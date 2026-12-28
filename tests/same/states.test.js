@@ -9,7 +9,7 @@ const inside = (name, texts, labels) => async (page, window) => {
   for (const label of labels) await window.press(label);
 };
 const type = (page, text) => page.cdp("Input.insertText", { text });
-const first = ({ state: { app } }) => app.messages(app.state.channel)[0].id;
+const first = ({ app }) => app.messages(app.state.channel)[0].id;
 const idOf = (window, name) => window.app.places().find((one) => one.name === name).id;
 const go = (window, name) => window.press(`work ${idOf(window, name)}`);
 /** The options of a page of the wiki, whose button is there with the mouse over its row. */

@@ -31,7 +31,7 @@ const tint = (color, text) => {
  */
 export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   const { state } = app;
-  const panel = createPanel({ app, redraw });
+  const panel = createPanel({ app, redraw, terminal: true });
   let dialog; // what is asked for now, over the options: its `type` is choose, form or answer
   let width = 80; // of the options, the last time
 
@@ -40,14 +40,15 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   /** Where the person is: the section, the thing of a list that is open inside it, and the rows that can be chosen there. */
   function look() {
     const { settings } = state;
-    const { sections, error, loading } = panel.read(settings.section);
-    const found = sections.findIndex(({ name }) => name === settings.section);
-    if (found < 0 && settings.section && sections.length) {
+    const { sections: all, error, loading } = panel.read(settings.section);
+    const sections = all.filter(({ under }) => !under);
+    const open = all.find(({ name }) => name === settings.section);
+    if (!open && settings.section && all.length) {
       state.notice = `there are no settings called ${settings.section}`;
       Object.assign(settings, { section: undefined, focus: "sections", inside: [] });
     }
-    const at = Math.max(0, found);
-    const section = sections[at];
+    const section = open ?? sections[0];
+    const at = Math.max(0, sections.findIndex(({ name }) => name === (section.under ?? section.name)));
     let groups = section?.groups ?? [];
     const path = [];
     for (const name of settings.inside) {
@@ -151,8 +152,12 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const other = option.other ? [{ title: "Another one", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
     } else if (type === "keys") {
-      const wait = { type: "keys", title, help, now: value, problem: "", done: (keys) => save(keys, wait) };
-      ask(wait);
+      const wait = (one) => {
+        const asked = { type: "keys", title, help, now: one.value, problem: "", done: (keys) => send(one, one.change, keys, asked) };
+        ask(asked);
+      };
+      if (option.pair) ask({ type: "choose", title, text: "Which one", at: 0, choices: [option, option.pair].map((one) => ({ title: shortcuts.textOf(one.value), run: () => wait(one) })) });
+      else wait(option);
     } else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
     else if (type === "action") {
       const run = (given, back) => sure(option, () => save(given, back));
@@ -172,7 +177,11 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       dialog.leaving?.abort();
       dialog = undefined;
     } else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
-    else if (state.settings.focus === "options") state.settings.focus = "sections";
+    else if (look().section?.under) {
+      const { name, under } = look().section;
+      clickSection(under);
+      choose(look().rows.find(({ option }) => option?.to === name)?.key, 0);
+    } else if (state.settings.focus === "options") state.settings.focus = "sections";
     else state.settings = undefined;
   }
 
@@ -202,6 +211,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const step = { up: -1, down: 1 }[key];
     const enters = key === "enter" || key === "right" || key === " ";
     if (key === "escape" || (key === "left" && settings.focus === "options")) leave();
+    else if (key === "tab" && row?.option?.copy) copy(row.option.copy);
     else if (settings.focus === "sections") {
       if (step && sections.length) Object.assign(settings, { section: sections[(at + step + sections.length) % sections.length].name, key: undefined, index: 0 });
       else if (enters && keys.length) Object.assign(settings, { section: sections[at].name, focus: "options" });
@@ -222,8 +232,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   /** A click does what choosing it with the arrows and Enter does. */
   function clickRow(key) {
     const { settings } = state;
-    const { sections, at, keys } = look();
-    Object.assign(settings, { section: sections[at].name, focus: "options" });
+    const { section, keys } = look();
+    Object.assign(settings, { section: section.name, focus: "options" });
     choose(key, keys.indexOf(key));
     press("enter");
   }
@@ -236,17 +246,17 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, label, danger, to }) {
+  function valueOf({ type, value, now, kind, choices, label, danger, to, pair }) {
     if (type === "switch" && now !== undefined) return paint(33, value ? "◐ not on yet" : "◐ not off yet");
     if (type === "switch") return value ? paint(32, "● on") : paint(90, "○ off");
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
-    if (type === "keys") return shortcuts.textOf(value);
+    if (type === "keys") return [value, pair?.value].filter(Boolean).map(shortcuts.textOf).join("  ");
     if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
     if (type === "choice") {
       const found = choices.find((one) => one.value === value);
       return found ? `${found.color ? `${tint(found.color, "●")} ` : ""}${oneLine(found.title)}` : paint(90, "none");
     }
-    if (type === "text" && to) return `${oneLine(value)} ${paint(36, "[Change]")}`.trim();
+    if (type === "text" && to) return `${oneLine(value)} ${paint(36, `[${label ?? "Change"}]`)}`.trim();
     return oneLine(value) || (kind === "long" ? paint(90, "nothing yet") : "");
   }
 
@@ -264,8 +274,18 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   const linesOf = (text, room) => (text ?? "").split("\n").flatMap((line) => !line.startsWith("• ") ? (line ? words(line, room) : [""])
     : words(line.slice(2), room - 2, undefined, "").map((row, i) => ` ${i ? " " : "•"} ${row}`));
 
+  /** The computer of the gateway, and the others hanging from it. */
+  function mapRows({ middle, around }, room) {
+    const rows = (one, first, rest) => [
+      `${first}${paint(1, oneLine(one.title))} ${paint(one.off ? 31 : 90, oneLine(one.state))}`,
+      ...one.agents.flatMap((agent) => [`${rest}● ${oneLine(agent.title)}`, ...agent.load.map((part) => `${rest}  ${fit(part.title, 10)}${"█".repeat(Math.round(part.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(part.value * BAR)))} ${part.text}`)]),
+    ];
+    return [...rows(middle, " ", " │ "), ...around.flatMap((one, i) => (i === around.length - 1 ? rows(one, " └─ ", "      ") : rows(one, " ├─ ", " │    ")))].map((line) => Bun.stringWidth(line) > room ? `${fit(line, room)}\x1b[0m` : line);
+  }
+
   function optionRows({ title, option, item }, room, isChosen) {
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
+    if (option?.type === "map") return mapRows(option, room);
     if (option?.type === "meters") return [headRow(oneLine(option.title), "", room, isChosen), ...words(option.help, room - 2, 90, "   "), ...option.meters.map((one) => `   ${fit(one.title, 10)}${"█".repeat(Math.round(one.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(one.value * BAR)))} ${one.text}`)];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
     const about = [oneLine(item.help), item.at && when(item.at)].filter(Boolean).join(" · ");
@@ -308,10 +328,10 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
     const { type, value, to } = row.option ?? {};
-    if (type === "meters") return "↑ ↓ move · Escape goes back";
+    if (type === "meters" || type === "map") return "↑ ↓ move · Escape goes back";
     if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
-    return `Enter ${does} · ↑ ↓ move · Escape goes back`;
+    return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""} · ↑ ↓ move · Escape goes back`;
   }
 
   /** The sections, under the name that some of them share. With `wide` they are alone on the screen, with what each one is. */
@@ -370,7 +390,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     width = Math.min(MAX_WIDTH, columns - (isNarrow ? 0 : SECTIONS));
     const room = width - 2;
 
-    const title = ["Settings", ...(isMenu ? [] : [seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
+    const title = ["Settings", ...(isMenu ? [] : [seen.section?.under && seen.sections[seen.at].title, seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
     const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
     const foot = [...said, ...keysRows(keysText(seen), columns - 1)];
     const size = Math.max(1, height - foot.length - 2);

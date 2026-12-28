@@ -1,11 +1,12 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { answeredIn, answersOf, arrowOf, editedBy, loadingText, quotedText, writtenBy } from "guri/ui";
+import { answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf, quotedText, writtenBy } from "guri/ui";
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
+export const OFFER_ACTS = "Add  Dismiss"; // at the end of the line of a task that is offered
 const PLACE = "TEXT"; // where the text goes in a prompt
 const ACCENT = "#d97757"; // what waits for the person, as in the page
 
@@ -41,26 +42,37 @@ export function opening(rows, addresses, titleOf) {
   });
 }
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
+/** A task that is offered, whole, because a person accepts what they read. What answers it is always in the last row. */
+function offerRows(text, room) {
+  const rows = wrap(text, room);
+  const isBeside = Bun.stringWidth(rows.at(-1)) + 2 + OFFER_ACTS.length <= room;
+  return [...rows.slice(0, isBeside ? -1 : undefined).map((row) => paint(90, row)), `${isBeside ? `${paint(90, rows.at(-1))}  ` : ""}${paint(1, OFFER_ACTS)}`];
+}
+
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and the last ones if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
   const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const notice = content.system && !person; // no name, only what happened
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : notice ? `${margin}${picked ? `${paint(7, "·")} ` : ""}` : `${margin}${paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
   const drawn = content.loading;
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
-  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting, titleOf, true, code);
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting || notice, titleOf, true, code);
   const codes = drawn ? [] : codeRows(text, room, titleOf, true);
   const says = writtenBy({ person, content });
   if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
+  const offer = !drawn && offerOf({ content });
+  if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
   const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
   const before = 1 + (content.quote ? 1 : 0) + (above && !again ? 1 : 0);
-  return codes.length ? Object.assign(out, { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }) : out;
+  return Object.assign(out, codes.length && { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }, offer && { offered: offer.isOpen ? offerRows(clean(offer.text), room).length : 1 });
 }
 
 /**

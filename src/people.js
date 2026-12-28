@@ -25,7 +25,7 @@ export function createPeople(guri) {
   };
 
   /** Who is only in the channels where somebody put them, and never in the one of a person with an agent. */
-  const isGuest = (name) => roleOf(name) === "guest";
+  const isGuest = (name) => Boolean(guri.agent(name)) && !guri.agent(name).model && givenTo(name) === "guest"; // also before they choose a password, or others could add them where they are later
 
   /** Throws unless that person is over the other one, and over the role that they give. */
   function check(by, name, role) {
@@ -34,12 +34,20 @@ export function createPeople(guri) {
     if ((guri.agent(name) && !isOver(mine, givenTo(name))) || (role && !isOver(mine, role))) throw new Fatal("you can only do that with a role below yours", 403);
   }
 
+  const isUnder = (by, name) => allows(roleOf(by), "admin") && isOver(roleOf(by), givenTo(name));
+
   /** What an admin did for others ends when they are not one anymore: nobody knows which invitations were theirs. */
   function leaves(role) { if (role === "admin") guri.sql("DELETE FROM invites"); }
 
   /** Stops what the bots do for a person, or it would go on with what they could do before. */
   function stopFor(name, by) {
     for (const { id } of guri.channelRows()) for (const { work, stop } of guri.turnsIn(id)) if ((askedIn(work.rows).starter ?? askedIn(work.rows).author) === name) stop(by);
+  }
+
+  /** Who does what a message asks gets the last text of its author, with what its starter can do: an agent changes one of its own also for somebody else. */
+  function checkEdit(id, by, person) {
+    const running = [...guri.states.values()].flatMap(({ turn, waiting }) => [...turn, ...waiting]).find((row) => row.id === id && row.asks && row.author === by && row.starter !== person);
+    if (running) throw new Fatal(`an agent does what that message says for ${running.starter}, so nobody else can change it until it is done`, 403);
   }
 
   /**
@@ -54,7 +62,9 @@ export function createPeople(guri) {
   }
 
   return {
-    roleOf, givenTo, check, leaves, stopFor, isGuest, isAccepted,
+    /** Why somebody does not get to a channel or a person. A guest gets the same words for what is not there and for what they cannot see. */
+    missing: (name, why) => new Fatal(isGuest(name) ? "that is not there, or you are not in it" : why, 404),
+    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
@@ -63,10 +73,11 @@ export function createPeople(guri) {
 
     give(name, role, by) {
       const before = givenTo(name);
-      if (!guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role))) return;
+      const save = () => guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role));
+      if (role === "guest" && before !== role) guri.members.leaveAll(name, save);
+      else if (!save()) return;
       leaves(before);
       if (isOver(before, role)) stopFor(name, by);
-      if (role === "guest") guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?", name);
       guri.sessions.onClose(guri.sessions.list(name).map(({ id }) => id)); // their screens connect again, and ask for all that they can see
       guri.onSettings();
       guri.onChange();
@@ -124,19 +135,6 @@ export function peoplePaths(guri) {
         guri.sessions.remove(name, who.person);
         await guri.call("person/removed", { name }, who);
         return `${name} cannot log in anymore.`;
-      },
-    },
-    "DELETE /channels/:channel/members/:name": {
-      by: "admin", params: ["channel", "name"], help: "take a person with a role below yours out of a channel, and of the ones inside it",
-      run({ channel, name: written }, { person }) {
-        const [name, path] = [personOf(written), guri.channelPath(guri.enter(channel, person))];
-        guri.people.check(person, name);
-        if (guri.isPrivate(path)) throw new Fatal("only the owner says who is in a private channel, in config.json", 403);
-        for (const row of guri.channelRows()) if (`${row.path}/`.startsWith(`${path}/`)) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, row.id);
-        guri.onSettings();
-        guri.onChange();
-        const above = guri.isIn(name, path);
-        return above ? `${name} is still in #${path}, because they are in the one above` : `${name} is not in #${path} anymore`;
       },
     },
   };
