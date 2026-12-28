@@ -1,8 +1,12 @@
 /** What moves in the page and in the window has to be the same picture at the same instants, and to end at the same time. The time is stopped in both, and the test moves it. */
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { ROOT } from "../setup.js";
 import { CLOSING, MOVING } from "./same.js";
-import { LEFT, RUNS, click, go, mouse, openBoth, options, press, section, view } from "./both.js";
+import { LEFT, RUNS, click, go, mouse, openBoth, openChrome, openWorld, options, press, section, view } from "./both.js";
+
+mkdirSync(process.env.PICTURES ??= join(ROOT, "dist", "same"), { recursive: true });
 
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
@@ -12,7 +16,7 @@ const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
 const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 298 }); };
 const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);
-const notice = (page, window, guri) => guri.onNotice(undefined, "the disk of the gateway is almost full");
+const notice = () => world.notice("the disk of the gateway is almost full");
 
 /** What the person does before, with the time running, then how long the longest thing that moves lasts in the page, and what begins it. The hints are not here: Rune has one curve for them, which is not the one of the page. */
 const MOVES = {
@@ -65,10 +69,16 @@ const WRONG = {
   "a menu that only fades": "transform: none",
 };
 
+let chrome;
+let world;
+
+beforeAll(async () => { if (RUNS) [chrome, world] = await Promise.all([openChrome(), openWorld("demo")]); }, 30_000);
+afterAll(() => Promise.all([chrome?.close(), world?.close()]));
+
 describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, false, NARROW], ["dark", 1440, false, MOVES], ["dark", 1000, false, NARROW], ["light", 1440, true, MOVES], ["light", 1000, true, FADING]])("in %s, %i wide, less motion: %p", (mode, width, still, moves) => {
   let sides;
 
-  beforeAll(async () => { sides = await openBoth(mode, width, still); }, 30_000);
+  beforeAll(async () => { sides = await openBoth(chrome.url, world, { mode, width, still }); }, 30_000);
   afterAll(() => sides?.close());
 
   /** What is wrong in each instant of something that begins with the time stopped. */
@@ -84,7 +94,7 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
     };
     await sides.hold();
     try {
-      await begin(page, window, sides.guri);
+      await begin(page, window);
       await Bun.sleep(300);
       for (const part of parts) {
         const time = part * lasts + (part === 1 ? 10 : 0);

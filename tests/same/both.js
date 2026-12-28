@@ -16,7 +16,7 @@ const MOST_ROUNDS = 50; // of what goes on for ever, like the seconds of an agen
 export const RUNS = Boolean(findProgram());
 
 /** The Chrome of the pages, with two pixels for each point as the window. */
-export const openChrome = () => startChrome(["--force-device-scale-factor=2", ...(process.env.FAST ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])]);
+export const openChrome = () => startChrome(["--force-device-scale-factor=2", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--disable-background-timer-throttling"]); // only one of its windows is in front
 
 /** Opens a gateway of world.js. @returns {Promise<any>} what world.js says of it, with `notice` and `close` */
 export const openWorld = (name) => new Promise((done, fail) => {
