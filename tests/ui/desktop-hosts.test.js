@@ -30,6 +30,7 @@ test("where it runs is next to where they write, only when there is more than on
   guri.onChange();
   await runsIn("Far server");
   await press("host");
+  await sees("Auto runs in Far server now");
   expect(shown()).not.toContain("Run it in");
   await press("Gateway computer");
   await until(() => !shown().includes("Far server"), "the menu is closed");

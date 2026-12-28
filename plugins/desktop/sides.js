@@ -50,6 +50,6 @@ export function sideTree(app, side, list, { width, moves, over, show, isList, sh
       pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 10, py: 8, gap: 4, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
-      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings" })),
+      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
     !over && edge(side));
 }

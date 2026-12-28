@@ -24,7 +24,7 @@ export function face(name, color) {
 }
 
 /** One row of the list, with its marks at the end, which do something of their own. */
-function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
+function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
   const style = chosen ? 7 : current ? 1 : shows && !apart ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
@@ -34,7 +34,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
     ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
-    ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings }] : []),
+    ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
@@ -43,8 +43,8 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   return rowOf(
     { text: over ? paint(4, name) : chosen ? paint(7, name) : paint(90, name.slice(0, lines.length)) + painted(style, name.slice(lines.length), color), ...does },
-    ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })),
-    { text: paint(style, " "), ...does },
+    ...marks.map(({ text: mark, run, look = style }) => ({ text: paint(look, ` ${mark}`), ...does, ...(run && { run }) })),
+    { text: paint(marks.at(-1)?.look ?? style, " "), ...does },
   );
 }
 
@@ -146,7 +146,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
-    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
+    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
     const on = does(row, index);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];

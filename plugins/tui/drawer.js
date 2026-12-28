@@ -52,6 +52,8 @@ export function pieceRows(pieces, width, drop) {
   return rows.map((parts) => rowOf(...parts));
 }
 
+const STAYS = { keeps: true, run() {} }; // without them a click there closes the box
+
 /**
  * The items in a box, around the chosen one if there is one. The ones that write an operator are together in one row.
  * @param {{ title: string, help: string, header?: boolean }[]} items
@@ -73,9 +75,9 @@ export function drawerRows(items, chosen, room, whole, on, field) {
     lines.at(-1).push(i);
     used += size;
   });
-  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), whole - 2)).map((row) => ` ${paint(90, row.trimStart())}`) : [];
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), whole - 2)).map((row) => ` ${paint(90, row.trimStart())}`).slice(0, field ? Math.max(0, room - 5) : undefined) : [];
   const size = Math.min(lines.length, DRAWER_ROWS, room - (field ? 4 : 2) - said.length); // without the borders
-  if (size < 1 || inner < 10) return [];
+  if (size < 1 || inner < 10) return field && room > 0 ? [rowOf({ text: field(whole), ...STAYS })] : [];
 
   const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
   const hasChecks = items.some(({ checked }) => checked !== undefined);
@@ -85,7 +87,7 @@ export function drawerRows(items, chosen, room, whole, on, field) {
   /** A border, which says how many there are past it. */
   const border = (from, to, sign, count) => {
     const more = count > 0 ? `─ ${sign} ${count} more ` : "";
-    return rowOf({ text: paint(90, `${from}${more}${"─".repeat(Math.max(0, width - 2 - more.length))}${to}`), wheel: on.move, keeps: true });
+    return rowOf({ text: paint(90, `${from}${more}${"─".repeat(Math.max(0, width - 2 - more.length))}${to}`), wheel: on.move, ...STAYS });
   };
   const rows = lines.slice(first, first + size).map((at) => {
     const { title: name, help, header, marks, writes, checked } = items[at[0]];
@@ -102,7 +104,7 @@ export function drawerRows(items, chosen, room, whole, on, field) {
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
   const below = lines.length - first - size;
-  return [...said, border("╭", "╮", "↑", first), ...rows, ...(field ? [border("├", "┤", "↓", below), `${paint(90, "│")} ${field(inner)} ${paint(90, "│")}`] : []), border("╰", "╯", "↓", field ? 0 : below)];
+  return [...said, border("╭", "╮", "↑", first), ...rows, ...(field ? [border("├", "┤", "↓", below), rowOf({ text: `${paint(90, "│")} ${field(inner)} ${paint(90, "│")}`, wheel: on.move, ...STAYS })] : []), border("╰", "╯", "↓", field ? 0 : below)];
 }
 
 /**

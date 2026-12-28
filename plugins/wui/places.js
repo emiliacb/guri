@@ -1,5 +1,5 @@
 /** The field to go to a channel or to a private conversation, or to create one, with what fits below. */
-import { marked } from "/ui.js";
+import { NOWHERE, marked } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createCommand } from "./command.js";
 import { element } from "./element.js";
@@ -87,7 +87,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
         content.classList.toggle("missing", Boolean(missing));
         input.ariaInvalid = missing ? "true" : null;
         input.ariaLabel = missing || now.list ? heading : label;
-        input.placeholder = over === "place" ? "#" : now.list ? hint : placeholder;
+        input.placeholder = over === "place" ? NOWHERE : now.list ? hint : placeholder;
         asked = now;
         named = place;
         locate();

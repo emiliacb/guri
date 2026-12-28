@@ -1,4 +1,5 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
+import { NOWHERE } from "guri/ui";
 import { CORNER, FLOATING, arrow, button, choiceNode, col, dot, icon, iconButton, part, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
@@ -47,7 +48,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
       col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "side" }),
         // The name and the + begin to be seen in the same line, 16 from the border of the field.
-        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || "#", ...(!name && { color: "quiet", weight: 400 }) }),
+        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }) }),
           app.computer() && part("machines"),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),

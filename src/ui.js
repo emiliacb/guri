@@ -19,6 +19,7 @@ export { MODES } from "./center.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { NOWHERE } from "./seek.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 import { machineLines, stateWord } from "./machines.js";
@@ -410,18 +411,19 @@ export function createApp(where, { state, quit }) {
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
-    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. */
+    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
       const picked = state.hosts[channel ?? ""] ?? "auto";
       const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
       const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
-      const option = (name, title, short = title) => ({ title, short, checked: name === picked, run() {
+      const usual = app.me().hosts.find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
+      const option = (name, title, short = title, about = undefined) => ({ title, short, about, checked: name === picked, run() {
         state.hosts[channel ?? ""] = name;
         tell("");
       } });
-      return [option("auto", auto, "Auto"), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      return [option("auto", auto, "Auto", instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     last: () => last ?? 0,
     views: () => sorted("view"),

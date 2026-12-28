@@ -55,6 +55,7 @@ test("with only one place there is nothing to choose, and with more it is next t
   expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["#terminal", "Auto"]);
   await click("#where .host");
   await has(".places .option", "Gateway computer");
+  await has(".places .explains", "Auto runs in Far server now");
   await shot("web-open");
   await click(".places .option", "Gateway computer");
   await runsIn("Gateway computer");
@@ -171,6 +172,10 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("\r");
   await sees("Auto ▾");
   await clickOn("Auto ▾");
+  await sees("Auto runs in Far server now");
+  await clickOn("Where it runs", { after: "├" });
+  await Bun.sleep(200);
+  expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Gateway computer");
   await sees("Gateway computer ▾");
   await type("\r");

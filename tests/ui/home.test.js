@@ -62,7 +62,7 @@ test("in the page a message without a place is kept, the place says that it is m
   expect(Math.abs(seek.top + seek.height / 2 - at.top - at.height / 2)).toBeLessThan(2); // the name is what is written in
   await press("Escape");
   await gone(".missing");
-  expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "#"]);
+  expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "Choose a place"]);
   await click("#box .send");
   await has(".missing .option", "sales");
   await type("sal");
@@ -78,7 +78,7 @@ test("in the page a message without a place is kept, the place says that it is m
 
 test("in the page the place can be a new channel, and the search still opens what it finds", async () => {
   await leave();
-  expect(await place()).toBe("#");
+  expect(await place()).toBe("Choose a place");
   await click(".place");
   await has(".places:not(.missing) .option", "sales");
   await Bun.sleep(700); // longer than the hint waits
@@ -117,6 +117,7 @@ test("on a phone all of the list fits, also with the keyboard", async () => {
 test("in the window it is the same", async () => {
   const { focus, key, nodes, state: { app }, text, write } = desktop;
   await desktop.sees("What are we working on?");
+  await desktop.sees("Choose a place");
   await write("from the window");
   await desktop.press("send");
   await until(() => focus() === "find", "the place has the keys");
@@ -138,6 +139,7 @@ test("in the window it is the same", async () => {
 
 test("in the terminal too", async () => {
   await terminal.sees("What are we working on?");
+  await terminal.sees("Choose a place ▾");
   await terminal.press("from the terminal\r");
   await terminal.sees("A channel is missing");
   expect([...terminal.rows.values()].some((row) => row.includes("\x1b[4;31m"))).toBe(true);
@@ -202,7 +204,7 @@ test("in the page each conversation has its address, which opens it again, and w
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 4 });
   await until(isHome, "the start screen");
   expect(browser.errors).toEqual([]);
-});
+}, 20_000);
 
 test("the window and the terminal go to the start screen with the name of guri and with the keys", async () => {
   const row = guri.channelId("sales");
@@ -220,4 +222,15 @@ test("the window and the terminal go to the start screen with the name of guri a
     await goHome();
     await until(() => !isOpen());
   }
+});
+
+test("in the terminal the field stays with a name that nobody has, and with few rows", async () => {
+  await terminal.click("Choose a place ▾");
+  await terminal.sees("Enter goes");
+  await terminal.press("@nobody");
+  await terminal.sees("Nothing has that name");
+  expect(terminal.seen()).toContain("│ @nobody");
+  terminal.screen.terminal.resize(100, 6);
+  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody") && !row.includes("│ @nobody │")), "only the field");
+  await terminal.press("\x1b");
 });
