@@ -146,6 +146,43 @@ test("in the same place another person is added, once, and who is there can be w
   await until(() => desktop.said("title") === "@ana");
 });
 
+test("who made a private channel adds people to it in the same place", async () => {
+  const isAdded = (name) => until(() => guri.isIn(name, "closed"), `${name} is in closed`);
+  for (const name of ["bea", "leo"]) guri.saveAgent({ name, model: null, password: null });
+  guri.create("closed", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, closed: { private: true } } });
+  guri.onChange();
+  await browser.has("#left .channel", "closed");
+  await browser.clickOn("#left .channel", "closed", "right");
+  await browser.click(".menu .item", "People and agents");
+  await browser.click(".menu .item", "@ana");
+  await browser.click(".menu .item", "Add to the channel");
+  await isAdded("ana");
+  await browser.gone(".menu");
+
+  await terminal.press("#closed\r");
+  await terminal.sees("emilia added ana.");
+  await terminal.press(LEFT);
+  await terminal.chooses("#closed");
+  await terminal.press("\x0f");
+  await terminal.sees("People and agents");
+  for (const [title, next] of [["People and agents", "@bea"], ["@bea", "Add to the channel"]]) {
+    await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes(title); });
+    await terminal.press("\r");
+    await terminal.sees(next);
+  }
+  await terminal.press("\r");
+  await isAdded("bea");
+
+  await desktop.press("#closed");
+  await until(() => desktop.said("title") === "#closed");
+  await desktop.press("channel options");
+  await desktop.press("People and agents");
+  await desktop.press("@leo");
+  await desktop.press("Add to the channel");
+  await isAdded("leo");
+});
+
 test("in the same menus a person is taken out, and who looks leaves", async () => {
   const isOut = (name, path) => until(() => !guri.isIn(name, path), `${name} is out of ${path}`);
   for (const path of ["trips", "books", "music"]) guri.create(path, "emilia");
