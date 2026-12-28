@@ -55,15 +55,22 @@ test("an agent offers to ask somebody outside of its conversation, and only lear
 test("an agent offers outside only in a private conversation, and only to a person", async () => {
   const { emilia } = await enter();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveAgent({ name: "paul", model: null, password: null }); // who never got access
   guri.saveAgent({ name: "mia", model: null, password: guri.agent("ana").password });
   guri.sessions.remove("mia", "emilia");
-  const other = await offers(emilia, ...["helper", "nobody", "paul", "mia"].map((to) => ({ to })));
+  const other = await offers(emilia, ...["helper", "nobody", "mia"].map((to) => ({ to })));
   const said = JSON.stringify(provider.requests);
-  for (const name of ["helper", "nobody", "paul", "mia"]) expect(said).toContain(`${name} is not in this conversation`);
+  for (const name of ["helper", "nobody", "mia"]) expect(said).toContain(`${name} is not in this conversation`);
   provider.at.terminal = [[["call", { path: "message/offer", input: JSON.stringify({ to: "leo", goal: "g" }) }]], "ok"];
   const common = await write(emilia, "terminal", "@guri ask leo");
   expect([offerOf(other), offerOf(common)]).toEqual([undefined, undefined]);
+});
+
+test("an agent offers to ask who has not come in yet", async () => {
+  const { emilia } = await enter();
+  guri.saveAgent({ name: "paul", model: null, password: null });
+  const id = await offers(emilia, { to: "paul" });
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "paul", by: "emilia", on: "paul" });
 });
 
 test("an agent goes on offering while the ones before wait for an answer", async () => {

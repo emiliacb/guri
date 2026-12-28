@@ -144,3 +144,33 @@ test("in the three screens the offer of an agent says that it suggests to ask, a
   expect(guri.chats.rowOf(answerOf(id).channel)).toMatchObject({ agent: "ana", by: "emilia" });
   await terminal.sees("→ ana: Send the signed contract");
 });
+
+test("what is written to who has not come in yet gets its task, which the three screens show and add", async () => {
+  guri.saveAgent({ name: "nora", model: null, password: null });
+  const emilia = await client(guri).login("emilia");
+  const send = async (text) => (await emilia.ask("POST /messages", { channel: "@nora", text })).id;
+  const offerOf = (id) => guri.find("m.id = ?", id)[0].content.offer;
+  const added = async (id, to) => {
+    await until(() => offerOf(id)?.answer?.accepted, "it is added");
+    expect(guri.chats.rowOf(offerOf(id).answer.channel)).toMatchObject({ agent: to, by: "emilia" });
+  };
+  const first = await send("you need to get the price for Acme");
+  await write("@nora");
+  await opens("@nora");
+  await has(".offer", "nora: Get the price for Acme");
+  await click(".offer-act", "Add");
+  await added(first, "nora");
+  await has(".offer-go", "nora: Get the price for Acme");
+
+  const second = await send("I will get the price for Globex");
+  await desktop.press("@nora");
+  await desktop.sees("emilia: Get the price for Globex");
+  await desktop.press(`Add ${second}`);
+  await added(second, "emilia");
+
+  const third = await send("voy a conseguir el precio de Initech");
+  await terminal.press("\x0b", "@nora\r");
+  await terminal.sees("emilia: Conseguir el precio de Initech");
+  await terminal.click("Add", { after: "Conseguir el precio de Initech" });
+  await added(third, "emilia");
+});
