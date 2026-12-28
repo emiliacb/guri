@@ -45,3 +45,15 @@ test("a long name leaves the one above the page to be read", async () => {
   expect(await value('(() => { const up = document.querySelector("#header h1 .up"); return up.scrollWidth <= up.clientWidth && up.clientWidth > 20; })()')).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("an archived page is only read, also by who opens pages to write them", async () => {
+  await guri.call("PUT /wiki/mode", { mode: "source" }, person);
+  await guri.call("POST /wiki/pages", { name: "gone", text: "three" }, person);
+  await guri.call("PATCH /channels/:channel", { channel: "wiki/gone", status: "archived" }, person);
+  await click("#left .row .open", "Wiki");
+  await click(".linked", "Gone");
+  await has(".wiki .archived");
+  await has(".part.body .text", "three");
+  expect(await value('Boolean(document.querySelector(".part.writable"))')).toBe(false);
+  expect(errors).toEqual([]);
+});
