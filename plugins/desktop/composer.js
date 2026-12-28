@@ -60,7 +60,8 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "on" }));
   return col({ wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16, round: true })),
-    col({ maxw: wide, wide: true },
+    // With a key each one stays the same when something comes before it, or the field would lose the keys.
+    col({ key: "composer", maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
       col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "lying" }),
@@ -70,11 +71,15 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
           ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
+<<<<<<< HEAD
       col({ wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "strong", fill: "raised", shadow: LOW, pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "link", with: "draft" }),
+=======
+      col({ key: "around the box", wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "field", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "focus", with: "draft" }),
+>>>>>>> look-rest
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         // On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it.
         tall ? [col({ wide: true, pl: 17, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), send)]
-          : row({ wide: true, middle: false },
+          : row({ key: "field and buttons", wide: true, middle: false },
             col({ w: WORDS - 1, end: true, pl: 7, pb: 7 }, add),
             col({ grow: 1, basis: 0, shrink: true, pr: 6, py: 11.75 }, input),
             col({ end: true, pr: 7, pb: 7 }, send))), words && col({ pin: [0, 0, null, 0] }, wordsNode(app, words)))));
