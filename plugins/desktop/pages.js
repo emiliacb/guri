@@ -95,8 +95,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" }))),
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
-  // Where it can be written its title does not scroll, so it is always seen. What the bar says first starts where the text does, as in the page.
-  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 12)))), row({ px: OUT, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
+  // Where it can be written its bar does not scroll. What it says first starts where the text does, as in the page.
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 12)))), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, middle(top), restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: OUT, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 6 }, row({ middle: false, grow: 1, shrink: true, maxw: wide + 12, tall: true }, center), aside, corner);
 }

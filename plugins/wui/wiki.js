@@ -35,7 +35,7 @@ function holdPlace(text, writer) {
   const page = text.closest(".page");
   if (!page?.scrollTop || !text.checkVisibility()) return () => {};
   const all = wordsIn(text);
-  const from = page.getBoundingClientRect().top + page.clientHeight / 4; // the title and the bar will cover what is above
+  const from = page.getBoundingClientRect().top + page.clientHeight / 4; // the bar will cover what is above
   const at = all.findIndex((words) => topOf(words) >= from);
   if (at < 0) return () => {};
   const start = all[at].data.trim().split("\n")[0].slice(0, 40);
@@ -157,7 +157,7 @@ export function createWiki(app, navigation, on) {
     const heading = element("h1");
     const header = Object.assign(element("header", "", bar.node, heading), { bar, heading });
     retitles(heading);
-    new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
+    new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${bar.node.offsetHeight}px`)).observe(bar.node); // what is written is never below it
     return element("div", "", header, archived, body);
   }
 
