@@ -14,7 +14,7 @@ const PREFERENCES = { credentials_enable_service: false, profile: { password_man
 
 const FASTER = 20; // what moves in the page
 
-export { PORT, URL };
+export { FASTER, PORT, URL };
 
 /** The server apart of a gateway, which serves the page. */
 export const servePage = (guri, port = newPort()) => ({

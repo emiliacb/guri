@@ -27,10 +27,6 @@
 .phone-bar .formats { min-width: 0; }
 
 @media (max-width: 759.98px), (pointer: coarse) { .kind { height: 40px; } }
-[data-phone] .page-bar { position: fixed; z-index: 2; inset: auto 0 calc(100dvh - var(--height) + var(--low)); margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-[data-phone] .page-bar::after { display: none; }
-[data-phone] .wiki header:not(:has(~ .writable .writer:focus-within)) .page-bar { display: none; } /* it is over the keyboard, and goes with it */
+[data-phone] .page-bar { margin-inline: 0; }
 [data-phone] .page-bar .kind { display: none; }
 [data-phone] .page-bar .formats > ui-tooltip-trigger { display: contents; }
-[data-phone] .wiki:has(.writable .writer:focus-within) .late { bottom: calc(58px - var(--under)); }
-[data-phone] .of-pages:has(.writable) { scroll-padding-block: 64px 116px; }

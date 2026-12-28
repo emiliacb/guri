@@ -26,8 +26,8 @@ test("while there is no channel, its place over the field is gray", async () => 
   const [text, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
   await shot("label-none");
-  expect(terminal.shown().split("\n").at(-1)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
+  expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
   expect((await colors()).split("|")[0]).not.toBe(text);
@@ -228,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Leave the channel");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Leave the channel"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Change picture"); // the last ones are below
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Change picture,Leave the channel"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {

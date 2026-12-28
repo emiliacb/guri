@@ -119,6 +119,8 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   user-select: none;
 }
 
+.avatar.pictured { position: relative; display: inline-grid; place-items: center; }
+.locked { position: absolute; right: -4px; bottom: -4px; padding: 2px; border-radius: 50%; background: var(--fill); color: var(--quiet); }
 .avatar.medium { width: 26px; height: 26px; }
 .avatar.big { width: 34px; height: 34px; }
 /* There is something new for the person: the only mark of the sidebars. It has the color of what waits only where an agent waits. */

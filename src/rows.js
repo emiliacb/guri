@@ -109,7 +109,7 @@ export function seenBy(guri, person) {
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
+    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
   const host = hosts.length > 1 || !guri.hosts.isUsable(runs, person) ? runs : undefined;
@@ -134,7 +134,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },

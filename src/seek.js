@@ -4,7 +4,7 @@ import { isWithin } from "./inside.js";
 import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, textOf } from "./operators.js";
 import { bare, byLevel, isPath, whole } from "./places.js";
 import { when } from "./thread.js";
-import { titleOf, viewOf } from "./view.js";
+import { pictureIn, titleOf, viewOf } from "./view.js";
 import { fullnameOf, shownName, shownPlace, userName } from "./who.js";
 
 /** What the place of the next message says while there is none. */
@@ -61,7 +61,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);
     const above = place.name.split("/").slice(0, -1).join("/");
-    return { id: place.id, title: title === place.name ? foundAs(title) : title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: [fullnameIn(place.name), PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "")].filter(Boolean).join(" · ") };
+    return { id: place.id, picture: place.picture, title: title === place.name ? foundAs(title) : title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: [fullnameIn(place.name), PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "")].filter(Boolean).join(" · ") };
   }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
   const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[stateOf(place)] ?? 2;
@@ -79,7 +79,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** One that the gateway found: a message, or a channel with something of a plugin. */
   const foundItem = ({ channel, message, title, where, text, at }, marks) => ({
-    id: `found ${message ?? `in ${channel}`}`, title, marks, icon: message ? "message" : viewOf(app.views(), app.placeName(channel))?.icon ?? "hash",
+    id: `found ${message ?? `in ${channel}`}`, title, marks, picture: message ? undefined : pictureIn(app, app.placeName(channel)), icon: message ? "message" : viewOf(app.views(), app.placeName(channel))?.icon ?? "hash",
     help: [message && shownPlace(app, app.placeName(channel)), message ? shownName(app, where, at) : where, at && when(at), text].filter(Boolean).join(" · "), run: () => message ? find({ id: message, channel }) : go(channel),
   });
 
@@ -212,6 +212,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const above = app.placeName(id);
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
+    },
+    /** Where what is written runs, over the button of the computer. */
+    openHosts() {
+      const all = app.hosts(here()).map((one) => ({ ...one, title: one.short, help: "" }));
+      const start = app.computer().value;
+      openList((text) => {
+        const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
+        return found.length ? found : [NOBODY];
+      }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
     },
     /**
      * @param {string} [given] what is already written, like #trips/

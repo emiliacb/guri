@@ -21,6 +21,8 @@
 .thin .facts small { width: 84px; }
 .thin .thin-at { width: 104px; }
 .entry .news { margin-right: 14px; }
+.entry.dragged { opacity: 0.4; }
+.row-fly .entry.thin { margin: 0; background: var(--fill); box-shadow: var(--floating); }
 @media (max-width: 759.98px) { /* the buttons go below the text, which would have no room next to more than one */
   .entry:has(.acts > :nth-child(2)) { flex-wrap: wrap; }
   .entry:has(.acts > :nth-child(2)) .open { flex-basis: 100%; }
@@ -32,6 +34,7 @@
   .entry.thin:hover, .entry.thin:has([aria-haspopup][aria-expanded="true"]) { background: var(--hover); }
   .thin:not(:hover, :focus-within, .chosen) .extra:not([aria-expanded="true"]) { visibility: hidden; } /* its room stays, so the columns are at the same place */
 }
+.entry.thin.aimed { background: var(--hover); box-shadow: 0 0 0 2px var(--accent); }
 [data-by="pointer"] .thin.chosen:not(:hover, :focus-within) .extra:not([aria-expanded="true"]) { visibility: hidden; }
 [data-by="keys"] .list-top .acts.chosen { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 759.98px) {

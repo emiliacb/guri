@@ -11,7 +11,7 @@
  */
 import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
-import { EMPTY, FIELDS } from "./db.js";
+import { FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { fullNameFor } from "./fullname.js";
@@ -30,7 +30,7 @@ import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
 import { partOf, seenBy } from "./rows.js";
-import { picturesPaths, savePicture } from "./pictures.js";
+import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
@@ -151,7 +151,7 @@ export function createPaths(guri) {
     if ((profile !== undefined && agent.model) || model || (!tool && (status !== undefined || before !== undefined))) needAdmin(who, "change an agent");
 
     guri.checkModel(model);
-    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), fullname: fullNameFor(guri, fullname, agent, who), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), fullname: fullNameFor(guri, fullname, agent, who), model: model || undefined, color: hex || undefined, picture, profile: profile === "-" ? "" : profile }, actorOf(who));
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -351,9 +351,7 @@ export function createPaths(guri) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
-        if (picture === "") throw new Fatal(EMPTY, 400);
-        const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
-        const { name, profile } = editAgent({ ...changes, picture: file }, who);
+        const { name, profile } = editAgent({ ...changes, picture: await pictureFor(guri, picture) }, who);
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
         return `${name}: ${profile ?? "it has no profile"}`;
       },
@@ -488,18 +486,21 @@ export function createPaths(guri) {
       },
     },
     "PATCH /channels/:channel": {
-      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "before?"],
-      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
-      call: `{channel?, name?, favorite?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
+      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "picture?", "before?"],
+      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it, but not the picture. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The picture is only of a channel that is not inside another one: the bytes of an image in base64, 4 MB at most, or - for its icon again. The status of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
+      call: `{channel?, name?, favorite?, picture?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it, but not the picture. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. picture is only of a channel that is not inside another one: the bytes of an image in base64, 4 MB at most, or - for its icon again. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
-      run({ channel, name, before, favorite, ...changes }, who) {
+      async run({ channel, name, before, favorite, picture, ...changes }, who) {
         if (![undefined, null, "", true, false].includes(favorite)) throw new Fatal("favorite is true or false", 400); // here, or what comes before it would be saved
         const id = needPlace(channelOf(channel, who));
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
+        const path = guri.channelPath(id);
 
-        if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
+        if (picture !== undefined) needPictured(guri, path, personOf(who));
+        if (given.status !== undefined && guri.agentIn(path, personOf(who))) needAdmin(who, "change the status of an agent");
+        const file = await pictureFor(guri, picture);
         if (name) guri.rename(id, String(name), actorOf(who));
-        guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
+        guri.editChannel(id, { ...given, favorite, picture: file, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },

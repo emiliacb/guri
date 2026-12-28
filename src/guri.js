@@ -258,7 +258,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
- * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
+ * @property {string} [plus] its title in the + of the field, for a route that a person can reach. The channel on their screen comes in `channel`, and the text that it returns is written where they write
+ * @property {string} [shortcut] for one with `plus`: its keys, like main+shift+u, where main is the main key of each person
+ * @property {string} [icon] for a view, or one with `plus`: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {ViewAction[]} [adds] for a view: what the menu of its part makes, and a button over a list, like a new folder
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
@@ -295,7 +297,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * that go on, and the ones that come later.
  * One with an `icon`, by its name, is a single line, as in a list of files: at the right it has its `facts`, which are columns, so an empty one
  * keeps its place, and when it was `at`. Its actions after the first are in a menu, and not in buttons.
- * @typedef {{ id: string | number, title: string, text?: string | any[], icon?: string, facts?: string[], at?: number, count?: number, status?: string, inside?: ViewRow[], folds?: boolean, actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
+ * One with `drop` takes the ones of the list that do not fold, with the mouse or the keys, as a column of a board takes a card.
+ * @typedef {{ id: string | number, title: string, text?: string | any[], icon?: string, facts?: string[], at?: number, count?: number, status?: string, inside?: ViewRow[], folds?: boolean, drop?: { path: string, input?: Record<string, any>, as: string }, actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
  */
 /**
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
@@ -444,6 +447,9 @@ export class Guri extends Db {
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
     .map(({ path, view, kind = "list", icon, place, channel, short, adds, in: word }) => ({ path, title: view, kind, icon, place, channel, short, adds, in: word }));
 
+  /** What the plugins put in the + of the field, for a person. */
+  additions = (person) => [...this.paths.values()].filter(({ plus, by }) => plus && this.can({ person }, by)).map(({ path, plus, icon, shortcut }) => ({ id: path, title: plus, image: icon, keys: shortcut }));
+
   // The agents and the settings
 
   /** What answers for a bot. Nothing for a person. */
@@ -575,11 +581,11 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS and the `picture` to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, favorite, ...changes }, person, by = person) {
+  editChannel(id, { status, before, favorite, picture, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
@@ -591,7 +597,7 @@ export class Guri extends Db {
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (isColumn) this.chats.put(id, clean.status, by);
-    this.editRow("channels", id, clean, by);
+    this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);

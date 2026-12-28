@@ -112,4 +112,17 @@ test("the name, the face and the quote of a message are pressed on 44 points", a
   for (const selector of ["#thread .who .face", "#thread .side .face", "#thread button.quoted:not([hidden])"]) expect([selector, await reach(selector)]).toEqual([selector, true]);
 });
 
+test("the channels that a message opened are a line that unfolds in its place, and one of them goes to it", async () => {
+  for (const name of ["prices", "texts", "photos"]) guri.create(`sales/${name}`, "emilia");
+  await has("#thread .opened-go", "and 1 more");
+  expect(await value('document.querySelectorAll("#thread .opened-go").length')).toBe(1);
+  await tap("#thread .opened-go");
+  await has("#thread .opened-go[aria-expanded=true]");
+  await has("#thread .opened-go", "photos");
+  expect(await value('[document.querySelectorAll("#thread .opened-go").length, [...document.querySelectorAll(".drawer, .menu, .popup")].filter((one) => one.checkVisibility()).length]')).toEqual([4, 0]);
+  await opens("#sales");
+  await tap("#thread .opened:last-child .opened-go", "photos");
+  await opens("#sales/photos");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

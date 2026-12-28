@@ -200,6 +200,7 @@ export function turnOn(boat, options = {}, dir = createData()) {
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
   guri.config.plugins = { boat: { url: boat.url, ...options } };
   guri.config.defaults.bots = ["guri", "helper"];
+  guri.config.defaults.host = "boat"; // without it Auto takes a place that needs no key
   guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();

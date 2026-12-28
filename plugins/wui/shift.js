@@ -35,6 +35,21 @@ export function keptIn(stage, mouse, free, wide) {
   return Math.max(0, Math.min(innerWidth - wide, inside));
 }
 
+/** What is seen of a row under the hand, over all of the page. */
+export function copyOf(node, wide) {
+  const copy = Object.assign(element("div", "fly row-fly", node.cloneNode(true)), { ariaHidden: "true", popover: "manual" });
+  copy.style.width = `${wide}px`;
+  document.body.append(copy);
+  copy.showPopover();
+  return copy;
+}
+
+/** It goes from the hand to where it is left, or back. */
+export function land(copy, left, top) {
+  const lands = copy.animate([{ transform: copy.style.transform }, { transform: `translate(${left}px, ${top}px)`, opacity: 0.4 }], { duration: isCalm() ? 0 : LANDS_MS, easing: "ease-out" });
+  lands.onfinish = () => copy.remove();
+}
+
 /**
  * @param {object} options
  * @param {any} options.navigation
@@ -53,10 +68,7 @@ export function createShift({ navigation, stage, places, on }) {
 
   function lift({ node, row, where, x, y }) {
     const { left, top, width } = node.getBoundingClientRect();
-    const copy = Object.assign(element("div", "fly row-fly", node.cloneNode(true)), { ariaHidden: "true", popover: "manual" });
-    copy.style.width = `${width - BESIDE}px`;
-    document.body.append(copy);
-    copy.showPopover();
+    const copy = copyOf(node, width - BESIDE);
     node.classList.add("dragged");
     document.documentElement.classList.add("carries");
     carried = { node, row, where, copy, list: node.parentNode, by: { x: x - left, y: y - top } };
@@ -103,7 +115,7 @@ export function createShift({ navigation, stage, places, on }) {
     const { node, row, where, copy, to } = carried;
     const mark = document.querySelector(".row.before, .row.after") ?? (isLeft && to?.isFavorites ? to.node : node);
     const { left, top, height } = mark.getBoundingClientRect();
-    const goes = `translate(${left}px, ${mark.classList.contains("after") ? top + height : top}px)`;
+    const down = mark.classList.contains("after") ? top + height : top;
     carried = undefined;
     unmark();
     node.classList.remove("dragged");
@@ -116,8 +128,7 @@ export function createShift({ navigation, stage, places, on }) {
     if (isLeft && to?.isSame) moving.leave();
     else if (isLeft && to?.isFavorites) moving.leave({ before: to.next?.row.channel ?? null });
     else moving.leave({ out: isLeft && Boolean(to) });
-    const lands = copy.animate([{ transform: copy.style.transform }, { transform: goes, opacity: 0.4 }], { duration: isCalm() ? 0 : LANDS_MS, easing: "ease-out" });
-    lands.onfinish = () => copy.remove();
+    land(copy, left, down);
     on.redraw();
   }
 
