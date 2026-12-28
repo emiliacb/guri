@@ -6,7 +6,7 @@ import { client, createGateway, until } from "../setup.js";
 import { ESCAPE, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, still, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, still, value, write } = createBrowser(guri);
 const terminal = createTerminal(guri);
 const desktop = createDesktop(guri);
 const soon = Date.now() + 2 * 86_400_000;
@@ -122,4 +122,27 @@ test("in the window it has the same line", async () => {
   await desktop.press(`Add ${id}`);
   await until(() => answerOf(id)?.accepted, "it is added");
   await until(() => desktop.nodes().some(({ key }) => key === `task ${id}`), "the way to its chat");
+});
+
+test("in the three screens the offer of an agent says that it suggests to ask, and only who accepts it asks", async () => {
+  const mine = guri.enter("@guri", "emilia");
+  const id = guri.dispatch({ channel: mine, author: "emilia", content: { quiet: true, text: "I still miss the contract of ana", offer: { to: "ana", goal: "Send the signed contract", until: soon, offered: "guri" } } }).id;
+  const says = "guri suggests asking ana: Send the signed contract";
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  for (let i = 0; i < 2; i++) await press("Escape"); // the menu of the phone
+  await value('document.querySelector("textarea").focus()');
+  await write("@guri");
+  await opens("@guri");
+  await has(".offer", says);
+  await inThemes("page-agent-offer");
+  await desktop.press("@guri");
+  await desktop.sees(says);
+  await terminal.press("\x0b", "@guri\r");
+  await terminal.sees(says);
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/terminal-agent-offer.txt`, terminal.shown());
+  await click(".offer-act", "Add");
+  await until(() => answerOf(id)?.accepted, "it is added");
+  expect(guri.chats.rowOf(answerOf(id).channel)).toMatchObject({ agent: "ana", by: "emilia" });
+  await terminal.sees("→ ana: Send the signed contract");
 });

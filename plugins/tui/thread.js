@@ -1,10 +1,53 @@
 /** The rows of a conversation, and where there is something to do in them. */
-import { offerOf, pagesOf, pagesPath } from "guri/ui";
+import { createDrawn, cutOf, offerOf, pagesOf, pagesPath, threadOf } from "guri/ui";
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { OFFER_ACTS, messageRows, openedRows, opening } from "./message.js";
 import { safe } from "./text.js";
+
+const PINNED = 4; // rows that the last question can have over the conversation
+
+/**
+ * Sets how far from the end the conversation is scrolled: what is being read stays still, also when something above or below it changes, and what was
+ * chosen is seen.
+ * @returns {(one: { start: number }) => number} how many rows are from where one starts to the end, without the `under` rows of the reply on its way
+ */
+export function holdScroll(thread, { state, all, under, room, chosenId, following }) {
+  const fromEnd = ({ start }) => all.length - start - (start > thread.split ? under : 0);
+  const read = thread.written.find(({ id }) => id === thread.read?.id);
+  if ((state.scroll || thread.wasCut) && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total;
+  thread.total = all.length;
+  thread.wasCut = thread.isCut;
+  const followed = following !== thread.followed && [...thread.written, ...thread.codes].find(({ id }) => id === chosenId);
+  if (followed) { // so all of it is seen, under what the top can have over it
+    const by = all.length - (followed.start > thread.split ? under : 0);
+    state.scroll = Math.max(Math.min(state.scroll, by - followed.end), by - room - followed.start + 1 + PINNED);
+  }
+  thread.followed = following;
+  state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
+  return fromEnd;
+}
+
+/** Which part of the conversation on the screen has its rows made: some of its messages, so a long one costs what a short one does. */
+export function createDrawnThread({ app, navigation, redraw }) {
+  let isReset = false; // it went to the end, so there is nothing to hold
+  const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => navigation.center.beside(), end: () => { app.state.scroll = 0; isReset = true; redraw(); } });
+  let channel;
+  return {
+    more: drawn.more,
+    toEnd: drawn.toEnd,
+    /** @returns {{ items: any[], above: boolean, isCut: boolean, isReset: boolean }} what cutOf() gives. With `isReset` it is the end, whatever was read before */
+    of(busy) {
+      if (channel !== app.state.channel) drawn.of(channel = app.state.channel);
+      const messages = app.messages(channel);
+      if (drawn.bring(messages)) [app.state.scroll, isReset] = [0, true];
+      const cut = { ...cutOf(navigation.opened(threadOf(messages, busy)), drawn.how()), isReset };
+      isReset = false;
+      return cut;
+    },
+  };
+}
 
 /**
  * @param {any[]} items what withOpened() gives
