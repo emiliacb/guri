@@ -16,6 +16,23 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
   .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
 
 /**
+ * The options for what the plugins of guri can hear in a channel, each one with a line `about` what it does and who else let it.
+ * @param {{ plugin: string, title: string, help: string, people: string[], on: string[] }[]} hearers
+ * @param {string} me
+ * @param {(plugin: string, on: boolean) => void} choose
+ */
+export const hearerOptions = (hearers, me, choose) => hearers.map(({ plugin, title, help, people, on }) => {
+  const others = people.filter((name) => name !== me);
+  const missing = others.filter((name) => !on.includes(name));
+  const mine = on.includes(me);
+  const said = [[others.filter((name) => on.includes(name)), "on"], [missing, "off"]].filter(([names]) => names.length).map(([names, is]) => `${names.join(", ")} ${names.length > 1 ? "have" : "has"} it ${is}.`);
+  return {
+    title, is: "hears", key: !mine ? "Off" : missing.length ? "Waiting" : "On", about: [`${help}.`, ...said].join("\n"),
+    inside: [true, false].map((is) => ({ title: is ? "On" : "Off", checked: is === mine, run: () => choose(plugin, is) })),
+  };
+});
+
+/**
  * The option for who is in a channel, with everybody of this guri: what each one gets there, and inside what can be changed. An agent that gets nothing
  * is subscribed by choosing something for it, and a person who is not there is added. What another person is told of is only theirs.
  * @param {{ agents: Record<string, string>, people: Record<string, boolean>, takes: string[], alerts?: string, usual: string }} row `agents` has the level of each one, and `people` whether each one is there, both by name. `takes` has who can be taken out by who looks
@@ -96,7 +113,7 @@ export function createAlerts({ call, placeName, notify }) {
     arrived = [];
     if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
     const text = (content.sticker ? `Sticker ${content.text}` : saidIn(content.text)).replace(/\s+/g, " ").trim();
-    notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
+    notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).replace(/[\ud800-\udbff]$/, "")}…` : text });
   }
 
   return {

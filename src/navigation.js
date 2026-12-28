@@ -70,7 +70,6 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     release();
     const word = start === "" ? app.views().find(({ path }) => path === center.shown()?.path)?.in : undefined; // only the whole search, of what is open
     if (start?.inside) seeker.openInside(start.inside);
-    else if (start?.rows) seeker.openRows(start);
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
@@ -310,7 +309,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => sides.where() && widen(sides.where(), to === sides.where() ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {
@@ -453,8 +452,6 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
     try {
       const place = readPlace(text);
-      const { title, missing } = (state.hosts[state.channel ?? state.to ?? ""] && app.host(state.channel ?? state.to)) || {};
-      if (missing && text && !place && !text.startsWith("/")) throw new Error(`${title} cannot be used now: ${missing}. Choose another place to run it`);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
       if (state.channel === null && text && !place) {
         if (!app.placeName(state.to)) {

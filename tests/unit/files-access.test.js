@@ -171,3 +171,19 @@ test("what a bot shares is of its person, so nothing waits to be read where nobo
   expect([message().author, message().content.data.bot]).toEqual(["ana", "guri"]);
   expect((await ana.ask("GET /channels")).filter(({ unseen }) => unseen)).toEqual([]);
 });
+
+for (const isSealed of [false, true]) test(`who becomes a guest reaches no file, and has them again as a member${isSealed ? ", also encrypted" : ""}`, async () => {
+  const { emilia, ana, share } = await start();
+  await share("ana");
+  const [{ id }] = await rows(ana);
+  await ana.ask(`POST /files/${id}/move`, { folder: "trips" });
+  if (isSealed) {
+    const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+    await emilia.ask("PUT /encryption", { code });
+    ana.token = (await client(guri).login("ana")).token;
+  }
+  await emilia.ask("PUT /agents/ana/role", { role: "guest" });
+  expect([(await ana.raw("GET /files")).status, (await ana.raw(`GET /files/${id}/file`)).status]).toEqual([403, 403]);
+  await emilia.ask("PUT /agents/ana/role", { role: "member" });
+  expect(JSON.stringify(await rows(await client(guri).login("ana")))).toContain("secret-plan.txt");
+});

@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, createRetitle, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createApp, createNavigation, createRetitle, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, roomOf, toggleTitles } from "./center.js";
@@ -24,8 +24,9 @@ import { recentRows } from "./recent.js";
 import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
-import { clean, fit, short } from "./text.js";
+import { clean, fit, safe, short } from "./text.js";
 import { threadRows } from "./thread.js";
+import { createTitles } from "./titles.js";
 import { createUndo, hintsNow } from "./undo.js";
 
 const WHEEL_ROWS = 3;
@@ -37,6 +38,7 @@ const IDLE_MS = 60_000; // without a key
 const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
+const UNDOES = "Ctrl+Z undoes it";
 const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
@@ -127,23 +129,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
   const drag = createDrag({ navigation });
-  const previews = createPreviews(app, {
-    onChange() {
-      stale = true;
-      redraw();
-    },
-  });
-  /** What an address of a page is called, once it is known. */
-  function titleOf(address) {
-    previews.ask(address);
-    return titleNow(address);
-  }
-  function titleNow(address) {
-    const card = previews.known(address);
-    if (!card) return undefined;
-    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
-    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
-  }
+  const { previews, titleOf, titleNow } = createTitles(app, refresh);
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
@@ -250,7 +236,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, index, row, part: row.of } }),
+        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, row, part: row.of } }),
       }),
     };
   }
@@ -262,11 +248,17 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     else if (!navigation.press(key) && typed) keys.write(typed);
   }
 
-  /** An arrow while a message is written again goes to another of its rows, and not to what was sent before. */
+  /** An arrow up or down goes to another row of what is written. From the first one and the last one it goes to what was sent before, but not while a message is written again. */
   function type(key, part) {
-    if (!editing.now() || (key !== "up" && key !== "down")) return keys.write(part);
+    const step = { up: -1, down: 1 }[key];
+    if (!step) return keys.write(part);
     const width = (stdout.columns || 80) - taken("left") - taken("right");
-    editor.cursor = moveIn({ text: editor.line.replaceAll(NEWLINE, "\n"), at: editor.cursor }, key === "up" ? -1 : 1, writesPage() ? roomOf(width) : width - Bun.stringWidth(labelOf(app.placeName(state.channel)))).at;
+    const text = editor.line.replaceAll(NEWLINE, "\n");
+    let at = writesPage() ? moveIn({ text, at: editor.cursor }, step, roomOf(width)).at
+      : inputRows(labelOf(app.titleOf(state.channel ?? state.to)), text, editor.cursor, width).near(step);
+    if (at === undefined && !editing.now()) return keys.write(part);
+    at ??= step < 0 ? 0 : text.length;
+    editor.cursor = at;
     redraw();
   }
 
@@ -303,11 +295,11 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const quoted = quoting && !navigation.editing.now() ? [rowOf(quoteRow(quoting, width - 2), { text: paint(90, " ✕"), run: () => { navigation.quoting.leave(); redraw(); } })] : [];
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
-    const { items, chosen } = navigation.drawer();
+    const { items, chosen, about } = navigation.drawer();
     const marked = selection.text();
     const [asks, telling] = view ? [] : [navigation.question.shown(), navigation.telling.shown()];
     const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
-    const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { about, pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
     options.push(...quoted, ...pieces);
     const computer = app.computer();
     moves = computer?.moves;
@@ -366,9 +358,9 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
     const host = computer?.host;
-    if (host && !view) status.push({ text: paint(90, `${short(clean(host.missing ? computer.where : host.title), 48)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
+    if (host && !view) status.push({ text: paint(host.missing ? 31 : 90, `${short(clean(host.missing ? computer.where : host.title), 48)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
-    if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
+    if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else if (state.notice) status.push(notice(state.notice));
@@ -380,7 +372,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, filters: does, views: app.views(), go: navigation.open, rename: () => navigation.retitle(state.channel), field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? view : undefined, filters: does, views: app.views(), go: navigation.open, rename: app.can("member") ? () => navigation.retitle(state.channel) : undefined, field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
@@ -484,7 +476,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       followSmall();
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
-        paste(pasted ?? "");
+        paste(safe(pasted ?? "")); // a control character would be a key for the editor
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
       else if (part === "\r" && !sends) continue;
