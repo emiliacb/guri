@@ -20,6 +20,7 @@ import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
+import { offersPaths } from "./offers.js";
 import { laterPaths } from "./later.js";
 import { membersPaths } from "./members.js";
 import { modelPaths } from "./models.js";
@@ -319,8 +320,7 @@ export function createPaths(guri) {
       call: "{channel}: stops a chat that you opened, also in the middle of a command. It keeps its messages and its files. Ask it what you want to know with POST /channels/:channel/questions, and to let it go on send it a message.",
       run({ channel }, who) {
         if (who.tool) return guri.chats.stop(channel, who);
-        const id = channelOf(channel, who);
-        const here = guri.turnsIn(id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const here = guri.turnsIn(channelOf(channel, who)).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
         if (here.length && !mine.length) throw new Fatal(`only ${here[0].author} can stop it`, 403);
         for (const { stop } of mine) stop(who.person);
@@ -338,6 +338,7 @@ export function createPaths(guri) {
     },
 
     ...stickersPaths(guri, messageOf),
+    ...offersPaths(guri, messageOf),
     "GET /agents": { by: "person", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
       by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",

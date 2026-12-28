@@ -52,9 +52,11 @@ import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
+import { byActivity, byTime } from "./rows.js";
 import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
+import { createOffers } from "./offers.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
@@ -96,6 +98,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
+ *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
+ *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -117,6 +121,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {boolean} [quiet]
  * @property {string} [sticker]
  * @property {string} [name]
+ * @property {import("./offers.js").Offer} [offer]
+ * @property {string} [hears]
+ * @property {boolean} [on]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -218,6 +225,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
+ * @property {number} [heard] the message that a plugin hears now, in the name of who wrote it
  * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
@@ -287,24 +295,6 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 
 export const cut = (value, max) => value.length <= max ? value : `${value.slice(0, max)}\n[cut: ${value.length - max} more characters]`;
-/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
-function byTime(level) {
-  const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
-  const isByHand = level.every(({ last }) => last <= moved);
-  const placeOf = ({ position, last }) => isByHand ? position ?? last : last;
-  return level.sort((a, b) => placeOf(b) - placeOf(a));
-}
-
-/**
- * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
- * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
- */
-function byActivity(level) {
-  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
-  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
-  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
-  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
-}
 
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
@@ -390,6 +380,7 @@ export class Guri extends Db {
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);
+    this.offers = createOffers(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     this.later = createLater(this);
@@ -916,6 +907,7 @@ export class Guri extends Db {
     this.needAccounts(author, this.wakes(text, path, author, quote));
     const message = this.dispatch({ channel, author, content: { text, via, quote, sticker, host: this.hosts.choose(host, author, { id: channel, path }) } });
     this.pump();
+    this.offers.hear(message);
     return message;
   }
 
@@ -926,11 +918,12 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, sticker }, edited: { versions } = { versions: 1 } } = message;
+    const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;
+    if (offer && !offer.answer) this.alter(id, { offer: null }); // its goal says what the text said before
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
     this.refreshViewOf(changed.path);
@@ -945,7 +938,7 @@ export class Guri extends Db {
     if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.alter(id, { text: null, host: null });
+    this.alter(id, { text: null, host: null, offer: null });
     this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
