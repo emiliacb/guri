@@ -16,8 +16,10 @@ export function saidApart(text, shown) {
  * @param {object} options
  * @param {any} options.app what createApp() gives
  * @param {() => void} options.redraw
+ * @param {boolean} [options.terminal] whether it is one, which has options that no other screen can use
  */
-export function createPanel({ app, redraw }) {
+export function createPanel({ app, redraw, terminal = false }) {
+  const usable = (options) => options.filter((one) => terminal || !one.terminal).map((one) => one.items ? { ...one, items: one.items.map((item) => ({ ...item, options: usable(item.options) })) } : one);
   let sections = [];
   let error = "";
   let stale = true;
@@ -28,7 +30,7 @@ export function createPanel({ app, redraw }) {
   function load() {
     stale = false;
     return asked = app.call("GET /settings").then((data) => {
-      [sections, error] = [data.sections.map((one) => one.name === live.name && live.section || one), ""];
+      [sections, error] = [data.sections.map((one) => one.name === live.name && live.section || { ...one, groups: one.groups.map((group) => ({ ...group, options: usable(group.options) })) }), ""];
       live.at = 0;
     }, ({ message }) => { error = message; })
       .then(() => { asked = undefined; redraw(); });
