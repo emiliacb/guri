@@ -7,7 +7,6 @@ const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
 const SIDE = 8; // before it
 const GAP = 8; // after it
-export const INSIDE = SIDE + LEAD + GAP + STEP; // where the words of what a link has inside start
 const AIR = 12; // over the name of what is below it
 const JOB = 48;
 const LINE = 17; // of what a chat says
