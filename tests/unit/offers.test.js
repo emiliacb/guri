@@ -489,6 +489,7 @@ test("the line of an offer says who suggests it and who is asked, until it is an
   expect(["guri", "emilia"].map((to) => line({ to, offered: "guri" }))).toEqual(["guri suggests this for guri: it is sent", "guri suggests this for emilia: it is sent"]);
   expect(line({ to: "ana", plugin: "ears" })).toBe("ana: it is sent");
   expect(line({ to: "ana", offered: "guri", answer: { by: "emilia", accepted: true, channel: 1 } })).toBe("ana: it is sent");
+});
 
 test("who is taken out of a channel and added again is not heard until they turn it on again", async () => {
   const { emilia, ana } = await enter();
