@@ -25,6 +25,12 @@ export const KNOWN = [
   { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, #recent .said, .option small", limit: 93 },
   { why: "the list of places begins between two device pixels, and each one takes another", at: ".stays ui-command", limit: 420 },
   { why: "what is picked of a line goes to the end of its last space in the page, and only to half of it in the window", at: ".body p", limit: 368 },
+  { why: "what is picked in the name over the field is as tall as its letters in the page, and as its line in the window", at: ".over ui-command", limit: 335 },
+  { why: "the field of a long text is in one of the boxes below, with its glow", at: ".setting.writing", around: 4, limit: 160 },
+  { why: "the boxes of the settings, in the middle of the window, begin between two device pixels, and each one takes another, which is seen in their corners", at: ".settings", around: 2, limit: 185 },
+  { why: "the same boxes, behind what is asked", at: ".backdrop", limit: 63 },
+  { why: "a menu is where the mouse is, between two device pixels, and each one takes another", at: ".menu", limit: 22 },
+  { why: "a dialog is in the middle of the window, and its buttons begin between two device pixels", at: ".dialog .button", limit: 39 },
   { why: "a hint is in a whole device pixel in the window, and between two of them in the page", at: ".tooltip", around: 1, limit: 540 },
 ];
 
