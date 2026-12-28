@@ -17,7 +17,8 @@
 .message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 calc(var(--words) - 34px); padding-top: 14px; font-size: 15px; }
 .message.again { padding-top: 10px; }
 .who { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; line-height: 1.35; }
-.who b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.who .face { max-width: calc(100% - 90px); } /* the time and what a phone has at the right fit beside a long name */
+.who b { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .message time { user-select: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .who small { font-size: 12px; user-select: none; }
 .face { min-width: 0; border-radius: var(--corner); cursor: pointer; }

@@ -49,7 +49,7 @@ test("one inside the conversation with an agent is a chat, so its goal is asked 
   };
   for (const way of Object.values(ways)) {
     await way();
-    await until(() => goal() === "The goal of @guri/my trip", () => `${goal()}: ${state.notice}`);
+    await until(() => goal() === "The goal of guri/my trip", () => `${goal()}: ${state.notice}`);
     navigation.finish(); // nothing is written yet
     expect(goal()).toBeDefined();
     navigation.leave();
@@ -58,14 +58,14 @@ test("one inside the conversation with an agent is a chat, so its goal is asked 
   submit("@guri/'my trip'");
   await until(goal);
   navigation.type("the hotel is booked");
-  expect(navigation.drawer().items).toMatchObject([{ title: "Create @guri/my trip", help: "the hotel is booked" }]);
+  expect(navigation.drawer().items).toMatchObject([{ title: "Create @Guri/my trip", help: "the hotel is booked" }]);
   navigation.press("enter");
   navigation.finish();
   await here("@guri/my trip");
   await settle(guri);
   expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", progress: { by: "emilia", agent: "guri", state: "needs" } });
   submit("@guri/'my trip'/hotel");
-  await until(() => goal() === "The goal of @guri/my trip/hotel");
+  await until(() => goal() === "The goal of guri/my trip/hotel");
   navigation.leave();
 });
 
@@ -122,7 +122,7 @@ test("a session without the password asks for it once, and then goes what waited
   lock();
   submit("@helper hello");
   await asked("your password");
-  expect(navigation.asking()).toMatchObject({ heading: "Write your password", about: expect.stringContaining("the one of Mine for @helper") });
+  expect(navigation.asking()).toMatchObject({ heading: "Write your password", about: expect.stringContaining("the one of Mine for helper") });
   expect(await navigation.connect("a wrong one")).toContain("Wrong");
   guri.sessions.waits.clear();
   navigation.submit(PASSWORD);
@@ -161,7 +161,7 @@ test("a name with spaces is completed with its quotes, and then Enter goes there
   field.value = '#terminal/"new trip"';
   expect(navigation.press("enter")).toBe(false);
   field.value = "hello @gu";
-  expect(navigation.drawer().items.map(({ word }) => word)).toEqual(["@guri"]);
+  expect(navigation.drawer().items.map(({ word }) => word)).toEqual(["@Guri"]);
 });
 
 test("another way to log in is linked from the settings, in the browser", async () => {

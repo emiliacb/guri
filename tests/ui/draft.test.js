@@ -63,7 +63,7 @@ test("a name is completed in the middle of a text, and that can be undone", asyn
   await press("ArrowLeft");
   await type("i");
   await press("Tab");
-  expect(await draft()).toStartWith("tell @guri ");
+  expect(await draft()).toStartWith("tell @Guri ");
   expect(await draft()).toEndWith(" of it");
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
   expect(await draft()).toBe("tell @guri of it");
@@ -153,7 +153,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "write", text: "hi" });
   await desktop.ask({ do: "key", key: "backspace" });
   await desktop.ask({ do: "key", key: "enter" });
-  await sent("@guri h");
+  await sent("@Guri h");
   const letters = async (text) => { for (const letter of text) await desktop.ask({ do: "write", text: letter }); };
   await letters("[[kit");
   await until(() => desktop.said("answer")?.card?.options?.[0]?.title === "Kitchen", () => `the page is offered: ${JSON.stringify(desktop.sent.filter(({ answer, plugin }) => answer || plugin))} ${desktop.text("draft")}`);

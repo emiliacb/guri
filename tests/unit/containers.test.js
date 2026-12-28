@@ -128,7 +128,7 @@ test("a container where an agent ran as root before is kept, and the page of the
   const guri = turnOn(there);
   await runs(guri, "true");
   const page = JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }));
-  expect(page).toContain("@guri in ");
+  expect(page).toContain("guri in ");
   expect(page).toContain("ran an agent as root before, and what that one changed can still read the keys that are used there");
   expect(there.boxes()).toHaveLength(1);
   close(guri);

@@ -57,7 +57,7 @@ test("Favorites is not there while it is empty where it is at first, and comes f
 
 test("the chats are at the right by their part, and not with the conversations", () => {
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
-  expect(titles()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
+  expect(titles()).toEqual(["#sales", "#zoo", "ana", "guri"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -191,7 +191,7 @@ test("over the chats of an agent is its conversation, the same one as at the lef
   expect(did).toEqual([`go ${row().id}`]);
   app.state.channel = row().id;
   expect(sides.sidebar("right").rows[sides.sidebar("right").current]).toMatchObject({ part: "chat" });
-  expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
+  expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("guri");
 });
 
 const inside = (count, above = "#sales", from = 100) => Array.from({ length: count }, (_, i) => ({ id: from + i, name: `${above}/s${i}`, usual: "all" }));

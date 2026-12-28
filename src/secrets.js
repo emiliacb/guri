@@ -1,4 +1,5 @@
 /** What is asked for and never stays in a channel: the account that a bot needs, the password that opens them, and what a route answers. */
+import { shownName } from "./who.js";
 /** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
 export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
@@ -34,7 +35,7 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
   /** What a screen says instead, with these same fields, when a session that began without the password needs it to open that account. */
   const locked = ({ bot, title }) => ({
     heading: "Write your password", label: "your password", send: "Open",
-    about: `You logged in without it, and it is what opens the accounts that you connected, like the one of ${title} for @${bot}. This screen asks for it only once.`,
+    about: `You logged in without it, and it is what opens the accounts that you connected, like the one of ${title} for ${shownName(app, bot)}. This screen asks for it only once.`,
   });
 
   /** What the person gave for the account. The message that was waiting for it goes after. */
@@ -45,7 +46,7 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
     try {
       await (heading ? app.call("PUT /sessions/current/password", { password: secret }) : app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret }));
       asking = undefined;
-      state.notice = pending || heading ? "" : `@${bot} can use your account now`;
+      state.notice = pending || heading ? "" : `${shownName(app, bot)} can use your account now`;
       if (pending) app.send(pending, channel, quoted);
     } catch (error) { if (asking) asking.problem = error.message; }
     redraw();
@@ -70,7 +71,7 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
   }
 
   app.onAccount = (account, pending, channel, quoted) => {
-    asking = { ...account, ...(account.locked && locked(account)), pending, channel, quoted, problem: "" };
+    asking = { ...account, called: shownName(app, account.bot), ...(account.locked && locked(account)), pending, channel, quoted, problem: "" };
     redraw();
   };
 

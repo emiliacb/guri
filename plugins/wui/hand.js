@@ -1,11 +1,12 @@
 /** The part of a sidebar that the mouse or a finger carries: from where it was taken to where it is left, or to where it is thrown. */
 import { element } from "./element.js";
+import { HOLD, openHeld } from "./menu.js";
 import { isCalm } from "./motion.js";
+import { phone } from "./phone.js";
 import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js";
 import { MOVE, Spring, THROWN, moveOf, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
-const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
 const PRESSED = 0.982;
 const CARRIED = 0.97;
 const TOGETHER = 0.32; // seconds to be a tab
@@ -343,7 +344,7 @@ export function createHand({ stage, parts, sides, on }) {
 
   // ─── What the mouse and the finger do ─────────────────────────────────────────────────────────
 
-  const holdStill = (event) => { if (stage.hand && event.cancelable) event.preventDefault(); };
+  const holdStill = (event) => { if ((stage.hand || press?.isHeld) && event.cancelable) event.preventDefault(); };
   addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
     isDropped = false;
     const head = target.closest?.(".part-top");
@@ -360,8 +361,16 @@ export function createHand({ stage, parts, sides, on }) {
     target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
     mine.timer = setTimeout(() => {
       if (press !== mine || stage.hand) return;
-      mine.isOn = true;
-      lift(id, mine.x, mine.y);
+      if (!phone.matches) {
+        mine.isOn = true;
+        return lift(id, mine.x, mine.y);
+      }
+      mine.isHeld = true; // on a phone it has its menu if it stays, and it is carried once it moves
+      mine.timer = setTimeout(() => {
+        if (press !== mine || stage.hand) return;
+        letGo();
+        openHeld(target, mine);
+      }, HOLD.menu - HOLD.ms);
     }, HOLD.ms);
   });
   stage.touched = ({ cancelable }) => { if (!cancelable && !stage.hand) letGo(); }; // it stops a list that still goes, and the browser keeps that finger for the scroll
@@ -376,9 +385,10 @@ export function createHand({ stage, parts, sides, on }) {
     }
     const far = Math.hypot(x - press.x, y - press.y);
     if (press.isOn) return;
-    if (press.isTouch) {
+    if (press.isTouch && !press.isHeld) {
       if (far > HOLD.still) letGo();
-    } else if (far >= START) {
+    } else if (press.isTouch ? far > HOLD.still : far >= START) {
+      clearTimeout(press.timer);
       press.isOn = true;
       lift(press.id, press.x, press.y); // from where it was pressed, or it would stay behind the hand
       if (stage.hand) Object.assign(stage.hand, { x, y });

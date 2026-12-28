@@ -57,10 +57,10 @@ test("the computer is only there while an agent is going to work", async () => {
   guri.onChange();
   await isComputer(false);
   await write("@ana");
-  await opens("@ana");
+  await opens("ana");
   await isComputer(false);
   await write("@guri");
-  await opens("@guri");
+  await opens("guri");
   await isComputer(true);
 }, 60_000);
 
@@ -121,7 +121,7 @@ test("on a phone too, also with a long name", async () => {
   await shot("long");
   await clear();
   await write("@guri");
-  await opens("@guri");
+  await opens("guri");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");

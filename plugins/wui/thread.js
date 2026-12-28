@@ -1,5 +1,5 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, emptyText, isAgent, offerOf, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, emptyText, isAgent, offerOf, pagesOf, pagesPath, shownName, shownPlace, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element, hide } from "./element.js";
@@ -20,7 +20,7 @@ const AT_END = 1; // pixels
 const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /** The picture or the name of who wrote, which opens their profile. */
-const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${name}` });
+const faceNode = (name, called, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${called}` });
 
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, ...more });
 
@@ -31,7 +31,7 @@ function messageNode() {
 
 /** @param {{ again: boolean, asks?: boolean, opened?: any[], picked?: any, takes?: boolean, where?: string }} how `opened` is the line and the rows of the channels that it is the first one of, `picked` the one that the keys chose, `takes` whether it waits and can be taken back, and `where` who it waits for */
 function updateMessage(node, message, { again: follows, asks, opened, picked, takes, where }, app, previews) {
-  const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
+  const { person, author, called, at, color, drawn: text, thread, content: { system, child, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, offered, acts] = body.children;
   const alone = system && !person;
@@ -40,11 +40,11 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
   node.message = message;
   for (const [kind, is] of Object.entries({ person, again, system: alone, waiting: message.waiting, changing: node.querySelector(":scope > .body.writing") })) node.classList.toggle(kind, Boolean(is));
   const headed = !again || asks; // one that stays at the top says who wrote it, also after another one of the same person
-  if (isNew(node, "who", [author, at, color, again, alone, headed])) {
+  if (isNew(node, "who", [author, called, at, color, again, alone, headed])) {
     const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    const face = () => faceNode(author, avatar(app, author, "big"));
+    const face = () => faceNode(author, called, avatar(app, author, "big"));
     side.replaceChildren(...(again ? [timeNode(), ...(headed ? [face()] : [])] : [face()]));
-    who.replaceChildren(...(headed ? [faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
+    who.replaceChildren(...(headed ? [faceNode(author, called, element("b", "", called)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
     who.hidden = !headed;
   }
   hide(acts, Boolean(child || (message.waiting && !takes)));
@@ -100,15 +100,16 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     const answers = isAgent(app, name.split("/")[0].slice(1));
     const progress = app.places().find(({ id }) => id === state.channel)?.progress;
     const beside = Boolean(navigation.center.beside());
+    const said = progress ? emptyText(app, progress) : shownPlace(app, name);
     empty.hidden = !isEmpty;
-    if (!isEmpty || !isNew(empty, "what", [state.channel, name, beside])) return;
+    if (!isEmpty || !isNew(empty, "what", [state.channel, name, said, beside])) return;
     empty.replaceChildren(...(beside ? [element("h2", "", "Nothing was written yet")] : progress ? [
       avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", emptyText(app, progress)),
+      element("p", "", said),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
-      element("h2", "", name.slice(1)),
+      element("h2", "", said),
       ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
@@ -185,9 +186,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
           updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
         }
-        if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
-        node.children[0].replaceChildren(faceNode(doing.bot, avatar(app, doing.bot, "big")));
-        node.querySelector(".who").replaceChildren(faceNode(doing.bot, element("b", "", doing.bot)));
+        const called = type === "reply" && shownName(app, doing.bot);
+        if (!called || !isNew(node, "who", [doing.bot, called, doing.color])) return;
+        node.children[0].replaceChildren(faceNode(doing.bot, called, avatar(app, doing.bot, "big")));
+        node.querySelector(".who").replaceChildren(faceNode(doing.bot, called, element("b", "", called)));
       },
     });
     tick();
@@ -215,13 +217,13 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
 
   /** The same that the keys do with a message, but it is changed in its place. */
   function showActs(from, node) {
-    const { id, author } = node.message;
+    const { id, called } = node.message;
     const does = navigation.center.stops().find((one) => one.id === `message ${id}`)?.does ?? [];
     const run = (key) => {
       navigation.center.run(`message ${id}`, key);
       on.redraw();
     };
-    openMenu(author, [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? node.querySelector(".edit").click() : key === "q" || key === "t" ? answer(id, key) : run(key) }))], from, { from, close: () => {} });
+    openMenu(called, [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? node.querySelector(".edit").click() : key === "q" || key === "t" ? answer(id, key) : run(key) }))], from, { from, close: () => {} });
   }
 
   /** Quotes a message, or answers it in a thread, which opens if it is there. The field gets the keys, also on a phone: what comes next is to write. */

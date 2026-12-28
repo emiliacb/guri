@@ -25,7 +25,7 @@ if (a) {
 The end [image 0123456789abcdef.jpg] **not closed`;
 
 export const WORDS = `The plan Two lines, with bold, italic, gone and code with spaces.
-The files some_file_name.js, src/*.js and __init__ stay, for @guri in #sales.
+The files some_file_name.js, src/*.js and __init__ stay, for @Guri in #sales.
 1. First, with a guide and a text that is long enough to go on in the next row of any screen that is not very wide
 ☑ done ☐ not yet 日本語 👩‍🚀 2. Then https://example.com/x_y.
 js if (a) { run("<img src=x onerror=broken()>", "a line of code that is so long that it does not fit in a narrow page, or in a terminal"); }

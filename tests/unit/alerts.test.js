@@ -55,7 +55,7 @@ test("nobody chooses for a channel where they are not, and a bot has nobody to n
 /** The text of the notification of a message. */
 async function notified(content) {
   const shown = Promise.withResolvers();
-  createAlerts({ call: async () => {}, placeName: () => "#trip", notify: shown.resolve }).add({ channel: 1, author: "ana", content, notify: "new" });
+  createAlerts({ call: async () => {}, called: (name) => name, drawn: (text) => text, placeName: () => "#trip", notify: shown.resolve }).add({ channel: 1, author: "ana", content, notify: "new" });
   return (await shown.promise).text;
 }
 
