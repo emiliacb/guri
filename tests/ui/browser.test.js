@@ -254,9 +254,8 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await press("ArrowLeft");
   while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await shot("notes");
-  await mouse("mouseMoved", await value('(() => { const { x, y } = document.querySelector("#left .chosen .extra").getBoundingClientRect(); return { x: x + 4, y: y + 4 }; })()'), "none");
-  await until(() => value('document.querySelector(".tooltip[data-open]")?.textContent === "throw awayx"'), "what the button does");
-  await clickOn("#left .chosen .act", "x");
+  await click('#left .chosen .act[aria-label="What to do with it"]');
+  await click(".menu .item", "Throw away");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");
   await shot("question");
   await still();
