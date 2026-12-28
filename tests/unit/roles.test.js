@@ -264,8 +264,8 @@ test("an agent that is not accepted gets nothing there by another way", async ()
   const given = guri.dispatch({ channel: 1, author: "helper", content: { text: "@guri run it", sent: true, asked: id }, read: id });
   const [message] = guri.find("m.id = ?", given.id);
   const row = { ...message, asks: true, host: "here" };
-  expect(guri.hosts.ofTurn("guri", [row])).toBe("shut");
-  const who = { tool: true, bot: "helper", person: "emilia", starter: "emilia", channel: 1, host: "shut", work: { rows: [row] } };
+  expect(guri.hosts.ofTurn("guri", [row])).toBe("here shut");
+  const who = { tool: true, bot: "helper", person: "emilia", starter: "emilia", channel: 1, host: "here shut", work: { rows: [row] } };
   expect(() => guri.hosts.forChat("here", who)).toThrow("you do not run in");
   expect(() => guri.later.save("routines", { text: "@guri run it", first: Date.now(), every: "once" }, { ...who, work: undefined })).toThrow(REFUSED);
   await guri.call("POST /routines", { first: "09:00", every: "once", text: "@guri call the bank", host: "here" }, { person: "emilia" });

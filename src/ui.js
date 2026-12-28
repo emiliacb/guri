@@ -406,7 +406,8 @@ export function createApp(where, { state, quit }) {
     host(channel) {
       const hosts = placesOf(channel);
       const there = channel == null ? app.me().host : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
-      const name = there && (state.hosts[channel ?? ""] ?? there);
+      const picked = state.hosts[channel ?? ""];
+      const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
@@ -414,12 +415,16 @@ export function createApp(where, { state, quit }) {
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
-      const hosts = placesOf(channel);
-      return [...hosts, ...(hosts.some(({ name }) => name === now.name) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one.name === now.name && !one.missing, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
-        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
-        state.hosts[channel ?? ""] = one.name;
+      const picked = state.hosts[channel ?? ""] ?? "auto";
+      const shut = now.missing && now.name === rows.channel.get(channel)?.shut;
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead ?? (shut && { skipped: now.title });
+      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
+      const option = (name, title, why) => ({ title, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
+        state.hosts[channel ?? ""] = name;
+        if (why) return tell(why);
         tell("");
-      } }));
+      } });
+      return [option("auto", auto, shut && `${now.title} cannot be used now: ${now.missing}`), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
@@ -445,10 +450,16 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
-      const host = app.host(channel) && state.hosts[channel];
+      let host = app.host(channel) && state.hosts[channel];
+      const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
+      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
+        state.hosts[channel] = "auto";
+        return Promise.resolve(false);
+      }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };
