@@ -10,7 +10,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, computerKey, readJson, writeWhole } from "guri";
-import { describe } from "./nono.js";
+import { describe } from "./machine.js";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others

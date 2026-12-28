@@ -199,8 +199,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
  *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
- *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] }, temporary?: string[] } }} Whole
- * Where nono runs, a program with something of `hide` in its `env` needs `credential`, or the turn ends. `temporary` are the variables that say it where its temporary files go.
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
+ * Where nono runs, a program with something of `hide` in its `env` needs `credential`, or the turn ends.
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -967,7 +967,7 @@ export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
-export { RELEASE, getRelease, hasRelease } from "./nono.js";
+export { RELEASE } from "./nono.js";
 export { underOf } from "./outside.js";
-export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
+export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, NAMES, computerKey, computerOf, isPath, need, readJson, writeWhole };

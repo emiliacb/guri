@@ -15,7 +15,6 @@ import { protect } from "./nono.js";
 
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
-const HOST_MS = 500;
 const ENDING_MS = 3_000; // less than what the service of a machine can wait before it ends all by force
 const MOST_CHARS = 1_000_000; // of the body of a request to the API
 const folder = process.argv[2];
@@ -103,7 +102,6 @@ async function serveApi() {
     reply(answered.status, answered.body);
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  guard?.reach(server.address().port);
   const env = { GURI_URL: `http://127.0.0.1:${server.address().port}`, GURI_TOKEN: token };
   /** Changes the program that is going to run, which loop() reads after it too: what it prints is cleaned of the token. */
   return (program) => {
@@ -113,8 +111,8 @@ async function serveApi() {
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command, env, input, only, hide, maxChars, credential, keys = [], temporary = [] }) {
-  const own = { ...env, ...Object.fromEntries(guard?.temporary ? temporary.map((name) => [name, guard.temporary]) : []) };
+async function runWhole({ command, env, input, only, hide, maxChars, credential, keys = [] }) {
+  const own = { ...env };
   if (guard && credential) {
     const { url, substitute } = await guard.proxy(credential, own[credential.env]);
     Object.assign(own, { [credential.env]: substitute, [credential.base]: url });
@@ -123,7 +121,7 @@ async function runWhole({ command, env, input, only, hide, maxChars, credential,
     process.stdout.write(`${JSON.stringify({ fatal: `${command[0]} would get its key where the agent can read it: its plugin has to say it in credential` })}\n`);
     end(1);
   }
-  const { command: [name, ...args], env: given } = guard?.wrap([guard.find(command[0]), ...command.slice(1)], own) ?? { command, env: { ...process.env, ...own } };
+  const { command: [name, ...args], env: given } = guard?.wrap(command, own) ?? { command, env: { ...process.env, ...own } };
   const program = spawn(name, args, { env: given, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told
@@ -143,18 +141,6 @@ async function runWhole({ command, env, input, only, hide, maxChars, credential,
   } finally { running.delete(program); }
 }
 
-/** Ends the turn if the host takes away the file of GURI_WHILE, as one does whose machine is also of other programs, so it does not stop. */
-function watchHost() {
-  const { GURI_WHILE: path } = process.env;
-  delete process.env.GURI_WHILE;
-  if (!path) return;
-  const look = setInterval(() => {
-    if (existsSync(path)) return;
-    clearInterval(look);
-    process.emit("SIGTERM");
-  }, HOST_MS);
-}
-
 /** What the gateway answered and nobody read can have a token of the environment of a command. */
 function end(code) {
   guard?.close();
@@ -168,7 +154,6 @@ process.on("SIGTERM", async () => {
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
-watchHost();
 guard = await protection();
 const withApi = await serveApi();
 await loop(ask, (program) => program.only ? runWhole(withApi(program)) : run(withApi(program)));

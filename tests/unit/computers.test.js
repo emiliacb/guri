@@ -1,4 +1,4 @@
-/** A computer of a person, over the port of a gateway, with the nono of tests/nono.js, which closes nothing. What the real one closes is in tests/real. */
+/** A computer of a person, over the port of a gateway, with the machine of tests/machine.js and the nono of tests/nono.js, which close nothing. What the real ones close is in tests/real. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
@@ -6,17 +6,20 @@ import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
 import { at, runs } from "../boat.js";
 import { newFolder } from "../folders.js";
+import { openMachine } from "../machine.js";
 import { openNono } from "../nono.js";
 import { close, createGateway, provider, say, until } from "../setup.js";
 
 const on = test.skipIf(process.platform !== "darwin"); // where agents can run
 const included = { ...RELEASE };
 let nono;
+let machine;
 beforeAll(() => {
   nono = openNono();
   Object.assign(RELEASE, nono.release);
 });
 afterAll(() => {
+  machine?.close();
   Object.assign(RELEASE, included);
   nono.close();
 });
@@ -41,8 +44,8 @@ const helps = async (guri, person) => (await mine(guri, person)).map(({ help }) 
 /** What `guri join` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
 async function connect(guri, code, { folder = newFolder(), unix, person } = {}) {
   const computer = { folder, asked: 0, said: [] };
-  const { openComputer, ALONE } = await guri.plugins.load("nono");
-  ALONE.ms = 100;
+  const { openComputer, LINUX } = await guri.plugins.load("machine");
+  machine ??= openMachine(LINUX);
   computer.stop = await openComputer({
     url: guri.url, unix, plugins: { root: guri.plugins.root, own: join(folder, "plugins") }, print: (text) => computer.said.push(text),
     openTerminal: () => ({ ask: async () => { computer.asked++; return code; }, close() {} }),
@@ -53,12 +56,12 @@ async function connect(guri, code, { folder = newFolder(), unix, person } = {}) 
 
 const placeOf = ({ folder }) => join(folder, "computer", readdirSync(join(folder, "computer"))[0]);
 const tokenOf = (computer) => join(placeOf(computer), "token.json");
-const homesOf = (computer) => existsSync(join(placeOf(computer), "agents-here")) ? readdirSync(join(placeOf(computer), "agents-here"), { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => join(placeOf(computer), "agents-here", name)) : [];
+const homesOf = (computer) => existsSync(join(placeOf(computer), "homes")) ? readdirSync(join(placeOf(computer), "homes"), { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => join(placeOf(computer), "homes", name)) : [];
 const isRunning = (text) => Bun.spawnSync(["pgrep", "-f", text]).stdout.toString() !== "";
 
 test("a computer that cannot keep the agents apart says so, and does not join", async () => {
   const guri = openGateway();
-  const { openComputer } = await guri.plugins.load("nono");
+  const { openComputer } = await guri.plugins.load("machine");
   const { platform } = process;
   Object.defineProperty(process, "platform", { value: "linux" });
   try {
@@ -70,7 +73,7 @@ test("a computer that cannot keep the agents apart says so, and does not join", 
 on("a code adds a computer once, only for who asked for it, and it needs https", async () => {
   const guri = openGateway();
   const code = await codeOf(guri);
-  const { openComputer } = await guri.plugins.load("nono");
+  const { openComputer } = await guri.plugins.load("machine");
   await expect(openComputer({ url: "http://guri.example.com", plugins: { own: newFolder() } })).rejects.toThrow("https");
   const computer = await connect(guri, code);
   await expect(guri.call("POST /computers", { code, name: "other" })).rejects.toThrow("that code is not valid");
@@ -238,7 +241,7 @@ on("what is asked for while a computer is away waits for it, and it comes back w
 test("turning the plugin off and on brings back only what there was", async () => {
   const guri = openGateway();
   const own = () => JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins;
-  for (const on of [false, true]) await guri.call("PUT /plugins/:name", { name: "nono", on }, { person: "emilia" });
+  for (const on of [false, true]) await guri.call("PUT /plugins/:name", { name: "machine", on }, { person: "emilia" });
   expect(own()).toEqual({ computers: {} });
   end(guri);
 });
@@ -247,7 +250,7 @@ on("guri join asks for the code in the terminal, says its name and how loaded it
   const guri = openGateway();
   const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "join", guri.url, "--dir", newFolder()], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
   await until(async () => await helps(guri) === "Connected", "it is there", 8_000);
-  const { nameHere } = await guri.plugins.load("nono");
+  const { nameHere } = await guri.plugins.load("machine");
   await until(() => guri.hosts.titleOf("computer", "emilia") === nameHere(), "its name");
   const [{ groups }] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
   const [box] = groups.flatMap(({ options }) => options).find(({ type }) => type === "map").around;

@@ -1,0 +1,10 @@
+[Unit]
+Description=One thing that the gateway asks
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/local/bin/node --disable-sigusr1 /usr/local/lib/guri/guest.js
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+KillMode=process

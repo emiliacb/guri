@@ -132,7 +132,7 @@ const nearIn = (dir) => ({
 const { readPaths } = Guri.prototype;
 Guri.prototype.readPaths = function () {
   readPaths.call(this);
-  if (!this.config.plugins?.nono) for (const path of this.paths.keys()) if (path.startsWith("host/nono/")) this.paths.delete(path); // it is on by itself in a Mac, and it runs things
+  if (!this.config.plugins?.machine) for (const path of this.paths.keys()) if (path.startsWith("host/machine/")) this.paths.delete(path); // it is on by itself in a Mac, and it runs things
   for (const [path, one] of Object.entries(nearIn(this.dir))) this.paths.set(path, { ...one, path }); // after the ones of the plugins, which Auto takes first
 };
 

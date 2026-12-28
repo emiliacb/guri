@@ -11,10 +11,8 @@ export const WORKSPACE = 'mkdir -p "$HOME/workspace" && cd "$HOME/workspace" || 
  * keys, are the ones of the system, not ones that an agent put somewhere.
  */
 export const CLEAN = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset BASH_ENV; export NODE_OPTIONS=--disable-sigusr1'; // or a command could make a node with a key listen for a debugger
-/** In a script, the node of the machine: GURI_NODE is the one that its host chose, where `node` can be a script that reads what an agent wrote in its home. */
-export const NODE = '"${GURI_NODE:-node}"';
 /** The command of a node that runs a script of guri which gets keys, with its debugger closed to a signal if that node can: not all have the flag. */
-export const nodeOf = (script) => ["/bin/sh", "-c", 'f=--disable-sigusr1; n=${GURI_NODE:-node}; "$n" $f -e 0 >/dev/null 2>&1 || f=; exec "$n" $f -e "$1"', "node", script];
+export const nodeOf = (script) => ["/bin/sh", "-c", 'f=--disable-sigusr1; node $f -e 0 >/dev/null 2>&1 || f=; exec node $f -e "$1"', "node", script];
 const THEIRS = "/home/*|/root/*|/tmp/*|/var/tmp/*|/dev/shm/*"; // where an agent can write
 /** Leaves in `bin` the whole path of a program that gets a key, or ends if the agent could have put it there. */
 const safe = (name) => `bin=$(command -v ${quote(name)}) && for one in "$bin" "$(readlink -f "$bin")"; do case $one in ${THEIRS}) false ;; /*) ;; *) false ;; esac || { echo "$one can be written by the agent, so it gets no key" >&2; exit 1; }; done || { echo ${quote(`${name} is not there to run`)} >&2; exit 1; }`;

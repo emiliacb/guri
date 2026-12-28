@@ -78,7 +78,7 @@ export function toChat(rows, finished, images) {
 }
 
 /**
- * Runs a program of a plugin on this machine. What a bot decides only runs here under nono, which the plugin puts before.
+ * Runs a program of a plugin on this machine. Never one that a bot decides.
  * @param {Program} program
  * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}

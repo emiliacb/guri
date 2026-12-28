@@ -1,5 +1,5 @@
 /**
- * What `guri join <address>` does: it connects this computer to a gateway, and runs the commands of its agents, each one in its folder. The gateway only
+ * What `guri join <address>` does: it connects this computer to a gateway, and runs the commands of its agents in a Linux machine, each one in its place. The gateway only
  * says the command and whose it is: this computer puts its own nono around all of them, because it does not trust the gateway either. So a whole turn,
  * whose program comes from the gateway and has to be outside of nono, does not run here.
  *
@@ -8,7 +8,7 @@
 import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Fatal, loadHere, readJson, underOf, writeWhole } from "guri";
-import { lacks, list, nameHere, run, takeOver } from "./nono.js";
+import { lacks, list, nameHere, run } from "./machine.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -146,7 +146,6 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
     }
   }
 
-  takeOver(dir);
   const beat = setInterval(send, BEAT_MS);
   void stay().finally(() => clearInterval(beat));
   return () => {
