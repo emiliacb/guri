@@ -171,6 +171,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
 
     stage.lay(groups(), isElsewhere ? { now: true } : how);
     hand.settle();
+    stage.sides.left.divider.classList.toggle("seen", Boolean(shown.left.carried));
     if (isElsewhere) scroller.scrollTop = tops.get(roots[0]) ?? Math.min(scroller.scrollTop, stage.partOf("channels")?.y.to ?? 0);
     if (says.textContent !== (shown.left.says || shown.right.says)) says.textContent = shown.left.says || shown.right.says;
     for (const [selector, apart] of [[".me", "me"], [".go-settings", "settings"]]) navs.left.querySelector(selector)?.classList.toggle("chosen", shown.left.rows[shown.left.chosen]?.apart === apart);

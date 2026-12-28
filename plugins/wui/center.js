@@ -85,11 +85,13 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   const wiki = createWiki(app, navigation, { ...on, reveal });
   const draw = { ...DRAW, pages: wiki.draw, places: drawPlaces };
   /** What a view of pages has while none is open, and below it its column, where there is no room for one. */
-  function drawPlaces(into, { title, start, isBeside }) {
+  function drawPlaces(into, { title, start, under, isBeside }) {
     if (start) {
-      if (!into.start) into.prepend(into.start = element("div", "view-start", element("h1"), element("div", "lists")));
-      const [heading, lists] = into.start.children;
+      if (!into.start) into.prepend(into.start = element("div", "view-start", element("h1"), element("div", "lists"), element("h2")));
+      const [heading, lists, pages] = into.start.children;
       heading.textContent = title;
+      pages.textContent = under;
+      pages.hidden = !under;
       if (isNew(into.start, "rows", start)) lists.replaceChildren(...start.map(listNode));
     }
     if (!isBeside && places().parentElement !== into) into.append(places());
