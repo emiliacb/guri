@@ -1,4 +1,5 @@
 /** The door: the name and the password, another way to log in, or for who was invited, the password that they choose. */
+import { problemAt } from "/ui.js";
 import { element } from "./element.js";
 import { askWays } from "./ways.js";
 import "./sdk.js";
@@ -9,20 +10,41 @@ function labeled(label, input) {
   return element("ui-field", "", element("ui-field-label", "", label), element("ui-input", "", Object.assign(input, { required: true })));
 }
 
+/** Says that the gateway does not answer, until the person asks for it again. */
+function away(door, name) {
+  const retry = Object.assign(element("button", "button primary", "Retry"), { type: "button" });
+  door.replaceChildren(element("div", "", element("h1", "", problemAt(name, { away: true })), element("ui-button", "", retry)));
+  retry.focus();
+  return new Promise((done) => { retry.onclick = done; });
+}
+
+/** Gets in with the session that this tab kept, which only a 401 ends: a proxy can answer another thing while its gateway starts. @param {() => string} nameOf the gateway @returns {Promise<boolean>} whether it goes on */
+export async function enter(door, app, token, nameOf) {
+  for (;;) {
+    try {
+      await app.login({ token });
+      return true;
+    } catch (error) {
+      if (error.status === 401) return false;
+      await away(door, nameOf());
+    }
+  }
+}
+
 /**
  * Asks until the gateway says yes.
  * @param {HTMLElement} door
  * @param {any} app
- * @param {{ path: string, finish: () => Promise<any> }} [back] a login with another service that the page comes back from
+ * @param {{ back?: { path: string, finish: () => Promise<any> }, person?: string, nameOf: () => string }} from `back` is a login with another service that the page comes back from, `person` who was here before, and `nameOf` gives the name of the gateway
  * @returns {Promise<(() => Promise<any>) | undefined>} what is left to do once the person is in
  */
-export async function login(door, app, back) {
+export async function login(door, app, { back, person = "", nameOf }) {
   const code = new URLSearchParams(location.hash.slice(1)).get("invite") ?? undefined; // of an invitation, which the server never sees there
   const device = `a browser on ${SYSTEMS[navigator.platform] ?? navigator.platform.split(" ")[0]}`;
   const ways = await askWays(app.call);
   const { first } = code ? await app.call("POST /invites/read", { code }).catch(() => ({})) : {};
   const labelOf = ({ title }) => code ? `Choose it and link ${title}` : `Log in with ${title}`;
-  const name = Object.assign(element("input"), { autocomplete: "username", autocapitalize: "off", spellcheck: false });
+  const name = Object.assign(element("input"), { value: code ? "" : person, autocomplete: "username", autocapitalize: "off", spellcheck: false });
   name.setAttribute("autocorrect", "off");
   const password = Object.assign(element("input"), { type: "password", autocomplete: code ? "new-password" : "current-password" });
   const send = Object.assign(element("button", "button primary", code ? "Choose my password" : "Log in"), { type: "submit" });
@@ -37,14 +59,14 @@ export async function login(door, app, back) {
     ...(ways.length ? [element("p", "hint", hint)] : []));
 
   door.replaceChildren(form);
-  name.focus();
+  (name.value ? password : name).focus();
   return new Promise((done) => {
     async function attempt(work) {
       if (buttons.some((one) => one.hasAttribute("disabled"))) return;
       for (const one of buttons) one.setAttribute("disabled", "");
       problem.textContent = "";
       try { done(await work()); } catch (error) {
-        problem.textContent = error.message;
+        problem.textContent = problemAt(nameOf(), error);
         password.select();
       }
       for (const one of buttons) one.removeAttribute("disabled");
@@ -53,13 +75,13 @@ export async function login(door, app, back) {
     form.onsubmit = (event) => {
       event.preventDefault();
       const { way } = event.submitter ?? {};
-      attempt(async () => {
+      void attempt(async () => {
         await app.login({ name: name.value.trim(), password: password.value, code, device });
         history.replaceState(null, "", location.pathname);
         return way && (() => app.goOut(way.path, { password: password.value }));
       });
     };
     if (!code) for (const one of others) one.onclick = () => attempt(() => app.goOut(one.way.path, { device }));
-    if (back) attempt(async () => { await app.login({ token: (await back.finish()).token }); });
+    if (back) void attempt(async () => { await app.login({ token: (await back.finish()).token }); });
   });
 }

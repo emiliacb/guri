@@ -29,9 +29,9 @@ export const open = () => ({ open: ${JSON.stringify(ADDRESS)} });`);
 });
 
 afterAll(() => {
-  page.close();
   desktop.stop?.();
   terminal.screen?.kill();
+  return page.close();
 });
 
 test("the page opens it", async () => {

@@ -89,7 +89,6 @@ test("going to another channel leaves the message as it was", async () => {
 test("a page is changed where it is read, and what was being written comes back after", async () => {
   await press("\x15");
   await click("Wiki");
-  await click("   Wiki"); // the first page, below the title
   await sees("Eat fish");
   await click("Edit");
   await sees("Writing Wiki");
@@ -100,8 +99,11 @@ test("a page is changed where it is read, and what was being written comes back 
   await press("\r");
   await sees("Writing Wiki");
   await press("\x15\r");
-  await sees("write something, or press Escape");
-  await press(ESCAPE);
+  await sees("Nothing here yet");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await press("Eat fish and rice\r");
+  await sees("Eat fish and rice");
   await until(() => !seen().includes("Writing Wiki"));
   expect(textOf(inside.part)).toBe("Eat fish and rice");
 });

@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use crate::drag::Ghost;
 use crate::places::Places;
+use crate::draw::ends;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
@@ -53,6 +54,8 @@ pub struct Ui {
     /// Which one it is, and how many times its text changed.
     is: u64,
     pub edits: u64,
+    /// Whether an accent or another letter is half written.
+    pub composing: bool,
     pub parts: HashMap<String, Value>,
     /// What the fields show of other pages, by whether it is the draft and the path.
     embeds: HashMap<(bool, String), Value>,
@@ -186,7 +189,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -359,6 +362,9 @@ impl Ui {
                         self.places.hear(&tree, self.by_keys);
                         tx.request_poll();
                     }
+                    if value.as_str() == Some("said") {
+                        ends::keep(self.parts.get("said"), &tree, tx);
+                    }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
@@ -413,6 +419,13 @@ impl Ui {
                 "last" if HAS_CORE => {
                     let end = plain(&self.note).len();
                     self.note.note.select(end, end);
+                }
+                "reopen" if HAS_CORE && !self.shows_draft && !self.composing && value.get("n").and_then(Value::as_u64) == Some(self.edits) => {
+                    let (old, text) = (plain(&self.note), string(value, "text").replace("\r\n", "\n"));
+                    let at = cursor_in(&old, &text, self.note.note.head);
+                    self.note.note.open(string(value, "text"));
+                    self.note.note.select(at, at);
+                    self.text_changed(tx);
                 }
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
@@ -525,4 +538,22 @@ fn pick(what: Value, tx: &mut Tx) {
 pub fn files(what: &Value, paths: &[std::path::PathBuf]) {
     let paths: Vec<Value> = paths.iter().map(|path| Value::from(path.to_string_lossy().into_owned())).collect();
     say(json!({ "act": what.get("do").cloned().unwrap_or_default(), "files": Value::Array(paths) }));
+}
+
+/// As cursorIn() of src/editing.js, in bytes.
+fn cursor_in(old: &str, next: &str, at: usize) -> usize {
+    let start = old[..at].rfind('\n').map_or(0, |end| end + 1);
+    let (row, line) = (old[..at].matches('\n').count(), old[start..].split('\n').next().unwrap_or(""));
+    let lines: Vec<&str> = next.split('\n').collect();
+    if let Some(same) = (0..lines.len()).filter(|&i| lines[i] == line && !line.trim().is_empty()).min_by_key(|i| i.abs_diff(row)) {
+        return lines[..same].iter().map(|one| one.len() + 1).sum::<usize>() + at - start;
+    }
+    let mut from: usize = old.chars().zip(next.chars()).take_while(|(one, other)| one == other).map(|(one, _)| one.len_utf8()).sum();
+    let mut kept: usize = old[from..].chars().rev().zip(next[from..].chars().rev()).take_while(|(one, other)| one == other).map(|(one, _)| one.len_utf8()).sum();
+    if from < old.len() || from < next.len() {
+        from = old[..from].rfind(char::is_whitespace).map_or(0, |space| space + old[space..].chars().next().map_or(0, char::len_utf8));
+        let tail = &old[old.len() - kept..];
+        kept = tail.find(char::is_whitespace).map_or(0, |space| tail.len() - space);
+    }
+    if at <= from { at } else if at >= old.len() - kept { at + next.len() - old.len() } else { from }
 }

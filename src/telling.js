@@ -67,7 +67,7 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
   /** What can be said now, the first the one that is most likely. */
   function movesOf(channel) {
     const { isMine, isAlone, isOver, state: is } = chatOf(channel) ?? {};
-    const says = (title, one) => ({ title, is: one, run: () => { tell(channel, one); } });
+    const says = (title, one) => ({ title, is: one, run: () => { void tell(channel, one); } });
     const writes = (title, one) => ({ title, is: one, run() {
       if (state.channel !== channel) go(channel);
       state.quoting = undefined;
@@ -100,7 +100,7 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
     if (!chat || isAsked()) return undefined;
     const { channel, is } = now() ?? {};
     if (!is) return { says: lineOf(chat), choices: movesOf(state.channel).map((one, i) => ({ ...one, primary: !i && chat.isMine && !chat.isOver })) };
-    const times = is === "waits" ? timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { wait(channel, at); } })) : [];
+    const times = is === "waits" ? timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })) : [];
     return { says: WORDS[is][0], choices: [...times, { title: "Cancel", run: leave }] };
   }
 
@@ -110,7 +110,7 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
     shown, now, leave,
     pick: (index) => shown()?.choices[index]?.run(),
     /** The same as options of the chat, where the times are inside. */
-    options: (channel) => movesOf(channel).map((one) => one.is === "waits" ? { title: one.title, is: one.is, inside: [...timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { wait(channel, at); } })), { title: "Another time", run: one.run }] } : one),
+    options: (channel) => movesOf(channel).map((one) => one.is === "waits" ? { title: one.title, is: one.is, inside: [...timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })), { title: "Another time", run: one.run }] } : one),
     /** What the field says while nothing is written. */
     placeholder: () => now() && WORDS[now().is][1],
     /** What was written is what they say. False if it is only a message. */
@@ -125,7 +125,7 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
       }
       const before = writing;
       writing = undefined;
-      (at ? wait(channel, at) : tell(channel, is, { text })).then((taken) => {
+      void (at ? wait(channel, at) : tell(channel, is, { text })).then((taken) => {
         if (taken || state.channel !== channel || field.text()) return;
         writing = before;
         field.set(text);

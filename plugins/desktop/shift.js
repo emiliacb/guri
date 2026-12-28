@@ -2,31 +2,36 @@
 
 const FAVORITES = "favorites";
 
-/** Where a row can be left, with the line that the program draws between two. `at` is its number in the part. */
-const landing = (side, front, at) => ({ takes: ["land", side, front], place: { column: front, in: "", at, any: front === FAVORITES } });
+/** Where a row can be left, with the line that the program draws between two. `at` is its number in the part when it was drawn, which only says if what is left goes below it. */
+const landing = (side, front, id, at) => ({ takes: ["land", side, front, id, at], place: { column: front, in: "", at, any: front === FAVORITES } });
 
 export function createShift(navigation) {
   const { moving } = navigation;
   let isCarrying = false;
 
-  /** The row is left before the one that is in the `slot` of a part. Without one it is left where it was, or in a part that is not its own. */
-  function land(side, front, { id, column }, slot) {
+  /** The row is left on another one of a part, in a `slot` over or below it. Without one it is left where it was, or in a part that is not its own. */
+  function land(side, front, on, at, { id, column }, slot) {
     const { rows, groups } = navigation.sidebar(side);
     const own = groups.find((one) => one.front === front)?.rows ?? [];
     if (slot === undefined) return moving.leave({ out: front !== column });
-    if (front === FAVORITES) return moving.leave({ before: own[slot]?.channel ?? null });
+    const there = own.findIndex((row) => row.id === on);
+    if (there < 0) return moving.leave();
+    const next = own[there + (slot > at ? 1 : 0)];
+    if (front === FAVORITES) return moving.leave({ before: next?.channel ?? null });
+    navigation.click(side, id, { index: next ? rows.indexOf(next) : rows.indexOf(own.at(-1)) + 1 }); // before Favorites goes away, which changes the numbers of the rows
     moving.leave();
-    navigation.click(side, id, { index: own[slot] ? rows.indexOf(own[slot]) : rows.indexOf(own.at(-1)) + 1 });
   }
 
   return {
     /** What a row needs so the mouse can take it, and leave another one there. */
     of: (row, side, front, at) => ({
       ...(moving.canTake(row) && { carries: { to: "land", id: row.id, column: front, at: moving.canMove(row) ? at : undefined }, tells: ["carry", side, row.id] }),
-      ...((moving.canMove(row) || front === FAVORITES) && landing(side, front, at)),
+      ...((moving.canMove(row) || front === FAVORITES) && landing(side, front, row.id, at)),
     }),
     /** What all of Favorites needs, also while none of its rows is seen. */
     under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
+    /** Whether a part can be a tab. */
+    joins: (part) => navigation.parts.joins(part, []),
     /** Whether the first page of a part would be a favorite if it is left there. */
     favors: (part) => Boolean(navigation.parts.favors(part)),
     /** The favorite that is in a `slot` of a side, or none for the end. */
@@ -36,11 +41,11 @@ export function createShift(navigation) {
       land,
       "land in favorites": () => moving.leave({ before: null }),
       "take out": () => moving.leave({ out: true }),
-      /** @param {"start" | "dropped" | "escaped" | "left"} step how the program says that it begins and how it ended */
+      /** @param {"start" | "end"} step What was left somewhere was said before its end, and the rest goes back. */
       carry(side, id, step) {
         isCarrying = step === "start";
         if (isCarrying) moving.take(navigation.sidebar(side).rows.find((row) => row.id === id));
-        else moving.leave({ out: step === "left" });
+        else moving.leave();
       },
       "over favorites": moving.over,
     },

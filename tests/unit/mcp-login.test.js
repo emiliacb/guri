@@ -41,7 +41,7 @@ test("a person logs in with their browser, and then the server works", async () 
   expect(asks.policy).toContain("frame-ancestors 'none'");
   expect(fake.tokens.size).toBe(0); // nothing is done until they say yes
   await expect(run("notes")).rejects.toThrow("has to log in");
-  const logins = async () => (await emilia.ask("GET /settings?section=accounts")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options.filter(({ name }) => name.startsWith("mcp.")).map(({ title, change }) => [title, change.path])));
+  const logins = async () => (await emilia.ask("GET /settings?section=plugins/mcp")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options.filter(({ name }) => name.startsWith("mcp.")).map(({ title, change }) => [title, change.path])));
   expect(await logins()).toEqual([]);
   expect((await visit(yesIn(asks))).text).toContain("emilia can use notes in guri now");
   expect(await run("notes")).toContain("you said hi");

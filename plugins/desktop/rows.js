@@ -7,6 +7,7 @@ const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
 const SIDE = 8; // before it
 const GAP = 8; // after it
+export const INSIDE = SIDE + LEAD + GAP + STEP; // where the words of what a link has inside start
 const AIR = 12; // over the name of what is below it
 const JOB = 48;
 const LINE = 17; // of what a chat says
@@ -15,29 +16,30 @@ const AROUND = 90; // what is not for it in a sidebar
 const ONLY = 46; // how high what chooses the agent is
 
 /** The key of what draws a row. */
-export const keyOf = ({ id, part, header }) => id === "me" ? id : `${part ? "work" : "row"} ${part && header ? part : id}`;
+export const keyOf = ({ id, part, header }) => ["me", "settings"].includes(id) ? id : `${part ? "work" : "row"} ${part && header ? part : id}`;
 
 const ringed = ({ chosen }) => chosen && { ring: true };
 const optionsOf = ({ id }, where, side) => ["options", id, where, side];
 
 const newsDot = (key, props) => dot("accent", { key, label: "Something new", role: "status", ...props });
 
+/** What folds and unfolds what a row, or the link of a part, has inside. */
+export const turn = (id, isOpen) => row({ key: `turn ${id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(isOpen), do: ["unfold", id] }, arrow(isOpen, { size: 15, lit: "text" }));
+
 /** What is at the end of a row: whether there is something new, and with the mouse over it, its options and what shows what it has inside. */
 const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
   item.fresh && newsDot(`new in ${item.id}`, { unhovered: true, pin: [8.5, 4, null, null] }),
   row({ pin: [0, 0, 0, null], hovered: true },
     !(item.empty && item.does) && act("more", "What to do with it", optionsOf(item, `more ${item.id}`, side), { key: `more ${item.id}` }),
-    item.more && row({ key: `turn ${item.id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(item.unfolded), do: ["unfold", item.id] }, arrow(item.unfolded, { size: 15, lit: "text" }))));
+    item.more && turn(item.id, item.unfolded)));
 
 /** A field to write a name, in the place of the row that gets it. */
 const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
 
-/** The icon of a row. One inside another has none, and one of a view has a dot. */
 function leadOf(app, item) {
-  const { apart, isPage, view, more, depth, name } = item;
-  if (apart === "favorite" && isPage) return icon("book", { size: 15, color: "faint" });
-  if (more && view || depth) return undefined;
-  if (view) return col({ w: 5, h: 5, radius: 3, round: true, fill: "faint" });
+  const { icon: own, depth, name } = item;
+  if (depth) return undefined;
+  if (own !== undefined) return own ? icon(own, { size: 15, color: "faint" }) : col({ w: 5, h: 5, radius: 3, round: true, fill: "faint" });
   return name.startsWith("@") ? avatar(app, name) : icon(item.private ? "lock" : "hash", { size: 15, color: "faint" });
 }
 
@@ -50,7 +52,7 @@ function placeRow(app, item, how, side) {
     do: ["row", id, side], ...(!(item.empty && item.does) && { alt: optionsOf(item, undefined, side) }), ...(!depth && { enter: "line" }),
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
-  text(item.view || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
+  text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
   row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true })),
   tail(item, side));
 }
@@ -60,7 +62,7 @@ const moreRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: SIDE + 
   text(item.title, { size: 12, color: "faint", lit: "text" }), text(item.count, { size: 12, color: "faint", tabular: true }));
 
 /** What folds what is archived in a channel, or the rows of a state. */
-const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, px: SIDE, gap: 4, radius: CORNER.medium, wide: true, role: "button", label: item.title, expanded: !item.folded, ...ringed(how), do: ["row", item.id, side], group: true },
+const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: item.depth ? SIDE + LEAD + GAP + item.depth * STEP : SIDE, pr: SIDE, gap: 4, radius: CORNER.medium, wide: true, role: "button", label: item.title, expanded: !item.folded, ...ringed(how), do: ["row", item.id, side], group: true },
   arrow(!item.folded, { size: 13, lit: "text" }), text(item.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), item.folded && text(item.count, { size: 12, weight: 500, color: "quiet", tabular: true, lit: "text", pl: 4 }));
 
 /** The channel that has all the list. */
