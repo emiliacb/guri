@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, blockOf, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
@@ -245,10 +245,11 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const answer = asked?.choices[asked.chosen]?.number;
     const picked = state.channel === null && navigation.picked();
     const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(center.seen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    const [, heading] = /^heading (\d+)$/.exec(next) ?? [];
-    const isWritten = navigation.center.shown()?.page?.mode !== "preview" && writer.isReady();
+    const [, kind, which] = /^(heading|block) (\S+)$/.exec(next) ?? [];
+    const page = navigation.center.shown()?.page;
+    const isWritten = kind && page?.mode !== "preview" && writer.isReady();
     if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
-    else if (next !== reached && next) window.send(heading && isWritten ? { heading: Number(heading) } : { [heading ? "top" : "reveal"]: next });
+    else if (next !== reached && next) window.send(!isWritten ? { [kind ? "top" : "reveal"]: next } : kind === "heading" ? { heading: Number(which) } : { line: (blockOf(writer.text(), which) ?? blockOf(page.body.text, which))?.at });
     [reached, found] = [next, navigation.center.found()];
     const agent = state.only ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
