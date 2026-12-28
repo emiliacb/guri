@@ -136,7 +136,11 @@ Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) 
 export function openGuri(dir, key) {
   const guri = new Guri(dir, key);
   guris.set(dir, guri);
-  Object.assign(guri.core, nearIn(dir));
+  const { readPaths } = guri;
+  guri.readPaths = () => {
+    readPaths.call(guri);
+    for (const [path, one] of Object.entries(nearIn(dir))) guri.paths.set(path, { ...one, path }); // after the ones of the plugins, which Auto takes first
+  };
   guri.readPaths();
   let program;
   guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
