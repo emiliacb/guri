@@ -366,7 +366,7 @@ impl Places {
     pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
         let at = (left + START).max(LIGHTS);
         let name = self.column.map(|column| left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE) + self.words);
-        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP) - 6.0)) // the box of the name has 6 before its words
+        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP)))
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.

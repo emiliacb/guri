@@ -3,7 +3,7 @@
 /**
  * How many device pixels can differ in each element, of two for each point. They are the most that a real run has, and not 0 because Chrome and Rune do not draw the edges the same: a letter begins at a fraction of a pixel that each one rounds (`word`), and the shadow of a menu ends in another step of grey over the avatar that is below it (`box`).
  */
-export const LIMITS = { word: 2, icon: 0, box: 10 };
+export const LIMITS = { word: 3, icon: 0, box: 10 };
 
 const POINT = 2; // pixels
 

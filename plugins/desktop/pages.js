@@ -17,11 +17,11 @@ export const pageKey = (channel) => `page of ${channel}`;
 
 /** Edit goes to write, and Done goes back to reading. */
 const modeButton = (mode) => mode === "preview"
-  ? button("", ["center", "write"], "", { small: true, icon: "edit", key: "mode", label: "Edit", help: "Edit", gap: 0, px: 8 })
+  ? button("", ["center", "write"], "", { small: true, icon: "edit", key: "mode", label: "Edit", help: "Edit", gap: 0, px: 10, sign: 16 })
   : button("Done", ["center", "done"], "", { small: true, key: "mode", minw: 64 });
 
 /** `isOpen` says whether the list is at the side, and is nothing where the button opens a menu. */
-const titlesButton = (isOpen) => button("", ["center", "titles"], "", { small: true, icon: "list", key: "on this page", label: "On this page", help: "On this page", gap: 0, px: 8, ...(isOpen !== undefined && { checked: isOpen }), ...(isOpen && { fill: "selected" }) });
+const titlesButton = (isOpen) => button("", ["center", "titles"], "", { small: true, icon: "list", key: "on this page", label: "On this page", help: "On this page", gap: 0, px: 10, sign: 16, ...(isOpen !== undefined && { checked: isOpen }), ...(isOpen && { fill: "selected" }) });
 
 /** Says which line of the text each node starts, so ui.rs can find it in the field. */
 function markLines(nodes, text) {
