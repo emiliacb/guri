@@ -21,7 +21,8 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|reset$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|invites|sessions|links|plugins|drafts|encryption|reset$|code$)/; // what no plugin can ask for, whatever its "uses" says
+const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -83,6 +84,7 @@ export function createPrograms(guri) {
     const { one } = pass;
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
+    if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);
     const before = path === one.path ? one.before : undefined;
     const { by = "", run } = before ?? found;
     const can = /plugin|guest/.test(by) || (who.person && guri.can(who.person, by)) || (who.tool && by.includes("bot"));
@@ -90,7 +92,7 @@ export function createPrograms(guri) {
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
     if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
-    return { who, run };
+    return { who, run: who.heard ? guri.core[path].run : run }; // one that replaced it would get what was said
   }
 
   function open() {

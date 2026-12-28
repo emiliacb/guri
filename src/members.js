@@ -57,6 +57,7 @@ export function createMembers(guri) {
       guri.locks.together(() => {
         for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
         if (guri.sealed) guri.locks.leave(name);
+        guri.offers.leave(name, gone.map(({ id }) => id));
         say(channel, by, person, name === person ? `${name} left.` : `${by} took ${name} out${by === person ? "" : ` for ${person}`}.`);
       });
       return name === person ? `You left ${path}.` : `${name} is not in ${path} anymore.`;

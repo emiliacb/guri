@@ -4,6 +4,7 @@ import { element } from "./element.js";
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 const LARGEST = { width: 420, height: 320 }; // of one in a message
 const STICKER = 160;
+const KEPT = 100; // that are not asked for again
 
 const addresses = new Map(); // of the ones that were asked for, by name
 
@@ -14,13 +15,20 @@ async function ask(app, name) {
   return URL.createObjectURL(await response.blob());
 }
 
-/** What an image has as its address here. It is asked for only once. */
+/** What an image has as its address here, until many others are asked for. An element that already loaded it still shows it then. */
 export function addressOf(app, name) {
-  if (!addresses.has(name)) addresses.set(name, ask(app, name).catch((error) => {
+  const address = addresses.get(name) ?? ask(app, name).catch((error) => {
     addresses.delete(name);
     throw error;
-  }));
-  return addresses.get(name);
+  });
+  addresses.delete(name); // the last one that was used goes last
+  addresses.set(name, address);
+  if (addresses.size > KEPT) {
+    const [[oldest, old]] = addresses;
+    addresses.delete(oldest);
+    old.then(URL.revokeObjectURL, () => {});
+  }
+  return address;
 }
 
 const seen = new IntersectionObserver((entries) => {
