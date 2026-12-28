@@ -49,7 +49,7 @@ function sideButton(where, isSeen, isNew, isEmpty) {
  *   new or has no part, the view that is in the center, the field of another name, what navigation.column() says and whether it `goesBack`, the filters of that view, the keys of the search, and how wide it is
  */
 export function headerTree(app, { left, right, news, empty, center, naming, column, filters, search, room }) {
-  const isPage = center?.kind === "pages";
+  const isPage = center?.kind === "pages" && !app.state.center;
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
   return row({ key: "header", h: 52, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
