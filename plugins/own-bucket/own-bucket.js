@@ -63,7 +63,7 @@ function keysOf(dir) {
 const urlOf = ({ url }) => /^https:\/\/./.test(url ?? "") ? url.replace(/\/+$/, "") : undefined;
 const endpointOf = (who) => `http://127.0.0.1:${serverOf(who.dir).port ?? settingsOf(who).port}`;
 
-/** `Bucket` in src/guri.js. It answers also while the server is off: who asks has to see that it fails, and not that there is none. */
+/** `Bucket` in src/types.js. It answers also while the server is off: who asks has to see that it fails, and not that there is none. */
 export async function find(_, who) {
   const server = serverOf(who.dir);
   await Promise.race([server.first, Bun.sleep(FIRST_MS)]);

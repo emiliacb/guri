@@ -1,5 +1,5 @@
 /**
- * What a path with `view` returns, as `View` in guri.js says it: a list, a board or pages. It is plain data of a plugin, so it is read here before
+ * What a path with `view` returns, as `View` in types.js says it: a list, a board or pages. It is plain data of a plugin, so it is read here before
  * any screen draws it. The browser loads this file too.
  */
 

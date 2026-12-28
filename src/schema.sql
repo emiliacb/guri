@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS messages (
   author TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
   -- JSONB, the binary JSON of SQLite. To read it by hand, with sqlite3 3.45 or later: SELECT json(content) FROM messages, or only a
   -- field, content ->> '$.text'. To write it, jsonb('{"text": "hello"}'). The oldest rows can have it as a text, and both are read alike.
-  -- The type Content in guri.js explains each field. These are the usual ones:
+  -- The type Content in types.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7. If that one is in another channel, this one starts a thread of it

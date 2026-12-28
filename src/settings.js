@@ -5,7 +5,7 @@
  * Who can do each thing is decided by that path, like for everybody else. Here an option is only left out when who asks could not use it.
  *
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
- * its own with a path that has `settings`, as Path in guri.js says, and each one that is on has a section for them.
+ * its own with a path that has `settings`, as Path in types.js says, and each one that is on has a section for them.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

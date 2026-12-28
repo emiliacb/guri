@@ -119,11 +119,11 @@ test("what is defined once in src/ and a screen draws, the other screens draw to
   const read = (name) => new RegExp(`\\.${name}\\b|[{,(]\\s*(\\.\\.\\.)?${name}\\s*(?=[,}:=])|"${name}"`);
   const value = (name) => new RegExp(`["'\`]${name}["'\`]|^\\s*(async )?${name}\\s*[(:]|[{,] ?${name}[(:]`, "m");
   const defined = {
-    view: [value, [...new Set([...typeOf("src/guri.js", "View").matchAll(/kind\??: "(\w+)"/g), ...codeOf("src/center.js").matchAll(/kind: "(\w+)"/g)].map((match) => match[1]))]],
+    view: [value, [...new Set([...typeOf("src/types.js", "View").matchAll(/kind\??: "(\w+)"/g), ...codeOf("src/center.js").matchAll(/kind: "(\w+)"/g)].map((match) => match[1]))]],
     preview: [read, properties("src/previews.js", "Card")],
-    card: [read, properties("src/guri.js", "Card")],
-    row: [read, properties("src/guri.js", "ViewRow")],
-    action: [read, properties("src/guri.js", "ViewAction")],
+    card: [read, properties("src/types.js", "Card")],
+    row: [read, properties("src/types.js", "ViewRow")],
+    action: [read, properties("src/types.js", "ViewAction")],
     setting: [read, [...option.matchAll(/@property \{.*\} \[?(\w+)/g)].map((match) => match[1])],
     type: [value, option.match(/@property \{(.*)\} type/)[1].match(/\w+/g)],
     field: [read, properties("src/settings.js", "Field")],
