@@ -29,7 +29,7 @@ func configure(_ settings: Settings) throws -> VZVirtualMachineConfiguration {
   func disk(_ path: String, _ readOnly: Bool) throws -> VZStorageDeviceConfiguration {
     // With the other ways to keep it in memory, Linux gets wrong bytes when this computer has little of it.
     let one = VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(url: URL(fileURLWithPath: path), readOnly: readOnly, cachingMode: .cached, synchronizationMode: .fsync))
-    one.blockDeviceIdentifier = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+    one.blockDeviceIdentifier = String(URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent.prefix(20)) // with more it does not open
     return one
   }
   made.storageDevices = try settings.disks.map { try disk($0, false) } + (settings.seed.map { [try disk($0, true)] } ?? [])
