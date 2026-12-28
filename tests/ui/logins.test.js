@@ -307,9 +307,9 @@ test("an invitation that is pasted again in the desktop gives fields to write in
   await desktop.write(link);
   expect(sent.filter((line) => line.forget || line.part === "root").map((line) => line.forget ?? Boolean(line.tree.t))).toEqual(["name", "password", false, true]);
 
-  const { login } = desktop.state.app;
+  const { login } = desktop.app;
   const { promise, reject } = Promise.withResolvers();
-  desktop.state.app.login = () => promise;
+  desktop.app.login = () => promise;
   await desktop.write("ada");
   await desktop.key("enter");
   await desktop.write("a password of ada");
@@ -318,7 +318,7 @@ test("an invitation that is pasted again in the desktop gives fields to write in
   await desktop.key("escape");
   await hear({ typed: "name", text: link.replaceAll("x", "y"), before: 0, n: 9 });
   expect(sent).toEqual([]);
-  desktop.state.app.login = login;
+  desktop.app.login = login;
   reject(new Error("it took too long"));
   await sees("it took too long");
   await sees("Welcome to guri");

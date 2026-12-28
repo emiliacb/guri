@@ -79,7 +79,7 @@ test("the key to change the last message does nothing where no message is seen, 
 });
 
 test("a change that cannot be saved after its conversation was left says so, and is not lost", async () => {
-  const { app } = desktop.state;
+  const { app } = desktop;
   const { call } = app;
   let fail;
   app.call = (path, input) => path === "PATCH /messages/:id" ? new Promise((_, no) => { fail = no; }) : call(path, input);
@@ -194,20 +194,20 @@ test("what changed in a channel or an agent is in its options, only when somethi
 });
 
 test("the options open too while the gateway does not answer", async () => {
-  const { call } = desktop.state.app;
-  desktop.state.app.call = (path, input) => path.endsWith("/log") ? new Promise(() => {}) : call(path, input);
+  const { call } = desktop.app;
+  desktop.app.call = (path, input) => path.endsWith("/log") ? new Promise(() => {}) : call(path, input);
   expect(await optionsOf()).toContain("Notify");
   await key("escape");
-  desktop.state.app.call = call;
+  desktop.app.call = call;
 });
 
 test("when the changes cannot be read, it says so", async () => {
-  const { call } = desktop.state.app;
-  desktop.state.app.call = (path, input) => path.endsWith("/log") ? Promise.reject(new Error("the gateway is closed")) : call(path, input);
+  const { call } = desktop.app;
+  desktop.app.call = (path, input) => path.endsWith("/log") ? Promise.reject(new Error("the gateway is closed")) : call(path, input);
   await press("#sales");
   await press(`versions ${id}`);
   await sees("the gateway is closed");
-  desktop.state.app.call = call;
+  desktop.app.call = call;
   await press("go back");
   await press(`versions ${id}`);
   await sees("changed the text");

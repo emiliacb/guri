@@ -66,9 +66,9 @@ test("one that does not answer stays until the person leaves it, and does not st
   expect(workspaces.list().map(({ name }) => name)).toEqual(["Gone", "Office"]);
   workspaces.toFront(address);
   expect(workspaces.front().name).toBe("Gone");
-  expect(createWorkspaces(dir, secrets, "tui").front().name).toBe("Gone"); // the first one: each screen has its own in front
+  expect(createWorkspaces(dir, secrets, "tui").front()).toBeUndefined(); // each screen has its own in front
   expect(await workspaces.leave(address)).toBe(false);
-  expect(workspaces.front().name).toBe("Office");
+  expect(workspaces.front()).toBeUndefined();
   await expect(workspaces.find(address)).rejects.toThrow("could not reach");
 });
 

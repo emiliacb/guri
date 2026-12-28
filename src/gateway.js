@@ -23,6 +23,7 @@ import { callsOf } from "./turns.js";
 import { codeKey } from "./sealed.js";
 import { unseal } from "./vault.js";
 import { serveWeb } from "./web.js";
+import { createWorkspaces } from "./workspaces.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
@@ -424,8 +425,9 @@ export async function openUi(name, dir, url) {
   const config = readJson(join(dir, "config.json"));
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
+  const workspaces = createWorkspaces(dir, Bun.secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {
@@ -437,7 +439,7 @@ export async function openUi(name, dir, url) {
     return () => open({ ...host, page });
   }
 
-  await connect(host).call("GET /health");
+  if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
   let open = await prepare();
   let stop = await open();
 

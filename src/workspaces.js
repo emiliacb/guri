@@ -50,10 +50,10 @@ export function createWorkspaces(dir, secrets, screen) {
 
   const api = {
     list: () => read().list,
-    /** The one that was in front, or the first one. */
+    /** The one that this screen had in front, if it had one. */
     front() {
       const { list, front } = read();
-      return list.find(({ address }) => address === front[screen]) ?? list[0];
+      return list.find(({ address }) => address === front[screen]);
     },
     toFront: (address) => save({ front: { ...read().front, [screen]: address } }),
     /** The session of a workspace in this screen. Its token only goes to that address. */

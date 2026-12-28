@@ -281,7 +281,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await sees("Breakfast");
   expect(shown()).not.toContain("wiki/");
   await desktop.hear({ act: desktop.nodes().find(({ label, do: action }) => label === "Places to eat" && action?.[0] === "go").do });
-  await until(() => desktop.state.state.channel === guri.channelId("wiki/places to eat"));
+  await until(() => desktop.app.state.channel === guri.channelId("wiki/places to eat"));
 });
 
 test("Ctrl+O has the options of the page that the arrows chose", async () => {

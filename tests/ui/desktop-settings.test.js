@@ -160,8 +160,8 @@ test("a notification does not lose what is being written, and a session that is 
   await write(" and more");
   await desktop.hear({ act: ["told", guri.channelId("@guri")] });
   await sees("Save what you wrote here");
-  expect([desktop.text("long text").endsWith(" and more"), desktop.state.state.channel]).toEqual([true, null]);
-  desktop.state.app.quit();
+  expect([desktop.text("long text").endsWith(" and more"), desktop.app.state.channel]).toEqual([true, null]);
+  desktop.app.quit();
   await sees("Log in to guri");
   expect(desktop.text("long text")).toBe("");
 });

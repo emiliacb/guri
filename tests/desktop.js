@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { goOut } from "../src/out.js";
 import { Plugins } from "../src/plugins.js";
 import { SOCKET } from "../src/server.js";
+import { createWorkspaces } from "../src/workspaces.js";
 import "./settled.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
 
@@ -80,6 +81,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     /** Until no conversation is open. */
     isHome: () => until(() => nodes().some(({ key }) => key === "recent"), () => `no conversation is open in:\n${shown()}`),
     state: {},
+    /** The one of the workspace in front. */
+    get app() { return desktop.state.open?.get(desktop.state.address)?.app; },
     saved: {},
     focus: () => focus,
     window: () => window,
@@ -99,7 +102,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
           else window.hear(said);
         };
       }
-      desktop.stop = await open({ ...where, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, save: (changes) => Object.assign(desktop.saved, changes), secrets, start, build: () => desktop.build?.(), leave() {} });
+      desktop.stop = await open({ ...where, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, save: (changes) => Object.assign(desktop.saved, changes), workspaces: createWorkspaces(guri.dir, secrets, "desktop"), start, build: () => desktop.build?.(), leave() {} });
     },
     async login(password = PASSWORD, name = "emilia") {
       desktop.focus() === "name" && await desktop.write(name);
