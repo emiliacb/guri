@@ -514,7 +514,7 @@ export function createApp(where, { state, quit }) {
       const picked = state.hosts[channel ?? ""];
       const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
-      return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+      return !name || (found && !found.missing && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
     /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
     hosts(channel) {
