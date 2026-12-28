@@ -256,6 +256,9 @@ impl Ui {
 
     /// A tree can bring fields that nobody wrote in yet.
     fn find_fields(&mut self, node: &Value) {
+        if string(node, "t") == "note" {
+            self.note.missing = node.get("missing").and_then(Value::as_object).into_iter().flatten().filter_map(|(to, says)| Some((to.to_string(), says.as_str()?.to_string()))).collect();
+        }
         if string(node, "t") == "field" {
             let name = string(node, "key");
             if HAS_CORE && name == DRAFT {

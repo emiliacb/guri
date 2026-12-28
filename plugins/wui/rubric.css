@@ -1,4 +1,4 @@
-/* Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 1ae9277, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -150,6 +150,35 @@
 .rubric-options > p { position: sticky; bottom: -4px; margin: 4px -4px -4px; padding: 0.5em 0.9em; border-top: 1px solid var(--rubric-line); background: var(--rubric-back); line-height: 1.4; }
 .rubric-options > [aria-selected="true"] { background: var(--rubric-fill); }
 @media (hover: hover) { .rubric-options > div:hover { background: var(--rubric-fill); } }
+
+/* The buttons of a table. Only they take the mouse, and not what is between them. */
+.rubric-tools {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rubric-tools > div { position: absolute; display: flex; gap: 1px; pointer-events: auto; }
+.rubric-tools > div:last-child { flex-direction: column; }
+.rubric-tools button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--rubric-line);
+  border-radius: 4px;
+  background: var(--rubric-back);
+  color: var(--rubric-quiet);
+  font: 14px/1 system-ui;
+  text-align: center;
+  cursor: pointer;
+}
+.rubric-tools button:hover { color: var(--rubric-accent); border-color: var(--rubric-accent); }
 /* The size goes on the line and not on its words, so the line keeps its height when its marks hide. */
 .rubric {
   --markdown-heading-1: 1.6em;
@@ -172,7 +201,9 @@
 .rubric .rubric-bold { font-weight: 650; }
 .rubric .rubric-italic { font-style: italic; }
 .rubric .rubric-strike { text-decoration: line-through; }
-.rubric .rubric-link { color: var(--rubric-accent); cursor: pointer; }
+.rubric .rubric-link { color: var(--rubric-accent); }
+.rubric.rubric-opens .rubric-link { cursor: pointer; }
+.rubric .rubric-missing { color: var(--rubric-quiet); }
 .rubric :is(.rubric-mark, .rubric-number, .rubric-task, .rubric-bullet) { color: var(--rubric-quiet); }
 .rubric .rubric-done:not(.rubric-task) { color: var(--rubric-quiet); text-decoration: line-through; }
 
@@ -187,14 +218,19 @@
 
 .rubric .rubric-rule.rubric-blank { background: linear-gradient(var(--rubric-line), var(--rubric-line)) center / 100% 1px no-repeat; }
 
-/* While its marks hide, each line is a row and each "|" the space between two cells, so the browser gives a column the same width in all of them. */
+/* Each line is a row and each cell a box, so the browser gives a column the same width in all of them. */
+.rubric { border-collapse: collapse; }
 .rubric .rubric-header { font-weight: 650; }
 .rubric .rubric-bar { color: var(--rubric-quiet); }
-.rubric .rubric-table:has(> .rubric-bar.rubric-hidden) { display: table-row; overflow-wrap: break-word; }
-.rubric .rubric-table .rubric-bar.rubric-hidden { display: table-cell; min-width: 1.2em; max-width: 1.2em; overflow: hidden; white-space: nowrap; color: transparent; }
-.rubric .rubric-table .rubric-bar.rubric-hidden:first-child { min-width: 0; max-width: 0; }
-.rubric .rubric-table:has(> .rubric-bar.rubric-hidden):not(:has(> .rubric-bar:first-child))::before { content: ""; display: table-cell; }
-.rubric .rubric-table.rubric-rule .rubric-mark.rubric-hidden { display: inline; font-size: 0; line-height: 0; }
+.rubric .rubric-row { display: table-row; overflow-wrap: break-word; }
+.rubric .rubric-box { display: table-cell; min-width: 3em; padding: 0.15em 0.6em; border: 1px solid var(--rubric-line); vertical-align: top; }
+.rubric .rubric-header .rubric-box { background: var(--rubric-fill); }
+.rubric .rubric-table.rubric-blank { display: none; }
+.rubric .rubric-wide { display: grid; grid-template-columns: var(--columns); overflow-x: auto; scrollbar-width: none; }
+.rubric .rubric-wide:not(:has(+ .rubric-row)) { scrollbar-width: thin; scrollbar-color: var(--rubric-line) transparent; }
+.rubric .rubric-wide .rubric-box { display: block; box-sizing: border-box; border-width: 0 1px 1px 0; }
+.rubric .rubric-wide .rubric-box:not(.rubric-box ~ .rubric-box) { border-left-width: 1px; }
+.rubric .rubric-wide.rubric-header .rubric-box { border-top-width: 1px; }
 
 /* A bullet and a box are drawn over the letters that they stand for, in a place of the same width, so nothing moves when these are seen. */
 .rubric :is(.rubric-bullet, .rubric-task) { display: inline-block; width: 0.7em; text-align: center; white-space: pre; }
