@@ -7,7 +7,7 @@ const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2,
 const DAYS = { left: -1, right: 1, up: -7, down: 7 };
 
 /** What the keys are on. */
-const ring = (props) => col({ pin: [0, 0, 0, 0], radius: CORNER.medium, border: "text", thick: 2, keyed: true, ...props });
+const RING = col({ pin: [0, 0, 0, 0], radius: CORNER.medium, border: "text", thick: 2, keyed: true });
 
 function dayNode({ day, n, label, out, today, edge, inside }, i, at, of) {
   const side = i % 7;
@@ -15,7 +15,7 @@ function dayNode({ day, n, label, out, today, edge, inside }, i, at, of) {
   const color = edge ? "onaccent" : out ? "faint" : "text";
   return row({ key: `day ${day}`, h: 30, grow: 1, basis: 0, center: true, radius, ...(edge ? { fill: "accent" } : inside ? { fill: "selected" } : { hover: "hover" }), role: "button", label, checked: edge, do: [of, "day", day] },
     { t: "text", size: 12.5, tabular: true, color, runs: [{ s: String(n), ...(today && { weight: 700, under: color }) }] },
-    day === at && ring());
+    day === at && RING);
 }
 
 /** @param {string} of who hears `day` and `turn` */
@@ -24,7 +24,7 @@ export const calendarTree = ({ title, weeks, at }, of) => col({ key: "calendar",
   col({ wide: true, gap: 2 }, row({ wide: true }, WEEK.map((day) => row({ h: 24, grow: 1, basis: 0, center: true }, text(day[0], { size: 11.5, color: "faint" })))), weeks.map((days) => row({ key: `week ${days[0].day}`, wide: true }, days.map((one, i) => dayNode(one, i, at, of))))));
 
 const timeNode = (time, now, isAt) => row({ key: `time ${time}`, h: 28, px: 10, wide: true, center: true, radius: CORNER.medium, ...(time === now ? { fill: "accent" } : { hover: "hover" }), role: "button", label: time, checked: time === now, do: ["form", "time", time] },
-  text(time, { size: 12.5, tabular: true, color: time === now ? "onaccent" : "text" }), isAt && ring());
+  text(time, { size: 12.5, tabular: true, color: time === now ? "onaccent" : "text" }), isAt && RING);
 
 /**
  * What is open next to a field with a date and a time. The field keeps the keys, so they can be written too, and it always has what is chosen.
