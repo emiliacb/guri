@@ -41,6 +41,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .note.failed { color: var(--bad); }
+.part-content > .note.inside { padding-left: calc(var(--indent) + var(--step)); }
 
 .row { position: relative; display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .open { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--row); border-radius: var(--corner); }

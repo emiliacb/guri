@@ -41,12 +41,13 @@ function headerNode() {
   return element("div", "row status", open);
 }
 
-function updateHeader(node, { title, folded, count }) {
+function updateHeader(node, { title, folded, count, depth = 0 }) {
   const [open] = node.children;
   say(open.querySelector(".name"), title);
   say(open.querySelector(".total"), folded ? count : "");
   open.setAttribute("aria-expanded", String(!folded));
   node.classList.toggle("folded", Boolean(folded));
+  node.classList.toggle("nested", depth > 0);
 }
 
 function channelNode() {
