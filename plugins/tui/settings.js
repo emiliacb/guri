@@ -294,7 +294,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   function dialogRows(room, height) {
     const { type, title, text, folder, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
-    const wrong = problem ? ["", ...words(problem, room, 31)] : [];
+    const wrong = [...(choices?.[at].help ? ["", ...words(choices[at].help, room, 90)] : []), ...(problem ? ["", ...words(problem, room, 31)] : [])];
     const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
     if (type === "answer") return [...head, ...words(text, room, failed && 31)];
     if (type === "keys") return [...head, ...words(`Press the new combination. Now it is ${shortcuts.textOf(now)}`, room), ...wrong];
