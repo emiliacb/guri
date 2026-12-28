@@ -130,6 +130,7 @@ test("a server that falls starts again with what it had, and why one does not st
   await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);
   expect(pidOf()).not.toBe(first);
   expect(told).toHaveLength(2);
+  expect(readFileSync(kept("garage.log"), "utf8")).toBe("");
 });
 
 test("the commands run when the bucket cannot be asked for, and the person reads it", async () => {
