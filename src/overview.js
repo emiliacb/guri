@@ -2,7 +2,8 @@
  * The section of the settings with the computers of the agents. Each host says what it is like, and how loaded its computers are, with
  * `host/<name>/status`: `places`, each with `facts` in words, `to`, the section where it is changed, and `missing`, why it cannot be used,
  * and `loads`, only when it is asked for them, with what loadOf() gives of each one. A load is only asked for while somebody looks at the section.
- * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, and its own `options`.
+ * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, and its own `options`. A place is `here` if it is in the computer of the
+ * gateway, so the map draws its agents there.
  */
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
@@ -56,6 +57,7 @@ export async function overview(guri, { person }, wanted) {
   const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
   const titleOf = new Map(); // of each place, by the key of its machine
   const map = { middle: undefined, around: [] };
+  const inside = []; // the places that are in the computer of the gateway
 
   const groups = hosts.map((host, i) => {
     const { places = [{}], loads = [] } = statuses[i];
@@ -71,10 +73,10 @@ export async function overview(guri, { person }, wanted) {
       const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       const sleeping = its.filter((one) => one.state === "asleep").length;
-      const drawn = { title, state: [missing ?? state, sleeping && `${sleeping} asleep`].filter(Boolean).join(" · "), off: Boolean(missing || place.away),
-        agents: its.filter((one) => one.state !== "asleep").map((one) => ({ title: called(one), load: metersOf(load.get(keyOf(one))).map(({ title: of, value }) => ({ title: of, value })) })) };
+      const drawn = { title, state: missing ?? state, sleeping, off: Boolean(missing || place.away),
+        agents: its.filter((one) => one.state !== "asleep").map((one) => ({ title: called(one), load: metersOf(load.get(keyOf(one))) })) };
       if (host.name === HERE) map.middle = drawn;
-      else map.around.push(drawn);
+      else (place.here ? inside : map.around).push(drawn);
       return { title, options: [
         { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
@@ -87,6 +89,14 @@ export async function overview(guri, { person }, wanted) {
     });
   }).flat();
 
+  // The computer of the gateway is only of the owner, and the others still hang from it.
+  const middle = map.middle ?? { title: guri.hosts.titleOf(HERE), state: "", off: false, sleeping: 0, agents: [] };
+  middle.agents.push(...inside.flatMap(({ agents }) => agents));
+  middle.sleeping += inside.reduce((sum, { sleeping }) => sum + sleeping, 0);
+  map.middle = middle;
+  for (const box of [middle, ...map.around]) box.state = [box.state, box.sleeping && `${box.sleeping} asleep`].filter(Boolean).join(" · ");
+  const isDrawn = map.around.length > 0 || middle.agents.length > 0 || middle.sleeping > 0;
+
   const asleep = machines.filter(({ state }) => state === "asleep");
   const on = machines.filter(({ state }) => state === "on").length;
   const limits = isOwner ? hosts.flatMap(({ name, title }) => {
@@ -98,9 +108,9 @@ export async function overview(guri, { person }, wanted) {
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
-    ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),
+    ...(isDrawn ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),
     ...groups,
-    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken by a message", options: asleep.map((one) => ({
+    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken to run something", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
     })) }] }] }] : []),
   ];
