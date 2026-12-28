@@ -1,7 +1,7 @@
 /** What the screens share, with a field that is only a text. */
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createApp, createNavigation, createPanel } from "../../src/ui.js";
+import { createApp, createNavigation, createPanel, workTexts } from "../../src/ui.js";
 import { SOCKET } from "../../src/server.js";
 import { PASSWORD, addPlugin, createGateway, provider, settle, until } from "../setup.js";
 
@@ -191,4 +191,17 @@ test("the messages of a channel that was read long ago are asked for again", asy
   expect(app.loading(ids[20])).toBe(false);
   app.messages(ids[0]);
   expect(app.loading(ids[0])).toBe(true);
+});
+
+test("what an agent does is counted with the clock of the gateway, also if the one of the screen is another", async () => {
+  const there = Date.now() + 3_600_000;
+  const said = [["hello", { person: "emilia", role: "owner", now: there }], ["work", { id: 1, bot: "guri", type: "step", since: there - 5_000, waiting: [] }], ["ready", {}]];
+  const far = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => request.url.endsWith("/events")
+    ? new Response(new ReadableStream({ start: (stream) => said.forEach(([event, data]) => stream.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)) }))
+    : Response.json(request.url.endsWith("/sessions") ? { token: "one" } : request.url.endsWith("/paths") ? { paths: [] } : []) });
+  const its = createApp({ url: far.url.origin }, { state: {}, quit() {} });
+  await its.login({ name: "emilia", password: PASSWORD });
+  expect(workTexts(its.work(1), its.now())).toEqual(["Thinking", "· 5s"]);
+  await its.quit();
+  await far.stop(true);
 });

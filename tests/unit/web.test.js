@@ -65,6 +65,43 @@ test("the port only answers to its own address, and to nobody for being in a bro
   expect(await status(`${guri.url}/channels?token=${emilia.token}`)).toBe(401);
 });
 
+test("a page of any other address reads the name of the gateway, and nothing more", async () => {
+  const emilia = await client(guri.url).login("emilia");
+  await emilia.ask("PUT /name", { name: "Office" });
+  const from = { origin: "https://guri.example.com" };
+  const asked = (method, path, headers) => fetch(guri.url + path, { method, headers: { ...from, ...headers } });
+  const allowed = ({ headers }) => [...headers.keys()].filter((name) => name.startsWith("access-control-"));
+  const name = await asked("GET", "/name");
+  expect([name.status, await name.json(), name.headers.get("access-control-allow-origin"), allowed(name)]).toEqual([200, { name: "Office" }, "*", ["access-control-allow-origin"]]);
+  expect(await status(`${guri.url}/name`, { ...from, host: "evil.com" })).toBe(403);
+  const token = { authorization: `Bearer ${emilia.token}` };
+  for (const [method, path] of [["GET", "/"], ["GET", "/ui.js"], ["GET", "/health"], ["GET", "/paths"], ["GET", "/channels"], ["GET", "/settings"], ["GET", "/names"], ["GET", "/name/"], ["GET", "/nothing"], ["PUT", "/name"], ["POST", "/name"], ["POST", "/sessions"], ["OPTIONS", "/name"], ["OPTIONS", "/channels"]]) {
+    const response = await asked(method, path, token);
+    expect([method, path, response.status, allowed(response)]).toEqual([method, path, 403, []]);
+  }
+  await emilia.ask("PUT /name", { name: "" });
+  expect(await (await asked("GET", "/name")).json()).toEqual({});
+});
+
+test("the page can only reach its gateway and the workspaces that its cookie has, and odd text there adds nothing", async () => {
+  const { port } = new URL(guri.url);
+  const reach = async (value, name = `guri-workspaces-${port}`, path = "/") => {
+    const policy = (await fetch(guri.url + path, { headers: value === undefined ? {} : { cookie: `a=b; ${name}=${value}; c=d` } })).headers.get("content-security-policy");
+    const [reached] = policy.match(/connect-src [^;]*/);
+    expect(policy.replace(reached, "connect-src 'self'")).toBe(CSP);
+    return reached.split(" ").slice(1);
+  };
+  expect(await reach()).toEqual(["'self'"]);
+  expect(await reach("")).toEqual(["'self'"]);
+  expect(await reach("https://guri.example.com")).toEqual(["'self'", "https://guri.example.com"]);
+  expect(await reach("https://guri.example.com:8443|http://127.0.0.1:4822")).toEqual(["'self'", "https://guri.example.com:8443", "http://127.0.0.1:4822"]);
+  for (const odd of ["*", "https:", "https://*", "https://*.example.com", "https://a.com:*", "https://a.com/path", "https://a.com/", "https://a.com https://b.com", "https://a.com, script-src *", "https://a.com%3B script-src *", "https://a.com'", "https://me@a.com", "https://A.com", "https://a.com:99999", "https://a..com", "http://a.com", "ws://a.com", "data:", "'unsafe-inline'", "javascript:1", "https://[::1]"]) expect([odd, await reach(odd)]).toEqual([odd, ["'self'"]]);
+  expect(await reach("https://a.com;script-src *")).toEqual(["'self'"]);
+  expect(await reach("*|https://guri.example.com|https://*")).toEqual(["'self'", "https://guri.example.com"]);
+  expect(await reach("https://guri.example.com", "guri-workspaces-1")).toEqual(["'self'"]);
+  expect(await reach("https://guri.example.com", undefined, "/health")).toEqual(["'self'"]);
+});
+
 test("a public address is accepted, the web can be off, and without a UI for the browser there is no port", async () => {
   const named = gatewayWith({ url: "https://guri.example.com" });
   const local = `http://${named.config.server.listen}`;
@@ -136,6 +173,7 @@ test("the web on a server apart passes on the login, the messages, the images an
   const server = await webOf(far, port);
   expect((await fetch(web)).headers.get("content-security-policy")).toBe(CSP);
   expect(await status(`${web}/health`, { origin: "http://evil.com" })).toBe(403);
+  expect(await status(`${web}/name`, { origin: "http://evil.com" })).toBe(200);
 
   const seen = addressesOf(far);
   expect(await wrong(web, { "x-forwarded-for": "10.0.0.1" })).toBe(401);

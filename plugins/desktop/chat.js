@@ -271,7 +271,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   /** What changes each second, apart from the rest. */
   function drawClocks() {
-    window.show("work", workTree(app.work(channel), work.lasts(channel)));
+    window.show("work", workTree(app.work(channel), app.now()));
     window.show("machines", machineTree(navigation.computer(), choosing()));
     if (!settings.isOpen()) drawSides().trees();
   }

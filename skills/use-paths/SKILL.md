@@ -37,6 +37,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 |---|---|---|
 | GET /paths | anyone, bot | under. Before logging in, and for a guest, only the ones that they can use. /help |
 | GET /health | anyone | Nothing. The gateway is running, and its name if it has one |
+| GET /name | anyone | Nothing. Only the name, if it has one. It is the only path that a page of another address can read |
 | POST /sessions | anyone | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | guest | Where they are logged in |
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
@@ -76,6 +77,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PATCH /config | admin | Any of host, in_machine, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PATCH /agents/:name/config | admin | name, and any of effort, max_steps, max_tokens, history_chars: how that agent works |
 | PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
+| PUT /url | owner | url, the address that people open, or several with commas. Empty takes it away |
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
@@ -160,7 +162,7 @@ A message whose text changed has in `edited` the `author` and the `at` of the la
 
 A chat says how it is in `progress`: its `agent`, which is who is in charge and can be a person, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, in `on` who has to do something for it to go on, if somebody has to, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Between two people `offered` is the agent that proposed it, if one did, and what they write changes nothing of it: only its paths do. Progress in src/chats.js says it.
 
-`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, their `role`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
+`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, their `role`, `master`, `screen`, the number of this stream, `last`, and `now`, the time in the gateway, which every other time that it gives is of, then every row that they see and `ready`. From then on:
 
 - `channel`, `agent`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel. A `channel` has `machines` if a plugin gives the bots one: only the ones for that person, each with its `bot`, its `state`, `starting`, `waking`, `on`, `asleep` or `failed`, and maybe `at`, since when, `text`, why, and `again`, when it can be tried again
 - `message`: a new one, or one that changed, with the same id, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back

@@ -17,7 +17,7 @@ async function stateOf({ origins, settings = {}, call }) {
   const { hasSecret } = await call("oauth-google/client").catch(() => ({})); // it is not there yet
   const sites = sitesOf(origins, settings);
   const missing = [
-    !sites.length && 'An address that Google takes, in "server.url" of config.json: one with https and a name, like https://guri.example.com. Then open the gateway again',
+    !sites.length && "An address that Google takes, in Advanced of the settings: one with https and a name, like https://guri.example.com. Then open the gateway again",
     !id && "The client ID (step 5)",
     !hasSecret && (id ? "The client secret (step 6)" : "the client secret (step 6)"),
   ].filter(Boolean);

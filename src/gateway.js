@@ -288,6 +288,8 @@ export async function openGateway(guri, changeKey) {
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   tellCopied(guri);
+  // Or a message that arrives before it is known what cannot be used would be told that it can.
+  await Promise.race([guri.hosts.readPeople().catch(console.error), Bun.sleep(ROOMS_MS)]);
   serve(guri);
   await startWork(guri);
   guri.bridges.open();

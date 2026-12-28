@@ -158,7 +158,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
-    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), only: state.only, isFolded: (part) => state.folded[part] ?? true });
     const rows = all.map((row) => row.header ? row : hasProgress(row) ? { ...row, news: calls(row) } : isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
     const talk = agent && (agent !== app.me()?.name || app.places().some(({ name }) => name === `@${agent}`)) ? [talkWith(agent)] : []; // most write nothing to themselves
@@ -249,7 +249,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const { items, isOpen } = channels(waits);
     const favorites = waits ? [] : parts.favored().map((id) => byId(app.places(), id)).filter((one) => one && !keeperOf(one) && !isChat(one));
     const seen = [...favorites, ...tree(items, waits ? () => true : opensWith(isOpen))];
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, isFolded: () => false }).rows.filter(isChat)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;

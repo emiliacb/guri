@@ -49,9 +49,9 @@ function itemRow(row, { chosen, current, held, dragged, over, onSettings }, widt
 }
 
 /** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen, current }, width, on) {
+function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen, current, now }, width, on) {
   const style = chosen ? 7 : current ? 1 : fresh ? 39 : 90;
-  const marks = [...(live ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   const words = clean(text).replace(/\n/g, " ");
@@ -124,11 +124,11 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right" | "column"} where
  * @param {number} height
  * @param {number} width with the line that separates it, which one that `isAlone` in the center leaves out
- * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
-export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { isAlone = false, small, colorOf, place, dragged, taken, rowsOf, does, adds, only, seek, grow, home }) {
+export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { isAlone = false, small, colorOf, now, place, dragged, taken, rowsOf, does, adds, only, seek, grow, home }) {
   const isSide = where !== "column"; // where a part can go
   const inner = width - 1;
   const blank = " ".repeat(inner);
@@ -147,7 +147,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
-    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
+    const how = { now, chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
     const on = does(row);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
