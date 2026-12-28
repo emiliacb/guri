@@ -1,5 +1,7 @@
 /** Many calls at once to what changes the same thing: one wins and the other knows it. */
 import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { client, createData, createGateway } from "../setup.js";
 
 const guri = createGateway(createData());
@@ -43,4 +45,15 @@ test("of two removals of the same thing, one is told that it was not there", asy
   for (const [route, status] of [["DELETE /agents/eva/password", 409], ["DELETE /statuses/doing", 404], ["DELETE /agents/emilia/accounts/mine", 404]]) {
     expect((await atOnce([emilia, route], [emilia, route])).sort(), route).toEqual([200, status]);
   }
+});
+
+test("of two yes to a draft, one puts it to use and the other is told", async () => {
+  const draft = join(guri.dir, "drafts", "extra");
+  mkdirSync(draft, { recursive: true });
+  writeFileSync(join(draft, "extra.js"), "export const a = () => ({});");
+  writeFileSync(join(draft, "plugin.json"), JSON.stringify({ "extra/a": { function: "a", help: "does nothing" } }));
+  const { sections } = await emilia.ask("GET /settings?section=plugins");
+  const { version } = sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.extra").change.input;
+  const [one, other] = await Promise.allSettled([emilia.ask("PUT /drafts/extra", { version }), emilia.ask("PUT /drafts/extra", { version })]);
+  expect([one.value?.text ?? other.value?.text, one.reason?.message ?? other.reason?.message]).toEqual(["extra is on.", "extra has a yes already, which is being done"]);
 });
