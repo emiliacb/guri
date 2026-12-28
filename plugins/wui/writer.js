@@ -128,7 +128,7 @@ export function createWriter(on) {
       drawCopies(now);
     },
     completes: () => true,
-    start: () => now.root.focus({ preventScroll: true }),
+    start: () => queueMicrotask(() => now?.root.focus({ preventScroll: true })), // what calls it shows the field right after, and what is hidden takes no keys
     /** Gives the keys back, with what was selected. */
     focus() {
       if (!now?.editor || document.activeElement === now.root) return;
