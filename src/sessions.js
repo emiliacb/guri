@@ -282,6 +282,7 @@ export class Sessions {
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
+    guri.offers.leave(name);
     guri.people.stopFor(name, by);
     guri.pump(); // what waited ends now, as attend() in work.js says
   }

@@ -189,7 +189,7 @@ test("what goes to another place is big enough for a finger, also in the header"
   await tap("#right .job .open", "prices");
   await gone("#right");
   await has("#goal .up", "Asked in #sales");
-  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([40, 40]);
+  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([44, 44]);
   await tap("#goal .up");
   await opens("#sales");
 });
