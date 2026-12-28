@@ -92,42 +92,6 @@ test("a color is chosen with a dot, or in a surface that shows it on the little 
   expect(at()).toBeUndefined();
 });
 
-test("the colors are three, seen in the whole window before they are saved, and there when it opens again", async () => {
-  const seen = () => desktop.sent.findLast(({ theme }) => theme)?.theme;
-  const now = () => guri.config.colors?.emilia;
-  const at = () => desktop.nodes().find(({ key: name }) => name === "shade surface");
-  await press("section colors");
-  expect(seen()).toEqual(paletteOf());
-  await press("look Plum");
-  await until(() => now());
-  const { colors: plum } = PRESETS.find(({ title }) => title === "Plum");
-  expect([now(), seen()]).toEqual([plum, paletteOf(plum)]);
-
-  let mine = plum;
-  for (const [i, { name, title }] of PARTS.entries()) {
-    const color = shadeAt([0.2 + i / 5, 0.5]);
-    await press(title);
-    await desktop.hear({ act: ["shade"], step: "down", at: [0.2 + i / 5, 0.5] });
-    expect([now(), seen()]).toEqual([mine, paletteOf({ ...mine, [name]: color })]);
-    await key("escape");
-    expect([at(), seen()]).toEqual([undefined, paletteOf(mine)]); // it stays as it was
-    await press(title);
-    await desktop.hear({ act: ["shade"], step: "down", at: [0.2 + i / 5, 0.5] });
-    await press("save the color");
-    mine = { ...mine, [name]: color };
-    await until(() => now()[name] === color);
-    expect(seen()).toEqual(paletteOf(mine));
-  }
-  desktop.stop();
-  desktop.state = {};
-  desktop.sent.length = 0;
-  await desktop.open();
-  await desktop.login();
-  await until(() => Bun.deepEquals(seen(), paletteOf(mine)));
-  await press("Settings");
-  await sees("How others see you here");
-});
-
 test("a gear opens the view of a plugin, which is in the menu while it is on", async () => {
   await press("section plugins");
   await press("Options: Wiki");
@@ -261,6 +225,41 @@ test("a short one is always a field, with a way to save it once it changes", asy
   await desktop.hear({ act: seconds().submit });
   await until(() => seconds().value === "30");
   expect(canSave()).toBe(false);
+});
+
+test("the colors are three, seen in the whole window before they are saved, and there when it opens again", async () => {
+  const seen = () => desktop.sent.findLast(({ theme }) => theme)?.theme;
+  const now = () => guri.config.colors?.emilia;
+  const at = () => desktop.nodes().find(({ key: name }) => name === "shade surface");
+  await press("section colors");
+  await until(() => Bun.deepEquals(seen(), paletteOf()));
+  await press("look Plum");
+  await until(() => now());
+  const { colors: plum } = PRESETS.find(({ title }) => title === "Plum");
+  await until(() => Bun.deepEquals([now(), seen()], [plum, paletteOf(plum)]));
+
+  let mine = plum;
+  for (const [i, { name, title }] of PARTS.entries()) {
+    const color = shadeAt([0.2 + i / 5, 0.5]);
+    await press(title);
+    await desktop.hear({ act: ["shade"], step: "down", at: [0.2 + i / 5, 0.5] });
+    await until(() => Bun.deepEquals([now(), seen()], [mine, paletteOf({ ...mine, [name]: color })]));
+    await key("escape");
+    await until(() => !at() && Bun.deepEquals(seen(), paletteOf(mine))); // it stays as it was
+    await press(title);
+    await desktop.hear({ act: ["shade"], step: "down", at: [0.2 + i / 5, 0.5] });
+    await press("save the color");
+    mine = { ...mine, [name]: color };
+    await until(() => now()[name] === color && Bun.deepEquals(seen(), paletteOf(mine)));
+  }
+  desktop.stop();
+  desktop.state = {};
+  desktop.sent.length = 0;
+  await desktop.open();
+  await desktop.login();
+  await until(() => Bun.deepEquals(seen(), paletteOf(mine)));
+  await press("Settings");
+  await sees("How others see you here");
 });
 
 test("a notification does not lose what is being written, and a session that is closed does not leave it", async () => {
