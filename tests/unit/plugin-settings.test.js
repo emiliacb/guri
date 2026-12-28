@@ -14,29 +14,29 @@ const kept = new Map();
 guri.hasKey = async ({ name }) => kept.has(name);
 guri.setKey = async ({ name }, value) => { kept.set(name, value); return true; };
 const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
-const page = async (who) => (await who.ask("GET /settings", { section: "plugins/pigeon" })).sections[0];
+const page = async (who) => (await who.ask("GET /settings?section=plugins/pigeon")).sections[0];
 const own = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).plugins?.pigeon;
-const theSwitch = async () => (await emilia.ask("GET /settings", { section: "plugins" })).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "plugin.pigeon");
+const theSwitch = async () => (await emilia.ask("GET /settings?section=plugins")).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "plugin.pigeon");
 
 test("an off plugin has its page, writes it without turning on, and never shows the key", async () => {
   expect(await theSwitch()).toMatchObject({ opens: true, to: "plugins/pigeon", note: "It needs loft" });
   expect((await page(emilia)).groups[0].options.map(({ name }) => name)).toEqual(["config.pigeon.loft", "key.pigeon.test-pigeon-key"]);
   expect(await page(ana)).toBeUndefined();
 
-  await emilia.ask("PATCH /plugins/:name/config", { name: "pigeon", field: "loft", value: " north " });
+  await emilia.ask("PATCH /plugins/pigeon/config", { field: "loft", value: " north " });
   expect(own()).toEqual({ loft: "north", enabled: false });
   expect(await theSwitch()).toMatchObject({ opens: false, value: false });
 
-  await emilia.ask("PUT /plugins/:name/keys/:key", { name: "pigeon", key: "test-pigeon-key", secret: "s3cret" });
+  await emilia.ask("PUT /plugins/pigeon/keys/test-pigeon-key", { secret: "s3cret" });
   const after = await page(emilia);
   expect(after.groups[0].options[1].value).toBe(true);
   expect(JSON.stringify(after) + readFileSync(join(dir, "config.json"), "utf8")).not.toContain("s3cret");
 
-  await emilia.ask("PUT /plugins/:name", { name: "pigeon", on: true });
+  await emilia.ask("PUT /plugins/pigeon", { on: true });
   expect(own()).toEqual({ loft: "north" });
 });
 
 test("only the owner writes it, and only what the plugin declares", async () => {
-  await expect(ana.ask("PATCH /plugins/:name/config", { name: "pigeon", field: "loft", value: "x" })).rejects.toThrow();
-  await expect(emilia.ask("PATCH /plugins/:name/config", { name: "pigeon", field: "enabled", value: "x" })).rejects.toThrow("no option");
+  await expect(ana.ask("PATCH /plugins/pigeon/config", { field: "loft", value: "x" })).rejects.toThrow();
+  await expect(emilia.ask("PATCH /plugins/pigeon/config", { field: "enabled", value: "x" })).rejects.toThrow("no option");
 });
