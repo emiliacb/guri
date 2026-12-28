@@ -5,7 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
-import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
+import { areasAt, centerRows, followPage, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRows } from "./drawer.js";
@@ -270,6 +270,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   }
 
   function draw() {
+    if (writesPage()) followPage(center.shown(), editor, editing);
     app.look(isFocused() && !center.covers());
     if (selection.isDragged()) return show();
     followSmall();
@@ -280,7 +281,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       return show();
     }
     const sidebar = taken("left");
-    const data = placeBeside(center, { left: sidebar, width: columns - sidebar - taken("right"), line, redraw });
+    const data = placeBeside(center, { left: sidebar, width: columns - sidebar - taken("right"), line, redraw, write: (text) => { line = { text, at: text.length }; } });
     const { left, width } = data;
     const height = stdout.rows || 24;
     const work = app.work(state.channel);

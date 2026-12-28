@@ -41,7 +41,7 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press(LEFT);
   await chooses("#terminal");
   await press(ESCAPE, RIGHT);
-  await chooses("Agents"); // at the right
+  await chooses("All"); // at the right
   await press("text");
   await sees("text");
   await press("\x15");

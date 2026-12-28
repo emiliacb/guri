@@ -8,7 +8,7 @@ const OWN = [
   { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
   { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
   { id: "direct", title: "Direct messages", icon: "users", list: true, side: "left" },
-  { id: "agents", title: "Agents", icon: "bot", list: true, side: "right" },
+  { id: "agents", title: "Activity", icon: "bot", list: true, side: "right" },
 ];
 export const LEAST_ROWS = 2;
 export const PLACES = ["left", "right", "hidden"];
