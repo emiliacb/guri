@@ -340,7 +340,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },

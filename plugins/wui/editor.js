@@ -66,7 +66,7 @@ export function createEditor(field, state, on) {
     event.preventDefault();
     on.paste();
     state.notice = "";
-    if (images.length && on.attach) attach(images);
+    if (images.length) attach(images);
     else field.insert(text.replace(/\r\n?/g, "\n").replace(/\t/g, "  "));
     on.redraw();
   }

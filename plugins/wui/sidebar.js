@@ -28,14 +28,13 @@ function rowAt(node) {
  * @param {any} options.navigation
  * @param {any} options.sides what createSides() gives
  * @param {() => boolean} options.byKeys
- * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, still: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
+ * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, still: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
  */
 export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   const { parts } = navigation;
   const adding = createNaming(on.redraw); // a channel `inside` another one
   const says = Object.assign(element("div", "unseen-text"), { role: "status" });
   const tops = new Map(); // how far the list was when a channel took it, by the channel
-  const nodesOf = { left: navs.left.querySelector(".top"), right: navs.right.querySelector(".top") };
   let shown = {}; // what navigation.sidebar() said last of each one
   let visible = {};
   let attended; // the field that already has the keys
@@ -224,7 +223,6 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     asks: () => Boolean(shown[where]?.asks),
     isEmpty: () => !shown[where]?.groups.length,
     addInside: (row) => addInside(where, row),
-    top: nodesOf[where],
   });
 
   return {

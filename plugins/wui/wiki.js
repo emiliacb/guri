@@ -16,7 +16,7 @@ import { createWriter } from "./writer.js";
 
 const CLOSED = "guri.titles-closed";
 const BESIDE = 960; // the narrowest page with its titles beside the text, which stays in the middle
-const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side // there while the person has the titles closed
+const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
