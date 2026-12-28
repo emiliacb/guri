@@ -4,6 +4,7 @@ import { CORNER, around, button, col, dot, iconButton, lateNode, noteField, quie
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
+import { OUT } from "./format.js";
 import { NOTE } from "./writer.js";
 
 /** Over the title of a page, the line of its buttons. */
@@ -94,8 +95,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" }))),
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
-  // Where it can be written its title does not scroll, so it is always seen. The border of the bar starts and ends where the text does, as in the page.
-  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ px: 8, pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, bar(Math.min(WIDEST, room - 40)))), row({ px: 8, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore && middle(restore), words, below), middle(lateNode(NOTE, written)))
-    : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: 12, pr: 12 }, row({ middle: false, grow: 1, shrink: true, maxw: wide, tall: true }, center), aside, corner);
+  // Where it can be written its title does not scroll, so it is always seen. What the bar says first starts where the text does, as in the page.
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 12)))), row({ px: OUT, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
+    : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: OUT, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 6 }, row({ middle: false, grow: 1, shrink: true, maxw: wide + 12, tall: true }, center), aside, corner);
 }

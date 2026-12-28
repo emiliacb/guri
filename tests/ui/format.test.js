@@ -229,6 +229,10 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await push("channel options");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const { tree } = await ask({ tree: true });
+  const left = (name) => all(tree).findLast((node) => node.name?.startsWith(name)).bounds[0];
+  expect(left("What this line is") + 10).toBe(left("Rename this page")); // its words have 10 before them
   const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
   await push("format quote"); // nobody had the cursor there yet, so it starts at the end
   await ends("> - [ ] line 39");
