@@ -34,7 +34,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
     ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
-    ...(apart === "me" ? [{ text: arrowOf(false) }] : []),
+    ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
