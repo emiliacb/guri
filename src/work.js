@@ -213,9 +213,12 @@ export function createWork(guri) {
     const { bot, look, next, signal } = at;
     let requests = 0; // of its programs to the API
     const openIn = (work) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ row }) => row?.content.result === undefined);
-    const finish = (work, { call, row }, { text, failed, ...more }) => {
+    /** `inMachine` says that it ran in the computer of the bot, and not that it was only asked there. */
+    const finish = (work, { call, row }, { text, failed, inMachine, ...more }) => {
       const after = { ...row?.content.after, ...more }; // also what its requests to the API left
-      say(bot, work, { call: call.id, result: withLater(text, after), failed, after: Object.keys(after).length ? after : undefined }, row);
+      const who = inMachine && whoOf(bot, work, signal);
+      const person = who && (who.starter ?? who.person);
+      say(bot, work, { call: call.id, result: withLater(text, after), failed, ran: person ? { host: guri.hosts.hostOf(who), for: guri.writerOf(person) } : undefined, after: Object.keys(after).length ? after : undefined }, row);
     };
     const isCommand = ({ name }) => guri.usable(whoOf(bot, next(), signal)).some(({ as, path, plugin }) => as === name && path === "bash/run" && !plugin);
 
@@ -248,7 +251,7 @@ export function createWork(guri) {
       if (done?.line) return whole.hear(done.line);
       if (done?.id === WHOLE && whole.isOver(done)) return;
       const ended = done && openIn(next()).find(({ call, row }) => row && call.id === done.id && isCommand(call)); // also while the gateway closes, because it was done
-      if (ended) finish(next(), ended, { text: done.text, failed: done.failed });
+      if (ended) finish(next(), ended, { text: done.text, failed: done.failed, inMachine: !done.failed });
 
       for (;;) {
         const work = look();
@@ -321,7 +324,7 @@ export function createWork(guri) {
         }
         for (const result of results) {
           const one = openIn(look()).find(({ call }) => call.id === result.id);
-          if (one) finish(look(), one, { text: result.text, failed: result.failed });
+          if (one) finish(look(), one, { text: result.text, failed: result.failed, inMachine: !result.failed });
         }
         const work = look();
         if (end !== undefined) conclude(bot, work, end);

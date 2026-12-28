@@ -1,7 +1,7 @@
 /** What is above the conversation: where it is, and what that channel is for. */
-import { channelText, headOf, renamesHere, shownPlace } from "guri/ui";
+import { channelText, headOf, pictureIn, renamesHere, shownPlace } from "guri/ui";
 import { columnButton } from "./column.js";
-import { CORNER, LOW, avatar, badge, col, icon, iconButton, row, space, text } from "./elements.js";
+import { CORNER, LOW, avatar, badge, col, icon, iconButton, pictured, row, space, text } from "./elements.js";
 
 /**
  * Each part of the name goes to its channel. The last one is where this is, and a click on it writes its name in its place.
@@ -16,7 +16,8 @@ function crumbs(app, name, renames, field) {
     const place = !last && app.places().find((one) => one.name === path);
     const said = shownPlace(app, path);
     const isPage = !path.startsWith("@") && said !== path;
-    const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
+    const picture = !i && pictureIn(app, path);
+    const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : picture ? [col({ pt: 2 }, pictured(picture, text("#"))), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
     const slash = i > 0 && row({ w: 21, center: true }, text("/", { color: "quiet", size: 15, track: -0.01 }));
     if (last && field) return [slash, sign, field];
     const shown = text(isPage ? said : i ? part : said.replace(/^#/, ""), { pt: 2, size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
