@@ -166,16 +166,16 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
 
   /** The ones that are not in front listen too, for what is new there. One that does not answer is asked again, and one where the session ended waits until it is opened. */
   async function listenTo(address) {
-    const isBusy = () => address === kept.address || kept.open.get(address)?.isJoining || kept.open.get(address)?.app.state.token;
+    const isBusy = () => address === kept.address || kept.open.get(address)?.joining || kept.open.get(address)?.app.state.token;
     if (isBusy()) return;
     const token = await workspaces.session(address).read();
     if (!token || isBusy()) return;
-    await newApp(address);
+    const made = newApp(address);
     const one = kept.open.get(address);
-    one.isJoining = true;
     putApart(address);
-    await joined(address, one.app.login({ token })).catch(() => {});
-    one.isJoining = false;
+    one.joining = made.then(() => joined(address, one.app.login({ token }))).catch(() => {});
+    await one.joining;
+    delete one.joining;
     changed();
   }
 
@@ -264,6 +264,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const { address } = kept;
     const isHere = () => kept.address === address;
     const session = workspaces.session(address);
+    await here()?.joining; // or there would be two of it
+    if (!isHere()) return;
     if (here()?.app.state.token) {
       const one = here();
       if (one.createApp !== createApp) one.app = ready(await one.app.replace(createApp));

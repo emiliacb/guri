@@ -67,6 +67,19 @@ test("it opens again where it was", async () => {
   expect(shown()).not.toContain("kitchen");
 });
 
+test("one that is opened while it is still getting in has only one connection", async () => {
+  desktop.stop();
+  desktop.state = {};
+  const before = one.screens("emilia").length;
+  await desktop.open();
+  await desktop.hear({ act: ["nth workspace", 0] });
+  await sees("kitchen");
+  await Bun.sleep(300);
+  expect(one.screens("emilia")).toHaveLength(before + 1);
+  await go("Office");
+  await sees("garden");
+});
+
 test("the name of the person has a dot when there is something new in another one, and the menu says how many messages name them", async () => {
   await until(() => desktop.state.open.size === 2 && [...desktop.state.open.values()].every(({ app }) => app.state.token), "both listen");
   expect(hasDot()).toBe(false);

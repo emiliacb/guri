@@ -164,6 +164,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
 
   if (!await enterFirst()) return () => {};
   await show();
+  for (const [address, one] of state.open) if (address !== state.address) putApart(address, one); // the functions of before are of other code
   for (const { address } of workspaces.list()) listenTo(address);
   return () => {
     closed = true;
