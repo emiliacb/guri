@@ -79,7 +79,7 @@ test("what guri did before, it does with the messages encrypted", async () => {
 
   const { id } = guri.send("@guri forget the astrolabe", { channel: "terminal", author: "emilia" });
   expect(guri.take(id, "emilia")).toBe("@guri forget the astrolabe");
-  expect(guri.find("m.id = ?", id)[0].content).toEqual({});
+  expect(guri.find("m.id = ?", id)[0].content).toEqual({ deleted: true, host: "near" });
   await settle(guri);
 
   const page = (await emilia.ask("POST /wiki/pages", { name: "boats", text: "The sloop has one mast, see [[harbour]]" })).join;

@@ -413,7 +413,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     unquote: () => navigation.quoting.leave(),
     find: (id, where) => navigation.find({ id, channel: where }),
     async take(id, edits) {
-      const words = await navigation.takeBack(id);
+      const words = await navigation.takeBack(id, edits);
       if (!edits) navigation.quoting.leave();
       else if (words) field.set([words, field.text()].filter(Boolean).join("\n"));
     },

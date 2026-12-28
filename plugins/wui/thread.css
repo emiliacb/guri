@@ -116,7 +116,7 @@
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
 .message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: var(--icon-button); }
-.body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
+.body.writing .message-acts, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
 .message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
 .message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
 .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -22px; } /* or they are over its button to copy */

@@ -179,7 +179,7 @@ export function createAttention(guri) {
     lastSeen,
     countsOf,
     unseen: (person) => new Map([...countsOf(person)].map(([channel, { unseen }]) => [channel, unseen])),
-    /** One was taken back, so all of them are counted again. */
+    /** One was deleted, so all of them are counted again. */
     forget: () => counted.clear(),
 
     /** A person has a channel in front of them, up to a message. */

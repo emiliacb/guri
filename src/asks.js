@@ -5,7 +5,7 @@ const SAYS = [
   ["run commands in the computers of your agents", "bash/run", "program/run", "program/turn"],
   ["say when the computers of your bots stop, and have them stopped", "agent/stops", "agent/closing"],
   ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again", "later/change"],
-  ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
+  ["change and delete messages", "PATCH /messages/:id", "DELETE /messages/:id"],
   ["replace the sentence of a chat", "chat/summary"],
   ["replace the texts in its own channel", "own/keep", "own/mark"],
   ["write, move and delete messages of its own channel", "own/put", "own/move", "own/drop"],

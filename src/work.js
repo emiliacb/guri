@@ -8,6 +8,7 @@ import { commandOf } from "./bash.js";
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { indented, stateKey, label } from "./guri.js";
+import { cutIn } from "./label.js";
 import { loop } from "./loop.js";
 import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
@@ -139,7 +140,7 @@ export function createWork(guri) {
         if (guri.stopped) throw new Error("the gateway is closing");
         const now = next();
         if (!now) return undefined;
-        guri.turns.set(key, { bot, work: now, stop });
+        guri.turns.set(key, { bot, work: now, stop, cuts: guri.turns.get(key)?.cuts ?? [] });
         guri.reading.set(key, now.read);
         guri.onChange();
         return now;
@@ -373,7 +374,7 @@ export function createWork(guri) {
   /** With a `row` it updates that message. */
   function say(bot, { channel, read }, content, row) {
     const open = row ? row.content.open : [...guri.states.values()].filter((state) => state.bot === bot && state.channel !== channel).flatMap(({ waiting }) => waiting.map(({ id }) => id).filter((id) => id <= read));
-    return guri.dispatch({ id: row?.id, channel, author: bot, content: guri.clean({ ...content, open: open?.length ? open : undefined }), read });
+    return guri.dispatch({ id: row?.id, channel, author: bot, content: cutIn(guri.clean({ ...content, open: open?.length ? open : undefined }), guri.turns.get(stateKey(bot, channel))?.cuts ?? []), read });
   }
 
   /** Moves the screens where the person who asked for something is looking at the channel of the turn. */
@@ -420,7 +421,7 @@ export function createWork(guri) {
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
-    const said = [...work.rows.filter((row) => !row.own).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${indented(reply)}`].join("\n");
+    const said = [...work.rows.filter((row) => !row.own && !row.gone).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${indented(reply)}`].join("\n");
     const goOn = isCut && isChat ? { questions: [{ text: "It did as many steps as one answer can have, and something is left. Go on from there?", options: [{ title: "Go on" }] }] } : undefined;
     const { start, end = goOn } = after;
     say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end, ...(isCut && { cut: true, ...(!isChat && { system: true, failed: true }) }) }); // out of a chat, like in a routine, nobody has to look at it

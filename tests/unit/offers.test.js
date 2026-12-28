@@ -351,11 +351,7 @@ test("a plugin of the folder of the data never hears, also with the name of one 
 test("taking a message back takes the goal of its offer too", async () => {
   const { emilia } = await enter();
   const id = guri.dispatch({ channel: guri.enter("@guri", "emilia"), author: "emilia", content: { text: "/help me", offer: { to: "guri", goal: "SECRET" } } }).id;
-  const { states } = guri;
-  guri.states = new Map([["one", { bot: "guri", channel: guri.enter("@guri", "emilia"), waiting: [{ id }] }]]);
-  guri.asks = () => true;
   guri.take(id, "emilia");
-  guri.states = states;
   expect(offerOf(id)).toBeUndefined();
   await emilia.ask("GET /agents");
 });

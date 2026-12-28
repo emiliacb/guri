@@ -85,7 +85,7 @@ const ROUTES = {
   "POST /messages": [{ channel: "terminal", text: "hello" }, 401, 200, 200],
   "PATCH /messages/999999": [{ text: "x" }, 401, 404, 404],
   "GET /messages/999999/log": [undefined, 401, 404, 404],
-  "DELETE /messages/999999": [undefined, 401, 409, 409],
+  "DELETE /messages/999999": [undefined, 401, 404, 404],
   "DELETE /channels/terminal/turn": [undefined, 401, 200, 200],
   "POST /images": [{ data: JPEG }, 401, 200, 200],
   "GET /images/0123456789abcdef.jpg": [undefined, 401, 404, 404],

@@ -29,6 +29,10 @@ function patched(value, fields) {
   return after;
 }
 
+const FLUSH_MS = 1_000; // until it tries again to empty the file with the last writes
+
+/** What is left of a deleted message, so what came because of it still knows from where. */
+const STAYS = ["once", "via", "host", "asked", "routine", "quote"];
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
@@ -241,6 +245,29 @@ export class Db {
     const [message] = this.find("m.id = ?", id);
     if (message.content.closed) throw new Fatal("that message is closed", 423); // what is sealed in it would be lost
     this.save({ ...message, content: patched(message.content, fields) });
+  }
+
+  /** Takes out of a message all that it says, also what it said before. */
+  blank({ id, content }) {
+    this.alter(id, { ...Object.fromEntries(Object.keys(content).filter((field) => !STAYS.includes(field)).map((field) => [field, null])), deleted: true });
+    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
+  }
+
+  /** Whether any message has a name in it, now or in what it said before. One that is closed here could have it. */
+  isNamed(name) {
+    if (!this.sealed) return this.sql("SELECT 1 FROM messages WHERE instr(json(content), ?1) OR instr(json(log), ?1) LIMIT 1", name).length > 0;
+    return this.each("1").some(({ id, content }) => content.closed || JSON.stringify([content, this.logOf("messages", id)]).includes(name));
+  }
+
+  /** Empties the file with the last writes, where what was deleted still is. While another program reads the database, like a bot, it cannot, and it tries again later without stopping anybody. */
+  flush() {
+    clearTimeout(this.flushing);
+    let isBusy = true;
+    try {
+      this.db.exec("PRAGMA busy_timeout = 0");
+      isBusy = Boolean(this.sql("PRAGMA wal_checkpoint(TRUNCATE)")[0].busy);
+    } catch {} finally { if (!this.stopped) this.db.exec("PRAGMA busy_timeout = 5000"); }
+    if (isBusy && !this.stopped) this.flushing = setTimeout(() => this.flush(), FLUSH_MS).unref();
   }
 
   /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */

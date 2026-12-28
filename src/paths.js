@@ -300,8 +300,8 @@ export function createPaths(guri) {
     },
     "GET /messages/:id/log": { by: "guest bot", params: ["id"], help: "what a message had before each change, oldest first, with who made it", call: "{id}: what a message had before each change.", run: ({ id }, who) => guri.logOf("messages", messageOf(id, who).id) },
     "DELETE /messages/:id": {
-      by: "guest", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
-      run: ({ id }, { person }) => ({ text: guri.take(Number(id), person) }),
+      by: "guest", params: ["id", "unread?"], help: "delete a message of yours, for everybody. With unread, only if no bot has read it yet, to write it again",
+      run: ({ id, unread }, who) => ({ text: guri.take(messageOf(id, who).id, who.person, Boolean(unread)) }),
     },
     /** It has no name: a /command waits for the turn to end. */
     "DELETE /channels/:channel/turn": {

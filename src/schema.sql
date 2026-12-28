@@ -120,7 +120,7 @@ CREATE TABLE IF NOT EXISTS agents (
   keys TEXT NOT NULL DEFAULT '{}'
 );
 
--- What everybody said and did, each thing once. Nothing is deleted from here, except when the owner starts from zero: /clear and
+-- What everybody said and did, each thing once. No row is deleted from here, except when the owner starts from zero: /clear and
 -- /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
 -- opens, so it can be closed at any moment.
 CREATE TABLE IF NOT EXISTS messages (
@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear what they write in the channel and in the ones inside, or not. The last one counts, and without any they let it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
-  --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
+  --   {"deleted": true}                                         a person deleted it. The ids and the names that say where it came from stay
   -- The people only see the ones that have a text.
   -- In a sealed database only the fields that say how a message is used are as above. Each other one has a * in its place, and
   -- they are all in "sealed", which opens with the key of the channel: {"text": "*", "sent": true, "asked": 8, "sealed": "..."}.
