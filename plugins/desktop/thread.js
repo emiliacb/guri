@@ -110,7 +110,7 @@ function sections(nodes) {
  * @param {any[]} messages the ones of the conversation that are here
  * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, opened: (items: any[]) => any[] }} how `wide` it can be, the line of the channels that were opened and the message that the arrows chose, how many are drawn and up to which message, whether more can be asked for above and below, whether the end is far, where the screen begins, what createEdits() gives, and withOpened() of the items
  */
-export function threadTree(app, messages, { wide, picked, chosen, size, until, above, below, far, top, edits, opened, busyWith }) {
+export function threadTree(app, messages, { wide, picked, chosen, size, until, keeps, above, below, far, top, edits, opened, busyWith }) {
   const work = app.work(app.state.channel);
   const items = opened(threadOf(messages, Boolean(work))).filter(({ type }) => type !== "reply" || work); // one that is not drawn takes no place
   const { from, to } = drawnOf(items, size, until);
@@ -125,7 +125,7 @@ export function threadTree(app, messages, { wide, picked, chosen, size, until, a
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
-  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far: far || isCut, ...((from > 0 || above) && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
+  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...((from > 0 || above) && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? [emptyNode(app), machines] : col({ maxw: wide, wide: true, together: true, key: "messages" },
         sections(nodes), machines))));

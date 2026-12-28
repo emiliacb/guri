@@ -56,7 +56,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", parts: true, modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -295,11 +295,11 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const changed = edits.now();
     state.notice = "";
     await attaching; // an image that is on its way goes too
+    await drawn.toEnd(); // before what follows, which looks at where the person is
     if (state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
-    await drawn.toEnd();
     navigation.submit(words);
   }
 

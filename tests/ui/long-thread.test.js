@@ -45,6 +45,38 @@ test("going up, more are asked for and drawn, nothing jumps, and a new one does 
   expect(await count()).toBeLessThan(200);
 });
 
+test("with messages of many heights nothing jumps, up and down, also when more are drawn and asked for", async () => {
+  guri.create("mixed", "emilia");
+  const insert = guri.db.query("INSERT INTO messages (at, channel, author, content) VALUES (?, ?, 'emilia', jsonb(?))");
+  const channel = guri.channelId("mixed");
+  guri.db.transaction(() => { for (let i = 0; i < 1_500; i++) insert.run(Date.now() - (1_500 - i) * 60_000, channel, JSON.stringify({ text: `message ${i} ${"words ".repeat((i * 37) % 90)}${i % 17 ? "" : "\n\n```\na\nb\nc\n```"}` })); })();
+  await write("#mixed");
+  await until(async () => await value('document.querySelector("#scroll").textContent.includes("message 1499 ")') && await fromEnd() < 2, "the other one");
+  const jumps = async (by, times) => {
+    const all = [];
+    for (let i = 0; i < times; i++) {
+      const moved = await value(`new Promise((done) => {
+        const scroll = document.querySelector("#scroll");
+        const view = scroll.getBoundingClientRect();
+        const one = [...scroll.querySelectorAll(".message:not(.stuck)")].find((node) => { const box = node.getBoundingClientRect(); return box.bottom > view.top + 100 && box.bottom < view.bottom; });
+        const at = one.getBoundingClientRect().bottom;
+        const from = scroll.scrollTop;
+        scroll.scrollTop += ${by};
+        const asked = scroll.scrollTop - from;
+        setTimeout(() => done(one.isConnected ? Math.round(one.getBoundingClientRect().bottom - at + asked) : "gone"), 60);
+      })`);
+      if (moved === "gone" || Math.abs(moved) > 1) all.push([i, moved]);
+    }
+    return all;
+  };
+  expect(await jumps(-400, 250)).toEqual([]);
+  expect(await value('Number(/message (\\d+)/.exec(document.querySelector("#scroll .message .text").textContent)[1])')).toBeLessThan(900);
+  expect(await jumps(400, 100)).toEqual([]);
+  await write("#sales");
+  await value('document.querySelector("#latest").click(), true');
+  await sees("one more");
+});
+
 test("the bar can be taken anywhere, and the button goes to the end", async () => {
   await value('document.querySelector("#scroll").scrollTop /= 2, true');
   await until(async () => (await seen()).length > 3, "what is there is drawn");

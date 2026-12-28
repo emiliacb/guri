@@ -59,6 +59,29 @@ test("what is read stays where it is when more are drawn above it", async () => 
   expect(Math.round((await places()).get(line))).toBe(Math.round(y));
 });
 
+/** Turns the wheel, and after each turn a message that was seen has to be where the wheel left it. */
+async function reads(by, isOver) {
+  const jumps = [];
+  for (let i = 0; i < 90; i++) {
+    const before = await places();
+    if (isOver(before)) break;
+    const [line, y] = [...before].find(([, at]) => at > 250 && at < 450) ?? [];
+    await wheel(by);
+    const moved = Math.round((await places()).get(line) - y);
+    if (Math.abs(moved) !== Math.abs(by)) jumps.push([i, line, moved]);
+  }
+  return jumps;
+}
+
+test("nothing jumps with the wheel going up, also when more are drawn and asked for", async () => {
+  for (let i = 0; i < 200 && !(await places()).has(N - 1); i++) await wheel(-3_000);
+  expect(await reads(200, (at) => Math.min(...at.keys()) < N - 1_000)).toEqual([]);
+});
+
+test("nor going down", async () => {
+  expect(await reads(-200, (at) => at.has(N - 20))).toEqual([]);
+});
+
 test("going down, the end comes back, and a new one is seen there", async () => {
   for (let i = 0; i < 600 && !numbers().includes(N - 1); i++) await wheel(-3_000);
   expect(numbers()).toContain(N - 1);

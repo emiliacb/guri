@@ -21,6 +21,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
   let asking = false; // for more of the conversation
   let chosen; // the last message or thing that was chosen
   let found = center.found();
+  let keeps = 0; // times that more or other messages were drawn, when a screen has to hold what is read
 
   function slice(messages = app.messages(channel)) {
     const { from, to } = drawnOf(messages.map((message) => ({ message })), size, until);
@@ -36,7 +37,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
     /** The same of what threadTree() draws, which has other items than messages. */
     cut: (items) => { const { from, to } = drawnOf(items, size, until); return items.slice(from, to); },
     /** What threadTree() has to know. With a row of a view beside it, what is above and below is not asked for. */
-    how: () => ({ size, until, above: !beside() && app.hasOlder(channel), below: !beside() && app.hasNewer(channel) }),
+    how: () => ({ size, until, keeps, above: !beside() && app.hasOlder(channel), below: !beside() && app.hasNewer(channel) }),
     /**
      * Draws around the message that the arrows or a search went to, if it is not drawn.
      * @returns {boolean} whether what was drawn is not here any more, and it is the end now
@@ -71,6 +72,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
       size = Math.min(MOST, size + Math.min(PAGE, isBelow ? messages.length - after : first));
       if (isBelow) until = messages[after + PAGE]?.id ?? (app.hasNewer(here) ? messages.at(-1).id : undefined);
       else if (size === MOST) until = messages[Math.max(0, first - PAGE) + MOST - 1]?.id ?? until;
+      keeps++;
       redraw();
     },
     /** Shows the end of the conversation. */

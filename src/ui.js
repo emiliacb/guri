@@ -370,8 +370,8 @@ export function createApp(where, { state, quit }) {
   async function submit(text, channel, before, quoted, host) {
     try {
       const place = readPlace(text);
-      await latest(channel); // what is written is read at the end
       const to = quoted || moves === before ? channel : state.channel;
+      await latest(to); // what is written is read at the end
       await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
