@@ -152,10 +152,12 @@ function treeOf({ app, channels, files }, above, isInside = false) {
 }
 
 async function rowsFor(who, goesOut) {
-  const [{ root, channels, files }, everybody] = await Promise.all([seenOf(who), who.call("GET /agents")]);
-  const app = { agents: () => everybody };
+  const { root, channels, files } = await seenOf(who);
   const above = channels.find(({ path }) => path === root);
-  return above ? treeOf({ app, channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above) : [];
+  if (!above) return [];
+  const everybody = await who.call("GET /agents");
+  const app = { agents: () => everybody };
+  return treeOf({ app, channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above);
 }
 
 const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => ({ id, title, folds, actions, ...(inside && { inside: onlyNames(inside) }) }));

@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/mark", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
+  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "GET /agents", "own/read", "own/open", "own/keep", "own/mark", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
   "wiki/reset": { "function": "reset", "help": "forget the pages that each one opened, when guri starts from zero" },
   "GET /wiki": { "function": "read", "by": "member", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki", "in": "wiki" },
   "GET /wiki/pages": { "function": "listed", "by": "member", "params": ["of?"], "help": "the pages of the wiki, for a link to one, or what the one with that id says. It does not count as opened" },
