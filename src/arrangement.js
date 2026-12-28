@@ -20,7 +20,7 @@ export const PLACES = ["left", "right", "hidden"];
  */
 
 /** Every part that there is, in the order that they have at first. */
-export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", place, short }) => ({ id: path, title, icon, kind, view: path, opens: place === "center", short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
+export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", short }) => ({ id: path, title, icon, kind, view: path, short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const listOf = (value) => Array.isArray(value) ? value : [];
@@ -53,7 +53,7 @@ const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().f
 export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
 /**
- * How many groups, from the top of the left, are the area of links, where any part is a link with its icon. It is the cut that leaves the least on the wrong side: views below it, or lists over it, where one that starts further below weighs more, so a view that goes under Channels does not make a link of Channels.
+ * How many groups, from the top of the left, are the area of links, where any part is a link with its icon, which only opens it. It is the cut that leaves the least on the wrong side: views below it, or lists over it, where one that starts further below weighs more, so a view that goes under Channels does not make a link of Channels.
  * @param {string[][]} groups the ones of the left
  * @param {{ id: string, list: boolean }[]} parts
  */
@@ -71,8 +71,6 @@ export function linksOf(groups, parts) {
 }
 
 export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
-/** Until the person says it, a link is folded and a list is not. */
-export const isFolded = (id, { folded }, isLink) => folded[id] ?? isLink;
 
 /** @returns {Spot} */
 export function spotOf(places, id) {

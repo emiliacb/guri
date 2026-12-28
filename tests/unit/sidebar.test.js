@@ -126,7 +126,7 @@ test("a channel moves only among the ones of its level", () => {
 
 test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "part GET /board");
-  expect(did).toEqual(['PATCH /sidebars {"part":"GET /board","folded":false}', "view GET /board"]);
+  expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
   expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);
@@ -279,7 +279,7 @@ test("the pages of an open wiki are rows with a parent, which the arrows go in a
   const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
-  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", folded: false }) } });
+  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
   app.state.channel = 4;
   let naming;
   sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });
