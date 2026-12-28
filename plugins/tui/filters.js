@@ -22,11 +22,12 @@ export function filterParts({ open, on, all, seen }, isShort, { chosen, run }) {
   ];
 }
 
-function calendarRows({ title, weeks, at, pick, turn }, then) {
-  const does = (run) => () => { run(); then(); };
-  const dayPart = ({ day, n, out, today, edge, inside }) => ({ text: paint([day === at || edge ? 7 : out ? 90 : 39, ...(day === at ? [1, 4] : today ? [4] : []), ...(inside && !edge ? [36] : [])].join(";"), String(n).padStart(2)), run: does(() => pick(day)) });
+/** A month, whose days and arrows are clicked. */
+export function calendarRows({ title, weeks, at, pick, turn }, then) {
+  const does = (run) => ({ keeps: true, run() { run(); then(); } }); // over a field that is open, which stays
+  const dayPart = ({ day, n, out, today, edge, inside }) => ({ text: paint([day === at || edge ? 7 : out ? 90 : 39, ...(day === at ? [1, 4] : today ? [4] : []), ...(inside && !edge ? [36] : [])].join(";"), String(n).padStart(2)), ...does(() => pick(day)) });
   return [
-    rowOf("   ", paint(1, fit(title, ROOM - 8)), { text: " ‹ ", run: does(() => turn(-1)) }, { text: " › ", run: does(() => turn(1)) }),
+    rowOf("   ", paint(1, fit(title, ROOM - 8)), { text: " ‹ ", ...does(() => turn(-1)) }, { text: " › ", ...does(() => turn(1)) }),
     paint(90, `   ${WEEK.map((day) => day.slice(0, 2)).join(" ")}`),
     ...weeks.map((days) => rowOf("   ", ...days.flatMap((one, i) => [...(i ? [" "] : []), dayPart(one)]))),
   ];

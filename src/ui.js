@@ -10,7 +10,7 @@ import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, stepped } from "./view.js";
+export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -31,7 +31,7 @@ export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
+export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere, renameOf, renamesHere } from "./options.js";
