@@ -1,4 +1,4 @@
-/* Rubric 1ae9277, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 3308837, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -12,6 +12,8 @@
   --rubric-card-height: 6.2em;
   --rubric-card-width: 34em;
   --rubric-card-fill: var(--rubric-back);
+  --rubric-added: light-dark(#1f7a35, #6fcf85);
+  --rubric-removed: light-dark(#b3261e, #ff8a7a);
   --rubric-time-picture: 200ms;
   --rubric-time-peek: 150ms;
   --rubric-time-press: 120ms;
@@ -179,6 +181,51 @@
   cursor: pointer;
 }
 .rubric-tools button:hover { color: var(--rubric-accent); border-color: var(--rubric-accent); }
+
+/* The changes of a note. Each line that changed has its sign in the space at the left, placed by the note and not by the line, or a row that scrolls would cut it. */
+.rubric.rubric-changes { --rubric-quiet: light-dark(#5c5c5c, #a8a8a8); position: relative; padding-left: 2em; }
+.rubric-changes .rubric-added { --its: var(--rubric-added); --sign: "+"; }
+.rubric-changes .rubric-removed { --its: var(--rubric-removed); --sign: "\2212"; text-decoration: line-through 1px color-mix(in srgb, var(--its) 65%, transparent); }
+.rubric-changes :is(.rubric-added, .rubric-removed) { --tint: color-mix(in srgb, var(--its) 7%, transparent); background: var(--tint); }
+.rubric-changes :is(.rubric-added, .rubric-removed):not(.rubric-row, .rubric-fence) { box-shadow: -0.3rem 0 0 var(--tint); }
+.rubric.rubric-changes .rubric-fence:is(.rubric-added, .rubric-removed) { background: linear-gradient(var(--tint), var(--tint)), var(--rubric-fill); }
+.rubric-changes :is(.rubric-added, .rubric-removed):not(.rubric-row)::before,
+.rubric-changes .rubric-row:is(.rubric-added, .rubric-removed) > .rubric-box:not(.rubric-box ~ .rubric-box)::before {
+  content: var(--sign);
+  position: absolute;
+  left: 0.25rem;
+  width: 1.15rem;
+  border-radius: 3px;
+  color: var(--its);
+  font-weight: 600;
+  text-align: center;
+}
+.rubric-changes .rubric-chosen:is(.rubric-added, .rubric-removed):not(.rubric-row)::before,
+.rubric-changes .rubric-chosen.rubric-row:is(.rubric-added, .rubric-removed) > .rubric-box:not(.rubric-box ~ .rubric-box)::before { background: var(--its); color: var(--rubric-back); }
+.rubric.rubric-changes .rubric-changed { border-radius: 3px; background: color-mix(in srgb, var(--its) 22%, transparent); color: inherit; }
+.rubric.rubric-changes .rubric-changed.rubric-hidden { color: transparent; }
+.rubric-changes .rubric-added .rubric-changed:not(.rubric-hidden) { text-decoration: underline 1.5px var(--its); text-underline-offset: 0.18em; }
+.rubric-changes .rubric-removed .rubric-changed:not(.rubric-hidden) { text-decoration: line-through 2px var(--its); }
+/* What is struck here is what was removed. */
+.rubric.rubric-changes .rubric-done:not(.rubric-task, .rubric-changed) { color: inherit; text-decoration: none; }
+.rubric.rubric-changes .rubric-row:is(.rubric-added, .rubric-removed) .rubric-box { background: none; }
+.rubric-changes .rubric-folded {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.4em 0;
+  padding: 0.35em 0.8em;
+  border: 1px solid var(--rubric-line);
+  border-radius: 6px;
+  background: var(--rubric-fill);
+  color: inherit;
+  font: inherit;
+  font-size: 0.88em;
+  text-align: left;
+  cursor: pointer;
+}
+.rubric-changes .rubric-folded:is(.rubric-chosen, :focus-visible) { outline: 2px solid var(--rubric-accent); outline-offset: 1px; }
+@media (hover: hover) { .rubric-changes .rubric-folded:hover { border-color: var(--rubric-quiet); } }
 /* The size goes on the line and not on its words, so the line keeps its height when its marks hide. */
 .rubric {
   --markdown-heading-1: 1.6em;
