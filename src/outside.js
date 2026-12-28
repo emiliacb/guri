@@ -22,10 +22,10 @@ const filesIn = (guri, folder, names) => [
 ];
 
 /**
- * The words that go before a command so it runs under nono, in a machine where nono ran before. Its PATH stays the one of the agent.
+ * The words that go before a command so it runs under nono, in a machine where nono ran before.
  * @param {import("./guri.js").Guri} guri
  */
-export const underOf = (guri) => ["/bin/sh", "-c", `export GURI_PATH="$PATH"; ${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
+export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
 
 /**
  * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.

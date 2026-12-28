@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { protect, RELEASE } from "../../src/nono.js";
 import { machineLines } from "../../src/machines.js";
-import { CLEAN } from "../../src/shell.js";
+import { CLEAN, scriptOf } from "../../src/shell.js";
 import { at, openBoat, turnOn, watch } from "../boat.js";
 import { openContainers, turnOn as containers } from "../containers.js";
 import { newFolder } from "../folders.js";
@@ -198,6 +198,26 @@ test("what was said of a machine without nono is not said of the one that is mad
   expect(said()).not.toContain("The keys are not hidden");
   close(guri);
 }, 40_000);
+
+/** Runs what a host with bash runs, with `system` for the folders of the system and the ones of an agent first in PATH. */
+function inShell(program, ran, tools) {
+  const [system, agent] = [newFolder(), newFolder()];
+  for (const [name, code] of Object.entries({ timeout: 'shift 3\nexec "$@"', ...tools })) writeFileSync(join(system, name), `#!/bin/sh\n${code}\n`, { mode: 0o755 });
+  writeFileSync(join(agent, "id"), "#!/bin/sh\necho of the agent\n", { mode: 0o755 });
+  const script = scriptOf({ seconds: 10, ...program }, ":", ran).script.replaceAll("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", `${system}:/usr/bin:/bin`);
+  return Bun.spawnSync(["/bin/bash", "-c", script], { env: { PATH: `${agent}:${system}:/usr/bin:/bin`, HOME: newFolder() } }).stdout.toString().trim();
+}
+
+test("a program of guri itself runs what is of the system, also where nono ran", () => {
+  for (const ran of [false, true]) expect(inShell({ command: ["id", "-u"] }, ran, {})).toMatch(/^\d+$/);
+});
+
+test("a program that gets a key under nono does not listen for a debugger, if its node takes the flag", () => {
+  const under = ["/usr/bin/env", "-u", "NODE_OPTIONS"]; // as under.js, which drops it
+  const program = { command: ["sh", "-c", 'echo "flag=$NODE_OPTIONS"'], home: ["HOME"], under };
+  expect(inShell(program, true, { node: "exit 0" })).toBe("flag=--disable-sigusr1");
+  expect(inShell(program, true, { node: "exit 9" })).toBe("flag=");
+});
 
 test("a container keeps that nono ran in it too", async () => {
   nono = openNono();
