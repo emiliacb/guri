@@ -57,6 +57,38 @@ test("an invitation loses the accounts, also when an old session is used while t
   }
 });
 
+test("a change with the old password does not win over an invitation that ends while it is checked", async () => {
+  await invite("hal", "the old password");
+  const old = await client(guri).login("hal", "the old password");
+  const { code } = await emilia.ask("POST /invites", { name: "hal" });
+  const { verify } = Bun.password;
+  let invited;
+  Bun.password.verify = (...args) => {
+    Bun.password.verify = verify;
+    invited = guri.sessions.setPassword("hal", { password: "of the invitation", code }, { address: "1.1.1.1" });
+    return verify.apply(Bun.password, args);
+  };
+  try {
+    expect(await statusOf(old, "PUT /agents/hal/password", { old: "the old password", password: "of the change" })).toBe(403);
+  } finally { Bun.password.verify = verify; }
+  await invited;
+  expect((await client(guri).login("hal", "of the invitation")).token).toBeString();
+});
+
+test("an account that is still being read when an invitation ends is not saved", async () => {
+  await invite("ida", "the old password");
+  const { call } = guri;
+  guri.call = async (...args) => {
+    guri.call = call;
+    await invite("ida", "a new password");
+    return call.apply(guri, args);
+  };
+  try {
+    await expect(guri.connect("ida", "mine", "token-SECRET")).rejects.toMatchObject({ status: 401 });
+  } finally { guri.call = call; }
+  expect([guri.agent("ida").subscriptions, guri.unlocked.get("ida").accounts]).toEqual([{}, {}]);
+});
+
 test("who loses their access while they log in or change their password does not keep it", async () => {
   await invite("bea", "the password of bea");
   guri.unlocked.delete("bea"); // or the login would not have to open it
