@@ -2,10 +2,10 @@
 import { PARTS, partOf } from "./jobs.js";
 import { isWithin } from "./inside.js";
 import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, textOf } from "./operators.js";
-import { bare, byLevel, isPath, whole } from "./places.js";
+import { bare, byLevel, fold, isPath, lookedFor, whole } from "./places.js";
 import { when } from "./thread.js";
 import { pictureIn, titleOf, viewOf } from "./view.js";
-import { fullnameOf, shownName, shownPlace, userName } from "./who.js";
+import { fullnameOf, shownName, shownPlace, storedAs, userName } from "./who.js";
 
 /** What the place of the next message says while there is none. */
 export const NOWHERE = "Choose a place";
@@ -15,7 +15,6 @@ export const NOBODY = { id: "nothing", title: "Nothing has that name", help: "",
 
 /** A place as it is found: a private conversation by the user name of who it is with. */
 const foundAs = (place) => place.startsWith("@") ? userName(place) : place;
-const storedAs = (place) => place.startsWith("@") ? place.toLowerCase() : place;
 
 /** The first choice is not one that only writes an operator, unless there is nothing else. */
 const firstOf = (items) => {
@@ -23,11 +22,8 @@ const firstOf = (items) => {
   return Math.max(0, at < 0 ? items.findIndex(({ header }) => !header) : at);
 };
 
-/** What was written, without quotes: here a name has its spaces as they are. */
-const nameOf = (text) => text.replace(/['"]/g, "").trim();
-
-/** Whether the gateway takes a place as a new one: it reads in lowercase the names of an @ one, and nobody is created by writing @name. */
-const canBeMade = (place) => !/^@[^/]*$/.test(place) && isPath(place.startsWith("@") ? place.slice(1).toLowerCase() : place.replace(/^#/, ""));
+/** Whether the gateway takes a place as a new one. Nobody is created by writing @name. */
+const canBeMade = (place) => !/^@[^/]*$/.test(place) && isPath(place.replace(/^[@#]/, ""));
 
 const MOST = 7; // names over the name, when who is written to is chosen
 /** Says which ones are done or archived, or inside of one that is. */
@@ -133,12 +129,12 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const values = valueItems(text);
     const view = keptBy(pieces);
     const names = operatorOf(lastWord(text)) || !pieces.length ? [] : nameItems(text, view ? ["in", "is"] : []); // a view has no other place, and no chats
-    const words = nameOf(parseQuery(text).words);
+    const words = lookedFor(parseQuery(text).words);
     const found = foundItems();
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? storedAs(name) : `#${name}`);
-    const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
-    const created = !app.can("member") || !name || values.length || exists || !(view ? view.paths && isPath(name.toLowerCase()) : canBeMade(full)) ? []
+    const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => fold(one.name) === fold(full));
+    const created = !app.can("member") || !name || values.length || exists || !(view ? view.paths && isPath(name) : canBeMade(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(view.paths.create, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${foundAs(full)}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
@@ -153,7 +149,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const places = placesFor(stays);
     const isEnded = endedOf(places);
     const near = app.placeName(here());
-    const [first, ...rest] = whole(nameOf(text)).split("/");
+    const [first, ...rest] = whole(lookedFor(text)).split("/");
     const user = near.startsWith("@") && near.slice(1).split("/")[0];
     const isInside = over && user && rest.length > 0 && [user, bare(shownName(app, user))].includes(bare(first)); // the field has the name of a chat as it is shown, with no @
     const name = [isInside ? user : first, ...rest].join("/");
@@ -167,7 +163,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
     const word = bare(name);
     const full = isInside ? storedAs(`@${name}`) : /^[@#]/.test(name) ? storedAs(name) : `#${name}`;
-    const rank = (title) => title === full || title === `@${name.toLowerCase()}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
+    const rank = (title) => fold(title) === fold(full) || fold(title) === fold(`@${name}`) ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => bare(one.name).includes(word) || saysFullname(one.name, word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
     const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && canBeMade(full);
     const created = isNew ? [{ place: full, title: `Create ${foundAs(full)}`, help: "" }] : [];
@@ -183,7 +179,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** Asks again if what is looked for changed, and chooses the best one. */
   function follow() {
-    seeking.chosen = seeking.list || seeking.pieces.length || nameOf(seeking.text) ? best() : -1;
+    seeking.chosen = seeking.list || seeking.pieces.length || lookedFor(seeking.text) ? best() : -1;
     if (seeking.asked !== queryOf(seeking)) seeking.asking ??= ask(seeking);
   }
   /** Changes what is written, which the field has to take: `turn` says that it is another one. */
@@ -211,7 +207,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     openInside(id) {
       const above = app.placeName(id);
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
-      openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
+      openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(lookedFor(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
     },
     /** Where what is written runs, over the button of the computer. */
     openHosts() {
