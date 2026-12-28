@@ -116,7 +116,7 @@ const chooser = ({ issue }, { people: all, more }) => ({
 
 const UNCONNECTED = { title: "Errors", rows: [
   { id: "make", title: "1. Create a personal token in Sentry", text: "With org:read, event:read, event:write, member:read" },
-  { id: "give", title: "2. Give it to guri", text: "In Accounts of your settings" },
+  { id: "give", title: "2. Give it to guri", text: "In Sentry of your settings" },
   { id: "see", title: "3. Come back here", text: "Only you see your errors, and no agent can read the key" },
 ] };
 
@@ -145,7 +145,7 @@ export async function change({ issue, status, assignedTo }, who) {
   if (assignedTo !== undefined && !/^(user|team):\d{1,20}$/.test(assignedTo)) throw wrong("It is assigned to one like user:12 or team:3");
   if (status === undefined && assignedTo === undefined) throw wrong("Say what to change");
   const account = await accountOf(who);
-  if (!account) throw wrong("Connect Sentry first, in Accounts of the settings");
+  if (!account) throw wrong("Connect Sentry first, in Sentry of the settings");
   await update(account, issue, { status, assignedTo });
   const mine = shown.get(keyOf(who));
   if (mine?.people) mine.people = false;

@@ -177,7 +177,7 @@ test("a plugin cannot ask a model that spends the account of a person", () => st
 test("the owner chooses the model, or none, and it says that it spends", async () => {
   const emilia = await start();
   const ana = await client(guri).login("ana");
-  const option = async () => (await emilia.ask("GET /settings")).sections.find(({ name }) => name === "plugins").groups.flatMap(({ options }) => options).find(({ name }) => name === "board.summaries");
+  const option = async () => (await emilia.ask("GET /settings")).sections.find(({ name }) => name === "plugins/board").groups.flatMap(({ options }) => options).find(({ name }) => name === "board.summaries");
   expect(await option()).toMatchObject({ type: "choice", value: "haiku", help: expect.stringContaining("spends your key"), change: { path: "PATCH /board/settings", field: "summaries" } });
   expect((await option()).choices.map(({ value }) => value).toSorted()).toEqual(["haiku", "off", "sonnet", "tiny"]); // not the one that spends the account of a person
   expect(await ana.status("PATCH /board/settings", { summaries: "off" })).toBe(403);
