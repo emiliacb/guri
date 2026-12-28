@@ -59,7 +59,15 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
   await click(other, { after: "Mo Tu We" });
   await until(() => dayOf() === other, () => seen());
   expect(seen().split(`-${other} `)).toHaveLength(2); // only in its field, and not where a page gets its name
-  await click(String(Number(day)).padStart(2), { after: "Mo Tu We" });
+  const written = seen().match(/\d{4}-\d\d-\d\d \d\d:\d\d/)[0];
+  const titleOf = (by) => new Date(Date.UTC(Number(written.slice(0, 4)), Number(written.slice(5, 7)) - 1 + by)).toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+  await click("Mo Tu We"); // no day and no arrow: the form stays with what it has
+  await click(" › ", { after: titleOf(0) });
+  await sees(titleOf(1));
+  expect(seen()).toContain(written); // looking at another month chooses nothing
+  await click("15", { after: "Mo Tu We" });
+  await until(() => seen().includes(`${new Date(Date.UTC(Number(written.slice(0, 4)), Number(written.slice(5, 7)), 15)).toISOString().slice(0, 10)} ${written.slice(11)}`), () => seen());
+  await press(...Array(16).fill("\x7f"), `${written.slice(0, 8)}${day}${written.slice(10)}`);
   await until(() => dayOf() === day, () => seen());
   await press("\r");
   await sees("How often");

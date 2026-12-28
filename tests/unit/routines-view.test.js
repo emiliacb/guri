@@ -150,3 +150,17 @@ test("a written time moves by its parts, and a month without that day gives its 
   expect(pickedIn("2027-01-31 09:")).toEqual(["2027-01-31", "00:00"]);
   expect(pickedIn("some day")[0]).toMatch(/^\d{4}-\d\d-\d\d$/);
 });
+
+test("a written time moves by the clock also where the hour changes", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Madrid"; // on 2027-03-28 there is no 02:30
+  try {
+    expect(new Date(2027, 6, 1).getTimezoneOffset()).toBe(-120);
+    expect(stepped("2027-03-28 03:00", "Minutes", -30)).toBe("2027-03-28 02:30");
+    expect(stepped("2027-03-27 02:30", "Date", 1)).toBe("2027-03-28 02:30");
+    expect(stepped("2027-03-28 02:30", "Date", 1)).toBe("2027-03-29 02:30");
+    expect(pickedIn("2027-03-28 02:30")).toEqual(["2027-03-28", "02:30"]);
+  } finally {
+    process.env.TZ = zone ?? "UTC";
+  }
+});
