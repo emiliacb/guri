@@ -152,7 +152,8 @@ export function pluginsOf(guri) {
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
     const { title, help, needs, loses } = plugins.about(name);
-    const whens = mine.every(({ when }) => when) ? [...new Set(mine.map(({ when }) => when))] : [];
+    const own = mine.filter(({ path }) => !path.endsWith("/ui/open")); // a screen has no "when", because it opens without the gateway
+    const whens = own.every(({ when }) => when) ? [...new Set(own.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
     const models = mine.flatMap(({ path, models = [path.match(/^agent\/([^/]+)\/ask$/)?.[1]] }) => /^(provider|agent)\/[^/]+\/ask$/.test(path) ? models : []);
@@ -193,7 +194,7 @@ export function setPlugin(guri, name, on) {
     if (!on) plugins[name] = { ...own, enabled: false };
     else if (enabled !== undefined) plugins[name] = own;
     if (!Object.keys(plugins[name] ?? {}).length) delete plugins[name]; // an empty one would turn on what has it in `when`
-    if (on) for (const when of plugin.whens) plugins[when] ||= {};
+    if (on && plugin.whens.length && !plugin.whens.some((when) => plugins[when])) plugins[plugin.whens[0]] = {}; // another one can do something that nobody asked for
   });
   const now = pluginsOf(guri).find((one) => one.name === name);
   return waitingOf(now) ?? `${name} is ${on ? "on" : "off"}.`;

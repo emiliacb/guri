@@ -162,8 +162,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
 
   const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), adds: (id) => [
-    id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
-    id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
+    id === "channels" && { title: "New channel", is: "create", run: () => seek("#") },
+    id === "direct" && { title: "Write to somebody", is: "create", run: () => seek("@") },
     parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
       pages.add();
       redraw();
@@ -377,13 +377,13 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [
-        (row.more || row.back) && !isPage && { title: "Search inside…", is: "find", run: () => seek({ inside: id }) },
-        !progress && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
-        canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename…", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
+        (row.more || row.back) && !isPage && { title: "Search inside", is: "find", run: () => seek({ inside: id }) },
+        !progress && { title: `New ${isPage ? "page" : "channel"} inside`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
+        canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
         isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
-        !shown && !isPage && adds && { title: "Add…", is: "add", inside: adds() },
+        !shown && !isPage && adds && { title: "Add", is: "add", inside: adds() },
       ],
     ];
     const ofView = () => [row.actions.map((action, i) => ({ title: action.title, key: i ? action.key : "", run: () => click(where, id, { action: i }) })), [inside]];

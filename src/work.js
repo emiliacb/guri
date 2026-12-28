@@ -259,7 +259,8 @@ export function createWork(guri) {
         const [one] = openIn(work);
         if (!one) return;
         const { call } = one;
-        if (one.row && !(known && isCommand(call))) {
+        // What a whole turn used, its program ran: the gateway runs none of it, whatever the machine says.
+        if (whole || (one.row && !(known && isCommand(call)))) {
           finish(work, one, INTERRUPTED);
           continue;
         }
@@ -307,6 +308,8 @@ export function createWork(guri) {
         if (!isMine(look())) return {}; // it ended before
         if (!agent) await open(look()); // the gateway opened again in the middle
         const { said = agent.said, blocks, results = [], end } = await guri.call("model/read", { model: agent.model, line, said: agent.said }, agent.who);
+        // Who has the machine writes the lines. A call with no id of its own would be saved over another message.
+        if (blocks?.some(({ type, id }) => type === "tool_use" && !(typeof id === "string" && id))) throw new Fatal("its program named a tool with no id");
         agent.said = said;
         if (!isMine(look())) return {};
         const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));

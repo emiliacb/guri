@@ -200,7 +200,7 @@
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
 .writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
 .writer .rubric-drawn { width: 100cqw; }
-.writer[data-empty]::before { content: "Write…"; position: absolute; color: var(--faint); pointer-events: none; }
+.writer[data-empty]::before { content: "Write"; position: absolute; color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
 .writing > .about { visibility: hidden; }
@@ -268,7 +268,6 @@
 .change .open { gap: 8px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: var(--corner); text-align: left; }
 .change .open:disabled { padding-left: 30px; color: inherit; }
 .change .open .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
-.change .open[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .change .versions:not(:empty) { margin: 4px 0 12px 30px; }
 [data-by="keys"] .change .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .change .open .icon { transition: none; } }

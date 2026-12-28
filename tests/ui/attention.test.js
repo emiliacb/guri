@@ -38,9 +38,9 @@ afterAll(async () => {
 test("the terminal marks the channels with something new, and the one that hides it", async () => {
   write("sales", "one");
   write("sales", "two");
-  await shows(/#sales +● ▸/);
+  await shows(/#sales +● ▾/);
   write("terminal/trip", "three");
-  await shows(/#terminal +● ▸/);
+  await shows(/#terminal +● ▾/);
   write("sales/deep", "four");
   guri.send("hello", { channel: "guri/emilia", author: "emilia" });
   await shows(/@guri +● /);
@@ -53,9 +53,9 @@ test("a channel is seen only while the terminal has the focus", async () => {
   expect(unseen("sales")).toBe(2);
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
-  await shows(/#sales +… ▾/);
+  await shows(/#sales +… ▴/);
   await shows(/   deep +● /);
-  await shows(/#terminal +● ▸/); // it is of what it has inside
+  await shows(/#terminal +● ▾/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
   await terminal.press(BLUR);
@@ -79,7 +79,7 @@ test("what is read in the browser goes away in the terminal", async () => {
   await browser.write("#terminal/trip");
   await browser.opens("#terminal/trip");
   await until(() => unseen("terminal/trip") === 0);
-  await shows(/#terminal +▸/);
+  await shows(/#terminal +▾/);
 });
 
 test("a hidden page sees nothing", async () => {

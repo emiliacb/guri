@@ -39,6 +39,6 @@ export function optionsHere(groups, { name, views, rename }) {
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
   const at = last?.findIndex(({ is }) => is === "changes" || is === "archive") ?? -1;
-  if (renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
+  if (renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename", is: "rename", run: rename });
   return inGroups(here);
 }

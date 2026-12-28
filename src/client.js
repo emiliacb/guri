@@ -13,8 +13,10 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   async function request(method, path, body, more = {}) {
     try {
       return await fetch(url + path, { unix, method, body, timeout: false, ...more, headers: { ...(gateway.token && { authorization: `Bearer ${gateway.token}` }), ...more.headers } });
-    } catch {
-      throw Object.assign(new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : "the gateway is not running. Open it in another terminal: guri gateway"), { away: true });
+    } catch (error) {
+      // On another computer nothing here says why: a name that does not exist, or a certificate that is not trusted.
+      const why = url && !unix ? `could not reach the gateway at ${url}: ${error.message}` : "the gateway is not running. Open it in another terminal: guri gateway";
+      throw Object.assign(new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : why), { away: true });
     }
   }
   /** Throws what the gateway says that went wrong, with its `status`. */

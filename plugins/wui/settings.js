@@ -3,7 +3,7 @@ import { createPanel, when } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createChanges } from "./change.js";
 import { button, element, named } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
@@ -79,7 +79,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   }
 
   function itemNode({ title }) {
-    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), icon("chevron-right", { size: 15 }));
+    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), arrow(15));
     return element("div", "item-box", open, element("div", "inside-item"));
   }
 

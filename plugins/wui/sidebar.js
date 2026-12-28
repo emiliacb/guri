@@ -9,6 +9,7 @@ import { isNew, keep } from "./keep.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
 import { createStage, newInside } from "./stage.js";
+import { FOLD } from "./spring.js";
 import "./sdk.js";
 
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
@@ -74,7 +75,16 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     return all.toSpliced(place, 0, { id: "page/adding", page: true, naming, depth: depth + 1 });
   }
 
-  function drawRows(part, group, items, moves) {
+  /** How long it takes if the person opened or closed one of its rows. */
+  function foldedIn(part, rows) {
+    const was = part.inOpen;
+    const is = part.inOpen = rows.filter((row) => row.unfolded || (row.header && !row.folded)).map(({ id }) => id);
+    if (!was) return undefined;
+    if (was.some((id) => !is.includes(id))) return FOLD.close;
+    return is.some((id) => !was.includes(id)) ? FOLD.open : undefined;
+  }
+
+  function drawRows(part, group, items, moves, lasts) {
     const { content } = part;
     if (!content.childElementCount) content.append(element("p", "note"), element("div", "part-rows"));
     const [note, list] = content.children;
@@ -84,7 +94,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     list.classList.toggle("rooted", group.root !== undefined);
     const marked = Object.values(shown).flatMap(({ rows: all, current, chosen, held }) => [{ open: all[current], chosen: all[chosen], held }]);
     keep(list, items, {
-      key: keyOf, make: rows.make, moves,
+      key: keyOf, make: rows.make, moves, lasts,
       update: (node, row) => rows.update(node, row, { open: marked.some(({ open }) => open === row), chosen: marked.some(({ chosen }) => chosen === row), held: marked.some(({ chosen, held }) => held && chosen === row) }),
     });
   }
@@ -110,7 +120,9 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     const isSame = part.drawnOf === group.front;
     part.drawnOf = group.front;
     const moves = !isNew(part.content, "list", [group.front, group.root, app.state.only, app.state.channel, group.note, group.rows.length > 0]); // another list, or the way to another channel, is there at once
-    drawRows(part, group, itemsOf(group), isSame && moves && !now);
+    const folding = foldedIn(part, group.rows);
+    part.folding = isSame && moves && !now ? folding : undefined;
+    drawRows(part, group, itemsOf(group), isSame && moves && !now, part.folding);
   }
 
   /** The same part alone, for the hand. */

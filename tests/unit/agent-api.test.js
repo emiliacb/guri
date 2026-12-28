@@ -54,6 +54,26 @@ test("a command asks the API with each method, as the bot of the turn and for it
   close(guri);
 }, 30_000);
 
+test("in the turn of a person the API reaches nothing that they cannot", async () => {
+  const guri = open();
+  await say(guri, "PRIVATE", "guri/emilia");
+  provider.answers = [[
+    curl("GET", "/messages?q=PRIVATE"),
+    curl("GET", "/messages?channel=guri/emilia"),
+    curl("GET", "/channels/guri%2Femilia/log"),
+    curl("GET", "/channels"),
+    curl("POST", "/invites", { name: "eve" }),
+    curl("POST", "/messages", { channel: "guri/emilia", text: "from ana" }),
+  ].map((command) => ["bash", { command }]), "done"];
+  await say(guri, "@guri run it", "terminal", "ana");
+  const got = provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
+  expect(got.join()).not.toContain("PRIVATE");
+  expect(got.join()).not.toContain('"guri/emilia"');
+  expect([1, 2, 4, 5].map((i) => got[i].slice(-3))).not.toContain("200");
+  expect(guri.find("m.content ->> '$.text' = 'from ana'")).toEqual([]);
+  close(guri);
+}, 30_000);
+
 test("what a bot cannot use is not there, and without the token of this turn nothing is", async () => {
   const guri = open();
   const refused = ["GET /agents", "GET /events", "PUT /keys", "POST /bash/run", "POST /path/call", "POST /model/ask", "POST /invites"];

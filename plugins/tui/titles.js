@@ -1,5 +1,5 @@
 /** The titles of the parts of a sidebar, alone or as tabs, and where a part goes when the mouse leaves it over one of them. */
-import { spotOf, without } from "guri/ui";
+import { arrowOf, spotOf, without } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -55,7 +55,7 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
     ...(folded && main.count ? [{ text: String(main.count) }] : []),
     ...(pointed && isAlone ? [{ text: OPTIONS, run: does(pointed).menu }] : []),
     ...(adds ? [{ text: "+", run: adds }] : []),
-    ...(main.folded === undefined ? [] : [{ text: folded ? "▸" : "▾" }]),
+    ...(main.folded === undefined ? [] : [{ text: arrowOf(!folded) }]),
   ];
   const tail = [...end.map(({ text, run }) => ({ text: paint(style, ` ${text}`), ...does(main), ...(run && { run }) })), { text: paint(style, " "), ...does(main) }];
   const room = width - Bun.stringWidth(rowOf(...tail).text);
