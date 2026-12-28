@@ -26,7 +26,7 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const named = (name) => until(() => value(`document.querySelector("#under .host").getAttribute("aria-label") === "${name}"`), name);
+const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label") === "${name}"`), name);
 const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
@@ -44,13 +44,13 @@ afterAll(async () => {
 });
 
 test("with only one place there is nothing to choose, and with more it is next to where they write", async () => {
-  const seen = () => value('document.querySelector("#under .host").checkVisibility()');
+  const seen = () => value('document.querySelector("#where .host").checkVisibility()');
   expect(await seen()).toBe(false);
   await shot("web-one");
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
-  await click("#under .host");
+  await click("#where .host");
   await has(".menu .item", "Gateway computer");
   await shot("web-open");
   await click(".menu .item", "Gateway computer");
@@ -75,7 +75,7 @@ test("the keys choose it too, and one that cannot be used says why", async () =>
   await press("ArrowDown");
   await press("Enter", "\r");
   await runsIn("Far server");
-  await click("#under .host");
+  await click("#where .host");
   await click(".menu .item", "Shut server");
   await until(() => value('document.body.innerText.includes("Shut server cannot be used now: the key of shut is missing")'), "why");
   await runsIn("Far server");
@@ -89,7 +89,7 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   await opens("#sales");
   await named("Shut server cannot be used now");
   const colorOf = (button) => value(`getComputedStyle(document.querySelector("${button}")).color`);
-  expect(await colorOf("#under .host")).not.toBe(await colorOf("#box .add"));
+  expect(await colorOf("#where .host")).not.toBe(await colorOf("#box .add"));
     await write("good morning");
   await wrote("good morning", "shut");
   usual("far");
@@ -101,10 +101,10 @@ test("a chat says where it runs", async () => {
   provider.at = { "guri/emilia/prices": [end.promise] };
   provider.answers = [[chatWith({ goal: "the prices are in a list", text: "do it", name: "prices" })], "I will do it."];
   await write("@guri find the prices");
-  await has("#thread .goal-line", "Working now · Far server");
+  await has("#thread .opened-go", "prices");
   await has("#right .row", "Thinking · Far server");
   await shot("web-chat-message");
-  await click("#thread .goal-line");
+  await click("#thread .opened-go");
   await until(() => value('document.body.innerText.includes("Goal: the prices are in a list · Runs in Far server")'), "it over the conversation");
   await shot("web-chat");
   end.resolve("done");
@@ -113,13 +113,46 @@ test("a chat says where it runs", async () => {
   expect(errors).toEqual([]);
 }, 30_000);
 
+test("on the home the usual one is seen, and what is chosen there is used for the place that is picked then", async () => {
+  await click("#left .start");
+  await has("#chat.home #box");
+  await runsIn("Far server"); // no place is picked yet
+  const [height, corner] = await value('(box => [box.getBoundingClientRect().height, getComputedStyle(box).borderTopLeftRadius === getComputedStyle(box).borderTopRightRadius])(document.querySelector("#box"))');
+  expect([height > 80, corner]).toEqual([true, true]);
+  await click("#where .host");
+  await click(".menu .item", "Gateway computer");
+  await runsIn("Gateway computer");
+  await click(".place");
+  await click(".places .option", "sales");
+  await until(() => value('document.querySelector(".place").textContent === "#sales"'), "the place is chosen");
+  await runsIn("Gateway computer");
+  await write("from the home");
+  await wrote("from the home", "here");
+  await opens("#sales");
+  await runsIn("Gateway computer");
+  await write("#terminal");
+  await opens("#terminal");
+  // Nothing runs where no agent is, so what was picked on the home does not go there.
+  guri.join("@ana", "emilia");
+  await click("#left .start");
+  await has("#chat.home #box");
+  await click("#where .host");
+  await click(".menu .item", "Gateway computer");
+  await click(".place");
+  await click(".places .option", "ana");
+  await until(() => value('document.querySelector(".place").textContent === "@ana"'), "the place is chosen");
+  expect(await value('document.querySelector("#where .host").checkVisibility()')).toBe(false);
+  await write("#terminal");
+  await opens("#terminal");
+}, 30_000);
+
 test("on a phone", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await runsIn("Far server");
-  expect(await value('document.querySelector("#under .host").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
+  expect(await value('document.querySelector("#where .host").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
   await shot("phone-closed");
-  await click("#under .host");
+  await click("#where .host");
   await has(".menu .item", "Far server");
   await has(".menu .item", "Shut server · cannot be used now");
   await shot("phone-open");

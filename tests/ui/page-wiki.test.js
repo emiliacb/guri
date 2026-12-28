@@ -4,15 +4,15 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, ofPart, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
-  await has("#left .links .small");
+  await has("#left .small");
   await value('document.activeElement.select?.()');
   await write(text);
 };
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -45,12 +45,13 @@ beforeAll(async () => {
 afterAll(close);
 
 test("a page is written in its place, and is read with its links", async () => {
-  await click(".view-link", "Wiki");
+  await unfold("Wiki");
+  await click("#left .row .open", "Wiki");
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
-  await has(".mode", "Preview");
+  await has(".mode[aria-label=Edit]");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -59,24 +60,24 @@ test("a page is written in its place, and is read with its links", async () => {
   await opens("Lisbon trip");
   await has(".lists", "Links to this page");
   expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
-  await click("#left .view-link .open", "Wiki");
+  await click("#left .row .open", "Wiki");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click("#left .links .act");
+  await ofPart("Wiki", "New page");
   await names("prices");
   await title("Prices");
-  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
-  await click("#left .links .row.current .open");
-  await click("#left .links .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "New page inside…");
+  await click("#left .row.current .open");
+  await click("#left .row.current [aria-label='What to do with it']");
+  await click(".menu .item", "New page inside");
   await names("museums");
   await title("Museums");
-  await click("#left .links .row.current .open");
-  await click("#left .links .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "Rename…");
+  await click("#left .row.current .open");
+  await click("#left .row.current [aria-label='What to do with it']");
+  await click(".menu .item", "Rename");
   await names("where to eat");
   await title("Where to eat");
   await opens("Where to eat");
@@ -94,7 +95,7 @@ test("a page is read by its title everywhere, and is never called a channel", as
   await gone(".option");
   await click("#header [aria-label='What to do with it']");
   await has(".menu", "Notify me of");
-  expect(await value('document.querySelector(".menu").innerText.startsWith("Where to eat")')).toBe(true);
+  expect(await value('document.querySelector(".menu .label")')).toBeNull();
   await press("Escape");
   await gone(".menu");
 });
@@ -119,10 +120,10 @@ test("what is half written in a page waits there while another one is open", asy
   await writes();
   await cmd("selectAll");
   await type("Closed in autumn");
-  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
   await gone(".part.writable");
-  await click("#left .links .row .open", "Where to eat");
+  await click("#left .row .open", "Where to eat");
   await title("Where to eat");
   await has(".part.writable .writer", "Closed in autumn");
   await saves();
@@ -154,7 +155,7 @@ test("the headings of a page go to their place, and below it is who links to it"
   };
   const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
   await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
-  await click("#left .links .row .open", "Prices");
+  await click("#left .row .open", "Prices");
   await has(".wiki .text h2", "Hotel");
   await press("ArrowDown"); // the text
   await press("ArrowUp"); // the last heading
@@ -163,11 +164,46 @@ test("the headings of a page go to their place, and below it is who links to it"
   await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
   await press("c", "c"); // it went there, so nothing is chosen
   await gone(".wiki .stop.chosen");
-  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .row .open", "Lisbon trip");
   await click(".linked", "For the Lisbon trip");
   await title("Prices");
-  await click("#left .links .row .open", "Lisbon trip");
-  await click("#left .links .row .open", "Where to eat");
+  await click("#left .row .open", "Lisbon trip");
+  await click("#left .row .open", "Where to eat");
+  await title("Where to eat");
+});
+
+test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .row .open", "Prices");
+  await has(".outline h2", "On this page");
+  const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
+  await reading("Flights");
+  await value('document.querySelector(".wiki").closest(".page").scrollTop = 1e6');
+  await reading("Hotel");
+  await click(".outline-title", "Flights");
+  await reading("Flights");
+  for (const how of ["Live preview", "Source"]) {
+    await mode(how);
+    await click(".outline-title", "Hotel");
+    await reading("Hotel");
+    await click(".outline-title", "Flights");
+    await reading("Flights");
+  }
+  await writes();
+  await type("\n\n# Salt");
+  await has(".outline-title", "Salt"); // before it is saved
+  await click(".page-acts button", "Cancel");
+  await gone(".outline-title", "Salt");
+  await mode("Preview");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
+  await click(".outline-button");
+  await has(".menu .item", "Hotel");
+  await press("Escape");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await click("#left .row .open", "Where to eat");
   await title("Where to eat");
 });
 
@@ -175,16 +211,16 @@ test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
   await type("for the lisbon");
-  await has(".option", "Prices");
+  await until(() => value('[...document.querySelectorAll(".places .option:has(mark)")].map((one) => one.children[1].textContent).join() === "Prices"'), "only that page is found"); // all of them are listed before
   await press("Enter");
   await title("Prices");
   await click(".find");
   await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "No results,Create nowhere at all"'), "there is none, and with the wiki open it would be a page");
   await press("Escape");
-  await click("#left .links .row .open", "Lisbon trip");
-  await click("#left .links .row .open", "Where to eat");
+  await click("#left .row .open", "Lisbon trip");
+  await click("#left .row .open", "Where to eat");
   await title("Where to eat");
 });
 
@@ -204,15 +240,15 @@ test("a chat that was asked for in a page is at its end until it is done", async
 test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
   await press("ArrowLeft"); // to the pages, which are at the left
-  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
-  await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
-  await click(".menu .item", "Rename…");
-  await until(() => value('document.querySelector("#left .links .small")?.value === "Lisbon trip"'), "its name");
+  await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the options of the chosen one");
+  await click(".menu .item", "Rename");
+  await until(() => value('document.querySelector("#left .small")?.value === "Lisbon trip"'), "its name");
   await press("Escape");
-  await gone("#left .links .small");
+  await gone("#left .small");
   await press("ArrowLeft");
-  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
@@ -220,10 +256,10 @@ test("the keys are in the page", async () => {
   await press("e", "e");
   await press("c", "c");
   await Bun.sleep(100);
-  await has(".mode", "Preview");
+  await has(".mode[aria-label=Edit]");
   expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
-  await click(".wiki h1");
+  await press("Escape"); // nothing is chosen
   await press("ArrowDown");
   await press("Enter", "\r");
   await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
@@ -238,10 +274,10 @@ test("the keys are in the page", async () => {
 });
 
 test("a letter does nothing on a page, and neither a click nor a letter draws a frame", async () => {
-  await click("#left .links .row .open", "Prices");
+  await click("#left .row .open", "Prices");
   await title("Prices");
   await click(".wiki h1");
-  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
+  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").ariaLabel, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
   const before = await seen();
   expect(before[0]).toBe(0);
   for (const letter of "abcdefghijklmnopqrstuvwxyz") await press(letter, letter);
@@ -264,7 +300,7 @@ test("a letter does nothing on a page, and neither a click nor a letter draws a 
 });
 
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
-  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
   await writes();
   await cmd("selectAll");
@@ -306,7 +342,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
   const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
   const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });
-  await click("#left .links .row .open", String(width));
+  await click("#left .row .open", String(width));
   await title(String(width));
   await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
@@ -317,7 +353,8 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   const down = read.line[1] - isRead.line[1] - await value('document.querySelector(".page-bar").offsetHeight');
   expect(down).toBeGreaterThan(0);
   expect(down).toBeLessThan(9);
-  expect({ ...read, line: isRead.line }).toEqual(isRead);
+  expect(read.title[1] - isRead.title[1]).toBe(read.line[1] - isRead.line[1]); // the bar is over the title
+  expect({ ...read, title: isRead.title, line: isRead.line }).toEqual(isRead);
   for (const how of ["Source", "Live preview"]) {
     await writes(how);
     expect(await seen()).toEqual(read);
@@ -340,7 +377,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
 test("what is read of a page that is scrolled stays where it was when it is written", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "Long", text: Array.from({ length: 60 }, (_, i) => `${i % 9 ? "" : `## Part ${i}\n\n`}The place ${i} is **near** the river.`).join("\n\n") }, { person: "emilia" });
-  await click("#left .links .row .open", "Long");
+  await click("#left .row .open", "Long");
   await title("Long");
   await has(".part .text", "The place 59");
   await value('document.querySelector(".of-pages").scrollTop = 900');
@@ -350,7 +387,7 @@ test("what is read of a page that is scrolled stays where it was when it is writ
     return all.filter(([name, at]) => name && at >= top + height / 4 - 2)[0]; // the first that the title and the bar will not cover
   })()`);
   const before = await placed();
-  await value('document.querySelector(".mode").click()'); // the mouse would scroll to it
+  await value('document.querySelector("#header .more").click()'); // the mouse would scroll to it
   await has(".menu .item", "Live preview");
   await value('[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes("Live preview")).click()');
   await gone(".menu");
@@ -367,8 +404,8 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
   await click('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await Bun.sleep(300); // the drawer takes no click while it comes
-  await click("#left .links .act");
-  await has("#left .links .small");
+  await ofPart("Wiki", "New page");
+  await has("#left .small");
   await names("in a drawer");
   await title("In a drawer");
 });
@@ -376,7 +413,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
 test("the names that fit do not move a long page", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
-  await click("#left .links .row .open", "Many lines");
+  await click("#left .row .open", "Many lines");
   await title("Many lines");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   await mode("Live preview");
@@ -445,7 +482,7 @@ test("the text from before is not verified while somebody else saves the page", 
 test("a press on a link in live preview goes to its page or opens its address, and never runs it", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "links", text: "[run](javascript:window.ran=1)\n\n[data](data:text/html,hello)\n\n[there](https://there.example/)\n\n[[Prices]]" }, { person: "emilia" });
-  await click("#left .links .row .open", "Links");
+  await click("#left .row .open", "Links");
   await title("Links");
   await mode("Live preview");
   await value("window.open = (...given) => { (window.opened ??= []).push(given); }");
@@ -453,7 +490,7 @@ test("a press on a link in live preview goes to its page or opens its address, a
   expect(await value("[window.ran, window.opened, document.activeElement.matches('.writer > .rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
   await click(".writer > .rubric > div > div:nth-child(7) *", "Prices");
   await title("Prices");
-  await click("#left .links .row .open", "Lisbon trip");
+  await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
 });
 

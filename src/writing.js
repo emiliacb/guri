@@ -147,7 +147,7 @@ export function createWriting({ app, center, field, redraw }) {
     /** Gives the keys to the field, after the next draw if it is not there yet. In Preview it goes to a mode with a field. */
     start() {
       starts = true;
-      if (center.shown().page.mode === "preview") center.show(now?.mode ?? center.modes.findLast(({ name }) => name !== "preview").name);
+      if (center.shown().page.mode === "preview") center.show(center.shown().page.writes);
       redraw();
     },
     /** The page is not on the screen anymore. */

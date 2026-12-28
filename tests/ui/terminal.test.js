@@ -41,18 +41,18 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press(LEFT);
   await chooses("#terminal");
   await press(ESCAPE, RIGHT);
-  await chooses("All"); // the agents at the right
+  await chooses("Agents"); // at the right
   await press("text");
   await sees("text");
   await press("\x15");
 });
 
-const AROUND = ["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -74,7 +74,7 @@ test("the sidebar has the channels, with what they have inside below them, and t
 test("the search is over the conversation, and the person is a row of the sidebar", async () => {
   await terminal.click("⌕ Search");
   await sees("Enter goes");
-  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP);
+  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
   await chooses("Settings");
@@ -138,12 +138,12 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in a file of src or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
+  writeFileSync(join(code, "src", "opened.js"), readFileSync(join(code, "src", "opened.js"), "utf8").replace('name.split("/").at(-1)', 'name.split("/").at(-1).toUpperCase()'));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("shows what you can do here", "SHOWS what you can do here"));
-  await sees("1 message · LAST");
+  await sees("TRIP ›");
   await sees("a draft");
   await press("\x15");
-  await sees("1 message · LAST");
+  await sees("TRIP ›");
   await press(LEFT);
   await until(async () => { await press(UP); return shown().includes("SHOWS what you can do here"); });
   await press(ESCAPE);
@@ -219,24 +219,28 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await press("\x05\x15");
 });
 
-test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
-  terminal.screen.terminal.resize(160, 24);
+/** Gives the keys to a row of the left sidebar. */
+async function to(row) {
+  await press(ESCAPE, LEFT);
+  await until(async () => { if (chosen().includes(row)) return true; await press(UP); return false; }, () => `${row} chosen in:\n${shown()}`);
+}
+
+test("the views of the plugins are parts of the left sidebar, which are only asked for when they are unfolded", async () => {
+  terminal.screen.terminal.resize(160, 40);
   await press("#terminal\r");
-  await sees("Channels            +");
   addViews(guri);
-  await sees(" Channels  Notes ›");
+  await sees("Notes");
+  await sees("A title that does");
   await Bun.sleep(1_000); // the screen opens again, because there is another plugin
   expect(views.asked).toEqual([]);
 
-  await press(LEFT, LEFT, LEFT);
-  await chooses("Channels");
+  await to("Notes");
+  await sees("Notes · Enter unfolds it · Space takes it · Ctrl+O options");
   await press(RIGHT);
-  await chooses("Notes");
-  await sees("▾ errands");
-  await sees("milk <b>n… two lit… ▸");
+  await sees("▴ errands");
   expect(views.asked).toEqual(["emilia"]);
-  await press(LEFT, RIGHT, DOWN);
-  await chooses("▾ doing");
+  await press(RIGHT);
+  await chooses("▴ doing");
   await press(DOWN);
   await chooses("milk");
   await sees("two liters of it · Enter taste · x throw away · 3 fail");
@@ -252,7 +256,9 @@ test("the actions of a row are done with their keys, and one that asks waits for
   const before = JSON.stringify([guri.channelRows(), guri.statuses()]);
   await press("m", " ");
   await until(() => !chosen()); // no action has that key, so it is for the text
-  await press("\x15", LEFT, " ");
+  await press("\x15");
+  await to("milk");
+  await press(" ");
   await until(() => views.done.join() === "emilia taste");
   await chooses("milk");
   await press("x");
@@ -278,31 +284,30 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await press("#terminal\r");
 }, 10_000);
 
-test("a tab that is empty or fails says it, and the keys go on", async () => {
-  await press(LEFT, LEFT);
-  await chooses("Notes");
-  await press(RIGHT);
-  await chooses("Empty");
+test("a part that is empty or fails says it, and the keys go on", async () => {
+  await to("Empty");
+  await press("\r");
   await sees("Nothing here yet");
-  await press(UP, DOWN, "\r", RIGHT);
-  await chooses("A title that does");
+  await press(DOWN);
+  await chooses("A title that");
+  await press("\r");
   await sees("no notes today");
-  expect(shown()).toContain("‹");
   await press("hello");
   await sees("hello");
-  await press("\x15", LEFT, LEFT, LEFT, LEFT);
-  await chooses("Channels");
-  await press("\r");
-  await chooses("#terminal");
-  await press(LEFT, LEFT, RIGHT);
-  await chooses("Notes");
+  await press("\x15");
+  for (const title of ["A title that", "Empty"]) {
+    await to(title);
+    await press(LEFT);
+  }
+  await until(() => !/Nothing here yet|no notes today/.test(shown()));
+  await to("milk");
   await press("m");
-  await until(() => !chosen()); // a view stays where it is, so it is for the text
+  await until(() => !chosen()); // a row of a view stays where it is, so it is for the text
   await press("\x15");
 });
 
-test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
-  terminal.screen.terminal.resize(80, 24);
+test("a part of a sidebar that is hidden is not asked for until it is opened", async () => {
+  terminal.screen.terminal.resize(80, 40);
   await Bun.sleep(300);
   const asked = views.asked.length;
   guri.onRefresh("GET /notes");
@@ -310,7 +315,7 @@ test("a tab of a sidebar that is hidden is not asked for until it is opened", as
   expect(views.asked).toHaveLength(asked);
   await press(LEFT);
   await until(() => views.asked.length === asked + 1);
-  await chooses("milk");
+  await sees("milk");
   await press(ESCAPE);
 });
 

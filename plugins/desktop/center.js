@@ -1,17 +1,18 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { placeBefore } from "guri/ui";
+import { addressOf, placeBefore, renamesHere } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
-import { OVER, pageKey, pagesTree } from "./pages.js";
+import { HEAD, pageKey, pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
-import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
+import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
+const BESIDE = 880; // the narrowest center with the titles of a page at its side
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, naming, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -37,8 +38,12 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   async function run(action) {
+    if (typeof action.open === "string") return window.send({ open: action.open });
+    if (action.save) return navigation.download(action.path, action.input);
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
+    const address = action.open && addressOf(output?.open);
+    if (address) window.send({ open: address });
     if (Number.isInteger(output?.join)) navigation.open(output.join);
     app.refresh(path);
   }
@@ -48,9 +53,26 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     run(action).catch(({ message }) => { state.notice = message; }).finally(redraw);
   }
 
+  let titles = { was: [0, false, false] }; // what the window said last of the titles of a page, and of which one
+  let isClosed = Boolean(saved.titlesClosed); // the list at the side of a page
+  const marked = () => center.reading(titles.was[0], titles.count, titles.was[1], titles.was[2]);
+
   const does = {
+    read(...was) { titles.was = was; },
+    titles() {
+      if (titles.isWide) {
+        save({ titlesClosed: isClosed = !isClosed });
+        titles.glides = true;
+        return redraw();
+      }
+      const indent = String.fromCharCode(8195); // a space that a menu does not take away
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
+    },
     leave: () => center.leave(),
+    back: () => center.back(),
     profile: (name) => center.openProfile(name),
+    picture: (name) => window.send({ pick: { title: "Change picture", do: ["picture", name] } }),
+    animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
       const { author } = app.messages(state.channel).find((one) => one.id === id);
@@ -68,7 +90,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.shown().filters.calendar?.turn(months);
     },
     run(id, i) {
-      const { title, actions } = find(id);
+      const { title, actions, beside } = find(id);
+      if (!i && beside) return center.run(id);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */
@@ -91,9 +114,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.follow(to);
     },
     write: writing.start,
-    modes() {
-      menu.open("How you see this page", () => [center.modes.map(({ name, title }) => ({ title, checked: name === center.shown().page.mode, run() { center.show(name); redraw(); } }))], { key: "mode", align: "end" });
-    },
+    done: () => center.show("preview"),
   };
 
   return {
@@ -105,6 +126,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       const known = view && app.views().find(({ path }) => path === view.path);
       if (view && !known) state.center = undefined; // its plugin was taken away
       return known && { ...known, view };
+    },
+    /** The row that is open next to the conversation, if there is one. */
+    beside(narrow) {
+      const open = center.beside();
+      return open && besideTree(open, center.chosen(), narrow);
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
@@ -131,17 +157,38 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
         const { channel } = state;
         if (window.hasRubric && written?.isOpen && read === channel) { // what is read stays where it was
-          window.send({ hold: pageKey(channel), over: OVER + ROOM });
+          window.send({ hold: pageKey(channel), over: HEAD + ROOM });
           queueMicrotask(() => window.send({ down: true })); // after the tree, which has the field
         }
         read = written && !written.isOpen ? channel : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar });
+        const count = view.page?.outline.length ?? 0;
+        if (titles.channel !== channel) titles = { channel, was: [0, false, false] };
+        titles.count = count;
+        const isWide = room >= BESIDE;
+        const at = count ? marked() : 0;
+        titles.isWide = isWide;
+        const { glides } = titles;
+        titles.glides = false;
+        titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, glides, read: at, was: titles.was,
+          retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
+    /** Whether the titles of the page are at its side, and the header gives them the same room. */
+    listed: (view, room) => !isClosed && room >= BESIDE && view?.page?.outline.length > 0,
+    /** The row of the titles that has to be seen in their list. */
+    titleRow: () => titles.row,
     /** What goes over it, in the header. */
     bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
+}
+
+/** The conversation, with the data of the row that is open next to it, or over it where there is no room. */
+export function withAbout(conversation, about, isNarrow) {
+  if (!about) return conversation;
+  if (isNarrow) return [about, ...conversation];
+  return row({ key: "with about", grow: 1, basis: 0, wide: true, middle: false }, about, col({ grow: 1, basis: 0, shrink: true, tall: true }, conversation));
 }

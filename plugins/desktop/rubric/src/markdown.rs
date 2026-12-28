@@ -24,7 +24,7 @@ pub fn style(name: &str, colors: &Colors, style: &mut Style) {
             style.size *= 0.88;
             style.fill = Some(colors.fill);
         }
-        "link" => style.color = Some(colors.accent),
+        "link" => style.color = Some(colors.strong),
         "table" => style.is_row = true,
         "header" => style.weight = 650.0,
         "picture" => style.is_picture = true,
@@ -47,6 +47,9 @@ pub fn style(name: &str, colors: &Colors, style: &mut Style) {
             style.is_struck = true;
         }
         _ => {}
+    }
+    if name.starts_with("heading-") {
+        style.color = Some(colors.strong);
     }
 }
 

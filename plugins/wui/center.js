@@ -5,8 +5,9 @@ import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { icon } from "./icon.js";
+import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { createWiki } from "./wiki.js";
 
 function itemNode({ header }) {
@@ -35,10 +36,11 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about }, app) {
+function drawProfile(node, { name, role, about, does }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
-    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))), element("p", "about", about));
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
+    element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))), element("p", "about", about));
 }
 
 /** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */
@@ -47,39 +49,55 @@ export function createCenterPage({ node, app, navigation, on }) {
   const body = element("div", "view-body");
   const log = element("div", "view-body"); // over the other one, where something can be half written
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
-  const wiki = createWiki(app, navigation, on);
+  const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
+  const wiki = createWiki(app, navigation, { ...on, reveal });
   const draw = { ...DRAW, pages: wiki.draw };
   let shown; // what is there
   let below; // what `body` has
 
   /** Shows a thing that was chosen. A heading or a block of a page goes to the top, with what is below it. */
   function reveal(id) {
-    const isPlace = /^(heading|block) /.test(id);
-    const chosen = (isPlace && wiki.lineAt(id)) || [...node.querySelectorAll(isPlace ? ".text *" : ".stop")].find(({ stop, block }) => stop === id || (block && `block ${block}` === id));
-    chosen?.scrollIntoView({ block: isPlace ? "start" : "nearest", inline: "nearest" });
+    const [, kind, which] = /^(heading|block) (.+)$/.exec(id) ?? [];
+    const chosen = kind === "heading" ? wiki.headings()[which] : (kind && wiki.lineOf(which)) || [...node.querySelectorAll(kind ? ".text *" : ".stop")].find(({ stop, block }) => kind ? block === which : stop === id);
+    chosen?.scrollIntoView({ block: kind ? "start" : "nearest", inline: "nearest" });
   }
 
-  node.append(log, body, note);
+  files.addEventListener("change", async () => {
+    const [file] = files.files;
+    files.value = ""; // the same file again is a change too
+    if (!file) return;
+    try { await center.setPicture(files.who, await imageData(file)); } catch ({ message }) {
+      app.state.notice = message;
+      on.redraw();
+    }
+  });
+  node.append(log, body, note, files);
+  node.before(wiki.corner);
+  node.addEventListener("scroll", wiki.mark, { passive: true });
   createCarry(node, center);
-  node.addEventListener("click", ({ target }) => {
+  const clicked = ({ target }) => {
     const pressed = target.closest("button");
     center.forget();
-    if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late")) on.close();
+    if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late, [contenteditable]")) on.close();
     if (pressed?.act === "back") {
       center.leave();
       on.redraw();
     }
+    if (pressed?.act === "picture") Object.assign(files, { who: pressed.who }).click();
+    if (pressed?.act === "animal") center.setPicture(pressed.who);
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
     if (!pressed.key) reveal(stop); // with one it does something where it is, which can be far from the start of what is chosen
     on.redraw();
-  });
+  };
+  for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
     /** @param {any} view what is in the place of the conversation, or nothing */
     update(view) {
       node.hidden = !view;
+      wiki.corner.hidden = view?.kind !== "pages" || !view.page;
       if (node.hidden) return;
       const isOver = view.kind === "log" || view.kind === "profile";
       if (!isOver && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
@@ -99,7 +117,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
-      for (const one of node.querySelectorAll(".stop")) one.classList.toggle("chosen", one.stop === chosen);
+      for (const one of [node, wiki.corner].flatMap((where) => [...where.querySelectorAll(".stop")])) one.classList.toggle("chosen", one.stop === chosen);
       const seen = center.seen();
       if (isNew(node, "chosen", seen)) reveal(seen);
     },

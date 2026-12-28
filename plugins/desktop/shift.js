@@ -1,48 +1,48 @@
-/** A row of the left sidebar that the mouse takes to another place, or holds over the title of the private conversations to pin it. */
-import { HOLD_MS, canPin } from "guri/ui";
-import { heightsOf, placesOf } from "./left.js";
+/** A row of a sidebar that the mouse takes: to another place of its part, or to the favorites and out of them. The program carries it, and says where it is left. */
 
-const LEAST = 4; // points, before it is not a click
+const FAVORITES = "favorites";
 
-/** @param {{ navigation: any, redraw: () => void }} options */
-export function createShift({ navigation, redraw }) {
-  let carried; // the row by its `id`, how far `by` it is, the one that it is `over`, and while it is on the title the `timer` that says if it `pins`
-  const places = () => placesOf(navigation.sidebar("left").rows);
+/** Where a row can be left, with the line that the program draws between two. `at` is its number in the part. */
+const landing = (side, front, at) => ({ takes: ["land", side, front], place: { column: front, in: "", at, any: front === FAVORITES } });
 
-  function follow(id, by) {
-    const all = places();
-    const at = all.findIndex((one) => one.id === id);
-    if (at < 0 || all[at].empty) return;
-    const { tops, title } = heightsOf(all, navigation.sidebar("left").rows.some(({ back }) => back));
-    const middle = ({ top, height }) => top + height / 2;
-    const mine = middle(tops[at]) + by;
-    const below = tops.findIndex((one, i) => i !== at && middle(one) > mine);
-    const { timer, pins } = carried ?? {};
-    const isThere = Math.abs(by) < tops[at].height / 2; // still in its own place
-    carried = { id, by, over: isThere ? at : below < 0 ? all.length : below, timer, pins };
-    const isOver = canPin(all[at]) && !all[at].pinned && mine >= title.top && mine < title.top + title.height;
-    if (isOver === Boolean(timer)) return;
-    clearTimeout(timer);
-    carried.pins = false;
-    carried.timer = isOver ? setTimeout(() => { carried.pins = true; redraw(); }, HOLD_MS) : undefined;
-  }
+export function createShift(navigation) {
+  const { moving } = navigation;
+  let isCarrying = false;
 
-  function drop(id) {
-    const { over, pins } = carried;
-    const { rows } = navigation.sidebar("left");
-    const next = places()[over];
-    navigation.click("left", id, { pins, index: next ? rows.indexOf(next) : rows.length });
+  /** The row is left before the one that is in the `slot` of a part. Without one it is left where it was, or in a part that is not its own. */
+  function land(side, front, { id, column }, slot) {
+    const { rows, groups } = navigation.sidebar(side);
+    const own = groups.find((one) => one.front === front)?.rows ?? [];
+    if (slot === undefined) return moving.leave({ out: front !== column });
+    if (front === FAVORITES) return moving.leave({ before: own[slot]?.channel ?? null });
+    moving.leave();
+    navigation.click(side, id, { index: own[slot] ? rows.indexOf(own[slot]) : rows.indexOf(own.at(-1)) + 1 });
   }
 
   return {
-    now: () => carried,
-    /** @param {{ step: string, down: number }} how the program says: down, move, up, or back if the system took the mouse away */
-    move(id, { step, down }) {
-      if (step === "move" && (carried || Math.abs(down) > LEAST)) follow(id, down);
-      if (step === "up" && carried) drop(id);
-      if (step === "move") return;
-      clearTimeout(carried?.timer);
-      carried = undefined;
+    /** What a row needs so the mouse can take it, and leave another one there. */
+    of: (row, side, front, at) => ({
+      ...(moving.canTake(row) && { carries: { to: "land", id: row.id, column: front, at: moving.canMove(row) ? at : undefined }, tells: ["carry", side, row.id] }),
+      ...((moving.canMove(row) || front === FAVORITES) && landing(side, front, at)),
+    }),
+    /** What all of Favorites needs, also while none of its rows is seen. */
+    under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
+    /** Whether the first page of a part would be a favorite if it is left there. */
+    favors: (part) => Boolean(navigation.parts.favors(part)),
+    /** The favorite that is in a `slot` of a side, or none for the end. */
+    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.channel ?? null,
+    isCarrying: () => isCarrying,
+    does: {
+      land,
+      "land in favorites": () => moving.leave({ before: null }),
+      "take out": () => moving.leave({ out: true }),
+      /** @param {"start" | "dropped" | "escaped" | "left"} step how the program says that it begins and how it ended */
+      carry(side, id, step) {
+        isCarrying = step === "start";
+        if (isCarrying) moving.take(navigation.sidebar(side).rows.find((row) => row.id === id));
+        else moving.leave({ out: step === "left" });
+      },
+      "over favorites": moving.over,
     },
   };
 }

@@ -1,9 +1,9 @@
 /** The small field that takes the place of a name, to write another one there. */
-import { row } from "./elements.js";
+import { CORNER, col, row, text } from "./elements.js";
 
 const FIELD = "small name";
 
-export const smallField = (key, { start, hint }, submit, leave) => row({ h: 28, px: 9, wide: true, radius: 7, border: "accent", fill: "raised", key: `box of ${key}` },
+export const smallField = (key, { start, hint }, submit, leave) => row({ h: 28, px: 9, wide: true, radius: CORNER.small, border: "accent", fill: "raised", key: `box of ${key}` },
   { t: "field", key, value: start, picked: !start.endsWith("/"), hint, label: hint, color: "text", line: 17, pt: 1, submit, keys: { escape: leave }, wide: true });
 
 /**
@@ -30,15 +30,21 @@ export function createNaming({ window, redraw, focus }) {
     async finish() {
       const mine = asked;
       const name = window.field(FIELD).text.trim();
-      if (!name || !mine || mine.sent) return;
+      if (!mine || mine.sent) return;
+      if (!name) return void naming.leave();
       mine.sent = true;
       const done = name === mine.start || await mine.save(name);
       mine.sent = false;
       if (done && asked === mine) naming.leave();
       redraw();
     },
-    /** The field, in the place that asked for it. */
-    at: (place) => asked?.at === place && smallField(FIELD, asked, ["naming", "finish"], ["naming", "leave"]),
+    /** The field, in the place that asked for it, as wide as what is written in it. Its letters are the ones of the name that it takes the place of. */
+    at(place, look = { size: 15, weight: 600 }, line = 22.5, box = { h: line + 9.5, px: 6, radius: CORNER.medium, fill: "raised", border: "accent" }) {
+      if (asked?.at !== place) return false;
+      return row({ key: "name box", minw: 48, ...box }, col({ shrink: true },
+        text(window.field(FIELD).text, { ...look, color: "#00000000", pr: 2, ...(!box.px && { line }) }),
+        col({ pin: [0, 0, 0, 0] }, { t: "field", key: FIELD, value: asked.start, picked: true, label: asked.hint, color: "text", line, ...look, submit: ["naming", "finish"], blur: ["naming", "finish"], keys: { escape: ["naming", "leave"] }, wide: true })));
+    },
   };
   return naming;
 }

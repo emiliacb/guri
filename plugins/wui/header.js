@@ -1,12 +1,12 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, titleOf } from "/ui.js";
+import { channelText, headOf, renameOf, renamesHere, titleOf } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { signs } from "./shortcuts.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 
 /**
  * @param {object} options
@@ -15,7 +15,7 @@ import { newsDot } from "./sidebar.js";
  * @param {any} options.app
  * @param {any} options.navigation
  * @param {HTMLElement} options.filters the ones of what is in the center
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, filters, on }) {
   const { state } = app;
@@ -31,31 +31,66 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
   find.classList.add("short");
   const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const naming = createNaming(on.redraw);
+  const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
-  header.append(sides[0].press, title, about, filters, field, element("div", "joined", find, more, sides[1].press));
+  header.append(sides[0].press, title, more, about, filters, field, element("div", "joined", find, sides[1].press));
 
-  /** Each part of the name goes to its channel, and the last one is the one on the screen. */
-  function names(name) {
+  /** Each part of the name goes to its channel. The last one is the one on the screen, and a click on it writes its name in its place. */
+  function names(name, renames, renaming) {
     const parts = name.split("/");
     return parts.flatMap((part, i) => {
       const path = parts.slice(0, i + 1).join("/");
       const said = titleOf(app.views(), path);
       const isPage = said !== path;
       const text = isPage ? said : i ? part : part.slice(1);
-      const sign = i ? element("span", "slash", "/") : isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
-      if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: said })];
-      const place = app.places().find((one) => one.name === path);
-      return [sign, place ? Object.assign(button("up", "up", text), { channel: place.id, title: said }) : Object.assign(element("span", "", text), { title: said })]; // it can be cut
+      const sign = i || isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
+      const slash = i ? [element("span", "slash", "/")] : [];
+      const inside = [sign, element("span", "said", text)];
+      if (i < parts.length - 1) {
+        const place = app.places().find((one) => one.name === path);
+        return [...slash, place ? Object.assign(button("up", "part up", ...inside), { title: said, channel: place.id }) : Object.assign(element("span", "part", ...inside), { title: said })];
+      }
+      if (renaming) return [...slash, element("span", "part last renaming", sign, retype(renaming))];
+      return [...slash, Object.assign(renames ? button("rename", "part last", ...inside) : element("span", "part last", ...inside), { title: said })];
     });
+  }
+
+  /** The field of another name, as wide as what is written in it. */
+  function retype(renaming) {
+    const input = smallField(renaming, retyping);
+    input.size = 1; // or it is as wide as twenty letters, not as what is written
+    const box = element("span", "retype", input);
+    box.dataset.text = input.value;
+    input.addEventListener("input", () => { box.dataset.text = input.value; });
+    return box;
+  }
+
+  /** What is the same stays, so a click on it is not lost when the field closes under it. */
+  function redrawTitle(nodes) {
+    const open = title.querySelector(".renaming");
+    const at = nodes.findIndex((node) => node.matches(".renaming"));
+    if (open && at >= 0) { // the open field is never moved nor replaced: what is typed would be lost, and its blur would save a half of it
+      for (let more = at - [...title.children].indexOf(open); more; more -= Math.sign(more)) if (more > 0) title.prepend(element("span")); else title.firstChild.remove();
+      nodes[at] = open;
+    }
+    nodes.forEach((node, i) => {
+      const old = title.children[i];
+      if (!old) title.append(node);
+      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.act !== node.act) old.replaceWith(node);
+    });
+    while (title.children.length > nodes.length) title.lastChild.remove();
   }
 
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
-    if (pressed?.act === "side") on.side(pressed.where);
+    if (pressed?.act === "side") on.side(pressed.where, pressed);
     else if (pressed?.act === "up") navigation.open(pressed.channel);
+    else if (pressed?.act === "rename") rename(state.channel);
     else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
+
+  const rename = (id) => naming.ask(renameOf(app, id, navigation.edit));
 
   goal.addEventListener("click", ({ target }) => {
     const { channel } = target.closest("button") ?? {};
@@ -65,14 +100,13 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
   return {
     /** The one of the search that is seen, if there is one. */
     find: () => [field, find].find((one) => one.offsetWidth),
-    rename(id) {
-      naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
-    },
+    rename,
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
      * @param {{ title: string }} [page] what is over the conversation
+     * @param {{ left?: boolean, right?: boolean }} [empty] the ones without any part
      */
-    update(visible, page) {
+    update(visible, page, empty = {}) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
       const name = page?.title ?? app.placeName(state.channel);
       const said = page?.title ?? app.titleOf(state.channel);
@@ -84,15 +118,18 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, text } of sides) {
-        const hint = `${visible[where] ? "Hide" : "Show"} ${text}`;
+        const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;
+        if (empty[where]) press.setAttribute("aria-haspopup", "menu");
+        else press.removeAttribute("aria-haspopup");
         press.querySelector(".news").hidden = visible[where] || !news[where];
         press.ariaExpanded = String(visible[where]);
         press.ariaLabel = hint;
       }
-      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
-        const small = renaming && smallField(renaming, naming);
-        title.replaceChildren(...(small ? [small] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
-        if (small) attend(small);
+      const renames = Boolean(channel) && renamesHere(channel.name, app.views());
+      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames])) {
+        redrawTitle(page ? [element("span", "part last", name)] : name ? names(name, renames, renaming) : [element("span", "nowhere", "guri")]);
+        const input = renaming && title.querySelector("input");
+        if (input && input !== document.activeElement) attend(input);
       }
       about.textContent = about.title = renaming ? "" : description ?? "";
       const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};

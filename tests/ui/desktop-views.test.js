@@ -18,7 +18,7 @@ const desktop = createDesktop(guri);
 const { focus, key, press, sees, shown, write } = desktop;
 
 const mode = async (name) => {
-  await press("mode");
+  await press("channel options");
   await press(name);
 };
 /** Gives the keys to the field of the page that is open. */
@@ -52,7 +52,7 @@ afterAll(() => desktop.stop());
 
 test("the links over the channels open a view, and Escape goes back", async () => {
   await press("Routines");
-  await sees("@guri check the mail");
+  await sees("check the mail");
   expect(desktop.nodes().some(({ key: name }) => name === "recent")).toBe(false);
   await key("escape");
   await desktop.isHome();
@@ -84,6 +84,7 @@ test("a board has its columns, and the arrows go through them", async () => {
 
 test("a page is created, written and changed where it is read", async () => {
   await press("Wiki");
+  await press("More of Wiki");
   await press("New page");
   await write("Lisbon trip");
   await key("enter");
@@ -99,6 +100,20 @@ test("a page is created, written and changed where it is read", async () => {
   await saves();
   await sees("museums");
   await sees("Edited and verified by emilia, ");
+  await writes();
+  await press("Rename this page"); // its title, which gets another name in its place
+  await until(() => focus() === "small name");
+  desktop.state.window.write("small name", ""); // the window selects what is there
+  await write("Porto trip");
+  await key("enter");
+  await sees("Porto trip");
+  await press("Rename this page");
+  await until(() => focus() === "small name");
+  desktop.state.window.write("small name", "");
+  await write("Lisbon trip");
+  await key("enter");
+  await sees("Lisbon trip");
+  await press("Done");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {
@@ -190,14 +205,27 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
-  await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await guri.call("POST /wiki/pages", { name: "recipes", text: "## Soup\n\nhot\n\n## Cake\n\nsweet" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "![[recipes]]\n\n# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
   await sees("Grilled");
+  await sees("Soup");
   for (const _ of [1, 2]) {
     desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
     await desktop.hear({ act: ["center", "follow", "heading 1"] });
     await until(() => desktop.said("top") === "heading 1");
   }
+  const titles = () => desktop.nodes().filter(({ key: name }) => name?.startsWith("outline "));
+  expect(titles().map(({ label }) => label)).toEqual(["Fish", "Bread"]);
+  desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
+  await press("on this page"); // beside Edit, it closes the list
+  await until(() => !titles().length);
+  await press("on this page");
+  await until(() => titles().length === 2);
+  await press("outline 0");
+  await until(() => desktop.said("top") === "heading 0");
+  await desktop.hear({ act: ["center", "read", 1, false, true] });
+  expect(titles().map((node) => node.in[1].color)).toEqual(["quiet", "text"]);
   await press("Lisbon trip");
   await sees("Links to this page");
   await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
@@ -210,13 +238,13 @@ test("a letter does nothing on a page, and nothing is framed until an arrow choo
   await press("Food");
   await sees("Grilled");
   await desktop.hear({ act: ["center", "follow", "heading 1"] });
-  expect(framed().filter((name) => name?.startsWith("heading"))).toEqual([]);
+  expect(framed().filter((name) => /^(heading|outline) /.test(name))).toEqual([]);
   await key("down");
-  expect(framed()).toContain("heading 1"); // where the click went
+  expect(framed()).toContain("outline 1"); // where the click went
   expect(letters()).toEqual([]);
   await press("channel options"); // a click somewhere else
   await sees("Copy the page");
-  expect(framed()).not.toContain("heading 1");
+  expect(framed()).not.toContain("outline 1");
   await key("escape");
   await press("Lisbon trip");
 });
@@ -239,14 +267,14 @@ test("a page gets another name, and one inside it, from its options", async () =
     await press(option);
     await until(() => focus() === "naming");
   };
-  await more("wiki/food", "Rename…");
+  await more("wiki/food", "Rename");
   expect(desktop.text("naming")).toBe("Food");
   desktop.state.window.write("naming", "");
   await write("places to eat");
   await key("enter");
   await until(() => guri.exists("wiki/places to eat"));
   await sees("Places to eat");
-  await more("wiki/places to eat", "New page inside…");
+  await more("wiki/places to eat", "New page inside");
   await write("breakfast");
   await key("enter");
   await until(() => guri.exists("wiki/places to eat/breakfast"));
@@ -262,7 +290,7 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await key("down");
   const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^row \d/.test(name)).key;
   await key("ctrl+o");
-  await press("New page inside…");
+  await press("New page inside");
   await write("notes");
   await key("enter");
   await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("row ".length)))}/notes`));
@@ -311,7 +339,7 @@ test("the window holds what is read before the field is there, and puts it back 
   await mode("Preview");
   const from = desktop.sent.length;
   await mode("Live preview");
-  const said = desktop.sent.slice(from).flatMap((line) => line.hold ? "hold" : line.down ? "down" : line.part === "root" ? "tree" : []);
+  const said = desktop.sent.slice(from).flatMap((line) => line.hold ? "hold" : line.down ? "down" : line.part === "said" ? "tree" : []);
   expect(said.slice(said.indexOf("hold"), said.indexOf("down") + 1)).toEqual(["hold", "tree", "down"]);
 });
 
@@ -319,7 +347,7 @@ test("a window without Rubric has Source and Preview, and its own field", async 
   await mode("Preview");
   const { SPEAKS } = await import("../../plugins/desktop/window.js");
   await desktop.hear({ ready: true, speaks: SPEAKS, rubric: false });
-  await press("mode");
+  await press("channel options");
   expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
   await press("Source");
   await key("ctrl+x");

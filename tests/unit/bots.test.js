@@ -36,7 +36,7 @@ test("it never finds what somebody in the channel could not read", async () => {
   await say(guri, "word HIDDEN", "hidden");
   await say(guri, "word DIRECT", "guri/emilia");
   const search = async (channel, author) => {
-    provider.answers = [[["recall", { words: "word" }], ["read", { channel: "hidden" }], ["config", {}]], "done"];
+    provider.answers = [[["read", { q: "word" }], ["read", { channel: "hidden" }], ["config", {}]], "done"];
     await say(guri, "@guri search", channel, author);
     return ["PUBLIC", "HIDDEN", "DIRECT"].filter((word) => lastRead().split("tool_result").slice(1).join().includes(word)).join();
   };
@@ -109,14 +109,15 @@ test("bash does not get the variables that a plugin keeps secret", async () => {
 });
 
 test("bash runs in the workspace, and what takes too long is cut", async () => {
+  const own = `77.${String(process.pid).padStart(6, "0")}`; // another run of this at the same time has its own sleeps
   const guri = createGuri();
   guri.config.defaults.bash_seconds = 1;
   guri.saveConfig(guri.config);
-  provider.answers = [[["bash", { command: "echo HELLO; pwd; exit 3" }], ["bash", { command: "sleep 77.5 & sleep 77.6" }]], "done"];
+  provider.answers = [[["bash", { command: "echo HELLO; pwd; exit 3" }], ["bash", { command: `sleep ${own}1 & sleep ${own}2` }]], "done"];
   await say(guri, "@guri run it");
   expect(lastRead()).toMatch(/HELLO.*workspace.*code 3/);
   expect(lastRead()).toContain("stopped after 1 s");
-  expect(Bun.spawnSync(["pgrep", "-f", "sleep 77"]).stdout.toString()).toBe("");
+  expect(Bun.spawnSync(["pgrep", "-f", `^sleep ${own}`]).stdout.toString()).toBe("");
 });
 
 test("it opens again as it was", async () => {

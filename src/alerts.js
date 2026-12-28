@@ -1,4 +1,6 @@
 /** What a person is notified of, as the screens say it, and what a screen tells the gateway of what is in front of them. The browser loads this file too, so it cannot use anything of Bun. */
+import { withoutLinks } from "./links.js";
+import { parseMarkdown } from "./markdown.js";
 
 /** What a person can choose for each channel, and how it is called. */
 export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
@@ -7,18 +9,14 @@ export const LEVELS = { all: "All messages", mentions: "Only what is for me", no
 const AGENT_LEVELS = { ...LEVELS, mentions: "Only when named" };
 
 /**
- * The options for the agents of a channel: what each one gets there, and the others, to subscribe one.
+ * The option for the agents of a channel: each one with what it gets there, and inside what it can get. Choosing for one that gets nothing subscribes it.
  * @param {Record<string, string>} levels by the name of the agent
  * @param {any[]} agents as the gateway gives them. One with an `account` cannot get all the messages
- * @param {(agent: string, level?: string) => void} choose
+ * @param {(agent: string, level: string) => void} choose
  */
 export function agentOptions(levels, agents, choose) {
-  const bots = agents.filter(({ name }) => levels[name]);
-  const others = bots.filter(({ name }) => levels[name] === "nothing");
-  return [
-    ...bots.filter((bot) => !others.includes(bot)).map(({ name, account }) => ({ title: `What @${name} gets`, is: "agent", inside: Object.entries(AGENT_LEVELS).filter(([level]) => !account || level !== "all").map(([level, title]) => ({ title, checked: level === levels[name], run: () => choose(name, level) })) })),
-    others.length > 0 && { title: "Subscribe an agent", is: "subscribe", inside: others.map(({ name }) => ({ title: `@${name}`, run: () => choose(name) })) },
-  ];
+  const inside = agents.filter(({ name }) => levels[name]).map(({ name, account }) => ({ title: `@${name}`, key: AGENT_LEVELS[levels[name]], inside: Object.entries(AGENT_LEVELS).filter(([level]) => !account || level !== "all").map(([level, title]) => ({ title, checked: level === levels[name], run: () => choose(name, level) })) }));
+  return inside.length ? [{ title: "Agents", is: "agent", inside }] : [];
 }
 
 /**
@@ -36,6 +34,23 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
  */
 export const awayOptions = ({ away = "", ways = [] }, choose) => (ways.length ? ["", ...ways] : [])
   .map((bridge) => ({ title: bridge ? `In ${bridge}` : "Nowhere", checked: bridge === away, run: () => choose(bridge) }));
+
+const named = (text) => text.replace(/!\[([^[\]\n]*)\]\([^()\n]*\)/g, (_, name) => name.trim() || "Image").replace(/\[image [0-9a-f]+\.jpg\]/g, "Image");
+
+/** The spans of one line as they are said. What a code has stays as it is, and a mark can go over several of the other spans. */
+function readOf(spans) {
+  const runs = [];
+  for (const { code, preview, text, href } of spans) {
+    if (!runs.length || runs.at(-1).code !== code) runs.push({ code, said: "" });
+    runs.at(-1).said += preview && text === href ? "Image" : text;
+  }
+  return runs.map(({ code, said }) => code ? said : withoutLinks(named(said))).join("");
+}
+
+// The number of an item can be what somebody wrote, like a year.
+const linesOf = (blocks) => blocks.flatMap(({ spans, rows, items, blocks, text }) => spans ? readOf(spans) : rows ? rows.flat().map(readOf) : items ? items.flatMap((item) => [...(/\d/.test(item.mark) ? [item.mark] : []), ...linesOf(item.blocks)]) : blocks ? linesOf(blocks) : text ?? []);
+/** What a message says without its marks, and the name of each image. */
+const saidIn = (text) => linesOf(parseMarkdown(text)).join(" ");
 
 /** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
@@ -64,7 +79,7 @@ export function createAlerts({ call, placeName, notify }) {
     const places = [...new Set(messages.map((message) => placeName(message.channel)))];
     arrived = [];
     if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
-    const text = `${content.sticker ? "Sticker " : ""}${content.text}`.replace(/\s+/g, " ").trim();
+    const text = (content.sticker ? `Sticker ${content.text}` : saidIn(content.text)).replace(/\s+/g, " ").trim();
     notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
   }
 

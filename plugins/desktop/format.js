@@ -1,6 +1,6 @@
 /** The bars that give a format to what is written, as the ones of the page: one with all of them for a page, and a short one over what is selected in a message. Rubric does it, in the program. */
 import { FORMATS, REST, SHORT, kindsOf } from "guri/ui";
-import { FLOATING, LOW, col, icon, iconButton, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, arrow, col, iconButton, row, text } from "./elements.js";
 import { NOTE } from "./writer.js";
 
 const KIND = "format kind";
@@ -44,11 +44,11 @@ export function createFormat({ window, menu, writer, focus }) {
     pageBar() {
       const on = writer.hadKeys() ? now.on : [];
       const { title } = kindsOf(on).find(({ checked }) => checked);
-      return row({ key: "formats", wide: true, h: BAR, px: 4, gap: 1, radius: 10, border: "line", fill: "raised", shadow: LOW, scroll: "x" },
-        row({ key: KIND, h: 28, minw: 100, pl: 9, pr: 7, gap: 4, between: true, radius: 7, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), icon("chevron-down", { size: 12 })),
+      return row({ key: "formats", wide: true, h: BAR, px: 4, gap: 1, radius: CORNER.large, border: "line", fill: "raised", shadow: LOW, scroll: "x" },
+        row({ key: KIND, h: 28, minw: 100, pl: 9, pr: 7, gap: 4, between: true, radius: CORNER.small, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), arrow(menu.isAt(KIND), { size: 12 })),
         FORMATS.slice(1).map((group) => [line(), group.map((one) => tool(one, on))]));
     },
-    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: 11, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },
+    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: CORNER.large, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },
       SHORT.map((one) => tool(one, now.on)), line(), iconButton("more", "All the formats", ["format", "more"], { key: MORE, ...(menu.isAt(MORE) && { fill: "selected" }) })),
   };
 }

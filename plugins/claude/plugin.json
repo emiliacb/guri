@@ -7,6 +7,8 @@
     "models": ["opus", "sonnet", "haiku", "fable"],
     "key": { "name": "anthropic-api-key", "title": "Claude API key", "url": "https://platform.claude.com/settings/keys", "env": "ANTHROPIC_API_KEY" }
   },
+  "provider/claude/request": { "function": "requestApi", "params": ["key", "model", "system", "messages", "tools", "effort", "maxTokens"], "help": "the request of a step, for one that leaves from the machine of an agent" },
+  "provider/claude/response": { "function": "responseApi", "params": ["status", "body"], "help": "the step in what that request was answered" },
   "agent/claude/ask": {
     "function": "askCode",
     "params": ["account", "system", "messages", "tools", "effort", "seconds"],
@@ -14,5 +16,7 @@
     "models": ["claude-code"],
     "color": "#d97757"
   },
+  "agent/claude/turn": { "function": "runCode", "params": ["account", "system", "messages", "effort"], "help": "a whole turn of @claude, for its machine: Claude Code with its own tools and the ones of guri" },
+  "agent/claude/read": { "function": "readCode", "params": ["line", "said"], "help": "what a line of that whole turn says" },
   "agent/claude/account": { "function": "readAccount", "params": ["text"], "help": "the token in what a person pasted, as it is saved", "title": "Claude", "command": "claude setup-token" }
 }

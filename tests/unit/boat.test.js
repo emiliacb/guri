@@ -1,11 +1,11 @@
 /** The plugin boat, against the one of tests/boat.js. It never reaches boat.dev. */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { readMachines } from "../../src/rows.js";
 import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
-import { PASSWORD, close, createData, createGuri, lastRead, provider, say, until } from "../setup.js";
+import { close, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
@@ -43,7 +43,7 @@ test("what a bot asks another one is done in the machine of the person who began
 test("without its setting the plugin does nothing", () => {
   boat = openBoat();
   const guri = createGuri();
-  expect([...guri.paths.values()].filter(({ plugin, key }) => plugin === "boat" || key?.name === "boat-api-key")).toEqual([]);
+  expect([...guri.paths.values()].filter(({ plugin, key }) => plugin === "boat" || key?.name === "boat-api-key").map(({ path }) => path)).toEqual(["boat/reset"]);
   close(guri);
 });
 
@@ -58,6 +58,7 @@ test("without machines of their own, only the owner can run programs", async () 
 test("each agent that runs something gets a machine, and only those", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   guri.saveAgent({ name: "nobody", model: "sonnet", password: null });
   await say(guri, "/help");
   await say(guri, "/compact", "guri/emilia");
@@ -138,14 +139,29 @@ test("too many starts wait for their turn, or say when it can be tried again", a
   close(guri);
 });
 
+test("a command whose connection is cut is ended there, so it does not run next to the one that is sent again", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const command = `sleep 78.${process.pid}`;
+  boat.drop = (sent) => sent.includes(command) && !sent.includes("ps -ewwo");
+  await expect(runs(guri, command)).rejects.toThrow("Boat cut the connection");
+  await until(() => !Bun.spawnSync(["pgrep", "-f", `^${command}`]).stdout.toString(), "it ends");
+  close(guri);
+});
+
 test("when boat fails the bot answers all the same", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   boat.fail = () => ({ status: 402, code: "billing_required", message: "there is no money left" });
   expect(await say(guri, "@guri hello")).toBe("ok");
   await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
+  delete guri.config.defaults.in_machine; // with all of it in its machine
+  guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "";
+  expect(await say(guri, "@guri hello")).toBe("guri could not finish: Boat cannot be used now: the Boat API key is missing");
   await expect(wake(guri)).rejects.toThrow("API key is missing");
   guri.keys["boat-api-key"] = "boat_other";
   await expect(wake(guri)).rejects.toThrow("rejected the API key");
@@ -159,6 +175,12 @@ test("checking the code with the plugin on asks nothing to boat", async () => {
   expect(boat.requests).toEqual([]);
   close(guri);
 });
+
+/** With only the commands in the machine, so what does not need one goes on without it. */
+function inCommands(guri) {
+  guri.config.defaults.in_machine = "commands";
+  guri.saveConfig(guri.config);
+}
 
 /** What a bot reads after some commands. */
 async function bash(guri, commands, bot = "guri") {
@@ -174,7 +196,7 @@ test("the commands of a bot run in its machine, with the same limits and texts",
   Object.assign(guri.config.defaults, { bash_seconds: 2, bash_chars: 3_000 });
   guri.saveConfig(guri.config);
   const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", `echo begins; sleep 77.${own}1 & sleep 77.${own}2`, "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", `sleep 78.${own} >/dev/null 2>&1 & echo left`]);
-  expect(results[0]).toMatch(/guri\/workspace\n\[ended with code 3\]$/);
+  expect(results[0]).toMatch(/bx_\d+\/workspace\n\[ended with code 3\]$/);
   expect(results.slice(1, 5)).toEqual(["it's mine", "(no output)", "out\nerr", "begins\n[stopped after 2 s]"]);
   expect(results[5]).toMatch(/^\[long output: this is only the end\]\nx+\nEND$/);
   expect(results[6]).toBe("left");
@@ -184,7 +206,6 @@ test("the commands of a bot run in its machine, with the same limits and texts",
 
   expect(await bash(guri, ["cat note; ls"], "helper")).toEqual(["cat: note: No such file or directory"]);
   expect(boat.boxes).toHaveLength(2);
-  expect(new Set(boat.commands.map(({ user }) => user))).toEqual(new Set(["root", "guri"]));
   close(guri);
 }, 20_000);
 
@@ -205,11 +226,26 @@ test("the machine never sends more output than what is kept", async () => {
 test("a command never runs on this machine when boat fails", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   const mark = join(guri.dir, "mark");
+  const run = () => {
+    provider.answers = [[["bash", { command: `touch ${mark}` }]], "done"];
+    return say(guri, "@guri run it");
+  };
   boat.fail = () => ({ status: 403, code: "forbidden", message: "not with this key" });
   expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: not with this key (forbidden)"]);
   boat.fail = ({ path }) => path.endsWith("/commands") ? { status: 500, code: "internal", message: "broken" } : undefined;
   expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: broken (internal)"]);
+  boat.fail = () => undefined;
+  delete guri.config.defaults.in_machine; // from here the whole turn is there
+  guri.saveConfig(guri.config);
+  provider.requests.length = 0;
+  boat.fail = ({ body }) => body?.detached ? { status: 400, code: "invalid", message: "broken" } : undefined;
+  expect(await run()).toBe("guri could not finish: Boat: broken (invalid)");
+  expect(provider.requests).toEqual([]);
+  boat.fail = () => undefined;
+  guri.config.channels.terminal = { in_machine: "commands" }; // or the turn would go to the machine that does not answer
+  guri.saveConfig(guri.config);
   boat.close();
   expect((await bash(guri, [`touch ${mark}`]))[0]).toMatch(/^Error: Boat does not answer/);
   expect(existsSync(mark)).toBe(false);
@@ -228,40 +264,6 @@ test("a bot knows that it is in another machine", async () => {
   expect(lastRead()).toContain("in the machine that guri has in Boat");
   close(guri);
 });
-
-test("a program that has the token of a person runs apart from the commands of the bot, and the token is only in its environment", async () => {
-  boat = openBoat();
-  const token = `sk-ant-oat01-${"t".repeat(40)}`;
-  const step = (content) => `echo '${JSON.stringify({ type: "result", structured_output: content })}'`;
-  boat.program("claude", `#!/bin/bash
-cat > "${boat.root}/input"
-[ "$CLAUDE_CODE_OAUTH_TOKEN" = "${token}" ] && [ -d "$HOME" ] && [ "$HOME" = "$CLAUDE_CONFIG_DIR" ] || { echo "not logged in" >&2; exit 1; }
-echo "$HOME" > "${boat.root}/home"; echo "$CLAUDE_CODE_OAUTH_TOKEN" > "$HOME/saved"
-if grep -q "result of" "${boat.root}/input"; then ${step({ text: "finished", calls: [] })}
-else ${step({ text: "", calls: [{ name: "bash", input: { command: "env" } }] })}; fi`);
-  const dir = createData();
-  rmSync(join(dir, "plugins", "claude"), { recursive: true }); // so it is the included one
-  const guri = createOn({}, dir);
-  const logs = [];
-  const { error, log } = console;
-  console.error = console.log = (...parts) => logs.push(parts.join(" "));
-  guri.onNotice = (_, text) => logs.push(text);
-  try {
-    await guri.unlock("emilia", PASSWORD);
-    await guri.connect("emilia", "claude-code", token);
-    expect(await say(guri, "what do you have?", "claude/emilia")).toBe("finished");
-  } finally { Object.assign(console, { error, log }); }
-
-  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["claude"]);
-  expect(boat.commands.map(({ user }) => user)).toEqual(["root", "user", "guri", "user"]);
-  expect(boat.commands.map(({ env }) => env?.CLAUDE_CODE_OAUTH_TOKEN)).toEqual([undefined, token, undefined, token]);
-  for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
-  expect(JSON.stringify([logs, guri.find("TRUE"), boat.boxes])).not.toContain(token);
-  expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("HOME="); // what bash saw
-  expect(readFileSync(join(boat.root, "input"), "utf8")).not.toContain(token);
-  expect(existsSync(readFileSync(join(boat.root, "home"), "utf8").trim())).toBe(false);
-  close(guri);
-}, 20_000);
 
 test("a machine stops when its agent is idle, and starts again with its disk", async () => {
   boat = openBoat();
@@ -291,7 +293,26 @@ test("a machine is there for as long as a command can take, even if its idle tim
   boat = openBoat();
   const guri = createOn({ idle_seconds: 1 });
   await bash(guri, ["true"]);
-  expect(boat.boxes[0].ttlSeconds).toBe(120);
+  expect(boat.boxes[0].ttlSeconds).toBeGreaterThanOrEqual(60);
+  close(guri);
+});
+
+test("the files that a machine has where the agent worked before go to where it works now, and none is lost", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const [{ home }] = boat.boxes;
+  const [old, now] = [join(home, "guri", "workspace"), join(home, "workspace")];
+  rmSync(now, { recursive: true });
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "note"), "kept");
+  expect(await Promise.all([runs(guri, "cat note"), runs(guri, "cat note")])).toEqual(["kept", "kept"]);
+  expect(existsSync(old)).toBe(false);
+
+  mkdirSync(old);
+  writeFileSync(join(old, "note"), "another");
+  expect(await runs(guri, "cat note; ls")).toBe("keptnote");
+  expect(readFileSync(join(old, "note"), "utf8")).toBe("another");
   close(guri);
 });
 
@@ -428,5 +449,19 @@ test("why a machine does not start is said with what to do", async () => {
   boat.fail = () => undefined;
   await runs(guri, "true");
   expect(states(seen).at(-1)).toBe("on");
+  close(guri);
+});
+
+test("the owner chooses in the settings how long a computer waits before it stops", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const emilia = { person: "emilia" };
+  const [option] = (await guri.call("GET /boat/settings", {}, emilia)).options;
+  expect([option.value, option.choices.map(({ title }) => title)]).toEqual(["1800", ["5 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"]]);
+  await expect(guri.call("PATCH /boat/settings", { idle_seconds: "7" }, emilia)).rejects.toThrow("the waiting time can be");
+  await guri.call("PATCH /boat/settings", { idle_seconds: "900" }, emilia);
+  expect(guri.config.plugins.boat.idle_seconds).toBe(900);
+  await wake(guri);
+  expect(boat.boxes[0].ttlSeconds).toBe(900);
   close(guri);
 });

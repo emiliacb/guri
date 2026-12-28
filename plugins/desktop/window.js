@@ -12,8 +12,14 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-export const SPEAKS = 12; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 18; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
+
+/** Builds the program again, which takes what changed. */
+export async function buildProgram() {
+  const cargo = Bun.which("cargo");
+  if (!cargo || await Bun.spawn([cargo, "build", "--release", "--manifest-path", join(HERE, "Cargo.toml"), "--target-dir", TARGET], { stdout: "ignore", stderr: "inherit" }).exited) throw new Error(HOW_TO_BUILD);
+}
 
 /**
  * What the window shows and what is written in it.
@@ -36,6 +42,7 @@ export function createWindow(send) {
     /** What the person did. */
     onSay: (_said) => {},
     onEnd: () => {},
+    speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
     hasRubric: true, // until the program says that there is none for this computer
     send,

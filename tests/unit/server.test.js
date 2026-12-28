@@ -41,19 +41,19 @@ test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
-    "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin",
+    "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "plugin/notice | plugin", "pass/keep | plugin", "view/refresh | plugin",
-    "path/call | bot call", "GET /messages | person", "GET /preview | person", "GET /search | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
-    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin", "chat/summary | plugin", "PUT /agents/:name/away | person bot",
+    "path/call | bot call", "GET /messages | person bot read", "GET /preview | person", "GET /search | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin", "chat/summary | plugin", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
-    "PATCH /sidebars | person", "PUT /sidebars | person", "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person",
+    "PATCH /sidebars | person", "PUT /sidebars | person", "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person", "POST /reset | owner",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot",
     "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot", "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/archive | person bot",
-    "program/run | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
+    "program/run | plugin", "program/turn | plugin", "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/subscription | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "model/ask | plugin",
+    "bash/run | bot bash", "model/ask | plugin", "model/read | code",
   ]);
 });
 
@@ -107,6 +107,7 @@ const ROUTES = {
   "POST /code": [{ password: PASSWORD }, 401, 409, 409],
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
+  "POST /reset": [{ name: "nobody" }, 401, 403, 400],
   "GET /guides/make-plugin": [undefined, 401, 404, 404],
   "GET /drafts/nothing/files": [undefined, 401, 404, 404],
   "PATCH /drafts/nothing/files": [{ files: {} }, 401, 404, 404],
@@ -128,6 +129,11 @@ const ROUTES = {
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
+  "GET /files": [undefined, 401, 200, 200],
+  "POST /files/nothing/open": [{}, 401, 404, 404],
+  "GET /files/nothing/file": [undefined, 401, 404, 404],
+  "DELETE /files/nothing": [undefined, 401, 404, 404],
+  "GET /files/settings": [undefined, 401, 403, 200],
   "GET /github/apps/guri": [undefined, 401, 403, 200],
   "POST /github/apps/nobody": [undefined, 401, 403, 404],
   "DELETE /github/apps/guri": [undefined, 401, 403, 404],
@@ -156,6 +162,8 @@ const ROUTES = {
   "PUT /logins/google/client": [{ id: "" }, 401, 403, 200],
   "GET /routines": [undefined, 401, 200, 200],
   "POST /routines": [undefined, 401, 200, 200],
+  "PATCH /routines/999999": [{ paused: true }, 401, 404, 404],
+  "POST /routines/999999/runs": [{}, 401, 404, 404],
   "DELETE /routines/999999": [undefined, 401, 404, 404],
   "GET /wiki": [undefined, 401, 200, 200],
   "GET /wiki/pages": [undefined, 401, 200, 200],
@@ -225,7 +233,7 @@ test("a request reaches only the routes, and the ones of the owner only the owne
   const { paths } = await emilia.ask("GET /paths?under=probe");
   expect(paths.map(({ path, by = "code" }) => `${path} | ${by}`)).toEqual(["GET /probe/who | person bot", "probe/people | person", "probe/key | code", "POST /probe/inner | person", "GET /probe/owner | owner"]);
   const input = { text: "token-x", command: "echo hi", model: "sonnet", messages: [], path: "bash/run" };
-  for (const path of ["probe/key", "probe/people", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "path/call", "message/recall", "program/run", "agent/forget", "tui/ui/open"]) {
+  for (const path of ["probe/key", "probe/people", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "path/call", "program/run", "agent/forget", "tui/ui/open"]) {
     for (const method of ["GET", "POST", "PUT"]) await expect(emilia.ask(`${method} /${path}`, method === "GET" ? undefined : input)).rejects.toMatchObject({ status: 404, message: `there is no ${method} /${path}` });
   }
   expect(provider.requests).toHaveLength(0);
@@ -244,7 +252,7 @@ test("who asks is who logged in or who wrote, whatever the request says, and a b
   expect(screen.of("message").find(({ content }) => content.text.includes("who am I")).author).toBe("ana");
   const results = JSON.parse(lastRead()).at(-1).content.map(({ content }) => content);
   expect(results).toEqual([JSON.stringify({ person: "ana", tool: "guri", input: { person: "emilia" } }), 'Error: "people" does not exist', 'Error: "key" does not exist']);
-  expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,agent,profile,clear,compact,model,color,config,quit,recall,read,bash,who");
+  expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,read,agent,profile,clear,compact,model,color,config,quit,bash,who");
 });
 
 test("a private conversation does not get to anybody else", async () => {
@@ -263,7 +271,7 @@ test("a private conversation does not get to anybody else", async () => {
 
 test("a bot moves only the screens of who asked, and they know from where", async () => {
   const [here, there, other] = [await enter("emilia"), await enter("emilia"), await enter("ana")];
-  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","move":true}' }]], "done"];
+  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","goal":"it is booked","move":true}' }]], "done"];
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri open one for the trip" });
   await until(() => here.of("move").length && there.of("move").length);
   expect([here.of("move"), there.of("move")]).toEqual(Array(2).fill([{ from: idOf("terminal"), to: idOf("terminal/trip") }]));

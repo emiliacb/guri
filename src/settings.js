@@ -9,12 +9,15 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, sidebarsOf, unknownIn, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
+import { overview } from "./overview.js";
+import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
@@ -35,7 +38,8 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, type: "write" | "secret" | "choice", help?: string, value?: any, choices?: Choice[], optional?: boolean, again?: boolean }} Field with `again` it is written twice */
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
- *   - text: the `value` is only to read.
+ *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there.
+ *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
@@ -46,7 +50,9 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {{ title: string, value: number, text: string }[]} [meters]
+ * @property {string} [to]
  * @property {string} [help]
  * @property {string} [note]
  * @property {any} [value]
@@ -105,7 +111,7 @@ function security(guri, { person, screen }) {
   const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
   return [
     { title: "Security", options: [
-      secret("security.password", "Password", "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", {
+      secret("security.password", "Password", "To log in. A new one closes your other sessions, disconnects the computers that you added, and takes away the accounts of other services that you log in with: link them again after", {
         value: true, change: change("PUT /agents/:name/password", { name: person }),
         fields: [{ name: "old", title: "The password that you have", type: "secret" }, { name: "password", title: "The new password", help: `${MIN_PASSWORD} characters or more`, type: "secret", again: true }],
       }),
@@ -189,6 +195,17 @@ function shortcuts(guri, { person }) {
   ];
 }
 
+function sidebars(guri, { person }) {
+  const parts = sidePartsOf(guri.views());
+  const { places } = sidebarsOf(guri.config, person);
+  const now = arranged(places, parts);
+  const choices = Object.entries({ left: "Left", right: "Right", hidden: "Hidden" }).map(([value, title]) => ({ value, title }));
+  return [
+    { options: parts.map(({ id, title }) => choice(`sidebars.${id}`, title, undefined, { value: spotOf(now, id).side, choices, change: change("PATCH /sidebars", { part: id }, "side") })) },
+    { options: [places && ending("sidebars.first", "Put all as at first", undefined, "Put back", "Every part goes to its first place. Your favorites stay", change("PUT /sidebars"))] },
+  ];
+}
+
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   const bots = guri.agents().filter(({ model }) => model);
@@ -214,8 +231,8 @@ function people(guri) {
       name, title: `@${name}`, help: name === owner ? "the owner" : password ? "can log in" : "cannot log in", color: color ?? undefined, options: name === owner ? [
         text(`person.${name}`, "Owner", "Who opened this guri for the first time. They cannot lose their access", { value: `@${name}` }),
       ] : [
-        action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", { label: "Get a link", confirm, change: inviting({ name }) }),
-        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
+        action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm, change: inviting({ name }) }),
+        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
       ],
     })))] },
   ];
@@ -238,11 +255,12 @@ function plugins(guri) {
 
 /** What a channel has if it does not say another thing. There is no option to choose where to run with only one place. */
 function defaultOption(guri, name) {
-  const { title, help, choices, min, max } = DEFAULTS[name];
+  const { title, help, choices, titles, when, min, max } = DEFAULTS[name];
+  if (when && !when(guri)) return undefined;
   const count = Object.values(guri.config.channels).filter((settings) => settings?.[name] !== undefined).length;
   const isHost = name === "host";
   const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
-  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
+  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : titles?.[one] ?? one }));
   const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
   if (isHost && facts.choices.length < 2) return undefined;
   return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
@@ -250,7 +268,7 @@ function defaultOption(guri, name) {
 
 function advanced(guri) {
   const unknown = unknownIn(guri.config, guri);
-  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }];
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }, { title: "Danger", options: [resetOption(guri)] }];
 }
 
 /** The owner sees what it protects and what not, gets a code, and writes it again: only then the messages are encrypted. */
@@ -273,6 +291,8 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
+  { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", groups: sidebars },
+  { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", live: 5_000, groups: overview },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },
@@ -316,7 +336,7 @@ async function settingsFor(guri, who, wanted) {
   const isOwner = who.person === guri.owner();
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, last = () => [], ...section }) => {
-    const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name), ...last(guri, who)];
+    const groups = [...await section.groups(guri, who, section.name === wanted), ...await added(guri, who, section.name), ...last(guri, who)];
     return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
@@ -338,7 +358,7 @@ function openOf(guri, who) {
 export const settingsPaths = (guri) => ({
   ...arrangingPaths(guri),
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins, advanced and encryption",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, agents, people, plugins, advanced and encryption",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },

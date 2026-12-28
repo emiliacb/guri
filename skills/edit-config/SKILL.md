@@ -35,6 +35,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
 | `defaults.private` | `true` if nobody else can join, not even who is in the channel above. `false` |
 | `defaults.host` | Where the agents run their commands when nobody chooses another place: `here`, the computer of the gateway, or one that a plugin adds, like `boat` |
+| `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
 | `defaults.max_steps` | The most that an agent can do for one answer, 25 |
 | `defaults.max_tokens` | The most that an agent can write in one step, with what it thinks, 16000 |
@@ -60,7 +61,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, containers, email, files, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -68,6 +69,14 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
+| `plugins.containers.program` | The program of containers: `"docker"`, `podman`, `container`, or the path of one |
+| `plugins.containers.image` | What a new container is made from, `"node:24"` |
+| `plugins.containers.idle_seconds` | How long an agent does nothing before its container stops, 1800 |
+| `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed |
+| `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
+| `plugins.files.region` | The region of the bucket, if its S3 asks for one |
+| `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
+| `plugins.files.seconds` | How long after a command the copy is made, 60, and 600 at most |
 | `plugins.email.address` | The address of guri. It is needed |
 | `plugins.email.imap`, `plugins.email.smtp` | The servers that its mail arrives to and goes out from. They are needed |
 | `plugins.email.authserv` | The name of the server that checks who wrote, or a list. It is needed |

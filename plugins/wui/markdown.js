@@ -54,9 +54,17 @@ export function messageNodes(app, { text, images = {}, sticker }, previews, pars
   return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(parse(piece.trim()), previews));
 }
 
+/** Says of the button of a link whether its page is there, which nobody knows until the `pages` arrive. */
+export function markMissing(node, pages) {
+  const missing = isMissing(pages, { name: node.page });
+  node.classList.toggle("missing", missing);
+  node.title = missing ? "There is no page with this name. A click makes it" : node.textContent === node.to ? "" : node.to;
+}
+
 function linkNode(link, pages) {
-  const missing = isMissing(pages, link);
-  return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, missing ? element("span", "", link.words) : link.words), { to: link.to, title: missing ? "There is no page with this name. A click makes it" : link.words === link.to ? "" : link.to });
+  const node = Object.assign(button("run", "page-link", link.words), { to: link.to, page: link.name });
+  markMissing(node, pages);
+  return node;
 }
 
 /**

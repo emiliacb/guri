@@ -1,10 +1,11 @@
 # boat
 
-One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run their commands on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
+One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
 
-- A machine starts with the first command that its agent runs. An answer without commands starts none, unless the agent is a program, like a coding CLI: it answers from its machine.
+- A machine starts with the message: the agent runs whole in it, and if it cannot start, the person is told why and nothing runs in the gateway instead. With "Only its commands" in the settings it starts with the first command, and an answer without commands starts none.
+- The calls to the model leave from the machine, with the key of who it is for. The key of this guri goes only into a machine of the owner, where nobody else can write to the agent and where nothing was written from another service: any command that runs there could read it. In the other cases those calls leave from the gateway.
 - An agent starts clean in each channel, also in one inside another, and when another agent opens a chat with it. In a channel with more people, each one who asks gets another machine. The files of one machine are not in the others: what passes between them is what is written in guri.
-- `bash`, and an agent that is a program, like a coding CLI, run in it. If boat fails the bot gets the error: nothing runs on the machine of the gateway instead.
+- The whole turn of an agent runs in its machine: a small program goes in, and asks the gateway for each step, which saves it. Its programs use guri by its API, at `GURI_URL` with a token of that turn. A turn ends as it began. "Where an agent runs", in Advanced, or `in_machine` for one channel in `config.json`, always leaves there only the commands, with `commands`. If boat fails nothing runs on the machine of the gateway instead: the agent gets the error, or the person is told if the whole turn was there. The files that a machine has in `/home/guri/workspace`, where the agents worked before, go to their new folder with the next command.
 - It stops when the agent has been idle for `idle_seconds`, and starts again with the same disk on the next command. Each thing that its agent is asked while it is on gives it that time again. What was running in the background ends when it stops.
 - When boat has no place for one more at the same time, the one that was used least recently stops, if its agent does nothing. Its disk stays.
 
@@ -22,7 +23,7 @@ Add this to `config.json`, and open the gateway again:
 "plugins": { "boat": { "type": "small", "idle_seconds": 1800 } }
 ```
 
-Both are optional, so `"plugins": { "boat": {} }` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`). Without that right the machines start all the same, but guri cannot see how many starts are left, so boat can charge the ones over the plan. The owner is told once each time that the gateway opens.
+The owner also chooses the waiting time in Settings, in Plugins. Both are optional, so `"plugins": { "boat": {} }` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`). Without that right the machines start all the same, but guri cannot see how many starts are left, so boat can charge the ones over the plan. The owner is told once each time that the gateway opens.
 
 Without `boat` in the `plugins` of `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
 
@@ -38,11 +39,12 @@ A plan also limits how many machines start: 12 per minute, 60 per hour and 200 p
 
 ## Who can read what
 
-- The commands of a bot run as the user `guri`, without sudo or docker. If that user could become another one, the machine is not used.
-- A program that gets a secret, like the token of a person, runs as `user`, the one of boat. The secret goes through the API of boat to the environment of that program, never in its arguments or in a file of guri, and its home is an empty folder that goes away. So the token that each person connects is given to boat. Linux does not let `guri` read the environment of a program of another user, also from something that was left in the background by the turn of somebody else. What nobody has checked in a real machine is if `guri` can act as `user` through what boat itself has there, like its agent in the port 8911 or the desktop.
+- An agent can read all that is in its machine, where it has sudo: also a secret that a program gets there, like the token of an account that its person connected. So the token that each person connects is given to boat, and to the agents that they use.
+- No machine is shared: the account of one person is never in the machine of another one, also with the same agent in the same channel.
+- A secret goes through the API of boat to the machine, never in the text of a command, which others could see. The keys of guri stay in the gateway, but for the one of the model in a machine of the owner, as said above: it goes in the input of the program that makes each request, never in a file.
 - The machines are created with `noEnv`, so nothing of the boat account is inside, and with `monitoring` off, so boat does not keep the commands or what they print.
 - What an agent saves for a person in a channel is only in that machine: another person, or the same one in another channel, gets another one.
 
-The bot cannot install packages of the system, because it has no sudo.
+A package of the system that the bot installs goes away when the machine stops: only its home stays.
 
 `boat.json`, in the folder of the data, has the id of this guri, of each machine with when boat stops it, and the starts of the last day with why each one was: `new`, `woken` or `tried again`. The gateway prints them too. Turning the plugin off does not delete the machines: do it in the dashboard of boat.

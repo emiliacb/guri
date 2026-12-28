@@ -71,12 +71,14 @@ test("a click opens a channel, with its Markdown", async () => {
   expect(said("end")).toBe(`thread ${guri.channelId("terminal")}`); // it is open already, so it goes to what was said last
 });
 
-test("who is in a channel inside, and what was said last there, are in its card", async () => {
+test("a channel inside is a row with its name below the message that opened it, and a press opens it", async () => {
   const trip = guri.channelId("terminal/trip");
-  guri.dispatch({ channel: trip, author: "ana", content: { text: "we **leave** at nine" } });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "opened a channel", child: trip } });
-  await sees("ana: we leave at nine");
-  expect(shown()).toContain("1 message · ");
+  const row = await until(() => desktop.nodes().find((node) => node.do?.[0] === "opened" && node.do[2] === trip));
+  expect(row.in[0].in[0].s).toBe("trip");
+  await press(row.key);
+  await until(() => said("title") === "#terminal/trip", () => said("title"));
+  await press("#terminal");
 });
 
 test("a message after another of the same person says its time only with the mouse over it", async () => {
@@ -99,16 +101,11 @@ test("the old messages are drawn when the person gets near them", async () => {
   await press("#terminal");
 });
 
-test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
-  const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
-  const asked = desktop.nodes().filter(({ passed }) => passed);
-  expect(pinned()).toBeUndefined();
-  await desktop.hear({ act: asked[0].passed, above: true });
-  await until(() => pinned() === "emilia: @guri show me the plan");
-  await press("pinned");
-  expect(said("center")).toBe(asked[0].key);
-  await desktop.hear({ act: asked[0].passed, above: false });
-  await until(() => !pinned());
+test("the message of a person stays at the top, and what it does when small goes to it", async () => {
+  const asked = desktop.nodes().find(({ stays }) => stays);
+  expect(asked.stays.face.label).toBe("emilia: @guri show me the plan");
+  await desktop.hear({ act: asked.stays.do });
+  expect(said("center")).toBe(asked.key);
 });
 
 test("Enter sends, and what the agent does is seen until it answers", async () => {
@@ -162,7 +159,8 @@ test("the field over everything finds a channel, and creates one", async () => {
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");
-  await press("new channels");
+  await press("more channels");
+  await press("New channel");
   await write("garden");
   await sees("Create #garden");
   await key("enter");
@@ -172,7 +170,7 @@ test("the field over everything finds a channel, and creates one", async () => {
 
 test("the menu of a channel gives it another name", async () => {
   await press("channel options");
-  await press("Rename…");
+  await press("Rename");
   expect(desktop.focus()).toBe("small name");
   desktop.state.window.write("small name", "");
   await write("orchard");
@@ -187,7 +185,7 @@ test("an image is attached to what is written", async () => {
   await key("enter");
   await until(() => said("image"));
   expect(said("data")).toBe(desktop.image);
-  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 10, fill: "hover" });
+  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 12, fill: "hover" });
 });
 
 test("an image that the gateway does not give is drawn as one that cannot be read", async () => {

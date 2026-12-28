@@ -1,7 +1,7 @@
 /** The bars that give a format to what is written: one with all of them for a page, and a short one over what is selected in a message. Rubric does what the buttons say. */
 import { FORMATS, REST, SHORT, kindsOf } from "/ui.js";
 import { button, element, named } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { openMenu } from "./menu.js";
 import { phone } from "./phone.js";
 import { mainKey } from "./shortcuts.js";
@@ -75,7 +75,7 @@ function createBar(field, look, groups) {
 
 /** All of them, for a page. @param {Field} field */
 export function createPageBar(field) {
-  const kind = button("kind", "kind", element("span"), icon("chevron-down", { size: 12 }));
+  const kind = button("kind", "kind", element("span"), arrow(12));
   kind.setAttribute("aria-haspopup", "menu");
   const [headings, ...rest] = FORMATS;
   const { node, update } = createBar(field, "page-bar", ({ tool, menu }) => {
@@ -156,7 +156,7 @@ export function followSelected(field) {
     }
     bar ??= make();
     if (!bar.node.isConnected) {
-      if (isOnPhone) document.getElementById("under").append(bar.node);
+      if (isOnPhone) document.getElementById("where").append(bar.node);
       else document.getElementById("field").after(bar.node); // where Tab goes next
     }
     bar.update();

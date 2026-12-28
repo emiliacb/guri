@@ -155,6 +155,13 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
+test("a page can be asked for while something else is in the center", async () => {
+  center.open("GET /board");
+  center.ask();
+  await center.naming().save("Food");
+  expect(did).toContain('POST /wiki/pages {"name":"Food"}');
+});
+
 test("a page says who edited it and who verified it, and v verifies it", () => {
   const { page } = data["GET /wiki"];
   const saysOf = (changed, verified) => {
@@ -220,7 +227,7 @@ test("the profile of whoever wrote a message covers the conversation, and the on
 test("a link goes to its heading when its page is there, also from a message", async () => {
   const wiki = data["GET /wiki"];
   data["GET /wiki/pages"] = { ...wiki, page: undefined };
-  data["GET /wiki"] = { ...wiki, page: { ...wiki.page, outline: [{ title: "Plan", depth: 0 }, { title: "Food", depth: 0 }], body: { ...wiki.page.body, text: "# Plan\n\n# Food\n\n[[#plan]]" } } };
+  data["GET /wiki"] = { ...wiki, page: { ...wiki.page, body: { ...wiki.page.body, text: "# Plan\n\n# Food\n\n[[#plan]]" } } };
   const seen = () => { center.seen(); return center.seen(); };
   center.follow("wiki#food|eat");
   expect(did).toEqual(["go 5"]);

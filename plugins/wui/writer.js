@@ -153,12 +153,12 @@ export function createWriter(on) {
       return [...note.lines.slice(0, line).map((one) => one.text), note.lines[line].text.slice(0, at)].join("\n");
     },
     line: (at) => now.root.querySelectorAll(":scope > div > div")[at],
-    /** The line of a heading. */
-    heading(i) {
+    /** The line of each heading. */
+    headings() {
       const { note } = now.editor;
       const lines = now.root.querySelectorAll(":scope > div > div");
       const isHeading = (style) => note.styles.some((name, bit) => name.startsWith("heading") && style & 1 << bit);
-      return note.look(0, note.lines.length, null).flatMap(({ style }, at) => isHeading(style) ? [lines[at]] : [])[i];
+      return note.look(0, note.lines.length, null).flatMap(({ style }, at) => isHeading(style) ? [lines[at]] : []);
     },
   };
 }

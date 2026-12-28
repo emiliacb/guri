@@ -1,0 +1,193 @@
+/** The parts of the sidebars in the hand of the person, in the program that draws them. The clock goes one frame after each thing. */
+import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { createDesktop } from "../desktop.js";
+import { createGateway, until } from "../setup.js";
+
+setDefaultTimeout(20_000);
+const RIGHT = [1100, 300];
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
+const guri = createGateway();
+const desktop = createDesktop(guri, undefined, ["1240", "760"]);
+const { ask, hear, key, nodes, press, sees } = desktop;
+
+const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+const drawn = async (name) => all((await ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => [x + w / 2, y + h / 2]);
+const mouse = (what, [x, y], frames = 1) => ask({ do: what, x, y, frames });
+/** Where each part is: the ones that are together have a + between them. */
+const sides = () => nodes().filter(({ t }) => t === "places").map(({ side, in: groups }) => [side, groups.map(({ in: heads }) => heads.filter(({ t }) => t === "head").map(({ label }) => label).join("+"))]);
+const on = (where) => Object.fromEntries(sides())[where] ?? [];
+const isThere = (where, name) => until(() => on(where).includes(name), () => `${name} at the ${where} in ${JSON.stringify(sides())}`);
+const settle = () => until(async () => !(await ask({ frames: 20 })).moves, "it is still");
+
+async function take(name) {
+  const [from] = await drawn(name);
+  await mouse("move", from);
+  await mouse("down", from);
+  await mouse("move", [from[0] + 8, from[1]]);
+  return from;
+}
+async function carry([x, y], [toX, toY], frames) {
+  for (let i = 1; i <= frames; i++) await mouse("move", [x + (toX - x) * i / frames, y + (toY - y) * i / frames]);
+}
+
+if (findProgram()) {
+  beforeAll(async () => {
+    for (const path of ["alpha", "beta", "sales"]) guri.create(path, "emilia");
+    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+    await desktop.open();
+    await desktop.login();
+    await sees("Favorites");
+    await ask({ do: "hold" });
+  });
+  afterAll(() => {
+    desktop.stop();
+    desktop.close();
+  });
+  beforeEach(async () => {
+    await guri.call("PUT /sidebars", {}, { person: "emilia" });
+    guri.onChange();
+    await until(() => JSON.stringify(sides()) === FIRST, () => JSON.stringify(sides()));
+    await settle();
+  });
+
+  test("a part goes with the hand to the other sidebar, Undo takes it back, and then nothing moves", async () => {
+    const from = await take("Favorites");
+    await carry(from, RIGHT, 20);
+    await mouse("move", RIGHT, 20);
+    await mouse("up", RIGHT);
+    await isThere("right", "Favorites");
+    await sees("Favorites: at the end of the right sidebar");
+    await press("Undo");
+    await isThere("left", "Favorites");
+    await settle();
+  });
+
+  test("a sidebar that is left empty stays until its part is let go, and only then the conversation gets its room", async () => {
+    const field = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Search…" || name === "Search").bounds;
+    const from = await take("Agents");
+    expect(from[1]).toBe(26); // on the line of the header
+    const before = await field();
+    await carry(from, [140, 420], 20);
+    await mouse("move", [140, 420], 30);
+    await until(() => !on("right").length);
+    await ask({ frames: 30 });
+    expect(await field()).toEqual(before);
+    await mouse("up", [140, 420]);
+    await until(() => !sides().some(([side]) => side === "right"));
+    await settle();
+    expect(await field()).not.toEqual(before);
+  });
+
+  test("one that is thrown goes to where its speed takes it", async () => {
+    const from = await take("Favorites");
+    await carry(from, [660, 280], 8);
+    await mouse("up", [660, 280]);
+    await isThere("right", "Favorites");
+  });
+
+  test("one that is still when it is left over the conversation goes back", async () => {
+    const from = await take("Favorites");
+    await carry(from, [500, 280], 12);
+    await mouse("move", [500, 280], 30);
+    await mouse("up", [500, 280]);
+    await settle();
+    expect(on("left")).toContain("Favorites");
+  });
+
+  test("a hand that goes fast over a title does not leave it as a tab", async () => {
+    const [title] = await drawn("Channels");
+    const from = await take("Direct messages");
+    await carry(from, title, 4);
+    await mouse("up", title);
+    await settle();
+    expect(on("left").filter((name) => name.includes("+"))).toEqual([]);
+  });
+
+  test("a slow one does", async () => {
+    const [title] = await drawn("Channels");
+    const from = await take("Direct messages");
+    const over = [title[0], title[1] + 16];
+    await carry(from, over, 20);
+    await mouse("move", over, 30);
+    await mouse("up", over);
+    await isThere("left", "Channels+Direct messages");
+  });
+
+  test("Escape takes it back to where it was", async () => {
+    const before = sides();
+    const from = await take("Favorites");
+    await carry(from, RIGHT, 20);
+    await key("escape");
+    await settle();
+    await mouse("up", RIGHT);
+    expect(sides()).toEqual(before);
+  });
+
+  test("one that flies can be caught, and goes on from there", async () => {
+    const from = await take("Favorites");
+    await carry(from, RIGHT, 20);
+    await mouse("move", RIGHT, 20);
+    await mouse("up", RIGHT);
+    await isThere("right", "Favorites");
+    await mouse("down", RIGHT);
+    await carry(RIGHT, [90, 300], 30);
+    await mouse("move", [90, 300], 20);
+    await mouse("up", [90, 300]);
+    await isThere("left", "Favorites");
+    expect(on("right")).not.toContain("Favorites");
+  });
+
+  test("what the keys do has no movement", async () => {
+    await key("left");
+    await until(async () => nodes().some(({ t, ring, label }) => t === "head" && ring && label === "Channels") || !(await key("up")));
+    await key(" ");
+    for (const [arrow, side, name] of [["up", "left", "Channels"], ["right", "right", "Channels"]]) {
+      await key(arrow);
+      await until(() => on(side).some((one) => one.includes(name)));
+      expect([arrow, (await ask({ frames: 1 })).moves]).toEqual([arrow, false]);
+    }
+    await key("escape");
+    await key("escape");
+  });
+
+  test("the border under a part has its own keys, which show more or less rows at once", async () => {
+    const border = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Height of Channels");
+    const kept = () => guri.config.sidebars.emilia.places?.rows.channels;
+    const count = nodes().find(({ t, front }) => t === "group" && front === "channels").rows.length;
+    for (let i = 0; !(await border()).states?.includes("focused"); i++) {
+      expect(i).toBeLessThan(80);
+      await key("tab");
+    }
+    await settle();
+    if (process.env.SHOTS) await ask({ picture: `${process.env.SHOTS}/border.png` });
+    for (const [arrow, rows] of [["up", count - 1], ["down", undefined], ["down", undefined], ...Array(count).fill(["up"])]) {
+      await key(arrow);
+      expect([arrow, kept(), (await ask({ frames: 1 })).moves]).toEqual([arrow, kept(), false]);
+      if (arrow === "down" || rows) await until(() => kept() === rows, () => `${kept()} and not ${rows}`);
+    }
+    await until(() => kept() === 2, kept);
+    expect((await border()).states).toContain("focused");
+  });
+
+  test("a sidebar without parts has a door in the header, which brings back what is hidden", async () => {
+    await hear({ act: ["options", "part agents", undefined, "right"], x: 1000, y: 60 });
+    await press("Hide");
+    await until(() => !on("right").length);
+    await press("The right sidebar is empty");
+    await press("Show Agents");
+    await isThere("right", "Agents");
+  });
+
+  test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
+    await press("me");
+    await press("Sidebars");
+    await press("Channels: Right");
+    await isThere("right", "Channels");
+    await press("Channels: Hidden");
+    await until(() => !sides().flat(2).includes("Channels"));
+    await press("Put all as at first");
+    await isThere("left", "Channels");
+    await key("escape");
+  });
+}

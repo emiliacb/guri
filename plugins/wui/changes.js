@@ -1,6 +1,6 @@
 /** The changes of a message, a channel or an agent, one line for each one, with what there was before in the ones that are opened. */
 import { button, element } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { markdownNodes } from "./markdown.js";
 
@@ -8,7 +8,7 @@ const changeNode = ({ id }) => Object.assign(element("div", "stop change", butto
 
 function updateChange(node, { title, versions, open, restores }) {
   const [line, list] = node.children;
-  if (isNew(node, "line", [title, versions.length > 0])) line.replaceChildren(versions.length ? icon("chevron-right", { size: 14 }) : "", element("span", "", title));
+  if (isNew(node, "line", [title, versions.length > 0])) line.replaceChildren(versions.length ? arrow(14) : "", element("span", "", title));
   line.disabled = !versions.length;
   line.ariaExpanded = versions.length ? String(open) : null;
   if (isNew(node, "versions", open && versions)) list.replaceChildren(...(open ? versions : []).map((one) => element("div", "version", element("small", "", one.title), element("div", "text", ...markdownNodes(one.text)))), ...(restores ? [Object.assign(button("run", "button small-button", "Restore what it said before"), { key: "r" })] : []));

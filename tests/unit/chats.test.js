@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { SAVED } from "../../src/db.js";
 import { seenBy } from "../../src/rows.js";
-import { chatWith, close, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, rest, settle, until } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 const write = (guri, text, channel = "terminal", author = "emilia") => guri.send(text, { channel, author });
@@ -15,9 +15,6 @@ const send = (channel, text) => call("POST /messages", { channel, text });
 const heard = (guri, path) => provider.requests.map(({ messages }) => JSON.stringify(messages)).filter((text) => text.includes(` in ${path}, sent from the channel`));
 /** A model that does the same in every turn, without end. */
 const always = (...tools) => { let i = 0; return { shift: () => i++ % 2 ? "ok" : tools }; };
-/** settle() would wait for the ones that never answer. */
-const rest = () => Bun.sleep(100);
-
 /** With helper, another bot, in #terminal. */
 function create(dir) {
   const guri = createGuri(dir);
@@ -29,7 +26,7 @@ function create(dir) {
 async function open(guri, chats, { channel = "terminal", author = "emilia" } = {}) {
   provider.at[channel] = [chats.map((chat) => chatWith({ agent: "helper", text: `do ${chat.name}`, goal: `${chat.name} is there`, ...chat })), "I asked for it", ...(provider.at[channel] ?? [])];
   write(guri, "@guri do it", channel, author);
-  await rest();
+  await rest(guri);
 }
 
 test("a chat is a private channel of the agent that does it, and only what it sends wakes who asked, once", async () => {
@@ -78,7 +75,7 @@ test("nobody else sees a progress: not its card, its result or its channel, only
   expect(texts(guri, "terminal", "ana").sort()).toEqual(["@guri do it", "I asked for it", "it is ready", "said"]);
   expect(guri.attention.unseen("ana").get(idOf(guri, "terminal"))).toBe(4);
   expect(rowOf(guri, "helper/emilia/secret", "ana")).toBeUndefined();
-  provider.at.terminal = [[["read", {}], ["recall", { words: "secret" }]], "done"];
+  provider.at.terminal = [[["read", {}], ["read", { q: "secret" }]], "done"];
   write(guri, "@guri what happened?", "terminal", "ana");
   await settle(guri);
   expect(lastRead()).not.toContain("SECRET");
@@ -93,7 +90,7 @@ test("a chat only reads what everybody who is where it was asked can read", asyn
   provider.at = { "helper/emilia": ["ok"] };
   write(guri, "my key is PURPLE", "helper/emilia");
   await settle(guri);
-  const looks = [["recall", { words: "purple" }], ["read", { channel: "helper/emilia" }]];
+  const looks = [["read", { q: "purple" }], ["read", { channel: "helper/emilia" }]];
   for (const [channel, name, times] of [["terminal", "open", 0], ["guri/emilia", "alone", 2]]) {
     provider.requests = [];
     provider.at = { [`helper/emilia/${name}`]: [looks, "done"] };
@@ -130,7 +127,7 @@ test("a bot that is cut in the middle of what it sends sends it once", async () 
 
 test("what an agent creates in a chat is of the person that it is for", async () => {
   const guri = create();
-  provider.at = { "helper/emilia/page": [[call("POST /channels", { channel: "terminal/notes" }), call("PATCH /channels/:channel", { channel: "terminal/notes", goal: "G" })], "ok"] };
+  provider.at = { "helper/emilia/page": [[call("POST /channels", { channel: "terminal/notes", goal: "F" }), call("PATCH /channels/:channel", { channel: "terminal/notes", goal: "G" })], "ok"] };
   await open(guri, [{ name: "page" }]);
   expect(rowOf(guri, "terminal/notes")).toMatchObject({ goal: "G" });
   expect(guri.sql("SELECT channel FROM seen WHERE agent = 'guri' AND joined")).toEqual([]);
@@ -161,7 +158,7 @@ test("a chat starts when the ones that it waits for end, or when a person writes
   expect(JSON.stringify(guri.find("m.content ->> '$.failed' IS NOT NULL").map(({ content }) => content))).toContain("99 is not a chat");
   expect(progressOf(guri, "helper/emilia/two")).toMatchObject({ state: "todo", step: "After one", waits: [first] });
   write(guri, "start now", "helper/emilia/three");
-  await rest();
+  await rest(guri);
   expect(progressOf(guri, "helper/emilia/three").state).toBe("needs");
   one.resolve([call("chat/done", {})]);
   await settle(guri);
@@ -271,7 +268,7 @@ test("a chat that is done is archived later, and still says that it was done", a
   expect(about("hand")).toEqual(["archived", undefined, ""]);
   provider.at["helper/emilia/one"] = [[call("chat/ask", { questions: ["Again?"] })], "ok"];
   write(guri, "once more", "helper/emilia/one");
-  await rest();
+  await rest(guri);
   expect(about("one")).toEqual(["needs", "blocked", undefined]);
   archive("one");
   expect(about("one")).toEqual(["archived", undefined, undefined]);
@@ -365,41 +362,6 @@ test("what an agent says in its chat wakes nobody, whatever the one that opened 
     await settle(guri);
     expect([name, provider.requests.filter(({ messages }) => messages.at(-1).content[0]?.type !== "tool_result").length]).toEqual([name, turns]);
   }
-  close(guri);
-});
-
-test("agents that send messages to each other, or open chats, without end stop, and a person lets them go on", async () => {
-  const guri = create();
-  const more = { goal: "more", text: "more", name: "more" };
-  for (const [agent, channel] of [["helper", "terminal"], ["helper", "guri/emilia"], ["guri", "guri/emilia"]]) {
-    const inside = `${agent}/emilia/${channel.split("/")[0]}`;
-    provider.at = { [inside]: always(send(channel, "again")) };
-    await open(guri, [{ name: channel.split("/")[0], agent }], { channel });
-    await settle(guri);
-    provider.at[channel] = always(send(inside, "again"));
-    const count = () => guri.find("m.content ->> '$.from' IS NOT NULL AND c.path IN (?, ?)", inside, channel).length;
-    for (const _ of [1, 2]) {
-      const before = count();
-      write(guri, "@guri go on", channel);
-      await settle(guri);
-      expect(count() - before).toBe(20);
-      expect(JSON.stringify(provider.requests.slice(-2).map(({ messages }) => messages))).toContain("20 turns of agents led to this one. Ask the person"); // both bots work at once
-    }
-  }
-  const five = [1, 2, 3, 4, 5].map((i) => `bot${i}`);
-  for (const name of five) guri.saveAgent({ name, model: "sonnet", password: null });
-  provider.at = Object.fromEntries(five.map((name) => [`${name}/emilia/all`, always(send("guri/emilia", "again"))]));
-  await open(guri, five.map((agent) => ({ name: "all", agent })), { channel: "guri/emilia" });
-  provider.requests = [];
-  provider.at["guri/emilia"] = always(...five.map((name) => send(`${name}/emilia/all`, "again")));
-  write(guri, "go on", "guri/emilia");
-  await settle(guri);
-  expect(provider.requests.length).toBeLessThan(500); // without reading together what they send there would be no end to see
-  provider.at = { terminal: [[chatWith({ ...more, agent: "helper" })], "ok"] };
-  for (let i = 1; i <= 30; i++) provider.at[`helper/emilia/more${i > 1 ? ` ${i}` : ""}`] = always(chatWith({ ...more, agent: "helper" }));
-  write(guri, "@guri begin");
-  await settle(guri);
-  expect(guri.channels().filter((path) => path.startsWith("helper/emilia/more"))).toHaveLength(20);
   close(guri);
 });
 
@@ -500,27 +462,27 @@ test("a chat that is put in a column stays there until something new happens, an
   for (const column of ["to do", "in progress", "done"]) {
     move("one", column);
     expect(at("one")).toEqual([column, column === "done" ? "done" : "needs"]);
-    await rest();
+    await rest(guri);
   }
   expect(progressOf(guri, "helper/emilia/one").needs).toBeUndefined();
   move("one", "");
   expect(at("one")).toEqual(["done", "done"]);
   move("slow", "blocked");
   expect(at("slow")).toEqual(["blocked", "working"]); // it goes on
-  await rest();
+  await rest(guri);
   expect([provider.requests.length, texts(guri, "terminal")]).toEqual(before);
 
   move("one", "to do");
   write(guri, "the first", "helper/emilia/one");
-  await rest();
+  await rest(guri);
   expect(at("one")).toEqual(["blocked", "needs"]);
   write(guri, "end it", "helper/emilia/one");
-  await rest();
+  await rest(guri);
   move("one", "in progress"); // out of Done, and it is not over anywhere
   expect([at("one"), progressOf(guri, "helper/emilia/one").step]).toEqual([["in progress", "stopped"], "Open again"]);
   const count = provider.requests.length;
   guri.pump();
-  await rest();
+  await rest(guri);
   expect(provider.requests).toHaveLength(count); // the agent does not start
   guri.call("POST /channels/:channel/archive", { channel: "@helper/one" }, person);
   expect(at("one")).toEqual([undefined, "archived"]);

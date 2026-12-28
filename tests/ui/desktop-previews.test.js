@@ -10,7 +10,7 @@ const isBuilt = Boolean(findProgram());
 const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
 const { nodes, press, sees, shown } = desktop;
 const mode = async (name) => {
-  await press("mode");
+  await press("channel options");
   await press(name);
 };
 

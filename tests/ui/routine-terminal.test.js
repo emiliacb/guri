@@ -1,0 +1,96 @@
+/** A routine that is open in the terminal, only with the keys. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { addRoutine, createGateway, until } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const { chooses, press, seen, sees } = terminal;
+
+const routine = () => guri.find("c.path = ?", "routines").findLast(({ content }) => content.every);
+const text = "@guri water the plants\nand feed the cat";
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  await addRoutine(guri);
+  await addRoutine(guri, { text: "water the plants" });
+  guri.amend(routine(), "emilia", { text });
+  await terminal.open();
+});
+afterAll(() => terminal.screen.kill());
+
+test("Enter opens it with its data, the arrows reach its actions, and Escape goes back to the list", async () => {
+  await press(ESCAPE, LEFT);
+  await until(async () => { await press(UP); return terminal.chosen().includes("Routines"); });
+  await press("\r");
+  await chooses("check the mail");
+  await press("\r");
+  await sees("Last runs");
+  await press("\t", "\t"); // past the left sidebar, to the data
+  await sees("p pause");
+  await press("p");
+  await sees("Paused");
+  await sees("Resume");
+  await press(ESCAPE);
+  await until(() => !seen().includes("Last runs"), () => seen());
+  await sees("Paused");
+});
+
+test("its fields keep what they had: lines are not lost, how often is said in words, and Enter through them changes nothing", async () => {
+  const { first } = routine().content;
+  await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
+  await press("\r");
+  await sees("Not all of this channel");
+  await press("\t", "\t", "e");
+  await sees("What it asks");
+  await sees("and feed the cat");
+  await press("\r");
+  await sees("Next time");
+  const dayOf = () => seen().match(/\d{4}-\d\d-(\d\d) \d\d:\d\d/)[1];
+  const day = dayOf();
+  await press(UP);
+  await until(() => dayOf() !== day, () => seen());
+  await press(DOWN);
+  await until(() => dayOf() === day, () => seen());
+  await press("\r");
+  await sees("How often");
+  await sees("every day");
+  await press("\r");
+  await until(() => !seen().includes("How often"), () => seen());
+  expect(routine().content).toMatchObject({ text, first, every: "1d" });
+});
+
+test("where there is no room beside, the data scrolls with the page keys, and the field being written is in sight", async () => {
+  await press(ESCAPE); // from the one that is open to the list
+  terminal.screen.terminal.resize(60, 16);
+  await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
+  await press("\r");
+  await sees("↓ more");
+  await press("\t", "\t");
+  for (let i = 0; i < 4; i++) await press("\x1b[6~");
+  await sees("Last runs");
+  await press("e");
+  await sees("and feed the cat");
+  await press("\x1b\r", "now");
+  await sees("now");
+  await press(ESCAPE);
+  expect(routine().content.text).toBe(text);
+});
+
+test("the whole channel opens with the keys and with the mouse, and the data is gone", async () => {
+  terminal.screen.terminal.resize(130, 34);
+  const openIt = async () => {
+    await press(ESCAPE, ESCAPE);
+    await terminal.click("Routines");
+    await sees("Every day at");
+    await terminal.click("water");
+    await sees("Show the whole channel");
+  };
+  await openIt();
+  await press("\t", "\t", DOWN, "\r");
+  await until(() => !seen().includes("Last runs"), () => seen());
+  await openIt();
+  await terminal.click("Show the whole channel");
+  await until(() => !seen().includes("Last runs"), () => seen());
+});

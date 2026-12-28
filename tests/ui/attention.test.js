@@ -38,9 +38,9 @@ afterAll(async () => {
 test("the terminal marks the channels with something new, and the one that hides it", async () => {
   write("sales", "one");
   write("sales", "two");
-  await shows(/#sales +● ▸/);
+  await shows(/#sales +● ▾/);
   write("terminal/trip", "three");
-  await shows(/#terminal +● ▸/);
+  await shows(/#terminal +● ▾/);
   write("sales/deep", "four");
   guri.send("hello", { channel: "guri/emilia", author: "emilia" });
   await shows(/@guri +● /);
@@ -53,9 +53,9 @@ test("a channel is seen only while the terminal has the focus", async () => {
   expect(unseen("sales")).toBe(2);
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
-  await shows(/#sales +… ▾/);
+  await shows(/#sales +… ▴/);
   await shows(/   deep +● /);
-  await shows(/#terminal +● ▸/); // it is of what it has inside
+  await shows(/#terminal +● ▾/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
   await terminal.press(BLUR);
@@ -79,7 +79,7 @@ test("what is read in the browser goes away in the terminal", async () => {
   await browser.write("#terminal/trip");
   await browser.opens("#terminal/trip");
   await until(() => unseen("terminal/trip") === 0);
-  await shows(/#terminal +▸/);
+  await shows(/#terminal +▾/);
 });
 
 test("a hidden page sees nothing", async () => {
@@ -97,7 +97,7 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   const level = () => guri.attention.levels("emilia", "sales").alerts;
   await terminal.press("#sales\r", LEFT);
   await terminal.chooses("#sales");
-  await terminal.press("\x0f", DOWN, DOWN);
+  await terminal.press("\x0f", DOWN, DOWN, DOWN);
   await terminal.chooses("Notify me of");
   await terminal.press("\r");
   await terminal.sees("✓ As usual: only what is for me");
@@ -110,7 +110,7 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   const choice = (text) => until(() => browser.value(`[...document.querySelectorAll(".menu .item")].some((one) => one.checkVisibility() && one.innerText.includes("${text}"))`), text);
   await choice("Notify me of");
   await Bun.sleep(200);
-  for (let i = 0; i < 2; i++) await browser.press("ArrowDown");
+  for (let i = 0; i < 3; i++) await browser.press("ArrowDown");
   await browser.press("ArrowRight");
   await choice("Nothing");
   expect(await browser.value('document.body.innerText.includes("only the count")')).toBe(false);
@@ -141,7 +141,7 @@ test("where to be told with no screen open is one more option, once there is a l
   await browser.clickOn("#left .channel", "trip", "right");
   await has("If I do not see it, tell me");
   await Bun.sleep(200);
-  for (let i = 0; i < 3; i++) await browser.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await browser.press("ArrowDown");
   await browser.press("ArrowRight");
   await has("In pigeon");
   await shot("away");

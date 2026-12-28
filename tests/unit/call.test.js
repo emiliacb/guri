@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createChats } from "../../src/chats.js";
+import { seenBy } from "../../src/rows.js";
 import { chatWith, close, createGuri, lastRead, provider, say } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
@@ -8,7 +10,7 @@ test("a bot opens subchannels as itself, each one with a goal and what to do", a
   provider.at = { "guri/emilia/one": ["a tree"] };
   provider.answers.push([call("POST /channels", { channel: "@guri/one" }), chatWith({ name: "one", goal: "it is drawn", text: "draw it" })], "done");
   expect(await say(guri, "do it", "@guri")).toBe("done");
-  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("a chat inside a private conversation needs a goal");
+  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("guri/emilia/one is inside another channel, so it needs a goal");
   const inside = guri.find("c.path = ?", "guri/emilia/one").filter((row) => row.content.text);
   expect(inside.map((row) => [row.author, row.content.text])).toEqual([["guri", "draw it"], ["guri", "a tree"]]);
   expect(guri.find("m.content ->> '$.child' IS NOT NULL")[0].author).toBe("guri");
@@ -39,13 +41,34 @@ test("a bot reaches only the channels that everybody there can read, and moves t
   guri.create("hidden", "emilia");
   guri.config.channels.hidden = { private: true };
   guri.saveConfig(guri.config);
-  provider.answers.push([call("PATCH /channels/:channel", { channel: "hidden", goal: "x" }), call("POST /messages", { channel: "hidden", text: "x" }), call("POST /channels", { channel: "terminal/a" }), call("POST /channels", { channel: "terminal/b", move: true }), call("POST /messages", { channel: "terminal", text: "x" })], "done");
+  provider.answers.push([call("PATCH /channels/:channel", { channel: "hidden", goal: "x" }), call("POST /messages", { channel: "hidden", text: "x" }), call("POST /channels", { channel: "terminal/a", goal: "it is drawn" }), call("POST /channels", { channel: "terminal/b", goal: "it is drawn", move: true }), call("POST /messages", { channel: "terminal", text: "x" })], "done");
   await say(guri, "@guri do it");
   expect(lastRead().match(/you cannot use hidden here/g)).toHaveLength(2);
   expect(lastRead()).toContain("Created terminal/a.");
   expect(guri.exists("terminal/b")).toBe(false);
   expect(lastRead()).toContain("they are not looking at this channel");
   expect(lastRead()).toContain("to write in this channel just answer");
+  close(guri);
+});
+
+test("a channel that a bot makes inside another needs a goal, wherever it is, and one of a person does not", async () => {
+  const guri = createGuri();
+  const post = (input) => call("POST /channels", input);
+  provider.answers.push([post({ channel: "terminal/a" }), post({ channel: "#terminal/b", goal: " " }), post({ channel: "trip" }), post({ channel: "terminal/c", goal: "it is sold" }), call("PATCH /channels/:channel", { channel: "terminal/c", goal: "" })], "done");
+  await say(guri, "@guri do it");
+  expect(lastRead().match(/needs a goal: send in goal/g)).toHaveLength(2);
+  expect(lastRead()).toContain("only a person can leave terminal/c without a goal");
+  expect(["terminal/a", "terminal/b", "trip", "terminal/c"].map(guri.exists)).toEqual([false, false, true, true]);
+  expect(guri.channelRows().find(({ path }) => path === "terminal/c").goal).toBe("it is sold");
+
+  const person = { person: "emilia", screen: {} };
+  const { join } = await guri.call("POST /channels", { channel: "terminal/a" }, person);
+  expect(guri.channelPath(join)).toBe("terminal/a");
+  const byBots = seenBy(guri, "emilia").rows.channel.filter(({ byBot }) => byBot).map(({ path }) => path);
+  expect(byBots).toEqual(["terminal/c"]);
+  expect(createChats(guri).isByBot(guri.channelId("terminal/c"))).toBe(true); // after the gateway opens again
+  await guri.call("PATCH /channels/:channel", { channel: "terminal/c", goal: "" }, person);
+  expect(guri.channelRows().find(({ path }) => path === "terminal/c").goal).toBeFalsy();
   close(guri);
 });
 
@@ -67,7 +90,7 @@ test("a bot does not read a private channel inside the one where it answers", as
   guri.saveConfig(guri.config);
   await say(guri, "HIDDEN", "terminal/secret");
   await say(guri, "PUBLIC", "terminal/open");
-  const read = (channel) => [["read", { channel }], call("message/read", { channel })];
+  const read = (channel) => [["read", { channel }], call("GET /messages", { channel })];
   const results = () => provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
 
   provider.answers.push([...read("terminal/secret"), ...read("terminal/open")], "done");

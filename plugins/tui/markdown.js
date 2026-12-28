@@ -50,7 +50,7 @@ function spanRows(spans, width, gray) {
     let taken = "";
     while (size > 0 && left.length) {
       const [{ text, bold: strong, italic, strike, code, href }] = left;
-      const style = [gray ? 90 : code && 36, strong && 1, italic && 3, href && 4, strike && 9].filter(Boolean).join(";");
+      const style = [gray ? 90 : code && 36, strong && 1, italic && 3, href && !gray && !strong && 1, strike && 9].filter(Boolean).join(";");
       const part = text.slice(0, size);
       taken += style && part ? paint(style, part) : part;
       size -= part.length;

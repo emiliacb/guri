@@ -18,7 +18,17 @@ function changed(text, changes) {
 
 // A line that is too long is hard to read, but a code needs the room.
 const CHANGES = {
+  // What is read is greyer than a link and a heading, which have their own color.
+  "markdown.rs": [
+    ['"link" => style.color = Some(colors.accent),', '"link" => style.color = Some(colors.strong),'],
+    ["        _ => {}\n    }\n", "        _ => {}\n    }\n    if name.starts_with(\"heading-\") {\n        style.color = Some(colors.strong);\n    }\n"],
+  ],
   "style.rs": [
+    ["    pub accent: Color,\n", "    pub accent: Color,\n    /// Of the links and the headings.\n    pub strong: Color,\n"],
+    ["let [back, text, quiet, accent, fill, line] =", "let [back, text, quiet, accent, fill, line, strong] ="],
+    ["0x003a_3a3a] }", "0x003a_3a3a, 0x00ff_ffff] }"],
+    ["0x00dc_dcdc] }", "0x00dc_dcdc, 0x0000_0000] }"],
+    ["Self { back, text, quiet, accent, fill, line,", "Self { back, text, quiet, accent, strong, fill, line,"],
     ["    pub padding: f32,\n", "    pub padding: f32,\n    /// The widest that a line can be, if it is not of a code or of a table.\n    pub widest: f32,\n"],
     ["padding: 20.0,", "padding: 20.0, widest: f32::INFINITY,"],
   ],
@@ -33,7 +43,7 @@ for (const target of targets.length ? targets : ["aarch64-apple-darwin"]) {
   if (target.includes("apple")) await Bun.$`strip -x -S ${library}`;
 }
 for await (const file of new Bun.Glob("*.rs").scan(join(from, "window/src"))) if (file !== "main.rs") await write(`src/${file}`, `${says}${changed(await read(`window/src/${file}`), CHANGES[file] ?? [])}`);
-await write("src/markdown.rs", `${says}${await read("plugins/markdown/markdown.rs")}`);
+await write("src/markdown.rs", `${says}${changed(await read("plugins/markdown/markdown.rs"), CHANGES["markdown.rs"])}`);
 await write("src/lib.rs", `${says}${(await read("window/src/lib.rs")).replace(/#\[path = .*\]\n/, "")}#[cfg(not(has_core))]
 #[path = "../without.rs"]
 mod without;

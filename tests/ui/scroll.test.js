@@ -98,17 +98,17 @@ test("the mouse drags a code and a table from where they have no text", async ()
   expect(await value("String(getSelection())")).toContain("long");
 });
 
-test("the left sidebar of a phone fades under its bar, and at the top when it goes down", async () => {
-  const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return [getComputedStyle(document.querySelector("#left")).getPropertyValue("--fade-start"), getComputedStyle(document.querySelector("#left .foot"), "::before").getPropertyValue("--fade-end")]; })()');
+test("the left sidebar of a phone fades over the person, and at the top when it goes down", async () => {
+  const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ["start", "end"].map((side) => getComputedStyle(document.querySelector("#left .list")).getPropertyValue("--fade-" + side)); })()');
   const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   await phone(true);
   await click('#header [aria-label="Show the left sidebar"]');
-  await has("#left .foot");
-  await scrollTo("#left", { top: 0 });
-  expect(await both()).toEqual(["0px", "96px"]);
-  await scrollTo("#left", { top: 99999 });
+  await has("#left .me");
+  await scrollTo("#left .list", { top: 0 });
+  expect(await both()).toEqual(["0px", "24px"]);
+  await scrollTo("#left .list", { top: 99999 });
   expect(await both()).toEqual(["24px", "0px"]);
   await press("Escape");
   await gone("#left");
@@ -121,7 +121,7 @@ test("the left sidebar of a phone fades under its bar, and at the top when it go
 test("a box with a border fades what is in it, takes no more room and still goes away", async () => {
   await size(1300, 170);
   await click("#header [aria-label^='What to do']");
-  await has(".menu .item", "Rename…");
+  await has(".menu .item", "Rename");
   await still();
   expect(await strips(".menu")).toEqual([0, 24]);
   expect(await value(`(() => { const menu = ${node(".menu")}; const was = [...document.adoptedStyleSheets]; const all = menu.scrollHeight; const none = new CSSStyleSheet(); none.replaceSync(".menu::before, .menu::after { content: none !important; }"); document.adoptedStyleSheets = [...was, none]; const without = menu.scrollHeight; document.adoptedStyleSheets = was; return all - without; })()`)).toBe(0);
@@ -143,25 +143,6 @@ test("the mouse drags the agents, and only a click chooses one", async () => {
   await drag(await middle("#right .agent:nth-child(6)"), 4);
   await until(() => value('document.querySelector("#right .agent:nth-child(6)").ariaPressed === "true"'), "a small move is a click");
   await click("#right .agent", "All");
-});
-
-test("the tabs go with the mouse, and only a click chooses one", async () => {
-  await drag(await middle("#left .tab"), -40);
-  expect(await left("#left .bar")).toBe(40);
-  expect(await value('document.querySelector("#left .tab").classList.contains("current")')).toBe(true);
-  await scrollTo("#left .bar", { left: 0 });
-  const last = '[...document.querySelectorAll("#left .tab")].at(-1)';
-  await value(`${last}.click()`);
-  await until(() => value(`${last}.classList.contains("current") && ${last}.getBoundingClientRect().right <= document.querySelector("#left .bar").getBoundingClientRect().right`), "the chosen one is whole");
-  await size(740, 760);
-  await click('#header [aria-label="Show the left sidebar"]');
-  await has("#left");
-  await press("Escape");
-  await gone("#left");
-  await size(1300, 760);
-  await has("#right .agent");
-  await until(() => value(`(({ right }) => right > 0 && right <= document.querySelector("#left .bar").getBoundingClientRect().right + 1)(${last}.getBoundingClientRect())`), "it still is when the sidebar gets narrower");
-  await value('document.querySelector("#left .tab").click()');
 });
 
 test("what is let go while it moves goes on a little, but not with less motion", async () => {

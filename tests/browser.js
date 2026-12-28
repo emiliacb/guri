@@ -20,6 +20,7 @@ export { PORT, URL };
 export function createBrowser(guri, more = []) {
   const errors = [];
   const waiting = new Map(); // what Chrome has to answer
+  const downloads = newFolder(); // instead of the ones of who runs this
   let server;
   let chrome;
   let socket;
@@ -34,7 +35,7 @@ export function createBrowser(guri, more = []) {
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   const settled = () => value("settled()");
   /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The titles are not rows. The private conversations of the left are apart, in "direct". */
-  const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row:not(.plain)")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
+  const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
   const shows = (side, text) => {
     let seen;
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
@@ -56,7 +57,7 @@ export function createBrowser(guri, more = []) {
   }
 
   const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
-  const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row:not(.plain)")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+  const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
   /** Clicks on the first one that starts with a text. */
   async function clickOn(selector, text, button) {
     await settled(); // what floats goes to its place a frame after what is in it changed
@@ -82,6 +83,22 @@ export function createBrowser(guri, more = []) {
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
   }
 
+  const headOf = (title) => `[...document.querySelectorAll(".part-top")].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(title)}))`;
+  /** Shows what a part of the sidebars has. */
+  async function unfold(title) {
+    await has(".part-top", title);
+    if (await value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=false]"))`)) await click(".part-top", title);
+    await until(() => value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=true]"))`), `${title} is unfolded`);
+  }
+  /** Chooses an option of the menu of a part of the sidebars. */
+  async function ofPart(title, option) {
+    await has(".part-top", title);
+    await still();
+    const at = await value(`(({ x, y, height }) => ({ x: x + 20, y: y + height / 2 }))(${headOf(title)}.getBoundingClientRect())`);
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, "right");
+    await click(".menu .item", option);
+  }
+
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
     server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
@@ -89,7 +106,7 @@ export function createBrowser(guri, more = []) {
 
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
-    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
+    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
     chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
     let said = "";
     for await (const part of chrome.stderr) {
@@ -131,5 +148,5 @@ export function createBrowser(guri, more = []) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, errors, gone, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write };
+  return { boxOf, cdp, click, clickOn, close, downloads, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
 }

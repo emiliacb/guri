@@ -4,8 +4,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
-import { MODES, headingsOf, linksIn, pageOf, plainText, withoutIds, withoutLinks } from "guri/ui";
+import { Fatal, excerptOf, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
+import { MODES, linksIn, pageOf, plainText, withoutIds, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -86,13 +86,6 @@ function trustOf({ message, parts, changed }, { settings }) {
   return { edited: Boolean(message?.edited || last), verified: at && { by, at, ...(days > 0 && { until: at + days * DAY_MS }) } };
 }
 
-/** What there is in a text, by its headings. One alone says nothing that the title of the page does not say. */
-function outlineOf(text) {
-  const headings = headingsOf(text);
-  const top = Math.min(...headings.map(({ level }) => level));
-  return headings.length < 2 ? [] : headings.map(({ level, title }) => ({ title, depth: level - top }));
-}
-
 const linking = (pages) => pages.filter(({ messages }) => messages.some(({ content }) => content.text.includes("[[")));
 
 /** The other pages that name this one, each with the line that does it. */
@@ -101,16 +94,27 @@ function linksTo(read, pages, { id }) {
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
-/** The pages that have all those words, first the ones that have them in their name. */
-export async function search({ q }, who) {
+/**
+ * The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened
+ * last first. The operators of a search also ask who wrote a part of it or changed it last (`from`), what it has (`has`) and when it last changed.
+ */
+export async function search({ q, from = [], has = [], since, until }, who) {
+  /** Whether a page is what they ask for. */
+  const fits = ({ text, parts, changed }) => [from].flat().every((name) => [changed?.by, ...parts.map(({ author }) => author)].some((one) => one && plain(one) === name))
+    && [has].flat().every((what) => (what === "link" ? /https?:\/\/\S/i : /\[image [^\]]*\]/).test(text))
+    && !(since && !(changed?.at >= since)) && !(until !== undefined && !(changed?.at < until));
   const words = wordsIn(q);
-  if (!words.length) return [];
-  return inUse(await pagesFor(who)).flatMap((page) => {
+  if (!words.length && q !== "") return []; // only a search with its operator and nothing else asks for all of them
+  const { opened } = keptOf(who);
+  const rank = ({ id }) => (opened.indexOf(id) + 1) || Infinity;
+  const pages = inUse(await pagesFor(who));
+  return (words.length ? pages : pages.filter(({ path }) => path !== ROOT).sort((a, b) => rank(a) - rank(b))).flatMap((page) => {
     const { id: channel, path, title } = page;
-    const text = oneLine(bodyOf(page).text);
-    if (!hasAll(words, `${path}\n${text}`)) return [];
+    const body = bodyOf(page);
+    const text = oneLine(body.text);
+    if (!hasAll(words, `${path}\n${text}`) || !fits(body)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
-  }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
+  }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }
 
 /** What is kept of each person: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
@@ -120,6 +124,12 @@ function keptOf({ dir, person }, change) {
   const { opened = [], mode } = all[person] ?? {};
   if (change) writeFileSync(path, JSON.stringify({ ...all, [person]: { opened, mode, ...change } }));
   return { opened, mode: mode ?? FIRST_MODE };
+}
+
+/** wiki/reset: the person who stays keeps the mode in which they open the pages. */
+export function reset({ owner }, { dir }) {
+  const { mode } = keptOf({ dir, person: owner });
+  writeFileSync(join(dir, "wiki.json"), JSON.stringify({ [owner]: { mode } }));
 }
 
 function keepOpened(who, id) {
@@ -170,7 +180,7 @@ export async function read({ channel }, who) {
     pages: rowsOf(pages),
     page: {
       ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
+      body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, lists: lists.filter(({ rows }) => rows.length),
       chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
   };

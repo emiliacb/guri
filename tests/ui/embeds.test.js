@@ -28,6 +28,7 @@ beforeAll(async () => {
     guri.create(path, "emilia");
     guri.dispatch({ channel: guri.channelId(path), author: "emilia", content: { text } });
   }
+  guri.dispatch({ channel: guri.channelId("wiki"), author: "emilia", content: { text: "The home of the kitchen" } });
   guri.create("sales", "emilia");
   await open();
   await login();
@@ -35,7 +36,7 @@ beforeAll(async () => {
 afterAll(close);
 
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -44,22 +45,28 @@ const embeds = (where) => value(`[...document.querySelectorAll("${where} .embed"
 const BREAD = "Bread Water and Flour Oven Very hot, see #Bread";
 const SEEN = [BREAD, "Flour Of wheat Menu", "“Recipes#Cake” was not found"];
 
+test("a page that is opened by its address shows them too", async () => {
+  await value('location.hash = "#/channels/wiki/menu"');
+  await cdp("Page.reload"); // so nothing asked for the list of the pages before
+  await has(".wiki .embed", "Of wheat");
+});
+
 test("a page shows others where they are written, and one of them opens with its button", async () => {
   await click(".view-link", "Wiki");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await has(".wiki .embed", "Of wheat");
   expect(await embeds(".wiki .text")).toEqual(SEEN);
   expect(await value('document.querySelector(".wiki td").textContent')).toBe("Flour"); // there is no room for one
   await click(".wiki .embed .page-link", "#Bread");
   await has(".wiki h1", "Recipes");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await click(".wiki .embed > .open[title='Open Flour']");
   await has(".wiki h1", "Flour");
   expect(await embeds(".wiki .text")).toEqual([`Menu Today: ${BREAD} and Flour “Recipes#Cake” was not found a Flour`]);
 });
 
 test("the field of a page shows the same, and what changes in one is seen in the others", async () => {
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await mode("Live preview");
   const drawn = () => value('[...document.querySelectorAll(".writer .rubric-drawn")].map(({ shadowRoot }) => shadowRoot.firstChild.shadowRoot.querySelector(".text").innerText.replace(/\\s+/g, " ").trim())');
   await until(async () => (await drawn()).join() === SEEN.join(), "the field shows them");
@@ -68,7 +75,7 @@ test("the field of a page shows the same, and what changes in one is seen in the
   const [x, y] = await value('(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelectorAll(".writer .rubric-drawn")[1].shadowRoot.firstChild.shadowRoot.querySelector(".open").getBoundingClientRect())');
   for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
   await has(".wiki h1", "Flour");
-  await click("#left .links .open", "Menu");
+  await click("#left .open", "Menu");
   await mode("Source");
   await until(async () => !(await drawn()).length, "the source shows none");
   await mode("Preview");
@@ -91,7 +98,7 @@ test("a message shows one, also while it is written, and its button opens it", a
 
 test("what is shown is as wide as a code of the page, and its own code is copied, also in the field", async () => {
   await value("navigator.clipboard.writeText = async (text) => { window.wrote = text; }");
-  await click("#left .links .open", "Guide");
+  await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
   const right = (node) => `Math.round(${node}.getBoundingClientRect().right)`;
   const [shown, code, words] = await value(`[${right('document.querySelector(".wiki .embed")')}, ${right('document.querySelector(".wiki .text > .code")')}, ${right('document.querySelector(".wiki .text > p")')}]`);
@@ -107,6 +114,54 @@ test("what is shown is as wide as a code of the page, and its own code is copied
   await mode("Preview");
 });
 
+test("the titles of a page that is shown inside another one are not titles of this one", async () => {
+  guri.create("wiki/meals", "emilia");
+  guri.dispatch({ channel: guri.channelId("wiki/meals"), author: "emilia", content: { text: "## Monday\n\n![[Recipes]]" } });
+  await click("#left .row .open", "Meals");
+  await has(".wiki .embed h2", "Oven");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n## Friday");
+  const listed = () => value('[...document.querySelectorAll(".outline-title")].map((one) => one.textContent).join()');
+  for (const how of ["Preview", "Live preview", "Source", "Preview"]) {
+    await mode(how);
+    await until(async () => await listed() === "Monday,Friday", how);
+  }
+  /** How far the middle of the page is from the middle of what there is for it. */
+  const off = () => value('(() => { const page = document.querySelector(".wiki").closest(".page"); const { x, width } = document.querySelector(".wiki article").getBoundingClientRect(); return Math.round(x + width / 2 - page.getBoundingClientRect().x - page.clientWidth / 2); })()');
+  /** Where the two buttons end and begin. */
+  const spot = () => value('[document.querySelector(".mode").getBoundingClientRect().right, document.querySelector(".outline-button").getBoundingClientRect().left].join()');
+  /** From where the title begins to where the name in the bar does. */
+  const named = () => value('(() => { const name = document.querySelector("#header h1 .part"); return name.getBoundingClientRect().x + parseFloat(getComputedStyle(name).paddingLeft) - document.querySelector(".wiki h1").getBoundingClientRect().x; })()');
+  /** How far the drawing of each button of a sidebar is from its end of the bar. */
+  const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list
+  await has(".outline-button[aria-pressed=true]");
+  await until(async () => await off() < -50, "the page makes room for the list");
+  const at = await spot();
+  expect(await named()).toBeGreaterThan(0); // the title is near the edge, and the button is first
+  const [left, right] = await ends();
+  expect(Math.abs(left - right)).toBeLessThan(1);
+  await click(".outline-button[aria-pressed=true]"); // beside Edit
+  await until(async () => await off() === 0, "the page is in the middle");
+  expect(await spot()).toBe(at);
+  await until(async () => Math.abs(await named()) < 1, "the name goes to where the title does");
+  await click(".mode");
+  await has(".mode[aria-label=Done]");
+  expect(await spot()).toBe(at); // nothing moves them
+  await click(".mode");
+  await click(".outline-button[aria-pressed=false]");
+  await until(async () => await off() < -50, "the page makes room again");
+  await cdp("Emulation.clearDeviceMetricsOverride");
+});
+
+test("one click on Wiki opens it, with its pages, also after they were seen", async () => {
+  await click("#left .open", "sales");
+  await gone(".wiki .text");
+  await click(".view-link", "Wiki");
+  await has(".wiki .text", "The home of the kitchen");
+  await has("#left .open", "Menu");
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
 test.skipIf(!findProgram())("in the window", async () => {
@@ -115,10 +170,11 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
+  await desktop.sees("The home of the kitchen"); // one click, although its pages were unfolded before
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
-  await desktop.press("mode");
+  await desktop.press("channel options");
   await desktop.press("Live preview");
   const trees = () => desktop.sent.filter(({ embed }) => embed).map(({ embed }) => embed);
   await until(() => ["Milk and ", "Of wheat", "Cake” was not found"].every((words) => trees().some(({ draft, tree }) => !draft && JSON.stringify(tree).includes(words))), "the field has them");

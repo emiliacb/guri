@@ -1,12 +1,13 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, answeredIn, answersOf, editedBy, isMet, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
+import { answeredIn, answersOf, arrowOf, editedBy, loadingText, quotedText, writtenBy } from "guri/ui";
+import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
-import { face } from "./sidebar.js";
-import { clean, fit, short, tint } from "./text.js";
+import { clean, short, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
 const PLACE = "TEXT"; // where the text goes in a prompt
+const ACCENT = "#d97757"; // what waits for the person, as in the page
 
 const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
 
@@ -22,21 +23,30 @@ const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // 
 
 export const loading = (work, ms) => paint(33, loadingText(work, ms));
 
-/** The message that a new subchannel leaves in the one above. Up selects it and Enter goes in. */
-function cardText({ name, ...child }, picked) {
-  const title = picked ? `${paint(7, ` ${name} `)} ${paint(90, "Enter to go in")}` : paint(1, name);
-  return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
-}
-
 /** What a message quotes, in one row. */
 export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
 
+function openAddress(address) {
+  if (!process.env.SSH_CONNECTION) execFile(process.platform === "darwin" ? "open" : "xdg-open", [address], () => {});
+}
+
+/** The rows of a message, where a click on the name of a GIF or a video opens it. */
+export function opening(rows, addresses, titleOf) {
+  const media = [...addresses].map((address) => [titleOf(address), address]).filter(([title]) => /^(GIF|Video): /.test(title ?? ""));
+  return rows.map((row) => {
+    const [name, address] = (typeof row === "string" && media.find(([title]) => row.includes(title))) || [];
+    if (!name) return row;
+    const [before, ...after] = row.split(name);
+    return rowOf(before, { text: name, run: () => openAddress(address) }, after.join(name));
+  });
+}
+
 /** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
-  const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
+  const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
-  const drawn = content.loading || (content.child && cardText(content.child, picked));
+  const drawn = content.loading;
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
@@ -53,14 +63,31 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   return codes.length ? Object.assign(out, { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }) : out;
 }
 
-/** The chats that an agent opened, one in each row after the first two, with what they need or do. */
-export function chatsRows({ message, chats, text }, width, colorOf, picked) {
-  const [, first] = messageRows({ ...message, content: { text } }, width);
-  return ["", first, ...chats.map(({ id, content: { child: { name, progress } } }) => {
-    const says = lineOf(progress, progress.state === "working" ? "Working now" : undefined);
-    const title = `${isMet(progress) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
-    return `${margin} ${face(progress.agent, colorOf(progress.agent))}${paint(id === picked ? 7 : progress.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
-  })];
+/**
+ * The line of the channels that a message opened, and the ones below it while it is open. A click presses one, and one on its last mark `turns` what it opened.
+ * @param {any} item one of the type "opened" of withOpened()
+ * @returns {{ rows: import("./hits.js").Row[], stops: any[] }} `stops` is each one with the rows where it is
+ */
+export function openedRows({ message, under: isUnder, line, rows }, width, { picked, press, turns }) {
+  const head = messageRows({ ...message, content: { loading: PLACE } }, width, isUnder).slice(isUnder ? 1 : 0);
+  const [lead] = head.pop().split(PLACE);
+  const stops = [];
+  for (const one of [line, ...rows]) {
+    const { id, channel, title, rest, text = "", asks, waits, open, depth } = one;
+    const before = depth === undefined ? lead : " ".repeat(Bun.stringWidth(lead) + 2 * (depth + 1));
+    const mark = open === undefined ? "" : arrowOf(open);
+    const marks = `${rest ? ` ${rest}` : ""}${waits ? " ●" : ""}${channel === undefined ? "" : " ›"}${mark && ` ${mark}`}`;
+    const room = Math.max(1, width - Bun.stringWidth(before + marks) - 2);
+    const name = short(clean(title), room);
+    const start = head.length;
+    const does = { run: () => press(one) };
+    const says = clean(text).replace(/\n/g, " ");
+    head.push(under(rowOf(before, id === picked ? paint(7, ` ${name} `) : name, rest ? paint(90, ` ${rest}`) : "", waits ? tint(ACCENT, " ●") : "", channel === undefined ? "" : paint(90, " ›"),
+      mark && { text: paint(90, ` ${mark}`), run: () => channel === undefined ? press(one) : turns(id) }, says && !asks ? paint(90, short(`  ${says}`, Math.max(0, room - Bun.stringWidth(name)))) : ""), width, does));
+    if (asks) head.push(under(tint(ACCENT, short(`${before}  ${says}`, width)), width, does));
+    stops.push({ ...one, start, end: head.length });
+  }
+  return { rows: head, stops };
 }
 
 /**

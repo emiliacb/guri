@@ -46,6 +46,10 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
                     "write" => for letter in string(test, "text").chars() {
                         runtime.key(event_of(&letter.to_string()));
                     },
+                    "blur" => {
+                        runtime.window_focus(false);
+                        runtime.window_focus(true);
+                    }
                     "still" => { runtime.set_system_reduced_motion(true); }
                     "hold" => held = true,
                     "go on" => held = false,
@@ -56,6 +60,9 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
         let test = message.get("test");
         if held {
             stepper.step_by(0.0)?;
+            for _ in 0..test.and_then(|test| number(test.get("frames"))).unwrap_or(0.0) as usize {
+                stepper.step_by(1.0 / 60.0)?;
+            }
             stepper.step_by(f64::from(test.and_then(|test| number(test.get("pass"))).unwrap_or(0.0)) / 1000.0)?;
         } else {
             stepper.step_frame()?;

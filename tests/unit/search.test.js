@@ -1,7 +1,8 @@
 /** What is found with some words: the messages, and what each plugin finds. */
 import { afterAll, expect, test } from "bun:test";
+import { dayOf } from "../../src/operators.js";
 import { createSeeker } from "../../src/seek.js";
-import { addPlugin, client, createGateway, until } from "../setup.js";
+import { addChats, addPlugin, client, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 afterAll(() => guri.close());
@@ -33,6 +34,137 @@ test("a plugin adds its own kind, one that fails takes nothing away, and a page 
   expect(found.Notes).toEqual([{ channel: 1, title: "river near of emilia" }]);
 });
 
+test("operators narrow what is found, also with an @ before them, and never to what the person cannot read", async () => {
+  guri.create("trips", "emilia");
+  guri.create("trips/lisbon", "emilia");
+  says("trips", "tickets at https://example.com");
+  says("trips/lisbon", "hola from the agent", "guri");
+  says("trips", "hola [image 0123456789abcdef.jpg]");
+  says("ana/emilia", "hola ana", "ana");
+  const titles = async (q, who = "emilia") => (await kinds(q, who)).Messages?.map(({ title }) => title);
+  expect(await titles("@from:@guri hola")).toEqual(["hola from the agent"]);
+  expect(await titles("in:#trips/lisbon")).toEqual(["hola from the agent"]);
+  expect(await titles("in:#trips has:link")).toEqual(["tickets at https://example.com"]);
+  expect((await kinds("in:trips has:image hola", "emilia")).Messages).toHaveLength(1);
+  expect(await titles("in:#trips before:today")).toBeUndefined();
+  expect((await titles("in:#trips on:today")).length).toBe(3);
+  expect(await titles("in:#trips", "ana")).toBeUndefined();
+  expect((await kinds("from:ana river", "emilia")).Pages).toBeUndefined();
+});
+
+test("is: has the chats in that state, an unknown value finds nothing, and an image is not shown by its name", async () => {
+  addChats(guri, { "guri/emilia/tides": { agent: "guri", state: "working", step: "", result: "", since: Date.now() }, "guri/emilia/boats": { agent: "guri", state: "done", step: "", result: "done", since: Date.now() } });
+  says("guri/emilia/tides", "the harbour");
+  says("guri/emilia/boats", "the harbour again");
+  const titles = async (q) => Object.values(await kinds(q, "emilia")).flat().map(({ title }) => title);
+  expect(await titles("is:working")).toEqual(["#guri/emilia/tides".replace("#guri/emilia", "@guri")]);
+  expect(await titles("is:done harbour")).toEqual(["the harbour again"]);
+  expect((await titles("is:open harbour"))).toEqual(["the harbour"]);
+  expect([await titles("has:file harbour"), await titles("is:foo harbour"), await titles("before:tomorrow harbour")]).toEqual([[], [], []]);
+  says("sales", "[image 0123456789abcdef.jpg]");
+  expect((await titles("has:image from:emilia"))[0]).toBe("[image]");
+});
+
+test("a day is the one where the person is, also across a change of the clock", () => {
+  const hours = (value, zone) => (dayOf(value, zone, 1) - dayOf(value, zone)) / 3_600_000;
+  expect([hours("2026-03-29", "Europe/Madrid"), hours("2026-10-25", "Europe/Madrid"), hours("2026-07-01", "Europe/Madrid")]).toEqual([23, 25, 24]);
+  expect(new Date(dayOf("2026-01-10", "Europe/Madrid")).toISOString()).toBe("2026-01-09T23:00:00.000Z");
+  expect(new Date(dayOf("2026-09-06", "America/Santiago")).toISOString()).toBe("2026-09-06T04:00:00.000Z"); // the clock skips that midnight
+});
+
+test("in:wiki takes who wrote, what it has and the day", async () => {
+  await guri.call("POST /wiki/pages", { name: "maps", text: "see https://example.com/maps" }, { person: "emilia" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title) ?? [];
+  expect([await pages("in:wiki from:@emilia has:link"), await pages("in:wiki from:ana")]).toEqual([["Maps"], []]);
+  expect(await pages("in:wiki has:link on:today")).toEqual(["Maps"]);
+  expect([await pages("in:wiki from:emilia before:today"), await pages("in:wiki after:today"), await pages("in:wiki is:open")]).toEqual([[], [], []]);
+});
+
+test("in:wiki finds a page by who changed it last, and by its pictures", async () => {
+  await guri.call("POST /wiki/pages", { name: "plans", text: "a plan" }, { person: "emilia" });
+  await client(guri).login("ana");
+  guri.join("wiki", "ana");
+  guri.join("wiki/plans", "ana");
+  const [, from] = /^from: (\S+)/.exec(await guri.call("wiki/read", { channel: "wiki/plans" }, { person: "emilia" }));
+  await guri.call("PATCH /wiki/pages", { channel: "wiki/plans", text: "[image plan.png]", from }, { person: "ana" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title) ?? [];
+  expect(await pages("in:wiki from:@ana has:image")).toEqual(["Plans"]);
+  expect(await pages("in:wiki from:emilia has:image")).toEqual(["Plans"]);
+});
+
+test("in:wiki has only pages, and without words all of them, the last opened first", async () => {
+  for (const name of ["zoos", "bars"]) await guri.call("POST /wiki/pages", { name, text: "a quiet place" }, { person: "emilia" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title);
+  const zoos = guri.channelId("wiki/zoos");
+  await (await client(guri).login("emilia")).ask(`GET /wiki?channel=${zoos}`);
+  expect((await pages("in:wiki"))[0]).toBe("Zoos");
+  expect(await pages("in:wiki quiet zoos")).toEqual(["Zoos"]);
+  expect(Object.keys(await kinds("in:wiki quiet", "emilia"))).toEqual(["Pages"]);
+  expect(await kinds("in:wiki from:guri", "emilia")).toEqual({}); // guri wrote no page
+});
+
+test("an operator that is written becomes a piece, is completed from what is offered, and can be taken away", async () => {
+  const asked = [];
+  const made = [];
+  const went = [];
+  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki" }];
+  const app = { state: {}, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
+    call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
+  const call = app.call;
+  const seeker = createSeeker({ app, go: (id) => went.push(id), redraw() {} });
+  const titles = () => seeker.drawer().items.map(({ title }) => title);
+  const chosen = () => seeker.drawer().items[seeker.drawer().chosen]?.title;
+  const settled = () => until(() => !seeker.asked().asking);
+
+  seeker.open("");
+  seeker.type("@from:");
+  expect([chosen(), titles()]).toEqual(["from:@guri", ["Filters", "from:@guri", "from:@ana"]]);
+  await seeker.finish();
+  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@guri" }], ""]);
+  seeker.type("hola");
+  await settled();
+  expect([asked.at(-1), titles()]).toEqual(["from:@guri hola", ["No results", "Create #hola"]]);
+
+  seeker.open("");
+  seeker.type("@from:@guri hola");
+  await settled();
+  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+
+  seeker.open("");
+  seeker.type("has:file hola");
+  await settled();
+  expect(titles()).toEqual(["No results", "Create #hola"]);
+  seeker.open("");
+  seeker.type("from:nobody");
+  await settled();
+  expect(titles()).toEqual(["No results"]);
+
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
+  expect([asked.at(-1), titles()]).toEqual(["in:wiki museums", ["No results", "Create museums"]]);
+  app.call = async () => [{ title: "Pages", items: [{ channel: 3, title: "Old pages", where: "Wiki" }] }]; // the header is not the page Pages
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("pages");
+  await settled();
+  expect(titles()).toEqual(["Pages", "Old pages", "Create pages"]);
+  app.call = call;
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
+  seeker.drop();
+  await settled();
+  expect([asked.at(-1), seeker.asked().text, seeker.asked().pieces]).toEqual(["museums", "museums", []]);
+  expect(titles()).toEqual(["No results", "Create #museums"]);
+
+  seeker.open("", { pieces: [{ name: "in", value: "wiki" }] });
+  seeker.type("museums");
+  await settled();
+  await seeker.finish();
+  await until(() => went.length);
+  expect([made, went]).toEqual([[["POST /wiki/pages", { name: "museums" }]], [7]]);
+});
+
 test("an Enter that waits for the answer does only what was seen, and what is chosen is never a title", async () => {
   const went = [];
   const answers = [];
@@ -60,7 +192,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   const creates = seeker.finish();
   answers.shift()([]);
   await creates;
-  expect([visited, titles()]).toEqual([[], ["Create #nothing"]]);
+  expect([visited, titles()]).toEqual([[], ["No results", "Create #nothing"]]);
   await seeker.finish();
   expect(visited).toEqual(["#nothing"]);
 
@@ -84,4 +216,16 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   seeker.open("");
   seeker.type("river");
   expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@guri/river trip"]);
+});
+
+test("over the field there are at most seven names, the best one last, and what ended is there only when it is written", () => {
+  const places = [..."abcdefgh"].map((name, i) => ({ id: i + 1, name: `#${name}` }));
+  places.push({ id: 9, name: "@guri/old chat", progress: { state: "archived" } }, { id: 10, name: "@guri/old chat/notes" });
+  const app = { state: { channel: 3 }, places: () => places, agents: () => [], views: () => [], work() {}, titleOf: () => "#c", placeName: () => "#c" };
+  const seeker = createSeeker({ app, redraw() {} });
+  const titles = () => seeker.drawer().items.map(({ title }) => title);
+  seeker.open();
+  expect([titles().length, titles().at(-1), seeker.drawer().chosen, titles().join().includes("old chat")]).toEqual([7, "#c", 6, false]);
+  seeker.type("old");
+  expect([titles().at(-1).includes("old chat"), seeker.drawer().chosen]).toEqual([true, titles().length - 1]);
 });

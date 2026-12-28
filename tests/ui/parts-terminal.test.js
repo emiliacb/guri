@@ -1,0 +1,195 @@
+/** The parts of the sidebars in the terminal, which go where the person takes them, with the mouse and with the keys. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createGateway, until } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const { chooses, click, press, seen, sees } = terminal;
+const UNDO = "\x1a";
+const COUNT = 8;
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
+  await terminal.open();
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(160, 40);
+  await sees("Agents");
+});
+afterAll(() => terminal.screen.kill());
+
+const places = () => guri.config.sidebars?.emilia?.places;
+const sideOf = (id) => ["left", "right", "hidden"].find((side) => places()?.[side].flat().includes(id));
+const together = () => places().left.concat(places().right).filter((ids) => ids.length > 1).map((ids) => ids.join("+")).join();
+
+/** Where a title is, as the terminal counts. */
+function spotOf(title, across = 1) {
+  const rows = seen().split("\n");
+  const row = rows.findIndex((one) => new RegExp(`(^|│) ${title}\\b`).test(one));
+  return { x: rows[row].indexOf(` ${title}`) + 1 + across, y: row + 1 };
+}
+const mouse = (button, { x, y }, end = "M") => press(`\x1b[<${button};${x};${y}${end}`);
+/** Takes a title to a place, and says what the line below says there. */
+async function take(title, to, says) {
+  await mouse(0, spotOf(title));
+  await mouse(32, to);
+  await sees(says);
+}
+async function drag(title, to, says) {
+  await take(title, to, says);
+  await mouse(0, to, "m");
+}
+
+test("a title goes to the other sidebar with the mouse, and Ctrl+Z takes it back from the text", async () => {
+  await press("a draft");
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar · Escape cancels");
+  await sees("Ctrl+Z undoes it");
+  expect(sideOf("favorites")).toBe("right");
+  await press(UNDO);
+  await until(() => sideOf("favorites") !== "right");
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
+  await sees("a draft");
+  await press("\x15");
+});
+
+test("on the words of another title it is its tab, after them it goes over it, and a click puts one in front", async () => {
+  await drag("Direct messages", spotOf("Channels"), "Direct messages: together with Channels");
+  await until(() => together() === "channels+direct");
+  await click("›"); // the two do not fit
+  await until(() => places().on.includes("direct"));
+  await sees("@guri");
+  await drag("Routines", spotOf("Board", 15), "Routines: above Board in the left sidebar");
+  await until(() => places().left[0][0] === "GET /routines");
+  await click("Ctrl+Z undoes it");
+  await until(() => places().left[0][0] === "GET /board");
+  await drag("Routines", spotOf("Board"), "Routines: together with Board");
+  await until(() => together().startsWith("GET /board+GET /routines"));
+  await click("Routines", { after: "guri" });
+  await until(() => places().on.includes("GET /routines"));
+  await press(UNDO);
+  await until(() => together() === "channels+direct");
+});
+
+test("what was done is not offered back when another screen took the part to another side", async () => {
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  await sees("Ctrl+Z undoes it");
+  await guri.call("PATCH /sidebars", { part: "favorites", side: "left", before: "channels" }, { person: "emilia" });
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
+  await press(UNDO);
+  await Bun.sleep(100);
+  expect(sideOf("favorites")).toBe("left");
+});
+
+test("Escape in the middle of a drag cancels it, whatever the mouse does until it is let go", async () => {
+  const before = JSON.stringify(places());
+  const there = { x: 150, y: 35 };
+  await take("Favorites", there, "Favorites: at the end of the right sidebar");
+  await press(ESCAPE);
+  await until(() => !seen().includes("Escape cancels"));
+  await mouse(32, { ...there, y: 30 });
+  await mouse(0, there, "m");
+  await drag("Favorites", { x: 80, y: 20 }, "Favorites: it stays where it is"); // out of the sidebars
+  await Bun.sleep(100);
+  expect(JSON.stringify(places())).toBe(before);
+});
+
+test("the end of a part leaves fewer rows of it, and there is a way to see the rest", async () => {
+  const channels = () => terminal.listed().filter((row) => /^#/.test(row)).length;
+  await click("‹");
+  await until(() => channels() > COUNT);
+  const last = seen().split("\n").findLastIndex((row) => row.startsWith(" #")) + 1;
+  await mouse(0, { x: 5, y: last + 1 });
+  await mouse(32, { x: 5, y: last - 5 });
+  await until(() => channels() < COUNT);
+  await mouse(0, { x: 5, y: last - 5 }, "m");
+  await until(() => places().rows.channels);
+  const { channels: most } = places().rows;
+  expect(channels()).toBe(most);
+  await click("more");
+  await until(() => channels() > COUNT);
+  await click("fewer");
+  await until(() => channels() === most);
+  await press(LEFT);
+  await until(async () => { await press(DOWN); return terminal.chosen().includes(`#terminal`); }); // the last one
+  expect(channels()).toBe(most);
+  await press(ESCAPE);
+});
+
+test("+ and - on a title show more or fewer rows, from two of them to all", async () => {
+  const channels = () => terminal.listed().filter((row) => /^#/.test(row)).length;
+  const { channels: most } = places().rows;
+  await press(LEFT);
+  await until(async () => { if (terminal.chosen().includes("Channels")) return true; await press(UP); return false; });
+  await sees("+ - more or fewer rows");
+  await press("--");
+  await until(() => channels() === most - 2 && places().rows.channels === most - 2);
+  await press("-".repeat(COUNT));
+  await until(() => channels() === 2 && places().rows.channels === 2);
+  await press("+".repeat(COUNT * 2));
+  await until(() => channels() > COUNT && places().rows.channels === undefined);
+  await press(ESCAPE);
+});
+
+test("the keys take a part to the other side, and Escape leaves it where it was", async () => {
+  await press(RIGHT);
+  await chooses("Agents");
+  await press("m");
+  await sees("Agents is taken · Enter leaves it · Escape cancels");
+  await sees("Agents ↕");
+  await press(LEFT);
+  await sees("Agents: above Board in the left sidebar");
+  await press(ESCAPE);
+  await sees("Agents: Cancelled");
+  expect(sideOf("agents")).toBe("right");
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  await sees("Favorites: at the end of the right sidebar  Ctrl+Z undoes it"); // it is newer than what the keys did
+  await press(UNDO);
+  await until(() => sideOf("favorites") === "left");
+  await press(ESCAPE, RIGHT);
+  await chooses("Agents");
+  await press("\x0f");
+  await click("Hide");
+  await until(() => sideOf("agents") === "hidden");
+  await sees("Agents: hidden  Ctrl+Z undoes it");
+});
+
+test("a sidebar without anything leaves its place, and the keys and its button open what can go there", async () => {
+  expect(seen()).not.toContain("Agents │");
+  await press(ESCAPE, RIGHT);
+  await chooses("Show Agents");
+  await press(ESCAPE);
+  await until(() => !seen().includes("Show Agents"));
+  await click("◨");
+  await sees("Nothing here");
+  await press("\r");
+  await until(() => sideOf("agents") === "right");
+  await chooses("Agents");
+  await press(ESCAPE);
+});
+
+test("on a narrow terminal the line below is whole while a part is taken", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(80, 40);
+  await sees("◧");
+  await press(LEFT);
+  await until(async () => { if (terminal.chosen().includes("Favorites")) return true; await press(UP); return false; });
+  await press(" ", RIGHT);
+  await until(() => /^Favorites: above Agents in the right sidebar · Enter leaves it/m.test(seen()), seen);
+  await press("\r");
+  await until(() => /^\+ {2}Favorites: above Agents in the right sidebar {2}Ctrl\+Z undoes it/m.test(seen()), seen);
+  await press(ESCAPE);
+});
+
+test("a channel gets another name while the left sidebar has nothing", async () => {
+  terminal.screen.terminal.resize(160, 40);
+  await guri.call("PUT /sidebars", { places: { left: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });
+  await press("#sales\r");
+  await until(() => !/^ Channels/m.test(seen()));
+  await press("\x0f");
+  await click("Rename");
+  await sees("Another name");
+  await press("\x15shop\r");
+  await until(() => guri.exists("shop"));
+  await until(() => !/^ Channels/m.test(seen()));
+});

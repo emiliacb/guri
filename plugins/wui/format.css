@@ -5,16 +5,16 @@
 .formats ui-tooltip-trigger { flex: none; }
 .formats [aria-pressed="true"], .format-bar [aria-expanded="true"] { background: var(--selected); color: var(--text); }
 .formats .gap { flex: none; width: 1px; height: 18px; margin: 0 6px; background: var(--strong); }
-.kind { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; min-width: 100px; height: 28px; padding: 0 7px 0 9px; border-radius: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.kind { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 4px; min-width: 100px; height: 28px; padding: 0 7px 0 9px; border-radius: var(--corner-small); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .kind .icon { color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .kind:hover { background: var(--hover); } }
 
-.page-bar { flex: 1 0 100%; min-width: 0; margin-top: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); }
+.page-bar { flex: 1 0 100%; min-width: 0; margin-bottom: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--shadow); }
 .page-bar.away { display: none; }
 .wiki header:has(~ .writable)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 14px; background: linear-gradient(var(--back), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
 
-.selected-bar { position: fixed; z-index: 20; padding: 4px; border: 1px solid var(--strong); border-radius: 11px; background: var(--raised); box-shadow: var(--floating); transform-origin: 20px bottom; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
+.selected-bar { position: fixed; z-index: 20; padding: 4px; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); transform-origin: 20px bottom; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
 .selected-bar.below { transform-origin: 20px top; }
 .selected-bar.away { visibility: hidden; }
 [data-by="keys"] .selected-bar { transition: none; }
@@ -26,8 +26,8 @@
 
 @media (max-width: 759.98px), (pointer: coarse) { .kind { height: 40px; } }
 @media (max-width: 759.98px) { /* where the title goes with the text */
-  :root:not([data-phone]) .page-bar { position: sticky; z-index: 1; top: calc(8px - var(--over)); margin: 0 0 6px; box-shadow: 0 0 0 8px var(--back); }
-  :root:not([data-phone]) .wiki header:has(~ .writing) .page-bar { top: calc(56px - var(--over)); }
+  :root:not([data-phone]) .page-bar { position: sticky; z-index: 1; top: calc(56px - var(--over)); margin: 0 0 6px; box-shadow: 0 0 0 8px var(--back); }
+  :root:not([data-phone]) .wiki header:has(~ .writing) .page-bar { top: calc(100px - var(--over)); }
   .of-pages:has(.writable) { scroll-padding-top: 116px; }
 }
 [data-phone] .page-bar { position: fixed; z-index: 2; inset: auto 0 calc(100dvh - var(--height) + var(--low)); margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }

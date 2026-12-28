@@ -2,7 +2,7 @@
 import { isLink } from "/ui.js";
 import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
-import { icon } from "./icon.js";
+import { arrow } from "./icon.js";
 import { isNew } from "./keep.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
@@ -34,12 +34,19 @@ function dots({ title, choices, value, other }) {
     return dot;
   }));
   Object.assign(group, { role: "group", ariaLabel: title });
-  return [group, ...(other ? [press("other", "Another…")] : [])];
+  return [group, ...(other ? [press("other", "Another")] : [])];
+}
+
+function meterNode({ title, value, text }) {
+  const bar = element("i");
+  bar.style.setProperty("--value", value);
+  return element("div", "meter", element("span", "", title), element("span", "value", text), bar);
 }
 
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
-  text: ({ value }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? ""))],
+  text: ({ value, to }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", "Change"), { to })] : [])],
+  meters: ({ meters }) => meters.map(meterNode),
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
@@ -62,6 +69,7 @@ export function updateOption(node, option) {
 
   if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
+  node.classList.toggle("meters", option.type === "meters");
   title.textContent = option.title;
   help.textContent = option.help ?? "";
   written.textContent = option.kind === "long" ? option.value ?? "" : "";
@@ -79,6 +87,6 @@ export function updateOption(node, option) {
   }
   const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
   control.replaceChildren(...made);
-  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(icon("chevron-down", { size: 13 }));
+  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(arrow(13));
   if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
 }

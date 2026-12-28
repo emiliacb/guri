@@ -16,7 +16,7 @@ export const hasGoal = ({ name, goal }) => Boolean(goal) && name.includes("/");
 
 export const isOver = (progress) => ["done", "archived"].includes(progress?.state);
 /** Whether the goal of a chat was met, also in one that was archived later. */
-export const isMet = (progress) => isOver(progress) && progress.result !== undefined;
+const isMet = (progress) => isOver(progress) && progress.result !== undefined;
 const endOf = (progress) => progress.state === "done" ? "Goal met" : [isMet(progress) ? "Goal met, archived" : "Archived", progress.step].filter(Boolean).join(" ");
 
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
@@ -39,26 +39,6 @@ export function headOf(places, channel, views = []) {
   });
   const from = progress && byId(places, progress.from);
   return { parts, goal: goal && [`${progress && isOver(progress) ? endOf(progress) : "Goal"}: ${line(goal)}`, progress?.host && `Runs in ${progress.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
-}
-
-/**
- * The cards of the chats that one author opened in a row go together, with how many are done.
- * @param {any[]} items what threadOf() gives
- */
-export function withChats(items) {
-  const joined = [];
-  for (const item of items) {
-    const { type, message } = item;
-    const last = joined.at(-1);
-    if (type !== "message" || !message.content.child?.progress) joined.push(item);
-    else if (last?.type === "chats" && last.message.author === message.author) last.chats.push(message);
-    else joined.push({ type: "chats", message, chats: [message] });
-  }
-  const says = (chats) => {
-    const done = chats.filter(({ content }) => isMet(content.child.progress)).length;
-    return chats.length === 1 ? "opened a chat" : done === chats.length ? "All done" : `${done} of ${chats.length} done`;
-  };
-  return joined.map((item) => item.type === "chats" ? { ...item, text: says(item.chats) } : item);
 }
 
 /** How long something takes, as the clock of a chat that works, with two `digits` so it does not move. */
@@ -89,7 +69,7 @@ const titleIn = ({ name }) => name.split("/").at(-1);
 
 /**
  * The tabs by agent, and the rows of the subchannels with a goal of the one that is chosen, or of all. What needs the person, works or was stopped is in the order in
- * which it started, what will go on alone has the next one to start first, and the ones that are over have the last one first.
+ * which it started, with the `heading` over the first one of each part, what will go on alone has the next one to start first, and the ones that are over have the last one first.
  * @param {any[]} places what app.places() gives
  * @param {any[]} agents what app.agents() gives
  * @param {{ only?: string, isFolded?: (part: string) => boolean }} [shown] `only` is the name of an agent
@@ -106,15 +86,16 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
     .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, news: part === "needs" }));
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
-    .filter(({ agent }) => !current || agent === current);
+    .filter(({ agent }) => !current || agent === current || !bots.includes(agent)); // one of no agent has no tab of its own
   const below = (part) => {
     const inside = rowsIn(part);
     const folded = isFolded(part);
     return inside.length ? [{ id: `/${part}`, title: PARTS[part], name: "", part, header: true, folded, count: inside.length }, ...(folded ? [] : inside)] : [];
   };
+  const titled = (rows) => rows.map((row, i) => i ? row : { ...row, heading: PARTS[row.part] });
 
   return {
     tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
-    rows: [...["needs", "working", "stopped"].flatMap(rowsIn), ...others, ...FOLDED.flatMap(below)],
+    rows: [...["needs", "working", "stopped"].flatMap((part) => titled(rowsIn(part))), ...titled(others), ...FOLDED.flatMap(below)],
   };
 }

@@ -3,13 +3,13 @@ import { createPanel, when } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createChanges } from "./change.js";
 import { button, element, named } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
@@ -79,7 +79,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   }
 
   function itemNode({ title }) {
-    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), icon("chevron-right", { size: 15 }));
+    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), arrow(15));
     return element("div", "item-box", open, element("div", "inside-item"));
   }
 
@@ -130,7 +130,8 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     else if (act === "section") {
       app.state.notice = "";
       on.go(pressed.section);
-    } else if (act === "item") {
+    } else if (act === "go") on.go(pressed.to);
+    else if (act === "item") {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
       redraw();
@@ -160,7 +161,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const api = {
     /** @param {string} [name] the section that the address says. Without one, the first */
     update(name) {
-      const { sections: all, error } = panel.read();
+      const { sections: all, error } = panel.read(name);
       const sections = phone.matches ? all.filter((one) => one.name !== "shortcuts") : all;
       const found = sections.find((one) => one.name === name);
       const section = found ?? sections[0];

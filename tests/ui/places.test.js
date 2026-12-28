@@ -120,11 +120,11 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.clickOn("#where .place", "#terminal");
   await fieldHas("#terminal");
   expect((await drawer()).split(",").length).toBeGreaterThan(4);
-  expect(await drawer()).toContain(">terminal,");
+  expect((await drawer()).split(",").at(-1)).toBe(">terminal"); // next to the name
   await browser.cdp("Input.insertText", { text: "trip" });
-  await lists(">terminal/long trip,terminal/old trip,Create #trip");
-  await browser.press("ArrowDown");
-  await lists("terminal/long trip,>terminal/old trip,Create #trip");
+  await lists("Create #trip,terminal/old trip,>terminal/long trip");
+  await browser.press("ArrowUp");
+  await lists("Create #trip,>terminal/old trip,terminal/long trip");
   await shot("place-list");
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/old trip");
@@ -150,7 +150,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   expect(await small()).toBe("#terminal/Not this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
-  await until(async () => (await drawer()).startsWith(">sales"), drawer);
+  await until(async () => (await drawer()).endsWith(">sales"), drawer);
   await browser.clickOn(".option", "sales");
   await browser.opens("#sales");
   await browser.clickOn("#where .place", "#sales");
@@ -196,7 +196,8 @@ test("the list of the commands has only the few that there are, in the two scree
 test("a click on a subchannel opens it", async () => {
   await browser.write("#terminal");
   await browser.opens("#terminal");
-  await browser.clickOn(".card", "a new place");
+  await browser.click(".opened-go", "long trip");
+  await browser.click(".opened-go", "a new place");
   await browser.opens("#terminal/a new place");
 });
 
@@ -227,17 +228,17 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename…"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename");
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
   await terminal.press("\x1b[B", "\r");
   await until(() => terminal.chosen().includes("#terminal") && terminal.listed().includes("made here") === false && terminal.listed().includes("old trip"));
-  await terminal.press("\x0f", DOWN, DOWN, "\r");
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r");
   await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
-  await terminal.sees("New channel inside…");
+  await terminal.sees("New channel inside");
   await terminal.press(DOWN, DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
@@ -247,7 +248,7 @@ test("in the terminal each option does what it says", async () => {
 test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
   await terminal.press("#sales\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
   await terminal.sees("#terminal/old trip");
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);
@@ -304,7 +305,7 @@ test("in a narrow page a long name leaves room for where it is, and nothing goes
   await until(() => browser.value("innerWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is narrow");
   for (const [place, title] of [["#sales/north/'a client'/'the order of march'", "the order of march"], [`#wiki/'${long}'`, `A${long.slice(1)}`]]) {
     await browser.write(place);
-    await until(() => browser.value(`document.querySelector("#header .last")?.textContent === ${JSON.stringify(title)}`), title);
+    await until(() => browser.value(`document.querySelector("#header .last .said")?.textContent === ${JSON.stringify(title)}`), title);
     const [isInside, isWhole, least] = await browser.value(`(() => {
       const all = [...document.querySelectorAll("#header h1 > *")];
       const [first] = all.filter((one) => one.matches(".up"));

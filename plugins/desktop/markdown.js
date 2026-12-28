@@ -1,6 +1,6 @@
 /** The text of a message, as the nodes that draw it. */
 import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, parsePage, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
-import { act, col, iconButton, row, stickerNode, text } from "./elements.js";
+import { CORNER, act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
@@ -20,17 +20,17 @@ function linked(app, run) {
     if (typeof link === "string") return { ...run, s: link };
     const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
-    return { ...run, s: part.words, ...(missing ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected" }), do: ["center", "link", part.to] };
+    return { ...run, s: part.words, ...(missing ? { color: "faint", help: "There is no page with this name. A click makes it" } : { color: "text", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
   });
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], under: "quiet", thick: true, help: href }),
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "text", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
-const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, pretty: true, select: true, wide: true, ...props });
+const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "read", wrap: true, anywhere: true, pretty: true, select: true, wide: true, ...props });
 
 const wordsOf = (spans) => spans.map(({ text }) => text).join("");
 
@@ -39,10 +39,10 @@ function previewNode(app, { address, spans }, key) {
   const words = wordsOf(spans);
   const card = app.previews.card(address);
   const largest = isPage(app) ? LARGEST_PREVIEW : PICTURE;
-  if (card === undefined && !isPage(app)) return col({ key: `${key} waits`, wide: true, ...(leadsToPicture(address) ? { h: PICTURE.height, maxw: PICTURE.width, radius: 10, fill: "hover" } : CARD), nears: ["preview", address] }); // its space, until it is near the screen and arrives
+  if (card === undefined && !isPage(app)) return col({ key: `${key} waits`, wide: true, ...(leadsToPicture(address) ? { h: PICTURE.height, maxw: PICTURE.width, radius: CORNER.large, fill: "hover" } : CARD), nears: ["preview", address] }); // its space, until it is near the screen and arrives
   if (!card?.isPicture) return { t: "card", key: `${key} card`, path: previewPath(address), words, target: address };
   const { width = 16 * largest.height / 9, height = largest.height } = card;
-  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
+  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
 }
 
 /** What a link with a ! before shows of its page, with a line at its left and a button that opens it. Nothing if it is only a link. */
@@ -99,7 +99,7 @@ function tableNode(app, { rows, align }, key) {
 function codeNode(app, { language, text: code }, key) {
   const copy = copiedCode(code);
   const button = `${key} copy`;
-  return row({ isCode: true, wide: true, middle: false, group: true, fill: "raised", border: "line", radius: 10, py: 1 },
+  return row({ isCode: true, wide: true, middle: false, group: true, fill: "raised", border: "line", radius: CORNER.large, py: 1 },
     col({ grow: 1, basis: 0, shrink: true },
       language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
       col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
@@ -110,7 +110,7 @@ function blockNode(app, block, key) {
   if (block.type === "paragraph") return withPreviews(app, block.spans, key);
   if (block.type === "heading") {
     const look = block.level === 1 && isPage(app) ? { size: 17, weight: 600, track: -0.01 } : { size: SIZE, weight: 650, ...HEADINGS[block.level - 1] };
-    return withPreviews(app, block.spans, key, { ...look, line: look.size * 1.4, role: "heading", level: block.level });
+    return withPreviews(app, block.spans, key, { ...look, line: look.size * 1.4, color: "text", role: "heading", level: block.level });
   }
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
@@ -130,7 +130,7 @@ const nodesOf = (app, blocks, key) => blocks.map((block, i) => {
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {
   const scale = Math.min(1, largest.width / width, largest.height / height);
-  return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: 10, fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, maxw: WIDEST }) };
+  return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: CORNER.large, fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "read", wrap: true, anywhere: true, maxw: WIDEST }) };
 }
 
 /**

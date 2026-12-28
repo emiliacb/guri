@@ -47,14 +47,14 @@ test("the right sidebar says that nothing needs the person, and then has each ch
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▸ To do", "▸ Done", "▸ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
 test("a tab leaves the chats of an agent, and the archived ones are opened, with the keys or with a click", async () => {
   await click("helper", { after: "All" });
   await until(() => !seen().includes("Using bash"));
-  await press(RIGHT, LEFT);
+  await press(RIGHT, DOWN);
   await chooses("helper");
   await press(LEFT, LEFT);
   await sees("Using bash");
@@ -66,7 +66,7 @@ test("a tab leaves the chats of an agent, and the archived ones are opened, with
 });
 
 test("a chat says its goal and where it was asked, and its questions are answered with the keys", async () => {
-  await press(RIGHT);
+  await press(RIGHT, DOWN, DOWN);
   await chooses("prices");
   await press("\r");
   await sees("Goal: prices is ready");
@@ -115,7 +115,7 @@ test("one that failed says it and how to go on, and one that is done says how to
 
 test("one that waits for a time says it", async () => {
   work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await sees("▸ Waiting");
+  await sees("▾ Waiting");
   await click("Waiting");
   await until(() => /Waiting until 31 Jan/.test(seen()), () => seen());
   await click("Waiting");
@@ -129,20 +129,25 @@ test("the one that works is stopped or archived in its row", async () => {
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
 });
 
-test("the chats that were opened together are one card, and a click or the arrows open one", async () => {
+test("the chats that were opened together are one line, and a click or the arrows open the list and go to one", async () => {
   for (const [name, state] of [["maps", "done"], ["words", "working"]]) {
     work({ [name]: { agent: "guri", state, result: "ready" } });
     guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
   }
   await press("#sales\r");
-  await sees("1 of 2 done");
-  await sees("✓ maps  Goal met");
-  await click("words", { after: "1 of 2 done" });
+  await click("maps, words ▾");
+  await sees("maps, words ▴");
+  await sees("maps ›  Goal met");
+  await click("words ›");
   await goes("words");
   await press("#sales\r");
   await goes("#sales");
-  await press(UP, UP);
-  await chooses("✓ maps");
+  await press(UP, UP, UP, LEFT);
+  await sees("maps, words  ▾");
+  await press("\r");
+  await sees("maps, words  ▴");
+  await press(DOWN);
+  await chooses("maps");
   await press("\r");
   await goes("maps");
 });

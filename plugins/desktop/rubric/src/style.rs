@@ -48,6 +48,8 @@ pub struct Colors {
     pub text: Color,
     pub quiet: Color,
     pub accent: Color,
+    /// Of the links and the headings.
+    pub strong: Color,
     pub fill: Color,
     pub line: Color,
     /// Behind what is selected. Without one it is a light `accent`.
@@ -58,8 +60,8 @@ pub struct Colors {
 
 impl Colors {
     pub fn new(is_dark: bool) -> Self {
-        let [back, text, quiet, accent, fill, line] = if is_dark { [0x0012_1212, 0x00ee_eeee, 0x008c_8c8c, 0x007a_a7ff, 0x0026_2626, 0x003a_3a3a] } else { [0x00ff_ffff, 0x0011_1111, 0x008a_8a8a, 0x0025_63eb, 0x00f2_f2f2, 0x00dc_dcdc] }.map(Color::srgb);
-        Self { back, text, quiet, accent, fill, line, selection: None, card: None }
+        let [back, text, quiet, accent, fill, line, strong] = if is_dark { [0x0012_1212, 0x00ee_eeee, 0x008c_8c8c, 0x007a_a7ff, 0x0026_2626, 0x003a_3a3a, 0x00ff_ffff] } else { [0x00ff_ffff, 0x0011_1111, 0x008a_8a8a, 0x0025_63eb, 0x00f2_f2f2, 0x00dc_dcdc, 0x0000_0000] }.map(Color::srgb);
+        Self { back, text, quiet, accent, strong, fill, line, selection: None, card: None }
     }
 }
 

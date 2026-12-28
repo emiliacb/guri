@@ -1,5 +1,6 @@
-/** What the mouse takes: a row of the left sidebar to another place, or over the title of the private conversations to pin it, and the card of a board to a column. */
-import { HOLD_MS, placeBefore } from "guri/ui";
+/** What the mouse takes: a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
+import { LEAST_ROWS, placeBefore } from "guri/ui";
+import { targetOf } from "./titles.js";
 
 /** The place that a card would have in a column, among the others: the one of the card that it is `at`, or the one `after` it. */
 export function placeIn(cards, { id, at = Infinity, after = false }) {
@@ -8,40 +9,95 @@ export function placeIn(cards, { id, at = Infinity, after = false }) {
   return placeBefore(cards, id, after || isAbove ? at + 1 : at);
 }
 
-/** @param {{ navigation: any, redraw: () => void }} options */
-export function createDrag({ navigation, redraw }) {
-  let dragged; // with the one that it is `over`
-  let hold; // while it is over the title, and whether it was there enough to be one that `pins`
+/** @param {{ navigation: any }} options */
+export function createDrag({ navigation }) {
+  let dragged; // with the one that it is `over`, which for a part is a place of a sidebar
+  const { parts, moving } = navigation;
 
-  function holdOver(isOver) {
-    if (isOver === Boolean(hold)) return;
-    clearTimeout(hold?.timer);
-    hold = isOver ? { timer: setTimeout(() => { hold.pins = true; redraw(); }, HOLD_MS) } : undefined;
+  /** The part that is taken, with what targetOf() says of where it is now. Its plugin can go off in the middle. */
+  function part() {
+    const carried = dragged?.part && parts.carried();
+    return carried ? { id: carried.id, ...targetOf(parts, carried, dragged.over) } : undefined;
   }
 
   return {
     /** What a side, or the center, has to draw of it. */
-    in: (where) => dragged?.where === where ? { ...dragged, hold } : undefined,
-    /** @param {any} taken what the mouse took @param {any} below what it is over now @param {boolean} isTitle whether that is the title */
-    move(taken, below, isTitle) {
-      const over = below?.where === taken.where ? below.index : undefined;
-      if (dragged || below?.id !== taken.id) dragged = { ...taken, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
-      holdOver(Boolean(taken.pins && isTitle));
+    in(where) {
+      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.index : undefined };
+      return dragged?.where === where ? dragged : undefined;
+    },
+    /** What leaving a row there does to the favorites. */
+    says: () => dragged?.favors ? "Leave it to have it in your favorites" : dragged?.isOut ? "Leave it to take it out of your favorites" : "",
+    part,
+    /** How many rows a part has while its end is dragged. */
+    rowsOf: (id) => dragged?.tall === id ? dragged.rows : undefined,
+    /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
+    move(taken, below, place) {
+      if (!dragged && below?.id === taken.id && below.where === taken.where) return;
+      if (taken.part && place?.ids?.includes("favorites") && parts.favors(taken.part)) { // it goes there as a row
+        if (dragged?.part) parts.leave(true);
+        if (!dragged?.favors) moving.take(taken.row);
+        moving.over();
+        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        return;
+      }
+      if (taken.part) {
+        if (dragged?.favors) moving.leave();
+        if (!dragged?.part) parts.take(taken.part);
+        dragged = { part: taken.part, over: place };
+        return;
+      }
+      if (!dragged && taken.where !== "center") moving.take(taken.row);
+      const isFavorite = taken.where !== "center" && taken.row.apart === "favorite";
+      if (taken.where !== "center" && !isFavorite && place?.ids?.includes("favorites")) {
+        moving.over();
+        dragged = { ...taken, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        return;
+      }
+      if (isFavorite && below?.row?.apart !== "favorite") {
+        dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
+        return;
+      }
+      const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? below.index : undefined;
+      const index = taken.where === "center" ? taken.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === taken.id); // Favorites can have opened over it
+      dragged = { ...taken, index, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
+    },
+    /** The end of a part goes some rows down, or up. */
+    pull({ part: tall, rows, all }, by) {
+      if (by || dragged) dragged = { tall, rows: Math.max(LEAST_ROWS, Math.min(all, rows + by)), all };
+    },
+    /** The keys do the same, a row at a time. `all` is how many rows the part has. */
+    resize(part, all, step) {
+      const { rows: { [part]: most } } = parts.now();
+      const rows = Math.max(LEAST_ROWS, Math.min(most ?? all, all) + step);
+      if (rows < all || most !== undefined) parts.change({ part, rows: rows < all ? rows : null });
     },
     /** @returns {boolean} whether there was one */
     cancel() {
       const was = Boolean(dragged);
+      if (dragged?.part) parts.leave(true);
+      moving.leave();
       dragged = undefined;
-      holdOver(false);
       return was;
     },
     /** The row goes in the place of the one where it was left, and that one makes room for it. A card goes to that column, and to that place if it takes one. @returns {boolean} whether there was one */
     drop() {
-      const { where, id, index, over = index, places } = dragged ?? {};
+      if (dragged?.part) {
+        const target = part();
+        dragged = undefined;
+        if (target) parts.aim(target.spot);
+        parts.leave();
+        return true;
+      }
+      const { where, id, index, over = index, places, tall, rows, all, favors, line, isOut } = dragged ?? {};
+      if (favors || isOut) {
+        dragged = undefined;
+        moving.leave(favors ? { before: line?.row.channel ?? null } : { out: true });
+        return true;
+      }
       const at = places ? placeIn(navigation.center.shown().columns[over].cards, dragged) : undefined;
-      const pins = hold?.pins;
       if (!this.cancel()) return false;
-      if (pins) navigation.click(where, id, { pins });
+      if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });
       else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);
       else if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
       return true;

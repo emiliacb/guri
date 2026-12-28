@@ -1,10 +1,10 @@
 /** Whose work is on the screen: the one of all the agents, or of only one. */
 import { avatar } from "./avatar.js";
-import { button, element } from "./element.js";
+import { button, element, hide } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { phone } from "./phone.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 
 /**
  * @param {any} app
@@ -33,7 +33,7 @@ export function createAgents(app, choose) {
       for (const [i, { current, news }] of tabs.entries()) {
         node.children[i].ariaPressed = String(current);
         node.children[i].classList.toggle("chosen", current && chosen);
-        node.children[i].lastChild.hidden = !news;
+        hide(node.children[i].lastChild, !news);
       }
       const shown = tabs.findIndex(({ current }) => current);
       if (shown >= 0 && isNew(node, "shown", [shown, node.clientWidth])) node.scrollLeft = node.children[shown].offsetLeft - (node.clientWidth - node.children[shown].offsetWidth) / 2;

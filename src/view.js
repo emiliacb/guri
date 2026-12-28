@@ -6,8 +6,41 @@
 import { whole } from "./places.js";
 import { when } from "./thread.js";
 
-/** The texts go in one line. */
-export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+/** How a time in a list of parts is written, in the clock of who looks. */
+const TIMES = {
+  at: (ms) => when(ms).replace(" at ", ", "), // Bun and a browser join them differently
+  time: (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+  day: (ms) => new Date(ms).toLocaleDateString("en-GB", { weekday: "long" }),
+};
+const written = (part) => typeof part === "object" ? Object.entries(part).map(([as, ms]) => TIMES[as](ms)).join("") : part;
+
+/** The texts go in one line. One can come in parts, where `{ at }`, `{ time }` and `{ day }` are times. */
+export const line = (value) => String((Array.isArray(value) ? value.map(written).join("") : value) ?? "").replace(/\s+/g, " ").trim();
+
+/** A time as it is written here. An hour alone is the next one that there is. */
+function timeOf(written) {
+  const [, hour, minute] = written.match(/^(\d\d?):(\d\d)$/) ?? [];
+  if (!(hour < 24 && minute < 60)) return Date.parse(written.replace(" ", "T"));
+  const at = new Date();
+  if (at.setHours(hour, minute, 0, 0) <= Date.now()) at.setDate(at.getDate() + 1);
+  return at.getTime();
+}
+
+/** A written time with one of its parts moved, like Date or Hours, for the pickers of the terminal and the window. As it is if it is no time. */
+export function stepped(written, part, by) {
+  const at = new Date(timeOf(written.trim()));
+  if (Number.isNaN(at.getTime())) return written;
+  at[`set${part}`](at[`get${part}`]() + by);
+  return at.toLocaleString("sv").slice(0, 16);
+}
+
+/** What the form of an action gives to its path: what was changed, with the times in UTC. */
+export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time, kind }) => {
+  const said = kind === "long" ? (text) => String(text ?? "").trim() : line; // of a long one, its lines are part of it
+  if (values[name] === undefined || said(values[name]) === said(value)) return [];
+  const at = time === undefined ? NaN : timeOf(values[name].trim());
+  return [[name, Number.isNaN(at) ? values[name] : new Date(at).toISOString().slice(0, 16)]];
+})) });
 
 export const byId = (list, id) => list.find((one) => one.id === id);
 
@@ -29,13 +62,25 @@ function listed(value, what) {
   return value;
 }
 
+/** What a screen may open: nothing else goes to the computer, and a line break in what a terminal copied could run it when it is pasted. */
+export const addressOf = (text) => /^https?:\/\/[^\s\p{C}]+$/u.test(text) ? text : undefined;
+
 /** Every action gets a key: its own, or its number. */
-const actionsOf = (actions = []) => actions.map((action, i) => ({ ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1) }));
+const actionsOf = (actions = []) => actions.map((action, i) => ({
+  ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1),
+  open: action.open === true || addressOf(action.open), save: action.save === true,
+  ...(action.fields && { fields: action.fields.map((field) => field.time === undefined ? field : { ...field, value: new Date(field.time).toLocaleString("sv").slice(0, 16) }) }),
+}));
+
+const besideOf = ({ about, groups = [], actions, ...beside }) => ({
+  ...beside, about: String(about ?? ""), actions: actionsOf(actions),
+  groups: groups.map(({ title, facts, empty }) => ({ title: line(title), empty: line(empty), facts: facts.map((fact) => fact.map(line)) })),
+});
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions, beside }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(actions), parent, ...(beside && { beside: besideOf(beside) }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
@@ -67,7 +112,7 @@ export function readView({ kind = "list", title, rows = [], columns = [], filter
   const read = {
     list: () => ({ items: rowsOf(rows) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
-    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
+    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };

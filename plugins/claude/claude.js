@@ -11,12 +11,22 @@ const API_BETAS = "server-side-fallback-2026-07-01,thinking-binding-controls-202
 const API_MODELS = { opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2" };
 
 /** @type {import("guri").Ask} */
-export async function askApi({ key, model, system, messages, tools, effort, maxTokens, seconds }, { signal } = {}) {
-  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
-  const response = await fetch(API_URL, {
+export async function askApi({ seconds, ...input }, { signal } = {}) {
+  const { url, headers, body } = requestApi(input);
+  const response = await fetch(url, {
     method: "POST",
     signal: AbortSignal.any([AbortSignal.timeout(seconds * 1_000), signal].filter(Boolean)),
     timeout: false, // Bun cuts at five minutes by default, and a long answer can take more
+    headers, body,
+  });
+  return responseApi({ status: response.status, body: await response.text() });
+}
+
+/** The request of a step, which can also leave from the machine of an agent: it has the key in a header. */
+export function requestApi({ key, model, system, messages, tools, effort, maxTokens }) {
+  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
+  return {
+    url: API_URL,
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": API_VERSION, "anthropic-beta": API_BETAS },
     body: JSON.stringify({
       model: API_MODELS[model],
@@ -28,13 +38,20 @@ export async function askApi({ key, model, system, messages, tools, effort, maxT
       fallbacks: model === "haiku" ? undefined : "default", // the API has no replacement model for haiku when it refuses
       system, messages, tools,
     }),
-  });
-  const { content, stop_reason: stop, error } = await response.json().catch(() => ({}));
-  if (response.ok && content) return { content, stop };
+  };
+}
 
-  if (response.status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
-  const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (response.ok || response.status >= 500 || [408, 409, 429].includes(response.status));
-  throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${response.status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && response.status === 429 });
+/** The step in what the API answered to requestApi(). */
+export function responseApi({ status, body }) {
+  let answer = {};
+  try { answer = JSON.parse(body); } catch {}
+  const { content, stop_reason: stop, error } = answer;
+  const ok = status >= 200 && status < 300;
+  if (ok && content) return { content, stop };
+
+  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
+  const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (ok || status >= 500 || [408, 409, 429].includes(status));
+  throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && status === 429 });
 }
 
 /** The token in what a person pasted to connect their account. A terminal can cut it in lines. */
@@ -58,6 +75,14 @@ function toPrompt(messages) {
   }));
 }
 
+function problemOf(text) {
+  const problem = cut(text || "it did not answer", 300);
+  if (/ 401 /.test(problem)) return Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
+  return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) });
+}
+
+const inputOf = (messages) => `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`;
+
 /** @type {import("guri").Ask} */
 export async function askCode({ account, system, messages, tools, effort, seconds }, { call }) {
   const calls = { type: "array", items: { type: "object", properties: { name: { enum: tools.map(({ name }) => name) }, input: { type: "object" } }, required: ["name", "input"] } };
@@ -68,7 +93,7 @@ export async function askCode({ account, system, messages, tools, effort, second
       "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
       "--append-system-prompt", `${system}\n\n${CODE_PROMPT}\n${JSON.stringify(tools)}`,
     ],
-    input: `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`,
+    input: inputOf(messages),
     env: { CLAUDE_CODE_OAUTH_TOKEN: account },
     maxChars: 1_000_000, // only the last line is read
     home: ["HOME", "CLAUDE_CONFIG_DIR"], // empty, so there is no login to find in the real one or in the keychain, or another key to use
@@ -77,11 +102,43 @@ export async function askCode({ account, system, messages, tools, effort, second
 
   const last = output.trim().split("\n").at(-1);
   const { is_error: failed, result, structured_output: step } = last.startsWith("{") ? JSON.parse(last) : {};
-  if (failed || !step) {
-    const problem = cut(errors.trim() || result || "it did not answer", 300);
-    if (/ 401 /.test(problem)) throw Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-    throw Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) });
-  }
+  if (failed || !step) throw problemOf(errors.trim() || result);
   const used = step.calls.map(({ name, input }) => ({ type: "tool_use", id: `call_${crypto.randomUUID().slice(0, 8)}`, name, input }));
   return { content: [...(step.text ? [{ type: "text", text: step.text }] : []), ...used], stop: used.length ? "tool_use" : "end_turn" };
+}
+
+const WHOLE_PROMPT = `You work from guri, a chat, with your own tools. To run a command use your own Bash. The person reads only the last text that you write.`;
+
+/** A whole turn of Claude Code in the machine of the agent. @type {import("guri").Whole} */
+export function runCode({ account, system, messages, effort, commandSeconds }) {
+  return {
+    program: {
+      command: [
+        "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--effort", effort,
+        "--permission-mode", "bypassPermissions", "--tools", "Bash,Read,Edit,Write,WebFetch,WebSearch", // what asks, waits or opens agents is of guri
+        "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
+        "--append-system-prompt", `${system}\n\n${WHOLE_PROMPT}`,
+      ],
+      input: inputOf(messages),
+      env: { CLAUDE_CODE_OAUTH_TOKEN: account, BASH_DEFAULT_TIMEOUT_MS: String(commandSeconds * 1_000), BASH_MAX_TIMEOUT_MS: String(commandSeconds * 1_000), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
+      hide: [account],
+      only: ["assistant", "user", "result"],
+    },
+  };
+}
+
+/** What a line of that program says. `said` is the text of the step so far, which the next line gets back. */
+export function readCode({ line: { type, message, parent_tool_use_id: inner, is_error: failed, result }, said = [] }) {
+  if (type === "result") {
+    if (failed) throw problemOf(result);
+    return { end: result ?? "" };
+  }
+  if (inner || !Array.isArray(message.content)) return { said }; // of an agent that it opened
+  if (type === "user") {
+    const results = message.content.filter((block) => block.type === "tool_result").map(({ tool_use_id: id, content, is_error }) => ({ id, failed: is_error, text: typeof content === "string" ? content : (content ?? []).map((block) => block.text ?? `[${block.type}]`).join("\n") }));
+    return { said, results };
+  }
+  const texts = [...said, ...message.content.filter((block) => block.type === "text").map(({ text }) => ({ type: "text", text }))];
+  const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name, input }));
+  return uses.length ? { said: [], blocks: [...texts, ...uses] } : { said: texts };
 }

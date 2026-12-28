@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SENT } from "../../src/outside.js";
 import { SHARED } from "../../src/plugins.js";
 import { ROOT } from "../setup.js";
 
@@ -38,6 +39,17 @@ test("nothing is imported or declared without using it", () => {
   expect(unused).toEqual([]);
 });
 
+/** The arrows say one thing in every screen, so only these draw the one that opens in place. */
+const DRAWS_ARROWS = ["src/arrows.js", "plugins/wui/icon.js", "plugins/desktop/elements.js", "plugins/desktop/icons.js"];
+const screens = files.filter(({ path }) => /^(src|plugins)\/.*\.(js|css|rs)$/.test(path) && !made(path) && !DRAWS_ARROWS.includes(path));
+
+test("the arrow of what opens or closes is the one of src/arrows.js", () => {
+  expect(wrong(screens, ({ code }) => /[▸▾▴]|chevron-(down|up)/.test(withoutComments(code)))).toEqual(["plugins/desktop/src/draw/sides.rs"]); // Rune draws the one of a section itself, and frame.rs turns it
+  // An arrow to the right goes to another view or to a list at the side.
+  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/chats.js", "plugins/desktop/filters.js", "plugins/desktop/menu.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js"]);
+  expect(wrong(screens.filter(({ path }) => path.startsWith("plugins/wui/") && path !== "plugins/wui/thread.css"), ({ code }) => /\.icon[^{}]*\{[^}]*rotate\(-?90deg/.test(code))).toEqual([]);
+});
+
 test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
   expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });
@@ -53,9 +65,9 @@ test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, a
   for (const version of versions) expect(read("sdk/bun.lock")).toContain(`["${version}", ""`);
 });
 
-test("what the screens share has every file that they load, so a binary has it too", () => {
-  const loaded = SHARED.flatMap((name) => [...files.find(({ path }) => path === `src/${name}`).code.matchAll(/^(?:import|export) .*?from "\.\/(.+?)"/gm)].map((match) => match[1]));
-  expect(loaded.filter((name) => !SHARED.includes(name))).toEqual([]);
+test.each([["the screens share", SHARED], ["goes into a machine", SENT]])("what %s has every file that it loads, so a binary has it too", (_, names) => {
+  const loaded = names.flatMap((name) => [...files.find(({ path }) => path === `src/${name}`).code.matchAll(/^(?:import|export) .*?from "\.\/(.+?)"/gm)].map((match) => match[1]));
+  expect(loaded.filter((name) => !names.includes(name))).toEqual([]);
 });
 
 test("the core does not need any plugin, and a plugin only imports guri", () => {
@@ -67,15 +79,15 @@ test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });
 
-test("only the plugin that has the machines names them, and it does not know who answers for the bots", () => {
+test("only the plugin of a service of machines names it, and no host knows who answers for the bots", () => {
   expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
-  expect(wrong(files.filter(({ path }) => path.startsWith("plugins/boat/")), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|containers)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
 test("a plugin that is not a UI does not know any", () => {
   const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => ({ folder: path.replace("plugin.json", ""), opened: code.match(/"([a-z0-9_-]+)\/ui\/open"/)?.[1] }));
   const uis = manifests.filter(({ opened }) => opened);
-  expect(uis.map(({ opened }) => opened)).toEqual(["desktop", "tui", "wui"]);
+  expect(uis.map(({ opened }) => opened)).toEqual(["join", "desktop", "tui", "wui"]);
   const others = files.filter(({ path }) => path.startsWith("plugins/") && !uis.some(({ folder }) => path.startsWith(folder)));
   expect(wrong(others, ({ code }) => uis.some(({ opened }) => code.includes(`${opened}/`)))).toEqual([]);
 });
@@ -86,4 +98,50 @@ test("the core does not know any service that a bridge reaches", () => {
 
 test("the text is tidy", () => {
   expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
+});
+
+/** What one screen has and another does not, on purpose. */
+const ON_PURPOSE = {
+  "card needs: wui,tui": "only the filters read it, in src/filters.js",
+  "preview isVideo: wui,desktop": "the card of Rubric reads it there",
+  "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
+  "preview still: tui": "the terminal draws no pictures",
+  "offers adds: wui": "the browser has its own menus for what adds",
+  "offers modes: wui": "the browser has every mode, which is what there is without it",
+  "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
+};
+/** What is missing today. A line goes when its screen has it. */
+const MISSING = {
+  "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
+};
+
+test("what is defined once in src/ and a screen draws, the other screens draw too", () => {
+  const codeOf = (path) => scripts.find((one) => one.path === path).code;
+  const screens = Object.fromEntries(["wui", "desktop", "tui"].map((screen) => [screen, scripts.filter(({ path }) => path.startsWith(`plugins/${screen}/`)).map(({ code }) => withoutComments(code)).join("\n")]));
+  const typeOf = (path, name) => codeOf(path).split("\n").find((line) => new RegExp(`@typedef .*\\}\\} ${name}\\b`).test(line));
+  const properties = (path, name) => [...new Set([...typeOf(path, name).matchAll(/[{,;] (\w+)\??:/g)].map((match) => match[1]))];
+  const option = codeOf("src/settings.js").match(/@typedef \{object\} Option[^]*?\*\//)[0];
+  /** A property that is read or given, and a value that is compared or has its own function. */
+  const read = (name) => new RegExp(`\\.${name}\\b|[{,(]\\s*(\\.\\.\\.)?${name}\\s*(?=[,}:=])|"${name}"`);
+  const value = (name) => new RegExp(`["'\`]${name}["'\`]|^\\s*(async )?${name}\\s*[(:]|[{,] ?${name}[(:]`, "m");
+  const defined = {
+    view: [value, [...new Set([...typeOf("src/guri.js", "View").matchAll(/kind\??: "(\w+)"/g), ...codeOf("src/center.js").matchAll(/kind: "(\w+)"/g)].map((match) => match[1]))]],
+    preview: [read, properties("src/previews.js", "Card")],
+    card: [read, properties("src/guri.js", "Card")],
+    row: [read, properties("src/guri.js", "ViewRow")],
+    action: [read, properties("src/guri.js", "ViewAction")],
+    setting: [read, [...option.matchAll(/@property \{.*\} \[?(\w+)/g)].map((match) => match[1])],
+    type: [value, option.match(/@property \{(.*)\} type/)[1].match(/\w+/g)],
+    field: [read, properties("src/settings.js", "Field")],
+    menu: [read, properties("src/options.js", "Option")],
+    offers: [(name) => new RegExp(`\\b${name}\\b`), codeOf("src/navigation.js").match(/createNavigation\(\{([^}]*)\}/)[1].match(/\w+/g)], // what a screen gives, to have it
+  };
+  const drift = Object.entries(defined).flatMap(([what, [pattern, names]]) => {
+    expect(names.length, what).toBeGreaterThan(2);
+    return names.flatMap((name) => {
+      const without = Object.keys(screens).filter((screen) => !pattern(name).test(screens[screen]));
+      return without.length && without.length < 3 ? [`${what} ${name}: ${without}`] : [];
+    });
+  });
+  expect(drift.sort()).toEqual(Object.keys({ ...ON_PURPOSE, ...MISSING }).sort());
 });
