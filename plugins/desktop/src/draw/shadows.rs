@@ -12,7 +12,7 @@ pub fn shadows(name: &str, color: impl Fn(&str) -> Color) -> Vec<Shadow> {
         "sunk" => vec![made(0.0, 0.0, 1.0, "line", true), made(1.0, 3.0, 0.0, "dim", true)],
         "knob" => vec![made(1.0, 2.0, 0.0, "dim", false)],
         "dot" => vec![made(1.0, 3.0, 0.0, "deep", false)],
-        "up" => vec![rim, Shadow { y: -10.0, ..made(0.0, 24.0, -12.0, "deep", false) }],
+        "up" => vec![Shadow { y: 2.0, ..rim }, Shadow { y: -10.0, ..made(0.0, 24.0, -12.0, "deep", false) }],
         "asks" => vec![made(3.0, 10.0, 0.0, "dim", false)],
         _ => vec![made(8.0, 30.0, 0.0, "deep", false)],
     }

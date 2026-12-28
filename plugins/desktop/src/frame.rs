@@ -118,6 +118,7 @@ impl Places {
         self.gone.retain(|part| !part.alpha.still());
         changed |= count != self.gone.len();
         let carries = self.hand.is_some() || self.held.is_some();
+        let is_left = self.hand.is_some() || !self.flies.is_empty();
         for side in &mut self.sides {
             side.shade.go(f32::from(u8::from(carries)), FADE);
             let was_seen = side.shade.x > 0.0;
@@ -127,7 +128,7 @@ impl Places {
             // The conversation takes its new width once, when the sidebar is still, or when it already goes away: not in the frame that a part is left, which has enough to do. Until then it only moves.
             let is_full = !side.over && side.give.to == side.wide;
             let is_in = is_full && side.give.still();
-            if is_in != side.is_in && (is_in || (!is_full && side.give.x < side.wide - 6.0)) {
+            if is_in != side.is_in && (is_in || (!is_full && (!is_left || side.give.x < side.wide - 6.0))) {
                 side.is_in = is_in;
                 changed = true;
             }
