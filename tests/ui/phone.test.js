@@ -189,7 +189,7 @@ test("what goes to another place is big enough for a finger, also in the header"
   await tap("#right .job .open", "prices");
   await gone("#right");
   await has("#goal .up", "Asked in #sales");
-  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([40, 40]);
+  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([44, 44]);
   await tap("#goal .up");
   await opens("#sales");
 });
@@ -566,6 +566,14 @@ test("a piece of the search does not stay as under the mouse after a finger", as
   await cdp("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
   expect(await color()).toBe(before);
   await value('document.querySelector("body > .piece").remove()');
+});
+
+test("a button of a page of the settings is 44 points", async () => {
+  await value("location.hash = '#/settings/profile'");
+  await has("#page button", "Edit");
+  expect(await value('[...document.querySelectorAll("#page .page button.button, #page .sections .top button")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
+  await value("history.back()");
+  await has("#header");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
