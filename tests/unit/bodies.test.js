@@ -31,3 +31,13 @@ test("what is not of the type that a path takes is refused, and nothing is saved
   expect((await emilia.ask("GET /messages?channel=terminal")).map(({ content }) => content.text)).toEqual(["hello"]);
   expect(guri.exists("other")).toBe(false);
 });
+
+test("a name that is missing is not taken as one, and one that is too long is refused", async () => {
+  for (const name of [null, ""]) expect((await emilia.ask("POST /invites", { name })).text).toStartWith("For somebody new");
+  await refused("POST /invites", { name: 5 }, '"name" has to be a text');
+  expect(guri.agents().map(({ name }) => name).sort()).toEqual(["ana", "emilia", "guri"]);
+  const long = "a".repeat(101);
+  for (const [route, input] of [["POST /invites", { name: long }], ["POST /agents", { name: long }], ["POST /wiki/pages", { name: long }]]) {
+    await refused(route, input, "a name can have up to 100 characters");
+  }
+});

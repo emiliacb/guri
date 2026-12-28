@@ -60,6 +60,7 @@ import { createWork } from "./work.js";
 
 export const BOT = "guri";
 
+const MAX_NAME = 100; // characters of the name of an agent or of one level of a channel
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
@@ -447,6 +448,7 @@ export class Guri extends Db {
   /** @param {Member} agent the `creator` is only written when it is new */
   saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
+    if (!this.agent(name) && name.length > MAX_NAME) throw new Fatal(`a name can have up to ${MAX_NAME} characters`, 400);
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
@@ -632,7 +634,7 @@ export class Guri extends Db {
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
-    if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
+    if (!isPath(name) || name.includes("/") || name.length > MAX_NAME) throw new Fatal(`a name can only have ${NAMES}, up to ${MAX_NAME} characters`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
@@ -776,6 +778,7 @@ export class Guri extends Db {
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
     if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
+    if (path.split("/").some((name) => name.length > MAX_NAME)) throw new Fatal(`a name can have up to ${MAX_NAME} characters`, 400);
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });

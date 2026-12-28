@@ -204,13 +204,13 @@ export function createPaths(guri) {
     },
     ...loginPaths(guri),
     "POST /invites": {
-      by: "owner", params: ["name?"],
+      by: "owner", params: ["name?"], texts: ["name"],
       help: "invite a person, or give a new password to one who lost theirs: get what lets them choose it, once and for a day. Whoever can write to a bot can make it run commands on this computer as you, so invite only who could use it",
       /** The code is not saved, and never goes in a channel, where the bots read. */
       run({ name }) {
-        const { code, expires } = guri.sessions.invite(name === undefined ? undefined : nameOf(name));
+        const { code, expires } = guri.sessions.invite(name ? nameOf(name) : undefined);
         const link = guri.url && `${guri.url}/#invite=${code}`;
-        return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
+        return { code, expires, link, copy: link ?? code, text: `For ${name || "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
       },
     },
     "PUT /agents/:name/password": {
@@ -339,7 +339,7 @@ export function createPaths(guri) {
     ...stickersPaths(guri, messageOf),
     "GET /agents": { by: "person", help: "everybody, people and bots, in the order of the sidebar, with the account that each bot needs from you", run: (_, { person }) => seenBy(guri, person).rows.agent },
     "POST /agents": {
-      by: "person bot", as: "agent", params: ["name", "model?", "profile?"], texts: ["profile"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
+      by: "person bot", as: "agent", params: ["name", "model?", "profile?"], texts: ["name", "profile"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
       tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
       run({ name, model, profile }, who) {
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
