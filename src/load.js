@@ -1,4 +1,6 @@
-/** How loaded a Linux machine or container is, read from inside it, so every host that has one can say it the same way. */
+/** How loaded a computer is, so every one can say it the same way. LOAD reads it from inside a Linux machine or container, and loadHere() in this one. */
+import { readFileSync, statfsSync } from "node:fs";
+import { cpus, freemem, homedir, totalmem } from "node:os";
 
 /** The limit of each measure, so a computer that hangs leaves the others theirs: src/overview.js gives all of a host 4 s. */
 export const LOAD_MS = 3_000;
@@ -26,4 +28,36 @@ export function loadOf(output = "") {
   const read = Object.fromEntries(output.trim().split("\n").map((line) => line.split(" ")).map(([name, ...numbers]) => [name, numbers.map(Number)]));
   const pair = ([used, total] = []) => used >= 0 && total > 0 ? [used, total] : undefined;
   return { cpu: read.cpu?.[0] >= 0 ? Math.min(1, read.cpu[0]) : undefined, memory: pair(read.memory), disk: pair(read.disk) };
+}
+
+const LOAD_EVERY_MS = 5_000;
+let measured = { at: 0, busy: 0, all: 0, load: undefined };
+
+/** Bytes used of the memory. What the system only keeps for later, like the files that it read, is free. */
+function usedMemory() {
+  try {
+    if (process.platform === "darwin") {
+      const said = Bun.spawnSync(["vm_stat"]).stdout.toString();
+      const pages = (name) => Number(said.match(new RegExp(`${name}:\\s+(\\d+)`))[1]);
+      return (pages("Pages wired down") + pages("Pages active") + pages("Pages occupied by compressor")) * Number(said.match(/page size of (\d+)/)[1]);
+    }
+    return totalmem() - Number(readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+(\d+)/m)[1]) * 1024;
+  } catch {
+    return totalmem() - freemem();
+  }
+}
+
+/** How loaded this computer is, as loadOf() says it of a container. The processor is what it did since the last time, and the first one since it started. */
+export function loadHere() {
+  if (Date.now() - measured.at < LOAD_EVERY_MS) return measured.load;
+  let [busy, all] = [0, 0];
+  for (const { times: { user, nice, sys, irq, idle } } of cpus()) [busy, all] = [busy + user + nice + sys + irq, all + user + nice + sys + irq + idle];
+  const cpu = all > measured.all ? (busy - measured.busy) / (all - measured.all) : undefined;
+  let disk;
+  try {
+    const { blocks, bfree, bavail, bsize } = statfsSync(homedir());
+    disk = [(blocks - bfree) * bsize, (blocks - bfree + bavail) * bsize];
+  } catch {}
+  measured = { at: Date.now(), busy, all, load: { cpu, memory: [usedMemory(), totalmem()], disk } };
+  return measured.load;
 }

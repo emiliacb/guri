@@ -6,6 +6,7 @@
  * the whole of it. A place is `here` if it is in the computer of the gateway, so the map draws its agents there. Once there is something to draw, the
  * map has all that there is to say of each one, and there are no groups.
  */
+import { loadHere } from "./load.js";
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
 import { when } from "./thread.js";
@@ -108,6 +109,7 @@ export async function overview(guri, { person }, wanted) {
     if (one.missing) middle.state = [middle.state, `${one.title} cannot be used`].join(" · ");
   }
   map.middle = middle;
+  if (isOwner && wanted) middle.load = metersOf(loadHere());
   for (const box of [middle, ...map.around]) box.state = [box.state, box.sleeping && `${box.sleeping} asleep`].filter(Boolean).join(" · ");
   const isDrawn = map.around.length > 0 || middle.agents.length > 0;
 
@@ -121,7 +123,9 @@ export async function overview(guri, { person }, wanted) {
   const alone = hosts.every(({ name }, i) => name === HERE || statuses[i].places?.length === 0); // a computer is still to be added
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
-    { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
+    machines.length
+      ? { help: [`${on} ${on === 1 ? "environment" : "environments"} on`, ...limits].join(" · "), options: [] } // said under the title
+      : { options: [{ name: "machines.now", type: "text", title: "No agent has a computer yet", value: "", ...empty }] },
     ...(isDrawn ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : groups),
     ...(asleep.length && !isDrawn ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken to run something", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),

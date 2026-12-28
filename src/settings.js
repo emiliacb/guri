@@ -367,7 +367,8 @@ async function settingsFor(guri, who, wanted) {
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, last = () => [], ...section }) => {
     const groups = [...await section.groups(guri, who, section.name === wanted), ...await added(guri, who, section.name), ...last(guri, who)];
-    return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
+    const help = [section.help, ...groups.map((one) => one.help)].filter(Boolean).join(" · "); // a group can add to the line under the title
+    return { ...section, help, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
 }

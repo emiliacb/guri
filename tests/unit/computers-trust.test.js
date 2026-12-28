@@ -1,5 +1,5 @@
 /** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person. */
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { connect as connectTo } from "../../src/client.js";
@@ -221,5 +221,26 @@ test("a computer tells its load with what it already sends, only to who sees it,
   expect(await loadsOf("emilia")).toEqual([["fake of @ana", ["Processor 25%"]], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
   expect(await loadsOf("ana")).toEqual([["fake", ["Processor 25%"]]]);
   await Promise.all([mine.close(), hers.close()]);
+  end(guri);
+});
+
+test("a load of two minutes ago is not shown, and it is asked again of the computer", async () => {
+  const guri = openGateway();
+  const computer = await fake(guri, "emilia");
+  const load = async () => {
+    const [{ help, groups }] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
+    const map = groups.flatMap(({ options }) => options).find(({ type }) => type === "map");
+    return { help, of: map.around[0].load.map(({ title }) => title), gateway: map.middle.load.map(({ title }) => title) };
+  };
+  await post(guri, "/computers/results", { token: computer.token, events: [], machines: [], load: { cpu: 0.5 } });
+  expect(await load()).toMatchObject({ of: ["Processor"], gateway: expect.arrayContaining(["Memory"]) });
+  setSystemTime(Date.now() + 180_000);
+  try {
+    expect((await load()).of).toEqual([]);
+    expect(await computer.order()).toEqual({ load: true });
+  } finally {
+    setSystemTime();
+  }
+  await computer.close();
   end(guri);
 });
