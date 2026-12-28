@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, createRetitle, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createApp, createNavigation, createRetitle, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, roomOf, toggleTitles } from "./center.js";
@@ -26,6 +26,7 @@ import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, safe, short } from "./text.js";
 import { createDrawnThread, holdScroll, threadRows } from "./thread.js";
+import { createTitles } from "./titles.js";
 import { createUndo, hintsNow } from "./undo.js";
 
 const WHEEL_ROWS = 3;
@@ -128,23 +129,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   });
   const long = createDrawnThread({ app, navigation, redraw: refresh });
   const drag = createDrag({ navigation });
-  const previews = createPreviews(app, {
-    onChange() {
-      stale = true;
-      redraw();
-    },
-  });
-  /** What an address of a page is called, once it is known. */
-  function titleOf(address) {
-    previews.ask(address);
-    return titleNow(address);
-  }
-  function titleNow(address) {
-    const card = previews.known(address);
-    if (!card) return undefined;
-    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
-    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
-  }
+  const { previews, titleOf, titleNow } = createTitles(app, refresh);
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
@@ -368,7 +353,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const host = computer?.host;
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.missing ? computer.where : host.title), 48)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
-    if (did) status.push(paint(32, short(clean(did.text), width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2)), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
+    if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else if (state.notice) status.push(notice(state.notice));
