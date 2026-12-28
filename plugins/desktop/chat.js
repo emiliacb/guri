@@ -1,9 +1,9 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, blockOf, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
-import { composerTree } from "./composer.js";
+import { composerTree, machineTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
 import { CORNER, FLOATING, act, button, col, icon, part, row, text } from "./elements.js";
@@ -26,7 +26,7 @@ import { DRAWER, sideTree } from "./sides.js";
 import { pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
-import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { PAGE, WIDE, threadTree, workTree } from "./thread.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -245,14 +245,15 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const answer = asked?.choices[asked.chosen]?.number;
     const picked = state.channel === null && navigation.picked();
     const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(center.seen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    const [, heading] = /^heading (\d+)$/.exec(next) ?? [];
-    const isWritten = navigation.center.shown()?.page?.mode !== "preview" && writer.isReady();
+    const [, kind, which] = /^(heading|block) (\S+)$/.exec(next) ?? [];
+    const page = navigation.center.shown()?.page;
+    const isWritten = kind && page?.mode !== "preview" && writer.isReady();
     if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
-    else if (next !== reached && next) window.send(heading && isWritten ? { heading: Number(heading) } : { [heading ? "top" : "reveal"]: next });
+    else if (next !== reached && next) window.send(!isWritten ? { [kind ? "top" : "reveal"]: next } : kind === "heading" ? { heading: Number(which) } : { line: (blockOf(writer.text(), which) ?? blockOf(page.body.text, which))?.at });
     [reached, found] = [next, navigation.center.found()];
     const agent = state.only ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
-    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+    for (const [i, row] of [menu.seen(), center.titleRow(), form.seen()].entries()) {
       if (row && row !== rows[i]) window.send({ reveal: row });
       rows[i] = row;
     }
@@ -266,7 +267,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
-    window.show("machines", machinesTree(app));
+    window.show("machines", machineTree(app));
     if (!settings.isOpen()) drawSides().trees();
   }
 
@@ -381,7 +382,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (!writing.press(value) && value === "escape") focus = "";
     },
     me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
-    host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
+    host: () => menu.open(app.computer().lines.join("\n"), () => [app.hosts(state.channel ?? state.to)].filter((one) => one.length), { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
       navigation.choose("right", path || undefined);

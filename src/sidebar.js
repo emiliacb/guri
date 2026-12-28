@@ -473,7 +473,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /** The title of the part that has a row. */
-  const headIn = ({ groups }, row) => { const front = groups.find(({ rows }) => rows.includes(row))?.front; return front && headOf(front); };
+  const headIn = ({ groups }, row) => { const group = groups.find(({ rows }) => rows.includes(row)); return group && !group.bare ? headOf(group.front) : undefined; };
 
   function leave() {
     side = undefined;
@@ -483,7 +483,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** What the keys do on a row, for the line below. */
   function waysOf(row) {
     if (row.apart === "part") return [...hints({ enter: row.says, space: "takes it", ...(resize && row.front && row.folded === false && { "+ -": "more or fewer rows" }) }), ...shortcuts.hintsOf("Sidebars", "options")];
-    if (row.apart === "whose") return hints({ "left right": "change the tab" });
+    if (row.apart === "whose") return [...hints({ "left right": "change the tab" }), ...(row.leads ? shortcuts.hintsOf("Sidebars", "options") : [])];
     if (row.does) return [...hints({ enter: row.says }), ...(row.apart === "favorite" ? shortcuts.hintsOf("Sidebars", "options") : [])];
     if (row.header) return hints({ enter: row.folded ? "unfolds it" : "folds it" });
     const [opens, stays, menu, rename] = shortcuts.hintsOf("Sidebars", "enter", "space", "options", "rename");

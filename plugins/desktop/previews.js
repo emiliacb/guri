@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EMBEDS, LINKS, PREVIEWS, addressIn, completeLink, createPreviews, embedAsked, embedsOf, pagesOf, wordsAsked } from "guri/ui";
+import { EMBEDS, LINKS, PREVIEWS, addressIn, completeLink, createPreviews, embedAsked, embedsOf, markChosen, pagesOf, wordsAsked } from "guri/ui";
 import { col } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 
@@ -49,6 +49,8 @@ export function createWindowPreviews({ app, window, redraw }) {
   const all = {
     /** What a field asks for. The number is a text, because it can be larger than the ones of JavaScript. */
     async answer({ number, path, draft }) {
+      const marked = await markChosen(app, path);
+      if (marked) return window.send({ answer: { number, draft, card: marked } });
       const words = wordsAsked(path);
       const embed = embedAsked(path);
       if (embed !== undefined) {
