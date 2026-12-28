@@ -575,11 +575,11 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS and the `picture` to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, favorite, ...changes }, person, by = person) {
+  editChannel(id, { status, before, favorite, picture, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
@@ -591,7 +591,7 @@ export class Guri extends Db {
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (isColumn) this.chats.put(id, clean.status, by);
-    this.editRow("channels", id, clean, by);
+    this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);

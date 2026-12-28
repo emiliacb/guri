@@ -102,7 +102,7 @@ describe("with Channels and Favorites among the links", () => {
       await terminal.press(MOVE(spot("Favorites")), LEAVE(spot("Favorites")));
     }
     const wide = terminal.seen().split("\n").find((row) => row.includes("│")).indexOf("│");
-    await until(() => { const rows = terminal.listed(); return rows.indexOf("Channels") < rows.indexOf("Board") && !rows.includes("#sales"); }, terminal.seen);
+    await until(() => { const rows = terminal.listed(); return rows.indexOf("Channels") < rows.indexOf("╥ Board") && !rows.includes("#sales"); }, terminal.seen);
     await terminal.press(PRESS(spot("Channels")), LEAVE(spot("Channels")));
     await sees("#website", wide);
     const [first, last] = channels().split(" ");

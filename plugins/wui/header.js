@@ -1,6 +1,6 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, renameOf, renamesHere, shownPlace } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { channelText, headOf, pictureIn, renameOf, renamesHere, shownPlace } from "/ui.js";
+import { avatar, pictured } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
@@ -50,7 +50,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
       const said = shownPlace(app, path);
       const isPage = !path.startsWith("@") && said !== path;
       const text = isPage ? said : i ? part : said.replace(/^#/, "");
-      const sign = i || isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
+      const sign = i || isPage ? "" : name.startsWith("@") ? avatar(app, part) : pictured(app, pictureIn(app, path), element("span", "sign", name[0]));
       const slash = i ? [element("span", "slash", "/")] : [];
       const inside = [sign, element("span", "said", text)];
       if (i < parts.length - 1) {
@@ -133,7 +133,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
         press.ariaLabel = hint;
       }
       const renames = Boolean(channel) && app.can("member") && renamesHere(channel.name, app.views());
-      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames])) {
+      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames, pictureIn(app, name?.split("/")[0])])) {
         redrawTitle(page ? [element("span", "part last", name)] : name ? names(name, renames, renaming) : [element("span", "nowhere", "guri")]);
         const input = renaming && title.querySelector("input");
         if (input && input !== document.activeElement) attend(input);
