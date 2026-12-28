@@ -6,7 +6,7 @@ import { newFolder } from "../folders.js";
 import { runProgram } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
 
-const { askApi, askCode, readAccount } = await import("../../plugins/claude/claude.js"); // it imports "guri", which gateway.js has to register first
+const { askApi, askCode, readAccount, readCode, resetsAt } = await import("../../plugins/claude/claude.js"); // it imports "guri", which gateway.js has to register first
 
 const REQUEST = { key: "k", account: "sk-ant-oat01-test", model: "sonnet", system: "You are guri", messages: [{ role: "user", content: "hello" }], tools: [{ name: "bash" }], effort: "medium", maxTokens: 100, seconds: 5 };
 const { fetch } = globalThis;
@@ -58,6 +58,22 @@ test("Claude Code answers with the tools of guri, without the key of the API or 
   expect(env).toMatch(/^CLAUDE_CONFIG_DIR=.*guri-home-/m);
   expect(existsSync(env.match(/^HOME=(.*)$/m)[1])).toBe(false);
   await expect(askCode({ ...REQUEST, messages: [{ role: "user", content: "FAIL" }] }, who)).rejects.toThrow("not logged in");
+});
+
+test("a limit of the account is said in plain words, with the moment when it is over", () => {
+  const now = Date.UTC(2026, 11, 27, 23, 46);
+  expect(resetsAt("resets 1am (UTC)", now)).toBe(Date.UTC(2026, 11, 28, 1));
+  expect(resetsAt("resets 10:30pm (Europe/Madrid)", Date.UTC(2026, 11, 27, 12))).toBe(Date.UTC(2026, 11, 27, 21, 30));
+  expect(resetsAt("resets Jan 3, 12pm (UTC)", now)).toBe(Date.UTC(2027, 0, 3, 12));
+  expect(resetsAt("resets 1am (Mars/Olympus)", now)).toBeUndefined();
+  let thrown;
+  try { readCode({ line: { type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 1am (UTC)" } }); } catch (error) { thrown = error; }
+  expect(thrown).toMatchObject({ reached: "its 5-hour limit", resets: resetsAt("resets 1am (UTC)") });
+  let unread;
+  try { readCode({ line: { type: "result", is_error: true, result: "You've hit your weekly limit · resets soon" } }); } catch (error) { unread = error; }
+  expect(unread.message).toBe("Claude Code: You've hit your weekly limit · resets soon");
+  expect(unread.reached).toBeUndefined();
+  expect(() => readCode({ line: { type: "result", is_error: true, result: "You've hit your limit · resets 1am (UTC)" } })).toThrow(expect.objectContaining({ reached: "its limit" }));
 });
 
 test("only the token of claude setup-token is taken", () => {
