@@ -3,7 +3,7 @@
  * of the bots is a server of the test, and the one of the agent another one, inside of its place. All the secrets are made up.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "../../src/client.js";
 import { SOCKET } from "../../src/server.js";
@@ -98,9 +98,12 @@ afterAll(async () => {
   await api.stop(true);
 });
 
-on("the machine is made at the first message, and a turn runs there", async () => {
+on("the first message has its answer without waiting for the machine, which is made meanwhile, and a turn runs there", async () => {
+  await screen.call("POST /messages", { channel: "terminal", text: "@guri hello" });
+  await answered("terminal", "nothing", 15_000);
+  expect(readdirSync(join(dir, "machine")).filter((name) => name.startsWith("system-"))).toEqual([]);
   await screen.call("POST /messages", { channel: "terminal", text: "@guri run: uname; pwd; touch /var/tmp/x || echo closed" });
-  expect(await answered("terminal", "it said", 150_000)).toMatch(/Linux.*\/home\/agent\/workspace.*closed/s);
+  expect(await answered("terminal", "Linux", 150_000)).toMatch(/Linux.*\/home\/agent\/workspace.*closed/s);
 }, 180_000);
 
 on("@claude works there with Claude Code, and its commands do not get the account", async () => {
@@ -129,6 +132,7 @@ for (const signal of ["SIGTERM", "SIGKILL"]) on(`a gateway that ends with ${sign
 }, 240_000);
 
 on("no machine is left on after the gateway closes", async () => {
+  await Bun.sleep(5_000); // the program of the last turn hears that it is over after its answer is there. Without that it waits for a gateway
   gateway.kill();
   await gateway.exited;
   await until(() => !helpersOf(dir), "it turns off", 90_000);
