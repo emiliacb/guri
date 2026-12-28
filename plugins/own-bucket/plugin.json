@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Bucket of your own", "help": "Storage for files, in the computer of the gateway", "uses": ["plugin/notice"], "loses": "What is in the bucket stays in the folder own-bucket of the data, and nobody reaches it from guri until it is on again.", "fields": ["program", "port", "url", "free_gb"] },
+  "about": { "options": [{"name": "url", "title": "Public address", "help": "An https address to the bucket, for the computers of the agents"}], "title": "Bucket of your own", "help": "Storage for files, in the computer of the gateway", "uses": ["plugin/notice"], "loses": "What is in the bucket stays in the folder own-bucket of the data, and nobody reaches it from guri until it is on again.", "fields": ["program", "port", "url", "free_gb"] },
   "service/own-bucket/open": { "function": "open", "help": "keeps the server of the bucket on while the gateway is", "when": "own-bucket" },
   "bucket/find": { "function": "find", "help": "the bucket that is in the computer of the gateway", "when": "own-bucket" },
   "GET /own-bucket/settings": { "function": "settings", "by": "owner", "settings": "plugin", "help": "whether the bucket is on, where it is and who reaches it", "when": "own-bucket" },

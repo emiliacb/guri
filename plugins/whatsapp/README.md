@@ -17,13 +17,8 @@ There is no other way without risk. The clients that act as WhatsApp Web, like B
 1. In [developers.facebook.com](https://developers.facebook.com/apps), create an app with the use case of WhatsApp. It asks for a business portfolio.
 2. Add and register a phone number of its own: one that gets an SMS or a call and is not in the app of WhatsApp. To try it, Meta gives a test number, which only writes to the numbers that you add.
 3. In the settings of the business, create a system user with access to the app, to the WhatsApp account and to the Messaging account, and a token for it with `whatsapp_business_messaging`, `whatsapp_business_management` and `business_management`. You choose there when it ends, and then the answers stop until you give guri another one, with `guri gateway --key`. The token of the first page of the app ends soon.
-4. Add this to `config.json`, with the id of the number, which is not the number:
-
-   ```json
-   "plugins": { "whatsapp": { "phone_id": "106540352242922" } }
-   ```
-
-5. Open the gateway again. It asks for three things and keeps them in the keychain. On a server without one they go in the environment:
+4. In Settings, Plugins, open the page of WhatsApp and write the id of the number, which is not the number.
+5. Write three things in the same page, which keeps them in the keychain, and turn it on. On a server without a keychain they go in the environment:
    - `WHATSAPP_APP_SECRET`: in the app, App settings, Basic. With it guri knows that it is Meta who calls
    - `WHATSAPP_ACCESS_TOKEN`: the one of the system user
    - `WHATSAPP_VERIFY_TOKEN`: a long random text that you invent
