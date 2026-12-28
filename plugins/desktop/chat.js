@@ -375,10 +375,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     /** Of a page: a key that its field does not get, or what a button does. */
     [NOTE](what, value) {
-      const { text: page } = navigation.center.shown().page;
       if (what === "complete") writing.complete(value);
       else if (what === "follow") writing.follow(value, actions.open);
-      else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
     me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),

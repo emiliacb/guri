@@ -197,26 +197,28 @@ export function createWiki(app, navigation, on) {
     const [text, writer, foot, late] = body.children;
     const [says, verify] = foot.children;
     field.goesIn(writer);
-    const { isOpen, isHalf, canVerify, problem, text: words } = writing.update(message, mode);
+    const { isOpen, isHalf, isSaving, canVerify, problem, text: words } = writing.update(message, mode);
     const content = { ...message.content, text: words };
     const place = mode === "preview" ? () => {} : holdPlace(text, writer);
     body.classList.toggle("writable", isOpen);
     body.classList.toggle("writing", isHalf && mode !== "preview"); // else what is not saved would not be read
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
-    cancel.hidden = !isHalf || Boolean(gone);
-    const name = mode === "preview" ? "Edit" : "Done"; // only Edit is understood as an icon alone
+    cancel.hidden = !isHalf || isSaving || Boolean(gone);
+    const name = mode === "preview" && !isHalf ? "Edit" : "Done"; // only Edit is understood as an icon alone
     if (turn.ariaLabel !== name || !turn.firstChild) {
       turn.ariaLabel = name;
-      turn.className = mode === "preview" ? "icon-button mode" : "button small-button mode";
-      turn.replaceChildren(mode === "preview" ? icon("edit", { size: 17 }) : name);
+      turn.className = name === "Edit" ? "icon-button mode" : "button small-button mode";
+      turn.replaceChildren(name === "Edit" ? icon("edit", { size: 17 }) : name);
       turnHint.payload = { text: name };
     }
     turn.hidden = Boolean(gone); // an archived page is not saved
     const renames = mode !== "preview" && !gone && renamesHere(app.placeName(app.state.channel), app.views());
-    if (renames) top.heading.setAttribute("contenteditable", "plaintext-only");
-    else top.heading.removeAttribute("contenteditable");
-    if (document.activeElement !== top.heading) top.heading.textContent = title;
+    if (document.activeElement !== top.heading) {
+      if (renames) top.heading.setAttribute("contenteditable", "plaintext-only");
+      else top.heading.removeAttribute("contenteditable");
+      top.heading.textContent = title;
+    }
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
     body.message = message;
@@ -274,16 +276,18 @@ export function createWiki(app, navigation, on) {
         return true;
       }
       if (pressed.act === "mode" || pressed.act === "cancel") {
-        const done = pressed.act === "mode" && center.shown().page.mode !== "preview";
+        const { mode, text: message } = center.shown().page;
+        const { channel } = app.state;
+        const done = pressed.act === "mode" && (mode !== "preview" || Boolean(app.state.half?.[message.id]));
         const read = () => {
           center.show("preview");
           on.redraw();
           on.close();
         };
-        if (done) writing.save(center.shown().page.text).then((isSaved) => { if (isSaved) read(); });
+        if (done) writing.save(message).then((isSaved) => { if (isSaved && app.state.channel === channel) read(); });
         else if (pressed.act === "mode") writing.start();
         else {
-          writing.cancel(center.shown().page.text);
+          writing.cancel(message);
           read();
         }
         return true;
