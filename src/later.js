@@ -146,8 +146,7 @@ export function createLater(guri) {
       const message = own(plugin, id, person);
       const [talk, [doer]] = [talkOf(message), doersOf(message)];
       if (text !== undefined) checkText(text);
-      const picked = who?.replace(/^@/, "") === doer ? undefined : who; // the screens send it also when nobody chose
-      const given = who !== undefined || (talk && text !== undefined) ? givenTo(picked ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
+      const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
       return amend(message, person, {
         ...(given ? { ...(talk && { to: null }), ...given } : text !== undefined && { text: botsOf(text).length ? text : `@${doer} ${text}` }),
         ...(first !== undefined && { first: new Date(first).toISOString() }),
