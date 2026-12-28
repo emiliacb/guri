@@ -7,7 +7,7 @@ import { col, row } from "./elements.js";
 import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
-const BESIDE = 880; // the narrowest center with the titles of a page at its side
+const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
@@ -62,7 +62,6 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     titles() {
       if (titles.isWide) {
         save({ titlesClosed: isClosed = !isClosed });
-        titles.glides = true;
         return redraw();
       }
       const indent = String.fromCharCode(8195); // a space that a menu does not take away
@@ -167,18 +166,14 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         const isWide = room >= BESIDE;
         const at = count ? marked() : 0;
         titles.isWide = isWide;
-        const { glides } = titles;
-        titles.glides = false;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, glides, read: at, was: titles.was,
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, room, isClosed, read: at, was: titles.was,
           retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
-    /** Whether the titles of the page are at its side, and the header gives them the same room. */
-    listed: (view, room) => !isClosed && room >= BESIDE && view?.page?.outline.length > 0,
     /** The row of the titles that has to be seen in their list. */
     titleRow: () => titles.row,
     /** What goes over it, in the header. */
