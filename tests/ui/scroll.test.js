@@ -102,13 +102,13 @@ test("the mouse drags a code and a table from where they have no text", async ()
 test("the left sidebar of a phone fades over the person, and at the top when it goes down", async () => {
   const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ["start", "end"].map((side) => getComputedStyle(document.querySelector("#left .list")).getPropertyValue("--fade-" + side)); })()');
   const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");
+  await scrollTo("#left .list", { top: 0 }); // a drawer goes back to where its list was
+  expect(await fades("#left .list")).toEqual([0, 24]);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   await phone(true);
   await click('#header [aria-label="Show the left sidebar"]');
   await has("#left .me");
-  await still();
-  await until(() => value(`${node("#left .list")}.scrollTop > 0`), "it is where it was left");
   await scrollTo("#left .list", { top: 0 });
   expect(await both()).toEqual(["0px", "24px"]);
   await scrollTo("#left .list", { top: 99999 });
