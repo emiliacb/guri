@@ -1,6 +1,6 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
 import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, dot, edge, iconButton, part, row, text } from "./elements.js";
-import { rowsOf } from "./rows.js";
+import { INSIDE, rowsOf, turn } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
 export const DRAWER = 300; // how wide the right sidebar is over the conversation
@@ -9,9 +9,9 @@ const NAMES = { left: "The left sidebar", right: "The right sidebar" };
 const bodyName = (id) => `body ${id}`;
 
 /** What is below the title of the part in front, with the height of each row. */
-function bodyOf(app, shift, { rows, note, failed, isShort, front, bare, heads: [{ id: head }] }, { rows: all, current, chosen }, side, width) {
+function bodyOf(app, shift, { rows, note, failed, isShort, front, titled, bare, heads: [{ id: head }] }, { rows: all, current, chosen }, side, width) {
   const drawn = rows.flatMap((item, i) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, before: rows[i - 1], wide: width }, side).map((node, at, { length }) => ({ ...node, ...(item.leads && !node.alt && { alt: ["options", item.id, undefined, side] }), ...(at === length - 1 && shift.of(item, side, front, i)) }))); // the name over a row does not move with it
-  if (note) drawn.push(row({ key: `note of ${front}`, h: ROW, px: 8, wide: true }, text(note, { size: 13, color: failed ? "bad" : "quiet", cut: true, shrink: true, help: note })));
+  if (note) drawn.push(row({ key: `note of ${front}`, h: ROW, pl: titled ? 8 : INSIDE, pr: 8, wide: true }, text(note, { size: 13, color: failed ? "bad" : "quiet", cut: true, shrink: true, help: note })));
   if (note && bare) drawn.push({ ...drawn.pop(), alt: ["options", head, undefined, side] });
   if (isShort && drawn.length) drawn.push({ ...drawn.pop(), nears: ["grow"] });
   return drawn;
@@ -20,17 +20,18 @@ function bodyOf(app, shift, { rows, note, failed, isShort, front, bare, heads: [
 const openedBefore = new Map(); // how many rows of each list were open, the last time
 
 /** One place of a sidebar: a part, or some that are together. `body` is shown apart, so the program still has it while the part folds. */
-function groupNode(app, shift, group, list, side, isList, width) {
+function groupNode(app, shift, group, list, side, width) {
   const { ids, heads, front, titled, bare, folded, most } = group;
   const drawn = folded ? [] : bodyOf(app, shift, group, list, side, width);
   const opened = group.rows.filter((one) => one.unfolded || (one.header && !one.folded)).length;
   const rows = opened < openedBefore.get(front) ? drawn.map((one) => ({ ...one, lasts: 120 })) : drawn; // what folds closes sooner than a row changes its place
   openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
-    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
+    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: titled, joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
     here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
-  const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
+  const main = heads.find(({ front: isFront }) => isFront);
+  const tail = row({ hovered: true }, act("more", `More of ${main.title}`, ["options", main.id, `more ${front}`, side], { key: `more ${front}`, size: 16 }), !titled && main.folded !== undefined && turn(main.id, !main.folded));
   return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, ...(bare && { bare }), open: !folded, opened, ...(most && { most }), under: shift.under(ids) || undefined, rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
 }
 
@@ -38,12 +39,12 @@ function groupNode(app, shift, group, list, side, isList, width) {
  * @param {any} app
  * @param {"left" | "right"} side
  * @param {any} list what navigation.sidebar() says
- * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, isList: (id: string) => boolean, shift: any, isMenu: boolean, hasNews: boolean }} how `hasNews` says that another workspace has something new, `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
+ * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, shift: any, isMenu: boolean, hasNews: boolean }} how `hasNews` says that another workspace has something new, `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
  */
-export function sideTree(app, side, list, { width, moves, over, show, isList, shift, isMenu, hasNews }) {
+export function sideTree(app, side, list, { width, moves, over, show, shift, isMenu, hasNews }) {
   const { groups, rows, chosen } = list;
   const isLeft = side === "left";
-  const made = groups.map((group) => groupNode(app, shift, group, list, side, isList, width));
+  const made = groups.map((group) => groupNode(app, shift, group, list, side, width));
   for (const { body, node: { front, open } } of made) if (open) show(bodyName(front), col({ moves, gap: SPACE, wide: true }, body));
   return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), ...(over && { shadow: FLOATING }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
     row({ h: isLeft || over ? 52 : groups[0]?.bare && groups[0].front === "agents" ? 5 : 10, // without a title the avatars are on the line of the header
