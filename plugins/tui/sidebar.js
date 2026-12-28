@@ -181,8 +181,10 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const { ids, front, titled, folded } = group;
     const heads = group.bare ? [] : group.heads;
     next += heads.length + group.rows.length;
+    const isLine = isNear(ids) && !taken.spot.join;
+    if (isLine && taken.spot.link) underlineLast(lines);
     if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
-    if (isNear(ids) && !taken.spot.join) underlineLast(lines);
+    if (isLine && !taken.spot.link) underlineLast(lines);
     const title = titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
     }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head, first + heads.indexOf(head)); return { run: open, menu, drag }; } });
@@ -196,7 +198,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (goesHere && !taken.near) underlineLast(lines);
   if (!groups.length) lines.push({ rows: [paint(90, fit(taken ? " Leave it here" : " Nothing here", inner))] });
 
-  const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before" });
+  const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before", link: where === "left" });
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
   const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index) : []);
   const room = Math.max(0, height - head.length - foot.length);

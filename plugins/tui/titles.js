@@ -1,5 +1,5 @@
 /** The titles of the parts of a sidebar, alone or as tabs, and where a part goes when the mouse leaves it over one of them. */
-import { arrowOf, spotOf, without } from "guri/ui";
+import { arrowOf, isSame, spotOf, without } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -9,8 +9,8 @@ export const OPTIONS = "…";
 export const HELD = "↕";
 
 /**
- * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view. Without any, the end.
- * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with" }} Over
+ * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view or a link. Without any, the end. `link` is over all, where it can be the first link.
+ * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with", link?: boolean }} Over
  */
 
 /** What the part that is carried would do there, and the group that it would be over, in `near`. */
@@ -18,9 +18,10 @@ export function targetOf(parts, { id, seen }, over) {
   const own = spotOf(seen, id);
   const rest = over ? without(seen, id)[over.side] : [];
   const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
+  const link = Boolean(rest[at]) && (Boolean(over.link) || seen.links.includes(rest[at][0]));
   const isPast = over?.is === "after" || (over?.is === "with" && own.side === over.side && own.i <= at); // on a title that it cannot be with, it goes to its other side
-  const spot = !over || at < 0 ? own : over.is === "with" && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at };
-  const moves = spot.side !== own.side || spot.i !== own.i || Boolean(spot.join) !== Boolean(own.join);
+  const spot = !over || at < 0 ? own : over.is === "with" && !link && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at, link };
+  const moves = !isSame(spot, own);
   return { spot, moves, near: without(seen, id)[spot.side][spot.i], says: `${parts.titleOf(id)}: ${moves ? parts.saysAt(id, spot, seen) : "it stays where it is"}` };
 }
 

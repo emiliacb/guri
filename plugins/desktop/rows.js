@@ -7,6 +7,7 @@ const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
 const SIDE = 8; // before it
 const GAP = 8; // after it
+export const INSIDE = SIDE + LEAD + GAP + STEP; // where the words of what a link has inside start
 const AIR = 12; // over the name of what is below it
 const JOB = 48;
 const LINE = 17; // of what a chat says
@@ -61,7 +62,7 @@ const moreRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: SIDE + 
   text(item.title, { size: 12, color: "faint", lit: "text" }), text(item.count, { size: 12, color: "faint", tabular: true }));
 
 /** What folds what is archived in a channel, or the rows of a state. */
-const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, px: SIDE, gap: 4, radius: CORNER.medium, wide: true, role: "button", label: item.title, expanded: !item.folded, ...ringed(how), do: ["row", item.id, side], group: true },
+const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: item.depth ? SIDE + LEAD + GAP + item.depth * STEP : SIDE, pr: SIDE, gap: 4, radius: CORNER.medium, wide: true, role: "button", label: item.title, expanded: !item.folded, ...ringed(how), do: ["row", item.id, side], group: true },
   arrow(!item.folded, { size: 13, lit: "text" }), text(item.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), item.folded && text(item.count, { size: 12, weight: 500, color: "quiet", tabular: true, lit: "text", pl: 4 }));
 
 /** The channel that has all the list. */
