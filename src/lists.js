@@ -96,10 +96,12 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const front = byId(all, frontOf(ids, now));
     const isList = hasBody(front, ids);
     const titled = ids.length > 1 || front.list;
-    const bare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id; // without a title it cannot be folded
-    const isShut = !isList || (!bare && isFolded(front, now) && naming !== front.id);
-    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !isShut)]));
+    const mayBeBare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id;
+    const isKept = !isList || (isFolded(front, now) && naming !== front.id);
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && (mayBeBare ? isList : !isKept))]));
     const body = bodies.get(front.id);
+    const bare = mayBeBare && body.rows.length > 0; // without a title it cannot be folded, and without rows the title is all that there is of it
+    const isShut = !isList || (!bare && isKept);
     const isBare = isList && naming !== front.id && !body.rows.length && !body.note; // there is nothing to unfold
     const can = isList && !isBare;
     const folded = isShut || isBare;
