@@ -7,7 +7,7 @@ import { createGateway, until } from "../setup.js";
 const TEXT = ["## About [[Prices]]", "", "See [[Prices]], [[Nowhere]] and [the web](https://example.com).", "", "- in a list [[Prices]]", "", "> quoted [[Prices]]", "", "**bold [[Prices]]**"].join("\n");
 
 const guri = createGateway();
-const { cdp, click, close, login, open, opens, unfold, value, write } = createBrowser(guri);
+const { cdp, click, close, login, open, opens, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   await guri.call("POST /wiki/pages", { name: "prices", text: "Cheap." }, { person: "emilia" });

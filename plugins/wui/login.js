@@ -53,13 +53,13 @@ export async function login(door, app, back) {
     form.onsubmit = (event) => {
       event.preventDefault();
       const { way } = event.submitter ?? {};
-      attempt(async () => {
+      void attempt(async () => {
         await app.login({ name: name.value.trim(), password: password.value, code, device });
         history.replaceState(null, "", location.pathname);
         return way && (() => app.goOut(way.path, { password: password.value }));
       });
     };
     if (!code) for (const one of others) one.onclick = () => attempt(() => app.goOut(one.way.path, { device }));
-    if (back) attempt(async () => { await app.login({ token: (await back.finish()).token }); });
+    if (back) void attempt(async () => { await app.login({ token: (await back.finish()).token }); });
   });
 }

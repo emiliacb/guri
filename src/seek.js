@@ -230,7 +230,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const all = items();
       const isOffered = ({ piece, writes } = {}) => Boolean(piece || writes);
       const at = isOffered(all[seeking.chosen]) ? seeking.chosen : lastWord(seeking.text) ? all.findIndex(isOffered) : -1;
-      if (at >= 0) this.finish(at);
+      if (at >= 0) void this.finish(at);
       return at >= 0;
     },
     near(index) { if (seeking && !items()[index]?.header) seeking.chosen = index; },

@@ -1,7 +1,7 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { lasted, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
-import { CORNER, FLOATING, LOW, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, arrow, avatar, button, col, dot, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 200; // of a board, at least. A narrower window goes through them
