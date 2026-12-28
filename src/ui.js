@@ -65,6 +65,7 @@ export function createApp(where, { state, quit }) {
   let hello = {}; // who the stream is for
   let commands = [];
   let last; // the id of the last message that arrived
+  let lastAt; // and its `at`, which tells it from the one that another copy of the data has with that id
   let arrived = () => {}; // everything that the stream has to say first
   let waiters = []; // who waits for a message to arrive
   let looking; // the channel that the UI asked for last
@@ -191,7 +192,7 @@ export function createApp(where, { state, quit }) {
     changed();
   }
 
-  /** The gateway started from zero: nothing that this screen has is there anymore. */
+  /** The gateway started from zero, or with another copy of the data: nothing that this screen has is good anymore. */
   function startOver() {
     for (const kept of [threads, lists, taken]) kept.clear();
     Object.assign(state, { channel: null, to: undefined, beside: undefined, center: undefined, scroll: 0, hosts: {}, draft: "", quoting: undefined, history: [], half: undefined, only: undefined, notice: "" });
@@ -201,13 +202,13 @@ export function createApp(where, { state, quit }) {
   }
 
   function onEvent(event, data, id) {
-    if (id) last = id;
+    if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
-      if (data.first > last) startOver(); // every message that was here is gone
+      if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
-      last = data.last;
+      [last, lastAt] = [data.last, data.at];
       alerts.open(data.screen);
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
@@ -242,7 +243,7 @@ export function createApp(where, { state, quit }) {
   /** Opens the stream and waits for all that it has to say first. When it is cut, it opens again. */
   async function listen() {
     const all = new Promise((done) => { arrived = done; });
-    const { cut } = await gateway.listen(onEvent, last);
+    const { cut } = await gateway.listen(onEvent, lastAt ? `${last}:${lastAt}` : last);
     await Promise.race([all, cut.then(() => { throw new Error("the gateway stopped"); })]);
     live = true;
     cut.then(async () => {

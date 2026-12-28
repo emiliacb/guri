@@ -231,7 +231,7 @@ export function createPaths(guri) {
       },
     },
     "GET /events": {
-      by: "person", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
+      by: "person", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got, or that, a colon and its at, and then other in hello says if the data is not the one that you knew",
       run: (input, who) => guri.events(who, input),
     },
     "PUT /screens/:screen": {
