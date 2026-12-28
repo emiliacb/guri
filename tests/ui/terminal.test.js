@@ -74,10 +74,12 @@ test("the sidebar has the channels, with what they have inside below them, and t
 test("the search is over the conversation, and the person is a row of the sidebar", async () => {
   await terminal.click("⌕ Search");
   await sees("Enter goes");
-  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP, UP, UP);
+  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
   await sees("Log out");
+  await press(ESCAPE, DOWN, "\r");
+  await sees("Escape goes to the conversation");
   await press(ESCAPE, "\x14");
   await sees("Escape goes to the conversation");
   await press(ESCAPE);

@@ -1,7 +1,7 @@
 /** The screen where no conversation is open: a title and the field, a little over the middle. */
 import { col, text } from "./elements.js";
 
-export const HOME = 600; // how wide it is
+export const HOME = 600;
 
 /** What is over the field takes the same part of the height with much and with little written, so nothing moves while somebody writes. */
 export const startTree = (greeting, composer) => [

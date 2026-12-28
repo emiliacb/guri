@@ -1,6 +1,6 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf, quotedText, writtenBy } from "guri/ui";
+import { NOWHERE, answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf, quotedText, writtenBy } from "guri/ui";
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
@@ -117,18 +117,17 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-/** What goes before the token of an account. */
 export const TOKEN = fill(idle, "token", paint(36, "token> "));
 
-/** One of what is chosen before the input. Each one says what it has now, or is gray while it has nothing. */
-const chooser = (value, style, run) => {
-  const text = `${value || "#"} ${arrowOf(false)}`;
+/** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing. */
+const chooser = (value, style, run, none) => {
+  const text = `${value || none} ${arrowOf(false)}`;
   return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
 };
 
 /** The place and the computer of the next message, one beside the other. */
 export const choosersOf = (place, computer, width, { seek, chooseHost }) => [
-  chooser(short(clean(place ?? ""), Math.floor(width / 3)), "", () => seek()),
+  chooser(short(clean(place ?? ""), Math.floor(width / 3)), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE),
   ...(computer ? [chooser(short(clean(computer.value), Math.floor(width / 4)), computer.host.missing && 31, chooseHost)] : []),
 ];
 

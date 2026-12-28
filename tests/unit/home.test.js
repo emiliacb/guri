@@ -29,10 +29,10 @@ test("the arrows are for the text, because there is nothing over it to choose", 
 test("the computer is chosen from a list that is written over its button, without what cannot be used", async () => {
   const [hosts, computer] = [app.hosts, app.computer];
   const ran = [];
-  app.hosts = () => ["Auto", "Boat", "Far server"].map((short, i) => ({ title: i ? short : "Auto: Boat, as Cloud cannot be used now", short, checked: i === 1, run: () => ran.push(short) }));
+  app.hosts = () => ["Auto", "Boat", "Far server"].map((short, i) => ({ title: short, short, about: i ? undefined : "Auto runs in Boat now", checked: i === 1, run: () => ran.push(short) }));
   app.computer = () => ({ value: "Boat", lines: ["The computer of guri is asleep"] });
   navigation.chooseHost();
-  expect(navigation.small()).toMatchObject({ place: true, over: "host", about: "Auto: Boat, as Cloud cannot be used now\nThe computer of guri is asleep" });
+  expect(navigation.small()).toMatchObject({ place: true, over: "host", about: "Auto runs in Boat now\nThe computer of guri is asleep" });
   expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["Auto", "Boat", "Far server"]);
   expect(navigation.drawer().items[navigation.drawer().chosen].title).toBe("Boat");
   navigation.type("FAR");
@@ -45,6 +45,10 @@ test("the computer is chosen from a list that is written over its button, withou
   navigation.finish("far");
   expect(ran).toEqual(["Far server"]);
   expect(navigation.small()).toBeUndefined();
+  app.hosts = () => ["Auto", "Boat"].map((short) => ({ title: short, short, checked: false, run: () => ran.push(short) })); // the one that was chosen cannot be used
+  navigation.chooseHost();
+  navigation.finish("");
+  expect(ran).toEqual(["Far server", "Auto"]);
   Object.assign(app, { hosts, computer });
 });
 
@@ -106,7 +110,7 @@ test("the full name of a page does not offer to create a channel with it", async
   app.views = () => [{ channel: "wiki", kind: "pages" }];
   navigation.seek();
   navigation.type("wiki/trip");
-  expect(navigation.drawer().items).toEqual([]);
+  expect(navigation.drawer().items).toMatchObject([{ title: "Nothing has that name", header: true }]);
   navigation.leave();
   app.views = views;
 });

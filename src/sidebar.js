@@ -62,11 +62,12 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(channel: number) => (() => void) | undefined} [options.copies] what copies the page of a channel, if it is the one that is open
  * @param {(channel: number) => import("./options.js").Option[]} [options.says] what the person can say of a chat with another one
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
+ * @param {() => void} [options.settings] opens the settings, from a row after the one of the person
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], settings, retitled = () => false, adds, told, resize, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -196,7 +197,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const at = group.rows.findIndex(({ id }) => id === side.naming.id);
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
-    const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person()] : [])];
+    const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person(), ...(settings ? [{ id: "settings", apart: "settings", name: "", title: "Settings", says: "opens them", does: () => settings() }] : [])] : [])];
     const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;

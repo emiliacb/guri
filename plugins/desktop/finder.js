@@ -1,5 +1,5 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
-import { marked, operatorText } from "guri/ui";
+import { NOWHERE, marked, operatorText } from "guri/ui";
 import { CORNER, FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
@@ -46,7 +46,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
   // What is chosen over the field is where the next one is written, in one box with what fits, which goes over it. It opens at once.
   if (over) return finder("top", -30, { ...BOX, w: 280, enter: undefined, ...(missing && { border: "bad" }) }, about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem,
     row({ h: 34, px: 7, gap: 4, wide: true, sides: [1, 0, 0, 0], radius: [0, 0, CORNER.large - 1, CORNER.large - 1], ...(missing && { fill: MISSING }) }, over === "host" && icon("computer", { size: 14 }),
-      findField(seeking, isList ? seeking.hint : "#", { label: missing || isList ? heading : hint, size: 13, weight: 500, ...(missing && { color: "bad" }) })));
+      findField(seeking, isList ? seeking.hint : NOWHERE, { label: missing || isList ? heading : hint, size: 13, weight: 500, ...(missing && { color: "bad" }) })));
   return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint, written), problem, list) // over what opened it
     : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint, written), problem, list);
 }

@@ -10,7 +10,7 @@ import { createQuestion } from "./question.js";
 import { renameOf } from "./options.js";
 import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
-import { createSeeker } from "./seek.js";
+import { NOBODY, createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
@@ -74,12 +74,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   /** Where what is written runs, over the button of the computer. */
   const chooseHost = () => {
     release();
-    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, why: one.title !== one.short && one.title, help: "" }));
-    const none = { id: "nothing", title: "Nothing has that name", help: "", header: true };
+    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, help: "" }));
     seeker.openList((text) => {
       const found = all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
-      return found.length ? found : [none];
-    }, { over: "host", heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ why }) => why), ...app.computer().lines].filter(Boolean).join("\n"), chosen: all.findIndex(({ checked }) => checked) });
+      return found.length ? found : [NOBODY];
+    }, { over: "host", heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
     redraw();
   };
   const sides = createSidebars({
@@ -95,7 +94,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       const { page } = (id === state.channel && center.shown()) || {};
       return page && !page.archived ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
     },
-    mine: () => [[{ title: "Log out", run: app.quit }]],
+    mine: () => [[{ title: "Log out", run: app.quit }]], settings: openSettings,
   });
   /** What copies the page of a channel, while it is the one that is open. */
   function textOfPage(id) {

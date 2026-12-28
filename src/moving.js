@@ -26,7 +26,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
   function channelOf({ id, apart, of, channel, name, empty, naming, header, view, does }) {
     if (apart === "favorite") return channel;
     if (apart === "part") return ofPart(of);
-    if (naming || header || view || ["whose", "me"].includes(apart)) return undefined;
+    if (naming || header || view || ["whose", "me", "settings"].includes(apart)) return undefined;
     return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
   }
   /** The first page of a wiki. */

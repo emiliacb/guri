@@ -1,4 +1,5 @@
 /** Where the person writes: the place that it goes to, and the field with what can be added to it. */
+import { NOWHERE } from "/ui.js";
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -101,7 +102,7 @@ export function createComposer({ where, box, field, app, work, on }) {
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
       if (isNew(place, "name", name)) {
-        place.said.textContent = name || "#";
+        place.said.textContent = name || NOWHERE;
         place.classList.toggle("none", !name);
         place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }
