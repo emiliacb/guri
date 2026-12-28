@@ -307,7 +307,6 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const { title, option, item, box } = row;
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
     if (box) return boxRows(row, room, isChosen);
-    if (option?.type === "meters") return [headRow(oneLine(option.title), "", room, isChosen), ...words(option.help, room - 2, 90, "   "), ...option.meters.map((one) => `   ${fit(one.title, 10)}${bar(one.value)} ${one.text}`)];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
     const about = [oneLine(item.help), item.at && when(item.at)].filter(Boolean).join(" · ");
     return [headRow(tint(item.color, oneLine(item.title)), `${paint(90, about)} ›`, room, isChosen)];
@@ -315,7 +314,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   function dialogRows(room, height) {
     const { type, title, text, folder, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
-    const wrong = problem ? ["", ...words(problem, room, 31)] : [];
+    const wrong = [...(choices?.[at].help ? ["", ...words(choices[at].help, room, 90)] : []), ...(problem ? ["", ...words(problem, room, 31)] : [])];
     const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
     if (type === "answer") return [...head, ...words(text, room, failed && 31)];
     if (type === "keys") return [...head, ...words(`Press the new combination. Now it is ${shortcuts.textOf(now)}`, room), ...wrong];
@@ -349,7 +348,6 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
     const { type, value, to } = row.option ?? {};
-    if (type === "meters") return "↑ ↓ move · Escape goes back";
     if (row.box) return `Enter ${opened.has(row.box.name) ? "closes it" : "opens it"} · ↑ ↓ move · Escape goes back`;
     if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";

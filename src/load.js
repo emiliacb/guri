@@ -31,7 +31,8 @@ export function loadOf(output = "") {
 }
 
 const LOAD_EVERY_MS = 5_000;
-let measured = { at: 0, busy: 0, all: 0, load: undefined };
+const CPU_MS = 500; // between the two readings of the processor, which alone say what it did since the computer started
+let measured = { at: 0, load: undefined };
 
 /** Bytes used of the memory. What the system only keeps for later, like the files that it read, is free. */
 function usedMemory() {
@@ -47,17 +48,27 @@ function usedMemory() {
   }
 }
 
-/** How loaded this computer is, as loadOf() says it of a container. The processor is what it did since the last time, and the first one since it started. */
-export function loadHere() {
-  if (Date.now() - measured.at < LOAD_EVERY_MS) return measured.load;
+/** What the processors have been busy, and all the time that they counted. */
+function cpuTimes() {
   let [busy, all] = [0, 0];
   for (const { times: { user, nice, sys, irq, idle } } of cpus()) [busy, all] = [busy + user + nice + sys + irq, all + user + nice + sys + irq + idle];
-  const cpu = all > measured.all ? (busy - measured.busy) / (all - measured.all) : undefined;
+  return [busy, all];
+}
+
+async function readLoad() {
+  const [busy, all] = cpuTimes();
+  await Bun.sleep(CPU_MS);
+  const [busyThen, allThen] = cpuTimes();
   let disk;
   try {
     const { blocks, bfree, bavail, bsize } = statfsSync(homedir());
     disk = [(blocks - bfree) * bsize, (blocks - bfree + bavail) * bsize];
   } catch {}
-  measured = { at: Date.now(), busy, all, load: { cpu, memory: [usedMemory(), totalmem()], disk } };
+  return { cpu: allThen > all ? (busyThen - busy) / (allThen - all) : undefined, memory: [usedMemory(), totalmem()], disk };
+}
+
+/** How loaded this computer is now, as loadOf() says it of a container. @returns {Promise<object>} */
+export function loadHere() {
+  if (Date.now() - measured.at >= LOAD_EVERY_MS) measured = { at: Date.now(), load: readLoad() };
   return measured.load;
 }

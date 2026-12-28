@@ -62,7 +62,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       let size = 0;
       const last = events.findIndex((one, i) => (size += JSON.stringify(one).length) > MAX_CHARS && i);
       const now = events.slice(0, last < 0 ? undefined : last); // a copy, because more can be said while it goes
-      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines(), load: loadHere() })).json();
+      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines(), load: await loadHere() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
       return events.length;
@@ -99,7 +99,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   async function listen() {
     const silent = new AbortController();
     const waiting = new Set([...jobs.keys(), ...events.map(({ job }) => job)]);
-    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines(), load: loadHere() }, silent.signal);
+    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines(), load: await loadHere() }, silent.signal);
     let timer;
     const heard = () => {
       clearTimeout(timer);

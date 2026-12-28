@@ -16,8 +16,6 @@
 .setting .problem { color: var(--bad); }
 .setting .written { margin-top: 6px; color: var(--text); white-space: pre-wrap; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .value { color: var(--quiet); overflow-wrap: anywhere; }
-.setting.meters { flex-wrap: wrap; }
-.setting.meters > .control:not(:empty) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: 1 0 100%; max-width: none; }
 .meter { display: grid; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .control .meter .value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: var(--text); }
 .meter > span:first-child { color: var(--quiet); }

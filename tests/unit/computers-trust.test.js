@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { connect as connectTo } from "../../src/client.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
-import { PASSWORD, close, createGateway, until } from "../setup.js";
+import { PASSWORD, client, close, createGateway, until } from "../setup.js";
 
 function openGateway() {
   const guri = createGateway();
@@ -218,7 +218,7 @@ test("a computer tells its load with what it already sends, only to who sees it,
   await tell(hers, { cpu: 0.25, memory: "all of it" });
   const boxes = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options).find(({ type }) => type === "map").around;
   const loadsOf = async (person) => (await boxes(person)).map(({ title, load }) => [title, load.map((one) => `${one.title} ${one.text}`)]).sort();
-  expect(await loadsOf("emilia")).toEqual([["fake of @ana", ["Processor 25%"]], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
+  expect(await loadsOf("emilia")).toEqual([["fake of @ana", []], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
   expect(await loadsOf("ana")).toEqual([["fake", ["Processor 25%"]]]);
   await Promise.all([mine.close(), hers.close()]);
   end(guri);
@@ -233,7 +233,7 @@ test("a load of two minutes ago is not shown, and it is asked again of the compu
     return { help, of: map.around[0].load.map(({ title }) => title), gateway: map.middle.load.map(({ title }) => title) };
   };
   await post(guri, "/computers/results", { token: computer.token, events: [], machines: [], load: { cpu: 0.5 } });
-  expect(await load()).toMatchObject({ of: ["Processor"], gateway: expect.arrayContaining(["Memory"]) });
+  expect(await load()).toMatchObject({ of: ["Processor"], gateway: expect.arrayContaining(["Processor", "Memory"]) });
   setSystemTime(Date.now() + 180_000);
   try {
     expect((await load()).of).toEqual([]);
@@ -242,5 +242,25 @@ test("a load of two minutes ago is not shown, and it is asked again of the compu
     setSystemTime();
   }
   await computer.close();
+  end(guri);
+});
+
+test("a guest adds no computer, and who becomes one loses theirs", async () => {
+  const guri = openGateway();
+  const roleOf = (role) => guri.call("PUT /agents/:name/role", { name: "ana", role }, { person: "emilia" });
+  const ana = await client(guri).login("ana");
+  const computer = await fake(guri, "ana");
+  const { code } = await ana.ask("POST /computers/codes");
+  await roleOf("guest");
+  expect(await refused(guri, computer.token)).toEqual([401, 401]);
+  expect((await post(guri, "/computers", { code, name: "late" })).status).toBe(403);
+  const guest = await client(guri).login("ana");
+  expect([await guest.status("GET /computers"), await guest.status("POST /computers/codes")]).toEqual([403, 403]);
+
+  await roleOf("member");
+  const again = await fake(guri, "ana");
+  guri.people.give("ana", "guest", "emilia"); // with nothing that tells the plugin
+  expect(await refused(guri, again.token)).toEqual([401, 401]);
+  await Promise.all([computer.close(), again.close()]);
   end(guri);
 });

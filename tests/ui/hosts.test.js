@@ -196,6 +196,25 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
 }, 60_000);
 
+test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
+  const why = "Gateway computer cannot be used now: you have not accepted the profile of its agent";
+  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
+  guri.onChange();
+  await named("Gateway computer cannot be used now");
+  await click("#where .host");
+  await has(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await browser.still();
+  await click(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await until(() => value(`document.body.innerText.includes("${why}")`), "why");
+  await terminal.sees("Gateway computer cannot be used now ▾");
+  await terminal.click("Gateway computer cannot be used now ▾");
+  await terminal.click("Auto: nothing runs");
+  await terminal.sees("you have not accepted");
+  guri.people.accept("guri", "emilia");
+  guri.onChange();
+  await until(() => !terminal.seen().includes("Gateway computer cannot be used now ▾"), "it runs there again");
+}, 30_000);
+
 test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
   await cdp("Emulation.clearDeviceMetricsOverride"); // on a phone Enter writes a line
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
