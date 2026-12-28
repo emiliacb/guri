@@ -55,6 +55,7 @@ test("each path of the core says who can reach it", () => {
     "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
     "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/progress | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
+    "program/note | plugin",
     "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin",
     "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest",
     "PUT /channels/:channel/members/:name | member bot", "DELETE /channels/:channel/members/:name | guest bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",

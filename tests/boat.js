@@ -4,6 +4,7 @@
  */
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import "./nono.js";
 import { machineLines } from "../src/machines.js";
 import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
@@ -51,7 +52,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     look(box);
   }
 
-  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
+  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", command.replaceAll("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", `${join(root, "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`).replaceAll("/home/*|/root/*|/tmp/*|/var/tmp/*|/dev/shm/*", `${box.home}/*`).replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
 
   /** One in the background, which keeps all that it writes. */
   function detach(box, { command, env }) {
