@@ -88,7 +88,8 @@ test("a name is found with its accents and without them", () => {
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
   const found = (text) => { seeker.type(text); return seeker.drawer().items.filter(({ header }) => !header).map(({ title }) => title); };
-  expect([found("reunion"), found("REUNIÓN"), found(APART)]).toEqual([["#reunión", "Create #reunion"], ["#reunión", "Create #REUNIÓN"], ["#ano", `Create #${ONE}`]]);
+  expect([found("reunion"), found("REUNIÓN"), found(APART)]).toEqual([["#reunión", "Create #reunion"], ["#reunión"], ["#ano", `Create #${ONE}`]]);
+  expect([found("日本"), found("@guri/Trip"), found("@guri/поход")]).toEqual([[], ["Create @guri/Trip"], []]);
   expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
 });
 
