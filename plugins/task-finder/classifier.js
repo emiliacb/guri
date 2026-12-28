@@ -40,12 +40,15 @@ export const examples = text.trim().split("\n\n").flatMap((section) => {
 
 const oddsOf = (weights, cues) => [...cues].reduce((sum, cue) => sum + (weights.get(cue) ?? 0), 0) / Math.sqrt(cues.size);
 
+const divisor = (a, b) => b ? divisor(b, a % b) : a;
+
 /** @returns {Map<string, number>} the weight of each cue */
 function train(rows, kind) {
   const weights = new Map();
+  let step = 367;  while (divisor(step, rows.length) > 1) step++; // else an epoch would see only some of the rows
   for (let epoch = 0; epoch < EPOCHS; epoch++) {
     for (let i = 0; i < rows.length; i++) {
-      const row = rows[(i * 367 + epoch) % rows.length]; // mixed, and the same each time
+      const row = rows[(i * step + epoch) % rows.length]; // mixed, and the same each time
       const wrong = Number(row.kind === kind) - 1 / (1 + Math.exp(-oddsOf(weights, row.cues)));
       for (const cue of row.cues) {
         const weight = weights.get(cue) ?? 0;
