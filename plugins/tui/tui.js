@@ -321,6 +321,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
     const computer = app.computer();
     moves = computer?.moves;
+    const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
