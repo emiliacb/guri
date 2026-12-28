@@ -74,7 +74,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   let pasted; // the text of the paste that is arriving
   let drawn = [];
   let shown = { rows: [], hits: [], messages: [], texts: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
-  const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
+  const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`, state.selected);
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the channels that were opened that are on the screen
@@ -533,11 +533,13 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     if (closed) return;
     closed = true;
     state.draft = navigation.asking() ? "" : editor.line;
+    state.selected = selection.kept();
     clearInterval(timer);
     undo.stop();
     editor.off("close", app.quit);
     editor.close();
     stdin.off("data", onData);
+    stdin.pause(); // the keys wait for the next screen
     stdout.off("resize", onResize);
     process.off("exit", leave);
     console.error = logError;
