@@ -195,3 +195,10 @@ test("the settings have it, and what screens get says it, only when there is som
   expect([await option(), channel().host]).toEqual([undefined, undefined]);
   guri.close();
 });
+
+test("Auto goes where it can run, and to the computer of the gateway only when no plugin adds a place", async () => {
+  createFar();
+  expect(guri.hosts.choose("auto", "emilia", { id: guri.channelId("terminal"), path: "/terminal/" })).toBe("far");
+  setFar(undefined);
+  expect(() => guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toThrow("only emilia");
+});

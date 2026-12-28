@@ -65,21 +65,17 @@ test("with only one place there is nothing to choose, and with more it is next t
   await opens("#terminal");
 }, 30_000);
 
-test("the keys choose it too, and one that cannot be used says why", async () => {
+test("the keys choose it too", async () => {
   for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
   await has(".menu .item", "Run it in");
   for (let i = 0; i < 9 && !await value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Run it in")'); i++) await press("ArrowDown");
   await press("ArrowRight");
-  await has(".menu .item", "cannot be used now");
-  await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Gateway computer")'), "the first place");
+  await has(".menu .item", "Auto");
+  await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Auto")'), "the first place");
+  await press("ArrowDown");
   await press("ArrowDown");
   await press("Enter", "\r");
   await runsIn("Far server");
-  await click("#where .host");
-  await click(".menu .item", "Shut server");
-  await until(() => value('document.body.innerText.includes("Shut server cannot be used now: the key of shut is missing")'), "why");
-  await runsIn("Far server");
-  await shot("web-missing");
 }, 30_000);
 
 test("without choosing one it is sent also if the usual one cannot be used, because it can be for a person", async () => {
@@ -154,7 +150,8 @@ test("on a phone", async () => {
   await shot("phone-closed");
   await click("#where .host");
   await has(".menu .item", "Far server");
-  await has(".menu .item", "Shut server · cannot be used now");
+  await has(".menu .item", "Auto");
+  expect(await value('document.querySelector(".menu").textContent.includes("Shut server")')).toBe(false);
   await shot("phone-open");
   await click(".menu .item", "Gateway computer");
   await runsIn("Gateway computer");
