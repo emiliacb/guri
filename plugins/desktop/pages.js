@@ -94,8 +94,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" }))),
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
-  // Where it can be written its title does not scroll, so it is always seen. The first word and the last icon of the bar are where the text starts and ends.
-  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ px: 8, pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 26 }, bar())), row({ px: 8, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore && middle(restore), words, below), middle(lateNode(NOTE, written)))
+  // Where it can be written its title does not scroll, so it is always seen. The border of the bar starts and ends where the text does, as in the page.
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ px: 8, pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, bar(Math.min(WIDEST, room - 40)))), row({ px: 8, wide: true }, middle(top)), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore && middle(restore), words, below), middle(lateNode(NOTE, written)))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: 12, pr: 12 }, row({ middle: false, grow: 1, shrink: true, maxw: wide, tall: true }, center), aside, corner);
 }

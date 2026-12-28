@@ -71,12 +71,26 @@ test("a page that is emptied is saved, and says that there is nothing", async ()
   expect([page.body.text, errors]).toEqual(["", []]);
 });
 
-test("in a narrow window no format is cut", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
+test("at every width the title, the bar and the text start in one column, and the formats are in one line", async () => {
+  await value('location.hash = "#/channels/wiki/long"');
+  await has(".wiki h1", "Long");
   await click(".turns .mode");
   await has(".part.writable .rubric");
-  const [over, outside] = await value('(() => { const bar = document.querySelector(".page-bar"); const row = bar.querySelector(".formats"); const box = bar.getBoundingClientRect(); return [row.scrollWidth - row.clientWidth, box.left < 0 || box.right > innerWidth]; })()');
-  expect([over, outside]).toEqual([0, false]);
+  for (const [width, height, mobile] of [[1440, 900], [1024, 700], [700, 700], [390, 760, true]]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Boolean(mobile) });
+    await Bun.sleep(300);
+    const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".page-bar"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
+    const [title, text, kind, lines, over] = await measure();
+    expect([width, title - text]).toEqual([width, 0]);
+    if (mobile) continue; // its formats are over the keyboard, in a line that is scrolled
+    expect([width, kind - text, lines, over]).toEqual([width, 0, 1, 0]);
+  }
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
+  await value('document.querySelector(".page-bar .kind").focus()');
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "End", code: "End" });
+  expect(await value('document.activeElement.ariaLabel')).toBe("All the formats");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  await has(".menu .item");
   expect(errors).toEqual([]);
 });
 
