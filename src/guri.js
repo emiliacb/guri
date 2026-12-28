@@ -957,7 +957,7 @@ export class Guri extends Db {
   take = (id, person, unread) => take(this, id, person, unread);
 }
 
-export { runProgram, sizesIn } from "./gateway.js";
+export { runProgram } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";

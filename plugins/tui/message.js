@@ -72,6 +72,7 @@ export function messageRows({ person, author, called: whole, drawn: said, conten
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer?.file) rows.push(`${paint(90, clean(offer.text))}  ${paint(1, offer.file)}`);
   else if (offer?.settings) rows.push(paint(1, short(offer.text, room)));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
