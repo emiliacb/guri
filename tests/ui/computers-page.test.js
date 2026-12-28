@@ -29,8 +29,8 @@ test("one who is not the owner sees their computers around a gateway that says n
   await has("#left .row", "");
   await value('location.hash = "/settings/machines"');
   await has(".map .node", "ana-laptop");
-  await has(".map .middle .node", "Gateway computer");
-  expect(await value('document.querySelector(".map .middle").textContent')).toBe("Gateway computer");
+  await has(".map .middle .node", "Gateway");
+  expect(await value('document.querySelector(".map .middle").textContent')).toBe("Gateway");
   expect(await value('document.querySelector("#page, main, body").textContent.includes("who opened guri")')).toBe(false);
   // Its button is only there once the box is opened, and the keyboard gets to it.
   const seenDisconnect = () => value('[...document.querySelectorAll(".map button")].some((one) => one.textContent === "Disconnect" && one.checkVisibility())');
