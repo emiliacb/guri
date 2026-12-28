@@ -37,6 +37,15 @@ test("a row has the mark of what is new by its messages, also in what it hides, 
   expect([marked("left"), marked("right")]).toEqual([["#sales"], ["prices"]]);
 });
 
+test("what the other person writes in a chat marks it, and it is the next one that waits", () => {
+  app.known.push(...withGoals({ id: 8, name: "@ana/contract", usual: "all", progress: chat("ana", "working", { waits: [] }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "working", { waits: [] }) }));
+  app.fresh.add(9);
+  const marked = () => rowsOf("right").filter(({ fresh }) => fresh).map(({ title }) => title);
+  expect([marked(), sides.near(1, true), sides.news().right]).toEqual([[], undefined, false]);
+  app.fresh.add(8);
+  expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
+});
+
 test("a part with nothing in it has no arrow, and a click on it changes nothing", () => {
   const favorites = () => sides.sidebar("left").rows.find(({ of }) => of === "favorites");
   expect([favorites().folded, favorites().says, favorites().count || 0]).toEqual([undefined, "is empty", 0]);
