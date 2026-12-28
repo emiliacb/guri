@@ -106,6 +106,7 @@ test("a gear opens the view of a plugin, which is in the menu while it is on", a
   await until(() => !has("section plugins/wiki") && !has("gear plugins/wiki"));
   await press("Wiki: Wiki");
   await until(() => has("section plugins/wiki") && has("gear plugins/wiki"));
+  expect([has("section plugins/sentry"), has("gear plugins/sentry")]).toEqual([false, true]); // it is off, and has options
   await press("section profile");
 });
 
