@@ -92,7 +92,7 @@ export async function overview(guri, who, wanted) {
     }
   });
 
-  const middle = { name: HERE, title: "Gateway computer", state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
+  const middle = { name: HERE, title: "Gateway", state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
   for (const one of inside) {
     middle.sleeping += one.sleeping;
     middle.agents.push(...one.agents);

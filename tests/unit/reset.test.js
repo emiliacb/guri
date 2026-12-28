@@ -76,7 +76,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
 
   // A turn that is running.
   provider.at.terminal = [new Promise(() => {})];
-  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go", host: "near" });
+  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go", host: "here" });
   await until(() => guri.turns.size);
 
   const { text } = await emilia.ask("POST /reset", { name: "emilia" });
@@ -121,7 +121,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   const again = client(guri, emilia.token);
   const chat = guri.channelId("guri/emilia");
   provider.answers = ["hi again"];
-  await again.ask("POST /messages", { channel: chat, text: "hello again", host: "near" });
+  await again.ask("POST /messages", { channel: chat, text: "hello again", host: "here" });
   await until(() => guri.find("m.content ->> '$.text' IS NOT NULL").length === 3);
   expect((await again.ask(`GET /messages?channel=${chat}`)).map((message) => message.content.text).slice(1)).toEqual(["hello again", "hi again"]);
   guri.close();

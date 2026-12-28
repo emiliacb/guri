@@ -6,17 +6,15 @@ One Linux container for each agent in each channel, in the computer where the ga
 - It stops when nobody used it for `idle_seconds`, and starts again with its files, except the ones in `/tmp`. If the gateway closes it stays on, and the next gateway stops it.
 - If one does not start nothing runs in the computer instead: the agent gets the error, and the screens say it.
 
-## What it needs
+## Turning it on
 
-Install docker, podman or [the container of Apple](https://github.com/apple/container). Nothing else: guri finds which one there is, and turns it on the first time that an agent runs something. If the image is not there, or the kernel that the one of Apple needs, Computers, in the settings, says how large they are and has the button that downloads them, once.
-
-To choose it yourself, in the settings of the plugin or in `config.json`:
+Install docker, podman or [the container of Apple](https://github.com/apple/container), open it, and add this to `config.json`:
 
 ```json
 "plugins": { "containers": { "program": "docker", "image": "node:24", "idle_seconds": 1800 } }
 ```
 
-All three are optional. `program` is `docker`, `podman`, `container`, or the path of one. The `image` can be any one with bash, the `timeout` of coreutils and node, 22.14 or later (23.7 or later in 23) for what gets the key of a model. The commands run as the user of the image, and never as root: see below. An agent that is a program, like a coding CLI, needs an image that has it. With `"enabled": false` there are none.
+All three are optional, so `"plugins": { "containers": {} }` is enough. `program` is `docker`, `podman`, `container`, or the path of one. The first time it downloads the `image`, which can be any one with bash, the `timeout` of coreutils and node, 22.14 or later (23.7 or later in 23) for what gets the key of a model. The commands run as the user of the image, and never as root: see below. An agent that is a program, like a coding CLI, needs an image that has it.
 
 The one of Apple gives 1 GB of memory to each container, unless its own settings say another thing.
 
