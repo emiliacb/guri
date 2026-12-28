@@ -15,7 +15,7 @@ import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
 
 const CLOSED = "guri.titles-closed";
-const BESIDE = 840;
+const BESIDE = 960; // the narrowest page with its titles beside the text, which stays in the middle
 const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side // there while the person has the titles closed
 
 /** The words under a node that are seen, each one with where it is. */
@@ -109,6 +109,7 @@ export function createWiki(app, navigation, on) {
     if (!page) return;
     const beside = page.clientWidth >= BESIDE;
     corner.classList.toggle("beside", beside);
+    page.toggleAttribute("data-outlined", beside && outline.length > 0);
     page.toggleAttribute("data-listed", beside && !isClosed && outline.length > 0);
     opener.hidden = !outline.length;
     opener.ariaPressed = beside ? String(!isClosed) : null;
@@ -116,18 +117,13 @@ export function createWiki(app, navigation, on) {
   }
 
   function toggleTitles() {
-    const keep = holdPlace(sheet.querySelector(".text"), sheet.querySelector(".writer"));
-    const was = sheet.getBoundingClientRect().left;
     isClosed = !isClosed;
     if (isClosed) localStorage.setItem(CLOSED, "");
     else localStorage.removeItem(CLOSED);
     titles.classList.toggle("closed", isClosed);
     showButton();
-    keep();
-    if (corner.closest('[data-by="keys"]') || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timing = { duration: 180, easing: getComputedStyle(sheet).getPropertyValue("--ease-out") };
-    sheet.animate([{ transform: `translateX(${was - sheet.getBoundingClientRect().left}px)` }, { transform: "none" }], timing);
-    if (!isClosed) titles.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    if (isClosed || corner.closest('[data-by="keys"]') || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    titles.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: getComputedStyle(sheet).getPropertyValue("--ease-out") });
   }
   /** Marks the title that is read. */
   function mark() {

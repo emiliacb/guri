@@ -1,5 +1,5 @@
 /** The chats that were asked for in a page, and the channels that were opened in a conversation. */
-import { lineOf, plainText } from "guri/ui";
+import { isFor, lineOf, plainText } from "guri/ui";
 import { CORNER, arrow, avatar, col, dot, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
@@ -11,7 +11,7 @@ function chatRow(app, { id, progress, ...place }, isPicked) {
   const says = plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined));
   return row({ key: `chat ${id}`, h: HIGH, px: 8, gap: 9, radius: CORNER.medium, wide: true, hover: "hover", role: "button", label: `${nameOf(place)}: ${says}`, do: ["go", id], ...(isPicked && { ring: true }) },
     avatar(app, progress.agent, 18), text(nameOf(place), { weight: 500, cut: true, maxw: 232 }),
-    row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: progress.state === "needs" ? "accent" : "quiet" })));
+    row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: isFor(progress, app.me()?.name) ? "accent" : "quiet" })));
 }
 
 /** One line for each chat. They are 8 px at the left, so what is in them starts where the text does. */

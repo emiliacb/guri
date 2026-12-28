@@ -54,10 +54,10 @@ export function readingPaths(guri) {
   const authorOf = (who) => who.tool ? who.bot : who.person;
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
-  /** The ones of those channels that who asks can read and are chats, with the message that opened each one. */
+  /** The ones of those channels that who asks can read and are chats, with the message that opened each one. Not the ones between people: what reads them sends their messages to a model. */
   function chatsOf(channels, who) {
     const ids = new Set(readable(who).map((path) => guri.channelId(path)));
-    return channels.map(Number).filter((id) => ids.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ opening }) => opening);
+    return channels.map(Number).filter((id) => ids.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ id, opening }) => opening && guri.botsIn(guri.channelPath(id)).length);
   }
 
   return {
@@ -150,7 +150,7 @@ export function readingPaths(guri) {
       }),
     },
     "chat/read": {
-      by: "plugin", params: ["channels"], help: "reading the last messages of every chat that who uses it can read",
+      by: "plugin", params: ["channels"], help: "reading the last messages of every chat with an agent that who uses it can read",
       run({ channels }, who) {
         const chats = chatsOf(channels, who);
         // What is not for everybody in a channel has a `child`, so whoever reads a summary can read all that it comes from.

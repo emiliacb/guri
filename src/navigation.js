@@ -13,9 +13,11 @@ import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
+import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen } from "./links.js";
+import { isAgent } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -71,7 +73,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek,view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
+    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -93,11 +95,14 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const quoting = createQuoting({ app });
   const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
+  const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
-  /** A channel inside the conversation with an agent is a chat, and what is written is its goal. */
+  /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
   app.onGoal = (place, stays) => {
-    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+    const who = place.startsWith("@") ? place.slice(1).split("/")[0] : undefined;
+    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${who}`], ["I do it", true]] : [[`Create ${place}`]];
+    seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
     redraw();
   };
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
@@ -336,6 +341,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function escape() {
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
+    if (inText && telling.now()) {
+      telling.leave();
+      return true;
+    }
     if (inText && picked === undefined && quoting.now()) quoting.leave();
     else if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
     release();
@@ -440,7 +449,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
         go(state.to);
         if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
       }
-      if (text && !place && !text.startsWith("/") && !quoted && question.submit(text)) return redraw();
+      if (text && !place && !text.startsWith("/") && !quoted && (telling.submit(text) || question.submit(text))) return redraw();
       if (text) send(text, quoted);
     } catch (error) {
       field.set(text);
@@ -541,7 +550,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     done: () => done?.text,
     picked: () => picked,
     /** What withOpened() says of what threadOf() gives. */
-    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id)),
+    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name),
     /** What there is while no conversation is open, as recentOf() says. */
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
@@ -555,6 +564,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     options: sides.options,
     center,
     question,
+    telling,
     quoting,
     /** A click on what a message quotes. */
     find,
@@ -568,8 +578,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     placeholder() {
       if (editing.now()) return "";
       if (state.channel === null && !app.placeName(state.to)) return "Message…";
+      if (telling.shown()) return telling.placeholder() ?? "";
       const { state: is } = byId(app.places(), state.channel)?.progress ?? {};
-      return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
+      return { needs: question.shown()?.choices.length ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
     hints() {
