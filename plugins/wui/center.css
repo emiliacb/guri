@@ -268,7 +268,6 @@
 .change .open { gap: 8px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: var(--corner); text-align: left; }
 .change .open:disabled { padding-left: 30px; color: inherit; }
 .change .open .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
-.change .open[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .change .versions:not(:empty) { margin: 4px 0 12px 30px; }
 [data-by="keys"] .change .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .change .open .icon { transition: none; } }

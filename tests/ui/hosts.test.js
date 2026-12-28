@@ -202,7 +202,7 @@ test("an agent with a profile that the owner has not accepted says it there, als
   guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
   guri.onChange();
   await named("Gateway computer cannot be used now");
-  await click("#under .host");
+  await click("#where .host");
   await has(".menu .item", "Gateway computer · cannot be used now");
   await browser.still();
   await click(".menu .item", "Gateway computer · cannot be used now");

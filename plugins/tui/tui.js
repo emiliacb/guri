@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -362,7 +362,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
     const host = app.host(state.channel ?? state.to);
-    if (host && !view) status.push({ text: paint(host.missing ? 31 : 90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
+    if (host && !view) status.push({ text: paint(host.missing ? 31 : 90, `${short(clean(host.title), 24)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));

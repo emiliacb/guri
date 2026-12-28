@@ -3,7 +3,7 @@ import { avatar } from "./avatar.js";
 import { createAgents } from "./agents.js";
 import { button, element, hide, named, say } from "./element.js";
 import { smallField } from "./field.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { jobNode, partNode, talkNode, updateJob, updateTalk } from "./jobs.js";
 import { isNew } from "./keep.js";
 import { newsDot } from "./news.js";
@@ -38,7 +38,7 @@ function updateRoot(node, { title, alert, unseen }) {
 
 /** The title of a group of a view. */
 function headerNode() {
-  const open = button("open", "open", icon("chevron-down", { size: 13 }), element("span", "name"), element("small", "total"));
+  const open = button("open", "open", arrow(13), element("span", "name"), element("small", "total"));
   return element("div", "row status", open);
 }
 
@@ -72,7 +72,7 @@ function updateChannel(node, row, app) {
   if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
-    ...(more ? [named(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside")] : []),
+    ...(more ? [named(button("unfold", "act turn", arrow(15)), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
 }
