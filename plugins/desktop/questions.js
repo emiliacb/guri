@@ -1,5 +1,6 @@
 /** What an agent asks to go on, over the field: one question at a time. What was answered until now is in createQuestion(). */
 import { CORNER, LOW, around, avatar, button, col, icon, row, text } from "./elements.js";
+import { WORDS } from "./thread.js";
 
 /** With nothing written the numbers choose, and the arrows with Enter. */
 export const questionKeys = ({ choices }) => Object.fromEntries(["up", "down", "enter", ...choices.map(({ number }) => number).filter((number) => number < 10).map(String)].map((key) => [key, ["press", key]]));
@@ -25,3 +26,11 @@ export function questionTree(app, { text: asked, why, many, failed, step, choice
         col({ grow: 1, basis: 0, shrink: true }, text(title, { size: 14.5, line: 20.3, weight: 500, wrap: true }), note && text(note, { size: 13, line: 17.55, color: "quiet", wrap: true })))))),
     after.length > 0 && row({ gap: 6, wide: true, end: true, px: 1, pt: 10 }, after.map(({ title, ring, do: action }) => button(title, action, KINDS[title], { key: `question ${title}`, lead: ring && around(-1, CORNER.medium - 1) })))));
 }
+
+/**
+ * How a chat between two people is, and what they can say of it.
+ * @param {any} telling what shown() of createTelling() gives
+ */
+export const tellingTree = ({ says, choices }) => row({ key: "telling", wide: true, minh: 26, gap: 6, pl: WORDS, role: "status", label: says },
+  text(says, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }),
+  choices.map(({ title, primary }, i) => button(title, ["tell", i], primary ? "primary" : "", { small: true, key: `tell ${title}` })));
