@@ -43,7 +43,7 @@ test("the terminal marks the channels with something new, and the one that hides
   await shows(/#terminal +● ▾/);
   write("sales/deep", "four");
   guri.send("hello", { channel: "guri/emilia", author: "emilia" });
-  await shows(/@guri +● /);
+  await shows(/ guri +● /);
 });
 
 test("a channel is seen only while the terminal has the focus", async () => {
@@ -157,16 +157,16 @@ test("the terminal notifies of what is not in front, and a message cannot write 
   await until(() => guri.attention.isLooking("emilia", guri.channelId("terminal")));
   terminal.output = "";
   write("terminal", "@emilia here");
-  await terminal.sees("@emilia here");
+  await terminal.sees("@Emilia here");
   guri.attention.setLevel("emilia", guri.channelId("sales"), "");
   write("sales", "not for her");
   write("sales", "@emilia\x1b]0;broken\x07 look");
-  await until(() => terminal.output.includes("\x1b]777;notify;ana named you in #sales;@emilia look\x07"), () => JSON.stringify(terminal.output.slice(-900)));
+  await until(() => terminal.output.includes("\x1b]777;notify;ana named you in #sales;@Emilia look\x07"), () => JSON.stringify(terminal.output.slice(-900)));
   expect(terminal.output.match(/\x1b\]777/g)).toHaveLength(1);
   expect(terminal.output).not.toContain("\x1b]0;");
   await terminal.press(BLUR);
   write("terminal", "@emilia again");
-  await until(() => terminal.output.includes("ana named you in #terminal;@emilia again"));
+  await until(() => terminal.output.includes("ana named you in #terminal;@Emilia again"));
 });
 
 test("the browser notifies when the person allowed it, and a click goes to the channel", async () => {
@@ -195,7 +195,7 @@ test("the browser notifies when the person allowed it, and a click goes to the c
   await browser.press("Escape");
   write("sales", "@emilia <b>second</b>");
   await until(async () => (await told()).length);
-  expect(await told()).toEqual([["ana named you in #sales", "@emilia <b>second</b>", false]]);
+  expect(await told()).toEqual([["ana named you in #sales", "@Emilia <b>second</b>", false]]);
   await browser.value("told[0].onclick()");
   await browser.opens("#sales");
   await until(() => unseen("sales") === 0);

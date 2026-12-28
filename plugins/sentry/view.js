@@ -1,4 +1,5 @@
 /** The errors in the screens of a person: the list, one of them, and what they change of it in Sentry. */
+import { shownName } from "guri/ui";
 import { accountOf } from "./sentry.js";
 import { list, one, update, people, wrong } from "./client.js";
 
@@ -74,7 +75,8 @@ const shortOf = (place) => place.split("/").slice(-2).join("/");
 
 async function opened({ issue, event }, { call }) {
   const { id, shortId, title, status, count, userCount, firstSeen, lastSeen, project, assignedTo, permalink } = issue;
-  const bots = (await call("GET /agents")).filter(({ model }) => model);
+  const everybody = await call("GET /agents");
+  const bots = everybody.filter(({ model }) => model);
   const change = (name, input) => ({ title: name, path: "PATCH /sentry/issues/:issue", input: { issue: id, ...input } });
   const isOpen = status === "unresolved";
   const failures = failuresOf(event);
@@ -84,7 +86,7 @@ async function opened({ issue, event }, { call }) {
     rows: [
       { id: "back", title: "Back to all the errors", actions: [showing("go back")] },
       ...inGroup("What to do", [
-        ...bots.map(({ name }) => ({ id: `ask ${name}`, title: `Ask @${name} to solve it`, text: "In a channel of its own", actions: [{ title: "ask", path: "POST /sentry/issues/:issue/chats", input: { issue: id, agent: name } }] })),
+        ...bots.map(({ name }) => ({ id: `ask ${name}`, title: `Ask ${shownName({ agents: () => everybody }, name)} to solve it`, text: "In a channel of its own", actions: [{ title: "ask", path: "POST /sentry/issues/:issue/chats", input: { issue: id, agent: name } }] })),
         isOpen ? { id: "resolve", title: "Resolve it", text: "For everybody in Sentry", actions: [change("resolve", { status: "resolved" })] } : { id: "reopen", title: "Open it again", text: `It is ${status}`, actions: [change("open again", { status: "unresolved" })] },
         { id: "assign", title: "Assign it", text: assignedTo?.name ?? "Nobody has it", actions: [showing("assign", { issue: id, people: true })] },
       ]),

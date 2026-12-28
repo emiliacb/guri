@@ -86,8 +86,8 @@ describe("with Channels and Favorites among the links", () => {
   });
 
   test("and in the terminal", async () => {
-    /** Where a text is, from a column of the screen on. */
-    const spot = (words, from = 0) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.indexOf(words, from) >= 0); return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`; };
+    /** Where a text is, from a column of the screen on, and not in the tabs of the agents, which have the same names. */
+    const spot = (words, from = 0) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.indexOf(words, from) >= 0 && !row.includes(" All ")); return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`; };
     const sees = (...what) => until(() => spot(...what), terminal.seen);
     const carry = async (from, to) => terminal.press(PRESS(from), MOVE(to), LEAVE(to));
     const wide = terminal.seen().split("\n").find((row) => row.includes("│")).indexOf("│");
@@ -104,15 +104,15 @@ describe("with Channels and Favorites among the links", () => {
     await carry(spot("#sales", wide), spot("Direct messages"));
     await areKept("");
     await sees("Drag here", wide);
-    await carry(spot("@helper"), spot("Drag here", wide));
+    await carry(spot("helper"), spot("Drag here", wide));
     await areKept("helper/emilia");
-    await sees("@helper", wide);
-    await carry(spot("@ana"), spot("@helper", wide));
+    await sees("helper", wide);
+    await carry(spot("ana"), spot("helper", wide));
     await areKept("ana/emilia helper/emilia");
-    await until(() => spot("@ana", wide) && spot("@helper", wide), terminal.seen);
-    await carry(spot("@ana", wide), spot("@helper", wide));
+    await until(() => spot("ana", wide) && spot("helper", wide), terminal.seen);
+    await carry(spot("ana", wide), spot("helper", wide));
     await areKept("helper/emilia ana/emilia");
-    await carry(spot("Board"), spot("@helper", wide)); // a part goes nowhere there
+    await carry(spot("Board"), spot("helper", wide)); // a part goes nowhere there
     await Bun.sleep(100);
     expect(guri.config.sidebars.emilia.places.left.flat()).toContain("GET /board");
   });
@@ -158,17 +158,17 @@ describe.skipIf(!findProgram())("in the window", () => {
     await areKept("sales");
     await desktop.press("Favorites");
     await until(async () => !(await spot("#website")).length && (await spot("#sales")).length, desktop.shown);
-    await carry("#sales", inSide("@helper"));
+    await carry("#sales", inSide("helper"));
     await areKept("");
     await desktop.sees("Drag here");
-    await carry("@helper", async () => {
+    await carry("helper", async () => {
       const { x, y } = (await spot("Leave it here"))[0];
       return { x, y };
     });
     await areKept("helper/emilia");
-    await carry("@ana", inColumn("@helper"), -4);
+    await carry("ana", inColumn("helper"), -4);
     await areKept("ana/emilia helper/emilia");
-    await carry("@ana", inColumn("@helper"), 6);
+    await carry("ana", inColumn("helper"), 6);
     await areKept("helper/emilia ana/emilia");
   }, 15_000);
 });

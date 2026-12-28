@@ -4,6 +4,7 @@
  * with a message for each file that they moved there.
  */
 import { NAMES, isPath } from "guri";
+import { shownName } from "guri/ui";
 import { bucketFor, inMachine } from "./files.js";
 import { folderOf } from "./folder.js";
 import { placeOf } from "./owners.js";
@@ -114,8 +115,8 @@ const KINDS = new Map(Object.entries({
 }).flatMap(([icon, ends]) => ends.split(" ").map((end) => [end, icon])));
 const kindOf = (name) => KINDS.get(name.toLowerCase().split(".").at(-1)) ?? "file";
 const sizeOf = (size) => size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`;
-const rowOf = ({ id, bot, by, from, name, size, at, place, conversation, isMoved, inBucket: isThere }, me) => ({
-  id, title: name, icon: kindOf(name), facts: [`@${bot} for @${by}`, place, sizeOf(size)], at,
+const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, isMoved, inBucket: isThere }, me) => ({
+  id, title: name, icon: kindOf(name), facts: [`${shownName(app, bot, at)} for ${shownName(app, by, at)}`, place.startsWith("@") ? shownName(app, place.slice(1), at) : place, sizeOf(size)], at,
   actions: [
     { ...(isThere ? { title: "open it", path: "POST /files/:id/open", open: true } : { title: "download it", path: "GET /files/:id/file", save: true }), input: { id } },
     { title: "go to its conversation", path: "GET /channels/:channel", input: { channel: conversation }, key: "g" },
@@ -136,14 +137,14 @@ const folderRow = ({ id }, title, inside, count) => ({
 });
 
 /** The folders by their name and then the files, the newest first. */
-function treeOf({ channels, files }, above, me) {
+function treeOf({ app, channels, files }, above, me) {
   const inside = channels.filter(({ path }) => path.startsWith(`${above.path}/`) && !path.slice(above.path.length + 1).includes("/"));
   return [
     ...inside.map((one) => {
       const within = channels.filter(({ path }) => `${path}/`.startsWith(`${one.path}/`)).map(({ id }) => id);
-      return folderRow(one, one.path.slice(above.path.length + 1), treeOf({ channels, files }, one, me), files.filter(({ channel }) => within.includes(channel)).length);
+      return folderRow(one, one.path.slice(above.path.length + 1), treeOf({ app, channels, files }, one, me), files.filter(({ channel }) => within.includes(channel)).length);
     }),
-    ...files.filter(({ channel }) => channel === above.id).sort((a, b) => b.at - a.at).map((one) => rowOf(one, me)),
+    ...files.filter(({ channel }) => channel === above.id).sort((a, b) => b.at - a.at).map((one) => rowOf(app, one, me)),
   ];
 }
 
@@ -151,7 +152,9 @@ function treeOf({ channels, files }, above, me) {
 async function rowsFor(who, goesOut) {
   const { root, channels, files } = await placesOf(who);
   const seen = files.filter((one) => goesOut || !one.inBucket);
-  return treeOf({ channels, files: seen }, channels.find(({ path }) => path === root) ?? { path: root }, placeOf(who));
+  const everybody = seen.length ? await who.call("GET /agents") : []; // only for their names
+  const app = { agents: () => everybody };
+  return treeOf({ app, channels, files: seen }, channels.find(({ path }) => path === root) ?? { path: root }, placeOf(who));
 }
 
 const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => ({ id, title, folds, actions, ...(inside && { inside: onlyNames(inside) }) }));

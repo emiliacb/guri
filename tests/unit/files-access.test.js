@@ -46,7 +46,7 @@ test("a file of a channel is of who can read it, when they ask for it, and only 
   await emilia.ask(`PUT /channels/${channel}/members/ana`);
   const [seen] = await rows(ana);
   expect([seen.id, seen.title, await download(ana, row)]).toEqual([row.id, "secret-plan.txt", 200]);
-  expect((await ana.ask("GET /files")).rows[0].facts).toEqual(["@guri for @emilia", "#plans", "4 B"]);
+  expect((await ana.ask("GET /files")).rows[0].facts).toEqual(["guri for emilia", "#plans", "4 B"]);
   expect((await ana.ask(`GET /messages?channel=${channel}`)).find(({ id }) => id === row.id).content.attached).toEqual({ about: "4 B", does: "save", path: "GET /files/:id/file" });
   expect(titles(row)).toContain("stop sharing it");
   expect(titles(seen)).not.toContain("stop sharing it");

@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, and what that channel is for. */
-import { channelText, headOf, renamesHere, titleOf } from "guri/ui";
+import { channelText, headOf, renamesHere, shownPlace } from "guri/ui";
 import { columnButton } from "./column.js";
 import { CORNER, LOW, avatar, badge, col, icon, iconButton, row, space, text } from "./elements.js";
 
@@ -14,12 +14,12 @@ function crumbs(app, name, renames, field) {
     const path = parts.slice(0, i + 1).join("/");
     const last = i === parts.length - 1;
     const place = !last && app.places().find((one) => one.name === path);
-    const said = titleOf(app.views(), path);
-    const isPage = said !== path;
+    const said = shownPlace(app, path);
+    const isPage = !path.startsWith("@") && said !== path;
     const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
     const slash = i > 0 && row({ w: 21, center: true }, text("/", { color: "quiet", size: 15, track: -0.01 }));
     if (last && field) return [slash, sign, field];
-    const shown = text(isPage ? said : i ? part : part.slice(1), { pt: 2, size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
+    const shown = text(isPage ? said : i ? part : said.replace(/^#/, ""), { pt: 2, size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
     const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, do: ["go", place.id] };
     return [slash, row({ h: 32, px: 6, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
@@ -28,7 +28,7 @@ function crumbs(app, name, renames, field) {
 /** What is below the header, as `wide` as the conversation: the goal of the channel with its date, and where a chat was asked. */
 export function goalTree(app, wide) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
-  const { goal, asked } = headOf(app.places(), app.state.channel, app.views());
+  const { goal, asked } = headOf(app, app.state.channel);
   const wants = [goal, channel && channelText({ deadline: channel.deadline })].filter(Boolean).join(" · ");
   return (wants || asked) && row({ key: "goal", h: 32, px: 20, pb: 1, wide: true, center: true, sides: [0, 0, 1, 0] }, col({ h: 31, wide: true, maxw: wide },
     row({ pin: [0, 0, 0, wants ? 0 : -4], gap: 7 },

@@ -27,9 +27,9 @@ const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true,
 
 /** The button of the place, apart from the rest because it changes with each letter that is written in it. @param {{ small?: any, written: string, bar: number }} how the small field that is open, what it has, and how wide the bar is */
 export function placeTree(app, how) {
-  const { title, name, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
+  const { name, face, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
   return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
-    mark: own ? icon(own, { size: 14 }) : avatar(app, title, 14) }, how);
+    mark: own ? icon(own, { size: 14 }) : avatar(app, face, 14) }, how);
 }
 
 /** The button of the `computer`, apart too because its words count the seconds while one starts. */
@@ -50,7 +50,7 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
   const name = app.titleOf(state.channel ?? state.to);
   const work = app.work(state.channel);
   const stops = !written.trim() && Boolean(work);
-  const waits = Boolean(written.trim() && work && (name.startsWith("@") || written.includes(`@${work.bot}`)));
+  const waits = Boolean(written.trim() && work && (app.placeName(state.channel).startsWith("@") || written.toLowerCase().includes(`@${work.bot}`)));
   const label = stops ? waiting.length ? "Stop, and send what waits" : "Stop what the agent is doing" : "Send";
   const off = !stops && !written.trim();
   const add = iconButton("plus", "Add", ["add"], { key: "add" });

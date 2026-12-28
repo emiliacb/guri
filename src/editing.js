@@ -1,6 +1,7 @@
 /**
  * Changing a message that is already written, in the input. What was written there comes back after. The browser loads this file too.
  */
+import { shownName, shownPlace } from "./who.js";
 
 /** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. One that is `locked` is of somebody else, for a guest. */
 export const canEdit = ({ person, edited, locked, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !locked && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
@@ -37,8 +38,8 @@ export const halfOf = ({ state }, { id, edited, content: { text } }) => state.ha
 export function keepHalf({ state }, id, half) { state.half = { ...state.half, [id]: half }; }
 
 /** Says that a change was not saved to who is not looking at its message anymore. Its `half` is there. */
-export function tellUnsaved({ state, titleOf }, channel, problem) {
-  state.notice = `What you changed in ${titleOf(channel)} was not saved, and it is there when you change that message again. ${problem}`;
+export function tellUnsaved(app, channel, problem) {
+  app.state.notice = `What you changed in ${shownPlace(app, app.placeName(channel))} was not saved, and it is there when you change that message again. ${problem}`;
 }
 
 /**
@@ -102,7 +103,7 @@ export function createEditing({ app, field, redraw }) {
         const theirs = await saveText(app, mine, text, mine.versions);
         if (theirs) {
           mine.versions = theirs.edited.versions;
-          problem = `${theirs.edited.author} changed it before you`;
+          problem = `${shownName(app, theirs.edited.author)} changed it before you`;
           state.notice = `${problem}. Look at it above, and save again to leave yours`;
         } else {
           keepHalf(app, mine.id);
