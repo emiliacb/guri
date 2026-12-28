@@ -20,7 +20,7 @@ const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
 const ANYWAY = "Go on anyway";
 const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waiting: "blocked", stopped: "blocked", done: "done" }; // one that is archived is in none
-const COLUMNS = ["to do", "in progress", "blocked", "done"];
+export const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true } | { came: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered`, and only theirs says that its time `came` */

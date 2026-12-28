@@ -19,7 +19,7 @@ export function createRetitle() {
 }
 
 /**
- * What the field of another name of the channel on the screen asks. A page is read by its title, and its name is in lowercase.
+ * What the field of another name of the channel on the screen asks. A page is read by its title.
  * @param {(path: string, input: object) => Promise<any>} edit asks the gateway for the change
  */
 export function renameOf(app, id, edit) {
@@ -27,7 +27,7 @@ export function renameOf(app, id, edit) {
   const title = titleOf(app.views(), path);
   const isPage = title !== path;
   const start = isPage ? title : path.split("/").at(-1).replace(/^[@#]/, "");
-  const save = async (text) => (isPage ? text.toLowerCase() === start.toLowerCase() : text === start) || edit("PATCH /channels/:channel", { channel: id, name: isPage ? text.toLowerCase() : text });
+  const save = async (text) => text === start || edit("PATCH /channels/:channel", { channel: id, name: text });
   return { id, start, hint: "new name", save };
 }
 

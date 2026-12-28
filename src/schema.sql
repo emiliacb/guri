@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What the messages, the agents and the screens keep.
   id INTEGER PRIMARY KEY,
   -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
+  -- They are kept as they were written, and places.js says which ones are good and which ones are the same place, like Sales and sales.
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   -- One that was deleted stays as the first level, a dot and its id, like wiki/.12, with nothing in its messages, so no other one gets its id.

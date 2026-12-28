@@ -83,8 +83,8 @@ test("in the browser a channel gets its name in its row, also with a key", async
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "r", code: "KeyR", windowsVirtualKeyCode: 82, modifiers: 2 });
   await fieldHas("trip");
   await shot("rename");
-  await browser.write("Long");
-  await until(async () => (await said()).includes("a name can only have"), "the error");
+  await browser.write("Lоng");
+  await until(async () => (await said()).includes("cannot mix"), "the error");
   await browser.value("document.activeElement.select()");
   await browser.write("long trip");
   await until(() => guri.exists("terminal/long trip"));
@@ -145,9 +145,9 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
   await browser.clickOn("#where .place", "terminal");
   await fieldHas("terminal/a new place");
-  await browser.write("#terminal/Not this");
+  await browser.write("#terminal/Not] this");
   await until(() => browser.value('document.querySelector(".places .options").innerText === "Nothing has that name"'), "a name that cannot be made is not offered");
-  expect(await small()).toBe("#terminal/Not this");
+  expect(await small()).toBe("#terminal/Not] this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
   await until(async () => (await drawer()).endsWith(">sales"), drawer);

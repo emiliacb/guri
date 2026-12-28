@@ -310,8 +310,8 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
   function ask({ start = "", ...options } = {}) {
     const { renames: channel, inside } = options;
-    const rename = (name) => name === start.toLowerCase() || edit("PATCH /channels/:channel", { channel, name });
-    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name.toLowerCase()) : create(name, inside) };
+    const rename = (name) => name === start || edit("PATCH /channels/:channel", { channel, name });
+    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name) : create(name, inside) };
   }
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
