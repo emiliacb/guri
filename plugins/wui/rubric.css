@@ -1,4 +1,4 @@
-/* Rubric 5e60f7b, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 1ae9277, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -226,6 +226,11 @@
 .rubric .rubric-box { display: table-cell; min-width: 3em; padding: 0.15em 0.6em; border: 1px solid var(--rubric-line); vertical-align: top; }
 .rubric .rubric-header .rubric-box { background: var(--rubric-fill); }
 .rubric .rubric-table.rubric-blank { display: none; }
+.rubric .rubric-wide { display: grid; grid-template-columns: var(--columns); overflow-x: auto; scrollbar-width: none; }
+.rubric .rubric-wide:not(:has(+ .rubric-row)) { scrollbar-width: thin; scrollbar-color: var(--rubric-line) transparent; }
+.rubric .rubric-wide .rubric-box { display: block; box-sizing: border-box; border-width: 0 1px 1px 0; }
+.rubric .rubric-wide .rubric-box:not(.rubric-box ~ .rubric-box) { border-left-width: 1px; }
+.rubric .rubric-wide.rubric-header .rubric-box { border-top-width: 1px; }
 
 /* A bullet and a box are drawn over the letters that they stand for, in a place of the same width, so nothing moves when these are seen. */
 .rubric :is(.rubric-bullet, .rubric-task) { display: inline-block; width: 0.7em; text-align: center; white-space: pre; }

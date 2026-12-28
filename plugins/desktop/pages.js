@@ -38,9 +38,6 @@ function markLines(nodes, text) {
   return nodes;
 }
 
-/** A code takes all the width, a table as much as it needs, and what is read stays in the middle. */
-const placed = (node) => node.t === "table" ? row({ wide: true, center: true }, { ...node, column: WIDEST }) : node.fill === "raised" ? node : middle(node);
-
 /** The text, where each heading is something to go to. */
 function bodyNodes(app, { text: message }, text, chosen) {
   let headings = 0;
@@ -48,7 +45,7 @@ function bodyNodes(app, { text: message }, text, chosen) {
     if (node.role !== "heading") return node;
     const key = `heading ${headings++}`;
     return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, CORNER.medium), node));
-  }).map(placed);
+  }).map(middle);
 }
 
 /** What the page says, or the field where it is `written`. */
@@ -81,7 +78,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     retyped || (page && !page.archived ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", here.channel] }, name) : name),
     page && row({ w: 122 })); // the buttons of the corner are over it
   const listed = isWide && !isClosed && page?.outline.length > 0;
-  const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // nothing goes under the list, and opening it moves nothing
+  const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // the buttons of a table go out of the text. Nothing goes under the list, and opening it moves nothing
   // Nothing moves them: not the list, and not the writing.
   const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));

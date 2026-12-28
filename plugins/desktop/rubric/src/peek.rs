@@ -1,4 +1,4 @@
-// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! The card of a link that is among other words, seen while the mouse rests on the link.
 use std::ops::Range;
 use std::time::Duration;
