@@ -39,6 +39,17 @@ test("nothing is imported or declared without using it", () => {
   expect(unused).toEqual([]);
 });
 
+/** The arrows say one thing in every screen, so only these draw the one that opens in place. */
+const DRAWS_ARROWS = ["src/arrows.js", "plugins/wui/icon.js", "plugins/desktop/elements.js", "plugins/desktop/icons.js"];
+const screens = files.filter(({ path }) => /^(src|plugins)\/.*\.(js|css|rs)$/.test(path) && !made(path) && !DRAWS_ARROWS.includes(path));
+
+test("the arrow of what opens or closes is the one of src/arrows.js", () => {
+  expect(wrong(screens, ({ code }) => /[▸▾▴]|chevron-(down|up)/.test(withoutComments(code)))).toEqual(["plugins/desktop/src/draw/sides.rs"]); // Rune draws the one of a section itself, and frame.rs turns it
+  // An arrow to the right goes to another view or to a list at the side.
+  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/chats.js", "plugins/desktop/filters.js", "plugins/desktop/menu.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js"]);
+  expect(wrong(screens.filter(({ path }) => path.startsWith("plugins/wui/") && path !== "plugins/wui/thread.css"), ({ code }) => /\.icon[^{}]*\{[^}]*rotate\(-?90deg/.test(code))).toEqual([]);
+});
+
 test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
   expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });

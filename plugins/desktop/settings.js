@@ -1,6 +1,6 @@
 /** The settings, in the place of the conversation: the sections at the left, and the options of the one that is open. */
 import { createPanel, isLink, saidApart, when } from "guri/ui";
-import { CORNER, LOW, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
+import { CORNER, LOW, arrow, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
@@ -21,10 +21,10 @@ const CONTROLS = {
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
     row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: CORNER.small, border: "strong", focused: "accent", fill: "raised", ...(kind === "number" && { help: `From ${min} to ${max}` }) }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
   ],
-  choice: ({ value, choices, other }, at) => choices.length && choices.every(({ color }) => color) ? [
+  choice: ({ value, choices, other }, at, isNew, isChoosing) => choices.length && choices.every(({ color }) => color) ? [
     row({ gap: 10 }, choices.map((one, i) => row({ key: `dot ${at} ${i}`, w: 20, h: 20, radius: 10, round: true, fill: one.color, role: "radio", label: one.title, help: one.title, checked: one.value === value, do: ["set", "pick", at, i] }, one.value === value && col({ pin: [-4, -4, -4, -4], radius: 14, round: true, border: "text" })))),
     other && small("Another", ["set", "other", at]),
-  ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), icon("chevron-down", { size: 13 }))],
+  ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), arrow(isChoosing, { size: 13 }))],
   switch: ({ title, value, now }, at) => [now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys }, at) => [small(keys, ["set", "wait", at])],
@@ -39,10 +39,10 @@ const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
 function optionNode(option, at, first, now, who) {
   const { title, help, note, type, kind, value } = option;
-  const { isNew, isWaiting, problem, form } = now;
+  const { isNew, isChoosing, isWaiting, problem, form } = now;
   return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, who && avatar(who.app, title),
     col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }), type === "meters" && option.meters.length > 0 && row({ gap: 24, pt: 8, wide: true }, option.meters.map(meterNode))),
-    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew).map((node) => node && { ...node, label: node.label && node.t === "row" ? `${node.label}: ${title}` : node.label }))), form);
+    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" ? `${node.label}: ${title}` : node.label }))), form);
 }
 
 /**
@@ -124,7 +124,8 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const isHere = writing?.name === option.name;
     const isWaiting = waiting === option.name;
     const drawn = option.type === "keys" ? { ...option, keys: isWaiting ? "Press the keys…" : signs(shortcuts.textOf(option.value)) } : option;
-    return optionNode(drawn, shown.push(option) - 1, first, { isWaiting, isNew: isNew(option), problem: problems.get(option.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, who);
+    const at = shown.push(option) - 1;
+    return optionNode(drawn, at, first, { isChoosing: menu.isAt(`choose ${at}`), isWaiting, isNew: isNew(option), problem: problems.get(option.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, who);
   };
 
   const does = {
@@ -202,7 +203,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), icon("chevron-right", { size: 15, turn: isOpen ? 90 : 0 }))),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), arrow(isOpen, { size: 15 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "back", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }

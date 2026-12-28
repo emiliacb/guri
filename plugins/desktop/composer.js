@@ -1,5 +1,5 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
-import { CORNER, FLOATING, button, choiceNode, col, icon, iconButton, quoteNode, row, text } from "./elements.js";
+import { CORNER, FLOATING, arrow, button, choiceNode, col, icon, iconButton, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
 /** The commands and the names that fit what is written. */
@@ -32,7 +32,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
       over && col({ wide: true, pb: 6 }, over),
       col({ h: 24, wide: true },
         // The name and the + begin to be seen in the same line, 16 from the border of the field.
-        row({ pin: [0, 8, null, 8], h: 24, gap: 4 }, row({ key: "place", h: 24, gap: 4, radius: CORNER.small, px: 8, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })),
+        row({ pin: [0, 8, null, 8], h: 24, gap: 4 }, row({ key: "place", h: 24, gap: 4, radius: CORNER.small, px: 8, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), arrow(false, { size: 13 })),
           host && iconButton("computer", hostName, ["host"], { key: "host", help: hostName, w: 24, h: 24, ...(host.missing && { color: "bad" }) }),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),

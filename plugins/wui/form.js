@@ -2,7 +2,7 @@
 import { isLink, saidApart, withoutSpaces } from "/ui.js";
 import { openDialog, plain, questionDialog, wrapped } from "./dialog.js";
 import { element } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 
 /** A button that copies a text, and says so for a moment. */
 function copyButton(text, copy) {
@@ -53,7 +53,7 @@ function fieldNode({ name, title, help, type, value, choices, optional, same, ki
     input.style.setProperty("--rows", "4");
     input.onkeydown = (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) input.form.requestSubmit(); };
   }
-  const box = type === "choice" ? element("span", "select", input, icon("chevron-down", { size: 13 })) : long ? element("span", "writes", input) : wrapped("ui-input", input);
+  const box = type === "choice" ? element("span", "select", input, arrow(13)) : long ? element("span", "writes", input) : wrapped("ui-input", input);
   const node = element("ui-field", "", element("ui-field-label", "", title), box, ...(help && !timed ? [element("small", "", help)] : []));
   const read = () => type === "choice" ? choices[input.selectedIndex].value : timed ? input.value.replace("T", " ") : input.value;
   return { name, same, input, node, read };
