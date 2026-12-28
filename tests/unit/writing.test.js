@@ -78,9 +78,10 @@ test("what is written while it is being saved stays, and goes over what was save
   write("twelve");
   const saved = save();
   write("twelve and");
-  await saved;
+  expect(draw().isSaving).toBe(true);
+  expect(await saved).toBe(false); // so Done does not end the writing
   expect([draw().text, draw().isHalf, field.value]).toEqual(["twelve and", true, "twelve and"]);
-  await save();
+  expect(await save()).toBe(true);
   expect([sent, draw().isHalf]).toEqual([[["twelve", 1], ["twelve and", 2]], false]);
 });
 
