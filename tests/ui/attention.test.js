@@ -100,7 +100,7 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   await terminal.press("\x0f", DOWN, DOWN, DOWN);
   await terminal.chooses("Notify me of");
   await terminal.press("\r");
-  await terminal.sees("✓ As usual: only what is for me");
+  await terminal.sees("✓ As usual: only when named");
   await terminal.press(DOWN, "\r");
   await until(() => level() === "all");
 

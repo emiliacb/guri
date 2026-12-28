@@ -25,15 +25,15 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "sales,terminal");
   await open("terminal");
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename ⌃R");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R");
   expect(await value('document.querySelector(".menu .label")')).toBeNull();
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename ⌃R");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R");
   for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Notify me of");
   await press("ArrowRight");
-  await until(async () => (await items()).includes("As usual: only what is for me,All messages,"), "the levels");
+  await until(async () => (await items()).includes("As usual: only when named,All messages,"), "the levels");
   await press("ArrowDown");
   await press("Enter", "\r");
   await closed();
@@ -149,7 +149,7 @@ test("on a phone what is inside an option is inside the window", async () => {
   expect(await value('[...document.querySelectorAll(".menu")].filter((one) => one.checkVisibility()).every((one) => { const { left, right, top, bottom } = one.getBoundingClientRect(); return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight; })')).toBe(true);
   await press("Escape");
   await Bun.sleep(300);
-  await until(async () => { await press("ArrowDown"); await Bun.sleep(100); return value('[...document.querySelectorAll(".menu [data-highlighted]")].at(-1)?.innerText.startsWith("Agents")'); }, "Agents");
+  await until(async () => { await press("ArrowDown"); await Bun.sleep(100); return value('[...document.querySelectorAll(".menu [data-highlighted]")].at(-1)?.innerText.startsWith("People and agents")'); }, "who is there");
   await press("ArrowRight");
   await until(() => value('[...document.querySelectorAll("ui-menu-sub-content .item")].some((one) => one.checkVisibility() && one.innerText.startsWith("@"))'), "the agents");
   await press("ArrowRight");

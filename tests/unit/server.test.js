@@ -117,7 +117,7 @@ const ROUTES = {
   "POST /channels/terminal/archive": [undefined, 401, 400, 400],
   "GET /channels": [undefined, 401, 200, 200],
   "GET /channels/terminal": [undefined, 401, 200, 200],
-  "PUT /channels/terminal/members/ana": [undefined, 401, 200, 403],
+  "PUT /channels/terminal/members/ana": [undefined, 401, 200, 200],
   "POST /channels": [(name) => ({ channel: `room-of-${name}` }), 401, 200, 200],
   "PATCH /channels/terminal": [{ goal: "a goal" }, 401, 200, 200],
   "GET /channels/terminal/log": [undefined, 401, 200, 200],

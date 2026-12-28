@@ -472,11 +472,12 @@ export function createPaths(guri) {
       },
     },
     "PUT /channels/:channel/members/:name": {
-      by: "person bot", params: ["channel", "name?"], help: "get into a channel",
-      call: "{channel}: gets the person into a channel and moves their screen to it.",
+      by: "person bot", params: ["channel", "name?"], help: "get into a channel, or add another person to one that you are in and that is not private",
+      call: "{channel, name?}: gets the person into a channel and moves their screen to it. With name it adds another person to it, only when who asks wants that.",
       run({ channel, name }, who) {
+        if (name && nameOf(name) !== who.person) return guri.attention.add(channelOf(channel, who), nameOf(name), { by: actorOf(who), isBot: who.tool });
         checkScreen(who);
-        return moving(guri.join(channel, own(name ?? who.person, who)));
+        return moving(guri.join(channel, who.person));
       },
     },
     "POST /channels": {
