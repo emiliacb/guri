@@ -26,8 +26,10 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
+const shows = (text) => until(() => value(`Boolean(document.querySelector("#thread")?.textContent.includes(${JSON.stringify(text)}))`), "it is back", 10_000);
+
 /** Closes the gateway, writes while it is away and opens it again. @param {() => void} [between] what else happens while it is away */
-async function reopen(text, between) {
+async function reopen(text, between, back = shows) {
   await still();
   await value('sessionStorage.removeItem("emptied"), window.old = true');
   guri.close();
@@ -35,7 +37,7 @@ async function reopen(text, between) {
   between?.();
   guri.send(text, { channel: guri.channelId("sales"), author: "emilia" });
   guri.close = serve(guri);
-  await until(() => value(`Boolean(document.querySelector("#thread")?.textContent.includes(${JSON.stringify(text)}))`), "it is back", 10_000);
+  await back(text);
 }
 
 test("it goes on showing what it had, and the page stays", async () => {
@@ -99,7 +101,11 @@ test("the page is not loaded again when what it has to know gets no answer", asy
 
 test("after the database was restored, what is written then arrives", async () => {
   const [{ id }] = guri.sql("SELECT min(id) AS id FROM messages WHERE channel = $channel", { channel: guri.channelId("sales") });
-  await reopen("written in the restored one", () => guri.sql("DELETE FROM messages WHERE id > $id", { id }));
+  await reopen("written in the restored one", () => guri.sql("DELETE FROM messages WHERE id > $id", { id }), async (text) => {
+    await until(() => value('!window.old && Boolean(document.querySelector("#left .channel"))'), "it started over", 10_000);
+    await click("#left .channel .open", "sales");
+    await shows(text);
+  });
 }, 30_000);
 
 test("with another code of the page it is loaded again, and never shows the empty conversation", async () => {
