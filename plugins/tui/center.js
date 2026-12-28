@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { isMissing, lasted, mapLinks, outlineOf } from "guri/ui";
+import { arrowOf, isMissing, lasted, mapLinks, outlineOf } from "guri/ui";
 import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
@@ -48,7 +48,7 @@ const profileLines = ({ name, role, about, does }, width, { colorOf, leave, chos
 
 /** A change, with what there was before it below when it is open. */
 function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
-  const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? open ? "▾" : "▸" : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
+  const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? arrowOf(open) : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
   const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
   if (restores) had.push(rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => run(id, "r") }), "");
   return { index: id, rows: [rowOf(name), ...had] };
