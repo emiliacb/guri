@@ -16,7 +16,7 @@ export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, isSame, spotOf, without } from "./arrangement.js";
-export { MODES } from "./center.js";
+export { ADDS, MODES } from "./center.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, MISSING, completeLink, headingStart, headingsOf, isMissing, linksIn, mapLinks, markChosen, missingIn, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
@@ -264,7 +264,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function refresh(path) {
-    for (const one of [path, `${path}/pages`]) if (lists.has(one)) lists.get(one).stale = true;
+    for (const one of [path, `${path}/pages`, app.views().find((view) => view.path === path)?.short]) if (lists.has(one)) lists.get(one).stale = true;
     changed();
   }
 

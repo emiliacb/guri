@@ -51,7 +51,7 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await press(ESCAPE);
   await sees("check the mail");
   await click("stop", { after: "check the mail" });
-  await click("stop", { after: "╭" });
+  await click("Stop", { after: "╭" });
   await sees("Nothing here yet");
   await press(ESCAPE);
   await goes("#sales");
