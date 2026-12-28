@@ -8,6 +8,7 @@ import { NAME_CHARS, isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
 import { PARTS, PRESETS } from "./palette.js";
+import { fold } from "./places.js";
 
 /** What the channels have in `defaults`. The ones with a `title` are in the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
@@ -279,9 +280,19 @@ export function setPlugin(guri, name, on) {
 
 const isInside = (path, above) => `${path}/`.startsWith(`${above}/`);
 
+/** The settings of the channels, each one by its path as `placed` writes it. Of two that are of the same channel, each value of its own spelling wins, and it is private if any says so. */
+export function placedSettings(channels, placed) {
+  const all = Object.create(null); // in any other object a channel called __proto__ would lose what it has
+  for (const [path, own] of Object.entries(channels)) {
+    const at = placed(path);
+    all[at] = at in all ? { ...(at === path ? { ...all[at], ...own } : { ...own, ...all[at] }), ...((own?.private || all[at]?.private) && { private: true }) } : own;
+  }
+  return all;
+}
+
 /** What config.json has for the channels, for a path that gets one: without what is left there of another one, which it would get. Only what makes it private stays, because the owner can write it before there is a channel, and it must not begin open. */
 export const settingsFor = (guri, path) => Object.fromEntries(Object.entries(guri.config.channels)
-  .map(([one, own]) => [one, !isInside(one, path) || guri.exists(one) ? own : own?.private && { private: true }]).filter(([, own]) => own));
+  .map(([one, own]) => !isInside(fold(one), fold(path)) || guri.exists(one) ? [one, own] : [[path, ...one.split("/").slice(path.split("/").length)].join("/"), own?.private && { private: true }]).filter(([, own]) => own));
 
 /** The same when a channel changes its path, and the ones inside. */
 export function renamedSettings(guri, from, to) {

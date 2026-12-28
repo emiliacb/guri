@@ -351,7 +351,7 @@ export function createPaths(guri) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
-        const { name, profile } = editAgent({ ...changes, picture: await pictureFor(guri, picture) }, who);
+        const { name, profile } = editAgent({ ...changes, picture: picture === undefined ? undefined : await pictureFor(guri, picture) }, who); // without one nothing waits, so it is changed when the call returns
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
         return `${name}: ${profile ?? "it has no profile"}`;
       },
@@ -498,7 +498,7 @@ export function createPaths(guri) {
 
         if (picture !== undefined) needPictured(guri, path, personOf(who));
         if (given.status !== undefined && guri.agentIn(path, personOf(who))) needAdmin(who, "change the status of an agent");
-        const file = await pictureFor(guri, picture);
+        const file = picture === undefined ? undefined : await pictureFor(guri, picture); // without one nothing waits, so it is changed when the call returns
         if (name) guri.rename(id, String(name), actorOf(who));
         guri.editChannel(id, { ...given, favorite, picture: file, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));

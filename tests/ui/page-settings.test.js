@@ -12,7 +12,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugin" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, gone, has, login, mouse, open, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, press, still, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -197,6 +197,7 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   const chosen = () => value('document.querySelector(".shades").ariaValueText');
   await click("#page .setting button", "Another");
   await focused("Color");
+  await still(); // it opens growing
   expect(await chosen()).toBe(shadeAt(placeOf("#2b7a3d")));
   const before = await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage');
   const { x, y, width, height } = await value('(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(".shades").getBoundingClientRect())');

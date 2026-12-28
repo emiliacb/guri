@@ -92,17 +92,17 @@ test("in the browser the name of a person or an agent is not a button", async ()
   expect(await value('document.querySelector("#header h1 button")')).toBeNull();
 });
 
-test("in the browser a page gets another name in lowercase, and the same one in other letters asks for nothing", async () => {
+test("in the browser a page gets the name that is written, also with other capitals", async () => {
   await write("#wiki/'old name'");
   await reads("Old name");
-  await retype("OLD NAME");
+  await retype("OLD Name");
   await enter();
-  await gone("#header h1 input");
+  await reads("OLD Name");
   expect(await value('document.querySelector(".toasts").innerText')).toBe("");
-  await retype("New Name");
+  await retype("iPhone & Co.");
   await enter();
-  await reads("New name");
-  await exists("wiki/new name");
+  await reads("iPhone & Co.");
+  await until(() => guri.channels().includes("wiki/iPhone & Co."));
 });
 
 test("in the window the name is written in its place, and doing something else saves it", async () => {

@@ -12,7 +12,7 @@ import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView } from "./view.js";
 import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
-export { addressOf, pageOf, pickedIn, pictureIn, signedOf, stepped, titleOf } from "./view.js";
+export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
