@@ -214,7 +214,7 @@ export function unknownIn(config, guri) {
     ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks", "sidebars"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
-    ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),
+    ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, [...FIELDS.defaults, "only"]) : [`channels.${path}`]),
     ...Object.entries(config.plugins ?? {}).flatMap(([name, own]) => {
       if (!names.has(name)) return [`plugins.${name}`];
       const { fields, needs } = plugins.has(name) ? plugins.about(name) : {};
