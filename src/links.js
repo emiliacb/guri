@@ -1,13 +1,15 @@
-/** The links from a text to a page: [[page]], [[page#heading]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
-import { parseMarkdown, startsOf } from "./markdown.js";
+/** The links from a text to a page: [[page]], [[page#heading]], [[page#^block]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
+import { blockOf, blockText, blocksIn, linkableBlocks, parsePage, withoutIds } from "./blocks.js";
 import { bare } from "./places.js";
-import { pageOf, readView } from "./view.js";
+import { line, pageOf, readView } from "./view.js";
 
 const LINK = /!?\[\[([^[\]\n]+)\]\]/;
 const EACH = new RegExp(LINK, "g");
 const EMBED = /!\[\[([^[\]\n]+)\]\]/;
 const CODE_OR_LINK = new RegExp(`(?<!\`)(\`+)(?!\`)[^]*?(?<!\`)\\1(?!\`)|${LINK.source}`, "g");
 const MOST = 50; // options at once
+const LONGEST = 100; // letters of a block in one
+const cut = (text, size) => text.length > size ? `${[...text].slice(0, size).join("").trimEnd()}…` : text;
 
 /**
  * What is between the [[ and the ]] of a link. Without a `name` it is of the page that has it.
@@ -41,7 +43,7 @@ export const splitEmbeds = (text) => split(text, EMBED);
 export const withoutLinks = (text) => text.replace(EACH, (_, inside) => linkOf(inside).words);
 
 /** The headings of a text, in their order. The number of each one is its place here, in every screen. */
-export const headingsOf = (text) => parseMarkdown(text).filter(({ type }) => type === "heading").map(({ level, spans }) => ({ level, title: withoutLinks(spans.map((span) => span.text).join("")) }));
+export const headingsOf = (text) => parsePage(text).filter(({ type }) => type === "heading").map(({ level, spans }) => ({ level, title: withoutLinks(spans.map((span) => span.text).join("")) }));
 
 /** The titles of a text, each with how far inside it is. One alone says nothing that the title of the page does not say. */
 export function outlineOf(text) {
@@ -56,14 +58,29 @@ const isSame = (one, other) => bare(linkable(one)) === bare(linkable(other));
 /** Which one of the headings of a text a link goes to, or -1. */
 export const headingAt = (text, heading) => headingsOf(text).findIndex(({ title }) => isSame(title, heading));
 
-/** What is under a heading of a text, with it, up to the next one that is as high, and which one `at` is. Nothing if it is not there. */
+/** The id of the block that a link goes to, if what it has after its # is one. */
+const blockIdIn = (heading) => heading.startsWith("^") ? heading.slice(1).trim().toLowerCase() : undefined;
+
+/** Where in a text a link goes: `heading <which one>` or `block <id>`. Nothing if it is not there. */
+export function placeIn(text, heading) {
+  const id = blockIdIn(heading);
+  const block = id === undefined ? undefined : blockOf(text, id);
+  if (block && block.type !== "heading") return `block ${id}`;
+  const at = block ? blocksIn(text).filter(({ type }) => type === "heading").findIndex((one) => one.id === id) : headingAt(text, heading);
+  return at < 0 ? undefined : `heading ${at}`;
+}
+
+/** The block of a link, or what is under its heading, with it, up to the next one that is as high, and where it is as placeIn() says. Nothing if it is not there. */
 export function sectionOf(text, heading) {
-  const at = headingAt(text, heading);
-  if (at < 0) return undefined;
-  const starts = startsOf(text);
-  const headings = parseMarkdown(text).flatMap(({ type, level }, i) => type === "heading" ? [{ level, start: starts[i] }] : []);
-  const end = headings.find(({ level }, i) => i > at && level <= headings[at].level)?.start;
-  return { at, text: text.split("\n").slice(headings[at].start, end).join("\n").trimEnd() };
+  const at = placeIn(text, heading);
+  if (!at) return undefined;
+  const id = blockIdIn(heading);
+  if (id !== undefined) return { at, text: blockText(text, blockOf(text, id)) };
+  const levels = headingsOf(text);
+  const starts = blocksIn(text).filter(({ type }) => type === "heading");
+  const which = Number(at.slice("heading ".length));
+  const end = starts.find((_, i) => i > which && levels[i].level <= levels[which].level)?.at;
+  return { at, text: withoutIds(text).split("\n").slice(starts[which].at, end).join("\n").trimEnd() };
 }
 
 /** The path of the view that has the pages, if a plugin has one. */
@@ -87,6 +104,18 @@ export const LINKS = { name: "links", address: "/links", complete: [{ starts: "[
 /** The words that it asks for, or nothing if the path is of another plugin. */
 export const wordsAsked = (path) => path.startsWith(PATH) ? decodeURIComponent(path.slice(PATH.length)) : undefined;
 
+const MARK = `${LINKS.address}/mark?block=`;
+
+/** Writes the id of a block that was chosen, if the path is what its option had in `post`. @returns {Promise<{}> | undefined} */
+export function markChosen(app, path) {
+  if (!path?.startsWith(MARK)) return undefined;
+  return app.call(`${pagesPath(app).replace("GET", "POST")}/pages/mark`, JSON.parse(decodeURIComponent(path.slice(MARK.length)))).then(() => ({}), ({ message }) => {
+    app.state.notice = `The link goes to no block: ${message}`;
+    app.onChange();
+    return {};
+  });
+}
+
 const known = new WeakMap(); // by app, the text of the page whose headings were asked for last, while they are
 
 /** @returns {Promise<string>} */
@@ -96,8 +125,8 @@ function textOf(app, path, of) {
 }
 
 /**
- * What completes the words of a link up to the cursor: the pages, or the headings of one after its #. After the | there is nothing to choose, and it says what is written there.
- * @returns {Promise<{ options: { title: string, text: string, insert: string }[], help?: string } | { title: string, text: string }>} as Rubric takes it
+ * What completes the words of a link up to the cursor: the pages, or the headings of one after its #, or its blocks after #^. One without an id has in `post` what writes it, for when it is chosen. After the | there is nothing to choose, and it says what is written there.
+ * @returns {Promise<{ options: { title: string, text: string, insert: string, post?: string }[], help?: string } | { title: string, text: string }>} as Rubric takes it
  */
 export async function completeLink(app, words) {
   const path = pagesPath(app);
@@ -109,11 +138,15 @@ export async function completeLink(app, words) {
   if (words.includes("|")) return page ? { title: "Text shown", text: page.title } : { options: [] };
   if (words.includes("#")) {
     if (!page?.channel) return { options: [] };
-    const headings = headingsOf(await textOf(app, `${path}/pages`, page.channel));
+    const said = await textOf(app, `${path}/pages`, page.channel);
+    const id = blockIdIn(heading);
+    if (id !== undefined) return { help: "| for the text that is shown", options: linkableBlocks(said).map((block) => ({ ...block, title: cut(withoutLinks(line(block.text)), LONGEST) || block.id })).filter((block) => block.id.startsWith(id) || bare(block.text).includes(bare(id)))
+      .slice(0, MOST).map(({ id: to, title, mark }) => ({ title, text: page.title, insert: `${name}#^${to}`, ...(mark && { post: MARK + encodeURIComponent(JSON.stringify({ channel: page.channel, ...mark })) }) })) };
+    const headings = headingsOf(said);
     return { help: "| for the text that is shown", options: headings.map(({ title }) => linkable(title)).filter((title) => title && bare(title).includes(bare(heading)))
       .slice(0, MOST).map((title) => ({ title, text: page.title, insert: `${name}#${title}` })) };
   }
-  return { help: "# for a heading, | for the text that is shown", options: pages.filter(({ title, link }) => [title, link].some((one) => bare(one).includes(bare(name)))).slice(0, MOST)
+  return { help: "# for a heading, #^ for a block, | for the text that is shown", options: pages.filter(({ title, link }) => [title, link].some((one) => bare(one).includes(bare(name)))).slice(0, MOST)
     .map(({ title, link, where }) => ({ title, text: where, insert: title.toLowerCase() === link ? title : link })) };
 }
 

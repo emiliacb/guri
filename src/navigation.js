@@ -16,7 +16,7 @@ import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
-import { createLinkWords } from "./links.js";
+import { createLinkWords, markChosen } from "./links.js";
 import { isAgent } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
@@ -184,9 +184,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
     return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
-  function complete({ word, space }) {
+  function complete({ word, space, post }) {
     drawer.chosen = 0;
     field.replace(words().typed, word + (space ? " " : ""));
+    markChosen(app, post);
   }
 
   /** The lists that go in the drawer. The first one that is open is there, and the words are when the others are not. */

@@ -16,8 +16,9 @@ export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
+export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
-export { LINKS, MISSING, completeLink, headingsOf, isMissing, linksIn, mapLinks, missingIn, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { LINKS, MISSING, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, missingIn, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 export { machineLines, machineText } from "./machines.js";

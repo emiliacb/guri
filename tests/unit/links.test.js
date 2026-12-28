@@ -34,6 +34,11 @@ test("a link is completed with the pages, the headings of one after its #, and n
   expect(await inserts("inns#")).toEqual(["inns#Near", "inns#A B", "inns#Far"]);
   expect(await inserts("Hotels#fa")).toEqual(["Hotels#Far"]);
   expect(await inserts("#")).toEqual(["#Home"]);
+  const [quiet, noisy] = (await completeLink({ ...app, call: async () => ({ text: "A quiet one ^q1\n\nA [[noisy]] one" }) }, "Rome/hotels#^one")).options;
+  expect([quiet, noisy.title, noisy.insert]).toEqual([{ title: "A quiet one", text: "Hotels", insert: "Rome/hotels#^q1" }, "A noisy one", expect.stringMatching(/^Rome\/hotels#\^[a-z\d]{6}$/)]);
+  expect(JSON.parse(decodeURIComponent(noisy.post.split("=")[1]))).toEqual({ channel: 3, source: "A [[noisy]] one", nth: 0, id: noisy.insert.split("^")[1] });
+  const long = { ...app, call: async () => ({ text: `${"a".repeat(99)}🙂 and more` }) };
+  expect((await completeLink(long, "Rome/hotels#^")).options[0].title).toBe(`${"a".repeat(99)}🙂…`); // half of a letter would break the list of the window
   expect(await completeLink(app, "Hotels#Far|the f")).toEqual({ title: "Text shown", text: "Hotels" });
   expect([await inserts("Mañana#"), await inserts("none#"), await inserts("none|x")]).toEqual([[], [], []]);
   expect(await completeLink({ ...app, views: () => [] }, "hot")).toEqual({ options: [] });
