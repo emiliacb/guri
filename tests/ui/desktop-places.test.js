@@ -118,19 +118,20 @@ if (findProgram()) {
 
   test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
     guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
-    await until(() => !on("left").includes("Favorites"));
+    await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
+    await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
-    const before = sides();
-    const from = await take("Direct messages");
+    const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
+    const from = await take("Wiki"); // which can go in it
     await carry(from, [660, 400], 20);
     await until(() => on("left").includes("Favorites"));
     await mouse("move", [660, 400], 10);
-    expect(on("left").slice(-3)).toEqual(["Favorites", "Channels", "Direct messages"]);
+    expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
     await until(() => !on("left").includes("Favorites"));
     await settle();
     expect(sides()).toEqual(before);
-    expect(guri.config.sidebars?.emilia?.places).toBeUndefined();
+    expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
     guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
   });
 
