@@ -82,7 +82,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   let thread;
   let stale = true;
   let closed = false;
-  let since = 0;
   let moves = false; // whether a line of the machines changes with the time
   let queued = false;
   let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
@@ -275,7 +274,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const { left, width } = data;
     const height = stdout.rows || 24;
     const work = app.work(state.channel);
-    since = work ? since || Date.now() : 0;
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
@@ -315,7 +313,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
+    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Math.max(0, Date.now() - (work.since ?? 0))) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -516,7 +514,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     keys.write("\x05\x15"); // to the end, and everything before out
     editor.history.length = 0;
   };
-  const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
+  const timer = setInterval(() => { if (moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return () => {
     if (closed) return;

@@ -58,8 +58,8 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait, without the one that opened a chat, which is what the chat is.
- * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, busy?: boolean, waiting: number[] }[]} by channel
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, `since` when its turn began, and the messages that still wait, without the one that opened a chat, which is what the chat is.
+ * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, since?: number, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
@@ -70,7 +70,7 @@ function workRows(guri) {
     if (!work) continue;
     const row = rowOf(work.channel);
     const queued = guri.isWorking(key) ? undefined : guri.queueOf(key);
-    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued });
+    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued, since: queued ? undefined : guri.beganOf(key) });
     row.busy ||= !queued && work.type !== "command";
   }
   return [...rows.values()];
