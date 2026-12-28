@@ -241,7 +241,7 @@ export async function openBoth(mode, width, still, closed) {
     },
     /** Waits until nothing moves, and compares them. */
     async look(name, mouse = { x: width / 2, y: 2 }) {
-      await page.mouse("mouseMoved", mouse, "none");
+      for (let i = 0; i < 2; i++) await page.mouse("mouseMoved", mouse, "none"); // a button that the first one shows is only under the mouse with the next one
       const later = await opensLater(page);
       let { clock } = await window.ask({ do: "move", ...mouse, picture: file });
       if (later) {
