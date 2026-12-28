@@ -98,7 +98,7 @@ function profile(guri, { person }) {
     { options: [
       text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
       choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
-      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to", { kind: "long", value: about ?? "", change: mine("profile") }),
+      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
   ];
 }
