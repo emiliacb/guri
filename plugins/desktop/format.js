@@ -44,7 +44,7 @@ export function createFormat({ window, menu, writer, focus }) {
     pageBar() {
       const on = writer.hadKeys() ? now.on : [];
       const { title } = kindsOf(on).find(({ checked }) => checked);
-      return row({ key: "formats", wide: true, between: true, h: BAR, px: 4, gap: 1, radius: CORNER.large, border: "line", fill: "raised", shadow: LOW, scroll: "x" },
+      return row({ key: "formats", wide: true, between: true, flow: true, minh: BAR, px: 4, py: 3, gap: 1, radius: CORNER.large, border: "line", fill: "raised", shadow: LOW },
         row({ key: KIND, h: 28, minw: 100, pl: 9, pr: 7, gap: 4, between: true, radius: CORNER.small, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), arrow(menu.isAt(KIND), { size: 12 })),
         FORMATS.slice(1).map((group) => [line(3), group.map((one) => tool(one, on))]));    },
     shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: CORNER.large, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },

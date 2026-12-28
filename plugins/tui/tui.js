@@ -79,7 +79,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the channels that were opened that are on the screen
-  const retitle = createRetitle(app);
+  const retitle = createRetitle();
   let thread;
   let stale = true;
   let closed = false;
