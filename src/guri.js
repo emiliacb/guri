@@ -44,7 +44,7 @@ import { DEFAULTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, wr
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
-import { createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -968,4 +968,4 @@ export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
 export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, readJson, writeWhole };

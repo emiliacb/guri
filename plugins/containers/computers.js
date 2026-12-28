@@ -9,7 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, both, readJson, writeWhole } from "guri";
+import { Fatal, both, computerKey, readJson, writeWhole } from "guri";
 import { MAX_ERRORS, WARNING, describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
@@ -32,7 +32,6 @@ const notes = new Map();
 const NOTE_CHARS = 300;
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
-const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
 
 /** @returns {{ computers: Computer[], places: Record<string, string> }} */
 const memoryOf = (dir) => readJson(join(dir, "computers.json"), { computers: [], places: {} });
@@ -46,7 +45,7 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
-const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["at", "removed"].every((field) => ["undefined", "number"].includes(typeof one[field])) && ["undefined", "string"].includes(typeof one.text);
 
 /** How loaded a computer says it is, with only what is a load. */
 function loadSaid({ cpu, memory, disk } = {}) {
@@ -76,10 +75,10 @@ function keep(dir, id, machines) {
   const link = linkOf(id);
   if (JSON.stringify(link.machines) === JSON.stringify(machines)) return false;
   // What was said of a container is said until it stops.
-  for (const one of machines) if (one.state === "asleep" && notes.get(`${dir} ${keyOf(one)}`)?.computer === id) notes.delete(`${dir} ${keyOf(one)}`);
+  for (const one of machines) if (one.state === "asleep" && notes.get(`${dir} ${computerKey(one)}`)?.computer === id) notes.delete(`${dir} ${computerKey(one)}`);
   const computer = memoryOf(dir).computers.find((one) => one.id === id);
   // In a container that was made again nono did not run yet.
-  const made = new Map(machines.map((one) => [keyOf(one), one.made]));
+  const made = new Map(machines.map((one) => [computerKey(one), one.made]));
   const nono = computer?.nono?.filter((key) => computer.made?.[key] === undefined || !made.has(key) || made.get(key) === computer.made[key]);
   update(dir, id, { machines, nono });
   link.machines = machines;
@@ -304,8 +303,7 @@ function choose({ dir, starter, person }, key) {
 
 /** Waits for the computer of an agent, for a while. */
 async function reach(who) {
-  if (!who.bot || !who.channel || !(who.starter ?? who.person)) throw new Fatal("it is not known who a computer is for");
-  const key = keyOf(who);
+  const key = computerKey(who);
   const stopped = Promise.withResolvers();
   const stop = () => stopped.reject(who.signal.reason);
   who.signal?.addEventListener("abort", stop);
@@ -332,8 +330,8 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const link = await reach(who);
   const { promise, resolve, reject } = Promise.withResolvers();
   const id = crypto.randomUUID();
-  const { bot, channel, starter, person } = who;
-  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person };
+  const { bot, channel, starter, person, removed } = who;
+  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person, removed };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
     link.stops.add(id);
@@ -356,7 +354,7 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
  * @returns {number | boolean} when that container was made, if its computer says it
  */
 function ranIn(who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const { computers, places } = memoryOf(who.dir);
   const computer = computers.find(({ id }) => id === places[key]);
   return computer?.nono?.includes(key) ? computer.made?.[key] ?? true : false;
@@ -364,11 +362,11 @@ function ranIn(who) {
 
 /** host/computer/note: what a turn says of its container in a computer, which is shown while it is on, and whether nono runs there, which is kept. */
 export async function noteFar({ text, ran }, who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const { computers, places } = memoryOf(who.dir);
   const computer = computers.find(({ id }) => id === places[key]);
   if (!computer) return;
-  const made = links.get(computer.id)?.machines?.find((one) => keyOf(one) === key)?.made;
+  const made = links.get(computer.id)?.machines?.find((one) => computerKey(one) === key)?.made;
   if (ran === true && (!computer.nono?.includes(key) || computer.made?.[key] !== made)) update(who.dir, computer.id, { nono: [...new Set([...computer.nono ?? [], key])], made: { ...computer.made, [key]: made } });
   const said = String(text ?? "").slice(0, NOTE_CHARS);
   const place = `${who.dir} ${key}`;
@@ -398,12 +396,12 @@ export async function turnFar({ command, listener }, who) {
 export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person, machines = [] }) => machines.filter((one) => one.person === person)
   // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
   .map((one) => {
-    const said = notes.get(`${dir} ${keyOf(one)}`);
+    const said = notes.get(`${dir} ${computerKey(one)}`);
     return { ...one, ...(said?.computer === id && said.made === one.made && one.state === "on" && { text: both(one.text, said.text) }), place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined };
   }));
 
 /** host/computer/place */
 export function placeFar(_, who) {
-  const { name = "a computer" } = choose(who, keyOf(who)) ?? {};
+  const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
   return { text: describe(`in ${name}, a computer of the person`), commands: `in an environment of ${who.bot}, in ${name}` };
 }
