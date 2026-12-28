@@ -12,7 +12,7 @@ const found = (text) => {
 };
 const inClock = (ms) => ms && new Date(ms).toLocaleString("sv").slice(0, 16);
 
-test.each([["en", 0.9, 0.5], ["es", 0.9, 0.35], ["mixed", 0.9, 0.5]])("of the examples in %s that it never learned, most of what it suggests is a task", (language, precision, recall) => {
+test.each([["en", 0.9, 0.55], ["es", 0.9, 0.55], ["mixed", 0.9, 0.6]])("of the examples in %s that it never learned, most of what it suggests is a task", (language, precision, recall) => {
   const held = examples.filter((one) => one.isHeld && one.language === language);
   const tasks = held.flatMap(({ kind, text }) => found(text) ? [{ kind, was: found(text).kind }] : []);
   const right = tasks.filter(({ kind, was }) => kind === was).length;
@@ -25,6 +25,7 @@ test.each([
   ["yo me encargo de la factura", "promises", "La factura", undefined],
   ["Hi! How are you? Could you please update the budget spreadsheet by Friday? Thanks", "asks", "Update the budget spreadsheet", "2030-01-04 23:59"],
   ["che Juan, podés arreglar la impresora?", "asks", "Arreglar la impresora", undefined],
+  ["traducime la carta del abogado", "asks", "Traducime la carta del abogado", undefined], // a verb that no example has
   ["mañana te mando el invoice", "promises", "Te mando el invoice", "2030-01-03 23:59"],
 ])("%s", (text, kind, goal, until) => {
   const task = found(text);
@@ -32,7 +33,7 @@ test.each([
 });
 
 test.each([
-  "", "ok", "thanks for booking the flights", "ya te mandé el contrato", "I'll do it", "te lo mando", "can you hear me?",
+  "", "ok", "thanks for booking the flights", "ya te mandé el contrato", "anotó los gastos del viaje", "Marta compró las entradas para el sábado", "le avisé a Marta que llegamos tarde", "I'll do it", "te lo mando", "can you hear me?",
   "> can you send me the contract tomorrow", "```\ncan you send me the contract tomorrow\n```", 'she said "can you send me the contract tomorrow"',
   `can you send me the contract tomorrow ${"x ".repeat(300)}`,
 ])("nothing is suggested of %p", (text) => expect(found(text)).toBeUndefined());

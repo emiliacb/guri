@@ -2,7 +2,7 @@
 import { createClassifier, examples, fold } from "./classifier.js";
 import { timeIn } from "./times.js";
 
-const SURE = 1.5; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less
+const SURE = 1.4; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less. Chosen by cross validation over the examples that it learns, never with the held out ones
 const LONGEST = 80; // characters of a goal
 const SENTENCE = 400; // characters: what is longer is pasted
 
