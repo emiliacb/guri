@@ -495,8 +495,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     open(path) {
       at = held = marked = undefined;
       into.leave();
-      state.notice = "";
-      Object.assign(state, { center: { path }, showsColumn: false });
+      Object.assign(state, { center: { path }, showsColumn: false, notice: "" });
       if (column()?.isBeside && !app.views().some((one) => one.path === path)) {
         state.center = undefined; // what a view covered can be one of that list
         if (column()?.id !== path) state.center = { path };

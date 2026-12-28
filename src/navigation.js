@@ -540,11 +540,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     turnOpened: opened.turn,
     /** Hides the column of what is in the center, or shows it. Without room for both it opens over the text, or a terminal goes back to what the column has. */
     turnColumn() {
-      if (sides.column().isOver) return sides.closeColumn();
+      if (sides.column().isSeen) return sides.closeColumn(); // the keys can be what shows it
       if (state.isNarrow && center.goesBack()) return keys === "terminal" ? center.back() : state.showsColumn = true;
-      const hides = sides.column().isBeside; // the keys can be what shows it
       sides.close();
-      state.hidesColumn = hides;
+      state.hidesColumn = false;
     },
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },

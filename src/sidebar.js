@@ -594,10 +594,11 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       if (parts.carried()) parts.leave(true);
       side = undefined;
     },
-    /** Closes the one that is over the text, and the keys leave it too. */
+    /** Hides the column, and the keys leave it too. */
     closeColumn() {
       side = undefined;
-      state.showsColumn = false;
+      if (state.isNarrow) state.showsColumn = false;
+      else state.hidesColumn = true;
       return true;
     },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
