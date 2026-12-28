@@ -115,6 +115,8 @@ const KINDS = new Map(Object.entries({
 }).flatMap(([icon, ends]) => ends.split(" ").map((end) => [end, icon])));
 const kindOf = (name) => KINDS.get(name.toLowerCase().split(".").at(-1)) ?? "file";
 const sizeOf = (size) => size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`;
+const stopOf = ({ id, name, inBucket: isThere }) => ({ title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${isThere ? "Its links stop working" : "It is deleted from guri"}` });
+
 const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, isMoved, inBucket: isThere }, me) => ({
   id, title: name, icon: kindOf(name), facts: [`${shownName(app, bot, at)} for ${shownName(app, by, at)}`, place.startsWith("@") ? shownName(app, place.slice(1), at) : place, sizeOf(size)], at,
   actions: [
@@ -122,7 +124,7 @@ const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, is
     { title: "go to its conversation", path: "GET /channels/:channel", input: { channel: conversation }, key: "g" },
     { title: "move to a folder", path: "POST /files/:id/move", input: { id }, key: "f", fields: [{ name: "folder", title: "Folder, like trips/lisbon" }] },
     ...(isMoved ? [{ title: "take out of its folder", path: "POST /files/:id/move", input: { id }, key: "o" }] : []),
-    ...(from === me ? [{ title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${isThere ? "Its links stop working" : "It is deleted from guri"}` }] : []),
+    ...(from === me ? [stopOf({ id, name, inBucket: isThere })] : []),
   ],
 });
 
@@ -161,10 +163,19 @@ const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => 
 /** GET /files/tree, for the sidebars, which have no room for more than the names. */
 export const tree = async (_, who) => ({ rows: onlyNames(await rowsFor(who, await hasLinks(who))) });
 
+/** The ones that the person asked for where they are not anymore: they do not read them, and can only stop sharing them. */
+async function leftRows(who, goesOut) {
+  const left = (await who.call("attached/asked")).filter(({ data }) => goesOut || !data.inBucket);
+  return left.sort((a, b) => b.at - a.at).map(({ id, at, data: { name, size, inBucket: isThere } }) => ({
+    id, title: name, icon: kindOf(name), facts: ["", "", sizeOf(size)], at, status: "Where you are not anymore", stays: true,
+    actions: [stopOf({ id, name, inBucket: isThere })],
+  }));
+}
+
 /** GET /files, the view. */
 export async function list(_, who) {
   const goesOut = await hasLinks(who);
-  const rows = await rowsFor(who, goesOut);
+  const rows = [...await rowsFor(who, goesOut), ...await leftRows(who, goesOut)];
   return {
     about: goesOut ? "Shared in your conversations. A link lasts 1 hour, and opens for anyone who has it" : "Shared in your conversations",
     rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }],
