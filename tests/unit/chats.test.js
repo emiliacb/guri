@@ -196,7 +196,7 @@ test("an agent asks, and what the person answers is a message, never a command",
   await expect(async () => answer([null, " "])).toThrow("no answer");
   answer(["Year", ["red", "blue"]]);
   await settle(guri);
-  expect(lastRead()).toContain("Which price? Year\\nWhich colors? red, blue");
+  expect(lastRead()).toContain("Which price? Year\\n  Which colors? red, blue");
   expect(progressOf(guri, "helper/emilia/page").needs.text).toBe("ok");
   answer(["/clear"], progressOf(guri, "helper/emilia/page").needs.id);
   await settle(guri);
