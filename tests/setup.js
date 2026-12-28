@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
+import { setFavorite } from "../src/arranging.js";
 import { createJoin } from "../src/client.js";
 import { Guri, runProgram } from "../src/guri.js";
 import { servePlugins } from "../src/programs.js";
@@ -283,6 +284,8 @@ export async function codeFor(guri, bridge, channel = "guri/emilia", person = "e
 /** What the provider got in its last request. */
 /** Puts a view below the lists of the left sidebar, where what it has is seen. */
 export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars", { part: path, side: "left", before: null }, { person: "emilia" });
+/** Puts a channel, or a row of a view, in the favorites, or takes it out. */
+export const putFavorite = (guri, favorite, isOne = true) => setFavorite(guri, "emilia", favorite, isOne);
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */

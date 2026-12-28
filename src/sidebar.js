@@ -466,7 +466,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         isPage && app.can("member") && { title: "Delete", is: "delete", danger: true, run: () => deletePage(id, keeper.path) },
       ],
     ];
-    const ofView = () => [row.actions.map((action, i) => !action.folds && { title: capital(action.title), key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [inside]];
+    const favorite = moving.favoriteOf(row);
+    const ofView = () => [row.actions.map((action, i) => !action.folds && { title: capital(action.title), key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [favorite !== undefined && parts.favorite(favorite), inside]];
     const all = header ? [[{ title: folded ? "Unfold" : "Fold", run: () => click(where, id) }]] : row.view ? ofView() : groups();
     return inGroups(all).map((group) => group.map(drawn));
   }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { DOWN, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -20,7 +20,7 @@ async function reset() {
     say(name);
   }
 }
-const favor = (name, favorite) => guri.editChannel(guri.enter(`@${name}`, "emilia"), { favorite }, "emilia");
+const favor = (name, favorite) => putFavorite(guri, guri.enter(`@${name}`, "emilia"), favorite);
 const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path }) => path.split("/")[0]).join(" ");
 const isOrder = (wanted) => until(() => order() === wanted, order);
 
@@ -152,7 +152,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   await are("helper/emilia");
   await value('[...document.querySelectorAll("button")].find((one) => one.textContent === "Undo").click()');
   await are("helper/emilia sales");
-  for (const name of ["sales", "helper/emilia"]) guri.editChannel(guri.channelId(name), { favorite: false }, "emilia");
+  for (const name of ["sales", "helper/emilia"]) putFavorite(guri, guri.channelId(name), false);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   guri.onChange();
 }, 15_000);
@@ -208,7 +208,7 @@ test("in the terminal a row goes to the one that the mouse was on, also if other
 test("in the terminal the favorites are ordered with the mouse and with the keys", async () => {
   const favorites = () => guri.config.sidebars.emilia.favorites;
   const [sales, website] = ["sales", "website"].map((name) => guri.channelId(name));
-  for (const channel of [sales, website]) await guri.call("PATCH /channels/:channel", { channel, favorite: true }, { person: "emilia" });
+  for (const channel of [sales, website]) await guri.call("PATCH /favorites", { favorite: channel }, { person: "emilia" });
   const are = (...wanted) => until(() => favorites().join() === wanted.join(), () => `${favorites()} and not ${wanted}`);
   await until(() => { const rows = terminal.listed(); return rows.indexOf("#sales") < rows.indexOf("Channels") && rows.filter((row) => row === "#sales").length === 1; });
   await terminal.drag("#sales", "#website");
@@ -225,7 +225,7 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   const [sales, website] = ["sales", "website"].map((name) => guri.channelId(name));
   const helper = guri.enter("@helper", "emilia");
   const are = (...wanted) => until(() => favorites().join() === wanted.join(), () => `${favorites()} and not ${wanted}\n${terminal.seen()}`);
-  for (const id of [sales, website]) guri.editChannel(id, { favorite: false }, "emilia");
+  for (const id of [sales, website]) putFavorite(guri, id, false);
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
   await until(() => terminal.listed().filter((row) => row === "#sales").length === 1);
   const lift = async () => { // Favorites is there only while something is carried
@@ -252,7 +252,7 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   const [own, out] = [at("#sales"), at("Direct messages")];
   await terminal.press(PRESS(own), MOVE(out), LEAVE(out));
   await are(helper);
-  await guri.call("PATCH /channels/:channel", { channel: helper, favorite: false }, { person: "emilia" });
+  await guri.call("PATCH /favorites", { favorite: helper, out: true }, { person: "emilia" });
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
 });
 
@@ -278,7 +278,7 @@ describe.skipIf(!findProgram())("in the window", () => {
 
   beforeAll(async () => {
     await reset();
-    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: false }, "emilia"); // each name is then in one row
+    for (const channel of ids(["sales", "website"])) putFavorite(guri, channel, false); // each name is then in one row
     await desktop.open();
     await desktop.login();
     await until(async () => (await rows()).some(({ name }) => name === "helper"), desktop.shown);
@@ -337,7 +337,7 @@ describe.skipIf(!findProgram())("in the window", () => {
   test("and the favorites", async () => {
     const favorites = () => guri.config.sidebars.emilia.favorites;
     const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
-    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: true }, "emilia");
+    for (const channel of ids(["sales", "website"])) putFavorite(guri, channel);
     guri.onChange();
     await until(async () => (await rows()).filter(({ name }) => name === "#website").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
     const kept = favorites().map((id) => id === ids(["sales"])[0] ? "sales" : "website");
@@ -350,7 +350,7 @@ describe.skipIf(!findProgram())("in the window", () => {
   test("a row is left in Favorites, which opens under it, Escape leaves all as it was, and one that is taken out can be put back", async () => {
     const favorites = () => guri.config.sidebars.emilia.favorites.map((id) => guri.channelPath(id)).join(" ");
     const are = (wanted) => until(() => favorites() === wanted, () => `${favorites()} and not ${wanted}`);
-    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: false }, "emilia");
+    for (const channel of ids(["sales", "website"])) putFavorite(guri, channel, false);
     await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
     await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
     const [row, title] = ["helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));

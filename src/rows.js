@@ -4,6 +4,7 @@
  */
 import { keysOf, sidebarsOf } from "./config.js";
 import { SAVED, WORKING, opens } from "./db.js";
+import { viewWith } from "./favorites.js";
 import { sizesIn } from "./gateway.js";
 import { CLOSED } from "./sealed.js";
 import { shownName, shownPlace } from "./who.js";
@@ -126,9 +127,10 @@ export function seenBy(guri, person) {
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
 
+  const views = () => guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by));
   const sidebars = () => {
     const { places, favorites } = sidebarsOf(guri.config, person);
-    return { places, favorites: favorites.filter(reads) };
+    return { places, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
   };
 
   return {
@@ -136,7 +138,7 @@ export function seenBy(guri, person) {
       channel,
       agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
-      view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
+      view: views().map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
     messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),

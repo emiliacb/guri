@@ -1,20 +1,22 @@
-/** What each person chose for their sidebars, in config.json: where the parts are, as arrangement.js says, and their favorites, which are channels by id. */
+/** What each person chose for their sidebars, in config.json: where the parts are, as arrangement.js says, and their favorites, as favorites.js says. */
 import { LEAST_ROWS, PLACES, arranged, changed, joins, sidePartsOf, withOff } from "./arrangement.js";
+import { viewWith } from "./favorites.js";
 import { setSidebars, sidebarsOf } from "./config.js";
 import { Fatal } from "./guri.js";
 
 const MOST = 20_000; // characters of what one person can keep
+const LONGEST = 500; // of a favorite
 
 function check(isRight, says) { if (!isRight) throw new Fatal(says, 400); }
 
-/** Puts a channel among the favorites of a person, before another one or at the end, or takes it out. */
-export function setFavorite(guri, person, id, isOne, before) {
+/** Puts something among the favorites of a person, before another one or at the end, or takes it out. */
+export function setFavorite(guri, person, favorite, isOne, before) {
   guri.readConfig(); // somebody can have changed the file by hand since then
   const { favorites } = sidebarsOf(guri.config, person);
-  const rest = favorites.filter((one) => one !== id);
+  const rest = favorites.filter((one) => one !== favorite);
   const at = rest.indexOf(before);
-  if (isOne && before === undefined && favorites.includes(id)) return;
-  setSidebars(guri, person, { favorites: isOne ? rest.toSpliced(at < 0 ? rest.length : at, 0, id) : rest });
+  if (isOne && before === undefined && favorites.includes(favorite)) return;
+  setSidebars(guri, person, { favorites: isOne ? rest.toSpliced(at < 0 ? rest.length : at, 0, favorite) : rest });
 }
 
 const partsFor = (guri, saved) => withOff(saved, sidePartsOf(guri.views()));
@@ -27,14 +29,10 @@ function keep(guri, person, places) {
 /** The paths of the sidebars, which settingsPaths() adds to its own. */
 export const arrangingPaths = (guri) => ({
   "PATCH /sidebars": {
-    by: "guest", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?", "favorite?"],
-    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. link is true to be the last of the links that go first at the left, when before is the first list or null. with is the part that it is a tab with, and no view or link is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
-    run({ favorite, ...change }, { person }) {
+    by: "guest", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?"],
+    help: "change a part of your sidebars. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. link is true to be the last of the links that go first at the left, when before is the first list or null. with is the part that it is a tab with, and no view or link is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all",
+    run(change, { person }) {
       guri.readConfig();
-      if (favorite !== undefined) {
-        setFavorite(guri, person, guri.enter(String(favorite), person), true, change.before === null ? null : Number(change.before));
-        return {};
-      }
       const saved = sidebarsOf(guri.config, person).places;
       const parts = partsFor(guri, saved);
       const places = arranged(saved, parts);
@@ -55,6 +53,28 @@ export const arrangingPaths = (guri) => ({
     run({ places }, { person }) {
       check(places == null || (typeof places === "object" && !Array.isArray(places)), "places is an object, or null");
       keep(guri, person, places && arranged(places, partsFor(guri, places)));
+      return {};
+    },
+  },
+});
+
+/** The path of the favorites, with what paths.js knows of who asks. */
+export const favoritePaths = (guri, { channelOf, needPlace, personOf }) => ({
+  "PATCH /favorites": {
+    by: "guest bot", params: ["favorite", "before?", "out?"],
+    help: "put something in your favorites, order it or take it out. favorite is a channel, or a row of a view as the path of the view and the id of the row, like GET /files folder 12. before is another favorite, which it goes over, or null for the end: without it, one that is there stays where it is. With out true it leaves them",
+    call: "{favorite, before?, out?}: puts a channel in the Favorites of the person who asks, before another one of them or at the end, and with out true takes it out.",
+    run({ favorite, before, out }, who) {
+      const person = personOf(who);
+      check([undefined, null, "", true, false].includes(out), "out is true or false");
+      const read = (given) => {
+        const view = viewWith(guri.views(), given);
+        if (!view) return needPlace(channelOf(String(given ?? ""), who));
+        if (!guri.can({ person }, guri.paths.get(view.path).by)) throw new Fatal(`you cannot see ${view.title}`, 403);
+        check(given.length <= LONGEST, "that is too long");
+        return given;
+      };
+      setFavorite(guri, person, read(favorite), !out, before == null ? before : read(before));
       return {};
     },
   },

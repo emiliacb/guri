@@ -172,12 +172,12 @@ export const setRole = (guri, person, role) => changeConfig(guri, (config) => {
 export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 /**
- * What a person chose for their sidebars: the `places` of the parts, as arrangement.js says, and their `favorites`, channels by id.
- * @returns {{ places?: any, favorites: number[] }}
+ * What a person chose for their sidebars: the `places` of the parts, as arrangement.js says, and their `favorites`, as favorites.js says.
+ * @returns {{ places?: any, favorites: (number | string)[] }}
  */
 export function sidebarsOf({ sidebars }, person) {
   const { places, favorites } = sidebars?.[person] ?? {};
-  return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter(Number.isInteger))] : [] };
+  return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter((one) => Number.isInteger(one) || typeof one === "string"))] : [] };
 }
 export function setSidebars(guri, person, values) {
   changeConfig(guri, (config) => { config.sidebars = { ...config.sidebars, [person]: { ...config.sidebars?.[person], ...values } }; });

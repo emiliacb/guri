@@ -1,5 +1,6 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf, sidePartsOf } from "./arrangement.js";
+import { favoriteIn, thingOf, viewWith } from "./favorites.js";
 import { pageRows, pagesOut } from "./pages.js";
 import { byId, channelIn, viewOf } from "./view.js";
 import { shownPlace } from "./who.js";
@@ -8,7 +9,7 @@ export const headOf = (id) => `part ${id}`;
 /** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
 const isFresh = ({ part, news, unseen, unfolded }) => Boolean(part && part !== "chat" ? news : unseen > 0 || (news && !unfolded));
 /** Whether a row is only another way to a channel, whose options it has. */
-export const isAlias = (row) => ["favorite", "again"].includes(row?.apart);
+export const isAlias = (row) => row?.channel !== undefined && ["favorite", "again"].includes(row.apart);
 const WHOSE = "whose work"; // the id of the row that chooses the agent
 const isFolder = (item) => Boolean(item.actions[0]?.folds);
 
@@ -33,12 +34,27 @@ const isFolder = (item) => Boolean(item.actions[0]?.folds);
 export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver, isCarrying }) {
   const { state } = app;
 
-  /** What opens a favorite: a conversation, a chat or a page. */
+  /** Whether a row of a view is what is on the screen. */
+  function isHere(path, item) {
+    const open = state.center?.path ? state.center : state.beside;
+    const id = open?.inside ?? open?.id;
+    return id === undefined ? !state.center?.path && channelIn(item) !== undefined && channelIn(item) === state.channel : open.path === path && item.id === id;
+  }
+  /** What shows a row of a view that has more than its first action: its conversation with the rest beside it, or what a folder has. */
+  const choosing = (path, item) => (item.beside || isFolder(item)) && { chooses: () => open(path, item) };
+
+  /** The row of a channel in the favorites: a conversation, a chat or a page. */
+  function favoriteChannel(place) {
+    const view = viewOf(app.views(), place.name);
+    const isWhole = place.name === `#${view?.channel}`;
+    return { ...place, channel: place.id, ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), isHere: !state.center && !state.beside && place.id === state.channel, says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) };
+  }
+  const favoriteRow = ({ path, icon = "" }, item) => ({ ...item, view: path, parent: undefined, text: "", icon: item.icon || icon, unseen: app.unseen(channelIn(item)), isHere: isHere(path, item), ...choosing(path, item) });
   function favorites() {
-    const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).flatMap((place) => {
-      const view = viewOf(app.views(), place.name);
-      const isWhole = place.name === `#${view?.channel}`;
-      return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) }];
+    const rows = (app.me().sidebars?.favorites ?? []).flatMap((favorite) => {
+      const thing = thingOf(app, favorite);
+      const view = viewWith(app.views(), favorite);
+      return thing ? [{ ...(view ? favoriteRow(view, thing) : favoriteChannel(thing)), id: `favorite ${favorite}`, favorite, apart: "favorite" }] : [];
     });
     return { rows, note: rows.length ? "" : isCarrying() ? "Leave it here" : "Drag here what you use the most", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
@@ -78,7 +94,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   /** The items of the view in `path` as rows of a part. One that does nothing opens `whole`, if it is there. */
   function listed(part, path, items, isOpen, whole) {
-    const idOf = (id) => id === undefined ? undefined : `${part} ${id}`;
+    const idOf = (id) => id === undefined ? undefined : favoriteIn(part, id);
     const opened = items.map(channelIn);
     const marked = items.map((item, i) => ({
       ...item, id: idOf(item.id), parent: item.parent === undefined && item.status ? `/${item.status}/${part}` : idOf(item.parent), view: path, failed: app.hasFailed(opened[i]), unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0,
@@ -97,11 +113,9 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const isPlace = (item) => Boolean(item.beside) || viewOf(app.views(), app.placeName(channelIn(item)) ?? "")?.path === path;
     const kept = new Set();
     for (const item of items.filter((one) => isFolder(one) || isPlace(one))) for (let one = item; one; one = byId(items, one.parent)) kept.add(one);
-    const { inside, id } = (state.center?.path ? state.center : state.beside) ?? {};
-    const isHere = (item) => inside === undefined && id === undefined ? !state.center?.path && channelIn(item) === state.channel : item.id === (inside ?? id);
     const way = new Set();
-    for (let one = items.find(isHere); one; one = byId(items, one.parent)) way.add(one.id);
-    const { rows } = listed(part, path, items.filter((one) => kept.has(one)).map((item) => ({ ...item, text: "", isHere: isHere(item), isOnWay: way.has(item.id), ...((item.beside || isFolder(item)) && { chooses: () => open(path, item) }) })), ({ isOnWay }) => isOnWay);
+    for (let one = items.find((item) => isHere(path, item)); one; one = byId(items, one.parent)) way.add(one.id);
+    const { rows } = listed(part, path, items.filter((one) => kept.has(one)).map((item) => ({ ...item, text: "", isHere: isHere(path, item), isOnWay: way.has(item.id), ...choosing(path, item) })), ({ isOnWay }) => isOnWay);
     return kept.size || !loaded ? { isPlace, rows, isOpen: ({ isOnWay }) => isOnWay, note: error || (loaded ? "" : "…"), failed: Boolean(error) } : undefined;
   }
 
@@ -224,7 +238,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The row that is marked as the open one: the channel itself, or what it is inside of. */
   function openIn(groups) {
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
-    const favorite = !state.center && !state.beside && rows.find(({ apart, channel }) => apart === "favorite" && channel === state.channel);
+    const favorite = rows.find((row) => row.apart === "favorite" && row.isHere);
     if (favorite) return favorite;
     const center = centerOpen();
     if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));

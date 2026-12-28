@@ -1,6 +1,6 @@
 /** The parts of the sidebars in the terminal, which go where the person takes them, with the mouse and with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -12,7 +12,7 @@ const COUNT = 8;
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
-  guri.editChannel(guri.enter("@guri", "emilia"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.enter("@guri", "emilia"));
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);

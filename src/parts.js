@@ -4,6 +4,7 @@
  */
 import { arranged, changeTo, changed, frontOf, isSame, joins, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
 import { ACROSS, STEP } from "./keys.js";
+import { thingOf } from "./favorites.js";
 import { inGroups } from "./options.js";
 import { byId } from "./view.js";
 
@@ -15,7 +16,7 @@ const OTHER = { left: "right", right: "left" };
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
  * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
- * @param {(id: string) => ((before?: number | null) => void) | undefined} [options.favors] what makes the channel of a part a favorite, if it can be one
+ * @param {(id: string) => ((before?: number | string | null) => void) | undefined} [options.favors] what makes the channel of a part a favorite, if it can be one
  * @param {(id: string) => number | undefined} [options.firstOf] the channel of a part
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
@@ -44,7 +45,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   /** Whether a part can still be the tab of another one, or there is none that it goes with. */
   const isSeen = (id) => !id || (byId(all(), id) !== undefined && spotOf(places(), id).side !== "hidden");
   /** Whether Favorites has nothing and is where it is at first, where it is not seen. */
-  const isUnused = (at) => at.left[at.links.length]?.join() === "favorites" && !(saved()?.favorites ?? []).some((id) => byId(app.places(), id));
+  const isUnused = (at) => at.left[at.links.length]?.join() === "favorites" && !(saved()?.favorites ?? []).some((one) => thingOf(app, one));
   const withoutUnused = (at) => isUnused(at) ? without(at, "favorites") : at;
   /** What there is for a part that is carried. One that can be a favorite sees Favorites also while it is empty. */
   const seenBy = (id, at) => id === "favorites" || favors(id) ? at : withoutUnused(at);
@@ -137,10 +138,10 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     ]);
   }
 
-  /** What puts a channel in the favorites, or takes it out. */
-  function favorite(channel) {
-    const isOne = saved()?.favorites.includes(channel);
-    return { title: isOne ? "Remove from favorites" : "Add to favorites", is: "favorite", run: () => edit("PATCH /channels/:channel", { channel, favorite: !isOne }) };
+  /** What puts something in the favorites, or takes it out. */
+  function favorite(one) {
+    const isOne = Boolean(saved()?.favorites.includes(one));
+    return { title: isOne ? "Remove from favorites" : "Add to favorites", is: "favorite", run: () => edit("PATCH /favorites", { favorite: one, out: isOne }) };
   }
 
   return {

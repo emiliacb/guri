@@ -63,7 +63,7 @@ test("two screens of a person show the same, nobody else sees it, and two change
   await one.ask("PUT /sidebars", { places: was });
   await until(() => Boolean(mine(two, "emilia").places));
   expect(mine(two, "emilia").places).toEqual(was);
-  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }, { favorite: 9999 }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
+  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
   await close(guri);
 });
 
@@ -83,20 +83,20 @@ test("any channel can be a favorite, in the order of the person, and one that th
   const guri = createGateway();
   for (const path of ["trip", "trip/hotels"]) guri.create(path, "emilia");
   const ids = ["trip", "trip/hotels", "ana/emilia"].map((path) => guri.channelId(path));
-  for (const channel of ids) await ask(guri, "PATCH /channels/:channel", { channel: String(channel), favorite: true });
+  for (const channel of ids) await ask(guri, "PATCH /favorites", { favorite: String(channel) });
   const screen = await client(guri).login("emilia");
   const favorites = async () => (await screen.ask("GET /agents")).find(({ id }) => id === "emilia").sidebars.favorites;
   expect(await favorites()).toEqual(ids);
-  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: true });
-  await screen.ask("PATCH /sidebars", { favorite: ids[2], before: ids[0] });
+  await ask(guri, "PATCH /favorites", { favorite: String(ids[0]) });
+  await screen.ask("PATCH /favorites", { favorite: ids[2], before: ids[0] });
   expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
-  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
-  await screen.ask("PATCH /sidebars", { favorite: ids[0], before: ids[1] });
+  await ask(guri, "PATCH /favorites", { favorite: String(ids[0]), out: true });
+  await screen.ask("PATCH /favorites", { favorite: ids[0], before: ids[1] });
   expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
-  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
-  await screen.ask("PATCH /sidebars", { favorite: "@guri", before: null }); // with nothing written to it yet
+  await ask(guri, "PATCH /favorites", { favorite: String(ids[0]), out: true });
+  await screen.ask("PATCH /favorites", { favorite: "@guri", before: null }); // with nothing written to it yet
   expect((await favorites()).at(-1)).toBe(guri.channelId("guri/emilia"));
-  await ask(guri, "PATCH /channels/:channel", { channel: "@guri", favorite: false });
+  await ask(guri, "PATCH /favorites", { favorite: "@guri", out: true });
   guri.config.sidebars.emilia.favorites.push(9999);
   expect(await favorites()).toEqual([ids[2], ids[1]]);
   await close(guri);
@@ -108,11 +108,27 @@ test("a change starts from what somebody wrote by hand in the file since it was 
   const ids = ["one", "two"].map((name) => guri.create(name, "emilia"));
   const write = (mine) => writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), sidebars: { emilia: mine } }));
   write({ favorites: [ids[0]], places: { hidden: [["direct"]], links: [] } });
-  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[1]), favorite: true });
+  await ask(guri, "PATCH /favorites", { favorite: String(ids[1]) });
   expect(guri.config.sidebars.emilia.favorites).toEqual(ids);
   write({ places: { hidden: [["direct"]], links: [] } });
   await ask(guri, "PATCH /sidebars", { part: "channels", folded: true });
   expect(guri.config.sidebars.emilia.places).toMatchObject({ hidden: [["direct"]], folded: { channels: true } });
+  await close(guri);
+});
+
+test("a row of a view is a favorite with its path and its id, in the same order as the channels, and is not told while its view is not there", async () => {
+  const guri = createGateway();
+  const trip = guri.create("trip", "emilia");
+  const screen = await client(guri).login("emilia");
+  const favorites = async () => (await screen.ask("GET /agents")).find(({ id }) => id === "emilia").sidebars.favorites;
+  await screen.ask("PATCH /favorites", { favorite: trip });
+  await screen.ask("PATCH /favorites", { favorite: "GET /routines 7", before: trip });
+  await screen.ask("PATCH /favorites", { favorite: "GET /files folder 3", before: "GET /routines 7" });
+  expect(await favorites()).toEqual(["GET /files folder 3", "GET /routines 7", trip]);
+  await screen.ask("PATCH /favorites", { favorite: "GET /files folder 3", out: true });
+  guri.config.sidebars.emilia.favorites.push("GET /gone 1");
+  expect(await favorites()).toEqual(["GET /routines 7", trip]);
+  for (const favorite of [9999, "GET /gone 1", undefined, `GET /files ${"x".repeat(600)}`]) await expect(screen.ask("PATCH /favorites", { favorite })).rejects.toThrow();
   await close(guri);
 });
 
