@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { client, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -135,17 +135,28 @@ test("what is written while a form waits is not lost, and its answer does not to
   }
 });
 
-test("what an agent has is seen when it is opened", async () => {
-  await press("section agents");
+test("an agent has a view of its own under the team, with its picture and how it works", async () => {
+  await press("section team");
+  await sees("People");
   await press("@helper");
+  await sees("How it works");
   await press("Edit: Profile");
   await write("It helps");
   await key("cmd+enter");
   await until(() => guri.agent("helper").profile === "It helps");
+  await press("Change: Picture");
+  expect(said("pick").do).toEqual(["picture", "helper"]);
+  const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  await (await client(guri).login("emilia")).ask("PATCH /agents/helper", { picture });
+  await sees("Use the little animal");
+  await press("Use the little animal: Picture");
+  await until(() => !guri.agent("helper").picture);
+  await key("escape");
+  await sees("Invite somebody");
 });
 
 test("an invitation says what the role that is chosen can do, and gives a link to copy", async () => {
-  await press("section people");
+  await press("section team");
   await press("Invite: Invite somebody");
   await sees("Invite only who you trust");
   await press("Their role");
@@ -164,17 +175,17 @@ test("an invitation says what the role that is chosen can do, and gives a link t
 
 test("a short one is always a field, with a way to save it once it changes", async () => {
   await press("section advanced");
-  await sees("The most that an agent does for one answer");
-  const steps = () => desktop.nodes().find(({ t, label }) => t === "field" && label === "Steps");
+  await sees("Longest command");
+  const seconds = () => desktop.nodes().find(({ t, label }) => t === "field" && label === "Longest command");
   const canSave = () => desktop.nodes().some(({ key: name }) => name?.startsWith("save "));
   expect(canSave()).toBe(false);
-  await desktop.hear({ typed: steps().key, text: "nothing", before: 7, n: 1 });
+  await desktop.hear({ typed: seconds().key, text: "nothing", before: 7, n: 1 });
   expect(canSave()).toBe(true);
-  await desktop.hear({ act: steps().submit });
+  await desktop.hear({ act: seconds().submit });
   await until(() => desktop.nodes().some(({ role, s }) => role === "status" && s));
-  await desktop.hear({ typed: steps().key, text: "30", before: 2, n: 2 });
-  await desktop.hear({ act: steps().submit });
-  await until(() => steps().value === "30");
+  await desktop.hear({ typed: seconds().key, text: "30", before: 2, n: 2 });
+  await desktop.hear({ act: seconds().submit });
+  await until(() => seconds().value === "30");
   expect(canSave()).toBe(false);
 });
 

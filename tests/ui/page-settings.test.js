@@ -41,12 +41,12 @@ test("the menu of the person opens the settings, and each section has its addres
   await has("#page h1", "Profile");
   await has("#page .setting", "@emilia");
   await gone("#chat");
-  for (const name of ["Accounts", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"]) await go(name);
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"]) await go(name);
   expect(await value("location.hash")).toBe("#/settings/advanced");
-  await go("Agents");
-  await click("#page button.setting", "@helper");
-  await has("#page .inside-item", "Model");
-  await click("#page button.setting", "@helper");
+  await go("Plugins");
+  await click("#page button.setting", "2 eggs in the loft");
+  await has("#page .inside-item", "Egg");
+  await click("#page button.setting", "2 eggs in the loft");
   await gone("#page .inside-item");
   await value('location.hash = "#/settings/nothing"');
   await has(".toast", "there are no settings called nothing");
@@ -60,7 +60,7 @@ test("a narrow window shows the list of the sections, and then one", async () =>
   await value('location.hash = "#/settings"');
   await has(".sections");
   await gone("#page h1");
-  for (const name of ["Profile", "Accounts", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"]) {
+  for (const name of ["Profile", "Accounts", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"]) {
     await go(name);
     await gone(".sections");
     expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
@@ -97,11 +97,29 @@ test("one of several is chosen", async () => {
   await click('#page .dot-choice[title="Green"]');
   await until(() => guri.agent("emilia").color === "#2b7a3d");
   await has('#page .dot-choice[title="Green"][aria-pressed="true"]');
-  await go("Advanced");
+});
+
+test("an agent and a person have a view of their own under the team, with their picture", async () => {
+  await go("Team");
+  await has("#page button.setting", "@ana");
+  await click("#page button.setting", "@guri");
+  await has("#page h1", "@guri");
+  await has(".sections .current", "Team");
+  expect(await value("location.hash")).toBe("#/settings/%40guri");
   await click("#page .choose", "medium");
   await click(".menu .item", "high");
-  await until(() => config().defaults?.effort === "high");
+  await until(() => config().agents?.guri.effort === "high");
   await has("#page .choose", "high");
+  await value('new Promise((done) => Object.assign(document.createElement("canvas"), { width: 8, height: 8 }).toBlob((blob) => { const files = new DataTransfer(); files.items.add(new File([blob], "face.png", { type: "image/png" })); const input = document.querySelector("#page input[type=file]"); [...document.querySelectorAll("#page .setting button")].find((one) => one.textContent === "Change").click(); input.files = files.files; input.dispatchEvent(new Event("change")); done(); }))');
+  await until(() => guri.agent("guri").picture);
+  await click("#page .setting button", "Use the little animal");
+  await until(() => !guri.agent("guri").picture);
+  await press("Escape");
+  await has("#page h1", "Team");
+  await click("#page button.setting", "@emilia");
+  await has("#page h1", "@emilia");
+  await click('#page [aria-label="Back to Team"]');
+  await has("#page h1", "Team");
 });
 
 test("a text is written in its place, and what is wrong is said there", async () => {
@@ -118,10 +136,10 @@ test("a text is written in its place, and what is wrong is said there", async ()
   expect(guri.agent("emilia").profile).toBe("I like short answers");
 
   await go("Advanced");
-  await click('#page input[aria-label="Steps"]');
-  await value('document.querySelector(\'#page input[aria-label="Steps"]\').select()');
+  await click('#page input[aria-label="Longest command"]');
+  await value('document.querySelector(\'#page input[aria-label="Longest command"]\').select()');
   await write("7");
-  await until(() => config().defaults?.max_steps === 7);
+  await until(() => config().defaults?.bash_seconds === 7);
   await gone("#page .line button");
 });
 
@@ -181,7 +199,7 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await write("orange");
   await gone(".dialog");
   await until(() => guri.agent("emilia").color !== "#2b7a3d");
-  await go("People");
+  await go("Team");
   await click("#page .setting button", "Invite");
   await type("bea");
   await has(".dialog", "Invite only who you trust");
@@ -277,21 +295,17 @@ test("everything can be done with the keys", async () => {
   await focused("field");
   await value('location.hash = "#/settings"');
   await focused("Profile");
-  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Computers", "Agents"]) {
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Computers", "Team"]) {
     await press("ArrowDown");
     await has("#page h1", name);
   }
   await press("ArrowRight");
   await focused("@guri");
   await press("Enter", "\r");
-  await has("#page .inside-item");
-  await press("ArrowDown");
-  await focused("sonnet");
+  await has("#page h1", "@guri");
   await press("Escape");
-  await gone("#page .inside-item");
-  await focused("@guri");
-  await press("ArrowLeft");
-  await focused("Agents");
+  await has("#page h1", "Team");
+  await focused("Team");
   await press("Escape");
   await gone("#page");
 });

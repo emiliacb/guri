@@ -58,7 +58,7 @@ const STATES = {
   "a message that waits": [(page) => page.click("#right .job", "test on phones"), (window) => go(window, "@helper/test on phones")],
   "what went wrong": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); await page.still(); await type(page, "WRONG!"); await page.press("Enter", "\r"); }, async (window) => { await options[1](window); await window.press("Rename"); await window.write("WRONG!"); await window.key("enter"); }],
   "what a routine asked": [(page) => page.click(LEFT, "terminal"), (window) => window.press("#terminal")],
-  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
+  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
   "a text of the settings that is written": inside("Profile", ["Edit"], ["Edit: About you"]),
   "a question before an action": inside("People", ["@ana", "Remove"], ["@ana", "Remove: Remove"]),
   "what a form asks": inside("Profile", ["Change"], ["Change: Password"]),
