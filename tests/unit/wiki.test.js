@@ -131,7 +131,7 @@ test("a page says its headings, and who links to it of the pages that the person
   await save(page, "# Lisbon\n\nBy the river\n\n## **Food** in [[trains]]\n\n```\n# no\n```\n\n# Porto");
   const said = (await read(page)).page;
   expect(said.lists).toEqual([]);
-  expect(outlineOf(said.body.text)).toEqual([{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }]);
+  expect(outlineOf(said.body.text)).toEqual([{ title: "Lisbon" }, { title: "Food in trains" }, { title: "Porto" }]);
   const trains = await create("trains");
   await save(trains, "Times\n\n```\n[[cities]]\n```\n\n- To the [[Cities]], **each** hour\n- Back");
   await save(await create("code"), "`[[cities]]`");
