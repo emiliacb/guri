@@ -34,7 +34,7 @@ export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } fr
 export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, headOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
-export { optionsHere, renameOf, renamesHere } from "./options.js";
+export { movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
@@ -421,6 +421,11 @@ export function createApp(where, { state, quit }) {
     unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,
     /** Whether one of those says that something failed, so it is not taken for an answer. */
     hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
+    /** What is new in all of it: whether there is anything, and how many messages name the person. */
+    news() {
+      const fresh = sorted("channel").filter(({ id }) => app.unseen(id) > 0);
+      return { isNew: fresh.length > 0, named: fresh.reduce((all, { named }) => all + named, 0) };
+    },
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     /** The same as a person reads it: a page is its title. */

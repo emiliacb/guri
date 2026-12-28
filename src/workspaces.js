@@ -68,6 +68,12 @@ export function createWorkspaces(dir, secrets, screen) {
       const at = list.findIndex(({ address }) => address === workspace.address);
       save({ list: at < 0 ? [...list, workspace] : list.with(at, { ...list[at], ...workspace }) });
     },
+    /** One place before or after. @param {1 | -1} step */
+    move(address, step) {
+      const { list } = read();
+      const at = list.findIndex((one) => one.address === address);
+      if (at >= 0 && list[at + step]) save({ list: list.with(at, list[at + step]).with(at + step, list[at]) });
+    },
     /**
      * What a person wrote to add one: the link of an invitation, or an address. Nothing is kept yet.
      * @param {string} text

@@ -7,7 +7,9 @@ import { CORNER, col, row, text } from "./elements.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
 import { SPEAKS, buildProgram, startWindow } from "./window.js";
-import { besideRail, railTree } from "./workspaces.js";
+import { ofWorkspace } from "./workspaces.js";
+
+const AGAIN_MS = 30_000; // for a workspace that did not answer
 
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
@@ -43,19 +45,29 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     return true;
   }
 
-  /** The column of the workspaces, and what the screens show beside it. */
-  const beside = besideRail(window, (channel) => ticketOf(kept.address, channel), () => workspaces.list().length > 1, () => workspaces.list().map(({ address }) => address));
-  const drawRail = () => window.show("workspaces", railTree(workspaces.list(), kept.address, ({ address }) => {
-    const { app } = kept.open.get(address) ?? {};
-    return Boolean(app?.places().some(({ id }) => app.unseen(id) > 0));
-  }));
+  const front = ofWorkspace(window, (channel) => ticketOf(kept.address, channel));
+  /** Something of the others changed, and the menu of the person can say it. */
+  const changed = () => chat && here().app.onChange();
+  kept.away ??= new Set(); // the ones that did not answer when they were asked last
+
+  /** The workspaces as the menu shows them. */
+  const own = {
+    list: () => workspaces.list().map((one) => {
+      const { app } = kept.open.get(one.address) ?? {};
+      return { ...one, isFront: one.address === kept.address, isAway: Boolean(app?.link) || kept.away.has(one.address), ...(app?.news() ?? { isNew: false, named: 0 }) };
+    }),
+    go, add: addWorkspace, leave: leaveWorkspace,
+    move(step) {
+      workspaces.move(kept.address, step);
+      changed();
+    },
+  };
 
   function showDoor(how = {}) {
     door = how;
-    drawRail();
     window.show("over");
-    beside.show("root", doorTree({ ways, code, empty, ...door }));
-    beside.send({ keys: code ? { escape: ["invited"] } : {} });
+    window.show("root", doorTree({ ways, code, empty, others: workspaces.list().filter(({ address }) => address !== kept.address), ...door }));
+    front.send({ keys: code ? { escape: ["invited"] } : {} });
     window.send({ focus: how.problem === undefined ? "name" : "password" });
   }
 
@@ -98,10 +110,9 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     app.call("GET /health").then(({ name }) => {
       if (!name || workspaces.list().find((one) => one.address === address)?.name === name) return;
       workspaces.put({ name, address });
-      drawRail();
+      changed();
     }, () => {});
-    chat = createChat({ app, window: beside, image, saveDownload, address: whereOf(address), saved, save, addWorkspace, leaveWorkspace: () => workspaces.list().length > 1 && leaveWorkspace });
-    drawRail();
+    chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own });
     if (draft?.text) window.write("draft", draft.text, draft.before);
     delete here().draft;
   }
@@ -126,7 +137,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     return String(-(at < 0 ? kept.told.push({ address, channel }) : at + 1)); // the same one again, so the last notification of a channel takes the place of the one before
   }
 
-  /** Closes the session of the one in front, and takes it out of the column. */
+  /** Closes the session of the one in front, and takes it out of the list. */
   async function leaveWorkspace() {
     const { address } = kept;
     const { name } = workspaces.list().find((one) => one.address === address);
@@ -135,7 +146,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     kept.open.delete(address);
     app.quit();
     const closed = await workspaces.leave(address);
-    drawRail();
+    kept.away.delete(address);
     if (!closed) here().app.state.notice = `${name} did not answer, so your session there is still open`;
     here().app.onChange();
   }
@@ -152,17 +163,30 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     chat?.hear({ act: ["told", channel] }, kept.focused);
   }
 
-  /** The ones that are not in front listen too, for their dots. One that does not answer, or where the session ended, waits until it is opened. */
+  /** The ones that are not in front listen too, for what is new there. One that does not answer is asked again, and one where the session ended waits until it is opened. */
   async function listenTo(address) {
-    if (address === kept.address || kept.open.has(address)) return;
+    const isBusy = () => address === kept.address || kept.open.get(address)?.isJoining || kept.open.get(address)?.app.state.token;
+    if (isBusy()) return;
     const token = await workspaces.session(address).read();
-    if (!token || address === kept.address || kept.open.has(address)) return;
+    if (!token || isBusy()) return;
     await newApp(address);
-    const { app } = kept.open.get(address);
-    app.onChange = drawRail;
-    app.onNotify = (one) => tell(address, one);
-    await app.login({ token }).then(drawRail, () => {});
+    const one = kept.open.get(address);
+    one.isJoining = true;
+    putApart(address);
+    await joined(address, one.app.login({ token })).catch(() => {});
+    one.isJoining = false;
+    changed();
   }
+
+  /** Keeps whether that one answered. */
+  const joined = (address, trying) => trying.then(() => { kept.away.delete(address); }, (error) => {
+    if (error.away) kept.away.add(address);
+    throw error;
+  });
+
+  /** One that is not in front only says what is new there. */
+  const putApart = (address) => Object.assign(kept.open.get(address).app, { onChange: changed, onNotify: (one) => tell(address, one) });
+  const listenAll = () => { for (const { address } of workspaces.list()) listenTo(address); };
 
   /** Puts another workspace in front. What was half written stays with the one that it was for. */
   async function go(address) {
@@ -174,7 +198,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     }
     leaveChat();
     const { address: before } = kept;
-    Object.assign(here().app, { onChange: drawRail, onNotify: (one) => tell(before, one) });
+    putApart(before);
     window.forget("name", "password", "draft", "find", "naming", "note");
     code = undefined;
     kept.address = address;
@@ -250,7 +274,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     if (!isHere()) return;
     if (!token) return showDoor();
     try {
-      await here().app.login({ token });
+      await joined(address, here().app.login({ token }));
       if (isHere()) enter();
     } catch (error) {
       if (error.status === 401) await session.forget();
@@ -262,6 +286,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
     if (said.act?.[0] === "workspace") go(said.act[1]);
+    else if (said.act?.[0] === "nth workspace") go(workspaces.list()[said.act[1]]?.address);
     else if (said.act?.[0] === "told" && said.act[1] < 0) openTold(kept.told[-said.act[1] - 1]);
     else if (chat) chat.hear(said, kept.focused);
     else if (door.busy) return;
@@ -272,10 +297,13 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   };
   window.send({ theme: COLORS, icons: ICONS });
   await comeBack();
-  for (const { address } of workspaces.list()) listenTo(address);
+  for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
+  listenAll();
+  const again = setInterval(listenAll, AGAIN_MS);
 
   return () => {
     trying.abort();
+    clearInterval(again);
     chat?.close();
     window.onSay = () => {};
   };

@@ -3,8 +3,8 @@ import { button, col, field, text } from "./elements.js";
 
 const labeled = (label, node) => col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), node);
 
-/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, empty?: boolean }} how `code` is the one of an invitation, `empty` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
-export function doorTree({ ways, problem, busy, waits, code, empty }) {
+/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, empty?: boolean, others?: { name: string, address: string }[] }} how `others` are the workspaces that the person can go to, `code` is the one of an invitation, `empty` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
+export function doorTree({ ways, problem, busy, waits, code, empty, others = [] }) {
   const send = ["login"];
   const secret = code ? "New password" : "Password";
   const hint = code ? `You can also log in with your account of ${ways.map(({ title }) => title).join(" or ")}. If you link it now, you choose it after your password, which works as always.`
@@ -19,5 +19,6 @@ export function doorTree({ ways, problem, busy, waits, code, empty }) {
       problem && text(problem, { color: "bad", size: 13, wrap: true, role: "status" }),
       button(code ? "Choose my password" : "Log in", send, "primary", { h: 40, off: busy }),
       ways.map(({ name, title }) => button(name === waits ? `Checking your account of ${title}…` : code ? `Choose it and link ${title}` : `Log in with ${title}`, ["login", name], "", { h: 40, off: busy })),
-      ways.length > 0 && text(hint, { color: "quiet", size: 13, wrap: true })));
+      ways.length > 0 && text(hint, { color: "quiet", size: 13, wrap: true }),
+      others.map(({ name, address }) => button(`Go to ${name}`, ["workspace", address], "", { h: 40 }))));
 }

@@ -40,7 +40,7 @@ const NARROW = 1100; // of the window, below which the right sidebar is over the
  * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, saveDownload, address, saved, save, addWorkspace, leaveWorkspace }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -70,7 +70,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
-  const own = createOwn({ form, person: () => state.person, add: addWorkspace, leave: leaveWorkspace });
+  const own = createOwn({ form, person: () => state.person, workspaces });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
     window.send({ end: `thread ${channel}` });
@@ -173,7 +173,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = navigation.sidebar(where, drawn.asked[where]);
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
     return drawn;
   }
 
@@ -382,8 +382,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    newWorkspace: () => own.add(),
-    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], own.options(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], ...own.groups(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

@@ -29,6 +29,17 @@ export function renameOf(app, id, edit) {
 export const inGroups = (groups) => groups.map((group) => group.filter(Boolean)).filter((group) => group.length);
 
 /**
+ * The places where one of a list that the person orders can go, by the names of the ones beside it.
+ * @param {{ name: string }[]} list
+ * @param {number} at the one that moves
+ * @param {(step: 1 | -1) => void} move
+ */
+export const movesIn = (list, at, move) => [
+  ...(list[at - 1] ? [{ title: `Before ${list[at - 1].name}`, run: () => move(-1) }] : []),
+  ...(list[at + 1] ? [{ title: `After ${list[at + 1].name}`, run: () => move(1) }] : []),
+];
+
+/**
  * The ones of the channel on the screen. A page and a chat get another name only there.
  * @param {Option[][]} groups all the ones that it has
  * @param {{ name: string, views: any[], rename?: () => void }} on `rename` opens the field of its name, for who can change it, and a page gets one inside from its own row

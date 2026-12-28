@@ -35,6 +35,9 @@ export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius:
 /** The arrow of what opens in place or a menu: down, and up while that is open. */
 export const arrow = (isOpen, props) => icon("chevron-down", { ...props, turn: turnOf(isOpen) });
 
+/** How many there are of something that waits for the person. */
+export const counter = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round: true, center: true, fill: "accent" }, text(count, { size: 11.5, line: 18, weight: 600, tabular: true, color: "onaccent" }));
+
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("accent", props));
 

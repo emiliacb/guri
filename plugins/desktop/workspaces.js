@@ -1,41 +1,38 @@
-/** The column of the workspaces, at the far left: a square for each one. With only one there is no column. */
-import { CORNER, badge, col, iconButton, part, row, text } from "./elements.js";
+/** The workspaces of the person, in the menu of their name. */
+import { movesIn } from "guri/ui";
 
-export const RAIL = 56;
-const TOP = 52; // the buttons of the window are over it
 const SHORTCUTS = 9;
 
-/** The first letter of its first two words. */
-const lettersOf = (name) => name.split(/[\s.-]+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
-
-const squareOf = ({ name, address }, i, isFront, isNew) => row({ key: `workspace ${address}`, w: 36, h: 36, center: true, radius: CORNER.medium, sinks: true, role: "button", label: name, help: name, ...(i < SHORTCUTS && { helpkeys: `⌘${i + 1}` }), checked: isFront, do: ["workspace", address],
-  ...(isFront ? { fill: "accent" } : { fill: "raised", border: "line", hover: "hover" }) }, text(lettersOf(name), { size: 13, weight: 600, color: isFront ? "onaccent" : "text" }), isNew && badge(-2, -2));
-
-/** @param {(workspace: any) => boolean} hasNews */
-export const railTree = (list, front, hasNews) => list.length < 2 ? col({}) : col({ key: "workspaces", w: RAIL, tall: true, pt: TOP, gap: 8, middle: true, fill: "back", sides: { right: "line" }, role: "navigation", label: "Workspaces" }, list.map((one, i) => squareOf(one, i, one.address === front, one.address !== front && hasNews(one))), iconButton("plus", "Add a workspace", ["newWorkspace"], { w: 36, h: 36, radius: CORNER.medium }));
-
 /**
- * What a person does with their workspaces in the menu of their name.
- * @param {{ form: any, person: () => string, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, leave: () => (() => void) | false }} options `leave` gives what leaves the one in front, while there is another one
+ * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isNew: boolean, named: number }} Workspace `named` is how many of the new messages name the person
+ * @param {{ form: any, person: () => string, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, move: (step: 1 | -1) => void, leave: () => void } }} options
  */
-export function createOwn({ form, person, add, leave }) {
-  const own = {
-    add: () => form.open({ title: "Add a workspace", label: "Add", fields: [
-      { name: "text", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "text" },
-      { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: person() },
-      { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
-    ], save: add }),
-    options: () => [{ title: "Add a workspace", image: "plus", run: own.add }, ...(leave() ? [{ title: "Leave this workspace", image: "x", run: () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from the column. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(leave()); } }) }] : [])],
+export function createOwn({ form, person, workspaces }) {
+  const add = () => form.open({ title: "Add a workspace", label: "Add", fields: [
+    { name: "text", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "text" },
+    { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: person() },
+    { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
+  ], save: workspaces.add });
+  const leave = () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from this list. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(workspaces.leave); } });
+  const others = () => workspaces.list().filter(({ isFront }) => !isFront);
+
+  return {
+    hasNews: () => others().some(({ isNew }) => isNew),
+    groups() {
+      const list = workspaces.list();
+      if (list.length < 2) return [[{ title: "Add a workspace", image: "plus", run: add }]];
+      return [
+        list.map(({ name, address, isFront, isAway, isNew, named }, i) => ({ title: name, cut: true, checked: isFront, quiet: isAway, ...(!isFront && { news: isNew, named }), key: isAway ? "Does not answer" : i < SHORTCUTS ? `⌘${i + 1}` : "", run: () => workspaces.go(address) })),
+        [{ title: "Add a workspace", image: "plus", run: add }, { title: "Move this workspace", image: "chevrons-up-down", inside: movesIn(list, list.findIndex(({ isFront }) => isFront), workspaces.move) }, { title: "Leave this workspace", image: "x", run: leave }],
+      ];
+    },
   };
-  return own;
 }
 
-/** The window as the screens of a workspace see it: what they show goes beside the column, and it has its shortcuts. */
-export function besideRail(window, ticketOf, isSeen, addresses) {
-  const keysOf = (keys) => ({ ...keys, ...Object.fromEntries(addresses().slice(0, SHORTCUTS).map((address, i) => [`cmd+${i + 1}`, ["workspace", address]])) });
+/** The window as the screens of a workspace see it: it has the shortcuts of all of them, and its notifications say which one they are of. */
+export function ofWorkspace(window, ticketOf) {
+  const nths = Object.fromEntries(Array.from({ length: SHORTCUTS }, (_, i) => [`cmd+${i + 1}`, ["nth workspace", i]]));
   return Object.create(window, {
-    width: { get: () => window.width - (isSeen() ? RAIL : 0) },
-    show: { value: (name, tree) => window.show(name, name === "root" && tree && isSeen() ? row({ key: "beside", wide: true, tall: true, middle: false }, part("workspaces"), col({ grow: 1, basis: 0, tall: true, shrink: true }, tree)) : tree) },
-    send: { value: ({ keys, notify, ...line }) => window.send({ ...line, ...(keys && { keys: isSeen() ? keysOf(keys) : keys }), ...(notify && { notify: { ...notify, id: ticketOf(Number(notify.id)) } }) }) },
+    send: { value: ({ keys, notify, ...line }) => window.send({ ...line, ...(keys && { keys: { ...nths, ...keys } }), ...(notify && { notify: { ...notify, id: ticketOf(Number(notify.id)) } }) }) },
   });
 }
