@@ -83,8 +83,8 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
 
   /** What is wrong in each instant of something that begins with the time stopped. */
   async function wrongIn(name, [before, lasts, begin, ...known], parts = still && OF_RUNE.test(name) ? [0, 1] : INSTANTS) {
+    await sides.goTo(before);
     const { page, window } = sides;
-    await sides.goTo(...before);
     const wrong = [];
     let last = 0;
     const pass = async (time) => {
@@ -116,7 +116,7 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
   if (width < 1440 || still) return;
 
   test.each(Object.entries(AT_ONCE))("%s", async (name, [before, begin]) => {
-    await sides.goTo(...before);
+    await sides.goTo(before);
     await sides.hold();
     try {
       await begin(sides.page, sides.window);
@@ -131,7 +131,7 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
   }, 30_000);
 
   test("the dot of who works", async () => {
-    await sides.goTo(click("#right .job", "test on phones"), mouse("#where", "", "move"));
+    await sides.goTo([click("#right .job", "test on phones"), mouse("#where", "", "move")]);
     await sides.hold();
     try {
       for (let time = 0; time <= 1600; time += 200) {
