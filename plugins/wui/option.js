@@ -4,6 +4,7 @@ import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { withHint } from "./tooltip.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
 const quiet = (text) => element("span", "value", text);
@@ -29,9 +30,9 @@ function lineForm({ title, value, kind, min, max }) {
 
 function dots({ title, choices, value, color }) {
   const group = element("span", "dots", ...choices.map((choice) => {
-    const dot = Object.assign(button("pick", "dot-choice"), { choice, title: choice.title, ariaLabel: choice.title, ariaPressed: String(choice.value === value) });
+    const dot = Object.assign(button("pick", "dot-choice"), { choice, ariaPressed: String(choice.value === value) });
     dot.style.setProperty("--color", choice.color);
-    return dot;
+    return withHint(dot, choice.title);
   }));
   Object.assign(group, { role: "group", ariaLabel: title });
   return [group, Object.assign(press("shade", "Another"), { color, ariaHasPopup: "dialog" })];
