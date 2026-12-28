@@ -9,7 +9,7 @@
   "POST /files/folders": { "function": "createFolder", "by": "member", "params": ["name", "inside?"], "help": "make a folder for your shared files, or one inside another" },
   "PATCH /files/folders/:id": { "function": "renameFolder", "by": "member", "params": ["id", "name"], "help": "give another name to a folder of your shared files" },
   "DELETE /files/folders/:id": { "function": "deleteFolder", "by": "member", "params": ["id"], "help": "delete a folder of yours. Its files stay in Files" },
-  "POST /files/:id/move": { "function": "move", "by": "member", "params": ["id", "folder?"], "help": "take a shared file to a folder of yours, by its path, which is made if it is not there. Without one it goes out of its folder" },
+  "POST /files/:id/move": { "function": "move", "by": "member", "params": ["id", "folder?", "into?"], "help": "take a shared file to a folder of yours, by its path, which is made if it is not there, or into one by its id. Without either it goes out of its folder" },
   "POST /files/:id/open": { "function": "open", "by": "guest", "help": "a link to a shared file of the bucket, which lasts an hour" },
   "GET /files/:id/file": { "function": "download", "by": "guest", "params": ["id"], "help": "the bytes of a shared file that is in the gateway" },
   "DELETE /files/:id": { "function": "unshare", "by": "member", "help": "stop sharing a file that you asked for" },
