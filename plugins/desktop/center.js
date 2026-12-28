@@ -18,6 +18,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   let was; // the board that was drawn and whether its panel was open
   let slides = 0; // until when the panel comes or goes
   let read; // the page that is only read
+  let carried; // the row that the mouse has
   const find = (id) => {
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
@@ -36,6 +37,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       col({ key: "filtered", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: SLIDES_MS, pr: by }, draw(room - by)),
       filters.open && panelTree(app, filters, center.chosen(), there, !by));
   }
+
+  const movesOf = (id) => ({
+    ...(center.canTake(id) && { carries: { to: "center", id }, tells: ["center", "carry", id] }),
+    ...(carried !== undefined && center.takes(carried, id) && { takes: ["center", "into", id] }),
+  });
 
   async function run(action) {
     if (typeof action.open === "string") return window.send({ open: action.open });
@@ -84,6 +90,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
+    /** Leaves a row in the one with the id `to`. */
+    into: (to, { id }) => void center.moveInto(id, to),
+    /** @param {"start" | "end"} step What was left somewhere was said before its end. */
+    carry(id, step) { carried = step === "start" ? id : undefined; },
     day(day) {
       center.forget();
       center.shown().filters.calendar?.pick(day);
@@ -154,7 +164,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const options = chosen && navigation.options("center", chosen.id).length > 0 && { "ctrl+o": ["press", "ctrl+o"] };
-      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
+      const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(["board", "list"].includes(center.shown()?.kind) ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
       const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
@@ -191,7 +201,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       }
       if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
-      return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
+      return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen(), movesOf);
     },
     /** The row of the titles that has to be seen in their list. */
     titleRow: () => titles.row,

@@ -129,8 +129,8 @@ const rowOf = ({ id, bot, name, size, at, inBucket: isThere }, isInside) => ({
 });
 
 const countOf = (count) => `${count} ${count === 1 ? "file" : "files"}`;
-const folderRow = ({ id }, title, inside, count) => ({
-  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", count ? countOf(count) : "Empty"],
+const folderRow = ({ id }, folder, inside, count, title = folder.split("/").at(-1)) => ({
+  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", count ? countOf(count) : "Empty"], drop: { path: "POST /files/:id/move", input: { folder }, as: "id" },
   actions: [
     { title: "new folder inside", path: "POST /files/folders", input: { inside: id }, key: "n", fields: [{ name: "name", title: "New folder" }] },
     { title: "rename", path: "PATCH /files/folders/:id", input: { id }, key: "r", fields: [{ name: "name", title: "Folder", value: title }] },
@@ -139,21 +139,21 @@ const folderRow = ({ id }, title, inside, count) => ({
 });
 
 /** The folders by their name and then the files, the newest first. */
-function treeOf({ channels, files }, above, isInside = false) {
+function treeOf({ root, channels, files }, above) {
   const inside = channels.filter(({ path }) => path.startsWith(`${above.path}/`) && !path.slice(above.path.length + 1).includes("/"));
   return [
     ...inside.map((one) => {
       const within = channels.filter(({ path }) => `${path}/`.startsWith(`${one.path}/`)).map(({ id }) => id);
-      return folderRow(one, one.path.slice(above.path.length + 1), treeOf({ channels, files }, one, true), files.filter(({ channel }) => within.includes(channel)).length);
+      return folderRow(one, one.path.slice(root.length + 1), treeOf({ root, channels, files }, one), files.filter(({ channel }) => within.includes(channel)).length);
     }),
-    ...files.filter(({ channel, isAway }) => channel === above.id && !isAway).sort((a, b) => b.at - a.at).map((one) => rowOf(one, isInside)),
+    ...files.filter(({ channel, isAway }) => channel === above.id && !isAway).sort((a, b) => b.at - a.at).map((one) => rowOf(one, above.path !== root)),
   ];
 }
 
 async function rowsFor(who, goesOut) {
   const { root, channels, files } = await seenOf(who);
   const above = channels.find(({ path }) => path === root);
-  return above ? treeOf({ channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above) : [];
+  return above ? treeOf({ root, channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above) : [];
 }
 
 const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => ({ id, title, folds, actions, ...(inside && { inside: onlyNames(inside) }) }));

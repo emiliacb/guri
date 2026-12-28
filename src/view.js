@@ -99,9 +99,9 @@ const besideOf = ({ about, groups = [], actions, ...beside }) => ({
 });
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, icon, facts = [], at }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, drop, icon, facts = [], at }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(drop && { drop }), ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({

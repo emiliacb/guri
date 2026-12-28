@@ -35,10 +35,10 @@ function columnsOf(rows, width) {
 }
 
 /** A thing in one row, with its columns. What else can be done with it is in its menu. */
-function oneLine({ id, title, icon, facts, at, depth, unfolded }, width, wide, { chosen, run, menu }) {
+function oneLine({ id, title, icon, facts, at, depth, unfolded, held }, width, wide, { chosen, run, menu }) {
   const all = [...facts, at];
   const right = wide.map((size, i) => `  ${clean(all[i] ?? "").padStart(size)}`).join("");
-  const name = `${" ".repeat(1 + 2 * depth)}${unfolded === undefined ? " " : arrowOf(unfolded)} ${ICONS[icon] ?? "≡"} ${clean(title)}`;
+  const name = `${" ".repeat(1 + 2 * depth)}${unfolded === undefined ? " " : arrowOf(unfolded)} ${ICONS[icon] ?? "≡"} ${clean(title)}${held ? " ↔" : ""}`;
   const words = fit(name, width - 1 - Bun.stringWidth(right));
   const does = { run: () => run(id), menu: () => menu(id) };
   return rowOf({ text: id === chosen ? paint(7, words + right) : words + paint(90, right), ...does });

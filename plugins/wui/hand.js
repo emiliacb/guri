@@ -5,7 +5,7 @@ import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js
 import { MOVE, Spring, THROWN, moveOf, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
-const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
+export const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
 const PRESSED = 0.982;
 const CARRIED = 0.97;
 const TOGETHER = 0.32; // seconds to be a tab
@@ -20,6 +20,103 @@ const GAP = 2;
 const AIR = 14;
 const RIM = 4; // of the surface, around the part
 
+/** How many pixels a list goes on by itself in some seconds, with something at `y` near its ends. */
+export function rollOf(y, top, room, seconds) {
+  const [up, down] = [EDGE - (y - top), y - top - room + EDGE].map((over) => within(over / EDGE));
+  return (down ** 2 - up ** 2) * FASTEST * seconds;
+}
+
+/**
+ * How anything is taken and left: the mouse takes it when it moves, and a finger when it holds it. Escape, the other button or leaving the window put it back.
+ * @param {object} options
+ * @param {(target: Element) => any} options.find what is pressed there, if it can be taken
+ * @param {() => boolean} options.isCarrying
+ * @param {(press: any) => void} options.lift takes what is pressed, from where it was pressed: `x` and `y`
+ * @param {(x: number, y: number) => void} options.move
+ * @param {(isLeft: boolean) => void} options.drop
+ * @param {(press: any) => void} [options.pressed]
+ * @param {(press: any) => void} [options.released]
+ */
+export function createGrip({ find, isCarrying, lift, move, drop, pressed = () => {}, released = () => {} }) {
+  let press;
+  let isDropped = false; // so the click of the same button is not another one
+
+  function letGo() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    released(press);
+    press = undefined;
+  }
+  function end(isLeft) {
+    if (isCarrying()) {
+      isDropped = true;
+      drop(isLeft);
+    }
+    letGo();
+  }
+  const cancel = () => end(false);
+  const holdStill = (event) => { if (isCarrying() && event.cancelable) event.preventDefault(); };
+
+  addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
+    isDropped = false;
+    const found = !button && isPrimary && !isCarrying() && find(target);
+    if (!found) return;
+    const mine = press = { ...found, x, y, isTouch: pointerType !== "mouse" };
+    pressed(mine);
+    if (!mine.isTouch) return;
+    target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
+    mine.timer = setTimeout(() => {
+      if (press !== mine || isCarrying()) return;
+      mine.isOn = true;
+      lift(mine);
+    }, HOLD.ms);
+  });
+  addEventListener("pointermove", ({ clientX: x, clientY: y, isPrimary }) => {
+    if (!press || !isPrimary) return;
+    if (isCarrying()) return move(x, y);
+    const far = Math.hypot(x - press.x, y - press.y);
+    if (press.isOn) return;
+    if (press.isTouch) {
+      if (far > HOLD.still) letGo();
+    } else if (far >= START) {
+      press.isOn = true;
+      lift(press); // from where it was pressed, or it would stay behind the hand
+      if (isCarrying()) move(x, y);
+    }
+  });
+  addEventListener("pointerup", ({ isPrimary }) => {
+    if (!isPrimary) return;
+    setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
+    if (press) end(true);
+  });
+  addEventListener("pointercancel", ({ isPrimary }) => { if (press && isPrimary) cancel(); });
+  addEventListener("blur", cancel); // it can be let go out of the window
+  addEventListener("click", (event) => {
+    if (!isDropped) return;
+    isDropped = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, { capture: true });
+  addEventListener("contextmenu", (event) => {
+    if (!press?.isTouch && !isCarrying()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (isCarrying() && !press?.isTouch) cancel();
+  }, { capture: true });
+  addEventListener("keydown", (event) => {
+    if (!isCarrying()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.key === "Escape") cancel();
+  }, { capture: true });
+
+  return {
+    letGo,
+    /** Something that is taken without pressing it first, like what is still on its way. */
+    hold(what) { press = { ...what, isOn: true }; },
+  };
+}
+
 const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i === b?.i && Boolean(a?.join) === Boolean(b?.join) && Boolean(a?.link) === Boolean(b?.link);
 
 /**
@@ -31,8 +128,6 @@ const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i ==
  */
 export function createHand({ stage, parts, sides, on }) {
   const { flies, fade } = stage;
-  let press; // the title that is pressed, by its `id`
-  let isDropped = false; // so the click of the same button is not another one
 
   const root = document.documentElement;
   const heightOf = ({ fly }) => stage.row / (fly.tall + 2 * RIM);
@@ -192,7 +287,7 @@ export function createHand({ stage, parts, sides, on }) {
 
   /** Before it lands it goes on from where it is. */
   function catchAgain(fly, { clientX: x, clientY: y, pointerType }) {
-    press = { id: fly.id, isOn: true, isTouch: pointerType !== "mouse" };
+    grip.hold({ isTouch: pointerType !== "mouse" });
     fly.grab = { x: x - fly.x.x, y: y - fly.y.x };
     take(fly, x, y);
   }
@@ -237,8 +332,8 @@ export function createHand({ stage, parts, sides, on }) {
   });
 
   function roll({ scroller, top, room, tall, at }, y, seconds) {
-    const [up, down] = [EDGE - (y - top), y - top - room + EDGE].map((over) => within(over / EDGE));
-    if (up || down) scroller.scrollTop = within(at + (down ** 2 - up ** 2) * FASTEST * seconds, 0, Math.max(0, tall - room));
+    const by = rollOf(y, top, room, seconds);
+    if (by) scroller.scrollTop = within(at + by, 0, Math.max(0, tall - room));
   }
 
   function choose({ x, over, from, to }, middle, isSlow) {
@@ -333,94 +428,38 @@ export function createHand({ stage, parts, sides, on }) {
     if (!to.favors) stage.reveal(fly.id);
   }
 
-  function letGo() {
-    clearTimeout(press?.timer);
-    press?.part?.press.go(1, { response: 0.3 });
-    press?.part?.node.classList.remove("pressed");
-    press = undefined;
-    stage.wake();
-  }
-
   // ─── What the mouse and the finger do ─────────────────────────────────────────────────────────
 
-  const holdStill = (event) => { if (stage.hand && event.cancelable) event.preventDefault(); };
-  addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
-    isDropped = false;
-    const head = target.closest?.(".part-top");
-    if (!head || head.closest(".fly") || button || !isPrimary || stage.hand || target.closest(".part-more")) return;
-    const { holds: part } = head.closest(".part-of");
-    const id = target.closest(".part-tab")?.of ?? part.group.front;
-    const { left, top } = part.inside.getBoundingClientRect();
-    const mine = press = { id, x, y, part, isTouch: pointerType !== "mouse" };
-    part.inside.style.transformOrigin = `${x - left}px ${y - top}px`;
-    if (!isCalm()) part.press.go(PRESSED, { response: 0.18 });
-    part.node.classList.add("pressed");
-    stage.wake();
-    if (!mine.isTouch) return;
-    target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
-    mine.timer = setTimeout(() => {
-      if (press !== mine || stage.hand) return;
-      mine.isOn = true;
-      lift(id, mine.x, mine.y);
-    }, HOLD.ms);
-  });
-  stage.touched = ({ cancelable }) => { if (!cancelable && !stage.hand) letGo(); }; // it stops a list that still goes, and the browser keeps that finger for the scroll
-  addEventListener("pointermove", ({ clientX: x, clientY: y, isPrimary }) => {
-    if (!press || !isPrimary) return;
-    if (stage.hand) {
+  const grip = createGrip({
+    isCarrying: () => Boolean(stage.hand),
+    find(target) {
+      const head = target.closest?.(".part-top");
+      if (!head || head.closest(".fly") || target.closest(".part-more")) return undefined;
+      const { holds: part } = head.closest(".part-of");
+      return { part, id: target.closest(".part-tab")?.of ?? part.group.front };
+    },
+    pressed({ part, x, y }) {
+      const { left, top } = part.inside.getBoundingClientRect();
+      part.inside.style.transformOrigin = `${x - left}px ${y - top}px`;
+      if (!isCalm()) part.press.go(PRESSED, { response: 0.18 });
+      part.node.classList.add("pressed");
+      stage.wake();
+    },
+    released({ part }) {
+      part?.press.go(1, { response: 0.3 });
+      part?.node.classList.remove("pressed");
+      stage.wake();
+    },
+    lift: ({ id, x, y }) => lift(id, x, y),
+    move(x, y) {
       const { past } = stage.hand.fly;
       Object.assign(stage.hand, { x, y });
       past.push({ x, y, at: performance.now() });
       if (past.length > 60) past.shift();
-      return;
-    }
-    const far = Math.hypot(x - press.x, y - press.y);
-    if (press.isOn) return;
-    if (press.isTouch) {
-      if (far > HOLD.still) letGo();
-    } else if (far >= START) {
-      press.isOn = true;
-      lift(press.id, press.x, press.y); // from where it was pressed, or it would stay behind the hand
-      if (stage.hand) Object.assign(stage.hand, { x, y });
-    }
+    },
+    drop,
   });
-  addEventListener("pointerup", ({ isPrimary }) => {
-    if (!isPrimary) return;
-    setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
-    if (!press) return;
-    if (stage.hand) {
-      isDropped = true;
-      drop(true);
-    }
-    letGo();
-  });
-  function cancel() {
-    if (stage.hand) {
-      isDropped = true;
-      drop(false);
-    }
-    letGo();
-  }
-  addEventListener("pointercancel", ({ isPrimary }) => { if (press && isPrimary) cancel(); });
-  addEventListener("blur", cancel); // it can be let go out of the window
-  addEventListener("click", (event) => {
-    if (!isDropped) return;
-    isDropped = false;
-    event.stopPropagation();
-    event.preventDefault();
-  }, { capture: true });
-  addEventListener("contextmenu", (event) => {
-    if (!press?.isTouch && !stage.hand) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (stage.hand && !press?.isTouch) cancel();
-  }, { capture: true });
-  addEventListener("keydown", (event) => {
-    if (!stage.hand) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (event.key === "Escape") cancel();
-  }, { capture: true });
+  stage.touched = ({ cancelable }) => { if (!cancelable && !stage.hand) grip.letGo(); }; // it stops a list that still goes, and the browser keeps that finger for the scroll
 
   return {
     /** Sends to its new place a part that a menu moves, from where it is seen now. */

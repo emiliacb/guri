@@ -26,7 +26,7 @@ The last 3 copies of each computer, the last one of each of the last 7 days that
 
 Each shared file is a message in a private channel of its person, inside the channel `shared-files`, with its name, its size, who shared it and when. A folder is a channel inside that one. No agent reads them, and nobody else can join. The bytes are never in the database: they are in the folder of the gateway or in the bucket, and are only given to the person that they were shared with.
 
-Move a file with its menu, to a folder like `trips/lisbon`, which is made if it is not there. New folder, in the menu of Files or of another folder, makes an empty one. A folder is renamed and deleted from its menu too. **Deleting it deletes the files inside it, and they cannot be brought back**, so it says how many there are and asks first.
+Drag a file to a folder, or take it with `m` and choose the folder with the arrows. Its menu moves it too, to a folder like `trips/lisbon`, which is made if it is not there. New folder, in the menu of Files or of another folder, makes an empty one. A folder is renamed and deleted from its menu too. **Deleting it deletes the files inside it, and they cannot be brought back**, so it says how many there are and asks first.
 
 ## Sharing a file
 
