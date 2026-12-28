@@ -9,6 +9,8 @@ pub struct How {
 }
 
 pub const MOVE: How = How { r: 0.36, z: 1.0 };
+/// A sidebar that a button shows or hides, as in the page.
+pub const SLIDE: How = How { r: 0.2, z: 0.0 };
 pub const THROWN: How = How { r: 0.4, z: 0.86 };
 pub const FADE: How = How { r: 0.3, z: 1.0 };
 /// What folds, and all that it pushes.

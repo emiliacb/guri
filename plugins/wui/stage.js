@@ -46,7 +46,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
 
   const isOf = (ids, id) => ids.includes(id);
   const airOver = (group, before) => !before ? 0 : group.titled || before.titled ? AIR : GAP;
-  function sizeOf(part) { return stage.row + (part.open ? GAP + (part.live ?? part.tall) : 0); }
+  function sizeOf(part) { return (part.group.bare ? 0 : stage.row + (part.open ? GAP : 0)) + (part.open ? part.live ?? part.tall : 0); }
 
   function newPart() {
     const part = { y: new Spring(), press: new Spring(1, 0.0005), folds: new Spring(0, 0.004), shown: 0, ...newInside() };

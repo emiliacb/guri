@@ -78,7 +78,30 @@ function toPrompt(messages) {
 function problemOf(text) {
   const problem = cut(text || "it did not answer", 300);
   if (/ 401 /.test(problem)) return Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-  return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) });
+  const [, limit] = /hit your ((?:.+? )?limit)/.exec(problem) ?? [];
+  const resets = limit && resetsAt(problem); // without the hour, what Claude says is what there is to read
+  return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) }, resets && { reached: `its ${limit}`, resets });
+}
+
+/** When a limit that "resets 1am (UTC)", or "resets Dec 29, 1:30pm (Europe/Madrid)", is over. */
+export function resetsAt(text, now = Date.now()) {
+  const [, month, day, hour, minute = 0, half, zone] = /resets (?:([A-Z][a-z]{2}) (\d{1,2}),? (?:at )?)?(\d{1,2})(?::(\d\d))?([ap]m) \(([^)]+)\)/.exec(text) ?? [];
+  if (!zone) return undefined;
+  try {
+    const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    const clockThere = (at) => {
+      const there = Object.fromEntries(format.formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+      return Date.UTC(there.year, there.month - 1, there.day, there.hour, there.minute);
+    };
+    const today = new Date(clockThere(now));
+    const after = (later) => {
+      const wall = Date.UTC(today.getUTCFullYear() + (month ? later : 0), month ? "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3 : today.getUTCMonth(), month ? Number(day) : today.getUTCDate() + later, hour % 12 + (half === "pm" ? 12 : 0), Number(minute));
+      return wall * 2 - clockThere(wall);
+    };
+    return after(0) > now ? after(0) : after(1);
+  } catch {
+    return undefined; // a zone that this computer does not know
+  }
 }
 
 const inputOf = (messages) => `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`;
