@@ -68,13 +68,16 @@ export function titleOf(views, name) {
   return last[0].toUpperCase() + last.slice(1);
 }
 
-/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, or the `face` of who a private conversation is with, and its whole `title`. */
+/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, or the `face` of who a private conversation is with, its whole `title`, and the `picture` that a channel has over its icon. */
 export function signedOf(app, channel) {
   const title = app.titleOf(channel);
   const full = app.placeName(channel);
   const face = full.startsWith("@") ? full : undefined;
-  return { title, name: title.replace(/^#/, ""), face, icon: face ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash" };
+  return { title, name: title.replace(/^#/, ""), face, icon: face ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash", picture: pictureIn(app, full) };
 }
+
+/** The file of the picture of a channel by its name, or nothing for its icon. */
+export const pictureIn = (app, name) => app.places().find((one) => one.name === name)?.picture;
 
 /** The channel that a row opens, which it says in its first action. */
 export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
