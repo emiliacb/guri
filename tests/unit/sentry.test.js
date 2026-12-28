@@ -236,3 +236,12 @@ test("a key that is taken away is forgotten", async () => {
   await emilia.ask("DELETE /sentry/account");
   expect(rowOf(await emilia.ask("GET /sentry"), "make")).toBeDefined();
 });
+
+test("who gets the name of a person who was removed does not see the errors with their key", async () => {
+  const hers = () => guri.call("GET /sentry", {}, { person: "ana" });
+  await guri.call("PUT /sentry/account", { key: KEY, organization: "acme" }, { person: "ana" });
+  expect(rowOf(await hers(), "make")).toBeUndefined();
+  guri.sessions.remove("ana", "emilia");
+  await guri.sessions.setPassword("ana", { password: "another one", code: guri.sessions.invite("ana").code }, {});
+  expect(rowOf(await hers(), "make")).toBeDefined();
+});

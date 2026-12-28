@@ -17,9 +17,9 @@ const MAX_PROBLEM = 600;
 const QUIET = { debug() {}, info() {}, warn() {}, error() {}, log() {} }; // what the SDK would print can have what a server said
 
 /** @typedef {{ id: string, who?: object, secret?: string, ready: Promise<object>, transport?: object, busy: number, timer?: Timer, dropped?: boolean }} Connection */
-/** @type {Map<string, Connection>} by the folder of the data, the person and the name */
+/** @type {Map<string, Connection>} by the folder of the data, the person, when its name was taken and the name */
 const connections = new Map();
-const idOf = ({ dir }, { person, name }) => JSON.stringify([dir, person, name]);
+const idOf = ({ dir }, { person, removed, name }) => JSON.stringify([dir, person, removed, name]);
 
 export const isOpen = (who, server) => connections.has(idOf(who, server));
 
