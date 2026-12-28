@@ -15,8 +15,9 @@ pub const SPACE: f32 = 2.0;
 /// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
 const TOP: f32 = 52.0;
 const BARE: f32 = 10.0;
-/// At each side of what a sidebar has, and the line of its edge.
+/// At each side of a title, and of what a sidebar has, and the line of its edge.
 pub const PAD: f32 = 8.0;
+pub const SIDE: f32 = 10.0;
 pub const LINE: f32 = 1.0;
 /// Over a part with a title, or under one.
 pub const AIR: f32 = 14.0;
@@ -236,7 +237,7 @@ impl Side {
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
-        self.wide - 2.0 * PAD - LINE
+        self.wide - 2.0 * SIDE - LINE
     }
     /// Where the scroll will be.
     pub fn goal(&self) -> f32 {
@@ -385,7 +386,7 @@ impl Places {
 
     /// Where the left of what a side has is, when the side is where it goes.
     pub fn left_of(&self, side: usize, out: f32) -> f32 {
-        if side == 0 { out - self.sides[0].wide + PAD } else { self.size.get()[0] - out + LINE + PAD }
+        if side == 0 { out - self.sides[0].wide + SIDE } else { self.size.get()[0] - out + LINE + SIDE }
     }
 
     /// Puts each part in its place of the plan. The ones that were there are found again, so they go on from where they are.
