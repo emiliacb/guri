@@ -105,7 +105,7 @@ test("while people cannot reach the bucket, what is shared is downloaded from th
   start();
   await runs("echo hi > page.txt");
   await guri.call("file/share", { path: "page.txt" }, who());
-  const { rows: [row] } = await guri.call("GET /files", {}, { person: "emilia" });
+  const { rows: [row] } = await guri.call("GET /files/tree", {}, { person: "emilia" });
   expect(row.actions[0].path).toBe("GET /files/:id/file");
   expect(await listed("shared/")).toEqual([]);
 });
