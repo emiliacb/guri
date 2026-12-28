@@ -16,6 +16,7 @@ const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
 const ROOM = /^host\/([^/]+)\/room$/;
 const TRIES = 3; // of what is done before a computer stops
+const LOOK_MS = 15_000;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, people?: string[], missing?: string }} Host `owner` if only the owner can use it, `people` who can if it is not everybody, and `missing` why it cannot be used now */
 
@@ -23,6 +24,7 @@ const TRIES = 3; // of what is done before a computer stops
 export function createHosts(guri) {
   let people = new Map(); // by host
   let absent = new Map(); // by host, what `host/<name>/missing` says
+  let looking; // the timer that asks it again
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
   const all = () => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
@@ -90,6 +92,9 @@ export function createHosts(guri) {
     async readPeople() {
       const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
       [people, absent] = await Promise.all([asked("people"), asked("missing")]);
+      // A program can be closed or opened at any time, and nothing says it.
+      clearTimeout(looking);
+      if (absent.size && !guri.stopped) looking = setTimeout(() => readMachines(guri), LOOK_MS).unref();
     },
 
     /** Whether there is one where a whole turn can run. */
