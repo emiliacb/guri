@@ -250,7 +250,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
   }
 
   function loop(time) {
-    const seconds = last === undefined ? 1 / 60 : Math.min(LONGEST, (time - last) / 1000);
+    const seconds = last === undefined ? 0 : Math.min(LONGEST, (time - last) / 1000);
     last = time;
     for (const step of stage.before) step(seconds); // they can draw, which puts all in its place with frame()
     if (frame(seconds)) requestAnimationFrame(loop);
