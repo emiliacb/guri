@@ -34,6 +34,12 @@ test("it opens at the end with a few of them on the page", async () => {
   expect(await fromEnd()).toBeLessThan(2);
 });
 
+test("a message that stays at the top has the color of the page behind it", async () => {
+  await scrollBy(-500);
+  await until(() => value('Boolean(document.querySelector("#scroll.held .message.asked.stuck"))'), "one stays");
+  expect(await value('getComputedStyle(document.querySelector("#scroll .message.stuck")).backgroundColor')).toBe(await value('getComputedStyle(document.querySelector("#conversation")).backgroundColor'));
+});
+
 test("going up, more are asked for and drawn, nothing jumps, and a new one does not pull down who reads", async () => {
   for (let i = 0; i < 12; i++) await scrollBy(-500);
   const [first] = await seen();
@@ -145,14 +151,14 @@ test("going down to the end after a jump nothing jumps, and the answer on its wa
   expect(await replies()).toBe(0);
   // What is below comes late, so what is seen is read before it.
   await value(`(() => { const real = window.real = fetch; window.fetch = async (address, ...rest) => (String(address).includes("after=") && await new Promise((done) => setTimeout(done, 300)), real(address, ...rest)); return true; })()`);
-  for (let i = 0; i < 20 && !(await seen()).includes("@guri wait"); i++) {
+  for (let i = 0; i < 20 && !(await seen()).includes("@Guri wait"); i++) {
     await value('new Promise((done) => { document.querySelector("#scroll").scrollTop = 1e9; setTimeout(done, 100); })');
     const before = await seen();
-    if (!before.includes("@guri wait")) expect(await replies()).toBe(0);
+    if (!before.includes("@Guri wait")) expect(await replies()).toBe(0);
     await Bun.sleep(900);
     expect(await seen()).toEqual(before);
   }
-  expect(await seen()).toContain("@guri wait");
+  expect(await seen()).toContain("@Guri wait");
   await value("(window.fetch = window.real, true)");
 });
 

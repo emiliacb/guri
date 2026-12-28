@@ -3,6 +3,8 @@
   "machine/reset": { "function": "reset", "help": "close the machine and move its disks to the copy, when guri starts from zero" },
   "host/machine/run": { "function": "run", "title": "This computer", "owner": true, "help": "run a program for a bot in its place" },
   "host/machine/turn": { "function": "turn", "help": "run a turn of a bot in its place" },
+  "host/machine/made": { "function": "made", "help": "whether its Linux is made, which the first time takes minutes" },
+  "host/machine/wake": { "function": "wake", "help": "make its Linux, if it is not made" },
   "host/machine/called": { "function": "nameHere", "help": "the name of this computer" },
   "host/machine/missing": { "function": "missing", "help": "why nothing can run in this computer" },
   "host/machine/list": { "function": "list", "help": "the agents that something runs for in this computer" },
