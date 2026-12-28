@@ -35,7 +35,7 @@ test("a session is a token, and the database has nothing that works as one", asy
 test("who guesses the password of a person keeps them out neither from the same address nor from another one", async () => {
   const guri = createGuri();
   let stopped = false;
-  const guess = async () => { while (!stopped) await statusOf(() => login(guri, "emilia", "no")); };
+  const guess = async () => { while (!stopped) await statusOf(() => login(guri, "emilia", "no")).then(() => Bun.sleep(5)); };
   const guessing = [guess(), guess()];
   await until(() => guri.sessions.waits.size, "a wrong one");
   expect(await statusOf(() => login(guri, "emilia"))).toBe(200);
