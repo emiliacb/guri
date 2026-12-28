@@ -86,7 +86,7 @@ test("each one is written in its place, and its list goes up from the bar", () =
 test("on a phone too, also with a long name", async () => {
   await write(`#'${LONG}'`);
   await opens(`#${LONG}`);
-  await type("@guri");
+  await type("@guri go");
   await isComputer(true);
   await shot("long");
   await clear();
@@ -94,6 +94,7 @@ test("on a phone too, also with a long name", async () => {
   await opens("@guri");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");
   await opensInPlace("phone-");
   expect(errors).toEqual([]);
 }, 60_000);

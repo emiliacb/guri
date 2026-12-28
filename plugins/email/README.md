@@ -7,11 +7,7 @@ Talk with the bots by email. guri has an address, you write to it from yours, an
 1. Create a mailbox only for guri, like `guri.of.ana@example.com`. Whoever can enter it can read what you talk, and what is in `folder` is all that guri looks at.
 2. In its settings create a password for apps. In Gmail that needs the verification in two steps.
 3. Send it an email from your address, open it there and look at its source ("Show original" in Gmail). The first `Authentication-Results:` from the top starts with the name of the server that checked it, like `mx.google.com`: that is `authserv`. It has to say `dmarc=pass`, or `dkim=pass` with your domain. If it does not, guri cannot know that you are you, and ignores you.
-4. Add this to `config.json`, and open the gateway again. It asks for the password, or reads it from `EMAIL_PASSWORD`, which is the way on a server without a keychain:
-
-```json
-"plugins": { "email": { "address": "guri.of.ana@example.com", "imap": "imap.example.com", "smtp": "smtp.example.com", "authserv": "mx.example.com" } }
-```
+4. In Settings, Plugins, open the page of Email, write the address, the IMAP and SMTP servers, `authserv` and the password, turn it on, and open the gateway again. A server without a keychain reads the password from `EMAIL_PASSWORD`.
 
 5. On a screen of guri, in Accounts of the settings, ask for a code to write by email, and choose the channel where you want to talk. Send the code to the address of guri, from yours. The answer says that you are linked.
 

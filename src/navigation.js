@@ -38,6 +38,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
+ * @param {boolean} [options.comparesTexts] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
  * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
@@ -51,7 +52,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, comparesTexts, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -106,7 +107,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, comparesTexts, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
