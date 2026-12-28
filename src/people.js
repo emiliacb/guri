@@ -7,6 +7,7 @@
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
 import { ROLES, allows, isOver } from "./roles.js";
+import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
 
 /** @param {import("./guri.js").Guri} guri */
@@ -140,6 +141,7 @@ export function peoplePaths(guri) {
         if (name !== guri.owner()) guri.people.check(who.person, name);
         guri.sessions.remove(name, who.person);
         await guri.call("person/removed", { name }, who);
+        await readMachines(guri);
         return `${name} cannot log in anymore.`;
       },
     },
