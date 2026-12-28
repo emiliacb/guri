@@ -1,4 +1,4 @@
-/* Rubric 5309372, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 1889886, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -122,7 +122,7 @@
   transition: opacity var(--rubric-time-peek) cubic-bezier(0.23, 1, 0.32, 1), scale var(--rubric-time-peek) cubic-bezier(0.23, 1, 0.32, 1);
 }
 @starting-style { .rubric-peek:popover-open { opacity: 0; scale: 0.97; } }
-@media (prefers-reduced-motion: reduce) { .rubric-peek, .rubric-card { scale: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { .rubric-peek, .rubric-card, .rubric-copy-code { scale: 1 !important; } }
 .rubric-peek .rubric-card { width: 100%; margin: 0.3em 0; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
 
 /* What is completed. It is out of the note, and gets the colors and the font of it. */
@@ -226,6 +226,22 @@
 }
 .rubric-changes .rubric-folded:is(.rubric-chosen, :focus-visible) { outline: 2px solid var(--rubric-accent); outline-offset: 1px; }
 @media (hover: hover) { .rubric-changes .rubric-folded:hover { border-color: var(--rubric-quiet); } }
+/* The button that copies a code. */
+.rubric-copy-code {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--rubric-quiet);
+  cursor: pointer;
+  transition: scale var(--rubric-time-press) cubic-bezier(0.23, 1, 0.32, 1);
+}
+.rubric-copy-code:popover-open { display: grid; place-items: center; }
+.rubric-copy-code:hover { background: var(--rubric-fill); color: var(--rubric-text); }
+.rubric-copy-code:active { scale: 0.97; }
 /* The size goes on the line and not on its words, so the line keeps its height when its marks hide. */
 .rubric {
   --markdown-heading-1: 1.6em;
