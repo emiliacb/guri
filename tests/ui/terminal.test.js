@@ -394,7 +394,7 @@ test("a selection goes once it is copied, and when its text is not seen any more
 test("who was invited chooses their password", async () => {
   const { link } = await guri.call("POST /invites", { name: "bea" }, { person: "emilia" });
   let said = "";
-  const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 160, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
+  const other = Bun.spawn([process.execPath, "--preload", join(import.meta.dir, "..", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 160, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
   for (const [label, line] of [["Username", "bea"], ["Password", ""], ["Invitation", link.split("=")[1]], ["New password", "the password of bea"], ["Again", "the password of bea"]]) {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);

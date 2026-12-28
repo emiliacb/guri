@@ -11,7 +11,7 @@ export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a 
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
-  /** @type {Map<string, { last: number, by: Map<number, { count: number, last: number, unseen: number, failed: number }> }>} by person, what countsOf() found up to `last` */
+  /** @type {Map<string, { last: number, by: Map<number, { count: number, last: number, unseen: number, failed: number, named: number }> }>} by person, what countsOf() found up to `last` */
   const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT message FROM seen WHERE agent = ? AND channel IN (?, 0) AND message IS NOT NULL ORDER BY channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
@@ -24,12 +24,16 @@ export function createAttention(guri) {
       FROM messages m WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.content ->> '$.text' <> '')
     SELECT channel, count(*) AS count, max(at) AS last, count(*) FILTER (WHERE new) AS unseen, count(*) FILTER (WHERE new AND failed) AS failed FROM said GROUP BY channel`, { person, after, channel });
 
-  /** How many messages each channel has, when the last one was, how many of others a person has not seen, and how many of those are failures. Only the new ones are counted each time. They have every channel: who shows it leaves out the ones where they are not. */
+  /** How many of the new ones after a message name the person and notify them. A sealed text can only be read here, and not by the query. */
+  const namedIn = (person, channel, after) => guri.find("m.channel = ? AND m.id > ?", channel, Math.max(after, lastSeen(person, channel)))
+    .filter((message) => mentionsOf(message.content.text ?? "").includes(person) && !message.content.system && reasonFor(person, message)).length;
+
+  /** How many messages each channel has, when the last one was, how many of others a person has not seen, and how many of those are failures or name them. Only the new ones are counted each time. They have every channel: who shows it leaves out the ones where they are not. */
   function countsOf(person) {
     const { last: after, by } = counted.get(person) ?? { last: 0, by: new Map() };
     for (const { channel, last, ...more } of count(person, after)) {
-      const had = by.get(channel) ?? { count: 0, unseen: 0, failed: 0 };
-      by.set(channel, { last, count: had.count + more.count, unseen: had.unseen + more.unseen, failed: had.failed + more.failed });
+      const had = by.get(channel) ?? { count: 0, unseen: 0, failed: 0, named: 0 };
+      by.set(channel, { last, count: had.count + more.count, unseen: had.unseen + more.unseen, failed: had.failed + more.failed, named: had.named + (more.unseen && namedIn(person, channel, after)) });
     }
     counted.set(person, { last: guri.lastId(), by });
     return by;
@@ -40,7 +44,7 @@ export function createAttention(guri) {
     const known = countsOf(person).get(channel);
     guri.sql("INSERT INTO seen (agent, channel, message) VALUES (?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET message = max(coalesce(message, 0), excluded.message)", person, channel, message);
     const [{ unseen, failed } = { unseen: 0, failed: 0 }] = count(person, message, channel);
-    if (known) Object.assign(known, { unseen, failed });
+    if (known) Object.assign(known, { unseen, failed, named: unseen && namedIn(person, channel, message) });
   }
 
   /** What a bot gets of a channel, and the `since` of all: the closest channel that says it, in seen or in the bots of config.json. What a private one has comes from no other. */
@@ -150,6 +154,7 @@ export function createAttention(guri) {
       if (isBot && level === "all" && guri.modelOf(name)?.account) throw new Fatal(`@${name} answers with the account of who asks, so in a channel it only gets the messages that name it`);
       // For a bot what is already there is not new, or it would answer it when guri opens again.
       guri.sql("INSERT INTO seen (agent, channel, level, message) VALUES (?, ?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level, message = coalesce(excluded.message, message)", name, channel, level || null, isBot ? guri.lastId() : null);
+      counted.delete(name); // what names them in a channel that says nothing does not count
       if (guri.sealed) guri.locks.settle(); // a bot can read another channel now, or not anymore
       guri.onChange();
     },

@@ -48,8 +48,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
+ * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
+ * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -95,7 +97,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       const { page } = (id === state.channel && center.shown()) || {};
       return page && !page.archived ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
     },
-    mine: () => [[{ title: "Log out", run: app.quit }]], settings: openSettings,
+    mine: () => [mine(), [{ title: "Log out", run: app.quit }]], settings: openSettings,
   });
   /** What copies the page of a channel, while it is the one that is open. */
   function textOfPage(id) {
@@ -168,6 +170,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** Leaves the keys for the text. */
   function release() {
+    above?.leave();
     sides.close();
     center.rest();
     picked = undefined;
@@ -339,19 +342,21 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     "alt+up": jump(-1), "alt+down": jump(1), "ctrl+p": jump(-1), "ctrl+n": jump(1), "alt+shift+up": jump(-1, true), "alt+shift+down": jump(1, true),
     "alt+shift+left": pull("left"), "alt+shift+right": pull("right"),
     ...(openSettings && { "ctrl+t"() { release(); openSettings(); } }),
+    ...(above && { "ctrl+l"() { leave(); release(); if (above.isThere()) above.enter(); else tell("there is no other workspace"); } }),
   }));
 
   /**
-   * Gives the keys to the next part, or to the one before: the text, the left sidebar, the center if there is something to choose in it, and the right
-   * sidebar. What covers the conversation covers the text too.
+   * Gives the keys to the next part, or to the one before: the text, the left sidebar, the center if there is something to choose in it, the right
+   * sidebar, and what is over all of them. What covers the conversation covers the text too.
    */
   function turn(step) {
-    const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: !sides.isBare("left"), center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right") };
+    const now = above?.hasKeys() ? "above" : sides.where() ?? (center.hasKeys() ? "center" : "text");
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
     if (next === "center") center.pick();
+    else if (next === "above") above.enter();
     else if (next !== "text") sides.enter(next);
   }
 
@@ -388,7 +393,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     }
     if (!sides.question()) {
       const step = { tab: 1, "shift+tab": -1 }[key];
-      if (step && keys === "terminal" && isShortcut && !small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
+      if (step && keys === "terminal" && isShortcut && !small() && (!field.text() || sides.isOpen() || center.hasKeys() || above?.hasKeys())) {
         turn(step);
         return true;
       }
@@ -423,6 +428,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
   function whereabouts() {
+    if (above?.hasKeys()) return { part: "Workspaces", ways: [...hints({ "left right": "choose", enter: "opens" }), ...shortcuts.hintsOf("Anywhere", "options")] };
     if (secrets.asking()) return { part: "Account", ways: hints({ enter: "saves", escape: "cancels" }) };
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
@@ -529,7 +535,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: openMenu, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: openMenu, offer: sides.offer, askName: sides.askName, finish, leave, home,
     retitle,
     /** A click on a subchannel. */
     open(channel) {

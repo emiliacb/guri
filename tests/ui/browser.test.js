@@ -472,7 +472,7 @@ test("who logs in next in the tab does not get what the one before wrote", async
     await leave();
     await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the door");
     for (const [selector, text] of [["#door input", "emilia"], ["#door input[type=password]", PASSWORD]]) {
-      await value(`document.querySelector("${selector}").focus()`);
+      await value(`document.querySelector("${selector}").select()`);
       await cdp("Input.insertText", { text });
     }
     await press("Enter", "\r");

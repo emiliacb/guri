@@ -141,6 +141,10 @@ export function createScreens(guri) {
   };
 }
 
+function decoded(part) {
+  try { return decodeURIComponent(part); } catch { throw new Fatal("the address is not well encoded: write a % as %25", 400); }
+}
+
 async function inputOf(request, url, params) {
   if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
   const body = await request.text();
@@ -165,7 +169,7 @@ export async function answer(guri, request, enter) {
     const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
-    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decodeURIComponent(value)]));
+    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
     const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
     need(found, input, who.tool);
     guri.readConfig(); // it may have been edited by hand
