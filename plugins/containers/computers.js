@@ -51,6 +51,18 @@ function loadSaid({ cpu, memory, disk } = {}) {
   return { cpu: Number.isFinite(cpu) && cpu >= 0 && cpu <= 1 ? cpu : undefined, memory: pair(memory), disk: pair(disk) };
 }
 
+const heardLoad = (link, load) => { if (load) Object.assign(link, { load: loadSaid(load), loadAt: Date.now() }); };
+
+/** The load of a computer that says it now. One older than a minute is asked again, and older than two it is not given. */
+function loadNow(link) {
+  const now = Date.now();
+  if (now - (link.loadAt ?? 0) >= 60_000 && now - (link.askedAt ?? 0) >= 60_000) {
+    link.askedAt = now;
+    link.send({ load: true });
+  }
+  return now - link.loadAt < 120_000 ? link.load : undefined;
+}
+
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
   if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each environment does", 400);
@@ -153,7 +165,7 @@ export const options = (_, { url }) => ({ title: "", options: [
 export const statusFar = ({ load } = {}, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
   const away = !links.get(id)?.send;
   return {
-    id, name, person, away, at: away ? at : undefined, load: load && !away ? links.get(id).load : undefined,
+    id, name, person, away, at: away ? at : undefined, load: load && !away ? loadNow(links.get(id)) : undefined,
     options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `No agent will run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   };
 }) });
@@ -197,7 +209,7 @@ export async function stream({ token, open, jobs, machines, load }, who) {
   check(machines);
   const link = linkOf(id);
   link.cut?.();
-  link.load = loadSaid(load ?? undefined);
+  heardLoad(link, load);
   let beat;
   let cut;
   const body = new ReadableStream({
@@ -255,7 +267,7 @@ export async function results({ token, events, machines, load }, who) {
   check(machines);
   const link = linkOf(id);
   hear(link);
-  link.load = loadSaid(load ?? undefined);
+  heardLoad(link, load);
   if (keep(who.dir, id, machines)) await who.call("agent/machines/refresh");
   const unknown = new Set();
   for (const { job: name, n, line, ran, error } of events) {

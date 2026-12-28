@@ -61,7 +61,7 @@ function mapNode({ middle, around }, how) {
       return row({ wide: true }, ...(part ? [trunk, out, box] : [box, out, trunk]));
     }));
   };
-  return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 6, px: 4 }, side(0),
+  return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 6, px: 16 }, side(0),
     row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "accent", how)), around.length > 1 && line()), side(1));
 }
 
