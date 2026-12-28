@@ -35,7 +35,10 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   let seeking; // the field that is open
   const here = () => state.channel ?? state.to;
   /** A page is only read, so nobody writes to it from outside. */
-  const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
+  const placesFor = (stays) => known().filter(({ name }) => {
+    const view = viewOf(app.views(), name);
+    return stays ? !view || view.kind === "list" && !view.short : !view?.short;
+  });
 
   const stateOf = ({ id, progress }) => (progress && partOf(progress, app.me()?.name)) ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */

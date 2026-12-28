@@ -48,6 +48,9 @@ function askedBy(pieces, zone) {
   return asked;
 }
 
+/** What a view shows its own way is found by its plugin, or read there. */
+const isKept = (view) => view?.kind === "pages" || Boolean(view?.short);
+
 /**
  * The places that a person can read and where `in:` and `is:` leave to look. What a page says is a message too, and its plugin finds it.
  */
@@ -55,7 +58,7 @@ async function placesFor(guri, who, pieces) {
   const views = guri.views();
   const states = pieces.some(({ name }) => name === "is") ? new Map((await guri.call("GET /channels", {}, who)).map(({ id, progress }) => [id, progress && (partOf(progress, who.person) ?? "working")])) : undefined;
   return guri.channelsOf(who.person).filter(({ path }) => guri.isIn(who.person, path)).map(({ id, path }) => ({ id, name: placeName(guri, path, who.person) }))
-    .filter(({ id, name }) => viewOf(views, name)?.kind !== "pages" && pieces.every(({ name: operator, value }) => {
+    .filter(({ id, name }) => !isKept(viewOf(views, name)) && pieces.every(({ name: operator, value }) => {
       if (operator === "in") return `${plain(name)}/`.startsWith(`${plain(value)}/`);
       if (operator !== "is") return true;
       const state = states.get(id);
