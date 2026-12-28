@@ -287,7 +287,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && computer, width, navigation);
     const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
-    if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
+    if (places.center.of !== of) places.center = { of }; // each one opens at its start
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n")), cancel: () => editing.cancel() };
     const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
     const quoting = asking || view ? undefined : navigation.quoting.now();

@@ -35,7 +35,6 @@ function itemRow(row, { chosen, current, held, dragged, over, onSettings }, widt
     ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
-    ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
