@@ -42,7 +42,7 @@ async function drag(name, to) {
   const start = await boxOf(name);
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y - 8 });
-  await still(); // Favorites comes over them
+  await Bun.sleep(400); // Favorites comes over them
   const there = { ...start, y: await to() };
   await mouse("mouseMoved", there);
   await mouse("mouseReleased", there);
@@ -97,7 +97,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
     const start = await from();
     await mouse("mousePressed", start);
     await mouse("mouseMoved", { x: start.x, y: start.y - 8 });
-    await still();
+    await Bun.sleep(400); // Favorites comes, if it was hidden
     const end = await to();
     await mouse("mouseMoved", { ...end, y: end.y + by });
     await Bun.sleep(300);
@@ -195,14 +195,20 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   for (const id of [sales, website]) guri.editChannel(id, { favorite: false }, "emilia");
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
   await until(() => terminal.listed().filter((row) => row === "#sales").length === 1);
-  await terminal.press(PRESS(at("@helper")), MOVE(at("Favorites")));
+  const lift = async () => { // Favorites is there only while something is carried
+    await terminal.press(PRESS(at("@helper")), MOVE(at("#sales")));
+    await until(() => terminal.seen().includes("Favorites"));
+  };
+  await lift();
+  await terminal.press(MOVE(at("Favorites")));
   await until(() => terminal.seen().includes("Leave it here"), terminal.seen);
   await terminal.press("\x1b", LEAVE(at("Favorites")));
   await Bun.sleep(100);
   expect(favorites()).toEqual([]);
   expect(terminal.seen()).not.toContain("Leave it here");
-  const [helps, there] = [at("@helper"), at("Favorites")];
-  await terminal.press(PRESS(helps), MOVE(there), LEAVE(there));
+  await lift();
+  const there = at("Favorites");
+  await terminal.press(MOVE(there), LEAVE(there));
   await are(helper);
   const [sells, first] = [at("#sales"), at("@helper")];
   await terminal.press(PRESS(sells), MOVE(first), LEAVE(first)); // before it

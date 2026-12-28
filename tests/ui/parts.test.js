@@ -18,7 +18,8 @@ const shows = (wanted) => {
 const kept = () => guri.config.sidebars?.emilia?.places;
 async function reset() {
   await press("Escape");
-  guri.config.sidebars = { emilia: { favorites: [guri.channelId("sales")] } };
+  guri.config.sidebars = {};
+  guri.editChannel(guri.channelId("sales"), { favorite: true }, "emilia");
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   await shows(FIRST);
   await still();
@@ -44,10 +45,10 @@ async function take(title) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 8 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
-  guri.config.sidebars = { emilia: { favorites: [guri.channelId("sales")] } };
   await open();
   await size(1300, 900);
   await login();
+  guri.editChannel(guri.channelId("sales"), { favorite: true }, "emilia");
   await shows(FIRST);
 }, 30_000);
 afterAll(close);
