@@ -142,8 +142,8 @@ test("a page has all of them under its title while it is written, and they stay 
   }
   await click(".page-bar [aria-label=Tasks]");
   expect(await written()).toEndWith("line 38\n- [ ] line 39");
-  await click(".page-acts button", "Save");
-  await until(() => value('!document.querySelector(".saves.needed")'), "it is saved");
+  await click(".turns .mode");
+  await until(() => value('document.querySelector(".turns .mode").ariaLabel === "Edit"'), "it is saved");
   await mode("Preview");
   await mode("Source");
   await click(".page-bar [aria-label=Bold]"); // nobody had the cursor there yet
@@ -167,7 +167,7 @@ test("the arrows go through the bar of a page, and Escape goes back to what is w
 });
 
 test("on a phone all of them are over the keyboard, and the keys stay in the field", async () => {
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 500, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await mode("Live preview").catch(() => {});
