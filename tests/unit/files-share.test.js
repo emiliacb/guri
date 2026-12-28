@@ -22,7 +22,7 @@ function start() {
   guri.readPaths();
   const who = { ...at(guri), host: "boat" };
   const share = (path) => guri.call("file/share", { path }, who);
-  const rows = async (person = who.person) => (await guri.call("GET /files", {}, { person })).rows.filter(({ actions }) => actions);
+  const rows = async (person = who.person) => (await guri.call("GET /files/tree", {}, { person })).rows;
   const link = async (row, person = who.person) => (await guri.call("POST /files/:id/open", row.actions[0].input, { person })).open;
   return { guri, who, share, rows, link, runs: (command) => guri.call("bash/run", { command }, who) };
 }

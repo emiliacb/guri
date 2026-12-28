@@ -25,7 +25,7 @@ async function start() {
     await guri.call("file/share", { path: "secret-plan.txt" }, who);
   } };
 }
-const rows = async (screen) => (await screen.ask("GET /files")).rows.filter(({ id }) => !["none", "who"].includes(id));
+const rows = async (screen) => (await screen.ask("GET /files")).rows.filter(({ id }) => !["none", "new", "who"].includes(id));
 const message = () => guri.find("m.content -> '$.data' IS NOT NULL OR m.content ->> '$.sealed' IS NOT NULL").find(({ content }) => content.data);
 
 test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a guest", async () => {
@@ -38,6 +38,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
   expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["trips", "lisbon", "secret-plan.txt"]]);
   expect((await rows(emilia)).map(({ title, inside }) => [title, inside])).toEqual([["trips", []]]);
 
+  expect((await ana.ask("GET /files/tree")).rows.map(({ id, title }) => [id.split(" ")[0], title])).toEqual([["folder", "trips"]]);
   const { channel: folder } = message();
   for (const id of [channel, folder]) {
     await expect(emilia.ask("GET /channels/:channel".replace(":channel", id))).rejects.toThrow();

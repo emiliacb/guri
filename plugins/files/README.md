@@ -22,6 +22,12 @@ Without these settings, Files uses the bucket that another plugin offers, if the
 
 The last 3 copies of each computer, the last one of each of the last 7 days that have copies, and every shared file until the person stops sharing it. What only an older copy had is deleted after the next one. The last copy of a computer is never deleted, so to free the space of one that is not used any more, delete its folder in the bucket.
 
+## How it is kept
+
+Each shared file is a message in a private channel of its person, inside the channel `files`, with its name, its size, who shared it and when. A folder is a channel inside that one. No agent reads them, and nobody else can join. The bytes are never in the database: they are in the folder of the gateway or in the bucket, and are only given to the person that they were shared with.
+
+Move a file with its menu, to a folder like `trips/lisbon`, which is made if it is not there. New folder, in the Files tab, makes an empty one.
+
 ## Sharing a file
 
 An agent shares a file of its computer with its `file_share` tool, or `file/share`. The person finds it in the Files tab. A shared file is kept as it is, without encryption of ours, in the gateway or in the bucket, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.

@@ -88,14 +88,22 @@ function treeOf({ channels, files }, above) {
   ];
 }
 
+async function rowsFor(who, goesOut) {
+  const { root, channels, files } = await placesOf(who);
+  const above = channels.find(({ path }) => path === root);
+  return above ? treeOf({ channels, files: files.filter((one) => goesOut || !one.inBucket) }, above) : [];
+}
+
+/** GET /files/tree, for the sidebars. */
+export const tree = async (_, who) => ({ rows: await rowsFor(who, await hasLinks(who)) });
+
 /** GET /files, the view. */
 export async function list(_, who) {
   const goesOut = await hasLinks(who);
-  const { root, channels, files } = await placesOf(who);
-  const above = channels.find(({ path }) => path === root);
-  const rows = above ? treeOf({ channels, files: files.filter((one) => goesOut || !one.inBucket) }, above) : [];
+  const rows = await rowsFor(who, goesOut);
   return { rows: [
     ...(rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }]),
+    { id: "new", title: "New folder", actions: [{ title: "make a folder", path: "POST /files/folders", fields: [{ name: "name", title: "Folder" }] }] },
     { id: "who", title: goesOut ? "Only you see them here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open them" },
   ] };
 }
