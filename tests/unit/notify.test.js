@@ -1,7 +1,7 @@
 /** What a notification says, and how each terminal takes it. */
 import { expect, test } from "bun:test";
 import { alertOf } from "../../plugins/tui/alert.js";
-import { createAlerts } from "../../src/alerts.js";
+import { createAlerts, sayOf } from "../../src/alerts.js";
 
 const EVIL = { title: "ana named you in #sales", text: "a;b\x1b]0;broken\x07\x1b[2J\x9c\x9b31m\n\tnext\x7f" };
 
@@ -22,6 +22,14 @@ test("a message cannot write a sequence, or end the one of the notification", ()
     expect(written.slice(start.length, -1)).not.toMatch(/[\x00-\x1f\x7f-\x9f]/);
     expect(written.split(";")).toHaveLength(start.split(";").length + (start.includes("777") ? 1 : 0));
   }
+});
+
+test("one of a chat says what happened with it, in the same words for a person and an agent", () => {
+  const says = (notify, place = "@ana/send the contract") => sayOf({ author: "ana", notify, place });
+  expect(["asked", "done", "refused", "question", "time"].map((reason) => says(reason))).toEqual([
+    "ana asks you: send the contract", "ana says it is done: send the contract", "ana cannot do it: send the contract", "ana needs an answer: send the contract", "It is time: send the contract",
+  ]);
+  expect(says("new")).toBe("ana wrote in @ana/send the contract");
 });
 
 test("one says who, where and the text, and several that came together are one", async () => {
