@@ -106,5 +106,20 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-/** What goes before the input: the name of the channel, or a gray # if there is none. */
-export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "#", paint(90, "#> "));
+/** What goes before the token of an account. */
+export const TOKEN = fill(idle, "token", paint(36, "token> "));
+
+/** One of what is chosen before the input. Each one says what it has now, or is gray while it has nothing. */
+const chooser = (value, style, run) => {
+  const text = `${value || "#"} ${arrowOf(false)}`;
+  return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
+};
+
+/** The place and the computer of the next message, one beside the other. */
+export const choosersOf = (place, computer, width, { seek, chooseHost }) => [
+  chooser(short(clean(place ?? ""), Math.floor(width / 3)), "", () => seek()),
+  ...(computer ? [chooser(short(clean(computer.value), Math.floor(width / 4)), computer.host.missing && 31, chooseHost)] : []),
+];
+
+/** The screen where no conversation is open: a title, whose place is of the `tall` screen, so it does not move when something opens over the input. */
+export const startRows = (greeting, width, height, tall) => Array.from({ length: height }, (_, i) => i === Math.min(Math.floor(tall / 3), height - 1) ? `${" ".repeat(Math.max(0, Math.floor((width - Bun.stringWidth(greeting)) / 2)))}${paint(1, short(greeting, width))}` : "");
