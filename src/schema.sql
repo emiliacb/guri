@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS messages (
 -- What people let the plugins hear is asked for each time that something changes.
 CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
 
+-- Who was told in a channel that nothing can run for them is asked for with each message of a person to a bot.
+CREATE INDEX IF NOT EXISTS nowhere ON messages (channel) WHERE content ->> '$.nowhere' IS NOT NULL;
+
 -- Each message that a screen sends is looked for, in case it is already here.
 CREATE INDEX IF NOT EXISTS once ON messages (content ->> '$.once') WHERE content ->> '$.once' IS NOT NULL;
 

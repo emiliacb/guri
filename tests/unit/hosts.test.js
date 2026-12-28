@@ -187,6 +187,24 @@ test("with no place that can be used nothing runs, it answers, and says it once 
   expect(said()).toContain("cannot run commands, as Shut server cannot be used now: the key of shut is missing, and there is no other place");
 });
 
+test("with no place it is said again if one worked in between, and to each person", async () => {
+  createFar();
+  guri.paths.delete("host/near/run");
+  const notices = async (person) => {
+    await post("@guri hello", undefined, person);
+    await settle(guri);
+    return guri.find("m.content ->> '$.nowhere' IS NOT NULL").length;
+  };
+  const turn = (far) => { setFar(far); guri.paths.delete("host/near/run"); };
+  expect(await notices("emilia")).toBe(0);
+  turn(undefined);
+  expect([await notices("emilia"), await notices("emilia"), await notices("ana"), await notices("emilia")]).toEqual([1, 1, 2, 2]);
+  turn({});
+  expect(await notices("emilia")).toBe(2);
+  turn(undefined);
+  expect([await notices("ana"), await notices("emilia"), await notices("emilia")]).toEqual([2, 3, 3]);
+});
+
 test("what was saved for a place that does not exist takes what Auto takes", async () => {
   createFar();
   provider.answers = [[["bash", { command: "echo old" }]], "done"];
