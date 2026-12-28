@@ -34,28 +34,33 @@ async function* partsOf(path, who) {
 
 const removeBytes = ({ id, inBucket: isThere }, who) => isThere ? inBucket("remove", { id }, who) : folderOf(who).remove(id);
 
-/** The channel of the person, which gets the files that were shared before there was one when it is made. */
-async function rootOf(who) {
-  const { id: channel, made } = await who.call("own/open", { name: placeOf(who), mine: true });
-  if (made) for (const { name, ...one } of await sharedBefore(who)) await who.call("own/put", { channel, text: name, data: { name, ...one } });
-  return channel;
-}
 const sharedBefore = async (who) => [
   ...folderOf(who).list().map((one) => ({ ...one, inBucket: false })),
   ...(await hasLinks(who) ? await inBucket("list", {}, who) : []).map((one) => ({ ...one, inBucket: true })),
 ];
 
+async function channelsOf(who) {
+  const root = `${ROOT}/${placeOf(who)}`;
+  return (await who.call("own/read")).filter(({ path, gone }) => !gone && `${path}/`.startsWith(`${root}/`));
+}
+
+/** The channel of the person, which gets the files that were shared before there was one when it is made. They are read first: once it is made nobody looks for them again. */
+async function rootOf(who) {
+  const before = (await channelsOf(who)).length ? [] : await sharedBefore(who);
+  const { id: channel, made } = await who.call("own/open", { name: placeOf(who), mine: true });
+  if (made) for (const { name, ...one } of before) await who.call("own/put", { channel, text: name, data: { name, ...one } });
+  return channel;
+}
+
 /** The channel of the person with the ones inside it, which are the folders, and the files of all of them. */
 async function placesOf(who) {
-  const root = `${ROOT}/${placeOf(who)}`;
-  const read = async () => (await who.call("own/read")).filter(({ path, gone }) => !gone && `${path}/`.startsWith(`${root}/`));
-  let channels = await read();
+  let channels = await channelsOf(who);
   if (!channels.length && (await sharedBefore(who)).length) {
     await rootOf(who);
-    channels = await read();
+    channels = await channelsOf(who);
   }
   const files = channels.flatMap(({ id: channel, messages }) => messages.flatMap(({ id: message, content: { data } }) => data ? { ...data, channel, message } : []));
-  return { root, channels, files };
+  return { root: `${ROOT}/${placeOf(who)}`, channels, files };
 }
 
 /** One of the folders of the person, with the ones inside it and the files of all of them. */

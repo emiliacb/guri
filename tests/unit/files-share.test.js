@@ -48,6 +48,23 @@ test("a file that an agent shares is read with its link, is in the tab of its pe
   close(guri);
 });
 
+test("what was in the bucket before there were messages is listed, also if the bucket failed the first time", async () => {
+  const { guri, who, share, rows, link, runs } = start();
+  await runs("echo new > new.txt");
+  const { placeOf } = await import("../../plugins/files/owners.js"); // only after guri, which says where its own package is
+  const id = "0123456789abcdef";
+  bucket.objects.set(`shared/${placeOf({ dir: guri.dir, person: who.person })}/${id}/guri/old notes.txt`, { bytes: Buffer.from("old"), at: new Date(0).toISOString(), type: "text/plain" });
+  bucket.fail = { method: "GET", kind: "500" };
+  await expect(share("new.txt")).rejects.toThrow();
+  bucket.fail = undefined;
+  await share("new.txt");
+  const found = await rows();
+  const page = await guri.call("GET /files", {}, { person: who.person });
+  expect(page.rows.slice(1).map(({ title, text }) => [title, text])).toEqual([["new.txt", "From @guri, 4 B"], ["old notes.txt", "From @guri, 3 B"]]);
+  expect(await (await fetch(await link(found[1]))).text()).toBe("old");
+  close(guri);
+});
+
 test("a share that comes first to an empty bucket leaves it ready for the copies", async () => {
   const { guri, share, runs } = start();
   await runs("echo hi > page.txt");
