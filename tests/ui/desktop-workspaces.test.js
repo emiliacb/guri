@@ -344,6 +344,8 @@ test("an invitation opens its door, and takes the place of the session that was 
   await sees("that invitation is not valid anymore");
   await desktop.hear({ act: said("keys").escape });
   await sees("What are we working on?");
+  await go("This computer");
+  await sees("kitchen");
   expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
   const link = await invite("leo");
   await add(link);
