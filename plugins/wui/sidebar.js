@@ -58,7 +58,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
-  const shift = createShift({ navigation, stage, places, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
+  const shift = createShift({ navigation, stage, places, on: { draw: drawAll, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -174,6 +174,13 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     for (const [selector, apart] of [[".me", "me"], [".go-settings", "settings"]]) navs.left.querySelector(selector)?.classList.toggle("chosen", shown.left.rows[shown.left.chosen]?.apart === apart);
     if (Object.values(shown).some(({ isShort }) => isShort)) requestAnimationFrame(more); // what there is may not fill a tall screen
     attendField();
+  }
+
+  /** With the sidebar that had nothing, which comes for the Favorites that is there now, and has room for it only then. */
+  function drawAll() {
+    drawNow();
+    sides.update({ left: sideOf("left"), right: sideOf("right") });
+    drawNow();
   }
 
   function attendField() {

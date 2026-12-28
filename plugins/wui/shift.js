@@ -81,14 +81,16 @@ export function createShift({ navigation, stage, places, on }) {
     const { left, right, top, bottom } = node.getBoundingClientRect();
     return x >= left && x <= right && y >= top && y <= bottom;
   };
-  const isOver = (part, x, y) => stage.sides[part.side].isSeen && isIn(part.node, x, y);
+  const isOver = (part, x, y, node = part.node) => stage.sides[part.side].isSeen && isIn(node, x, y);
+  const ownPart = () => stage.parts.find(({ content }) => content.contains(carried.list));
   const isOnSide = (x, y) => ["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side), x, y));
   const isOnPlaces = (x, y) => !isOnSide(x, y) && places.checkVisibility() && isIn(places.parentElement, x, y);
 
   /** Favorites, in a sidebar or in the column, if they are under the mouse. */
   function favoritesAt(x, y) {
     const part = stage.partOf("favorites");
-    const isPart = part && isOver(part, x, y);
+    const isTab = carried && carried.row.apart !== "favorite" && !moving.isOver() && ownPart() === part; // the rows are of the other tab, which puts them in order
+    const isPart = part && isOver(part, x, y, isTab ? [...part.head.querySelectorAll(".part-tab")].find((tab) => tab.of === "favorites") : undefined);
     if (!isPart && !(isOnPlaces(x, y) && navigation.column()?.id === "favorites")) return undefined;
     if (moving.over()) on.draw();
     return { isFavorites: true, ...(isPart ? { all: favoriteRows(stage), node: part.content } : { all: placed(places.children[1], ({ apart }) => apart === "favorite"), node: places }) };
@@ -98,7 +100,7 @@ export function createShift({ navigation, stage, places, on }) {
   function listAt(x, y) {
     const favorites = favoritesAt(x, y);
     if (favorites) return favorites;
-    const own = stage.parts.find(({ content }) => content.contains(carried.list));
+    const own = ownPart();
     if (own && isOver(own, x, y)) return { all: canStay(carried.list, carried.row) };
     if (isOnSide(x, y)) return { all: [] };
     if (!isOnPlaces(x, y)) return undefined;

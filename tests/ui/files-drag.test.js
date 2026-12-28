@@ -92,7 +92,8 @@ test("in the page Escape cancels, and where it was changes nothing", async () =>
   const inside = await spotOf("report.txt");
   await mouse("mousePressed", inside);
   await mouse("mouseMoved", { ...inside, y: inside.y - 8 });
-  expect(await value('document.querySelectorAll(".fly").length')).toBe(0); // no folder here takes it
+  await has(".fly", "report.txt");
+  expect(await aimed()).toBe(""); // no folder here takes it
   await mouse("mouseReleased", inside);
   expect(await report()).toBe("work/report.txt");
   await browser.click(".view-link", "Files");
