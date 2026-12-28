@@ -242,7 +242,7 @@ function plugins(guri, _who, _isWanted, views) {
 
 const viewOf = (plugin) => `plugins/${plugin}`;
 
-/** What each plugin has for who asks, in a section of its own. The menu has the ones with something to configure, and the others only have the way to take them away, if they can be. */
+/** What each plugin has for who asks, in a section of its own. The menu has the ones that are on with something to configure. One that is off can have what it needs to be turned on, and it is only opened from its switch. */
 async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
@@ -253,7 +253,7 @@ async function pluginViews(guri, who, wanted) {
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
       guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
     return {
-      name: viewOf(name), title, help, part: given.length || declared.length ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
+      name: viewOf(name), title, help, part: on && (given.length || declared.length) ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
       groups: withOptions(guri, who, [...declared, ...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
     };
   }));

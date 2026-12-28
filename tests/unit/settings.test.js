@@ -152,6 +152,11 @@ test("each plugin has a view of its own, where a person only finds what they can
   expect(await option(emilia, "plugin.wiki")).toMatchObject({ value: true, to: "plugins/wiki" });
   expect((await option(emilia, "plugin.routines")).to).toBeUndefined();
   expect((await view(emilia, "cloud")).part).toBeUndefined(); // it can only be taken away
+  expect((await view(emilia, "sentry")).part).toBeUndefined(); // it is off
+  expect(await option(emilia, "plugin.sentry")).toMatchObject({ value: false, to: "plugins/sentry" });
+  await change(emilia, await option(emilia, "plugin.sentry"), true);
+  expect((await view(emilia, "sentry")).part).toBe("Plugins");
+  await change(emilia, await option(emilia, "plugin.sentry"), false);
   await change(emilia, await option(emilia, "plugin.wiki"), false);
   expect([await view(emilia, "wiki"), await view(ana, "wiki"), (await option(emilia, "plugin.wiki")).to]).toEqual([undefined, undefined, undefined]);
   await change(emilia, await option(emilia, "plugin.wiki"), true);
