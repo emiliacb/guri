@@ -442,6 +442,12 @@ test("Up and Down move in a text of more than one row, before what was sent", as
   await press("\x05\x15");
 });
 
+test("the keys that move the edge of a sidebar do nothing while none has the keys", async () => {
+  await press("\x1b[1;4D", "\x1b[1;4C", "still open");
+  await sees("still open");
+  await press("\x05\x15");
+});
+
 test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
   await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);
