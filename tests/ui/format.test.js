@@ -239,7 +239,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   const bounds = async (name) => all((await ask({ tree: true })).tree).findLast((node) => node.name?.startsWith(name))?.bounds;
   const [left, top] = await bounds("What this line is");
-  expect(left + 10).toBe((await bounds("Rename this page"))[0]); // its words have 10 before them
+  expect(left + 9).toBe((await bounds("Rename this page"))[0]); // its words have 10 before them, and the bar a border of 1
   const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
   await push("format quote"); // nobody had the cursor there yet, so it starts at the end
   await ends("> - [ ] line 39");

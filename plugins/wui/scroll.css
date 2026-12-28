@@ -20,6 +20,8 @@
     animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
     scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
   }
+  #page > .page { --above: 44px; --beside: 20px; --below: 44px; mask: none; animation: none; }
+  @media (max-width: 759.98px) { #page > .page { --above: 0px; --beside: 14px; --below: 32px; } }
   :where(.agents, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .of-board) {
     --fade: 16px;
     scroll-padding-inline: var(--fade);
@@ -42,7 +44,7 @@
   #scroll { --fade-end: 0px !important; } /* the field cuts the messages */
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
-  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before, :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
+  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before, :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
     content: "";
     position: sticky;
     z-index: 1;
@@ -53,19 +55,19 @@
     animation-timeline: scroll(nearest y);
     animation-range: 0px var(--fade);
   }
-  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
+  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
     background: linear-gradient(var(--fill), transparent var(--fade-start));
   }
-  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
+  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
     background: linear-gradient(to top, var(--fill), transparent var(--fade-end));
     animation-name: fade-end;
     animation-range: calc(100% - var(--fade)) 100%;
   }
-  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--fade); }
+  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--fade); }
   .menu { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }

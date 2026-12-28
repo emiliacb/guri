@@ -67,7 +67,7 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   const wide = Math.max(COLUMN, (inside - 14 * whole) / (whole + 0.5));
   return col({ key: "board", moves, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: fits ? "y" : "xy", drags: !fits }, row({ middle: false, gap: 14, ...(fits && { wide: true }) }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
-    return col({ key: `column ${title}`, pad: 8, radius: CORNER.large, fill: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
+    return col({ key: `column ${title}`, pad: 8, pb: cards.length ? 4 : 8, radius: CORNER.large, fill: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
       place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),
       col({ key: `cards ${title}`, wide: true }, cards.length ? cards.map((card, at) => place(at, { key: `place ${card.id}`, enter: "card", py: 4 }, cardNode(app, card, card.id === chosen, i === columns.length - 1, (drop || filters) && { to: "center", id: card.id, column: i, at }))) : text("Nothing", { size: 13, color: "quiet", px: 4, py: 4 })),
       cards.length > 0 && place(cards.length, { grow: 1, side: "over" }));

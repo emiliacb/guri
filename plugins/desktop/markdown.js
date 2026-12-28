@@ -134,7 +134,7 @@ export const middle = (node) => node && row({ wide: true, center: true }, col({ 
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {
   const scale = Math.min(1, largest.width / width, largest.height / height);
-  return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: CORNER.large, fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "read", wrap: true, anywhere: true, maxw: WIDEST }) };
+  return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: Math.min(CORNER.large, Math.min(width, height) * scale / 3.5), fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "read", wrap: true, anywhere: true, maxw: WIDEST }) };
 }
 
 /**

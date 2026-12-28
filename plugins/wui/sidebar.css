@@ -121,7 +121,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .parts-divider.seen { opacity: 1; }
 .parts-move :is(.part-of, .parts-end, .parts-divider) { will-change: transform; }
 .part-in { position: relative; }
-.part-body { margin-top: var(--gap); overflow: hidden; }
+.part-body { margin-top: var(--gap); overflow: visible clip; } /* the shadow of the row that is open is wider than it */
 .part-top.bare { display: none; }
 .part-top.bare + .part-body { margin-top: 0; }
 .part-body.rolls { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }

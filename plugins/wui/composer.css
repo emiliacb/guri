@@ -31,6 +31,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 .home { --column: min(100% - 40px, 600px); }
 .home #view { display: none; }
 #greeting { flex: none; margin-top: calc((var(--height) - 52px) * 0.27); padding: 0 20px 18px; font-size: 26px; font-weight: 600; letter-spacing: -0.022em; line-height: 1.2; text-align: center; text-wrap: balance; }
+:root:not([data-phone]) #greeting { margin-top: calc((var(--height) - 68px) * 0.27); } /* less the frame */
 @media (max-width: 759.98px) { .home { --column: calc(100% - 28px); } }
 
 /* ─── What a chat asks ─── */
