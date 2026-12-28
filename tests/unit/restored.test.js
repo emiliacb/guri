@@ -48,7 +48,7 @@ test.each([["shorter", 0], ["longer", 5]])("a screen loads all again when a copy
   await until(() => starts === 1);
   await until(() => texts().includes("kept"));
   expect(texts()).toEqual(["kept", ...Array.from({ length: more }, (_, i) => `new ${i}`)]);
-  app.quit();
+  void app.quit();
   guri.close();
-  await close(guri);
+  close(guri);
 });
