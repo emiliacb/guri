@@ -66,7 +66,8 @@ export class Sessions {
 
   /**
    * Throws if that is not the password of that person, and opens their accounts if it is. An open session only waits for its own wrong
-   * ones. A guest is never refused for the ones of somebody else, who can give any name and be behind the same proxy: they wait in line.
+   * ones. The wrong ones of somebody else do not refuse a guest, who can have given their name and be behind the same proxy: guests
+   * wait in line. It has room for a few, so who fills it from many addresses can get a guest refused.
    */
   async verify(name, password, { screen, address }) {
     const now = Date.now();

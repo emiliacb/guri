@@ -64,10 +64,11 @@ test("when the line is full, one of the address that fills it goes out", async (
   expect((await Promise.all(crowd)).filter((status) => status === 429)).toHaveLength(6);
 }, 30_000);
 
-test("when the line is full of addresses with one try each, chance says which one goes out", async () => {
+test("a full line refuses a guest who tried once, and chance says which one", async () => {
   const guri = createGuri();
   guri.sessions.waits.set("guests", { times: 1, until: Date.now() + 200 });
   const statuses = await Promise.all(Array.from({ length: 60 }, (_, i) => statusOf(() => guri.sessions.checkInLine(`10.0.0.${i}`, async () => true))));
+  expect(statuses.filter((status) => status === 429).length).toBeGreaterThan(0);
   expect(statuses.slice(-20)).toContain(429); // not only the ones that waited longest
 });
 
