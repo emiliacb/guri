@@ -1,7 +1,6 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
 import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
-import { plain, wrapped } from "./dialog.js";
 import { renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
@@ -16,7 +15,6 @@ import { createWriter } from "./writer.js";
 
 const CLOSED = "guri.titles-closed";
 const BESIDE = 960; // the narrowest page with its titles beside the text, which stays in the middle
-const PHONE = matchMedia("(max-width: 759.98px)"); // the narrowest page with the titles at its side // there while the person has the titles closed
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
@@ -87,7 +85,8 @@ export function createWiki(app, navigation, on) {
   const opener = named(button("outline", "button small-button outline-button", icon("list", { size: 16 })), "On this page");
   const turn = button("mode", "button small-button mode");
   const turnHint = withHint(turn, "Edit");
-  const corner = element("div", "corner", element("div", "turns", turnHint, withHint(opener, "On this page")), titles);
+  const cancel = button("cancel", "button small-button", "Cancel");
+  const corner = element("div", "corner", element("div", "turns", cancel, turnHint, withHint(opener, "On this page")), titles);
 
   const titleNode = ({ title, depth }, i) => {
     const node = Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
@@ -152,16 +151,15 @@ export function createWiki(app, navigation, on) {
     Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
 
   function pageNode() {
-    const saves = element("div", "saves page-acts", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
-    saves.stop = body.stop = "text";
+    body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
     archived.stop = "restore";
     const bar = createPageBar(field);
     const heading = element("h1");
-    const header = Object.assign(element("header", "", bar.node, heading, saves), { bar, heading, saves });
+    const header = Object.assign(element("header", "", bar.node, heading), { bar, heading });
     retitles(heading);
     new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
     return element("div", "", header, archived, body);
@@ -197,14 +195,10 @@ export function createWiki(app, navigation, on) {
     const content = { ...message.content, text: words };
     const place = mode === "preview" ? () => {} : holdPlace(text, writer);
     body.classList.toggle("writable", isOpen);
-    body.classList.toggle("writing", isHalf);
+    body.classList.toggle("writing", isHalf && mode !== "preview"); // else what is not saved would not be read
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
-    // On a phone they are in the free part of the line of the buttons, and take no room under the title.
-    for (const other of corner.querySelectorAll(":scope > .saves")) if (other !== top.saves) other.remove();
-    const slot = PHONE.matches ? corner : top;
-    if (top.saves.parentNode !== slot) slot.append(top.saves);
-    top.saves.classList.toggle("needed", isHalf);
+    cancel.hidden = !isHalf || Boolean(gone);
     const name = mode === "preview" ? "Edit" : "Done"; // only Edit is understood as an icon alone
     if (turn.ariaLabel !== name || !turn.firstChild) {
       turn.ariaLabel = name;
@@ -272,14 +266,19 @@ export function createWiki(app, navigation, on) {
         else openTitles(pressed);
         return true;
       }
-      if (["mode", "save", "cancel"].includes(pressed.act)) {
+      if (pressed.act === "mode" || pressed.act === "cancel") {
         const done = pressed.act === "mode" && center.shown().page.mode !== "preview";
-        if (done) {
+        const read = () => {
           center.show("preview");
           on.redraw();
-        } else if (pressed.act === "mode") writing.start();
-        else writing[pressed.act](center.shown().page.text);
-        if (pressed.act === "cancel" || done) on.close();
+          on.close();
+        };
+        if (done) writing.save(center.shown().page.text).then((isSaved) => { if (isSaved) read(); });
+        else if (pressed.act === "mode") writing.start();
+        else {
+          writing.cancel(center.shown().page.text);
+          read();
+        }
         return true;
       }
       return false;

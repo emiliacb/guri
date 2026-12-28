@@ -66,7 +66,8 @@ export function createWriting({ app, center, field, redraw }) {
   async function save(message) {
     const { id, channel } = message;
     const half = halfIn(message);
-    if (!half || saving.has(id)) return;
+    if (!half) return true;
+    if (saving.has(id)) return false;
     saving.add(id);
     delete problems[id];
     try {
@@ -75,12 +76,13 @@ export function createWriting({ app, center, field, redraw }) {
         const from = versionsOf(theirs);
         keepHalf(app, id, { from, written: halfIn(message)?.written ?? half.written });
         if (now?.message.id === id) now.from = from;
-        problems[id] = `${theirs.edited.author} changed it while you were writing. Save again to leave yours. The other one stays in its changes.`;
+        problems[id] = `${theirs.edited.author} changed it while you were writing. Finish again to leave yours. The other one stays in its changes.`;
       } else await settle(message, half.written);
     } catch (error) { problems[id] = error.message; }
     saving.delete(id);
     if (problems[id] && state.channel !== channel) tellUnsaved(app, channel, problems[id]);
     redraw();
+    return !problems[id];
   }
 
   function complete(i) {
