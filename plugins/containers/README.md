@@ -4,6 +4,7 @@ One Linux container for each agent in each channel, in the computer where the ga
 
 - The first command of an agent makes its container, and the next ones use it. If it is on, the whole turn of the agent runs in it.
 - It stops when nobody used it for `idle_seconds`, and starts again with its files, except the ones in `/tmp`. If the gateway closes it stays on, and the next gateway stops it.
+- Who gets the name of a person who was removed is somebody else, and gets other containers. The ones before stay in the computer, asleep.
 - If one does not start nothing runs in the computer instead: the agent gets the error, and the screens say it.
 
 ## Turning it on

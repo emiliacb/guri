@@ -40,6 +40,54 @@ test("what a bot asks another one is done in the machine of the person who began
   close(guri);
 });
 
+/** Ana loses her access, and somebody gets her name. */
+function change(guri) {
+  guri.sessions.remove("ana", "emilia");
+  guri.editPassword("ana", "another password", "emilia");
+}
+
+test("who gets the name of a person who was removed gets another machine, and nothing says that the one before is theirs", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const hers = (command) => runs(guri, command, "guri", "terminal", "ana");
+  guri.editPassword("ana", "a password", "emilia");
+  await hers("echo private > note");
+  guri.editPassword("ana", "a new password", "ana");
+  guri.people.give("ana", "guest", "emilia");
+  guri.people.give("ana", "member", "emilia");
+  guri.addMember("terminal", "ana");
+  expect(await hers("cat note")).toBe("private"); // it is still the same person
+  expect(boat.boxes).toHaveLength(1);
+
+  change(guri);
+  await readMachines(guri);
+  expect(guri.machines).toEqual([]);
+  expect(await hers("ls -A")).not.toContain("note");
+  expect(boat.boxes).toHaveLength(2);
+  await readMachines(guri);
+  expect(guri.machines).toHaveLength(1);
+  await hers("echo new > note");
+  expect(await hers("cat note")).toBe("new");
+  const { loads } = await guri.call("host/boat/status", { load: true }, { person: "emilia" });
+  expect(new Set(loads.map(({ removed }) => Boolean(removed)))).toEqual(new Set([true, false]));
+  close(guri);
+  const again = createOn({}, guri.dir);
+  expect(await runs(again, "cat note", "guri", "terminal", "ana")).toBe("new");
+  expect(boat.boxes).toHaveLength(2);
+  close(again);
+});
+
+test("the machine of a person who was removed gives its place to the one of who has the name now", async () => {
+  boat = openBoat();
+  boat.room = 1;
+  const guri = createOn();
+  await runs(guri, "echo private > note", "guri", "terminal", "ana");
+  change(guri);
+  expect(await runs(guri, "ls", "guri", "terminal", "ana")).toBe("(no output)");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["archived", "ready"]);
+  close(guri);
+});
+
 test("without its setting the plugin does nothing", () => {
   boat = openBoat();
   const guri = createGuri();
