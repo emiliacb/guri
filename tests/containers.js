@@ -1,7 +1,7 @@
 /** Containers for the plugin, without any real program: container-program.js says how. */
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TIMEOUT } from "./boat.js";
+import { TIMEOUT } from "./boat.js"; // which also keeps the real nono out of the tests
 import { newFolder } from "./folders.js";
 import { createData, createGuri } from "./setup.js";
 
@@ -13,10 +13,12 @@ export function openContainers() {
     chmodSync(join(root, "bin", name), 0o755);
   };
   add("timeout", TIMEOUT);
+  add("id", "#!/bin/sh\necho 1000\n"); // never root, so no test makes a user in this computer
   add("node", `#!/bin/bash\nexec "${process.execPath}" "$@"`);
   add("containers", `#!/bin/bash\nexec "${process.execPath}" "${join(import.meta.dir, "container-program.js")}" "${root}" "$@"`);
   return {
     root,
+    add,
     program: join(root, "bin", "containers"),
     calls: (verb) => readFileSync(join(root, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(([first]) => !verb || first === verb),
     boxes: () => readdirSync(join(root, "boxes")),
