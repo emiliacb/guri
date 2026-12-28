@@ -36,7 +36,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | anyone, bot | under. Before logging in, and for a guest, only the ones that they can use. /help |
-| GET /health | anyone | Nothing. The gateway is running. `empty`: it has no owner yet |
+| GET /health | anyone | Nothing. The gateway is running |
 | POST /sessions | anyone | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | guest | Where they are logged in |
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
@@ -44,6 +44,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /logins/:way | guest | Stops logging in with that service. Their other sessions are closed |
 | POST /logins/<way> | anyone, member | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | admin | name, or nothing for somebody new, and role, `admin`, `member` or `guest`, below the one of who invites: a member without it. Returns the `code`, the `link` that carries it, and `expires`. It works once. Only the owner gives a new password to somebody who had one |
+| POST /invites/read | anyone | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
 | PUT /agents/:name/role | admin | role, as in an invitation, for somebody below who asks. It counts at once |
 | PUT /agents/:name/password | anyone | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | admin | That person, who is below who asks, cannot log in anymore, and what they linked ends |
@@ -98,7 +99,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /statuses/:name | admin | |
 | path/call | guest, bot | path, and input as JSON. The tool call, of a turn that does not run in a machine: any path that says bot here |
 | GET /routines | member | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
-| POST /routines | member, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
+| POST /routines | member, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or with the name of a person in who, to ask them in a chat, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | member | Stops one |
 | GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | admin | Which model writes those summaries, and the ones that can |

@@ -110,14 +110,28 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, given = {}) {
-    const long = field.kind === "long";
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, save: async (text) => {
-      given[field.name] = text;
+    const [long, { choices }] = [field.kind === "long", field];
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
+      if (choices && !choices[naming.chosen]) return void (state.notice = "Choose one of the list");
+      given[field.name] = choices ? choices[naming.chosen].value : text;
       if (rest.length) return void askEach(rest, save, given);
       const wrong = await save(given);
       if (wrong) state.notice = wrong;
       return true;
     } };
+  }
+
+  /** What is written in the field of something that is chosen, or a `step` in its choices. */
+  function chooseIn(text, step) {
+    const { choices, chosen, turn } = naming;
+    if (!step) {
+      const typed = text.trim();
+      const exact = choices.findIndex(({ title }) => title === typed);
+      naming.chosen = exact < 0 ? choices.findIndex(({ title }) => title.startsWith(typed)) : exact;
+    } else {
+      const next = (Math.max(chosen, 0) + step + choices.length) % choices.length;
+      Object.assign(naming, { chosen: next, start: choices[next].title, turn: turn + 1 });
+    }
   }
 
   /** Does an action of a view, after asking for its fields. */
@@ -584,6 +598,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     follow,
     ask,
     naming: () => naming,
+    chooseIn,
+    takeChoice: (index) => { naming.chosen = index; },
     leaveName() { naming = undefined; },
   };
 }
