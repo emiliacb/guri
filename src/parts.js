@@ -16,9 +16,10 @@ const same = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === B
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
  * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
+ * @param {(id: string) => ((before?: number | null) => void) | undefined} [options.favors] what makes the first page of a part a favorite, if it can be one
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
-export function createParts({ app, edit, redraw, told = () => {}, adds = () => [] }) {
+export function createParts({ app, edit, redraw, told = () => {}, favors = () => undefined, adds = () => [] }) {
   let local; // what the person chose here, until the gateway says it too
   let asked = 0; // how many changes are on their way
   let last; // each change waits for the one before, or the gateway could do them in another order
@@ -45,10 +46,12 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     if (!spotsFor(seen, carried.id).some((one) => same(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
     return { ...carried, seen };
   }
+  /** A wiki that is carried to Favorites is a favorite, and stays where it is. */
+  const favorsAt = (id, spot, seen) => spot.join && without(seen, id)[spot.side][spot.i].includes("favorites") ? favors(id) : undefined;
   /** With the part that is carried where it would go. */
   function now() {
     const { id, to, seen } = carrying() ?? {};
-    return id ? moved(seen, id, to) : places();
+    return !id ? places() : favorsAt(id, to, seen) ? seen : moved(seen, id, to);
   }
 
   const textOf = (one) => JSON.stringify(arranged(one, all()));
@@ -82,7 +85,7 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     told({ text, undo, part: id });
   }
 
-  const saysAt = (id, spot, seen) => saysOf(seen, id, spot, titleOf);
+  const saysAt = (id, spot, seen) => favorsAt(id, spot, seen) ? "in your favorites" : saysOf(seen, id, spot, titleOf);
 
   function reset() {
     const was = kept() && whole();
@@ -125,10 +128,15 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
   }
 
   return {
-    all, now, places, favorite, titleOf, saysAt, put, change, options, resets: resetOption,
+    all, now, places, favorite, titleOf, favors, saysAt, put, change, options, resets: resetOption,
     /** What can go in a sidebar that has nothing. */
     door: (side) => inGroups([shows(side), [resetOption]]),
     carried: carrying,
+    /** Whether what is carried would be a favorite. */
+    isFavoring() {
+      const { id, to, seen } = carrying() ?? {};
+      return Boolean(id && favorsAt(id, to, seen));
+    },
     /** The keys take a part, to choose its spot with the arrows. */
     take(id) {
       const was = places();
@@ -151,7 +159,7 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     leave(cancels) {
       const { id, to, seen } = carrying() ?? {};
       carried = undefined;
-      if (id && !cancels) put(id, to, seen);
+      if (id && !cancels) (favorsAt(id, to, seen) ?? (() => put(id, to, seen)))(to.before);
     },
   };
 }

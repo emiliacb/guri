@@ -4,28 +4,28 @@ import { isCalm } from "./motion.js";
 
 const DRAGGED = 4; // pixels, before it is not a click
 const LANDS_MS = 160;
-const BESIDE = 10; // pixels that it is narrower than its sidebar, so the line where it goes is seen beside it
+export const BESIDE = 10; // pixels that it is narrower than its sidebar, so the line where it goes is seen beside it
 
 const placed = (list, check) => [...list.children].filter(({ row }) => row && check(row));
 
 /** The rows of Favorites that are seen. */
-const favoriteRows = (stage) => placed(stage.partOf("favorites")?.content.children[1] ?? element("div"), ({ apart }) => apart === "favorite");
+export const favoriteRows = (stage) => placed(stage.partOf("favorites")?.content.children[1] ?? element("div"), ({ apart }) => apart === "favorite");
 
 /** The first of some rows that has its middle below another one. */
-const nextTo = (all, middle) => all.find((one) => one.getBoundingClientRect().top + one.offsetHeight / 2 > middle);
+export const nextTo = (all, middle) => all.find((one) => one.getBoundingClientRect().top + one.offsetHeight / 2 > middle);
 
-function unmark() {
+export function unmark() {
   for (const node of document.querySelectorAll(".row.before, .row.after")) node.classList.remove("before", "after");
 }
 
 /** The line where something goes, before one of some rows or below the last one. */
-function markIn(all, next) {
+export function markIn(all, next) {
   if (next) next.classList.add("before");
   else all.at(-1)?.classList.add("after");
 }
 
 /** Where the left of something so wide goes, so it is not cut: inside of the sidebar that the mouse is in, and out of it only as the mouse goes away. */
-function keptIn(stage, mouse, free, wide) {
+export function keptIn(stage, mouse, free, wide) {
   const side = mouse > innerWidth / 2 ? "right" : "left";
   const box = stage.sides[side].isSeen && stage.parts.find((part) => part.side === side)?.node.getBoundingClientRect();
   const there = box && box.right - wide;

@@ -266,7 +266,7 @@ impl Drawing<'_> {
             }
         }
         let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).continuous_corners().fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
-        let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(self.name(&fly.head, "text").align(Align::Center));
+        let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(if fly.is_row { self.row(&fly.head, rune::row().w_full().h(ROW).items_center()) } else { self.name(&fly.head, "text").align(Align::Center) });
         let made = at_once(corner(rune::el())).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
         let made = made.child(shade.inert()).child(back.inert()).child(card.inert()).child(pill.inert());
         if fly.fades.is_some() {

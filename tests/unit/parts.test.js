@@ -80,7 +80,7 @@ test("a favorite stays in its part too, and the row that was opened is the one t
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":4,"before":"6"}');
 });
 
-test("a page of the wiki can be a favorite, and all of Wiki goes together with Favorites and leaves nothing behind", () => {
+test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
   const { moving, parts } = sides;
   me.sidebars.places = changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" });
   const { rows } = sides.sidebar("left");
@@ -96,8 +96,8 @@ test("a page of the wiki can be a favorite, and all of Wiki goes together with F
   const rest = seen.left.filter((ids) => !ids.includes("GET /wiki"));
   parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
   parts.leave();
-  expect(did.at(-1)).toBe('PATCH /sidebars {"part":"GET /wiki","with":"favorites"}');
-  expect(heads("left")).toBe("Board Notes Favorites+Wiki Channels Direct messages");
+  expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
+  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Notes", "Favorites", "Channels"]);
 });
 
 test("only one row is marked, also with the favorites in the other sidebar", () => {
