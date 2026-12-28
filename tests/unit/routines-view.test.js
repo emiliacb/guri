@@ -71,7 +71,7 @@ test("the person runs one now, and changes what it asks and when", async () => {
   await attend(guri, "2030-01-01T09:00");
   expect(contents(guri, inside(guri)[0]).filter(({ asked }) => asked)).toHaveLength(2);
   expect(await change(guri, { id, text: "/quit" })).toContain("write what to do");
-  expect(await change(guri, { id, every: "1m" })).toContain("from 5m");
+  expect(await change(guri, { id, every: "0m" })).toContain("from 1m");
   expect(await change(guri, { id, first: "2029-01-01T09:00" })).toContain("has not passed");
   await change(guri, { id, text: "read the news", every: "1w", first: "2030-01-02T07:00" });
   expect(contents(guri)[0]).toMatchObject({ text: "@guri read the news", every: "1w", first: "2030-01-02T07:00:00.000Z" });
@@ -84,11 +84,10 @@ test("how often is read and written in words, and the short form works too", asy
   await routine(guri, "09:00 1d x");
   const [{ id }] = ofPath(guri, "routines");
   expect((await fieldsOf(guri)).fields[2].value).toBe("every day");
-  for (const [written, kept] of [["Every 2 hours", "2h"], ["every week", "1w"], ["every 30 minutes", "30m"], ["3d", "3d"], ["once", "once"]]) {
+  for (const [written, kept] of [["Every 2 hours", "2h"], ["every week", "1w"], ["every minute", "1m"], ["every 30 minutes", "30m"], ["3d", "3d"], ["once", "once"]]) {
     expect(await change(guri, { id, every: written })).toBe("");
     expect(contents(guri)[0].every).toBe(kept);
   }
-  expect(await change(guri, { id, every: "every minute" })).toContain("from 5m");
   // What a bot reads can be written back as it is.
   expect(await guri.call("POST /routines", { first: "10:00", every: "every 2 hours", text: "y" }, { person: "emilia" })).toContain("every 2 hours · next");
 });

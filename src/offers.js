@@ -14,7 +14,6 @@ import { askedIn, isCommand } from "./turns.js";
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
 const LONGEST = 200; // characters of a goal, which every screen shows whole beside what accepts it
-const WAITING = 3; // offers of agents in a conversation that nobody answered yet
 
 /** @typedef {{ to: string, goal: string, until?: number, plugin?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `plugin` the one that offers it, `offered` the agent that does, if it was not a plugin, and `channel` the chat that was opened */
 
@@ -121,7 +120,6 @@ export function createOffers(guri) {
       const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
-      if (tool && guri.find("c.id = ? AND m.content ->> '$.offer' IS NOT NULL", channel).filter(({ content: { offer } }) => offer?.offered && !offer.answer).length >= WAITING) throw new Fatal(`${WAITING} offers of agents wait for an answer here. Wait for one before you offer another`, 429);
       guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
@@ -183,7 +181,7 @@ export const offersPaths = (guri, messageOf) => ({
   "message/offer": {
     by: "plugin bot", params: ["message", "to", "goal", "until?"], tool: { params: ["message?", "to", "goal", "until?"] },
     help: "offer a task on a message of the conversation that it hears. It is only a chat that a person there can open",
-    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person who has access: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. At most ${WAITING} wait for an answer in a channel. read says if one was accepted or dismissed.`,
+    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person who has access: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. read says if one was accepted or dismissed.`,
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {
