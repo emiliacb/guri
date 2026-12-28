@@ -65,6 +65,10 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 `sidebars` has, by person, where each part of their sidebars is and their favorites. guri writes it: there is nothing to edit by hand.
 
+## colors
+
+`colors` has, by person, the two colors that all of their screens are made of, like `{ "ana": { "surfaces": "#3f6c93", "waits": "#f2ab3f" } }`. Better in Colors of the settings, which shows them.
+
 ## roles
 
 `roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.

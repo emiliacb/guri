@@ -70,7 +70,8 @@ function wipe(guri, owner, agents, copy) {
 
     const places = config.sidebars?.[owner]?.places;
     const keys = config.shortcuts?.people?.[owner];
-    Object.assign(config, { channels: {}, agents: config.agents && Object.fromEntries(Object.entries(config.agents).filter(([name]) => agents.includes(name))), roles: undefined, talks: undefined, sidebars: places && { [owner]: { places } } });
+    const colors = config.colors?.[owner];
+    Object.assign(config, { channels: {}, agents: config.agents && Object.fromEntries(Object.entries(config.agents).filter(([name]) => agents.includes(name))), roles: undefined, talks: undefined, sidebars: places && { [owner]: { places } }, colors: colors && { [owner]: colors } });
     if (config.shortcuts) config.shortcuts.people = keys && { [owner]: keys };
     if (config.defaults?.bots) config.defaults.bots = [BOT]; // the ones of the plugins are added again when it opens
     guri.config = config;

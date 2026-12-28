@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { NAME_CHARS, isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
+import { PRESETS } from "./palette.js";
 
 /** What the channels have in `defaults`. The ones with a `title` are in the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
@@ -25,7 +26,7 @@ export const OF_AGENTS = {
   history_chars: { first: 80_000, title: "Memory", help: "How many characters of a private conversation it reads again each time", min: 1_000, max: 5_000_000 },
 };
 
-/** What config.json can say, besides the shortcuts, the sidebars and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
+/** What config.json can say, besides the shortcuts, the sidebars, the colors and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
 export const FIELDS = {
   server: ["name", "listen", "url", "proxies", "web"],
   defaults: ["bots", "private", ...Object.keys(DEFAULTS), ...Object.keys(OF_AGENTS)],
@@ -62,7 +63,7 @@ function changeConfig(guri, change) {
   let config;
   try { config = JSON.parse(text); } catch (error) { throw new Fatal(`config.json cannot be read, so nothing changed: ${error.message}`, 409); }
   change(config);
-  for (const name of ["plugins", "shortcuts", "server"]) if (!Object.keys(config[name] ?? {}).length) delete config[name];
+  for (const name of ["plugins", "shortcuts", "server", "colors"]) if (!Object.keys(config[name] ?? {}).length) delete config[name];
   writeConfig(path, config, text);
   guri.readConfig();
   guri.onSettings();
@@ -178,6 +179,25 @@ export function sidebarsOf({ sidebars }, person) {
   const { places, favorites } = sidebars?.[person] ?? {};
   return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter(Number.isInteger))] : [] };
 }
+/** The two colors that a person chose for their screens, as palette.js takes them, or nothing. */
+export function colorsOf({ colors }, person) {
+  const { surfaces, waits } = colors?.[person] ?? {};
+  return isColor(surfaces) && isColor(waits) ? { surfaces, waits } : undefined;
+}
+const isColor = (one) => /^#[0-9a-f]{6}$/.test(one);
+
+/** Changes one of them, or both. Who had none starts from the usual ones, and with nothing given these are back. */
+export function setColors(guri, person, given) {
+  const some = Object.entries(given).filter(([, color]) => color !== undefined).map(([name, color]) => [name, String(color).toLowerCase()]);
+  const wrong = some.find(([, color]) => !isColor(color));
+  if (wrong) throw new Fatal(`${wrong[0]} is a color like #0b7285`, 400);
+  changeConfig(guri, (config) => {
+    const { [person]: mine, ...others } = config.colors ?? {};
+    config.colors = some.length ? { ...others, [person]: { ...PRESETS[0].colors, ...mine, ...Object.fromEntries(some) } } : others;
+  });
+  guri.onChange();
+}
+
 export function setSidebars(guri, person, values) {
   changeConfig(guri, (config) => { config.sidebars = { ...config.sidebars, [person]: { ...config.sidebars?.[person], ...values } }; });
   guri.onChange();
@@ -282,7 +302,7 @@ export function unknownIn(config, guri) {
   /** The ones of an object that are not known, or itself if it is not one. */
   const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
   return [
-    ...others("", config, [...Object.keys(FIELDS), "channels", "agents", "plugins", "talks", "sidebars", "roles"]),
+    ...others("", config, [...Object.keys(FIELDS), "channels", "agents", "plugins", "talks", "sidebars", "colors", "roles"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
     ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, [...FIELDS.defaults, "only"]) : [`channels.${path}`]),
