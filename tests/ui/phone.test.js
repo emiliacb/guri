@@ -424,7 +424,7 @@ test("the archived are after the rest of the work, and open there", async () => 
   guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");
-  await has("#right .part-top", "Agents");
+  await has("#right .agents");
   await tap("#right .status .open", "Archived");
   await has("#right .job", "old");
   await tap("#right .hide");
@@ -452,11 +452,11 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await has("#header");
 });
 
-test("whose work it is can be chosen in a row of avatars, below the title of their part, and a finger on it only moves the row", async () => {
+test("whose work it is can be chosen in a row of avatars, the first line of their part, and a finger on it only moves the row", async () => {
   await openSide("right");
   await still();
-  const [top, row, all] = [await boxOf("#right .part-top"), await boxOf("#right .agents"), await boxOf("#right .agent")];
-  expect(row.top).toBeGreaterThanOrEqual(top.bottom);
+  const all = await boxOf("#right .agent");
+  expect(await value('document.querySelector("#right .part-top").checkVisibility()')).toBe(false); // alone in its sidebar
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
   expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
   await swipe(90, 340, { y: all.top + 26 });

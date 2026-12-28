@@ -99,7 +99,10 @@ export function createRows({ app, choose, fieldOf }) {
       node.row = row;
       node.style.setProperty("--depth", row.depth ?? 0);
       if (row.page || row.naming) return;
-      if (row.apart === "whose") return node.agents.update(row.tabs, is.chosen);
+      if (row.apart === "whose") {
+        if (isNew(node, "leads", [Boolean(row.leads)])) node.replaceChildren(node.agents.node, ...(row.leads ? [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")] : [])); // its part has no title, which has this button
+        return node.agents.update(row.tabs, is.chosen);
+      }
       node.classList.toggle("current", is.open);
       node.classList.toggle("chosen", is.chosen);
       node.classList.toggle("held", is.held);
