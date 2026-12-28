@@ -136,6 +136,35 @@ test("in the hand it already is what it will be there: a link among the links, a
   await shows(FIRST);
 });
 
+test("between the last link and the first list it is one or the other by the nearer, and nothing else changes", async () => {
+  await reset();
+  const links = () => value('[...document.querySelectorAll("#left .view-link .name")].map((one) => one.textContent).sort().join()');
+  for (const [by, is] of [[48, "Board,Files,Routines"], [18, "Board,Files,Routines,Wiki"]]) {
+    const from = await take("Wiki");
+    const files = await headOf("Files");
+    const to = { x: from.x, y: files.y + by };
+    await go(from, to);
+    await mouse("mouseReleased", to);
+    await shows("Board,Routines,Files,Wiki,Favorites,Channels,Direct messages | Activity");
+    await still();
+    expect(await links()).toBe(is);
+  }
+});
+
+test("Channels among the links unfolds there with its arrow, one step inside, and the same click folds it", async () => {
+  await reset();
+  await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
+  await has(".view-link", "Channels");
+  await still();
+  await gone("#left .channel", "sales");
+  await click(".view-link .name", "Channels");
+  await has("#left .channel.nested", "sales");
+  expect(await value('document.querySelector(".view-link .turn:not([hidden])").ariaExpanded')).toBe("true");
+  await still();
+  await click(".view-link .name", "Channels");
+  await gone("#left .channel", "sales");
+});
+
 test("one that is thrown inside of its sidebar goes where it was seen", async () => {
   await reset();
   const from = await take("Board");

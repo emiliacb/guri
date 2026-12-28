@@ -15,9 +15,9 @@ export const LEAST_ROWS = 2;
 export const PLACES = ["left", "right", "hidden"];
 
 /**
- * @typedef {{ left: string[][], right: string[][], hidden: string[][], on: string[], folded: Record<string, boolean>, rows: Record<string, number> }} Places the groups of each side, from the top. `on` has the tabs that are in front, and `rows` how many are seen of a part that does not show them all
- * @typedef {{ side: string, i: number, join?: boolean }} Spot before the group at `i`, or with it. The part that goes there is not counted
- * @typedef {{ part: string, side?: string, before?: string | null, with?: string, front?: boolean, folded?: boolean, rows?: number | null }} Change a spot says what it is next to and not its number, because another screen can have moved the rest
+ * @typedef {{ left: string[][], right: string[][], hidden: string[][], links: string[], on: string[], folded: Record<string, boolean>, rows: Record<string, number> }} Places the groups of each side, from the top. `links` has the parts of the area of links, which are the first ones of the left, each one alone, `on` has the tabs that are in front, and `rows` how many are seen of a part that does not show them all
+ * @typedef {{ side: string, i: number, join?: boolean, link?: boolean }} Spot before the group at `i`, or with it, and whether it is a `link` there: where the links end it can be the last one or the first list. The part that goes there is not counted
+ * @typedef {{ part: string, side?: string, before?: string | null, with?: string, link?: boolean, front?: boolean, folded?: boolean, rows?: number | null }} Change a spot says what it is next to and not its number, because another screen can have moved the rest
  */
 
 /** Every part that there is, in the order that they have at first. */
@@ -27,22 +27,27 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 const listOf = (value) => Array.isArray(value) ? value : [];
 
 /**
- * What a person has, with every part once. A new one goes next to the ones that are around it at first, and one that is not there now is left out.
+ * What a person has, with every part once. Without `links` nothing says the form of each part, and all is as at first. A new one goes next to the ones that are around it at first, and one that is not there now is left out.
  * @param {any} saved a person can have written anything in config.json
  * @param {{ id: string, side: string }[]} parts
  * @returns {Places}
  */
 export function arranged(saved, parts) {
+  if (!Array.isArray(saved?.links)) saved = undefined;
   const left = new Set(parts.map(({ id }) => id));
   const kept = (check) => (value) => Object.fromEntries(Object.entries(isObject(value) ? value : {}).filter(([id, one]) => parts.some((part) => part.id === id) && check(one)));
   const places = Object.fromEntries(PLACES.map((side) => [side, listOf(saved?.[side]).map((ids) => listOf(ids).filter((id) => left.delete(id))).flatMap((ids) => [...ids.filter((id) => !isList(id)).map((id) => [id]), ids.filter(isList)]).filter((ids) => ids.length)]));
+  const last = places.left.findIndex((ids) => ids.length > 1 || !saved.links.includes(ids[0]));
+  const links = places.left.slice(0, last < 0 ? undefined : last).flat();
   for (const [i, { id, side }] of parts.entries()) {
     if (!left.has(id)) continue;
     const [over, under] = [parts.slice(0, i), parts.slice(i + 1)].map((some) => some.map((one) => places[side].findIndex((ids) => ids.includes(one.id))).filter((at) => at >= 0));
-    places[side].splice(over.length ? over.at(-1) + 1 : under[0] ?? places[side].length, 0, [id]);
+    const at = over.length ? over.at(-1) + 1 : under[0] ?? places[side].length;
+    places[side].splice(at, 0, [id]);
+    if (side === "left" && (at < links.length || (at === links.length && !isList(id)))) links.splice(at, 0, id);
   }
   return {
-    ...places, on: listOf(saved?.on).filter((id) => parts.some((part) => part.id === id)),
+    ...places, links, on: listOf(saved?.on).filter((id) => parts.some((part) => part.id === id)),
     folded: kept((one) => typeof one === "boolean")(saved?.folded), rows: kept((one) => Number.isInteger(one) && one >= LEAST_ROWS)(saved?.rows),
   };
 }
@@ -53,69 +58,58 @@ const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().f
 /** The parts that there are, with the ones that something saved has of a plugin that is off, which keep their place. */
 export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
-/**
- * How many groups, from the top of the left, are the area of links, where any part is a link with its icon, which only opens it. It is the cut that leaves the least on the wrong side: views below it, or lists over it, where one that starts further below weighs more, so a view that goes under Channels does not make a link of Channels.
- * @param {string[][]} groups the ones of the left
- * @param {{ id: string, list: boolean }[]} parts
- */
-export function linksOf(groups, parts) {
-  const lists = parts.filter(({ list }) => list).map(({ id }) => id);
-  const isView = (ids) => ids.length === 1 && !lists.includes(ids[0]);
-  const weightOf = (ids) => Math.max(1, ...ids.map((id) => lists.indexOf(id) + 1));
-  let wrong = groups.filter(isView).length;
-  let best = { count: 0, wrong };
-  for (const [i, ids] of groups.entries()) {
-    wrong += isView(ids) ? -1 : weightOf(ids);
-    if (wrong < best.wrong || (wrong === best.wrong && isView(ids))) best = { count: i + 1, wrong };
-  }
-  return best.count;
-}
-
 export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
 
 /** @returns {Spot} */
 export function spotOf(places, id) {
   const side = PLACES.find((one) => places[one].some((ids) => ids.includes(id)));
   const i = places[side].findIndex((ids) => ids.includes(id));
-  return places[side][i].length > 1 ? { side, i, join: true } : { side, i };
+  return places[side][i].length > 1 ? { side, i, join: true } : places.links.includes(id) ? { side, i, link: true } : { side, i };
 }
 
 export const without = (places, id) => ({
-  ...places, on: places.on.filter((one) => one !== id),
+  ...places, links: places.links.filter((one) => one !== id), on: places.on.filter((one) => one !== id),
   ...Object.fromEntries(PLACES.map((side) => [side, places[side].map((ids) => ids.filter((one) => one !== id)).filter((ids) => ids.length)])),
 });
 
 /** @param {Spot} spot @returns {Places} */
-export function moved(places, id, { side, i, join }) {
+export function moved(places, id, { side, i, join, link }) {
   const next = without(places, id);
-  next[side] = join ? next[side].map((ids, at) => at === i ? [...ids, id] : ids) : next[side].toSpliced(i, 0, [id]);
-  return next;
+  if (join) return { ...next, [side]: next[side].map((ids, at) => at === i ? [...ids, id] : ids) };
+  const { links } = next;
+  const isLink = side === "left" && (link || i < links.length);
+  const at = isLink ? Math.min(i, links.length) : i;
+  return { ...next, [side]: next[side].toSpliced(at, 0, [id]), ...(isLink && { links: links.toSpliced(at, 0, id) }) };
 }
 
-/** Whether a part can be a tab with others. */
+/** Whether a part can be a tab with others, which are not a link. */
 export const joins = (id, ids) => [id, ...ids].every(isList);
 
 /** Every spot that a part can go to, from the top of the left to the end of the right. One that `favors`, for its first page, can go with Favorites. */
 export const spotsFor = (places, id, favors = false) => ["left", "right"].flatMap((side) => {
-  const rest = without(places, id)[side];
-  return [...rest.flatMap((ids, i) => [{ side, i }, ...(joins(id, ids) || (favors && ids.includes("favorites")) ? [{ side, i, join: true }] : [])]), { side, i: rest.length }];
+  const { [side]: rest, links } = without(places, id);
+  const count = side === "left" ? links.length : -1;
+  const over = (i) => i < count ? [{ side, i, link: true }] : i === count ? [{ side, i, link: true }, { side, i }] : [{ side, i }];
+  return [...rest.flatMap((ids, i) => [...over(i), ...((i >= count && joins(id, ids)) || (favors && ids.includes("favorites")) ? [{ side, i, join: true }] : [])]), ...over(rest.length)];
 });
 
+export const isSame = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === Boolean(b.join) && Boolean(a.link) === Boolean(b.link);
+
 /** What takes a part to a spot. @returns {Change} */
-export function changeTo(places, id, { side, i, join }) {
+export function changeTo(places, id, { side, i, join, link }) {
   const [near = null] = without(places, id)[side][i] ?? [];
-  return join ? { part: id, with: near } : { part: id, side, before: near };
+  return join ? { part: id, with: near } : { part: id, side, before: near, ...(link && { link }) };
 }
 
 /** Does a change of a person. What a spot was next to can be somewhere else now: a tab goes with it, and the rest to the end of the side. */
-export function changed(places, { part, side, before, with: near, front, folded, rows }) {
+export function changed(places, { part, side, before, with: near, link, front, folded, rows }) {
   let next = places;
   if (near !== undefined) {
     const { side: there, i } = spotOf(without(places, part), near);
     next = moved(places, part, { side: there, i, join: true });
   } else if (side) {
     const at = without(places, part)[side].findIndex((ids) => ids.includes(before));
-    next = moved(places, part, { side, i: at < 0 ? without(places, part)[side].length : at });
+    next = moved(places, part, { side, i: at < 0 ? without(places, part)[side].length : at, link });
   }
   if (front) {
     const { side: there, i } = spotOf(next, part);
@@ -127,10 +121,11 @@ export function changed(places, { part, side, before, with: near, front, folded,
 }
 
 /** Where a spot is, in words. */
-export function saysOf(places, id, { side, i, join }, titleOf) {
+export function saysOf(places, id, { side, i, join, link }, titleOf) {
   if (side === "hidden") return "hidden";
-  const rest = without(places, id)[side];
+  const { [side]: rest, links } = without(places, id);
   if (join) return `together with ${titleOf(rest[i][0])}${rest[i].length > 1 ? ` and ${rest[i].length - 1} more` : ""}`;
+  if (link && i >= links.length) return `the last link of the ${side} sidebar`;
   if (i < rest.length) return `above ${rest[i].map(titleOf).join(" and ")} in the ${side} sidebar`;
   return rest.length ? `at the end of the ${side} sidebar` : `in the ${side} sidebar`;
 }

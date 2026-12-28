@@ -2,13 +2,12 @@
  * The parts of the sidebars of a person, in every UI: where they are now, also while the keys carry one, and what can be done with each one. How they are kept is
  * in arrangement.js. The browser loads this file too.
  */
-import { arranged, changeTo, changed, frontOf, joins, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
+import { arranged, changeTo, changed, frontOf, isSame, joins, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
 import { ACROSS, STEP } from "./keys.js";
 import { inGroups } from "./options.js";
 import { byId } from "./view.js";
 
 const OTHER = { left: "right", right: "left" };
-const same = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === Boolean(b.join);
 
 /**
  * @param {object} options
@@ -50,7 +49,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     if (carried && !byId(all(), carried.id)) carried = undefined;
     if (!carried) return undefined;
     const seen = arranged(carried.was, all());
-    if (!spotsOf(seen, carried.id).some((one) => same(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
+    if (!spotsOf(seen, carried.id).some((one) => isSame(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
     return { ...carried, seen };
   }
   /** A wiki that is carried to Favorites is a favorite, and its part is seen where it was until it is left. */
@@ -79,7 +78,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
 
   /** Takes a part to a spot, and says it. */
   function put(id, spot, seen = places()) {
-    if (same(spot, spotOf(seen, id))) return;
+    if (isSame(spot, spotOf(seen, id))) return;
     const was = kept() && whole();
     const back = changeTo(places(), id, spotOf(places(), id));
     const text = `${titleOf(id)}: ${saysOf(seen, id, spot, titleOf)}`;
@@ -111,13 +110,16 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     if (side === "hidden") return [shows("left")];
     const rest = without(now, id)[side];
     const to = (title, is, spot) => ({ title, is, run: () => put(id, spot) });
-    const near = join ? undefined : [i - 1, i].find((at) => rest[at] && joins(id, rest[at]));
+    const near = join ? undefined : [i - 1, i].find((at) => rest[at] && !now.links.includes(rest[at][0]) && joins(id, rest[at]));
+    const own = spotsFor(now, id).filter((one) => one.side === side && !one.join);
+    const at = own.findIndex((one) => isSame(one, { side, i, link: now.links.includes(id) }));
+    const [up, down] = join ? [i > 0 && { side, i: i - 1 }, i < now[side].length - 1 && { side, i: i + 2 }] : [own[at - 1], own[at + 1]];
     const other = OTHER[side];
     return inGroups([
       adds(id),
       [
-        i > 0 && to("Move up", "up", { side, i: i - 1 }),
-        i < now[side].length - 1 && to("Move down", "down", { side, i: i + 1 + (join ? 1 : 0) }),
+        up && to("Move up", "up", up),
+        down && to("Move down", "down", down),
         near !== undefined && to(`Together with ${titleOf(frontOf(rest[near], now))}`, "together", { side, i: near, join: true }),
         join && to("On its own", "alone", { side, i: i + 1 }),
         to(`To the ${other} sidebar`, other, { side: other, i: now[other].length }),
@@ -156,7 +158,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     step(key) {
       const { id, seen } = carrying();
       const spots = spotsOf(seen, id);
-      const at = spots.findIndex((one) => same(one, carried.to));
+      const at = spots.findIndex((one) => isSame(one, carried.to));
       if (STEP[key]) carried.to = spots[Math.max(0, Math.min(spots.length - 1, at + STEP[key]))];
       else if (!ACROSS[key]) return undefined;
       else if (carried.to.side !== key) carried.to = spots.find(({ side }) => side === key);

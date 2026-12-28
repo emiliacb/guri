@@ -69,7 +69,6 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     release();
     const word = start === "" ? app.views().find(({ path }) => path === center.shown()?.path)?.in : undefined; // only the whole search, of what is open
     if (start?.inside) seeker.openInside(start.inside);
-    else if (start?.rows) seeker.openRows(start);
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };

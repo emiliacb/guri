@@ -16,9 +16,10 @@ const SLOW = { speed: 260, seconds: 0.11 }; // of who wants to leave it with ano
 const THROW = 500; // pixels a second
 const STAYS = 5; // pixels that do not change the place, so it does not go to and fro
 const GAP = 2;
+const AIR = 14;
 const RIM = 4; // of the surface, around the part
 
-const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i === b?.i && Boolean(a?.join) === Boolean(b?.join);
+const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i === b?.i && Boolean(a?.join) === Boolean(b?.join) && Boolean(a?.link) === Boolean(b?.link);
 
 /**
  * @param {object} options
@@ -65,7 +66,7 @@ export function createHand({ stage, parts, sides, on }) {
     const last = rows[Math.min(FEW, rows.length) - 1];
     const tall = stage.row + (last ? GAP + Math.min(seen, last.top + last.tall) : 0);
     back.style.height = shade.style.height = `${tall + 2 * RIM}px`;
-    return { rows, tall, titled: group.titled };
+    return { rows, tall, titled: group.titled, isFull: group.rows.length > 0 };
   }
 
   function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
@@ -216,8 +217,9 @@ export function createHand({ stage, parts, sides, on }) {
       if (hand.over) shape(fly, Boolean(to.favors));
       parts.aim(to);
       on.draw();
-      if (!to.join && stage.partOf(fly.id)?.group.titled !== fly.titled) Object.assign(fly, dress(fly.id, fly));
     }
+    const { titled, rows = [] } = stage.partOf(fly.id)?.group ?? {};
+    if (!hand.to.join && (titled !== fly.titled || rows.length > 0 !== fly.isFull)) Object.assign(fly, dress(fly.id, fly)); // also when its rows come after it was taken
     unmark();
     if (hand.over && hand.to.favors) {
       const all = favoriteRows(stage);
@@ -249,12 +251,12 @@ export function createHand({ stage, parts, sides, on }) {
     const spot = spotIn(side, middle);
     if (same(spot, to)) return spot;
     if (to.side === side && [-STAYS, STAYS].some((by) => same(spotIn(side, middle + by), to))) return undefined;
-    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
+    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { ...spot, join: false };
     return spot;
   }
 
   /**
-   * It goes to the nearest place of the ones that there are without it. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
+   * It goes to the nearest place of the ones that there are without it, and where the links end it is one of them until it is nearer to where a list would be. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
    * the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
    */
   function spotIn(side, middle) {
@@ -264,26 +266,30 @@ export function createHand({ stage, parts, sides, on }) {
     const { top: over, at } = stage.sides[side];
     const y = middle - over + at;
     const rest = stage.inSide(side).filter(({ ids }) => ids.some((one) => one !== id));
+    const links = side === "left" ? rest.filter(({ group }) => !group.titled).length : -1;
+    const isLast = (i, bottom) => i === links && y < bottom + (i ? (GAP + AIR + row) / 2 : row / 4);
     let top = 0;
     for (const [i, part] of rest.entries()) {
       const before = rest[i - 1];
-      top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
+      if (isLast(i, top)) return { side, i, link: true };
+      const over = { side, i, link: i < links };
+      top += before ? part.group.titled || before.group.titled ? AIR : GAP : 0;
       const size = stage.sizeOf(part);
       const seen = part.y.to;
       if (part.ids.includes("favorites") && parts.favors(id)) {
-        if (y < seen + row / 2) return { side, i };
-        if (y < seen + size + (size > row ? 0 : row / 4)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
-      } else if (!parts.joins(id, part.ids)) {
-        if (y < top + (size + row) / 2) return { side, i };
+        if (y < seen + row / 2) return over;
+        if (y < seen + size + (size > row ? 0 : row / 4)) return { ...over, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+      } else if (over.link || !parts.joins(id, part.ids)) {
+        if (y < top + (size + row) / 2) return over;
       } else {
         const isWith = to?.join && !to.favors && to.side === side && to.i === i;
         const [start, end] = isWith ? [top, top + Math.max(2.4 * row, (to.up ?? 0) + 1.3 * row)] : [seen + row * 0.2, seen + row * 1.3];
-        if (y < start) return { side, i };
-        if (y < end) return { side, i, join: true, up: seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes
+        if (y < start) return over;
+        if (y < end) return { ...over, join: true, up: seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes
       }
       top += size;
     }
-    return { side, i: rest.length };
+    return { side, i: rest.length, link: isLast(rest.length, top) };
   }
 
   // ─── Leaving it ───────────────────────────────────────────────────────────────────────────────
