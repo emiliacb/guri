@@ -69,7 +69,7 @@ function toPrompt(messages) {
   return messages.flatMap(({ role, content }) => (typeof content === "string" ? [text(content)] : content).flatMap((block) => {
     if (block.type === "image") return block;
     if (block.type === "text") return text(role === "assistant" ? `[you] ${indented(block.text)}` : block.text);
-    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${JSON.stringify(block.input)}`);
+    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${indented(JSON.stringify(block.input))}`);
     if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${indented(String(block.content))}`);
     return [];
   }));

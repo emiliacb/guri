@@ -58,12 +58,12 @@ import { createChats } from "./chats.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
+import { indented, label } from "./label.js";
 
 export const BOT = "guri";
 
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
-const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
 const ABOUT_CHARS = 100; // of the profile of each person of a channel who did not ask
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
@@ -315,14 +315,7 @@ const levelOf = (path, person) => path.split("/").length > 2 ? parentOf(path) : 
 
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
-const BREAK = /\r\n|[\n\r\v\f\x85\u2028\u2029]/g;
-/** What somebody wrote, for a bot. Only its first line can begin where the ones of guri do, so nothing in it passes for the head of another message. */
-export const indented = (text) => text.replace(BREAK, "\n  ");
-const headOf = ({ id, author, path, at, content, edited }, named) => [`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ");
-/** What a bot reads of the message that another one answers. */
-const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/, "> ").replace(BREAK, "\n> ")}` : "[It answers a message that is not available]";
-/** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${indented(message.content.text)}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}${message.content.added ? `\n[Added by guri: ${message.content.added}]` : ""}`;
+export { indented, label };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
