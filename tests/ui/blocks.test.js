@@ -11,7 +11,7 @@ const { cdp, click, close, errors, gone, has, login, open, opens, press, unfold,
 const who = { person: "emilia" };
 const MANY = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join("\n\n");
 const textOf = async (path) => (await guri.call("GET /wiki", { channel: guri.channelId(path) }, who)).page.body.text;
-const marked = async (words) => (await textOf("wiki/recipes")).match(new RegExp(`${words} \\^([a-z\\d]+)$`, "m"))?.[1];
+const marked = async (words) => (await textOf("wiki/Recipes")).match(new RegExp(`${words} \\^([a-z\\d]+)$`, "m"))?.[1];
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -101,7 +101,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.sees("that one");
   const before = desktop.sent.length;
   await desktop.hear({ act: desktop.nodes().flatMap(({ runs }) => runs ?? []).find(({ s }) => s === "that one").do });
-  const at = (await textOf("wiki/recipes")).split("\n").findIndex((line) => line.startsWith("- salt"));
+  const at = (await textOf("wiki/Recipes")).split("\n").findIndex((line) => line.startsWith("- salt"));
   await until(() => desktop.sent.slice(before).some(({ line }) => line === at), "the field goes to its line");
   desktop.close();
 });
