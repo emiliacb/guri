@@ -1,4 +1,4 @@
-/** The picture of who writes, or their little animal. */
+/** The picture of who writes, or their little animal, and the one of a channel. */
 import { colorOf, critterOf, pictureOf } from "/ui.js";
 import { element } from "./element.js";
 import { addressOf } from "./images.js";
@@ -38,6 +38,18 @@ export function avatar(app, name, size = "") {
   const node = Object.assign(element("span", `avatar ${size}`), { who });
   paint(app, node);
   node.ariaHidden = "true";
+  return node;
+}
+
+/** The picture of a channel over its icon, which stays until it arrives and if it cannot be read. */
+export function pictured(app, file, sign) {
+  if (!file) return sign;
+  const node = element("span", "avatar pictured", sign);
+  node.ariaHidden = "true";
+  addressOf(app, file).then((address) => {
+    node.style.backgroundImage = `url("${address}")`;
+    sign.remove();
+  }, () => {});
   return node;
 }
 

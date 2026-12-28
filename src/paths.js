@@ -30,7 +30,7 @@ import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
 import { partOf, seenBy } from "./rows.js";
-import { picturesPaths, savePicture } from "./pictures.js";
+import { pictureFor, picturesPaths, savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
@@ -488,18 +488,19 @@ export function createPaths(guri) {
       },
     },
     "PATCH /channels/:channel": {
-      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "before?"],
-      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
-      call: `{channel?, name?, favorite?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
+      by: "member bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "picture?", "before?"],
+      texts: ["name", ...FIELDS], help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The picture is the bytes of an image in base64, 4 MB at most, or - for the icon of a channel. The status of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
+      call: `{channel?, name?, favorite?, picture?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. picture is the bytes of an image in base64, 4 MB at most, or - for the icon of a channel. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
-      run({ channel, name, before, favorite, ...changes }, who) {
+      async run({ channel, name, before, favorite, picture, ...changes }, who) {
         if (![undefined, null, "", true, false].includes(favorite)) throw new Fatal("favorite is true or false", 400); // here, or what comes before it would be saved
         const id = needPlace(channelOf(channel, who));
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
+        const file = await pictureFor(guri, id, picture, personOf(who));
 
         if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
         if (name) guri.rename(id, String(name), actorOf(who));
-        guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
+        guri.editChannel(id, { ...given, favorite, picture: file, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },

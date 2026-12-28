@@ -1,5 +1,5 @@
 /** The rows of what a part of the sidebars has inside. What is done with them is in sidebar.js. */
-import { avatar } from "./avatar.js";
+import { avatar, pictured } from "./avatar.js";
 import { createAgents } from "./agents.js";
 import { button, element, hide, named, say } from "./element.js";
 import { smallField } from "./field.js";
@@ -14,7 +14,7 @@ function leadOf(row, app) {
   const { name, depth, icon: own } = row;
   if (depth) return "";
   if (own !== undefined) return own ? icon(own, { size: 15 }) : element("span", "dot");
-  return name.startsWith("@") ? avatar(app, name) : icon(row.private ? "lock" : "hash", { size: 15 });
+  return name.startsWith("@") ? avatar(app, name) : pictured(app, row.picture, icon(row.private ? "lock" : "hash", { size: 15 }));
 }
 
 /** What gives all the list to a channel that has more inside than what is seen. */
@@ -59,7 +59,7 @@ function updateChannel(node, row, app) {
   const text = row.text ?? "";
   const name = own !== undefined || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
-  if (isNew(node, "lead", [place, row.private, own, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
+  if (isNew(node, "lead", [place, row.private, row.picture, own, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
   say(open.children[1], name);
   say(open.children[2], text);
   open.whole = [name, text].filter(Boolean).join(" · ");

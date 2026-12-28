@@ -136,6 +136,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   user-select: none;
 }
 
+.avatar.pictured { display: inline-grid; place-items: center; }
 .avatar.medium { width: 26px; height: 26px; }
 .avatar.big { width: 34px; height: 34px; }
 /* There is something new for the person: the only mark of the sidebars. */
