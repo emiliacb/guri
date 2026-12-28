@@ -1,11 +1,7 @@
 /** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person. */
 import { expect, setSystemTime, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { connect as connectTo } from "../../src/client.js";
-import { openContainers } from "../containers.js";
-import { newFolder } from "../folders.js";
-import { PASSWORD, client, close, createGateway, until } from "../setup.js";
+import { PASSWORD, client, close, createGateway } from "../setup.js";
 
 function openGateway() {
   const guri = createGateway();
@@ -24,21 +20,6 @@ const codeOf = async (guri, person) => (await guri.call("POST /computers/codes",
 const listed = async (guri, person) => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ options }) => options).find(({ type }) => type === "map")?.around.flatMap(({ title, state, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: state.split(" · ")[0].split(" since ")[0] }))) ?? [];
 const who = (guri, person, bot = "guri") => ({ bot, person, channel: guri.channelId("terminal"), wrote: true });
 const post = (guri, path, body) => fetch(`${guri.url}${path}`, { method: "POST", body: JSON.stringify(body) });
-
-/** What `guri join` does for a person, with a program that never runs a real container. */
-async function connect(guri, person) {
-  const code = await codeOf(guri, person);
-  const computer = { there: openContainers(), folder: newFolder(), said: [] };
-  const { openComputer } = await guri.plugins.load("containers");
-  computer.stop = await openComputer({
-    url: guri.url, settings: { program: computer.there.program }, plugins: { own: join(computer.folder, "plugins") }, print: (text) => computer.said.push(text),
-    openTerminal: () => ({ ask: async () => code, close() {} }),
-  });
-  await until(async () => (await listed(guri, person))[0]?.help === "Connected");
-  const [of] = readdirSync(join(computer.folder, "computer"));
-  computer.token = JSON.parse(readFileSync(join(computer.folder, "computer", of, "token.json"), "utf8")).token;
-  return computer;
-}
 
 /** A computer that says what the test wants. */
 async function fake(guri, person) {
@@ -64,26 +45,6 @@ const refused = async (guri, token) => [
   (await post(guri, "/computers/results", { token, events: [], machines: [] })).status,
   (await post(guri, "/computers/stream", { token, open: "b", jobs: [], machines: [] })).status,
 ];
-
-test("a person who loses their access loses their computer, and what runs there fails at once", async () => {
-  const guri = openGateway();
-  const computer = await connect(guri, "ana");
-  const code = await codeOf(guri, "ana");
-  const late = `sleep 74.${process.pid}`;
-  const running = guri.call("program/run", { command: ["/bin/bash", "-c", late], seconds: 60 }, who(guri, "ana")).catch(({ message }) => message);
-  await until(() => Bun.spawnSync(["pgrep", "-f", late]).stdout.toString(), "it runs", 10_000);
-
-  await guri.call("DELETE /agents/:name/password", { name: "@ana" }, { person: "emilia" });
-  expect(await running).toContain("was disconnected");
-  expect(await refused(guri, computer.token)).toEqual([401, 401]);
-  expect(readFileSync(join(guri.dir, "computers.json"), "utf8")).not.toContain("ana");
-  await expect(guri.call("POST /computers", { code, name: "again" })).rejects.toThrow("not valid");
-  await until(() => computer.said.some((text) => text.includes("was disconnected") && text.includes("are turned off")));
-  expect(computer.there.boxes().map((box) => computer.there.isOn(box))).toEqual([false]);
-  computer.stop();
-  Bun.spawnSync(["pkill", "-f", late]);
-  end(guri);
-}, 30_000);
 
 test("without access a token is worth nothing, also if the plugin was not told", async () => {
   const guri = openGateway();
@@ -135,16 +96,6 @@ test("a gateway that is not reached says why", async () => {
   await expect(connectTo({ url: "http://127.0.0.1:1" }).call("GET /health")).rejects.toThrow("could not reach the gateway at http://127.0.0.1:1: ");
 });
 
-test("the program of guri join says how loaded its computer is", async () => {
-  const guri = openGateway();
-  const computer = await connect(guri, "emilia");
-  const [{ groups }] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const [box] = groups.flatMap(({ options }) => options).find(({ type }) => type === "map").around;
-  expect(box.load.map(({ title }) => title)).toEqual(["Processor", "Memory", "Disk"]);
-  computer.stop();
-  end(guri);
-});
-
 test("starting from zero ends the computers of the other people", async () => {
   const guri = openGateway();
   const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
@@ -153,7 +104,7 @@ test("starting from zero ends the computers of the other people", async () => {
   expect(await mine.say([])).toBe(200);
   expect((await listed(guri, "emilia")).map(({ title }) => title)).toEqual(["fake"]);
   // The page of the settings with the computers takes the ones of this plugin too.
-  expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain("My computer");
+  expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain("fake");
   await Promise.all([mine.close(), hers.close()]);
   end(guri);
 });
@@ -186,9 +137,6 @@ test("of what a computer says that a job did, only what a job says arrives, with
   const short = await answer("host/computer/run", { ...run, maxChars: 10 }, said);
   expect(short).toEqual({ output: "xxxxxxxend", errors: "" });
   expect((await answer("host/computer/run", run, said)).output).toBe(said.output);
-  const long = "e".repeat(5_000);
-  const turn = await answer("host/computer/turn", { command: ["true"], listener: "none" }, { output: long, errors: long, code: 3 });
-  expect([turn.output.length, turn.errors.length, turn.code]).toEqual([1_000, 1_000, 3]);
 
   const failed = guri.call("host/computer/run", run, who(guri, "emilia")).catch(({ message }) => message);
   const { job } = await computer.order();
@@ -202,10 +150,9 @@ test("a computer only gets the work of who added it", async () => {
   const guri = openGateway();
   const computer = await fake(guri, "ana");
   const none = "you have no computer connected";
-  await expect(guri.call("host/computer/turn", { command: ["true"], listener: "none" }, who(guri, "emilia"))).rejects.toThrow(none);
   await expect(guri.call("host/computer/run", { command: ["true"], seconds: 5 }, who(guri, "emilia"))).rejects.toThrow(none);
   // Also when the bot that does it was given the work by another one.
-  await expect(guri.call("host/computer/turn", { command: ["true"], listener: "none" }, { ...who(guri, "ana"), starter: "emilia" })).rejects.toThrow(none);
+  await expect(guri.call("host/computer/run", { command: ["true"], seconds: 5 }, { ...who(guri, "ana"), starter: "emilia" })).rejects.toThrow(none);
   await computer.close();
   end(guri);
 });

@@ -1,0 +1,20 @@
+[Unit]
+Description=The way of the agents to the internet
+Requires=guri-network.service
+After=guri-network.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/guri/out.py
+Restart=always
+RestartSec=1
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/srv
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

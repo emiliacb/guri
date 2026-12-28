@@ -10,8 +10,9 @@ import { sinceNode } from "./since.js";
 
 const PICTURE = { width: 420, height: 150 }; // of a card, at most
 
-function updateCard(node, { title, text, note, agent, mark, since, live, held, image, link }, app) {
+function updateCard(node, { title, text, note, agent, mark, since, live, needs, held, image, link }, app) {
   node.classList.toggle("held", Boolean(held));
+  node.classList.toggle("waits", needs);
   if (!isNew(node, "card", [title, text, note, agent, agent && app.colorOf(agent), mark, live && since, image?.name, link])) return;
   if (isNew(node, "picture", [image?.name])) node.picture = image && pictureNode(app, image.name, image.size, { largest: PICTURE });
   const end = live && since ? sinceNode(since, app) : mark ? newsDot() : "";

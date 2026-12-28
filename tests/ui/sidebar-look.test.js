@@ -60,10 +60,10 @@ test("a sidebar that was closed, or is a drawer now, is where it was left", asyn
   const at = (top) => until(() => value(`document.querySelector("#left .list").scrollTop === ${top}`), `the list is at ${top}`);
   const tap = (button) => value(`document.querySelector('${button}').click()`); // the one of the drawer is not seen beside the conversation
   const drawn = () => value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // the browser says at each frame where a list is, and what is not seen any more
-  const reopen = async () => {
+  const reopen = async (isClosed = "!list.clientHeight") => {
     await drawn();
     await tap("#left .hide");
-    await until(() => value('!document.querySelector("#left .list").clientHeight'), "it is closed");
+    await until(() => value(`((list) => ${isClosed})(document.querySelector("#left .list"))`), "it is closed");
     await drawn();
     await tap('[aria-label="Show the left sidebar"]');
   };
@@ -76,6 +76,10 @@ test("a sidebar that was closed, or is a drawer now, is where it was left", asyn
   await at(500);
   await reopen();
   await at(500);
+  await value("window.soon = setTimeout, window.setTimeout = (work, ms = 0) => soon(work, ms + 100), true"); // a computer with a lot to do: the drawer is on the screen some frames before its rows have their height
+  await reopen('!list.clientHeight && parseFloat(list.querySelector(".parts").style.height) < 500');
+  await at(500);
+  await value("window.setTimeout = soon, true");
 });
 
 test("a row says its whole name only while it is cut", async () => {
