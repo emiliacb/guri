@@ -1,0 +1,2 @@
+#!/bin/sh
+[ "$1" = first ] || printf %s "$1" > "$GURI_TEST_OPENED"

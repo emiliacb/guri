@@ -468,6 +468,21 @@ test("the keys that move the edge of a sidebar do nothing while none has the key
   await press("\x05\x15");
 });
 
+test("an Enter that is pressed as soon as the screen opens sends what is written", async () => {
+  terminal.screen.kill();
+  await terminal.screen.exited;
+  terminal.output = "";
+  rows.clear();
+  await terminal.launch();
+  while (!terminal.output.includes("\x1b[?1049h")) await Bun.sleep(0);
+  terminal.screen.terminal.write("/settings accounts\r");
+  await sees("Settings › Accounts");
+  await press(ESCAPE, ESCAPE);
+  await until(() => !shown().includes("Settings › "));
+  await press("#terminal\r");
+  await until(() => !shown().includes("Message…"));
+}, 20_000);
+
 test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
   await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);
