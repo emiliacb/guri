@@ -57,8 +57,7 @@ export function createInto(page, { center, favorites, menu }) {
       const line = target.closest?.(".entry");
       if (!line || !page.contains(line) || target.closest('[aria-haspopup="menu"], .acts')) return undefined;
       const row = isTouch ? undefined : center.rowOf(line.stop); // a finger only takes what goes into another line, so its menu opens at once
-      const isFavorable = row && favorites().canTake(row);
-      return isFavorable || center.canTake(line.stop) ? { id: line.stop, row: isFavorable ? row : undefined } : undefined;
+      return row || center.canTake(line.stop) ? { id: line.stop, row } : undefined;
     },
     lift({ id, row, x, y, isTouch }) {
       const line = lineOf(id);

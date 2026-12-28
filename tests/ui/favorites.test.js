@@ -8,12 +8,16 @@ import { createDesktop } from "../desktop.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { serve } from "../../src/server.js";
 import { newFolder } from "../folders.js";
-import { addRoutine, newPort, until } from "../setup.js";
+import { addPlugin, addRoutine, newPort, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const boat = openBoat();
 const guri = turnOn(boat);
 guri.create("sales", "emilia");
+addPlugin(guri.dir, "lines", 'export const list = () => ({ rows: [{ id: "note", title: "only a note", icon: "file" }, { id: "go", title: "go to sales", icon: "file", actions: [{ title: "go", path: "GET /channels/:channel", input: { channel: "sales" } }] }] });', {
+  "GET /lines": { function: "list", by: "member", help: "it is for the tests", view: "Lines" },
+});
+guri.readPaths();
 guri.saveConfig(guri.config = { ...guri.config, server: { listen: `127.0.0.1:${newPort()}` } });
 guri.close = serve(guri);
 const browser = createBrowser(guri);
@@ -170,6 +174,12 @@ describe("in the window", () => {
       await takeOut();
       await isEmpty(desktop.shown);
     }
+  });
+
+  test("a line that opens nothing is not carried", async () => {
+    await press("Lines");
+    await nodeOf("go to sales", false);
+    expect(nodes().filter(({ label }) => label === "only a note").map(({ carries }) => carries)).toEqual([undefined]);
   });
 
   test("a row goes before the favorite where it is left, whatever that one is", async () => {

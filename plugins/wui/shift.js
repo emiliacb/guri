@@ -230,7 +230,6 @@ export function createShift({ navigation, stage, places, on }) {
     isCarrying: () => Boolean(carried),
     /** What the ones that carry a row of the center need to leave it among the favorites. */
     favorites: {
-      canTake: moving.canTake,
       take(row) {
         moving.take(row);
         on.draw();

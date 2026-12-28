@@ -43,7 +43,6 @@ export function createShift(navigation) {
     /** The favorite that is in a `slot` of a side, or none for the end. */
     favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.favorite ?? null,
     isCarrying: () => from !== undefined,
-    canTake: moving.canTake,
     /** The program carries a row of the center, or left it. */
     carry(row, step) {
       from = step === "start" ? "center" : undefined;

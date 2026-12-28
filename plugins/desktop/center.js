@@ -28,7 +28,7 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
   }
 
   const movesOf = (id) => ({
-    ...((center.canTake(id) || shift.canTake(center.rowOf(id) ?? {})) && { carries: { to: "land", id }, tells: ["center", "carry", id] }),
+    ...((center.canTake(id) || center.rowOf(id)) && { carries: { to: "land", id }, tells: ["center", "carry", id] }),
     ...(carried !== undefined && center.takes(carried, id) && { takes: ["land into", id] }),
   });
 

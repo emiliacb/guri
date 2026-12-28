@@ -44,7 +44,7 @@ export function createDrag({ navigation }) {
       if (!dragged && below?.id === taken.id && below.where === taken.where) return;
       if (taken.into) { // a row of a list
         if (!dragged) moving.take(taken.row);
-        if (moving.canTake(taken.row) && place?.ids?.includes("favorites")) {
+        if (place?.ids?.includes("favorites")) {
           moving.over();
           dragged = { ...taken, into: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
           return;
