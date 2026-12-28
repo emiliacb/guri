@@ -20,7 +20,7 @@
     animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
     scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
   }
-  :where(.agents, .part-tabs, .formats, .dialog code, .wide:not(.places), .of-board) {
+  :where(.agents, .part-tabs, .formats, .dialog code, .wide:not(.places), .rubric-wide, .of-board) {
     --fade: 16px;
     scroll-padding-inline: var(--fade);
     --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
