@@ -43,6 +43,7 @@ export function createMenu({ redraw, focus }) {
     step(by) {
       const at = menu.chosen.length ? menu.chosen : [by < 0 ? 0 : -1];
       const { length } = around(at);
+      if (!length) return;
       menu.chosen = [...at.slice(0, -1), (at.at(-1) + by + length) % length];
       shown = `menu ${menu.chosen.join(" ")}`;
     },

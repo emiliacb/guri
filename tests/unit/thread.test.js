@@ -24,3 +24,10 @@ test("what a person writes until an agent answers is one question, which the fir
     said("guri", "an answer", { person: false }), said("emilia", "four"), said("ana", "five"), said("ana", "six")];
   expect(threadOf(messages, false).filter(({ asks }) => asks).map(({ message }) => message.content.text)).toEqual(["one", "four", "five"]);
 });
+
+test("a limit says when it goes on with the hour of who reads, and the day only if it is far", () => {
+  const at = new Date(2026, 11, 27, 22).getTime();
+  const said = (resets) => threadOf([{ id: 1, author: "guri", at, content: { text: "guri reached its limit", system: true, resets: resets.getTime() } }], false)[0].message.content.text;
+  expect(said(new Date(2026, 11, 28, 1, 30))).toBe("guri reached its limit. It can go on at 01:30");
+  expect(said(new Date(2027, 0, 3, 12))).toBe("guri reached its limit. It can go on from 3 Jan at 12:00");
+});
