@@ -258,8 +258,8 @@ export function readingPaths(guri) {
       run(_, who) {
         const person = personOf(who);
         const read = new Set(readable(who));
-        return guri.find("m.content ->> '$.attaches' = 1 AND m.content ->> '$.attached.asked' = ?", person)
-          .filter(({ path, at, content }) => content.attached?.plugin === who.plugin && !read.has(path) && at >= guri.sessions.sinceOf(path, person))
+        return guri.find("m.content ->> '$.attaches' = 1") // an encrypted one says who asked only once it is read
+          .filter(({ path, at, content: { attached } }) => attached?.plugin === who.plugin && attached.asked === person && !read.has(path) && at >= guri.sessions.sinceOf(path, person))
           .map(({ id, at, content }) => ({ id, at, data: content.attached.data }));
       },
     },

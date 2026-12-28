@@ -56,8 +56,13 @@ test("a file of a channel is of who can read it, when they ask for it, and only 
   expect([await rows(ana), await download(ana, row)]).toEqual([[], 404]);
 });
 
-test("who asked and left stops sharing it, without reading it, and nobody else does", async () => {
+for (const isSealed of [false, true]) test(`who asked and left stops sharing it, without reading it, and nobody else does${isSealed ? ", also encrypted" : ""}`, async () => {
   const { emilia, ana, share } = await start();
+  if (isSealed) {
+    const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+    await emilia.ask("PUT /encryption", { code });
+    ana.token = (await client(guri).login("ana")).token;
+  }
   await emilia.ask("POST /channels", { channel: "plans" });
   const channel = guri.channelId("plans");
   await emilia.ask(`PATCH /channels/${channel}`, { private: true });
