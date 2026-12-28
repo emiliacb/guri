@@ -14,8 +14,9 @@ const [out, errors, saved] = ["out", "errors", "pid"].map((name) => join(folder,
 let pid = existsSync(saved) && Number(readFileSync(saved, "utf8"));
 let seen = 0;
 
+// The files of a turn can stay when its machine stops, and then another program can have its number.
 function lives() {
-  try { return process.kill(pid, 0); } catch { return false; }
+  try { return process.kill(pid, 0) && (!existsSync("/proc/self") || readFileSync(`/proc/${pid}/cmdline`, "utf8").includes(folder)); } catch { return false; }
 }
 
 if (pid && lives()) seen = readFileSync(out).lastIndexOf("\n", -2) + 1;

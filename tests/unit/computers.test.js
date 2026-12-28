@@ -1,12 +1,14 @@
 /** A computer of a person, over the port of a gateway, with the program of tests/containers.js. It never runs a real container. */
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
 import { startWork } from "../../src/gateway.js";
+import { RELEASE } from "../../src/nono.js";
 import { at, runs } from "../boat.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
+import { openNono } from "../nono.js";
 import { close, createGateway, provider, say, settle, until } from "../setup.js";
 
 function openGateway() {
@@ -261,6 +263,82 @@ test("a turn that somebody stops while the computer is away ends there when it i
   computer.stop();
   cable.close();
   end(guri);
+}, 30_000);
+
+test("the gateway keeps that nono worked in a computer, and then a turn there does not go on without it", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  const guri = openGateway();
+  let computer;
+  try {
+    computer = await connect(guri, await codeOf(guri));
+    guri.config.defaults.host = "computer";
+    guri.saveConfig(guri.config);
+    provider.answers = [[["bash", { command: "true" }]], "done"];
+    expect(await say(guri, "@guri run it")).toBe("done");
+    expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "computers.json"), "utf8")).computers)).toMatchObject([{ nono: [expect.stringMatching(/^guri\//)] }]);
+    nono.break();
+    provider.answers = ["not this"];
+    expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+    computer?.stop();
+    end(guri);
+  }
+}, 30_000);
+
+test("a container that was made again in a computer is one where nono did not run", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  const guri = openGateway();
+  let computer;
+  try {
+    computer = await connect(guri, await codeOf(guri));
+    guri.config.defaults.host = "computer";
+    guri.saveConfig(guri.config);
+    provider.answers = [[["bash", { command: "true" }]], "done"];
+    expect(await say(guri, "@guri run it")).toBe("done");
+    const [name] = computer.there.boxes();
+    rmSync(join(computer.there.root, "boxes", name), { recursive: true });
+    nono.break();
+    provider.answers = [[["bash", { command: "true" }]], "done in the new one"];
+    expect(await say(guri, "@guri again")).toBe("done in the new one");
+    await until(() => guri.machines.some(({ text }) => text?.includes("The keys are not hidden")), "it is said", 15_000);
+    rmSync(join(computer.there.root, "boxes", name), { recursive: true });
+    nono.break(false);
+    provider.answers = [[["bash", { command: "true" }]], "done again"];
+    expect(await say(guri, "@guri once more")).toBe("done again");
+    await until(() => !guri.machines.some(({ text }) => text?.includes("The keys are not hidden")), "it is not said of the new one", 15_000);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+    computer?.stop();
+    end(guri);
+  }
+}, 60_000);
+
+test("what a turn in a computer says of its container is shown while it is on", async () => {
+  const nono = openNono({ broken: true });
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  const guri = openGateway();
+  let computer;
+  try {
+    computer = await connect(guri, await codeOf(guri));
+    guri.config.defaults.host = "computer";
+    guri.saveConfig(guri.config);
+    provider.answers = [[["bash", { command: "true" }]], "done"];
+    expect(await say(guri, "@guri run it")).toBe("done");
+    await until(() => guri.machines.some(({ text }) => text?.startsWith("The keys are not hidden from the agents here")), "it is said", 15_000);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+    computer?.stop();
+    end(guri);
+  }
 }, 30_000);
 
 test("guri join asks for the code in the terminal, and uses its own config.json", async () => {
