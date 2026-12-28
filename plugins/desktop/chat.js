@@ -156,7 +156,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), places.isOpen() && places.tree(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), places.isOpen() && places.tree(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */
@@ -488,6 +488,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
+    else if (name === "shade") settings.shades.pull(more);
     else if (name === "preview") previews.ask(id);
     else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
@@ -545,11 +546,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     hear,
     close() {
       closed = true;
-      places.close();
-      form.close(); // what is written and not saved is of this person
+      for (const one of [places.close, form.close, edits.leave, writing.leave]) one(); // what is written and not saved is of this person
       if (settings.isOpen()) settings.act("leave");
-      edits.leave();
-      writing.leave();
       clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = app.onStartOver = () => {};
       window.send({ menu: [], keys: {} });
