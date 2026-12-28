@@ -251,7 +251,7 @@ export async function openBoth(mode, width, still, closed) {
       const isMoving = `${moving}.some((one) => one.playState === "running")`;
       do {
         await page.still();
-        await page.value(`Promise.all(${moving}.map(async (one) => { one.pause(); await one.ready; one.currentTime = ${clock * 1000}; })).then(() => {})`); // what never ends
+        await page.value(`Promise.all(${moving}.filter((one) => one.effect.getTiming().iterations === Infinity).map(async (one) => { one.pause(); await one.ready; one.currentTime = ${clock * 1000}; })).then(() => {})`); // what never ends
         await Bun.sleep(50);
       } while (await page.value(isMoving)); // something can begin late
       return differ(name);

@@ -24,6 +24,7 @@ nav .top { display: flex; flex: none; align-items: center; justify-content: spac
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .start { margin-left: -8px; padding: 4px 8px; border-radius: var(--corner); }
 nav:not(.drawer > nav) .hide { display: none; }
+.hide { margin-left: auto; }
 #chat > #right .top { display: none; }
 #chat > #right .list { margin-top: 10px; } /* its first title is on the line of the header */
 
