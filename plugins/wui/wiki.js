@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { blockOf, createWriting, missingIn, pagesOf, parsePage } from "/ui.js";
+import { blockOf, createWriting, missingIn, pagesOf, parsePage, shownName } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { createRetitle, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
@@ -270,7 +270,8 @@ export function createWiki(app, navigation, on) {
       showButton();
       requestAnimationFrame(mark);
       doing.hidden = !work;
-      if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
+      const called = work && shownName(app, work.bot);
+      if (work && isNew(doing, "work", called)) doing.replaceChildren(element("span", "pulse"), `${called} is working on this page`);
     },
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {

@@ -3,7 +3,7 @@
  * says what the gateway says today: the first agent that works in each channel, with the tool that it uses. The steps of a turn, several
  * agents in one channel and whether it failed go here too when the gateway sends them.
  */
-import { createWork, workTexts } from "/ui.js";
+import { createWork, shownName, shownPlace, workTexts } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
 
@@ -19,10 +19,10 @@ export function followWork(app, redraw) {
   document.body.append(region);
 
   /** What happened when an agent stops working in a channel. Only the messages of the one on the screen are known. */
-  function outcome(bot, { id }) {
+  function outcome(bot, { id, name }) {
     const last = id === app.state.channel ? app.messages(id).findLast(({ author }) => author === bot) : undefined;
     if (last?.content.system) return last.content.text;
-    return `${bot} ${last ? "answered" : "finished"} in ${app.titleOf(id)}`;
+    return `${shownName(app, bot)} ${last ? "answered" : "finished"} in ${shownPlace(app, name)}`;
   }
 
   const work = createWork(app, redraw, (bot, place) => {
