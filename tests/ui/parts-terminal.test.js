@@ -214,9 +214,9 @@ test("a list among the links opens in the column, and where there is no room for
   await press(DOWN, DOWN);
   await chooses("#other1");
   await press("\r");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   expect(seen()).toContain("#sales");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("#sales"));
   const link = spotOf("Channels");
   await mouse(0, link);
@@ -224,14 +224,14 @@ test("a list among the links opens in the column, and where there is no room for
   await until(() => seen().includes("#sales") && !seen().includes("Choose one")); // in the center
   await press(DOWN); // the keys show the column
   await sees("Choose one at the left.");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("Choose one"));
   await Bun.sleep(100);
   expect(seen()).not.toContain("Choose one");
-  await click("≡ Channels");
+  await click("◫");
   await sees("Choose one at the left.");
   await click("#other1");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   terminal.rows.clear();
   terminal.screen.terminal.resize(60, 40);
   await sees(" ‹ #other1");

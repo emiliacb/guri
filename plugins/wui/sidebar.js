@@ -1,7 +1,7 @@
 /** The two sidebars, with the parts that the person has in each one, the column of what is in the center, and what the mouse does with their rows. It only draws what createNavigation() says. Where they are seen is in stage.js. */
 import { createBorders } from "./border.js";
 import { createColumn } from "./column.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { attend, createNaming } from "./field.js";
 import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
@@ -11,6 +11,7 @@ import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
 import { createStage, newInside } from "./stage.js";
 import { FOLD } from "./spring.js";
+import { withHint } from "./tooltip.js";
 import "./sdk.js";
 
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
@@ -40,7 +41,8 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   const tops = new Map(); // how far the list was when a channel took it, by the channel
   const column = createColumn({ conversation, name: "Places" });
   const places = Object.assign(element("nav", "listing"), { ariaLabel: "Places" });
-  const press = button("column", "filter-button listing-button");
+  const press = named(button("column", "icon-button listing-button", icon("tree", { size: 17 })), "");
+  const hint = withHint(press, "");
   const lists = { ...navs, column: places };
   const nodesOf = { left: navs.left.querySelector(".top"), right: navs.right.querySelector(".top") };
   let shown = {}; // what navigation.sidebar() said last of each one
@@ -48,6 +50,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   let attended; // the field that already has the keys
 
   document.body.append(says);
+  conversation.querySelector("#goal").after(element("div", "corner", element("div", "listing-corner", hint)));
   const stage = createStage({ navs, byKeys, draw, also: sides.step, still: on.still });
   const rows = createRows({
     app, fieldOf: (naming) => naming === adding.small() ? adding : navigation,
@@ -58,7 +61,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
-  const shift = createShift({ navigation, stage, places, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
+  const shift = createShift({ navigation, stage, places, on: { draw: drawAll, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -137,24 +140,24 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
 
   const groups = () => Object.keys(navs).flatMap((side) => shown[side].groups.map((group) => ({ ...group, side })));
 
-  /** The places around what is open, in the column beside it. Without room for it they are in the center, which takes them. */
+  /** The places around what is open, in the column beside it. Without room for it they are over it, or in the center, which takes them. */
   function drawColumn() {
     const open = navigation.column();
     const [group = { note: "", rows: [] }] = shown.column.groups;
     const was = places.of;
     places.of = open?.id;
     if (was !== open?.id) column.node.scrollTop = 0;
-    if (open?.isBeside && places.parentElement !== column.node) column.node.append(places);
+    if ((open?.isBeside || open?.isOver) && places.parentElement !== column.node) column.node.append(places);
     drawRows({ content: places }, group, itemsOf(group), was === open?.id && !isNew(places, "root", group.root), foldedIn(places, group.rows));
-    column.show(Boolean(open?.isBeside), was !== undefined && was === open?.id);
-    const isBack = app.state.isNarrow;
-    press.hidden = !open || (isBack && !navigation.center.goesBack());
+    column.show(open?.isBeside ? "beside" : open?.isOver ? "over" : undefined, was !== undefined && was === open?.id);
+    press.hidden = !open || (app.state.isNarrow && !navigation.center.goesBack()); // the center itself is the list
     if (press.hidden) return;
-    press.classList.toggle("back", isBack);
-    if (isBack) press.removeAttribute("aria-expanded");
-    else press.ariaExpanded = String(open.isBeside);
-    press.ariaLabel = isBack ? `Back to ${open.title}` : `${open.isBeside ? "Hide" : "Show"} the list of ${open.title}`;
-    if (isNew(press, "words", [isBack, open.title])) press.replaceChildren(icon(isBack ? "chevron-left" : "list", { size: 16 }), element("span", "", isBack ? "Back" : open.title));
+    const isOpen = open.isBeside || open.isOver;
+    const text = `${isOpen ? "Hide" : "Show"} the list of ${open.title}`;
+    press.ariaExpanded = String(isOpen);
+    if (press.ariaLabel === text) return;
+    press.ariaLabel = text;
+    hint.payload = { text };
   }
 
   function drawNow(how) {
@@ -174,6 +177,13 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     for (const [selector, apart] of [[".me", "me"], [".go-settings", "settings"]]) navs.left.querySelector(selector)?.classList.toggle("chosen", shown.left.rows[shown.left.chosen]?.apart === apart);
     if (Object.values(shown).some(({ isShort }) => isShort)) requestAnimationFrame(more); // what there is may not fill a tall screen
     attendField();
+  }
+
+  /** With the sidebar that had nothing, which comes for the Favorites that is there now, and has room for it only then. */
+  function drawAll() {
+    drawNow();
+    sides.update({ left: sideOf("left"), right: sideOf("right") });
+    drawNow();
   }
 
   function attendField() {
@@ -224,6 +234,9 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
 
   column.node.addEventListener("scroll", more, { passive: true });
   press.addEventListener("click", navigation.turnColumn);
+  document.addEventListener("pointerdown", ({ target }) => { // not in a menu of its rows, which is out of the chat
+    if (navigation.column()?.isOver && target.closest("#chat") && !column.node.contains(target) && !press.contains(target)) navigation.turnColumn();
+  });
 
   /** What the mouse does with the rows of a side, which are in `node`. */
   function attendRows(where, node) {
@@ -270,8 +283,8 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
 
   return {
     left: sideOf("left"), right: sideOf("right"), column: sideOf("column"),
-    /** The rows of the column, and the button that hides it or goes back to it. */
-    places, press,
+    /** The rows of the column. */
+    places,
     /** Whether the mouse carries a row, or a part, or left the part and it is still on its way. */
     areMoving: () => !document.hidden && (shift.isCarrying() || [...stage.flies].some(({ isCarried }) => isCarried)),
     /** @param {{ left: boolean, right: boolean }} now the ones that are on the screen */

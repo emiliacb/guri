@@ -8,6 +8,7 @@ const page = createBrowser(guri);
 const person = { person: "emilia" };
 const say = (text, author = "ana") => guri.dispatch({ channel: guri.channelId("team"), author, content: { text } });
 const thread = () => page.value('document.querySelector("#thread").textContent');
+const WIDE = { width: 1440, height: 800, deviceScaleFactor: 1, mobile: false }; // with room for the column
 const unseen = () => guri.attention.unseen("emilia").get(guri.channelId("team")) ?? 0;
 
 setDefaultTimeout(20_000);
@@ -19,6 +20,7 @@ beforeAll(async () => {
   const [{ id }] = guri.find("c.path = ?", "routines");
   await page.open();
   await page.login();
+  await page.cdp("Emulation.setDeviceMetricsOverride", WIDE);
   say("something older of ana");
   provider.answers = ["The website answers."];
   await guri.call("POST /routines/:id/runs", { id }, person);
@@ -51,9 +53,12 @@ test("the keys reach its actions, and the list stays beside it until there is no
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
   await page.gone(".column");
   await page.click(".listing-button");
-  await page.has(".entry .open", "website");
-  await page.gone("#beside");
-  await page.cdp("Emulation.clearDeviceMetricsOverride");
+  await page.has(".column.over .current", "website");
+  await page.press("Escape");
+  await page.gone(".column");
+  await page.has("#beside");
+  await page.cdp("Emulation.setDeviceMetricsOverride", WIDE);
+  await page.has(".column .current", "website");
 });
 
 test("it says that not all of the channel is there, and opens the whole of it", async () => {

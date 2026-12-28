@@ -171,7 +171,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
 
-  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), firstOf: (id) => moving.ofPart(id), adds: (id) => [
+  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), isCarrying: () => moving.isCarrying(), firstOf: (id) => moving.ofPart(id), adds: (id) => [
     id === "channels" && { title: "New channel", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody", is: "create", run: () => seek("@") },
     parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
@@ -186,7 +186,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       redraw();
     } })),
   ] });
-  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen, top) => tree(items, opensWith(isOpen), top), work, isNew, isChat, calls, go, view, open: openRow, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), isCarrying: () => moving.isCarrying() || Boolean(parts.carried()) });
+  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen, top) => tree(items, opensWith(isOpen), top), work, isNew, isChat, calls, go, view, open: openRow, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring() });
 
   /**
    * What a side shows, or the `column` of what is in the center, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
@@ -519,7 +519,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
       else if (key === "ctrl+r" && row) options(where, row.id).flat().find(({ is }) => is === "rename")?.run();
-    } else if (key === "tab") enter(where === "right" ? "left" : where === "left" && column()?.isBeside ? "column" : "right");
+    } else if (key === "tab") enter(where === "right" ? "left" : where === "left" && column()?.isSeen ? "column" : "right");
     else if (!row) return leave();
     else if (held) {
       if (STEP[key]) moving.step(rows, row, STEP[key]);
@@ -562,12 +562,14 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /**
-   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, and whether it `hasRows` to choose. Without room for it, or while the person hides it, the way to it is the center itself.
-   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean } | undefined}
+   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, or `isOver` it where there is no room and the person opened it, whether it `isSeen` in one way or the other, and whether it `hasRows` to choose.
+   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean, isOver: boolean, isSeen: boolean } | undefined}
    */
   function column() {
     const { body, ...part } = section() ?? {};
-    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column") };
+    const isBeside = !state.isNarrow && (!state.hidesColumn || side?.where === "column");
+    const isOver = Boolean(state.isNarrow && state.showsColumn && (!state.center || state.center.inside !== undefined));
+    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside, isOver, isSeen: isBeside || isOver };
   }
 
   return {
@@ -588,6 +590,13 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     close() {
       if (parts.carried()) parts.leave(true);
       side = undefined;
+    },
+    /** Hides the column, and the keys leave it too. */
+    closeColumn() {
+      this.close();
+      if (state.isNarrow) state.showsColumn = false;
+      else state.hidesColumn = true;
+      return true;
     },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question() {

@@ -1,11 +1,11 @@
 /** The row over the conversation: where the person is, what it is for, and what shows or hides each side. */
 import { headOf, renamesHere } from "guri/ui";
-import { columnButton } from "./column.js";
 import { filterParts } from "./filters.js";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
 
+const COLUMN = "◫";
 const TOGGLES = { left: "◧", right: "◨" };
 
 /**
@@ -13,15 +13,15 @@ const TOGGLES = { left: "◧", right: "◨" };
  * @param {any} app
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, column?: { title: string, isBeside: boolean, isNarrow: boolean, goesBack: boolean, turn: () => void }, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `column` is the one of the center, `sides` are the ones with something in them, and `field` the one of another name while it is written
+ * @param {{ view?: any, column?: { title: string, isBeside: boolean, isNarrow: boolean, goesBack: boolean, turn: () => void }, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, open: (view: string) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `column` is the one of the center, `sides` are the ones with something in them, and `field` the one of another name while it is written
  */
-export function headerRow(app, channel, width, { view, column, filters, views, sides, go, rename, field, search, menu, toggle }) {
+export function headerRow(app, channel, width, { view, column, filters, views, sides, go, open, rename, field, search, menu, toggle }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(app, channel);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
   const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
-  const start = [...button("left"), ...(column?.isNarrow && column.goesBack ? [{ text: paint(90, " ‹ "), run: column.turn }] : [])];
-  const end = [...(column && !column.isNarrow ? [columnButton({ title: column.title, isOpen: column.isBeside, isShort, run: column.turn })] : []), ...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
+  const start = [...button("left"), ...(column?.isNarrow && column.goesBack ? [{ text: paint(90, " ‹ "), run: column.turn }] : []), ...(column && !column.isNarrow ? [{ text: paint(column.isBeside ? 0 : 90, ` ${COLUMN} `), run: column.turn }] : [])];
+  const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
   let room = width - [...start, ...options, ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
@@ -38,9 +38,9 @@ export function headerRow(app, channel, width, { view, column, filters, views, s
     }
     return { text: paint(1, cut(title)), ...(!view && rename && renamesHere(name, views) && { run: rename }) };
   }
-  const names = parts.flatMap(({ title, id }, i) => [
+  const names = parts.flatMap(({ title, id, view: path }, i) => [
     ...(i ? [paint(90, cut("/"))] : []),
-    i === parts.length - 1 ? last(title, i) : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
+    i === parts.length - 1 ? last(title, i) : { text: paint(90, cut(title)), ...((path || id) && { run: () => path ? open(path) : go(id) }) },
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
   return rowOf(...start, ...names, ...options, ...says, " ".repeat(Math.max(0, room)), ...end);

@@ -225,7 +225,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
   function openRow(path, row) {
     at = marked = undefined;
     if (row.beside) openBeside(path, row);
-    else Object.assign(state, { center: { path, inside: row.id }, notice: "" });
+    else Object.assign(state, { center: { path, inside: row.id }, showsColumn: false, notice: "" });
   }
 
   /** What each kind of view has, and how many things there are in it. */
@@ -267,7 +267,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     }
     if (state.center?.path && open?.list) return placesOf(path, open);
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
-    if (state.center?.path && own?.kind === "pages") return placesOf(path, open ?? { ...own, isBeside: true }, { ...view, loaded, error, canAdd: app.can("member") });
+    if (state.center?.path && own?.kind === "pages") return placesOf(path, open ?? { ...own, isBeside: true }, { pages: [], start: [], ...view, loaded, error, canAdd: app.can("member") });
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
     const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;
     return { path, kind, title: title || own?.title || "", ...what, note: error || note, failed: Boolean(error) };
@@ -349,6 +349,8 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     } })),
   }));
 
+  const stopsOfLists = (lists) => lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link))));
+
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
@@ -364,7 +366,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     ...(mode === "source" ? [] : codeStops(body.text, "page")),
     ...[...new Set(linksIn(body.text).map(({ to }) => to))].map((to) => stop(`link ${to}`, `goes to ${to}`, () => follow(to))),
     ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
-    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link)))),
+    ...stopsOfLists(lists),
   ];
 
   const stopsOfFilters = ({ open, on, groups }) => [
@@ -383,7 +385,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
-    places: ({ adds }) => adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => askPage() }] })),
+    places: ({ adds, start = [] }) => [...adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => askPage() }] })), ...stopsOfLists(start)],
   };
 
   /** Whether the way to the places around this one is to go back to them. */
@@ -487,8 +489,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     open(path) {
       at = held = marked = undefined;
       into.leave();
-      state.notice = "";
-      state.center = { path };
+      Object.assign(state, { center: { path }, showsColumn: false, notice: "" });
       if (column()?.isBeside && !app.views().some((one) => one.path === path)) {
         state.center = undefined; // what a view covered can be one of that list
         if (column()?.id !== path) state.center = { path };

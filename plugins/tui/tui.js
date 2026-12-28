@@ -2,12 +2,12 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createNavigation, createRetitle, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, createNavigation, createRetitle, besideText, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
-import { COLUMN, columnRows, hasRoom } from "./column.js";
+import { COLUMN, LEAST, columnRows, hasRoom } from "./column.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRows } from "./drawer.js";
 import { headerRow } from "./header.js";
@@ -39,7 +39,7 @@ const PASTE = "\uE001"; // where a paste starts and ends in what the editor is a
 const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
 const STEP = 2; // columns that a key moves the edge of a sidebar
-const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
+const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50, column: { least: 16, first: COLUMN, most: 48 }, titles: 0, text: LEAST }; // of the sidebars and the column, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
 const HOME_ROWS = 3; // of the field while no conversation is open
@@ -159,7 +159,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
 
   const { mouse, wheel, cancel } = createMouse({
     selection, drag, navigation, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
+    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
   });
 
   function followSmall() {
@@ -204,7 +204,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   /** Whether a side is always there, next to the conversation. One without any part leaves its place to it. */
   const isBeside = (where) => fits(where) && !state.hidden[where] && !isBare(where);
   /** One that is over the conversation leaves nothing to it. */
-  const widthOf = (where) => widthsOf(COLUMNS, asked, isBeside(where) ? stdout.columns || 80 : Infinity, { left: isBeside("left"), right: isBeside("right") })[where];
+  const widthOf = (where) => where === "column" ? besideText(COLUMNS, asked, (stdout.columns || 80) - taken("left") - taken("right")).column : widthsOf(COLUMNS, asked, isBeside(where) ? stdout.columns || 80 : Infinity, { left: isBeside("left"), right: isBeside("right") })[where];
   const taken = (where) => isBeside(where) ? widthOf(where).now : 0;
   const focusedSide = () => SIDES.find((where) => navigation.sidebar(where).focused);
   /** Where what the wheel moves in the center is: the list of the column takes all of it when there is no room for both. */
@@ -260,7 +260,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const view = center.shown();
     const column = navigation.column();
     const hasColumn = !state.isNarrow && Boolean(column ? column.isBeside : view?.filters?.open);
-    const [left, width] = hasColumn ? [sidebar + COLUMN, all - COLUMN] : [sidebar, all];
+    const wide = !hasColumn ? 0 : column ? widthOf("column").now : COLUMN;
+    const [left, width] = [sidebar + wide, all - wide];
     const height = tall();
     const work = app.work(state.channel);
 
@@ -329,11 +330,15 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
-    const visible = view?.kind === "places" && !view.isBeside && (!view.adds.length || navigation.sidebar("column").asks) ? sidebarRows(navigation.sidebar("column", true), "column", room, width + 1, { ...sideWays("column"), isAlone: true }) : view ? centerRows(view, width, room, {
+    const isInCenter = view?.kind === "places" && !view.isBeside;
+    const drawn = view && (!isInCenter || view.start) ? centerRows(view, width, isInCenter ? Math.floor(room / 2) : room, {
       ...does, hasColumn, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
-    }) : state.channel === null ? startRows(navigation.greeting, width, room, height) : [...pinned, ...lines.slice(top + pinned.length, end)];
+    }) : [];
+    const start = isInCenter ? [...drawn.slice(0, drawn.findLastIndex((row) => textOf(row)) + 2), ...(view.under ? [paint(90, ` ${view.under}`)] : [])] : []; // and below it the column, which has no room beside
+    const visible = isInCenter ? [...start, ...sidebarRows(navigation.sidebar("column", true), "column", room - start.length, width + 1, { ...sideWays("column"), isAlone: true })]
+      : view ? drawn : state.channel === null ? startRows(navigation.greeting, width, room, height) : [...pinned, ...lines.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = navigation.focused();
     const news = navigation.news();
@@ -354,7 +359,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app, state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, column: column && { ...column, isNarrow: state.isNarrow, goesBack: center.goesBack(), turn: () => { navigation.turnColumn(); redraw(); } }, filters: does, views: app.views(), go: navigation.open, rename: app.can("member") ? () => navigation.retitle(state.channel) : undefined, field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? view : undefined, column: column && { ...column, isNarrow: state.isNarrow, goesBack: center.goesBack(), turn: () => { navigation.turnColumn(); redraw(); } }, filters: does, views: app.views(), go: navigation.open, open: (path) => { navigation.openView(path); redraw(); }, rename: app.can("member") ? () => navigation.retitle(state.channel) : undefined, field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || !choosers.length ? row : rowOf(...choosers, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
@@ -362,10 +367,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
 
     const sides = [];
     if (hasColumn) {
-      const has = column ? sidebarRows(navigation.sidebar("column", true), "column", rows.length, COLUMN, sideWays("column")) : columnRows(["", ...panelRows(view, rows.length - 1, { ...does, small: line, colorOf: app.colorOf, redraw, place: places.center.panel ??= {} })], rows.length);
+      const has = column ? sidebarRows(navigation.sidebar("column", true), "column", rows.length, wide, sideWays("column")) : columnRows(["", ...panelRows(view, rows.length - 1, { ...does, small: line, colorOf: app.colorOf, redraw, place: places.center.panel ??= {} })], rows.length);
       const place = column ? places.column : places.center.panel;
       hits.push({ top: 0, bottom: rows.length, from: sidebar, to: left, wheel: (step) => { place.top += step * WHEEL_ROWS; } }, ...hitsOf(has, 0, sidebar));
-      sides.push({ column: sidebar + 1, width: COLUMN, rows: has.map(textOf) });
+      sides.push({ column: sidebar + 1, width: wide, rows: has.map(textOf) });
     }
     sides.push(...lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks || drag.part()).map(({ where, breadth, list }) => {
       const start = where === "left" ? 1 : columns - breadth + 1;
@@ -374,7 +379,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       hits.push({ top: 0, bottom: tall, from: start - 1, to: start - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, start - 1));
       return { column: start, width: breadth, rows: side.map(textOf) };
     }));
-    if (view) hits.unshift(...[{ from: 0, to: width, wheel: (step) => { placeOf(view).top += step; } }, ...areasAt(view, width)].map((one) => ({ ...one, top: 1, bottom: 1 + room, from: left + one.from, to: left + one.to, ...(one.wheel && { wheel: (step) => one.wheel(step * WHEEL_ROWS) }) })));
+    if (view) hits.unshift(...[{ from: 0, to: width, wheel: (step) => { placeOf(view).top += step; } }, ...(start.length ? [{ from: 0, to: width, bottom: 1 + start.length, wheel: (step) => { places.center.top += step; } }] : []), ...areasAt(view, width)].map((one) => ({ top: 1, bottom: 1 + room, ...one, from: left + one.from, to: left + one.to, ...(one.wheel && { wheel: (step) => one.wheel(step * WHEEL_ROWS) }) })));
     const cursor = focused || small || rail.hasKeys() || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + under + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, texts, sides, left, width, before: Bun.stringWidth(label), cursor };
     show();

@@ -42,7 +42,7 @@ export const counter = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("accent", props));
 
 /** Pulls a sidebar to make it wider. It is over the conversation too, and beside what scrolls. */
-export const edge = (where) => row({ key: `edge ${where}`, pin: where === "left" ? [0, -6, 0, null] : [0, null, 0, -3], w: 8, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 1], w: 2, fill: "accent", hovered: true, fades: 150 }));
+export const edge = (where) => row({ key: `edge ${where}`, pin: where === "right" ? [0, null, 0, -3] : [0, -6, 0, null], w: 8, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 1], w: 2, fill: "accent", hovered: true, fades: 150 }));
 
 /** All of the window behind what is open next to something, where a click closes it. */
 export const away = (key, action) => col({ key: "away", behind: key, wide: true, tall: true, rest: action });

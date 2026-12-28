@@ -84,20 +84,30 @@ export function profileTree(app, { name, called, role, about, does, doing, idle 
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
+/** Some lists of pages next to each other: each one with what is said of it. */
+export const listsNode = (lists, chosen) => row({ middle: false, flow: true, gap: 24, wide: true }, lists.map(({ title: name, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, text(name, { size: 12, weight: 600, color: "quiet" })),
+  rows.map(({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...(chosen === `row ${list} ${i}` && { ring: true }), do: ["center", "follow", `row ${list} ${i}`] },
+    text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }))))));
+
 /** What the column has, where there is no room for one, or what is said beside it. */
 export function placesTree(view, chosen, rows) {
   const makes = view.adds.map(({ title }) => row({}, button(titled(title), ["center", "follow", ADDS], "", { small: true, icon: "plus", key: ADDS, ring: chosen === ADDS })));
+  if (view.start) {
+    const all = [text(view.title, { size: 28, line: 33.6, weight: 600, track: -0.022, role: "heading" }), said(view), makes, listsNode(view.start, chosen)];
+    const below = !view.isBeside && [view.under && row({ px: 12, pt: 24, pb: 6 }, text(view.under, { size: 12, weight: 600, color: "quiet" })), rows()];
+    return col({ key: "list", ...PAGE, px: 8, pt: 52 }, col({ maxw: 624, wide: true }, col({ px: 12, wide: true, gap: 20 }, all), below)); // the icon of a row is 12 points inside it, and starts where a page does
+  }
   return view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18, gap: 12 }, said(view), makes)
     : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, said(view, { px: 8, py: 8 }), makes, rows()));
 }
 
 /** The data of the row that is open, over its conversation. */
-export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
+export function besideTree({ about, groups, actions, hides }, chosen, narrow, isCornered) {
   const line = (props, ...inside) => row({ flow: true, gap: 16, wide: true, ...props }, inside);
   const fact = ([name, value], i) => row({ key: `fact ${i}`, gap: 6 }, text(name, { size: 13, color: "quiet" }), text(value, { size: 13, tabular: true, wrap: true }));
   const acts = row({ gap: 6, ...(narrow && { flow: true, wide: true }) }, actions.map(({ title, key }) => button(titled(title), ["center", "follow", "beside", key], "", { small: true, key: `${title} beside` })));
   const name = text(about, { size: 15, line: 22, weight: 600, wrap: true, role: "heading", lines: 2, ...(!narrow && { grow: 1, basis: 0, shrink: true }) });
-  return col({ key: "about it", wide: true, gap: 6, px: 20, pt: 12, pb: 12, sides: [0, 0, 1, 0], ...(["beside", "whole"].includes(chosen) && { ring: true }) },
+  return col({ key: "about it", wide: true, gap: 6, pl: isCornered ? 58 : 20, pr: 20, pt: 12, pb: 12, sides: [0, 0, 1, 0], ...(["beside", "whole"].includes(chosen) && { ring: true }) },
     narrow ? [name, acts] : row({ middle: false, gap: 16, wide: true }, name, acts),
     groups.map(({ title, facts, empty }, i) => line({ key: `group ${i}` }, title && text(title, { size: 13, color: "quiet" }), facts.length ? facts.map(fact) : text(empty, { size: 13, color: "quiet" }))),
     hides && line({ key: "not all", gap: 10 }, text("Not all of this channel is shown.", { size: 13, color: "quiet" }), button("Show the whole channel", ["center", "follow", "whole"], "", { small: true, key: "whole channel" })));

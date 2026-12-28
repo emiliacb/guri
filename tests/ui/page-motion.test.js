@@ -39,12 +39,12 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await slowly(0.05);
   await clickNow(button("left"));
   await until(async () => await at("#left") < -20, "it leaves");
-  expect(await at("#conversation")).toBe(0);
+  expect(await at("#conversation")).toBe(8); // the frame
   await value('(() => { const [moving] = document.querySelector("#left").getAnimations(); moving.pause(); return moving.ready.then(() => 1); })()');
   const halfway = await at("#left");
   await clickNow(button("left"));
   await until(() => value('!document.querySelector("#left").inert'), "it comes back");
-  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway, 0);
+  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway - 8, 0);
   await clickNow(button("left"));
   await until(() => value('document.querySelector("#left").inert'), "it leaves again");
   expect(await value('document.querySelector("#left").contains(document.elementFromPoint(5, 300))')).toBe(false);
@@ -52,7 +52,7 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await gone("#left");
   await click(button("left"));
   await still();
-  expect(await at("#left")).toBe(0);
+  expect(await at("#left")).toBe(8);
 });
 
 test("what is between the sidebars goes along with them, without being laid out again while it moves", async () => {

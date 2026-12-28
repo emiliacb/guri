@@ -10,7 +10,7 @@ export const colorHelp = (hasPicture) => hasPicture ? "Your name in a terminal, 
 export const withNow = (choices, value, title = value) => value == null || choices.some((one) => one.value === value) ? choices : [...choices, { value, title }];
 
 export const option = (type) => (name, title, help, facts) => ({ name, type, title, help, ...facts });
-export const [text, write, choice, color, secret, action, picture] = ["text", "write", "choice", "color", "secret", "action", "picture"].map(option);
+export const [text, write, choice, color, palette, secret, action, picture] = ["text", "write", "choice", "color", "palette", "secret", "action", "picture"].map(option);
 export const list = (name, title, items) => option("list")(name, title, undefined, { items: items.map(({ options = [], ...item }) => ({ ...item, options: options.filter(Boolean) })) });
 export const change = (path, input, field) => ({ path, input, field });
 /** An action that takes something away, so it asks before. */

@@ -217,7 +217,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   return [...head, ...list, ...filler, ...foot].slice(0, height).map((row) => {
     const filled = under(row, inner, isSide ? { over: { side: where } } : {});
     if (isAlone) return filled;
-    const line = { text: paint(90, "│"), ...(isSide && { edge: where }) };
+    const line = { text: paint(90, "│"), edge: where };
     return where !== "right" ? rowOf(filled, line) : rowOf(line, filled);
   });
 }
