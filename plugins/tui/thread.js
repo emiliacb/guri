@@ -1,10 +1,30 @@
 /** The rows of a conversation, and where there is something to do in them. */
-import { pagesOf, pagesPath } from "guri/ui";
+import { createDrawn, drawnOf, pagesOf, pagesPath, threadOf } from "guri/ui";
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { messageRows, openedRows, opening } from "./message.js";
 import { safe } from "./text.js";
+
+/** Which part of the conversation on the screen has its rows made: some of its messages, so a long one costs what a short one does. */
+export function createDrawnThread({ app, navigation, redraw }) {
+  const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => navigation.center.beside(), end: () => { app.state.scroll = 0; } });
+  let channel;
+  return {
+    more: drawn.more,
+    toEnd: drawn.toEnd,
+    /** @returns {{ items: any[], above: boolean, isCut: boolean }} with `above` and `isCut` there is more over them and under them */
+    of(busy) {
+      if (channel !== app.state.channel) drawn.of(channel = app.state.channel);
+      const messages = app.messages(channel);
+      if (drawn.bring(messages)) app.state.scroll = 0;
+      const all = navigation.opened(threadOf(messages, busy));
+      const { size, until, above, below } = drawn.how();
+      const { from, to } = drawnOf(all, size, until);
+      return { items: all.slice(from, to), above: from > 0 || above, isCut: to < all.length || below };
+    },
+  };
+}
 
 /**
  * @param {any[]} items what withOpened() gives

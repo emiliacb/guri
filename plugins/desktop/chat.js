@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
@@ -27,7 +27,6 @@ import { headColumn, pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
 import { WIDE, machinesTree, threadTree, workTree } from "./thread.js";
-import { createDrawn } from "./drawn.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -97,7 +96,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let shownTitle;
   let reached; // what the arrows chose the last time
   let found = navigation.center.found();
-  const drawn = createDrawn({ app, window, redraw, center: navigation.center, beside: () => center.beside() });
+  const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => center.beside(), end: () => window.send({ end: `thread ${channel}` }) });
   let only = "all"; // the agent whose work is seen
   const rows = []; // the ones of a long menu and of the titles of a page that were asked to be seen
   let stop; // the row of a sidebar that the arrows chose the last time

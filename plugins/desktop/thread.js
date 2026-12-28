@@ -1,9 +1,8 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy, drawnOf } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
-import { drawnOf } from "./drawn.js";
 
 export const WIDE = 760;
 export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page and WORDS in places.rs

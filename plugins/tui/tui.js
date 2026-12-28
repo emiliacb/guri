@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -25,7 +25,7 @@ import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
-import { threadRows } from "./thread.js";
+import { createDrawnThread, threadRows } from "./thread.js";
 import { createUndo, hintsNow } from "./undo.js";
 
 const WHEEL_ROWS = 3;
@@ -110,6 +110,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     copier: copy,
     keeps: saveDownload,
     redraw: refresh,
+    parts: true,
     keys: "terminal",
     hide: () => toggle(focusedSide() ?? "left"),
     widen(where, step) {
@@ -125,6 +126,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
+  const long = createDrawnThread({ app, navigation, redraw: refresh });
   const drag = createDrag({ navigation });
   const previews = createPreviews(app, {
     onChange() {
@@ -314,21 +316,23 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const chosenId = view ? undefined : center.chosen();
     const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
-      const said = threadRows(navigation.opened(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
-      thread = { ...said, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
+      const { items: some, above, isCut } = long.of(Boolean(work));
+      const said = threadRows(some, width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
+      thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
     const quiet = work ? [] : machineLines(app.machines(state.channel));
     moves = quiet.some((line) => line.moves);
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
-    const extra = (reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))])).map((text) => rowOf({ text, run: stop }));
+    const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))])).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     const fromEnd = ({ start }) => all.length - start - (start > thread.split ? extra.length : 0);
     const read = thread.written.find(({ id }) => id === thread.read?.id);
-    if (state.scroll && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total; // what is being read stays still, also when something above it changes
+    if ((state.scroll || thread.wasCut) && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total; // what is being read stays still, also when something above it changes
     thread.total = all.length;
+    thread.wasCut = thread.isCut;
     const followed = following !== thread.followed && [...thread.written, ...thread.codes].find(({ id }) => id === chosenId);
     if (followed) { // so all of it is seen, under what the top can have over it
       const by = all.length - (followed.start > thread.split ? extra.length : 0);
@@ -340,6 +344,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const top = Math.max(0, end - room);
     for (const { addresses, start, end: last } of thread.shown) if (start < end + room && last > top - room) addresses.forEach(previews.ask);
     const pinned = pinnedRows(asked, top, room, width);
+    if (!view && state.channel !== null && top < room && thread.above) long.more(false); // what comes near is made, and asked for
+    else if (!view && state.channel !== null && state.scroll < room && thread.isCut) long.more(true);
     const starts = thread.written.map((one) => ({ id: one.id, fromEnd: fromEnd(one) })).filter((one) => one.fromEnd > state.scroll);
     thread.read = starts.find((one) => all.length - one.fromEnd >= top + pinned.length) ?? starts.at(-1); // or the one that is longer than the screen
     const onScreen = thread.opened.map((one) => {
@@ -357,7 +363,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const focused = lists.find(({ list }) => list.focused);
     const news = navigation.news();
     const status = [
-      ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
+      ...((state.scroll || thread.isCut) && !view ? [{ text: paint(2, "↓ more below"), run: long.toEnd }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
