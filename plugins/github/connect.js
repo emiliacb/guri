@@ -7,6 +7,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { Fatal, page } from "guri";
+import { userName } from "guri/ui";
 import { appOf, ask, installLink, placesOf, saveApp, saveKey, userOf } from "./apps.js";
 
 const LINK_MS = 60 * 60_000; // what GitHub gives for all of it
@@ -29,7 +30,7 @@ function find(dir, check) {
 export async function connect({ agent, organization }, { dir, url, call }) {
   const agents = await call("GET /agents");
   if (!agents.some(({ name, model }) => name === agent && model)) throw new Fatal(`there is no agent called ${agent}`, 404);
-  if (appOf(dir, agent)) throw new Fatal(`@${agent} already has its GitHub App. Disconnect it first`, 409);
+  if (appOf(dir, agent)) throw new Fatal(`${userName(agent)} already has its GitHub App. Disconnect it first`, 409);
   if (organization && !/^[A-Za-z0-9-]{1,39}$/.test(organization)) throw new Fatal("write the name of the organization as it is in its address in GitHub", 400);
   if (!url) throw new Fatal(NO_ADDRESS, 409);
   const [before] = find(dir, (_, link) => link.agent === agent);
@@ -56,7 +57,7 @@ export function start({ id }, { dir, owner, url }) {
     redirect_url: `${url}/github/callback`, setup_url: `${url}/github/installed`, default_permissions: PERMISSIONS,
   };
   const action = `${web}${organization ? `/organizations/${organization}` : ""}/settings/apps/new?state=${state}`;
-  return page(`Connect @${agent} to GitHub`, `<p>GitHub makes an app that is only of @${agent}, in ${organization ? `the organization ${organization}` : "your account"}. You can change its name there: nobody else in GitHub can have the same one. Then you choose its repositories.</p>
+  return page(`Connect ${userName(agent)} to GitHub`, `<p>GitHub makes an app that is only of ${userName(agent)}, in ${organization ? `the organization ${organization}` : "your account"}. You can change its name there: nobody else in GitHub can have the same one. Then you choose its repositories.</p>
 <p>It will be able to write code, issues and pull requests in them, and nothing else.</p>
 <form method="post" action="${Bun.escapeHTML(action)}"><input type="hidden" name="manifest" value="${Bun.escapeHTML(JSON.stringify(manifest))}"><button>Continue to GitHub</button></form>
 <p>If GitHub asks you to log in, come back here after that and press it again.</p>`, { action: new URL(web).origin });
@@ -77,7 +78,7 @@ export async function callback({ state, code }, who) {
     await saveKey(who, agent, pem);
     saveApp(dir, agent, { ...app, user: await userOf(who, app) });
   } catch {
-    return page("It did not work", `<p>@${agent} is not connected. If GitHub already made the app, delete it there, in Settings, Developer settings, GitHub Apps. Then get another link in the settings of guri, in Team.</p>`, { status: 502 });
+    return page("It did not work", `<p>${userName(agent)} is not connected. If GitHub already made the app, delete it there, in Settings, Developer settings, GitHub Apps. Then get another link in the settings of guri, in Team.</p>`, { status: 502 });
   }
   await call("view/refresh", { path: "GET /settings" });
   return new Response(null, { status: 302, headers: { location: installLink(dir, app) } });

@@ -10,7 +10,7 @@ export const previewOf = (text) => plainText(mapLinks(text, ({ words }) => words
 export const quotedText = ({ text }) => text === undefined ? "This message is not available" : previewOf(text) || "…";
 
 /** Who wrote the one that is answered, over the field. */
-export const answeredIn = ({ author, thread }, sign = "") => `${thread ? "Thread · " : ""}${sign}${author}`;
+export const answeredIn = ({ called, thread }) => `${thread ? "Thread · " : ""}${called}`;
 
 /** @param {{ app: any }} options */
 export function createQuoting({ app }) {
@@ -20,7 +20,7 @@ export function createQuoting({ app }) {
   function now() {
     const { id, channel, thread } = state.quoting ?? {};
     const message = channel === state.channel && byId(app.messages(channel), id);
-    return message ? { id, author: message.author, text: message.content.text, thread } : undefined;
+    return message ? { id, author: message.author, called: message.called, text: message.content.text, thread } : undefined;
   }
 
   return {

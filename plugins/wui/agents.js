@@ -26,7 +26,7 @@ export function createAgents(app, choose) {
      * @param {boolean} [chosen] whether they have the keys
      */
     update(tabs, chosen = false) {
-      if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ path }) => [path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
+      if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ title, path }) => [title, path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
         const name = path ? `The work of ${title}` : "The work of everybody";
         return Object.assign(button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: path ? title : "Everybody", ariaLabel: name });
       }));

@@ -37,10 +37,10 @@ export function createWords({ field, box, app, navigation }) {
       const words = items.every(({ word }) => word) ? items : [];
 
       keep(list, words, {
-        key: ({ title }) => title,
+        key: ({ title, help }) => `${title} ${help}`,
         make({ title, help, sticker }) {
           const mark = sticker ? stickerNode(app, title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
-          const text = title.startsWith("/") || sticker ? title : title.slice(1);
+          const text = title.replace(/^#/, "");
           return Object.assign(element("div", "option", mark, element("span", "", text), element("small", "", help)), { role: "option" });
         },
         update(node, item) {

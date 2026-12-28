@@ -42,7 +42,7 @@ const chosen = (where = "left") => { const { rows, chosen: at } = sides.sidebar(
 const run = (where, id, title) => (sides.options(where, id).flat().find((one) => one.title === title) ?? sides.parts.options(id.slice("part ".length)).flat().find((one) => one.title === title)).run(); // a part without a title has no row of its own
 
 test("each part has its title and what it lists, and only what can be seen is asked for", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "@guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "emilia"]);
   expect(titles("right")).toEqual(["Whose work"]); // alone in its sidebar, without a title
   expect(asked).toEqual([]);
   const before = titles();
@@ -131,7 +131,7 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   me = { ...me, sidebars: { ...me.sidebars, favorites: [6, 3] } };
   expect(heads("left").split(" ").slice(0, 3)).toEqual(["Board", "Notes", "Favorites"]);
   sides.click("left", "favorite 3");
-  expect([did.at(-1), titles().slice(3, 7)]).toEqual(["go 3", ["@guri", "Wiki", "Channels", "#sales"]]);
+  expect([did.at(-1), titles().slice(3, 7)]).toEqual(["go 3", ["guri", "Wiki", "Channels", "#sales"]]);
   moving.take(sides.sidebar("left").rows.find(({ id }) => id === "favorite 3"));
   moving.leave();
   expect(did.at(-1)).toBe("go 3");
@@ -327,7 +327,7 @@ test("a part is a link among the links and a list out of them, and never in two 
 });
 
 test("a list among the links is a row that opens it in the center, with what it has in the column", () => {
-  const lists = { favorites: ["@guri", "Trip"], channels: ["#sales", "#zoo"] };
+  const lists = { favorites: ["guri", "Trip"], channels: ["#sales", "#zoo"] };
   const links = VIEWS.map(({ path }) => path);
   for (const [id, wanted] of Object.entries(lists)) {
     me = { ...me, sidebars: { ...me.sidebars, places: { left: [[id], ...links.map((path) => [path])], links: [id, ...links] } } };

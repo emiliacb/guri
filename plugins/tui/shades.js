@@ -34,5 +34,5 @@ export function shadeRows({ cell: [x, y], who, move }, room, height) {
     const mark = isChosen ? isWide ? "[]" : "+" : isWide ? "  " : " ";
     return { text: paint(`${Bun.color(colorAt(cell), "ansi-16m").slice(2, -1).replace("38;", "48;")};1;${first + i < DOWN / 2 ? 30 : 97}`, mark), run: () => move(cell) };
   })));
-  return [` ${tint(colorAt([x, y]), `@${who}`)}`, "", ...cells];
+  return [` ${tint(colorAt([x, y]), who)}`, "", ...cells];
 }

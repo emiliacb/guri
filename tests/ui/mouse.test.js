@@ -49,7 +49,7 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await click("guri"); // on nothing, it closes
   await until(() => !seen().includes("New channel inside"));
   await click("+", { after: "Direct messages" });
-  await sees("@guri");
+  await sees("@Guri");
   await press(ESCAPE);
   await click("▾", { after: "emilia" });
   await sees("Log out");
