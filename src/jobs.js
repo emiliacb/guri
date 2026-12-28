@@ -27,7 +27,7 @@ export const isFor = ({ state, on }, me) => on === undefined ? state === "needs"
 export const partOf = (progress, me) => isFor(progress, me) ? "needs" : progress.state === "needs" ? "waiting" : progress.state;
 
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
-export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.queued ? queueText(progress.queued) : progress.step || (progress.state === "todo" ? "Not started" : "")) {
+export function lineOf(progress, now, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.queued ? queueText(progress.queued, now) : progress.step || (progress.state === "todo" ? "Not started" : "")) {
   if (isOver(progress)) return endOf(progress);
   return progress.state === "needs" ? progress.step || (progress.needs?.text ?? "") : [said, progress.host].filter(Boolean).join(" · ");
 }
@@ -88,9 +88,9 @@ const titleIn = ({ name }) => name.split("/").at(-1);
  * which it started, with the `heading` over the first one of each part, what will go on alone has the next one to start first, and the ones that are over have the last one first.
  * @param {any[]} places what app.places() gives
  * @param {any[]} agents what app.agents() gives
- * @param {{ me?: string, only?: string, isFolded?: (part: string) => boolean }} [shown] `me` is who looks, and `only` the name of a tab
+ * @param {{ me?: string, only?: string, now?: number, isFolded?: (part: string) => boolean }} [shown] `me` is who looks, `only` the name of a tab, and `now` the time in the gateway
  */
-export function workOf(places, agents, { me, only, isFolded = () => true } = {}) {
+export function workOf(places, agents, { me, only, now, isFolded = () => true } = {}) {
   const goals = places.filter(hasGoal);
   const all = goals.filter(hasProgress);
   const names = agents.filter(({ name, model }) => model || all.some(({ progress }) => progress.agent === name)).map(({ name }) => name);
@@ -100,7 +100,7 @@ export function workOf(places, agents, { me, only, isFolded = () => true } = {})
   const rowsIn = (part) => inTurn(all.filter(({ progress }) => partOf(progress, me) === part)
     .sort((a, b) => ["todo", "waiting"].includes(part) ? (a.progress.until ?? 0) - (b.progress.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.progress.since - a.progress.since : a.progress.since - b.progress.since))
     .filter(({ progress }) => !current || progress.agent === current)
-    .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, live: part === "working" && isBot(place.progress.agent), news: part === "needs" }));
+    .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress, now), part, live: part === "working" && isBot(place.progress.agent), news: part === "needs" }));
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
     .filter(({ agent }) => !current || agent === current || !names.includes(agent)); // one of nobody has no tab of its own

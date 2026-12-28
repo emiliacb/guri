@@ -78,9 +78,9 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
 }
 
 /** What the agent does now, which changes each second, apart from the conversation. */
-export function workTree(work, ms) {
+export function workTree(work, now) {
   if (!work) return undefined;
-  const [doing, long] = workTexts(work, ms);
+  const [doing, long] = workTexts(work, now);
   return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }),
     button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", key: "stop the work" }));
 }

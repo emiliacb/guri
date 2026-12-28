@@ -45,7 +45,7 @@ export function listTree({ title, rows, about, adds, ...view }, chosen) {
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
   return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: CORNER.large, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
-    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
+    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(app.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, anywhere: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, anywhere: true, pretty: true, lines: 3 }),
     image && imageNode(app, image.name, image.size, `image ${id}`, PICTURE), link && text(link, { size: 13, line: 18.2, color: "quiet", cut: true }));

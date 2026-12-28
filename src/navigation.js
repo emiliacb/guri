@@ -598,7 +598,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     done: () => done?.text,
     picked: () => picked,
     /** What withOpened() says of what threadOf() gives. */
-    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name),
+    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name, app.now()),
     /** What is over the field while no conversation is open. */
     greeting: "What are we working on?",
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */

@@ -29,6 +29,8 @@ export function tellApart(list) {
 }
 /** What a person reads when something failed there. */
 export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;
+/** What a screen says while its gateway does not answer. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
+export const linkText = ({ link }, name) => ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
 
 /**
@@ -37,6 +39,7 @@ export const UNSAFE = "goes without https, so anybody on the way could read the 
  */
 export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   let stream; // what stops the one that is open
+  let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
 
   /** Without `timeout`, because Bun cuts at five minutes and a program that a plugin asks for can take more. */
   async function request(method, path, body, more = {}) {
@@ -113,7 +116,10 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
             pending = parts.pop();
             for (const part of parts) {
               const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
-              if (event) onEvent(event, JSON.parse(data), id && Number(id));
+              if (!event) continue;
+              const row = JSON.parse(data);
+              if (event === "hello") ahead = Date.now() - row.now;
+              onEvent(event, row, id && Number(id));
             }
           }
         } catch {} // it was cut
@@ -121,6 +127,8 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       };
       return { cut: read() };
     },
+    /** The time in the gateway, to compare with the ones that it gives. */
+    now: () => Date.now() - ahead,
     close: () => stream?.abort(),
   };
   return gateway;

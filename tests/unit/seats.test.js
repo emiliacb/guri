@@ -24,7 +24,7 @@ test("eight turns ask the model at once, and who ends gives the place to the nex
   expect(provider.requests).toHaveLength(8);
   expect(stateIn(guri, chats[0])).toBe("working");
   expect(guri.chats.rowOf(chats[9])).toMatchObject({ state: "todo", queued: { before: 0 } });
-  expect(queueText(guri.chats.rowOf(chats[8]).queued)).toBe("Waiting for the model · 1 before");
+  expect(queueText(guri.chats.rowOf(chats[8]).queued, Date.now())).toBe("Waiting for the model · 1 before");
   expect(workIn(guri, chats[9])).toMatchObject({ bot: "guri", queued: { before: 0 } });
   expect(workIn(guri, chats[9]).busy).toBeFalsy();
   asked[0].resolve("done");
@@ -85,7 +85,7 @@ test("a host with room for one has one turn of what no person just wrote, and no
   await began(1);
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(1);
-  expect(queueText(workIn(guri, two).queued)).toBe("Waiting for a computer · the one ahead began 1s ago");
+  expect(queueText(workIn(guri, two).queued, Date.now())).toBe("Waiting for a computer · the one ahead began 1s ago");
   guri.send("here", { channel: "guri/emilia", author: "emilia", host: "near" });
   guri.create("@guri/now", "emilia", "emilia", "now", "small");
   await began(3);
@@ -118,7 +118,7 @@ test("with few starts of machines left, what would wake a machine and no person 
   guri.pump();
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(0);
-  expect(queueText(workIn(guri, first).queued)).toBe(`Small starts no more computers for now · next at ${when(later)}`);
+  expect(queueText(workIn(guri, first).queued, Date.now())).toBe(`Small starts no more computers for now · next at ${when(later)}`);
   guri.create("@guri/now", "emilia", "emilia", "now", "small");
   routine("no machine"); // it may never use one, and the host says no if it does
   guri.pump();
