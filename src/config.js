@@ -113,6 +113,14 @@ export function setKeys(guri, person, name, keys) {
  * @returns {Record<string, { at?: number }>}
  */
 export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
+
+/** Who is a member is not there. */
+export const setRole = (guri, person, role) => changeConfig(guri, (config) => {
+  const { [person]: _, ...others } = config.roles ?? {};
+  config.roles = role === "member" ? others : { ...others, [person]: role };
+  if (!Object.keys(config.roles).length) delete config.roles;
+});
+
 export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 /**
@@ -211,7 +219,7 @@ export function unknownIn(config, guri) {
   /** The ones of an object that are not known, or itself if it is not one. */
   const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
   return [
-    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks", "sidebars"]),
+    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks", "sidebars", "roles"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
     ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),

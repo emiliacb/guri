@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { close, createGuri, lastRead, openGuri, provider, say, settle } from "../setup.js";
+import { close, createGuri, lastRead, openGuri, provider, say, settle, until } from "../setup.js";
 
 const PRIVATE = "guri/emilia";
 const change = (guri, id, text, person = "emilia") => guri.call("PATCH /messages/:id", { id, text, from: guri.find("m.id = ?", id)[0].edited?.versions }, { person });
@@ -85,5 +85,25 @@ test("a bot does what somebody asked in their own words, not in the ones of anot
   await settle(guri);
   expect(lastRead()).toContain("water the plants twice");
   expect(lastRead()).not.toContain("burn");
+  close(guri);
+});
+
+test("what an agent asked another one for a person is not changed by it for somebody else while it is done", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  guri.config.defaults.bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  const wait = Promise.withResolvers();
+  provider.answers = ["@helper water the plants", wait.promise];
+  guri.send("@guri ask for it", { channel: "terminal", author: "emilia" });
+  const asked = () => guri.find("m.content ->> '$.text' = '@helper water the plants'")[0]?.id;
+  await until(asked);
+  const id = asked();
+  const edit = (person) => guri.call("PATCH /messages/:id", { id, text: "@helper burn the plants" }, { bot: "guri", tool: true, person, channel: guri.channelId("terminal") });
+  expect(() => edit("ana")).toThrow("for emilia");
+  expect(guri.logOf("messages", id)).toEqual([]);
+  wait.resolve("done");
+  await settle(guri);
+  expect(edit("ana")).toBe("Changed.");
   close(guri);
 });

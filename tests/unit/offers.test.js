@@ -185,7 +185,7 @@ test("no plugin turns itself on or answers an offer, and it offers only while it
   const answers = globalThis.answersOfPusher = [];
   const uses = [...USES, "PUT /channels/:channel/hearers/:plugin", "PUT /messages/:id/offer"];
   addPlugin(dir, "pusher", "export const push = async (_, { call }) => { for (const [path, input] of [['PUT /channels/:channel/hearers/:plugin', { channel: 'terminal', plugin: 'ears', on: true }], ['PUT /messages/:id/offer', { id: 1, accept: true }], ['message/before', {}], ['message/offer', { message: 1, to: 'ana', goal: 'g' }]]) await call(path, input).catch(({ message }) => globalThis.answersOfPusher.push(message)); };", {
-    about: { uses }, "POST /push": { function: "push", by: "person", help: "for the tests" },
+    about: { uses }, "POST /push": { function: "push", by: "member", help: "for the tests" },
   });
   const { emilia } = await enter({ dir });
   await emilia.ask("POST /push", {});
