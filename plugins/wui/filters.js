@@ -1,14 +1,12 @@
 /** The filters of a board: a button over it, and a panel beside its columns, or in a sheet where there is no room. What there is to choose is in createCenter(). */
 import { WEEK } from "/ui.js";
 import { avatar } from "./avatar.js";
+import { NARROW, createColumn } from "./column.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { glide, rest, slide } from "./motion.js";
-import { ON_ITS_SIDE } from "./phone.js";
+import { glide } from "./motion.js";
 import "./sdk.js";
-
-const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
 
 function calendarNode() {
   const turn = (by, name, text) => Object.assign(button("turn", "icon-button", icon(name, { size: 15 })), { by, ariaLabel: text });
@@ -56,12 +54,13 @@ export function createFilters({ board, app, center, on }) {
   const seen = Object.assign(element("span", "seen"), { role: "status" });
   const clear = Object.assign(button("run", "stop link", "Clear"), { stop: "clear", ariaLabel: "Clear the filters" });
   const bar = element("div", "filter-bar", seen, clear, press);
-  const panel = Object.assign(element("aside", "filters"), { id: "filters", ariaLabel: "Filters" });
+  const panel = Object.assign(element("div", "filters"), { id: "filters" });
+  const column = createColumn({ conversation, name: "Filters" });
   const content = element("ui-drawer-content", "drawer sheet");
   const drawer = element("ui-drawer", "", element("ui-drawer-backdrop", "backdrop"), content);
   const handle = element("div", "handle");
   let view; // the filters that are drawn
-  let was; // the board that was there and whether its panel was open
+  let was; // the board that was there
 
   press.setAttribute("aria-controls", panel.id);
   drawer.setAttribute("side", "bottom");
@@ -77,12 +76,12 @@ export function createFilters({ board, app, center, on }) {
   document.body.append(drawer);
 
   function put() {
-    rest(panel);
-    panel.classList.remove("leaving");
-    if (NARROW.matches) content.append(panel);
-    else {
+    if (NARROW.matches) {
+      column.show(false);
+      content.append(panel);
+    } else {
       drawer.api.close();
-      board.before(panel);
+      column.node.append(panel);
     }
   }
   put();
@@ -103,22 +102,6 @@ export function createFilters({ board, app, center, on }) {
   }
   bar.addEventListener("click", attend);
   panel.addEventListener("click", attend);
-
-  /** Beside the columns, which go to their new place at once and slide there with it, from where they are seen if they were still moving. */
-  function show(is, moves) {
-    const go = moves ? glide(new Map([[board, board]]), 200) : undefined;
-    conversation.classList.toggle("filtering", is);
-    panel.inert = !is;
-    if (go) {
-      panel.hidden = false;
-      slide(panel, "left", is, () => { panel.hidden = !is; });
-      go(new Map([[board, board]]));
-    } else {
-      rest(panel);
-      rest(board);
-      panel.hidden = !is;
-    }
-  }
 
   function drawPanel(chosen) {
     const isPicking = Boolean(view.calendar);
@@ -159,17 +142,14 @@ export function createFilters({ board, app, center, on }) {
         if (is) drawPanel(chosen);
       }
       if (NARROW.matches) {
-        conversation.classList.remove("filtering");
-        rest(board);
-        panel.hidden = panel.inert = false;
         if (is !== drawer.api.isOpen()) {
           drawer.physics = on.byKeys() ? { response: 0.001 } : undefined;
           drawer.setAttribute("modal", on.byKeys() ? "false" : "trap-focus");
           if (is) drawer.api.open();
           else drawer.api.close();
         }
-      } else if (is !== was?.is || path !== was?.path) show(is, Boolean(was?.path && path === was.path));
-      was = { path: filters && path, is };
+      } else column.show(is, Boolean(was) && path === was);
+      was = filters && path;
     },
   };
 }

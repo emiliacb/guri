@@ -7,7 +7,6 @@ const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
 const SIDE = 8; // before it
 const GAP = 8; // after it
-export const INSIDE = SIDE + LEAD + GAP + STEP; // where the words of what a link has inside start
 const AIR = 12; // over the name of what is below it
 const JOB = 48;
 const LINE = 17; // of what a chat says
@@ -23,7 +22,7 @@ const optionsOf = ({ id }, where, side) => ["options", id, where, side];
 
 const newsDot = (key, props) => dot("accent", { key, label: "Something new", role: "status", ...props });
 
-/** What folds and unfolds what a row, or the link of a part, has inside. */
+/** What folds and unfolds what a row has inside. */
 export const turn = (id, isOpen) => row({ key: `turn ${id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(isOpen), do: ["unfold", id] }, arrow(isOpen, { size: 15, lit: "text" }));
 
 /** What is at the end of a row: whether there is something new, and with the mouse over it, its options and what shows what it has inside. */

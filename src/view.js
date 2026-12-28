@@ -139,9 +139,9 @@ export function readView({ kind = "list", title, about, rows = [], columns = [],
   return { kind, title: line(title), ...read[kind]() };
 }
 
-/** The rows of a list that are seen, each one with its `depth`, and with `unfolded` if it folds what is inside. Each one comes after what it is inside of. */
-export const nested = (rows, isUnfolded) => rows.reduce((seen, one) => {
+/** The rows of a list that are `inside` one, or at its top, each one with its `depth`. What is inside of one that `folds` is seen when it is opened. */
+export const nested = (rows, inside) => rows.reduce((seen, one) => {
   const above = byId(seen, one.parent);
-  if (one.parent === undefined || (above && above.unfolded !== false)) seen.push({ ...one, depth: above ? above.depth + 1 : 0, ...(one.actions[0]?.folds && { unfolded: isUnfolded(one.id) }) });
+  if (one.parent === inside || (above && !above.actions[0]?.folds)) seen.push({ ...one, depth: above ? above.depth + 1 : 0 });
   return seen;
 }, []);

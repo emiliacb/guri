@@ -61,13 +61,13 @@ test("the links over the channels open a view, and Escape goes back", async () =
 test("the arrows choose a row, and an action that cannot be undone asks first", async () => {
   await press("Routines");
   await key("down");
-  await press("Stop");
-  await sees("It will not be written again.");
+  await key("s");
+  await sees("It will not be written again");
   await key("enter"); // Cancel, which is chosen
-  await until(() => !shown().includes("It will not be written again."));
+  await until(() => !shown().includes("It will not be written again"));
   expect(shown()).toContain("check the mail");
-  await press("Stop");
-  await sees("It will not be written again.");
+  await key("s");
+  await sees("It will not be written again");
   await key("left");
   await key("enter");
   await until(() => !shown().includes("check the mail"));

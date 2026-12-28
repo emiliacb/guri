@@ -286,8 +286,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
  * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
- * With `folds`, a click on the row shows or hides what is `inside`, and all its `actions` are only in its menu.
- * With `beside`, a click on the row opens the conversation of its `channel` with the rest next to it: `about` whole, `groups` of
+ * With `folds`, a click on the row shows only what is `inside`, and all its `actions` are only in its menu.
+ * With `beside`, a click on the row opens the conversation of its `channel` with the rest over it: `about` whole, `groups` of
  * [name, value] and its own `actions`. There the messages are the ones between each two ids of `only`, without the second for the ones
  * that go on, and the ones that come later.
  * One with an `icon`, by its name, is a single line, as in a list of files: at the right it has its `facts`, which are columns, so an empty one

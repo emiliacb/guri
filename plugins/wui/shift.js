@@ -37,9 +37,10 @@ export function keptIn(stage, mouse, free, wide) {
  * @param {object} options
  * @param {any} options.navigation
  * @param {any} options.stage
+ * @param {HTMLElement} options.places the list of the column
  * @param {{ draw: () => void, taken: () => void, redraw: () => void }} options.on `draw` draws both sidebars at once
  */
-export function createShift({ navigation, stage, on }) {
+export function createShift({ navigation, stage, places, on }) {
   const { moving } = navigation;
   let press; // the row that is pressed
   let carried; // with its `copy` under the mouse, and the row that it goes `before` in a `list`, or none for its end
@@ -68,16 +69,20 @@ export function createShift({ navigation, stage, on }) {
     const favorites = stage.partOf("favorites");
     if (favorites && isOver(favorites)) {
       if (moving.over()) on.draw();
-      return { isFavorites: true, all: favoriteRows(stage) };
+      return { isFavorites: true, all: favoriteRows(stage), node: favorites.content };
     }
     const own = stage.parts.find(({ content }) => content.contains(carried.list));
     if (own && isOver(own)) return { all: canStay(carried.list, carried.row) };
-    return ["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect())) ? { all: [] } : undefined;
+    if (["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect()))) return { all: [] };
+    if (!places.checkVisibility() || !isIn(places.parentElement.getBoundingClientRect())) return undefined;
+    if (navigation.column()?.id !== "favorites") return { all: places.contains(carried.list) ? canStay(carried.list, carried.row) : [] };
+    if (moving.over()) on.draw();
+    return { isFavorites: true, all: placed(places.children[1], ({ apart }) => apart === "favorite"), node: places };
   }
 
   function move(x, y) {
-    const { copy, by, node } = carried;
-    copy.style.transform = `translate(${keptIn(stage, x, x - by.x, copy.offsetWidth)}px, ${y - by.y}px)`;
+    const { copy, by, node, where } = carried;
+    copy.style.transform = `translate(${where === "column" ? x - by.x : keptIn(stage, x, x - by.x, copy.offsetWidth)}px, ${y - by.y}px)`;
     const to = listAt(x, y);
     unmark();
     carried.to = to;
@@ -93,7 +98,7 @@ export function createShift({ navigation, stage, on }) {
 
   function leave(isLeft) {
     const { node, row, where, copy, to } = carried;
-    const mark = document.querySelector(".row.before, .row.after") ?? (isLeft && to?.isFavorites ? stage.partOf("favorites").content : node);
+    const mark = document.querySelector(".row.before, .row.after") ?? (isLeft && to?.isFavorites ? to.node : node);
     const { left, top, height } = mark.getBoundingClientRect();
     const goes = `translate(${left}px, ${mark.classList.contains("after") ? top + height : top}px)`;
     carried = undefined;

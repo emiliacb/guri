@@ -6,7 +6,7 @@ import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { drawChats } from "./chats.js";
-import { arrow, icon } from "./icon.js";
+import { icon } from "./icon.js";
 import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
@@ -21,12 +21,10 @@ function lineNode() {
   return element("div", "stop entry thin", button("run", "open"), more);
 }
 
-function updateLine(node, { title, icon: kind, facts, at, unfolded, depth }) {
+function updateLine(node, { title, icon: kind, facts, at, depth }) {
   const [open] = node.children;
-  if (isNew(node, "words", [title, kind, facts, at, unfolded === undefined])) open.replaceChildren(element("span", "fold", ...(unfolded === undefined ? [] : [arrow(13)])), icon(kind, { size: 16 }), element("b", "", title),
+  if (isNew(node, "words", [title, kind, facts, at])) open.replaceChildren(icon(kind, { size: 16 }), element("b", "", title),
     element("span", "facts", ...facts.map((fact) => element("small", "", fact))), element("small", "thin-at", at));
-  if (unfolded === undefined) open.removeAttribute("aria-expanded");
-  else open.setAttribute("aria-expanded", String(unfolded));
   node.style.setProperty("--depth", depth);
 }
 
@@ -40,9 +38,7 @@ function updateItem(node, row) {
   if (row.header) return;
   if (row.icon) return updateLine(node, row);
   const [open, acts, dot] = node.children;
-  if (isNew(node, "words", [row.title, row.text, row.unfolded === undefined])) open.replaceChildren(element("b", "", ...(row.unfolded === undefined ? [] : [arrow(13)]), row.title), element("small", "", row.text));
-  if (row.unfolded === undefined) open.removeAttribute("aria-expanded");
-  else open.setAttribute("aria-expanded", String(row.unfolded));
+  if (isNew(node, "words", [row.title, row.text])) open.replaceChildren(element("b", "", row.title), element("small", "", row.text));
   node.style.setProperty("--depth", row.depth);
   const others = row.actions.slice(1);
   if (isNew(node, "acts", others)) acts.replaceChildren(...others.map(({ title, key }) => Object.assign(button("run", "button small-button", capital(title)), { key })));
@@ -76,15 +72,15 @@ function drawProfile(node, { name, role, about, does, doing, idle }, app) {
     element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
 
-/** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */
-export function createCenterPage({ node, app, navigation, on }) {
+/** @param {{ node: HTMLElement, app: any, navigation: any, places: () => HTMLElement, on: any }} options `on` has what createWiki() needs, and `places` is what the column has, which is here where there is no room for one */
+export function createCenterPage({ node, app, navigation, places, on }) {
   const { center } = navigation;
   const body = element("div", "view-body");
   const log = element("div", "view-body"); // over the other one, where something can be half written
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
   const wiki = createWiki(app, navigation, { ...on, reveal });
-  const draw = { ...DRAW, pages: wiki.draw };
+  const draw = { ...DRAW, pages: wiki.draw, places: (into, { isBeside }) => { if (!isBeside && places().parentElement !== into) into.append(places()); } };
   let shown; // what is there
   let below; // what `body` has
 
@@ -170,7 +166,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       }
       if (view.kind !== "pages") node.append(note);
       [log.hidden, body.hidden] = [!isOver, isOver];
-      if (shown?.path !== view.path || shown?.page?.channel !== view.page?.channel) node.scrollTop = 0;
+      if (shown?.path !== view.path || shown?.title !== view.title || shown?.page?.channel !== view.page?.channel) node.scrollTop = 0;
       shown = view;
       if (!isOver) below = view;
       node.className = `page of-${view.kind}`;

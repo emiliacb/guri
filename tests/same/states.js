@@ -183,7 +183,7 @@ const OVER = [
   ["a message of a chat", [go("#website"), mouse(".message", "", "move")], [[".message .icon-button"]]],
   ["the wiki", [view("Wiki")], [["#left .channel", "Lisbon"], ["#left .part-top", "Wiki"], [".page-link"], [".page-link.missing"], [".mode"], [".part .changed"], [".part .verify"]]],
   ["the board", [view("Board")], [[".goal-card"]]],
-  ["the routines", [view("Routines")], [[".entry"]]],
+  ["the routines", [view("Routines")], [[".column .channel"]]],
   ["what a chat asks", [go("@claude/prices page")], [["#question .option", "Year"], ["#question button", "Month"], ["#right .job", "prices page"]]],
   ["the profile", [section("Profile")], [[".sections button", "Team"], ["#page .page button", "Change"], ["#page .page button", "Another"], [".dot-choice"]]],
   ["the team", [section("Team")], [["button.setting", "@ana"]]],

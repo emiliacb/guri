@@ -46,7 +46,7 @@ export function createDrag({ navigation }) {
       if (taken.part) {
         if (dragged?.favors) moving.leave();
         if (!dragged?.part) parts.take(taken.part);
-        dragged = { part: taken.part, over: place };
+        dragged = { part: taken.part, over: place?.side === "column" ? undefined : place };
         return;
       }
       if (!dragged && taken.where !== "center") moving.take(taken.row);
