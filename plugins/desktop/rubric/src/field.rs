@@ -806,7 +806,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
 
     let shows_cursor = places.cursor.0 == index && field.is_focused;
     if shows_cursor {
-        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent)));
+        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent).caret_width(1.0)));
     }
     let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });
     for (at, sign) in signs {
