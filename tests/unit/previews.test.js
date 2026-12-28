@@ -162,13 +162,14 @@ test("a screen asks for each address once, and an answer that fails is a link", 
   expect([calls.length, changes, previews.known("https://a.example/wrong")]).toEqual([3, 4, null]);
 });
 
-test("the terminal says what an address of a page is called, with the address, and an address alone is not a link", async () => {
+test("the terminal says what an address of a page is called, with the address, and an address alone is a link", async () => {
   const { headingsAt, markdownRows } = await import("../../plugins/tui/markdown.js");
   const text = "- ![the pot](https://a.example/c) https://a.example/b\n\n# ![gone](https://a.example/d)";
   const rows = (titleOf) => markdownRows(text, 80, false, titleOf).map(Bun.stripANSI);
   const titleOf = (address) => address.endsWith("c") ? "Tomatoes" : undefined;
   expect(rows(titleOf)).toEqual(["• Tomatoes (https://a.example/c) https://a.example/b", "", "gone (https://a.example/d)"]);
   expect(rows()[0]).toBe("• the pot (https://a.example/c) https://a.example/b");
+  expect(markdownRows(text, 80, false, titleOf)[0]).toContain("\x1b[1mhttps://a.example/b");
   expect(headingsAt(text, 80, titleOf)).toEqual([2]);
 });
 
@@ -187,10 +188,9 @@ test("the terminal has in a message the title of a preview, and an address alone
   expect(row).toContain("\x1b[1mhttps://a.example/b");
 });
 
-test("only ![words](address) is a preview, and an address alone is known as one", () => {
+test("only ![words](address) is a preview, and the others are links", () => {
   const [{ spans }] = parseMarkdown("see https://a.example/b and ![the **red** one](https://a.example/c) [text](https://a.example/d) <https://a.example/e>");
-  expect(spans.filter(({ bare }) => bare).map(({ text }) => text)).toEqual(["https://a.example/b"]);
   expect(partsOf(spans).map(({ address, spans }) => [address, spans.map(({ text }) => text).join("")])).toEqual([
     [undefined, "see https://a.example/b and "], ["https://a.example/c", "the red one"], [undefined, " text https://a.example/e"]]);
-  expect(spans.filter(({ href, bare, preview }) => href && !bare && !preview).map(({ href }) => href)).toEqual(["https://a.example/d", "https://a.example/e"]);
+  expect(spans.filter(({ href, preview }) => href && !preview).map(({ href }) => href)).toEqual(["https://a.example/b", "https://a.example/d", "https://a.example/e"]);
 });

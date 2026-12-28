@@ -1,4 +1,4 @@
-// Rubric 5309372, MIT (LICENSE). Made by build.js
+// Rubric da27899, MIT (LICENSE). Made by build.js
 //! The buttons that add and remove the rows and the columns of a table, seen beside the cell under the mouse.
 use rune::{Cursor, El, TextStyle, Tx};
 

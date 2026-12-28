@@ -1,4 +1,4 @@
-// Rubric 5309372, MIT (LICENSE). Made by build.js
+// Rubric da27899, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

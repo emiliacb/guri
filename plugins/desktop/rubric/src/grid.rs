@@ -1,4 +1,4 @@
-// Rubric 5309372, MIT (LICENSE). Made by build.js
+// Rubric da27899, MIT (LICENSE). Made by build.js
 //! What the keys and the writing do in a table, which is drawn with its cells also while the cursor is in it. The core says where the cells are.
 use std::ops::Range;
 

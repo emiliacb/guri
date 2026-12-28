@@ -31,7 +31,7 @@ test("a page that is read has its cards and its pictures, and what does not answ
   expect(nodes().filter(({ t }) => t === "card").map(({ words, target }) => [words, target])).toEqual([["the pot", at("/card/16-9.png")]]);
   const { runs } = nodes().find(({ runs }) => runs?.some(({ s }) => s === "the words"));
   expect(runs).toMatchObject([{ do: ["open", at("/nowhere")] }]);
-  expect(nodes().find(({ runs }) => runs?.some(({ s }) => s === at("/card/wide.png"))).runs[0].do).toBeUndefined();
+  expect(nodes().find(({ runs }) => runs?.some(({ s }) => s === at("/card/wide.png"))).runs[0].do).toEqual(["open", at("/card/wide.png")]);
   expect(asked.some(({ path }) => path === "/card/wide.png")).toBe(false);
 });
 

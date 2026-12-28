@@ -11,9 +11,9 @@ function spanNode({ text, href, ...styles }) {
   return href ? Object.assign(element("a", "", node), { href, title: href, target: "_blank", rel: "noreferrer", draggable: false }) : node; // a drag selects its text
 }
 
-/** With `previews` some addresses show something. In a page, where one alone is only a text, they have no `hasLinks`. */
+/** With `previews` some addresses show something. */
 const spanNodes = (spans, previews) => !previews ? spans.map(spanNode)
-  : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare && !previews.hasLinks ? span : { ...span, href })));
+  : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(spanNode));
 
 /** page.js copies its `code` with a click. */
 export const copyNode = (code) => Object.assign(button("copy", "icon-button copy-code", icon("copy")), { ariaLabel: "Copy", code });

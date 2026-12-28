@@ -1,4 +1,4 @@
-// Rubric 5309372, MIT (LICENSE). Made by build.js
+// Rubric da27899, MIT (LICENSE). Made by build.js
 //! What changed between two texts of a note, over how both look. The app says which lines and words are other ones, and nothing can be written here.
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
