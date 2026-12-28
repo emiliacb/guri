@@ -30,7 +30,7 @@ function asField(root, editor) {
     root.format(event.detail);
   });
   Object.defineProperties(root, {
-    value: { get: () => editor.written.text, set: (text) => editor.open(text) },
+    value: { get: () => editor.written.text, set: (text) => { editor.open(text); } },
     placeholder: { get: () => editor.hint, set: (text) => { editor.hint = text; } },
     readOnly: { get: () => readOnly, set(is) { root.ariaReadOnly = String(readOnly = is); } },
     selectionStart: { get: () => editor.written.from },

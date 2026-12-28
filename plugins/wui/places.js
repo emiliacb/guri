@@ -63,7 +63,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(now); // a drawer leaves, and it would close with it
-        const { stays, over, missing, heading } = now;
+        const { over, missing, heading } = now;
         const isWide = !over && place.act === "search";
         content.classList.toggle("wide", isWide);
         content.setAttribute("align", isWide ? "end" : "start");

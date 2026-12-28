@@ -9,7 +9,7 @@ const guri = createGateway();
 const browser = createBrowser(guri);
 const terminal = createTerminal(guri);
 const desktop = createDesktop(guri);
-const { click, errors, gone, has, mouse, press, value, write } = browser;
+const { click, errors, gone, has, press, value, write } = browser;
 const exists = (path) => until(() => guri.exists(path), `there is a ${path}`);
 const last = () => value('document.querySelector("#header h1 .last .said")?.textContent');
 const reads = (text) => until(async () => await last() === text, `the header says ${text}`);

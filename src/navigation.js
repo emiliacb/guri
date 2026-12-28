@@ -187,14 +187,14 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function complete({ word, space, post }) {
     drawer.chosen = 0;
     field.replace(words().typed, word + (space ? " " : ""));
-    markChosen(app, post);
+    void markChosen(app, post);
   }
 
   /** The lists that go in the drawer. The first one that is open is there, and the words are when the others are not. */
   const lists = [
     { shown: sides.question, pick: sides.pick },
     { shown: seeker.drawer, pick: seeker.finish },
-    { shown() { const { choices, chosen } = center.naming() ?? {}; return choices && { items: choices, chosen }; }, pick(index) { center.takeChoice(index); finish(center.naming().choices[index].title); } },
+    { shown() { const { choices, chosen } = center.naming() ?? {}; return choices && { items: choices, chosen }; }, pick(index) { center.takeChoice(index); void finish(center.naming().choices[index].title); } },
     { shown() { const { items, choosing } = words(); return { items, chosen: choosing ? drawer.chosen : -1 }; }, pick(index) { const word = words().items[index]; if (word) complete(word); } },
   ];
   const openList = () => lists.find(({ shown }) => shown());
@@ -273,7 +273,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    takeBack(last.id)
+    void takeBack(last.id)
       .then((text) => text && field.set([text, field.text()].filter(Boolean).join("\n"))) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;
@@ -516,7 +516,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     near: seeker.near,
     /** Takes away an operator of the search, or the last one. */
     drop: seeker.drop,
-  }).map(([name, run]) => [name, (...what) => { run(...what); redraw(); }]));
+  }).map(([name, run]) => [name, (...what) => { void run(...what); redraw(); }]));
 
   const api = {
     ...drawn,

@@ -145,7 +145,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
 
   machines(); // the ones that were on when this closed stop after their time
   const beat = setInterval(send, BEAT_MS);
-  stay().finally(() => clearInterval(beat));
+  stay().catch((error) => { print(error.message); process.exitCode = 1; }).finally(() => clearInterval(beat));
   return () => {
     clearInterval(beat);
     closed.abort();

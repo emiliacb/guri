@@ -559,7 +559,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
         const { cards } = columns[held.to];
         if (ACROSS[key]) held = { ...held, at: undefined, to: Math.min(Math.max(held.to + ACROSS[key], 0), columns.length - 1) };
         else if (STEP[key] && takesPlace(held.id, held.to)) held.at = Math.min(Math.max(placeOf(cards, held.id) + STEP[key], 0), cards.length - 1);
-        else if (key === "enter" || key === app.master()) move(held.id, held.to, held.at);
+        else if (key === "enter" || key === app.master()) void move(held.id, held.to, held.at);
         return true;
       }
       const all = stops();
