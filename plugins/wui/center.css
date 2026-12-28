@@ -49,6 +49,7 @@
 .columned > #header { margin-left: calc(-1 * var(--wide)); }
 .column { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: var(--wide); overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
 .listing { height: auto; background: none; }
+.listing .letter { display: none; }
 .of-places { padding: 10px max(10px, (100% - 640px) / 2) 20px; }
 .of-places > .note-center { padding-inline: 10px; }
 .listing-button.back { order: -1; }

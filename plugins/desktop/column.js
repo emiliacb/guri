@@ -1,5 +1,5 @@
 /** The column at the left of what is in the center: the filters of a board, or the places around what is open. */
-import { CORNER, col, icon, row, text } from "./elements.js";
+import { CORNER, SPACE, col, icon, row, text } from "./elements.js";
 import { bodyOf } from "./sides.js";
 
 export const COLUMN = 248;
@@ -36,4 +36,4 @@ export const columnButton = (key, { title, image, isOpen, isShort, label = title
   icon(image, { size: 16, color: isOpen ? "text" : "quiet", lit: "text" }), !isShort && text(title, { color: isOpen ? "text" : "quiet", lit: "text" }), after);
 
 /** The rows of the places around what is open. @param {any} list what navigation.sidebar() says of the column */
-export const placesRows = (app, list, width = COLUMN) => list.groups.flatMap((group) => bodyOf(app, STILL, group, list, "column", width));
+export const placesRows = (app, list, width = COLUMN) => list.groups.map((group) => col({ key: `places ${group.front}`, gap: SPACE, wide: true }, bodyOf(app, STILL, group, list, "column", width)));
