@@ -260,7 +260,7 @@ test("the desktop says to the first person that they choose their username", () 
   const desktop = createDesktop(guri);
   await desktop.open();
   await desktop.hear({ act: ["focus", "name"] });
-  await desktop.write(`${PAGE}/#invite=${"x".repeat(43)}`);
+  await desktop.write(`${PAGE}/#invite=${guri.sessions.invite().code}`);
   await desktop.sees("You are the first one here");
 }));
 
