@@ -359,6 +359,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const row = shown ? rowIn(where, id) : rowOf(id);
     if (row?.apart === "me") return mineNow();
     if (row?.apart === "part") return parts.options(row.of);
+    if (!row && String(id).startsWith("part ")) return parts.options(id.slice("part ".length)); // a title that is not seen
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
     if (!row || row.naming || row.does || row.empty || row.apart === "whose") return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;

@@ -66,7 +66,7 @@ test("a tab leaves the chats of an agent, and the archived ones are opened, with
 });
 
 test("a chat says its goal and where it was asked, and its questions are answered with the keys", async () => {
-  await press(RIGHT, DOWN, DOWN);
+  await press(RIGHT, DOWN);
   await chooses("prices");
   await press("\r");
   await sees("Goal: prices is ready");

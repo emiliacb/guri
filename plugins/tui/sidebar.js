@@ -159,10 +159,10 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const countOf = (some) => some.flatMap((line) => line.rows).length;
 
   /** What a part has below its title. The row after it makes it taller. */
-  function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort }, first) {
+  function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
     const shift = (titled ? 0 : 1) - Math.min(...own.map(({ depth = 0 }) => depth));
     const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
-    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: says }] : [])];
+    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0], first).menu })) : says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
     if (rowsOf(front) || inside.wanted !== wanted) inside.all = false;
