@@ -253,6 +253,35 @@ test("who accepts one for themselves does it for the other person", async () => 
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", on: "ana" });
 });
 
+test("who accepts one on the message of a guest does it for themselves", async () => {
+  const { emilia, ana, leo } = await enter();
+  for (const name of ["ana", "leo"]) guri.members.add(idOf("terminal"), name, { person: "emilia", by: "emilia" });
+  await emilia.ask("PUT /agents/leo/role", { role: "guest" });
+  guri.members.add(idOf("terminal"), "leo", { person: "emilia", by: "emilia" });
+  for (const who of [emilia, ana, leo]) await turn(who, "terminal");
+  const id = await offered(leo, "terminal", { to: "ana", goal: "the contract is sent" });
+  const { join } = await ana.ask(`PUT /messages/${id}/offer`, { accept: true });
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", on: "ana" });
+});
+
+test("a conversation with somebody who becomes a guest is not heard, and they say yes again after", async () => {
+  const { emilia, ana } = await enter();
+  await turn(emilia, "@ana");
+  await turn(ana, "@emilia");
+  const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent" });
+  await emilia.ask("PUT /agents/ana/role", { role: "guest" });
+  expect(offerOf(id)).toBeUndefined();
+  await write(emilia, "@ana", "only mine");
+  await turn(emilia, "@ana");
+  await write(emilia, "@ana", "mine again");
+  await emilia.ask("PUT /agents/ana/role", { role: "member" });
+  await write(emilia, "@ana", "not yet");
+  expect(said()).toEqual(["I will send the contract"]);
+  await turn(ana, "@emilia");
+  await write(emilia, "@ana", "now");
+  expect(said().at(-1)).toBe("now");
+});
+
 test("dismissing it opens nothing, and it is not offered again", async () => {
   const { emilia, ana } = await enter();
   await turn(emilia, "@ana");
