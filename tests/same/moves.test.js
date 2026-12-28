@@ -12,7 +12,7 @@ if (IS_ASKED) mkdirSync(PICTURES, { recursive: true });
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
 /** With less motion Rune fades what closes with a curve of its own, and what takes 200 ms in 180, so only the first and the last instant of them are the same. */
-const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
+const OF_RUNE = /closes|notice goes|dialog opens|comes up|filters/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
 const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);

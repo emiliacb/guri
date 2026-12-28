@@ -44,7 +44,10 @@ impl Drawing<'_> {
         }
         for (i, side) in places.sides.iter().enumerate() {
             let Some(tree) = &side.tree else { continue };
-            let made_side = self.node(tree).live_offset(&side.out_at).live_opacity(&side.alpha).paint_order(if side.over { 3 } else { 1 });
+            let mut made_side = self.node(tree).live_offset(&side.out_at).live_opacity(&side.alpha).paint_order(if side.over { 3 } else { 1 });
+            if side.over && side.out.to == 0.0 {
+                made_side = made_side.inert();
+            }
             made = made.child(if i == 0 { made_side.pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { made_side.pin(None, Some(0.0), Some(0.0), Some(0.0)) });
         }
         made.children(places.flies.iter().map(|fly| self.fly(fly).paint_order(4)))
