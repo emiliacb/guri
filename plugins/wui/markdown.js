@@ -3,6 +3,7 @@ import { MISSING, copiedCode, isMissing, parseMarkdown, partsOf, splitEmbeds, sp
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { pictureNode, stickerNode } from "./images.js";
+import { withHint } from "./tooltip.js";
 
 const STYLES = { code: "code", strike: "s", italic: "em", bold: "strong" };
 
@@ -58,13 +59,14 @@ export function messageNodes(app, { text, images = {}, sticker }, previews, pars
 export function markMissing(node, pages) {
   const missing = isMissing(pages, { name: node.page });
   node.classList.toggle("missing", missing);
-  node.title = missing ? MISSING : node.textContent === node.to ? "" : node.to;
+  node.parentElement.payload = { text: missing ? MISSING : node.textContent === node.to ? "" : node.to };
 }
 
 function linkNode(link, pages) {
   const node = Object.assign(button("run", "page-link", link.words), { to: link.to, page: link.name });
+  const hinted = withHint(node, "");
   markMissing(node, pages);
-  return node;
+  return hinted;
 }
 
 /**
@@ -80,7 +82,7 @@ export function linkPages(node, pages, embeds) {
     const parts = !embeds || text.parentElement.tagName !== "P" ? splitLinks(text.data).map(nodeOf)
       : splitEmbeds(text.data).flatMap((part) => typeof part === "string" ? splitLinks(part).map(nodeOf) : embeds.node(embeds.own(part)) ?? nodeOf(part));
     text.replaceWith(...parts);
-    return parts.flatMap((part) => typeof part === "string" ? [] : part.act ? [part] : [...part.querySelectorAll(":scope > .open")]);
+    return parts.flatMap((part) => typeof part === "string" ? [] : [...part.querySelectorAll(":scope > :is(.open, .page-link)")]);
   });
 }
 

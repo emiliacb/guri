@@ -24,8 +24,11 @@ export function excerptOf(words, text) {
   return from ? `…${around.replace(/^\S*\s/, "")}` : around;
 }
 
-const LINK = /https?:\/\/\S/i;
-const IMAGE = /\[image [^\]]*\]/;
+const HAS = {
+  link: ({ text }) => /https?:\/\/\S/i.test(text),
+  image: ({ text }) => /\[image [^\]]*\]/.test(text),
+  file: ({ attaches }) => Boolean(attaches),
+};
 
 /** A name of a person or of a place as it is compared, with or without its sign. */
 export const plain = (name) => bareName(name.replace(/^[@#]/, "").replace(/\/$/, ""));
@@ -42,7 +45,7 @@ function userOf(guri, asked) {
 /** Whether a message is what the operators ask for, but not where it is. */
 function testOf(guri, pieces, zone) {
   const { from, has, since = 0, until = Infinity } = askedBy(guri, pieces, zone);
-  return ({ author, at, content }) => from.every((name) => plain(author) === name) && has.every((what) => (what === "link" ? LINK : IMAGE).test(content.text)) && at >= since && at < until;
+  return ({ author, at, content }) => from.every((name) => plain(author) === name) && has.every((what) => HAS[what](content)) && at >= since && at < until;
 }
 
 /** What the operators ask of what was written, but not where it is: by whom, with what, and between which instants. */

@@ -52,7 +52,7 @@ function placeRow(app, item, how, side) {
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
   text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, help: title, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
-  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
+  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
   tail(item, side));
 }
 
