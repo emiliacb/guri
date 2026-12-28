@@ -1,10 +1,10 @@
 /** Faults that were found by using the wiki for a long while. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway } from "../setup.js";
+import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, has, login, open, unfold, value } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, unfold, value } = createBrowser(guri);
 const person = { person: "emilia" };
 /** Opens a page that says a text. */
 const opens = async (name, text) => {
@@ -29,5 +29,13 @@ test("the bar of formats is above the title of a page that is written", async ()
   await opens("bar", "one");
   await edits();
   expect(await value('document.querySelector(".page-bar").getBoundingClientRect().bottom <= document.querySelector(".wiki h1").getBoundingClientRect().top')).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("Edit gives the keys to what is written", async () => {
+  await click(".mode"); // Done
+  await edits();
+  await cdp("Input.insertText", { text: "zero " });
+  await until(() => value('document.querySelector(".writer > .rubric").textContent === "zero one"'), "it is typed");
   expect(errors).toEqual([]);
 });
