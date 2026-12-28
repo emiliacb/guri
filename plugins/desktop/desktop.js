@@ -1,24 +1,27 @@
 /** The window of guri. The program only draws: here is what it shows, with what every screen shares. openUi() loads it again when it changes, and `state` survives, with the window in it. */
 import { hostname } from "node:os";
-import { createApp, invitationOf, waysOf } from "guri/ui";
+import { createApp, invitationOf, nameFor, problemAt, waysOf, whereOf } from "guri/ui";
 import { createChat } from "./chat.js";
 import { COLORS } from "./colors.js";
 import { CORNER, col, row, text } from "./elements.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
-import { createSession } from "./session.js";
 import { SPEAKS, buildProgram, startWindow } from "./window.js";
+import { ofWorkspace } from "./workspaces.js";
+
+const AGAIN_MS = 30_000; // for a workspace that did not answer
 
 /**
- * @param {object} host what openUi() gives, and what the tests change: the keychain, the window and what to do when it closes
+ * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, state: kept, secrets = Bun.secrets, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
+export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
-  const session = createSession(secrets, unix ?? url);
+  kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it
+  kept.address ??= unix ? workspaces.front()?.address ?? unix : url;
+  const here = () => kept.open.get(kept.address);
   let chat;
   let door = {};
-  let ways = [];
   let code; // of an invitation
   let first; // whether there is no owner yet, as the gateway says of that code
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
@@ -33,44 +36,207 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     say("Updating guri…");
     kept.updating = true; // a change that arrives while it builds does not build again
     try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
-    kept.draft = old.field("draft");
+    const front = kept.open?.get(kept.address);
+    if (front) front.draft = old.field("draft");
     old.onEnd = () => {};
     old.close();
     kept.window = undefined;
     return true;
   }
 
+  const front = ofWorkspace(window, (channel) => ticketOf(kept.address, channel));
+  /** Something of the others changed, and the menu of the person can say it. */
+  const changed = () => chat && here().app.onChange();
+  kept.away ??= new Set(); // the ones that did not answer when they were asked last
+  kept.out ??= new Set(); // the ones where the person has to log in
+  kept.joining ??= new Map(); // by address, the ones that are getting in
+  const find = (address) => workspaces.list().find((one) => one.address === address);
+  const nameOf = (address) => find(address)?.name ?? nameFor(address);
+
+  /** The workspaces as the menu shows them. */
+  const own = {
+    list: () => workspaces.list().map((one) => {
+      const { app } = kept.open.get(one.address) ?? {};
+      return { ...one, isFront: one.address === kept.address, isAway: Boolean(app?.link) || kept.away.has(one.address), isOut: kept.out.has(one.address), ...(app?.news() ?? { isNew: false, named: 0 }) };
+    }),
+    name: () => nameOf(kept.address),
+    go, add: addWorkspace, leave: leaveWorkspace,
+    move(address, step) {
+      workspaces.move(address, step);
+      changed();
+    },
+  };
+
+  /** What could not be sent, or was still on its way, goes back to the draft of its own workspace. */
+  kept.giveBack = (address, text) => {
+    const one = kept.open.get(address);
+    if (!text || !one) return;
+    const [before, set] = address === kept.address && chat ? [window.field("draft").text, (words) => window.write("draft", words)] : [one.draft?.text, (words) => { one.draft = { text: words, before: words.length }; }];
+    set([text, before].filter(Boolean).join("\n"));
+  };
+
   function showDoor(how = {}) {
     door = how;
     window.show("over");
-    window.show("root", doorTree({ ways, code, first, ...door }));
-    window.send({ keys: code ? { escape: ["invited"] } : {} });
-    window.send({ focus: how.problem === undefined ? "name" : "password" });
+    const others = workspaces.list().filter(({ address }) => address !== kept.address);
+    const { ways = [] } = here() ?? {};
+    const isKept = Boolean(find(kept.address));
+    window.show("root", doorTree({ ways, code, first, others, isKept, ...((door.opens || door.away || (others.length && isKept)) && { name: nameOf(kept.address) }), ...door }));
+    front.send({ keys: code ? { escape: ["invited"] } : door.away ? { enter: ["retry"] } : {} });
+    if (!door.away && !door.opens) window.send({ focus: how.problem === undefined && !window.field("name").text ? "name" : "password" });
   }
 
   const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, { ...on, open: (link) => window.send({ open: link }) }).finally(() => window.send({ front: true })) });
 
   /** The app calls the `quit` of the last time that this was loaded. */
-  async function newApp() {
-    kept.state = {};
-    kept.createApp = createApp;
-    kept.app = ready(createApp({ url, unix }, { state: kept.state, quit: () => kept.quit() }));
-    ways = await kept.app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
+  async function newApp(address, { name }) {
+    const one = { createApp, name };
+    const app = one.app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.open.get(address) === one && kept.quit(address) })); // not one that another took the place of
+    one.ways = await app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
+    one.draft = kept.open.get(address)?.draft;
+    kept.open.set(address, one);
+    return app;
   }
 
   /** Who logs out goes back to the door. To close the window is not to log out. */
-  kept.quit = async () => {
+  kept.quit = async (address) => {
+    await workspaces.session(address).forget();
+    kept.open.delete(address);
+    kept.out.add(address);
+    if (address !== kept.address) return changed();
+    leaveChat();
+    window.forget("name", "password", "draft");
+    await comeBack();
+  };
+
+  function leaveChat() {
     chat?.close();
     chat = undefined;
-    await session.forget();
-    window.forget("name", "password", "draft");
-    await newApp();
-    showDoor();
-  };
+  }
 
   function enter() {
     window.forget("name", "password");
-    chat = createChat({ app: kept.app, window, image, saveDownload, address: { url, unix }, saved, save });
+    const { address } = kept;
+    const { app, draft, name } = here();
+    workspaces.put({ name, address, person: app.state.person });
+    if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
+    chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own, giveBack: (text) => kept.giveBack(address, text) });
+    if (draft?.text) window.write("draft", draft.text, draft.before);
+    delete here().draft;
+  }
+
+  /** @returns {Promise<string | void>} what is wrong */
+  async function addWorkspace({ text, person, password }) {
+    try {
+      const found = await workspaces.find(text);
+      if (found.address === kept.address) return "This is the one that is open";
+      await workspaces.add(found, { person: person.trim(), password, device: `the app of ${hostname()}` });
+      const before = kept.open.get(found.address);
+      kept.open.delete(found.address);
+      kept.out.delete(found.address);
+      before?.app.quit();
+      setTimeout(go, 0, found.address); // after the form that asked for it closes
+    } catch ({ message }) { return message; }
+  }
+
+  kept.told ??= []; // what each notification opens
+  /** The program only gives back a number, and the one of a channel is in every workspace. These are below zero. */
+  function ticketOf(address, channel) {
+    const at = kept.told.findIndex((one) => one.address === address && one.channel === channel);
+    return String(-(at < 0 ? kept.told.push({ address, channel }) : at + 1)); // the same one again, so the last notification of a channel takes the place of the one before
+  }
+
+  /** Closes the session of one, and takes it out of the list. */
+  async function leaveWorkspace(address) {
+    if (!find(address)) return;
+    const name = nameOf(address);
+    if (address === kept.address) await go(workspaces.list().find((one) => one.address !== address)?.address);
+    await kept.joining.get(address);
+    if (address === kept.address) return; // there is no other one, or the person came back
+    const { app } = kept.open.get(address) ?? {};
+    kept.open.delete(address);
+    app?.quit();
+    const { closed } = await workspaces.leave(address);
+    kept.away.delete(address);
+    kept.out.delete(address);
+    changed();
+    if (await closed || !chat) return;
+    here().app.state.notice = `${name} did not answer, so your session there is still open`;
+    changed();
+  }
+
+  /** A notification of one that is not in front says its name. A click on it opens that one. */
+  function tell(address, { channel, title, text }) {
+    const { name } = workspaces.list().find((one) => one.address === address) ?? {};
+    if (name) window.send({ notify: { id: ticketOf(address, channel), title: `${name}: ${title}`, text } });
+  }
+
+  /** Opens the channel of a notification, in the workspace that it was for. */
+  async function openTold({ address, channel }) {
+    if (!find(address)) return; // the person left it
+    await go(address);
+    if (address === kept.address) chat?.hear({ act: ["told", channel] }, kept.focused);
+  }
+
+  /** One that is not in front only says what is new there, and takes out of its draft what came back and had arrived. */
+  const putApart = (address) => Object.assign(kept.open.get(address)?.app ?? {}, { onChange: changed, onNotify: (one) => tell(address, one), onArrived({ text, quoted }) {
+    const one = kept.open.get(address);
+    if (one?.draft?.text.trim() !== text) return;
+    delete one.draft;
+    if (quoted) one.app.state.quoting = undefined;
+  } });
+
+  /** Gets in with the session that the keychain has. Without one, or if it ended, the person has to log in. */
+  async function getIn(address) {
+    const session = workspaces.session(address);
+    try {
+      const app = await newApp(address, await workspaces.reach(address));
+      kept.away.delete(address);
+      const token = await session.read();
+      if (token) await app.login({ token });
+      kept.out[token ? "delete" : "add"](address);
+    } catch (error) {
+      if (error.status !== 401) {
+        kept.away.add(address);
+        throw Object.assign(error, { away: true });
+      }
+      await session.forget();
+      kept.out.add(address);
+      throw error;
+    }
+  }
+
+  /** One at a time in each one, or there would be two connections. */
+  function join(address) {
+    if (!kept.joining.has(address)) kept.joining.set(address, getIn(address).finally(() => {
+      kept.joining.delete(address);
+      if (address === kept.address) return;
+      putApart(address);
+      changed();
+    }));
+    return kept.joining.get(address);
+  }
+
+  /** The ones that are not in front listen too, for what is new there. One that does not answer is asked again, and one without a session waits until it is opened. */
+  function listenAll() {
+    for (const { address } of workspaces.list()) if (address !== kept.address && !kept.out.has(address) && !kept.open.get(address)?.app.state.token) join(address).catch(() => {});
+  }
+
+  /** Puts another workspace in front. What was half written stays with the one that it was for. */
+  async function go(address) {
+    if (!address || address === kept.address) return;
+    trying.abort();
+    if (chat) {
+      here().draft = window.field("draft");
+      here().app.look(false); // or what arrives there would be taken as seen
+    }
+    leaveChat();
+    const { address: before } = kept;
+    putApart(before);
+    window.forget("name", "password", "draft", "find", "naming", "note");
+    code = undefined;
+    kept.address = address;
+    await comeBack();
   }
 
   /** With an invitation the door asks for a new password. Without one, it is the door of always. */
@@ -82,7 +248,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     window.show("root"); // or the same door would not make them again
     showDoor({ problem });
     window.send({ focus: "name" });
-    if (given) kept.app.call("POST /invites/read", { code }).then((invite) => {
+    if (given) here().app.call("POST /invites/read", { code }).then((invite) => {
       if (!invite.first || code !== given) return;
       first = true;
       showDoor(door);
@@ -92,7 +258,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   /** Who pastes an invitation as their username has not written it yet. */
   function readInvitation(text) {
     try {
-      const given = invitationOf(text, { url, unix });
+      const given = invitationOf(text, whereOf(kept.address));
       if (given) invited(given);
     } catch ({ message }) { invited(undefined, message); }
   }
@@ -107,64 +273,82 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     trying.abort();
     const { signal } = trying = new AbortController();
     showDoor({ busy: !waits, waits, problem: "" });
+    const { address } = kept;
+    const { app } = here();
     try {
-      const { token } = waits ? await kept.app.goOut(ways.find((way) => way.name === waits).path, { device }, { show() {}, signal }) : {};
+      const { token } = waits ? await app.goOut(here().ways.find((way) => way.name === waits).path, { device }, { show() {}, signal }) : {};
       if (signal.aborted) return;
       showDoor({ busy: true, waits, problem: "" });
-      await kept.app.login(token ? { token } : { name, password, code, device });
-      await session.keep(kept.state.token);
+      await app.login(token ? { token } : { name, password, code, device });
+      await workspaces.session(address).keep(app.state.token);
+      kept.out.delete(address);
+      if (signal.aborted) return;
       enter();
       if (code && other) link(other, password, signal);
       code = undefined;
     } catch (error) {
       if (signal.aborted) return;
       window.send({ select: "password" });
-      showDoor({ problem: error.message });
+      showDoor({ problem: problemAt(nameOf(address), error) });
     }
   }
 
   /** Who is already in can link the account later, in the settings. */
-  const link = (other, password, signal) => kept.app.goOut(ways.find(({ name }) => name === other).path, { password }, { show() {}, signal }).catch(({ message }) => {
-    kept.state.notice = message;
-    kept.app.onChange();
+  const link = (other, password, signal, { app, ways } = here()) => app.goOut(ways.find(({ name }) => name === other).path, { password }, { show() {}, signal }).catch(({ message }) => {
+    app.state.notice = message;
+    app.onChange();
   });
 
   /** What the last time that this was loaded left open, or the session that the keychain has. */
   async function comeBack() {
-    if (kept.app?.state.token) {
-      if (kept.createApp !== createApp) kept.app = ready(await kept.app.replace(createApp));
-      kept.createApp = createApp;
-      return enter();
+    const { address } = kept;
+    let problem;
+    trying.abort();
+    const { signal } = trying = new AbortController(); // who goes away and comes back while it connects would get two chats
+    if (!here()?.app.state.token) {
+      showDoor({ opens: true });
+      try { await join(address); } catch (error) {
+        if (signal.aborted) return;
+        if (error.away) return showDoor({ away: true });
+        problem = "Your session was closed. Log in again.";
+      }
     }
-    await newApp();
-    const token = await session.read();
-    if (!token) return showDoor();
-    try {
-      await kept.app.login({ token });
-      enter();
-    } catch (error) {
-      if (error.status === 401) await session.forget();
-      showDoor({ problem: error.status === 401 ? "Your session was closed. Log in again." : error.message });
+    if (signal.aborted) return;
+    const one = here();
+    if (!one?.app.state.token) {
+      const { person } = find(address) ?? {};
+      if (person) window.write("name", person);
+      return showDoor({ problem });
     }
+    if (one.createApp !== createApp) one.app = ready(await one.app.replace(createApp));
+    one.createApp = createApp;
+    if (!signal.aborted) enter();
   }
 
   window.onEnd = leave;
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
-    if (chat) chat.hear(said, kept.focused);
-    else if (door.busy) return;
+    if (said.act?.[0] === "workspace") void go(said.act[1]);
+    else if (said.act?.[0] === "leave workspace") void leaveWorkspace(kept.address);
+    else if (said.act?.[0] === "nth workspace") void go(workspaces.list()[said.act[1]]?.address);
+    else if (said.act?.[0] === "told" && said.act[1] < 0) void openTold(kept.told[-said.act[1] - 1]);
+    else if (chat) chat.hear(said, kept.focused);
+    else if (door.away && said.act?.[0] === "retry") void comeBack();
+    else if (door.busy || door.opens || door.away) return;
     else if (said.typed === "name") readInvitation(said.text);
     else if (said.act?.[0] === "invited") invited();
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
   window.send({ theme: COLORS, icons: ICONS });
+  for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
+  listenAll(); // before the one in front, which can take its time
   await comeBack();
-  if (kept.draft?.text && chat) window.write("draft", kept.draft.text, kept.draft.before);
-  delete kept.draft;
+  const again = setInterval(listenAll, AGAIN_MS);
 
   return () => {
     trying.abort();
+    clearInterval(again);
     chat?.close();
     window.onSay = () => {};
   };

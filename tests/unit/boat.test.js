@@ -3,7 +3,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
-import { readMachines } from "../../src/rows.js";
+import { resetOption } from "../../src/reset.js";
+import { readMachines, seenBy } from "../../src/rows.js";
 import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { close, createGuri, lastRead, provider, say, until } from "../setup.js";
 
@@ -24,7 +25,7 @@ test("an agent has another machine in each channel, also inside another one, and
   expect(boat.boxes).toHaveLength(places.length);
   for (const [i, place] of places.entries()) expect(await runs(guri, "ls", ...place)).toBe(`note${i}`);
   expect(boat.boxes).toHaveLength(places.length);
-  await expect(guri.call("agent/wake", {}, { bot: "guri", person: "emilia" })).rejects.toThrow("it is not known who a machine is for");
+  await expect(guri.call("agent/wake", {}, { bot: "guri", person: "emilia" })).rejects.toThrow("it is not known who a computer is for");
   close(guri);
 });
 
@@ -37,6 +38,61 @@ test("what a bot asks another one is done in the machine of the person who began
     await until(() => boat.boxes.filter(({ labels }) => labels.person === person).length === 2);
   }
   expect(boat.boxes.map(({ labels }) => `${labels.agent} ${labels.person}`).sort()).toEqual(["guri ana", "guri emilia", "helper ana", "helper emilia"]);
+  close(guri);
+});
+
+/** Ana loses her access, and somebody gets her name. */
+function change(guri) {
+  guri.sessions.remove("ana", "emilia");
+  guri.editPassword("ana", "another password", "emilia");
+}
+
+test("who gets the name of a person who was removed gets another machine, and nothing says that the one before is theirs", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const hers = (command) => runs(guri, command, "guri", "terminal", "ana");
+  guri.editPassword("ana", "a password", "emilia");
+  await hers("echo private > note");
+  guri.editPassword("ana", "a new password", "ana");
+  guri.people.give("ana", "guest", "emilia");
+  guri.people.give("ana", "member", "emilia");
+  guri.addMember("terminal", "ana");
+  expect(await hers("cat note")).toBe("private"); // it is still the same person
+  expect(boat.boxes).toHaveLength(1);
+
+  change(guri);
+  await readMachines(guri);
+  const seenIn = (person) => seenBy(guri, person).rows.channel.find(({ path }) => path === "terminal").machines;
+  const computers = async (person) => JSON.stringify((await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines"));
+  expect(seenIn("ana")).toBeUndefined();
+  guri.people.give("ana", "admin", "emilia");
+  expect(await computers("ana")).not.toContain("@guri in"); // also an admin
+  guri.people.give("ana", "member", "emilia");
+  expect(await computers("emilia")).toContain("for @ana, who was removed");
+  expect(resetOption(guri).confirm).toContain("1 in Boat");
+  expect(await hers("ls -A")).not.toContain("note");
+  expect(boat.boxes).toHaveLength(2);
+  await readMachines(guri);
+  expect([seenIn("ana").length, guri.machines.length]).toEqual([1, 2]);
+  await hers("echo new > note");
+  expect(await hers("cat note")).toBe("new");
+  const { loads } = await guri.call("host/boat/status", { load: true }, { person: "emilia" });
+  expect(new Set(loads.map(({ removed }) => Boolean(removed)))).toEqual(new Set([true, false]));
+  close(guri);
+  const again = createOn({}, guri.dir);
+  expect(await runs(again, "cat note", "guri", "terminal", "ana")).toBe("new");
+  expect(boat.boxes).toHaveLength(2);
+  close(again);
+});
+
+test("the machine of a person who was removed gives its place to the one of who has the name now", async () => {
+  boat = openBoat();
+  boat.room = 1;
+  const guri = createOn();
+  await runs(guri, "echo private > note", "guri", "terminal", "ana");
+  change(guri);
+  expect(await runs(guri, "ls", "guri", "terminal", "ana")).toBe("(no output)");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["archived", "ready"]);
   close(guri);
 });
 
