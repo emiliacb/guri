@@ -84,7 +84,7 @@ export function cursorIn(link, rel) {
  * @param {Record<string, any>} [input] what the route names with a colon. The rest goes in the address of a GET, and in the body of a PUT
  * @returns {Promise<{ data: any, next?: string }>}
  */
-export async function ask({ token, url }, route, input = {}, signal) {
+export async function ask({ token, url }, route, input = {}) {
   const [method, pattern] = route.split(" ");
   const rest = { ...input };
   const path = pattern.replace(/:(\w+)/g, (_, name) => {
@@ -102,7 +102,7 @@ export async function ask({ token, url }, route, input = {}, signal) {
 
   const cut = () => { throw wrong(`Sentry does not answer. Try again in a moment${method === "GET" ? "" : ", and look first if it was done"}`, { code: 0 }); };
   const response = await fetch(address, {
-    method, redirect: "error", signal: AbortSignal.any([AbortSignal.timeout(REQUEST_MS), signal].filter(Boolean)),
+    method, redirect: "error", signal: AbortSignal.timeout(REQUEST_MS),
     headers: { authorization: `Bearer ${token}`, ...(method !== "GET" && { "content-type": "application/json" }) }, body: method === "GET" ? undefined : JSON.stringify(rest),
   }).catch(cut);
   if (response.status === 429) {
@@ -118,9 +118,9 @@ export async function ask({ token, url }, route, input = {}, signal) {
 const PAGE = 100; // the most that Sentry gives at once
 const OPEN = "is:unresolved";
 
-/** @param {{ query?: string, cursor?: string, limit?: number, sort?: "date" | "new" }} what @returns {Promise<{ issues: any[], next?: string }>} the last ones to happen first, or to be new */
-export async function list(account, { query = OPEN, cursor, limit = PAGE, sort = "date" } = {}) {
-  const { data: issues, next } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query, sort, limit, cursor, collapse: "stats" });
+/** @param {{ query?: string, cursor?: string, limit?: number }} what @returns {Promise<{ issues: any[], next?: string }>} the last ones to happen first */
+export async function list(account, { query = OPEN, cursor, limit = PAGE } = {}) {
+  const { data: issues, next } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query, sort: "date", limit, cursor, collapse: "stats" });
   return { issues, next };
 }
 

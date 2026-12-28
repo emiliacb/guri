@@ -19,7 +19,7 @@ export function issueOf(id, { title = `TypeError: ${id} is not a function`, proj
 }
 
 /** An event as GET .../events/latest/ gives it, with data of a person in each place where Sentry has it. */
-export function eventOf({ type = "TypeError", value = "card is undefined", tags = [], frames = [["node_modules/pay/index.js", 9, "call", "fn()", false], ["src/pages/checkout.js", 88, "submit", "await charge(order)"], ["src/pay.js", 42, "charge", "return card.token"]], ...more } = {}) {
+export function eventOf({ type = "TypeError", value = "card is undefined", tags = [], frames = [["node_modules/pay/index.js", 9, "call", "fn()", false], ["src/pages/checkout.js", 88, "submit", "await charge(order)"], ["src/pay.js", 42, "charge", "return card.token"]] } = {}) {
   return {
     eventID: "9999aaaaca8b46d797c23c6077c6ff01", type: "error", platform: "javascript", title: `${type}: ${value}`, message: "", dateCreated: new Date().toISOString(),
     user: { id: "550747", name: "Hell Boy", email: "hell@boy.example", ip_address: "192.168.1.1" },
@@ -30,7 +30,6 @@ export function eventOf({ type = "TypeError", value = "card is undefined", tags 
       { type: "breadcrumbs", data: { values: [{ category: "console", message: "Welcome, Hell Boy" }] } },
       { type: "request", data: { url: "https://shop.example/pay?email=hell@boy.example", headers: [["Cookie", "session=THE-COOKIE"]], data: { password: "hunter2" } } },
     ],
-    ...more,
   };
 }
 
@@ -51,8 +50,7 @@ export function openSentry() {
     if (query.get("shortIdLookup") === "1") return paged(fake.issues.filter(({ shortId }) => shortId === text), query, size);
     const words = text.split(" ").filter(Boolean);
     const found = fake.issues.filter((issue) => words.every((word) => word.startsWith("is:") ? issue.status === word.slice(3) : word.startsWith("project:") ? issue.project.slug === word.slice(8) : issue.title.includes(word)));
-    const by = query.get("sort") === "new" ? "firstSeen" : "lastSeen";
-    return paged(found.toSorted((a, b) => Date.parse(b[by]) - Date.parse(a[by])), query, size);
+    return paged(found.toSorted((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen)), query, size);
   }
 
   function answer(method, path, query, body, scopes) {
