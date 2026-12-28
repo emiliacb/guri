@@ -9,8 +9,8 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, computerKey, readJson, writeWhole } from "guri";
-import { MAX_ERRORS, describe } from "./containers.js";
+import { Fatal, both, computerKey, readJson, writeWhole } from "guri";
+import { MAX_ERRORS, WARNING, describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -18,15 +18,18 @@ const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // one that says nothing for this long is away: it says something every 15 s
 const AWAY_MS = 180_000; // that an agent waits for a computer that is away
 const STOP_MS = 10_000; // for a job to end when it is told to
-const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
+const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home", "under"];
 
-/** @typedef {{ id: string, name: string, person: string, hash: string, joined: number, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
+/** @typedef {{ id: string, name: string, person: string, hash: string, joined: number, at: number, machines?: any[], nono?: string[], made?: Record<string, number> }} Computer `at` is when it was last here, `machines` the containers that it had then, and `nono` the ones where nono worked */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
 /** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number }>} */
 const codes = new Map();
 /** What this process knows of each computer, by its id. `send` is there while it is connected, and `stops` has the jobs that it has to end, until it says that they did. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, stops: Set<string>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
+// What a turn said last of its container, by the folder of the data and its place. It comes from another computer, so only its beginning is taken.
+const notes = new Map();
+const NOTE_CHARS = 300;
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
 
@@ -71,7 +74,13 @@ function check(machines) {
 function keep(dir, id, machines) {
   const link = linkOf(id);
   if (JSON.stringify(link.machines) === JSON.stringify(machines)) return false;
-  update(dir, id, { machines });
+  // What was said of a container is said until it stops.
+  for (const one of machines) if (one.state === "asleep" && notes.get(`${dir} ${computerKey(one)}`)?.computer === id) notes.delete(`${dir} ${computerKey(one)}`);
+  const computer = memoryOf(dir).computers.find((one) => one.id === id);
+  // In a container that was made again nono did not run yet.
+  const made = new Map(machines.map((one) => [computerKey(one), one.made]));
+  const nono = computer?.nono?.filter((key) => computer.made?.[key] === undefined || !made.has(key) || made.get(key) === computer.made[key]);
+  update(dir, id, { machines, nono });
   link.machines = machines;
   return true;
 }
@@ -340,14 +349,45 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   }
 }
 
+/**
+ * Whether nono worked in the container of an agent in a computer, which the gateway keeps: then nothing runs there without it.
+ * @returns {number | boolean} when that container was made, if its computer says it
+ */
+function ranIn(who) {
+  const key = computerKey(who);
+  const { computers, places } = memoryOf(who.dir);
+  const computer = computers.find(({ id }) => id === places[key]);
+  return computer?.nono?.includes(key) ? computer.made?.[key] ?? true : false;
+}
+
+/** host/computer/note: what a turn says of its container in a computer, which is shown while it is on, and whether nono runs there, which is kept. */
+export async function noteFar({ text, ran }, who) {
+  const key = computerKey(who);
+  const { computers, places } = memoryOf(who.dir);
+  const computer = computers.find(({ id }) => id === places[key]);
+  if (!computer) return;
+  const made = links.get(computer.id)?.machines?.find((one) => computerKey(one) === key)?.made;
+  if (ran === true && (!computer.nono?.includes(key) || computer.made?.[key] !== made)) update(who.dir, computer.id, { nono: [...new Set([...computer.nono ?? [], key])], made: { ...computer.made, [key]: made } });
+  const said = String(text ?? "").slice(0, NOTE_CHARS);
+  const place = `${who.dir} ${key}`;
+  const before = notes.get(place);
+  if (!said || (before?.text === said && before.made === made)) return; // an empty one keeps what was said
+  notes.set(place, { computer: computer.id, made, text: said });
+  await who.call("agent/machines/refresh");
+}
+
 /** host/computer/run */
-export const runFar = (program, who) => giveTo(who, false, Object.fromEntries(PROGRAM.map((name) => [name, program[name]])), { patience: program.seconds * 1_000 + 60_000 });
+export async function runFar(program, who) {
+  await reach(who); // which says in what computer it is
+  return giveTo(who, false, { ...Object.fromEntries(PROGRAM.map((name) => [name, program[name]])), ran: ranIn(who) }, { patience: program.seconds * 1_000 + 60_000 });
+}
 
 /** host/computer/turn */
 export async function turnFar({ command, listener }, who) {
   let sent = Promise.resolve();
   const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
-  const ran = await giveTo(who, true, { command }, { patience: AWAY_MS, heard });
+  await reach(who);
+  const ran = await giveTo(who, true, { command, ran: ranIn(who) }, { patience: AWAY_MS, heard });
   await sent;
   return ran;
 }
@@ -355,7 +395,10 @@ export async function turnFar({ command, listener }, who) {
 /** host/computer/list */
 export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person, machines = [] }) => machines.filter((one) => one.person === person)
   // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
-  .map((one) => ({ ...one, place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined })));
+  .map((one) => {
+    const said = notes.get(`${dir} ${computerKey(one)}`);
+    return { ...one, ...(said?.computer === id && said.made === one.made && one.state === "on" && { text: both(one.text, said.text) }), place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined };
+  }));
 
 /** host/computer/place */
 export function placeFar(_, who) {
