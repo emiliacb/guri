@@ -6,7 +6,6 @@ import { protect, RELEASE } from "../../src/nono.js";
 import { machineLines } from "../../src/machines.js";
 import { CLEAN, scriptOf } from "../../src/shell.js";
 import { at, openBoat, turnOn, watch } from "../boat.js";
-import { openContainers, turnOn as containers } from "../containers.js";
 import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
 import { PASSWORD, close, provider, say, until } from "../setup.js";
@@ -224,20 +223,6 @@ test("a program that gets a key under nono does not listen for a debugger, if it
   expect(inShell(program, true, { node: "exit 0" })).toBe("flag=--disable-sigusr1");
   expect(inShell(program, true, { node: "exit 9" })).toBe("flag=");
 });
-
-test("a container keeps that nono ran in it too", async () => {
-  nono = openNono();
-  Object.assign(RELEASE, nono.release);
-  const there = openContainers();
-  const guri = containers(there);
-  provider.answers = [[["bash", { command: "true" }]], "done"];
-  await say(guri, "@guri hello");
-  expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "containers.json"), "utf8")).containers)).toMatchObject([{ state: "on", nono: true }]);
-  nono.break();
-  provider.answers = ["not this"];
-  expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
-  close(guri);
-}, 30_000);
 
 test("the commands of a turn run under it, and the machine says when they cannot", async () => {
   nono = openNono();

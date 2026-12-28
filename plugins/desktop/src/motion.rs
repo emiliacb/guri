@@ -7,6 +7,10 @@ use crate::ui::{DRAFT, Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
 
+/// Without a bounce, in 240 ms and in 160.
+const OPENS: Spring = Spring::from_omega_zeta(25.0, 1.0);
+const CLOSES: Spring = Spring::from_omega_zeta(37.5, 1.0);
+
 const fn out(seconds: f32) -> Curve {
     Curve::tween(seconds, OUT)
 }
@@ -21,10 +25,9 @@ pub fn at_once(made: El) -> El {
     made.transition(Transition::none()).child_exit(Transition::none()).child_exit_motion(Anim::INSTANT)
 }
 
-/// How something opens and closes. What the keys open is there at once, but Search is seen with them too: its box grows out of the field that it opens from, and what is in it only fades.
+/// How something opens and closes. What the keys open is there at once, but what Search finds.
 pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let grows = |x, y| Transition::scale_anchor(0.97, Vec2::new(x, y));
-    let short = if by_keys { [0.12, 0.08] } else { [0.18, 0.12] };
     let falls = |y| Transition::asymmetric(Transition::offset(0.0, y).combined(Transition::opacity()), Transition::opacity());
     let over = |key| node.get("over").map_or("", |over| string(over, key));
     let name = string(node, "enter");
@@ -37,8 +40,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
             return made.paint_order(1).transition(how).transition_motion(if by_keys || is(node, "there") { Anim::INSTANT } else { curve.into() }, if by_keys { Anim::INSTANT } else { curve.into() });
         }
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
-        "search" => (Transition::asymmetric(Transition::opacity(), Transition::scale_anchor(0.94, Vec2::new(1.0, 0.0))), out(short[0]), out(short[1])),
-        "box" => (Transition::scale_anchor(0.94, Vec2::new(1.0, 0.0)), out(short[0]), out(short[1])),
+        "found" => (Transition::opacity(), Curve::tween(0.24, Easing::cubic(0.6, 0.0, 0.4, 1.0)), out(0.08)), // after a third of what its box takes to grow
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
         "line" => (falls(-6.0), out(0.15), Curve::Instant),
         "card" => (falls(-6.0), out(0.2), Curve::Instant),
@@ -47,7 +49,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
         _ => (Transition::opacity(), out(0.2), out(0.125)),
     };
     let made = made.transition(if less { Transition::opacity() } else { how });
-    if by_keys && !["notice", "search", "box"].contains(&name) { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
+    if by_keys && !["notice", "found"].contains(&name) { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
 }
 
 /// What changes while it is there: where a line of a list is, how much something is turned or moved to the right, and whether it is seen, which can be while a field has the keys.
@@ -58,6 +60,9 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
         "line" => made = made.frame_motion(curve(out(number(node.get("lasts")).unwrap_or(150.0) / 1000.0).into())),
         "card" => made = made.frame_motion(curve(out(0.2).into())).matched(string(node, "key")).matched_motion(curve(out(0.2).into())),
         _ => {}
+    }
+    if let Some(is_open) = node.get("grows").and_then(Value::as_bool) {
+        made = made.motion(if is_open { OPENS } else { CLOSES });
     }
     if let Some(turn) = number(node.get("turn")) {
         made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(if less { Anim::INSTANT } else { curve(out(0.15).into()) }); // also in a list that is there at once
