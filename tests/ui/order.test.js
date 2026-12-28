@@ -328,6 +328,29 @@ describe.skipIf(!findProgram())("in the window", () => {
     await until(() => channels() === `${first} ${last}`, channels);
   });
 
+  test("a row goes to the one that it was left on, also if others left since the window drew them, and nowhere if that one did", async () => {
+    await reset();
+    await isOrder("guri ana helper");
+    const talk = (name) => desktop.nodes().find(({ key }) => key === `row ${guri.enter(`@${name}`, "emilia")}`);
+    /** What the program says when a row is left on another one, by what it drew before a third one went to Favorites. */
+    async function leave(name, other, below, gone) {
+      const [{ carries }, { takes, place }] = [talk(name), talk(other)];
+      favor(gone, true);
+      await until(() => !talk(gone)?.takes.includes("direct"), desktop.shown);
+      await desktop.hear({ act: ["carry", "left", carries.id, "start"] });
+      await desktop.hear({ act: [...takes, carries, place.at + below] });
+      await desktop.hear({ act: ["carry", "left", carries.id, "end"] });
+      await Bun.sleep(100);
+      favor(gone, false);
+      await until(() => talk(gone)?.takes.includes("direct"), desktop.shown);
+    }
+    await leave("guri", "ana", 1, "ana");
+    expect(order()).toBe("guri ana helper");
+    await leave("helper", "ana", 0, "guri");
+    expect(order().replace("guri", "").trim().split(/ +/)).toEqual(["helper", "ana"]);
+    await reset();
+  });
+
   test("and the favorites", async () => {
     const favorites = () => guri.config.sidebars.emilia.favorites;
     const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
