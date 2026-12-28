@@ -75,7 +75,7 @@ globalThis.viewsForTests = views;
 
 export function addViews(guri) {
   Object.assign(views, { asked: [], done: [] });
-  const facts = (name, view) => ({ function: name, by: "person", help: "it is for the tests", view });
+  const facts = (name, view) => ({ function: name, by: "member", help: "it is for the tests", view });
   addPlugin(guri.dir, "notes", `
     const { asked, done } = globalThis.viewsForTests ?? {};
     const notes = [
@@ -110,8 +110,8 @@ export function addChats(guri, chats) {
   };
   const answers = globalThis.answersForTests = [];
   addPlugin(guri.dir, "chats", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
-    "POST /channels/:channel/answers": { function: "answer", by: "person", help: "for the tests" },
-    "POST /channels/:channel/archive": { function: "archive", by: "person", help: "for the tests" },
+    "POST /channels/:channel/answers": { function: "answer", by: "member", help: "for the tests" },
+    "POST /channels/:channel/archive": { function: "archive", by: "member", help: "for the tests" },
   });
   guri.readPaths();
   return answers;
