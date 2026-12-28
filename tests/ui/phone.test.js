@@ -49,6 +49,21 @@ test("the button to log in can be reached on a phone that is on its side, with t
   await gone("#left");
 });
 
+test("a drawer is as tall as the screen, also when the window was wide before", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await has("#left");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
+  for (const where of ["left", "right"]) {
+    await openSide(where);
+    expect(await boxOf(`#${where}`)).toMatchObject({ top: 0, bottom: 760 });
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await gone(`#${where}`);
+  }
+});
+
 test("the field of a new channel stays when the drawer leaves", async () => {
   await openSide("left");
   await tap('#left .part-top:has([aria-label="Channels"]) .part-more');

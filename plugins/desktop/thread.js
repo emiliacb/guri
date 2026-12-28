@@ -5,7 +5,7 @@ import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
 
 export const WIDE = 760;
-export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page and WORDS in places.rs
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

@@ -81,9 +81,11 @@ test("a column that somebody chose stays until something happens, and only who i
   create();
   const id = start();
   const move = (status, person) => guri.editChannel(id, { status }, person);
-  move("in progress", "emilia");
+  expect(() => move("in progress", "emilia")).toThrow("only ana can say that they started");
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  move("blocked", "emilia");
   guri.send("ok", { channel: id, author: "ana" });
-  expect(stateNow()).toEqual(["todo", "ana", "in progress"]);
+  expect(stateNow()).toEqual(["todo", "ana", "blocked"]);
   move("in progress", "ana");
   expect(stateNow()).toEqual(["working", undefined, "in progress"]);
   move("done", "emilia");
@@ -188,6 +190,16 @@ test("who promises something is in charge of it", async () => {
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", state: "todo", on: "ana" });
   const stepFor = async (who) => (await who.ask("GET /channels")).find(({ id }) => id === join).progress.step;
   expect([await stepFor(ana), await stepFor(emilia)]).toEqual(["Waiting for you", "Waiting for ana"]);
+});
+
+test("the search finds as needs what waits for who looks, and for the other one it is only waiting or to do", async () => {
+  const { emilia, ana } = await enter();
+  const { join } = await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" });
+  const finds = async (who, is) => JSON.stringify(await who.ask(`GET /search?q=${encodeURIComponent(`contract is:${is}`)}`)).includes(`"channel":${join}`);
+  const statesFor = async (who) => { const all = []; for (const is of ["needs", "todo", "waiting"]) if (await finds(who, is)) all.push(is); return all; };
+  expect([await statesFor(ana), await statesFor(emilia)]).toEqual([["needs"], ["todo"]]);
+  await ana.ask(`POST /channels/${join}/progress`, { is: "asks", text: "which contract?" });
+  expect([await statesFor(ana), await statesFor(emilia)]).toEqual([["waiting"], ["needs"]]);
 });
 
 test("what somebody asks themselves is theirs, also from a message", async () => {
