@@ -393,6 +393,7 @@ export const settingsPaths = (guri) => ({
       return setAgent(guri, name, values);
     },
   },
+  "GET /name": { by: "anyone", help: "the name of this guri, if it has one, and nothing else. A page of any other address can read it too", run: () => ({ name: guri.config.server?.name }) },
   "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",

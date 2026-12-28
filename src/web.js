@@ -15,8 +15,8 @@ export const PORT = 4821;
 const MAX_BODY = 16 * 1024 * 1024; // of a request: an image, mostly
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
 const HEADERS = {
-  // blob: is for the images of the messages, which a page asks for with its token. A video of a link is read from where it is
-  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  // blob: is for the images of the messages, which a page asks for with its token. A video of a link is read from where it is, and the name of another workspace from its gateway
+  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self' https: http://localhost:* http://*.localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
@@ -87,13 +87,18 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
 
   async function answer(request, from) {
     const { pathname } = new URL(request.url);
+    const { method } = request;
     const origin = request.headers.get("origin");
+    const isName = pathname === "/name" && (method === "GET" || method === "OPTIONS");
     // Another name that points here, or a page of another site, could use what this browser is allowed to reach. A hosting service asks for the health with a name of its own.
-    const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || origins.includes(origin));
-    const file = known && page && request.method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
+    const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || isName || origins.includes(origin));
+    const file = known && page && method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
     const code = pathname === "/" && file ? { etag: codeOf(plugins, page) } : {}; // the page asks for it to know if it has to be loaded again
-    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } }) : await api(request, from);
+    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } })
+      : isName && method === "OPTIONS" ? new Response(null, { status: 204, headers: { "access-control-allow-private-network": "true" } }) // Chrome asks before a page of the internet reaches this network
+        : await api(request, from);
+    if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }

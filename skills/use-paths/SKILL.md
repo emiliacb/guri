@@ -37,6 +37,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 |---|---|---|
 | GET /paths | anyone, bot | under. Before logging in, and for a guest, only the ones that they can use. /help |
 | GET /health | anyone | Nothing. The gateway is running, and its name if it has one |
+| GET /name | anyone | Nothing. Only the name, if it has one. It is the only path that a page of another address can read |
 | POST /sessions | anyone | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | guest | Where they are logged in |
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
