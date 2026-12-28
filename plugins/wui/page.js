@@ -160,8 +160,12 @@ function openChat(app) {
     redraw,
   });
   /** After the next draw, because a dialog that closes gives the keys to the field. */
-  function showOptions() {
+  function showOptions(row) {
     redraw();
+    if (row !== undefined) {
+      const { x, bottom } = document.querySelector("#center .thin.chosen").getBoundingClientRect();
+      return showMenu("", row, { x: x + 10, y: bottom, width: 0, height: 0 }, undefined, { where: "center" });
+    }
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
@@ -324,7 +328,7 @@ function openChat(app) {
 
   const address = createAddress(redraw);
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };

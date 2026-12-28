@@ -39,7 +39,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
   expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["trips", "lisbon", "secret-plan.txt"]]);
   expect((await rows(emilia)).map(({ title, inside }) => [title, inside])).toEqual([["trips", []]]);
 
-  expect((await ana.ask("GET /files")).rows.map(({ title, text }) => [title, text])).toEqual([["New folder", "Only you can open what is here"], ["trips", "1 file"]]);
+  expect((await ana.ask("GET /files")).rows.map(({ title, facts }) => [title, facts])).toEqual([["trips", ["", "1 file"]]]);
   const { channel: folder } = message();
   for (const id of [channel, folder]) {
     await expect(emilia.ask("GET /channels/:channel".replace(":channel", id))).rejects.toThrow();

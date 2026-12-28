@@ -15,7 +15,7 @@ export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
-export { MODES } from "./center.js";
+export { ADDS, MODES } from "./center.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";

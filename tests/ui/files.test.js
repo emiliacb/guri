@@ -8,7 +8,7 @@ import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { serve } from "../../src/server.js";
 import { newPort, until } from "../setup.js";
-import { DOWN, createTerminal } from "../terminal.js";
+import { createTerminal } from "../terminal.js";
 
 const boat = openBoat();
 const guri = turnOn(boat);
@@ -42,7 +42,10 @@ test("in the page", async () => {
   await browser.click("#center .stop .open", "report.txt");
   await until(() => existsSync(join(browser.downloads, "report.txt")), "it is downloaded");
   await until(() => readFileSync(join(browser.downloads, "report.txt"), "utf8") === "twelve sales\n", "it is whole");
-  await browser.click("#center .stop .acts button", "Stop sharing it");
+  await browser.click("#center .thin [aria-label='What to do with it']", "");
+  await browser.click(".menu .item", "Stop sharing it");
+  await browser.has(".dialog.question .danger", "Stop sharing it");
+  await browser.has(".dialog.question button:focus", "Cancel");
   await browser.click(".dialog.question button", "Stop sharing it");
   await browser.has("#center .stop", EMPTY);
   expect(browser.errors).toEqual([]);
@@ -55,13 +58,18 @@ test("in the window", async () => {
   await desktop.press("Files");
   await desktop.sees("report.txt");
   await desktop.key("down");
-  await desktop.key("down");
   await desktop.key("enter");
   await until(() => desktop.downloaded, "it is downloaded");
   expect([desktop.downloaded.name, await desktop.downloaded.blob.text()]).toEqual(["report.txt", "twelve sales\n"]);
   await desktop.sees("Saved in ~/Downloads/report.txt");
   await desktop.key("d");
   await desktop.sees("Stop sharing report.txt?");
+  await desktop.key("enter");
+  await desktop.sees("report.txt");
+  await desktop.press("What to do with it");
+  await desktop.press("Stop sharing it");
+  await desktop.sees("Stop sharing report.txt?");
+  await desktop.key("right");
   await desktop.key("enter");
   await desktop.sees(EMPTY);
 });
@@ -74,24 +82,29 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
   process.env.HOME = home;
   try { await terminal.open(); } finally { process.env.HOME = HOME; }
   await terminal.click("Files");
-  await terminal.chooses("New folder");
-  await terminal.press(DOWN);
   await terminal.chooses("report.txt");
   for (const name of ["report.txt", "report (1).txt"]) {
     await terminal.press("\r");
     await terminal.sees(`Saved in ~/Downloads/${name}`);
     expect(readFileSync(join(home, "Downloads", name), "utf8")).toBe("twelve sales\n");
   }
-  await terminal.press("d");
+  await terminal.press("\x0f");
+  await terminal.sees("Move to a folder");
+  await terminal.press("\x1b", "d");
   await terminal.sees("Stop sharing report.txt?");
-  await terminal.press("\r");
+  await terminal.press("\x1b[A", "\r");
   await terminal.sees(EMPTY);
 });
 
-test("a folder is made from the menu of Files", async () => {
-  await desktop.press("More of Files");
+test("a folder is made with the button of the page and with the menu of another one, which opens to show it", async () => {
+  await desktop.press("Files");
   await desktop.press("New folder");
   await desktop.write("Trips");
   await desktop.key("enter");
   await desktop.sees("trips");
+  await desktop.press("What to do with it");
+  await desktop.press("New folder inside");
+  await desktop.write("lisbon");
+  await desktop.key("enter");
+  await desktop.sees("lisbon");
 });

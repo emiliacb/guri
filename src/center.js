@@ -12,7 +12,7 @@ import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
 import { threadOf, when } from "./thread.js";
-import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
+import { actionsOf, byId, capital, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -24,6 +24,7 @@ const BAR = "bar"; // the column of the stops over a board, whose cards have the
 const PANEL = -1; // the one of its filters
 const FILTERS = "filters";
 const TEXT = "text"; // the stop of what a page says
+export const ADDS = "adds"; // the one of what a list makes, which is over it
 
 /** How the text of a page is seen: as it is written, with its marks only where the cursor is, or as it is read. */
 export const MODES = [{ name: "source", title: "Source" }, { name: "live", title: "Live preview" }, { name: "preview", title: "Preview" }];
@@ -138,7 +139,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   function perform(path, action, stays = true, row = undefined) {
     if (!action.fields) return act(path, action, stays);
     const save = (values) => app.call(action.path, givenBy(action, values)).then(() => {
-      if (row !== undefined && action.fields[0].value === undefined) state.unfolded[`${path} ${row}`] = { open: true, channel: state.channel };
+      if (row !== undefined && row !== ADDS && action.fields[0].value === undefined) state.unfolded[`${path} ${row}`] = { open: true, channel: state.channel };
       return app.refresh(path);
     }, ({ message }) => message);
     if (form) return void form({ title: action.title, fields: action.fields, save });
@@ -244,14 +245,14 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What each kind of view has, and how many things there are in it. */
   const READ = {
-    list({ items: all, path }) {
+    list({ items: all, path, about = "" }) {
       const items = all.reduce((seen, one) => { // each one comes after what it is inside of
         const above = byId(seen, one.parent);
         if (one.parent === undefined || (above && above.unfolded !== false)) seen.push({ ...one, depth: above ? above.depth + 1 : 0, ...(one.actions[0]?.folds && { unfolded: isUnfolded(path, one.id) }) });
         return seen;
       }, []);
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
-      return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }) }, rows.length];
+      return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about, adds: actionsOf(app.views().find((one) => one.path === path)?.adds) }, rows.length];
     },
     board(view) {
       const { all, seen } = boardOf(view);
@@ -401,7 +402,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
       restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
     ].filter(Boolean) })),
-    list: ({ rows, path }) => stopsOf(rows, path),
+    list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
   };
@@ -423,7 +424,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   const canMove = (stop) => stop?.column >= 0 && Boolean(shown().filters || shown().columns?.some(({ drop }) => drop));
 
   /** A conversation starts at its last message, and a page at its text. */
-  const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ column }) => column === undefined || column >= 0) ?? all[0] : beside() ? all[0] : all.at(-1);
+  const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ id, column }) => id !== ADDS && (column === undefined || column >= 0)) ?? all[0] : beside() ? all[0] : all.at(-1);
   const whereIs = (view) => [view.kind, view.path, view.page?.channel].join(" ");
 
   function chosen(all = stops()) {
@@ -467,9 +468,20 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     does.find((one) => !key || one.key === key)?.run(byKeys);
   }
 
+  /** What can be done with a row that is a single line, as the options of a row of a sidebar. The rest have a button for each thing. */
+  function options(id) {
+    const row = byId(shown()?.rows ?? [], id);
+    if (!row?.icon) return [];
+    return [byId(stops(), id)?.does.flatMap(({ title, key, run: does }, i) => row.actions[i].folds ? [] : [{ title: capital(title), key: i ? key : "", run() {
+      does();
+      redraw();
+    } }]) ?? []];
+  }
+
   return {
     shown,
     beside,
+    options,
     perform,
     covers,
     hasInput,
@@ -607,7 +619,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       const does = takesLetters() ? all_ : all_.slice(0, 1);
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       if (!hasKeys()) return undefined;
-      const all = [...hintsOfActions(does), ...hints(canMove({ column }) ? { [app.master()]: "takes it" } : {})];
+      const all = [...(options(id).flat().length ? [...hintsOfActions(does.slice(0, 1)), ...hints({ "ctrl+o": "options" })] : hintsOfActions(does)), ...hints(canMove({ column }) ? { [app.master()]: "takes it" } : {})];
       const leaves = hasInput() || covers() || at !== undefined;
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },

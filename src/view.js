@@ -52,6 +52,9 @@ export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fro
   return [[name, Number.isNaN(at) ? values[name] : new Date(at).toISOString().slice(0, 16)]];
 })) });
 
+/** How a screen writes the name of something that can be done, which a plugin can give without a capital letter. */
+export const capital = (text) => text.replace(/^./u, (letter) => letter.toUpperCase());
+
 export const byId = (list, id) => list.find((one) => one.id === id);
 
 /** The view that keeps a channel, by its name, and then it is not with the others. */
@@ -88,9 +91,9 @@ const besideOf = ({ about, groups = [], actions, ...beside }) => ({
 });
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, icon, facts = [], at }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(beside && { beside: besideOf(beside) }) }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
@@ -116,11 +119,11 @@ export function pageOf(pages, name) {
 /**
  * It throws if something is wrong.
  * @param {any} [data] without a `kind` it is a list
- * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], page?: any }} only a list has `items`
+ * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], page?: any, about?: string }} only a list has `items`
  */
-export function readView({ kind = "list", title, rows = [], columns = [], filters, pages = [], page } = {}) {
+export function readView({ kind = "list", title, about, rows = [], columns = [], filters, pages = [], page } = {}) {
   const read = {
-    list: () => ({ items: rowsOf(rows) }),
+    list: () => ({ items: rowsOf(rows), ...(about && { about: line(about) }) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
     pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
