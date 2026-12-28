@@ -1,5 +1,5 @@
 /** The nodes of a text with Markdown. */
-import { copiedCode, isMissing, parseMarkdown, partsOf, splitEmbeds, splitLinks } from "/ui.js";
+import { MISSING, copiedCode, isMissing, parseMarkdown, partsOf, splitEmbeds, splitLinks } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { pictureNode, stickerNode } from "./images.js";
@@ -58,7 +58,7 @@ export function messageNodes(app, { text, images = {}, sticker }, previews, pars
 export function markMissing(node, pages) {
   const missing = isMissing(pages, { name: node.page });
   node.classList.toggle("missing", missing);
-  node.title = missing ? "There is no page with this name. A click makes it" : node.textContent === node.to ? "" : node.to;
+  node.title = missing ? MISSING : node.textContent === node.to ? "" : node.to;
 }
 
 function linkNode(link, pages) {

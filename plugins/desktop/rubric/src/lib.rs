@@ -1,13 +1,16 @@
-// Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! The editor in a window drawn with Rune.
 pub mod cards;
+mod code;
 pub mod field;
 pub mod given;
+mod grid;
 pub mod markdown;
 pub mod note;
 pub mod options;
 pub mod peek;
 pub mod style;
+mod tools;
 #[cfg(not(has_core))]
 #[path = "../without.rs"]
 mod without;
