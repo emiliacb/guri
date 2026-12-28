@@ -93,7 +93,7 @@ export const longField = (key, { label, value, size = 14, line, problem }, save,
 
 /** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get. */
 export const noteField = (key, { label, fits, value }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
-  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write…" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
+  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
 
 /** What comes late while a page is written, over its end: what went wrong, or the pages that complete a link. */
 export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.length > 0) && row({ key: `late ${key}`, pin: [null, 0, 0, 0], minh: 42, px: 8, py: 8, gap: 8, flow: !problem, fill: "back" },

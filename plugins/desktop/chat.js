@@ -116,7 +116,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     else state.hidden[where] = false;
   }
 
-  const arranges = { title: "Sidebars…", image: "sliders", run: () => places.act("open") };
+  const arranges = { title: "Sidebars", image: "sliders", run: () => places.act("open") };
 
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
@@ -309,7 +309,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const rename = () => actions.rename(id);
     const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
-    menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
+    menu.open("", groups, place);
   }
 
   /** The ones of the channel on the screen. */
@@ -380,7 +380,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open(app.computer().lines.join("\n"), () => [app.hosts(state.channel ?? state.to)].filter((one) => one.length), { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

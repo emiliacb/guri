@@ -29,18 +29,18 @@ function marked(tag, { title, key, checked }) {
 
 /** The choices of an option, with the one that it has now marked, in a menu of their own or as they are if it is `flat`. Their number is their value, because a status can have any name. */
 function choices(option) {
-  const { title, inside, flat } = option;
-  const group = part("radio-group", "", inside.map((option, i) => {
+  const { title, key, inside, flat } = option;
+  const group = !inside.some((one) => one.inside) && part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
     return node;
   }), "valuechange", (value) => inside[value].run());
 
-  group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
+  if (group) group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
   if (flat) return group;
-  const content = part("sub-content", "menu", [group]);
+  const content = part("sub-content", "menu", group ? [group] : inside.map(itemNode));
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
-  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), icon("chevron-right", { size: 12 })]), content]);
+  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
 }
 
 function itemNode(option) {
@@ -84,5 +84,5 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   menu.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) menu.remove(); });
   (from?.closest("ui-drawer-content") ?? document.body).append(menu); // outside it, an open drawer would take the keys back
   menu.api.open({ focus: "popup", anchor: { getBoundingClientRect: () => box } });
-  return { add: (option) => goes === "top" ? content.querySelector(".label").after(itemNode(option)) : content.firstChild.append(itemNode(option)) }; // where it does not move the others
+  return { add: (option) => goes === "top" ? content.firstChild.prepend(itemNode(option)) : content.firstChild.append(itemNode(option)) }; // where it does not move the others
 }
