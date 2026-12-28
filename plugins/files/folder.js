@@ -39,12 +39,6 @@ export function folderOf(who) {
   }
 
   return {
-    /** Newest first. */
-    list: () => names().filter((name) => name.endsWith(FACTS)).flatMap((name) => {
-      const id = name.slice(0, -FACTS.length);
-      const facts = isId(id) && factsOf(id);
-      return facts ? { id, ...facts } : [];
-    }).sort((a, b) => b.at - a.at),
     /** @returns {{ name: string, path: string } | undefined} */
     find(id) {
       const facts = isId(id) && factsOf(id);
@@ -73,6 +67,7 @@ export function folderOf(who) {
         const facts = openSync(halfFacts, "wx", 0o600);
         try { writeWhole(facts, Buffer.from(JSON.stringify({ name, bot, size, at: Date.now() }))); } finally { closeSync(facts); }
         renameSync(halfFacts, join(folder, id + FACTS));
+        return { id, size };
       } catch (error) {
         for (const path of [half, halfFacts, join(folder, id)]) rmSync(path, { force: true });
         throw error;

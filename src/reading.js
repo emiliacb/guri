@@ -42,13 +42,26 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, data } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
     if (!path) throw new Fatal("there is no channel like that", 404);
     return path;
+  }
+
+  /** One of them that who asks for it can write in, also through a bot that does not read there. */
+  function placeIn(channel, who) {
+    const path = guri.channelPath(Number(channel));
+    if (!path || !`${path}/`.startsWith(`${channelOf(guri, who.plugin)}/`) || !guri.isIn(personOf(who), path)) throw new Fatal("there is no channel like that", 404);
+    return path;
+  }
+  function withData(channel, id, who) {
+    placeIn(channel, who);
+    const message = textsOf(Number(channel)).find((one) => one.id === Number(id) && one.content.data);
+    if (!message) throw new Fatal("there is no message like that", 404);
+    return message;
   }
 
   const authorOf = (who) => who.tool ? who.bot : who.person;
@@ -75,8 +88,8 @@ export function readingPaths(guri) {
       },
     },
     "own/open": {
-      by: "plugin", params: ["name?", "inside?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it",
-      run({ name, inside }, who) {
+      by: "plugin", params: ["name?", "inside?", "mine?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
+      run({ name, inside, mine }, who) {
         const root = channelOf(guri, who.plugin);
         const person = personOf(who);
         const home = guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
@@ -86,6 +99,12 @@ export function readingPaths(guri) {
         if (inside) guri.enter(inside, person);
         const path = `${above}/${String(name).trim().toLowerCase()}`;
         const made = !guri.exists(path);
+        if (made && mine) {
+          guri.readConfig();
+          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [guri.pathOf(path, person)]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
+          guri.addMember(path, person);
+          return { id: guri.channelId(path), path, made };
+        }
         return { id: made ? guri.create(path, person, who.tool ? who.bot : person) : guri.join(path, person), path, made };
       },
     },
@@ -108,6 +127,37 @@ export function readingPaths(guri) {
         guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });
         guri.refreshViewOf(path);
         return { id: message.id };
+      },
+    },
+    "own/put": {
+      by: "plugin", params: ["channel", "text", "data"], help: "write a message in one of those channels, with what the plugin keeps in it. No bot answers it",
+      run({ channel, text, data }, who) {
+        placeIn(channel, who);
+        return { id: guri.dispatch({ channel: Number(channel), author: authorOf(who), content: { text: String(text), data, quiet: true, ...(who.tool && { sent: true }) } }).id };
+      },
+    },
+    "own/move": {
+      by: "plugin", params: ["channel", "id", "to"], help: "take one of the messages with data to another of those channels",
+      run({ channel, id, to }, who) {
+        const message = withData(channel, id, who);
+        const path = placeIn(to, who);
+        if (Number(to) === message.channel) return { id: message.id };
+        const moved = guri.db.transaction(() => { // written again and not moved: the seal of a message is of its channel
+          const saved = guri.save({ channel: Number(to), author: message.author, content: message.content });
+          guri.sql("DELETE FROM messages WHERE id = ?", message.id);
+          return saved;
+        })();
+        guri.refreshViewOf(path);
+        return { id: moved.id };
+      },
+    },
+    "own/drop": {
+      by: "plugin", params: ["channel", "id"], help: "delete one of the messages with data",
+      run({ channel, id }, who) {
+        const message = withData(channel, id, who);
+        guri.sql("DELETE FROM messages WHERE id = ?", message.id);
+        guri.refreshViewOf(guri.channelPath(message.channel));
+        return {};
       },
     },
     "own/mark": {

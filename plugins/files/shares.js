@@ -1,7 +1,12 @@
-/** The files that an agent shares from its computer. New ones go to the bucket if there is one that people can reach, and if not to the folder of the data. What is in either is listed. */
+/**
+ * The files that an agent shares from its computer. Each one is a message in the channel of the person, and a folder is a channel inside it. The bytes go to the
+ * bucket if there is one that people can reach, and if not to the folder of the data. Who reads them is decided there, by the folder of the person, and never by the message.
+ */
 import { bucketFor, inMachine } from "./files.js";
 import { folderOf, isId } from "./folder.js";
+import { placeOf } from "./owners.js";
 
+const ROOT = "files"; // the channel of its view in plugin.json
 const MOST = 100 * 2 ** 20;
 const PART = 2 * 2 ** 20; // what comes from the computer each time
 const refused = (text, status = 400) => Object.assign(new Error(text), { status });
@@ -26,6 +31,22 @@ async function* partsOf(path, who) {
   }
 }
 
+const removeBytes = ({ id, inBucket: isThere }, who) => isThere ? inBucket("remove", { id }, who) : folderOf(who).remove(id);
+
+/** The channel of the person with the ones inside it, which are the folders, and the files of all of them. */
+async function placesOf(who) {
+  const root = `${ROOT}/${placeOf(who)}`;
+  const channels = (await who.call("own/read")).filter(({ path }) => `${path}/`.startsWith(`${root}/`));
+  const files = channels.flatMap(({ id: channel, messages }) => messages.flatMap(({ id: message, content: { data } }) => data ? { ...data, channel, message } : []));
+  return { root, channels, files };
+}
+
+async function fileOf(id, who) {
+  const found = (await placesOf(who)).files.find((one) => one.id === id);
+  if (!found) throw missing();
+  return found;
+}
+
 /** file/share */
 export async function share({ path: given }, who) {
   // The computer of the gateway has the keys of guri, and is the one of its owner.
@@ -35,26 +56,65 @@ export async function share({ path: given }, who) {
   const name = path.split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");
   if (!name) throw refused("say which file to share");
   const goesOut = await hasLinks(who);
-  if (goesOut) await inBucket("add", { path, name, limit: MOST }, who);
-  else await folderOf(who).add({ name, bot: who.bot }, partsOf(path, who));
+  const { id: channel } = await who.call("own/open", { name: placeOf(who), mine: true }); // first: a closed channel would leave the bytes without their message
+  const { id, size } = goesOut ? await inBucket("add", { path, name, limit: MOST }, who) : await folderOf(who).add({ name, bot: who.bot }, partsOf(path, who));
+  try {
+    await who.call("own/put", { channel, text: name, data: { id, name, size, bot: who.bot, at: Date.now(), inBucket: goesOut } });
+  } catch (error) {
+    await removeBytes({ id, inBucket: goesOut }, who);
+    throw error;
+  }
   await who.call("view/refresh", { path: "GET /files" });
   // Without the link: the agent could post it where others read.
   return { text: `Shared ${name}. The person finds it in the Files tab. ${goesOut ? IN_BUCKET : `Only they can open it, from guri. ${NOT_SHARED}`}.` };
 }
 
 const sizeOf = (size) => size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`;
-const rowOf = ({ id, bot, name, size }, status, first, ends) => ({
-  id, title: name, text: `From @${bot}, ${sizeOf(size)}`, status,
-  actions: [{ ...first, input: { id } }, { title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${ends}` }],
+const rowOf = ({ id, bot, name, size, inBucket: isThere }) => ({
+  id, title: name, text: `From @${bot}, ${sizeOf(size)}`,
+  actions: [
+    { ...(isThere ? { title: "open it", path: "POST /files/:id/open", open: true } : { title: "download it", path: "GET /files/:id/file", save: true }), input: { id } },
+    { title: "move it to a folder", path: "POST /files/:id/move", input: { id }, key: "f", fields: [{ name: "folder", title: "Folder", help: "It is made if it is not there. Empty takes it out of its folder" }] },
+    { title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? ${isThere ? "Its links stop working" : "It is deleted from guri"}` },
+  ],
 });
+
+/** The folders by their name and then the files, the newest first. */
+function treeOf({ channels, files }, above) {
+  const inside = channels.filter(({ path }) => path.startsWith(`${above.path}/`) && !path.slice(above.path.length + 1).includes("/"));
+  return [
+    ...inside.map((one) => ({ id: `folder ${one.id}`, title: one.path.slice(above.path.length + 1), inside: treeOf({ channels, files }, one) })),
+    ...files.filter(({ channel }) => channel === above.id).sort((a, b) => b.at - a.at).map(rowOf),
+  ];
+}
 
 /** GET /files, the view. */
 export async function list(_, who) {
-  const rows = [
-    ...(await hasLinks(who) ? await inBucket("list", {}, who) : []).map((one) => rowOf(one, IN_BUCKET, { title: "open it", path: "POST /files/:id/open", open: true }, "Its links stop working")),
-    ...folderOf(who).list().map((one) => rowOf(one, IN_FOLDER, { title: "download it", path: "GET /files/:id/file", save: true }, "It is deleted from guri")),
-  ];
-  return { rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"", status: await hasLinks(who) ? IN_BUCKET : IN_FOLDER }] };
+  const goesOut = await hasLinks(who);
+  const { root, channels, files } = await placesOf(who);
+  const above = channels.find(({ path }) => path === root);
+  const rows = above ? treeOf({ channels, files: files.filter((one) => goesOut || !one.inBucket) }, above) : [];
+  return { rows: [
+    ...(rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }]),
+    { id: "who", title: goesOut ? "Only you see them here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open them" },
+  ] };
+}
+
+/** POST /files/:id/move, to a folder by its path. */
+export async function move({ id, folder = "" }, who) {
+  const { channel, message } = await fileOf(id, who);
+  let to = (await placesOf(who)).channels.find(({ path }) => path === `${ROOT}/${placeOf(who)}`).id;
+  for (const name of String(folder).split("/").map((one) => one.trim()).filter(Boolean)) to = (await who.call("own/open", { name, inside: to })).id;
+  await who.call("own/move", { channel, id: message, to });
+  return {};
+}
+
+/** POST /files/folders */
+export async function createFolder({ name, inside }, who) {
+  const { id: root } = await who.call("own/open", { name: placeOf(who), mine: true });
+  if (inside !== undefined && !(await placesOf(who)).channels.some(({ id }) => id === Number(inside))) throw refused("there is no folder like that", 404);
+  await who.call("own/open", { name, inside: inside ?? root });
+  return {};
 }
 
 /** POST /files/:id/open, for one of the bucket. */
@@ -79,8 +139,9 @@ export function download({ id }, who) {
 
 /** DELETE /files/:id */
 export async function unshare({ id }, who) {
-  if (!isId(id)) throw missing();
-  folderOf(who).remove(id);
-  if (await hasLinks(who)) await inBucket("remove", { id }, who);
+  const found = isId(id) && (await placesOf(who)).files.find((one) => one.id === id);
+  if (!found) return {};
+  await removeBytes(found, who);
+  await who.call("own/drop", { channel: found.channel, id: found.message });
   return {};
 }
