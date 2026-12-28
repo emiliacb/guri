@@ -3,7 +3,7 @@
  * this copy come by stdin, never as arguments. It answers with one JSON.
  */
 const fs = require("node:fs");
-const { join, dirname, resolve } = require("node:path");
+const { basename, dirname, extname, join, resolve } = require("node:path");
 const { createCipheriv, createDecipheriv, createHash, randomBytes } = require("node:crypto");
 const { gzipSync, gunzipSync } = require("node:zlib");
 const { execFileSync, spawn } = require("node:child_process");
@@ -16,6 +16,7 @@ const OUT = join(STATE, "tmp"); // the parts of a copy, sealed
 const IN = join(STATE, "in"); // the ones that the gateway hands over, when this computer cannot reach the bucket
 /** Logins and caches, only at the top of the home. */
 const LEFT = [".guri-files", ".cache", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
+const NAMED = 3; // files that the notice of a return names
 const STOPPED_AT_MOST = 20; // seconds, after which the programs go on by themselves
 
 function seal(key, name, bytes) {
@@ -191,12 +192,60 @@ async function hand({ name, at, data }) {
   return {};
 }
 
-/** Whether a file of a copy stays as it is here. A new user is born with some, which nobody wrote, whatever their time says. */
-function stays(one, here, skel) {
+/** Whether what is here stays, and not what the copy has with its name. A new user is born with some files, which nobody wrote, whatever their time says. */
+function stays(one, path, here, skel) {
   if (!here) return false;
   if (one.type === "l" || !here.isFile()) return true;
   if (here.mtimeMs < one.time - 1) return false;
-  try { return !fs.readFileSync(join(skel, one.path)).equals(fs.readFileSync(join(HOME, one.path))); } catch { return true; }
+  try { return !fs.readFileSync(join(skel, path)).equals(fs.readFileSync(join(HOME, path))); } catch { return true; }
+}
+
+/** Whether it is the one of the copy, which a return that failed later had brought. */
+const isBack = (one, path, here) => one.type === "l"
+  ? Boolean(here?.isSymbolicLink()) && fs.readlinkSync(join(HOME, path)) === one.to
+  : Boolean(here?.isFile()) && here.size === one.size && Math.abs(here.mtimeMs - one.time) <= 1;
+
+/** Another name beside it for the one of the copy, with its extension, so that it opens the same, and that fits in a disk. */
+function besideOf(path, n) {
+  const ext = Buffer.byteLength(extname(path)) > 50 ? "" : extname(path);
+  const mark = n > 1 ? ` (old ${n})` : " (old)";
+  let name = basename(path).slice(0, basename(path).length - ext.length);
+  while (Buffer.byteLength(name + mark + ext) > 255) name = [...name].slice(0, -1).join("");
+  return join(dirname(path), name + mark + ext);
+}
+
+/** The next free name beside one of the copy, from `n`. `taken` has all the paths of the copy, as they are there, and the ones that were given already: two long names can be cut to the same. */
+function freeBeside(path, taken, n) {
+  while (taken.has(besideOf(path, n))) n++;
+  return { name: besideOf(path, n), n: n + 1 };
+}
+
+/** Where each folder of the copy goes, by its path there: with another name if something that is not a folder has its own, so nothing goes out of the home through a link. */
+function placesOf(files, taken = new Set(files.map(({ path }) => path))) {
+  const places = new Map([[".", { path: "." }]]);
+  for (const one of files.filter(({ type }) => type === "d")) {
+    const parent = places.get(dirname(one.path));
+    if (!parent) continue;
+    const own = join(parent.path, basename(one.path));
+    let path = own;
+    let here = statOf(path);
+    for (let n = 1, name; here && !here.isDirectory();) {
+      ({ name, n } = freeBeside(one.path, taken, n));
+      here = statOf(path = join(parent.path, basename(name)));
+      if (!here || here.isDirectory()) taken.add(name);
+    }
+    places.set(one.path, { path, isNew: !here, instead: path === own ? undefined : own });
+  }
+  return places;
+}
+
+function isEqual(one, other) {
+  try {
+    const { size } = fs.statSync(one);
+    if (fs.statSync(other).size !== size) return false;
+    for (let at = 0; at < size; at += 2 ** 20) if (!pieceOf(one, at, 2 ** 20).equals(pieceOf(other, at, 2 ** 20))) return false;
+    return true;
+  } catch { return false; } // one that cannot be read
 }
 
 const statOf = (path) => fs.lstatSync(join(HOME, path), { throwIfNoEntry: false });
@@ -204,20 +253,24 @@ const indexOf = async ({ id, index }) => JSON.parse(unseal(index.key, `${id}/ind
 const partAt = async (url, name) => url ? ask(url) : fs.readFileSync(join(IN, name));
 
 /** The parts that back() is going to ask for, for the gateway to hand them over. */
-async function wants({ record, skel }) {
+async function wants({ record }) {
   if (fs.existsSync(READY)) {
     fs.rmSync(IN, { recursive: true, force: true });
     return { wants: [] };
   }
   const names = new Set();
-  for (const one of await indexOf(record)) {
-    if (one.type !== "f" || !one.size || stays(one, statOf(one.path), skel)) continue;
+  const files = await indexOf(record);
+  const places = placesOf(files);
+  for (const one of files.filter(({ type, size }) => type === "f" && size)) {
+    const folder = places.get(dirname(one.path));
+    const path = folder && join(folder.path, basename(one.path));
+    if (!folder || isBack(one, path, statOf(path))) continue;
     for (let n = Math.floor(one.at / record.part); n * record.part < one.at + one.size; n++) names.add(`${one.pack}-${n}`);
   }
   return { wants: [...names] };
 }
 
-/** Writes what is missing or older here than in the copy. Nothing that is newer here is written over, and nothing is deleted. */
+/** Writes what is missing or older here than in the copy. What is newer here stays, with the one of the copy beside it, and nothing is deleted. */
 async function back({ record, skel }) {
   fs.mkdirSync(STATE, { recursive: true });
   if (fs.existsSync(READY)) return {};
@@ -234,30 +287,39 @@ async function back({ record, skel }) {
     return cached.bytes;
   }
 
-  const folders = [];
   const kept = [];
-  const real = new Set(["."]); // the folders that nothing goes out of the home through: not a file nor a link of this computer with their name
-  for (const one of files.filter(({ type }) => type === "d")) {
-    if (!real.has(dirname(one.path))) continue;
-    if (!statOf(one.path)) {
-      fs.mkdirSync(join(HOME, one.path));
-      folders.push(one);
+  const taken = new Set(files.map(({ path }) => path)); // before any of them changes
+  const places = placesOf(files, taken);
+  const folders = files.filter(({ type, path }) => type === "d" && places.has(path)).map((one) => ({ one, ...places.get(one.path) }));
+  for (const { path, isNew, instead } of folders) {
+    if (isNew) fs.mkdirSync(join(HOME, path));
+    if (instead) kept.push({ path: instead, as: path });
+  }
+  /** Beside the one that has its name in `path`. It returns nothing if a return that failed later had already left it there, which `isIt` says. */
+  function besideFor(one, own, path, isIt) {
+    for (let n = 1, name; ;) {
+      ({ name, n } = freeBeside(own, taken, n));
+      const as = join(dirname(path), basename(name));
+      const here = statOf(as);
+      if (here && !isIt(as, here)) continue;
+      taken.add(name);
+      kept.push({ path, as });
+      one.path = as;
+      return here ? undefined : join(HOME, as);
     }
-    if (statOf(one.path).isDirectory()) real.add(one.path);
   }
   for (const one of files.filter(({ type }) => type !== "d").sort((a, b) => (a.pack ?? "").localeCompare(b.pack ?? "") || a.at - b.at)) {
-    if (!real.has(dirname(one.path))) {
-      kept.push(one.path);
-      continue;
-    }
-    const here = statOf(one.path);
-    if (stays(one, here, skel)) {
-      if (here.mtimeMs > one.time + 1) kept.push(one.path);
-      continue;
-    }
-    const full = join(HOME, one.path);
+    const folder = places.get(dirname(one.path));
+    if (!folder) throw new Error("the copy names a file without its folder");
+    const own = one.path;
+    const path = join(folder.path, basename(own));
+    one.path = path;
+    const here = statOf(path);
+    if (isBack(one, path, here)) continue;
+    let full = join(HOME, path);
     if (one.type === "l") {
-      fs.symlinkSync(one.to, full);
+      if (here) full = besideFor(one, own, path, (as, there) => isBack(one, as, there));
+      if (full) fs.symlinkSync(one.to, full);
       continue;
     }
     const temp = join(STATE, "coming"); // it takes its place only when it is whole
@@ -273,22 +335,26 @@ async function back({ record, skel }) {
     fs.closeSync(into);
     fs.chmodSync(temp, one.mode);
     fs.utimesSync(temp, one.time / 1_000, one.time / 1_000);
-    if (statOf(one.path)?.mtimeMs !== here?.mtimeMs) { // written while this one was coming
-      kept.push(one.path);
+    const isIt = (as, there) => there.isFile() && isEqual(temp, join(HOME, as));
+    const now = statOf(path);
+    if (now && (stays(one, path, now, skel) || now.mtimeMs !== here?.mtimeMs)) full = isIt(path, now) ? undefined : besideFor(one, own, path, isIt); // it can have been written while this one was coming
+    if (!full) {
       fs.rmSync(temp, { force: true });
       continue;
     }
     fs.renameSync(temp, full);
     Object.assign(one, { changed: fs.lstatSync(full).ctimeMs, time: fs.lstatSync(full).mtimeMs });
   }
-  for (const { path, mode, time } of folders.reverse()) {
-    fs.chmodSync(join(HOME, path), mode);
-    fs.utimesSync(join(HOME, path), time / 1_000, time / 1_000);
+  for (const { one, path, isNew } of folders.reverse()) {
+    one.path = path;
+    if (!isNew) continue;
+    fs.chmodSync(join(HOME, path), one.mode);
+    fs.utimesSync(join(HOME, path), one.time / 1_000, one.time / 1_000);
   }
   fs.writeFileSync(INDEX, JSON.stringify({ id, files }));
   fs.writeFileSync(READY, "");
   fs.rmSync(IN, { recursive: true, force: true });
-  return { kept };
+  return { kept: kept.slice(0, NAMED), more: Math.max(0, kept.length - NAMED) };
 }
 
 // Every hidden file or folder, where the logins of the programs are, and the files that are keys.
@@ -329,4 +395,7 @@ async function share({ path, put, limit }) {
   const input = JSON.parse(said);
   const answer = await { copy, take, leave, wants, hand, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
   process.stdout.write(JSON.stringify(answer));
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

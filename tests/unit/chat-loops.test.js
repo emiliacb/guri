@@ -22,7 +22,6 @@ async function open(guri, chats, { channel = "terminal" } = {}) {
 
 test("agents that send messages to each other, or open chats, without end stop, and a person lets them go on", async () => {
   const guri = create();
-  const more = { goal: "more", text: "more", name: "more" };
   for (const [agent, channel] of [["helper", "terminal"], ["helper", "guri/emilia"], ["guri", "guri/emilia"]]) {
     const inside = `${agent}/emilia/${channel.split("/")[0]}`;
     provider.at = { [inside]: always(send(channel, "again")) };

@@ -26,7 +26,6 @@ import { createPlaces } from "./places.js";
 import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
-import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
 import { createSidebars } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
@@ -39,7 +38,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "token", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -370,10 +369,14 @@ function openChat(app) {
     },
   });
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
-  const recent = createRecent(document.getElementById("recent"), app, navigation);
+  const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
-    on: { place: (from) => goTo(from), host: (from) => openMenu(app.computer().lines.join("\n"), app.host(state.channel ?? state.to) ? [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]] : [], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
+    on: { place: (from) => goTo(from), host(from) {
+      if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
+      places.from(from);
+      navigation.chooseHost();
+    }, attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
   const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
@@ -395,11 +398,12 @@ function openChat(app) {
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu("", [
-      [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, look: "mine", close: focusField }));
-    nodes.left.append(me);
+    const settings = button("settings", "icon-button go-settings", icon("sliders", { size: 17 }));
+    settings.addEventListener("click", () => address.go("settings"));
+    nodes.left.append(element("div", "foot", me, named(settings, "Settings")));
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -435,8 +439,7 @@ function openChat(app) {
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
-    document.getElementById("recent").hidden = !isHome;
-    if (isHome) recent.update();
+    greeting.hidden = !isHome;
     over.update(view);
     filters.update(view);
     beside.update(full ? undefined : navigation.center.beside());

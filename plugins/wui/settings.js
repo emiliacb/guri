@@ -9,7 +9,7 @@ import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
@@ -123,12 +123,15 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   /** One change of an option at a time. Then the keys go back to where they were. */
   async function change(act, pressed) {
     const row = pressed.closest(".setting");
+    const box = pressed.closest(".node")?.dataset.box; // the drawing is made again while it is asked
     if (row.busy) return;
     row.busy = true;
     await changes[act](pressed.option ?? row.option, act === "pick" ? pressed.choice : pressed, row);
     await changes.show();
     row.busy = false;
-    if (!node.hidden && !node.contains(document.activeElement)) (pressed.isConnected ? pressed : row.querySelector(".control button"))?.focus();
+    if (node.hidden || node.contains(document.activeElement)) return;
+    const drawn = box && node.querySelector(`.node[data-box="${CSS.escape(box)}"]`);
+    (pressed.isConnected ? pressed : drawn ? drawn.querySelector(".settings.more button") ?? drawn.querySelector("button") : row.querySelector(".control button"))?.focus();
   }
 
   node.addEventListener("click", ({ target }) => {
@@ -143,12 +146,12 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
       redraw();
-    } else if (changes[act]) change(act, pressed);
+    } else if (changes[act]) void change(act, pressed);
   });
   node.addEventListener("submit", (event) => {
     if (!event.target.matches(".line")) return;
     event.preventDefault();
-    change("line", event.target.querySelector("input"));
+    void change("line", event.target.querySelector("input"));
   });
 
   node.addEventListener("keydown", (event) => {

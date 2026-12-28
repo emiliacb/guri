@@ -1,12 +1,11 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, offerOf, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, offerOf, previewOf, threadOf, workTexts, writtenBy, cutOf } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
 
 export const WIDE = 760;
 export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
-export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -48,7 +47,7 @@ function offerNode(message) {
   if (!offer) return undefined;
   const act = (label, key) => quietLink(label, ["center", "follow", `message ${message.id}`, key], 13, { key: `${label} ${message.id}` });
   if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["center", "follow", `message ${message.id}`, "o"], 13, { key: `task ${message.id}`, shrink: true }));
-  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && act("Add", "a"), offer.isOpen && act("Dismiss", "d"));
+  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && row({ gap: 12 }, act("Add", "a"), act("Dismiss", "d")));
 }
 
 function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {
@@ -106,18 +105,20 @@ function sections(nodes) {
     if (node.asked || !all.length) all.push([]);
     all.at(-1).push(node);
   }
-  return all.map((inside) => col({ key: `exchange ${inside[0].key}`, wide: true }, inside));
+  // The first one has no question over it while older ones can still come, and keeps its key then, or what is read would not be held.
+  return all.map((inside) => col({ key: `exchange ${inside[0].asked ? inside[0].key : "first"}`, wide: true }, inside));
 }
 
 /**
  * @param {any} app
- * @param {any[]} messages the ones to draw
- * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, opened: (items: any[]) => any[] }} how `wide` it can be, the line of the channels that were opened and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, and withOpened() of the items
+ * @param {any[]} messages the ones of the conversation that are here
+ * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, opened: (items: any[]) => any[] }} how `wide` it can be, the line of the channels that were opened and the message that the arrows chose, how many are drawn and up to which message, whether more can be asked for above and below, whether the end is far, where the screen begins, what createEdits() gives, and withOpened() of the items
  */
-export function threadTree(app, messages, { wide, picked, chosen, size, far, top, edits, opened, busyWith }) {
+export function threadTree(app, messages, { wide, picked, chosen, size, until, keeps, above, below, far, top, edits, opened, busyWith }) {
   const work = app.work(app.state.channel);
-  const items = opened(threadOf(messages, Boolean(work)));
-  const nodes = blocksOf(items.slice(-size), Boolean(work)).map((one) => {
+  const items = opened(threadOf(messages, Boolean(work))).filter(({ type }) => type !== "reply" || work); // one that is not drawn takes no place
+  const { items: drawn, above: isMore, isCut } = cutOf(items, { size, until, above, below });
+  const nodes = blocksOf(drawn, Boolean(work) && !isCut).map((one) => {
     const { key, type, message, again, asks, at } = one;
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
@@ -126,7 +127,7 @@ export function threadTree(app, messages, { wide, picked, chosen, size, far, top
     return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
-  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
+  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? emptyNode(app) : col({ maxw: wide, wide: true, together: true, key: "messages" },
         sections(nodes)))));

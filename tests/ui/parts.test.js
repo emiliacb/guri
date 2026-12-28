@@ -151,6 +151,19 @@ test("between the last link and the first list it is one or the other by the nea
   }
 });
 
+test("an empty Favorites does not come while a list is in the hand, and does not take its place", async () => {
+  await reset();
+  guri.editChannel(guri.channelId("place-7"), { favorite: false }, "emilia");
+  await shows("Board,Wiki,Routines,Files,Channels,Direct messages | Activity");
+  const from = await take("Direct messages");
+  const to = { x: from.x, y: (await headOf("Channels")).y - 14 };
+  await go(from, to);
+  expect(await parts()).toBe("Board,Wiki,Routines,Files,Direct messages,Channels | Activity");
+  await mouse("mouseReleased", to);
+  await still();
+  await shows("Board,Wiki,Routines,Files,Direct messages,Channels | Activity");
+});
+
 test("Channels among the links unfolds there with its arrow, one step inside, and the same click folds it", async () => {
   await reset();
   await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });

@@ -33,7 +33,7 @@ async function carry([x, y], [toX, toY], frames) {
 
 if (findProgram()) {
   beforeAll(async () => {
-    for (const path of ["alpha", "beta", "sales"]) guri.create(path, "emilia");
+    for (const path of ["alpha", "beta", "sales", "wiki"]) guri.create(path, "emilia");
     guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
     await desktop.open();
     await desktop.login();
@@ -118,19 +118,20 @@ if (findProgram()) {
 
   test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
     guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
-    await until(() => !on("left").includes("Favorites"));
+    await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
+    await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
-    const before = sides();
-    const from = await take("Direct messages");
+    const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
+    const from = await take("Wiki"); // which can go in it
     await carry(from, [660, 400], 20);
     await until(() => on("left").includes("Favorites"));
     await mouse("move", [660, 400], 10);
-    expect(on("left").slice(-3)).toEqual(["Favorites", "Channels", "Direct messages"]);
+    expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
     await until(() => !on("left").includes("Favorites"));
     await settle();
     expect(sides()).toEqual(before);
-    expect(guri.config.sidebars?.emilia?.places).toBeUndefined();
+    expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
     guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
   });
 
@@ -278,15 +279,20 @@ if (findProgram()) {
     await isThere("right", "Activity");
   });
 
-  test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
-    await press("me");
-    await press("Sidebars");
-    await press("Channels: Right");
-    await isThere("right", "Channels");
-    await press("Channels: Hidden");
-    await until(() => !sides().flat(2).includes("Channels"));
-    await press("Put all as at first");
-    await isThere("left", "Channels");
+  test("the settings put each part at the left, at the right or hide it, and all of them as at first", async () => {
+    const isKept = (side, id) => until(() => guri.config.sidebars.emilia.places?.[side].flat().includes(id), `${id} is ${side}`);
+    await press("settings");
+    await press("section sidebars");
+    for (const [name, side] of [["Right", "right"], ["Hidden", "hidden"]]) {
+      await press("Choose: Channels");
+      await press(name);
+      await isKept(side, "channels");
+      await settle();
+    }
+    await press("Put back: Put all as at first");
+    await press("save");
+    await until(() => !guri.config.sidebars.emilia.places, "all as at first");
     await key("escape");
+    await isThere("left", "Channels");
   });
 }

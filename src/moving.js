@@ -26,7 +26,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
   function channelOf({ id, apart, of, channel, name, empty, naming, header, view, does }) {
     if (apart === "favorite") return channel;
     if (apart === "part") return ofPart(of);
-    if (naming || header || view || ["whose", "me"].includes(apart)) return undefined;
+    if (naming || header || view || ["whose", "me", "settings"].includes(apart)) return undefined;
     return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
   }
   /** The first page of a wiki. */
@@ -39,14 +39,14 @@ export function createMoving({ app, parts, edit, told, channels }) {
   function favor(channel, before) {
     const isOne = favorites().includes(channel);
     if (isOne && (before === channel || before === after(channel))) return;
-    add(channel, before);
+    void add(channel, before);
     if (parts.places().folded.favorites) parts.change({ part: "favorites", folded: false });
     if (!isOne) told({ text: `${sayOf(channel)} is in your favorites`, undo: () => remove(channel) });
   }
 
   function takeOut(channel) {
     const next = after(channel);
-    remove(channel);
+    void remove(channel);
     told({ text: `${sayOf(channel)} is not in your favorites`, undo: () => add(channel, next) });
   }
 
@@ -64,8 +64,8 @@ export function createMoving({ app, parts, edit, told, channels }) {
     const rows = siblings(all, row);
     const at = rows.filter((one) => all.indexOf(one) < to).length;
     if (rows[at] === row || rows[at - 1] === row) return;
-    if (row.channel) edit("PATCH /sidebars", { favorite: row.channel, before: rows[at] ? String(rows[at].channel) : null });
-    else edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
+    if (row.channel) void edit("PATCH /sidebars", { favorite: row.channel, before: rows[at] ? String(rows[at].channel) : null });
+    else void edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
   }
 
   return {

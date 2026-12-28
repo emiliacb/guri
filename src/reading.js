@@ -8,6 +8,7 @@
 import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { titleOfFirst } from "./titles.js";
 
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
@@ -23,7 +24,7 @@ export function channelOf(guri, plugin) {
 /** @param {import("./guri.js").Guri} guri */
 export function readingPaths(guri) {
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
-  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND m.content ->> '$.text' <> ''", JSON.stringify(channels));
+  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND (m.content ->> '$.text' <> '' OR m.content ->> '$.upto' IS NOT NULL)", JSON.stringify(channels));
 
   /** The paths that who asks can read: for a bot, only what everybody who reads its answer could read too. */
   function readable(who) {
@@ -42,8 +43,8 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, data } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, title, data } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, title, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
@@ -104,7 +105,12 @@ export function readingPaths(guri) {
         const above = inside ? guri.pathOf(inside, person) : root;
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
-        const path = `${above}/${String(name).trim().toLowerCase()}`;
+        const wanted = String(name).trim().toLowerCase();
+        if (wanted === titleOfFirst(guri, root)) {
+          if (above === root) return { id: home, path: root, made: false };
+          throw new Fatal(`there is already a page called ${wanted}`, 409);
+        }
+        const path = `${above}/${wanted}`;
         const made = !guri.exists(path);
         if (made && mine) {
           guri.readConfig();
@@ -116,22 +122,23 @@ export function readingPaths(guri) {
       },
     },
     "own/keep": {
-      by: "plugin", params: ["channel", "text", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
+      by: "plugin", params: ["channel", "text?", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
       run({ channel, text, parts, versions, upto }, who) {
         const path = pathOwn(channel, who);
+        if (typeof text !== "string") throw new Fatal("text is missing", 400);
         const by = authorOf(who);
         const all = textsOf(Number(channel));
         const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
         const [message] = read;
         const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
         if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
-        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
-        const [had, marks] = [read.map(({ content }) => content.text).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
-        const now = withIds(String(text), had, marks);
-        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who) }); // so what was in more than one message is in its versions too
-        if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who) }) === whole) verify(whole, who); // the same text has no version of its own
+        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text, upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
+        const [had, marks] = [read.map(({ content }) => content.text).filter(Boolean).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
+        const now = withIds(text, had, marks);
+        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who), page: true }); // so what was in more than one message is in its versions too
+        if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who), page: true }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
-        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });
+        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true } });
         guri.refreshViewOf(path);
         return { id: message.id };
       },

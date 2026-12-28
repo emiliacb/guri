@@ -16,6 +16,14 @@ empty! {
     rubric_undo(u64, *mut u32, usize) -> u32 = 0;
     rubric_redo(u64, *mut u32, usize) -> u32 = 0;
     rubric_look(u64, u32, u32, u32, u32, *mut u32, usize) -> u32 = 0;
+    rubric_look_in_cells(u64, u32, u32, u32, u32, *mut u32, usize) -> u32 = 0;
+    rubric_cells(u64, u32, *mut u32, usize) -> u32 = 0;
+    rubric_insert_in_cell(u64, *const u8, usize, *mut u32, usize) -> u32 = 0;
+    rubric_erase_in_cell(u64, u32, bool, *mut u32, usize) -> u32 = 0;
+    rubric_move_in_table(u64, u32, bool, bool, *mut u32, usize) -> u32 = 0;
+    rubric_in_table(u64, u32, *mut u32, usize) -> u32 = 2;
+    rubric_to_cell(u64, u32, u32, *mut u32, usize) -> u32 = 0;
+    rubric_align(u64, *mut u32, usize) -> u32 = 0;
     rubric_enter(u64, *mut u32, usize) -> u32 = 0;
     rubric_link(u64, u32, *mut u32, usize) -> u32 = 0;
     rubric_wait(u64) -> u32 = 0;

@@ -45,7 +45,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
   for (const id of [channel, folder]) {
     await expect(emilia.ask("GET /channels/:channel".replace(":channel", id))).rejects.toThrow();
     await expect(emilia.ask(`GET /messages?channel=${id}`)).rejects.toThrow();
-    await expect(emilia.ask(`PUT /channels/${id}/members/emilia`)).rejects.toThrow();
+    for (const one of [emilia, ana]) await expect(one.ask(`PUT /channels/${id}/members/emilia`)).rejects.toThrow();
     await expect(emilia.ask("POST /files/folders", { name: "mine", inside: id })).rejects.toThrow("no folder");
   }
   await expect(emilia.ask(`POST /files/${row.id}/move`, { folder: "" })).rejects.toThrow("no file");
