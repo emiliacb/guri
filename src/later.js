@@ -33,7 +33,7 @@ export function createLater(guri) {
   const doersOf = (message) => talkOf(message) ? [personIn(talkOf(message), message.author)] : botsOf(message.content.text);
 
   /** Whether a person can be asked for what was left at a time: not if they lost their access, also if somebody has that name again. */
-  function canAsk(author, name, at) {
+  function canAsk(name, at) {
     return Boolean(guri.agent(name).password) && at >= guri.sessions.accessOf(name).since;
   }
 
@@ -42,12 +42,12 @@ export function createLater(guri) {
     const name = String(who).replace(/^@/, "");
     const [bare, agent] = [bareOf(text), guri.agent(name)];
     checkText(bare);
-    if (!agent?.model && !(agent && canAsk(author, name, at))) throw new Fatal(`${author} cannot ask ${name} for something`, 400);
+    if (!agent?.model && !(agent && canAsk(name, at))) throw new Fatal(`${author} cannot ask ${name} for something`, 400);
     return { text: `@${name} ${bare}`, ...(!agent.model && { to: guri.channelId(guri.pathOf(`@${name}`, author)) }) };
   }
 
   /** Who can do one, with who does it now. */
-  const choicesOf = (message) => guri.agents().filter(({ name, model }) => model || doersOf(message).includes(name) || canAsk(message.author, name, message.at)).map(({ name }) => name);
+  const choicesOf = (message) => guri.agents().filter(({ name, model }) => model || doersOf(message).includes(name) || canAsk(name, message.at)).map(({ name }) => name);
 
   /** The bots that one of a person can have in a channel: none if they are not in it. */
   function botsFor(channel, person, own) {
@@ -96,7 +96,7 @@ export function createLater(guri) {
   function askPerson(message, talk) {
     const { id, author, at, content: { text } } = message;
     const name = personIn(talk, author);
-    if (!canAsk(author, name, at)) throw new Fatal(`${author} cannot ask ${name} for something`);
+    if (!canAsk(name, at)) throw new Fatal(`${author} cannot ask ${name} for something`);
     const last = placeOf(message);
     if (guri.chats.has(last) && !isOver(guri.chats.rowOf(last))) return guri.dispatch({ channel: last, author, content: { text: "It was time to ask for this again. No other chat was opened, because this one is not done.", system: true, asked: id } });
     const goal = bareOf(text);
@@ -146,7 +146,8 @@ export function createLater(guri) {
       const message = own(plugin, id, person);
       const [talk, [doer]] = [talkOf(message), doersOf(message)];
       if (text !== undefined) checkText(text);
-      const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
+      const picked = who?.replace(/^@/, "") === doer ? undefined : who; // the screens send it also when nobody chose
+      const given = who !== undefined || (talk && text !== undefined) ? givenTo(picked ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
       return amend(message, person, {
         ...(given ? { ...(talk && { to: null }), ...given } : text !== undefined && { text: botsOf(text).length ? text : `@${doer} ${text}` }),
         ...(first !== undefined && { first: new Date(first).toISOString() }),
