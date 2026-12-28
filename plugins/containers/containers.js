@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, computerKey, computerOf, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -45,12 +45,6 @@ printf '%s\\n%s\\n%s\\n' "$user" "$HOME" "$(cat /var/tmp/guri-owned)"`; // the l
  */
 const containers = new Map();
 export const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
-
-/** The place of a container in containers.json: the channel by its id, because its name can change. */
-function keyOf({ bot, channel, starter, person }) {
-  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who an environment is for"); // without all of them, two people could get the same one
-  return `${bot}/${channel}/${starter ?? person}`;
-}
 
 function containerOf(dir, key) {
   const name = `${dir} ${key}`;
@@ -91,7 +85,7 @@ const ask = (who, args, more) => runProgram({ command: [settingsOf(who).program,
 
 /** Starts the container of a bot, which does nothing if it is on, or makes it. @returns {Promise<string>} its name */
 function up(who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const container = containerOf(who.dir, key);
   const next = async () => {
     who.signal?.throwIfAborted();
@@ -103,7 +97,7 @@ function up(who) {
       who.signal?.throwIfAborted();
       if (started.code !== 0) {
         const { image } = settingsOf(who);
-        const [bot, channel, person] = key.split("/");
+        const { bot, channel, person } = computerOf(key);
         const labels = Object.entries({ guri: memoryOf(who.dir).guri, agent: bot, channel, person }).flatMap(([label, value]) => ["--label", `${label}=${value}`]);
         // The first process takes the ones that nobody waits for, or a turn that ended would look alive. /tmp is emptied when it stops, as in any computer.
         const made = await ask(who, ["run", "-d", "--init", "--name", name, ...labels, "--tmpfs", "/tmp", image, "sleep", "infinity"]);
@@ -135,7 +129,7 @@ async function userOf(who, name) {
   const { code, errors, output } = await ask(who, ["exec", name, "/bin/bash", "-c", OWNER]);
   if (code !== 0) throw new Fatal(`the container could not get a user other than root: ${cut(errors.trim(), MAX_ERRORS)}`);
   const [user, home, was] = output.trim().split("\n");
-  const key = keyOf(who);
+  const key = computerKey(who);
   const memory = memoryOf(who.dir);
   if (was === "root" && !memory.containers[key]?.root) save(who.dir, memory, key, { ...memory.containers[key], root: true });
   return user ? { user, home } : null;
@@ -164,7 +158,7 @@ function rest(who, key) {
 
 /** Runs a script in the container of a bot. If it has to end before its time `stop` runs there, because the one that waits for it here can end alone. */
 async function runThere(who, prepare, { input, seconds, maxChars, heard }) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const container = containerOf(who.dir, key);
   container.running++;
   clearTimeout(container.idle);
@@ -224,7 +218,7 @@ export async function turn({ command, listener, heard, ran: told }, who) {
 
 /** host/containers/wake. It starts none: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   if (memoryOf(who.dir).containers[key]?.state !== "on") return;
   rest(who, key);
   await refresh(who);
@@ -232,7 +226,7 @@ export async function wake(_, who) {
 
 /** host/containers/note: what a turn says of its container, which is shown while it is on, and whether nono runs in it, which is kept. */
 export async function note({ text, ran }, who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const container = containerOf(who.dir, key);
   const memory = memoryOf(who.dir);
   const saved = memory.containers[key];
@@ -270,10 +264,9 @@ export function list(_, who) {
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
     const container = containerOf(who.dir, key);
     if (saved[key]?.state === "on" && !container.idle && !container.running) rest(who, key);
-    const [bot, channel, person] = key.split("/");
     const doing = container.now ?? saved[key];
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
-    return { bot, channel: Number(channel), person, ...doing, until, made: saved[key]?.made, warning: saved[key]?.root ? WARNING : undefined };
+    return { ...computerOf(key), ...doing, until, made: saved[key]?.made, warning: saved[key]?.root ? WARNING : undefined };
   });
 }
 
@@ -308,9 +301,9 @@ export async function status({ load }, who) {
   const missing = await lacks(program);
   const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
-  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", `${CLEAN}\n${LOAD}`], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
-    return { bot, channel, person, ...loadOf(ran.output) };
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async (one) => {
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, computerKey(one)), "/bin/bash", "-c", `${CLEAN}\n${LOAD}`], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
+    return { ...one, ...loadOf(ran.output) };
   }));
   return { places, loads };
 }

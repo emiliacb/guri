@@ -69,6 +69,25 @@ test("a command that is cut is copied after all the same", async () => {
   expect(asked).toEqual(["program/run", "pass/keep"]);
 });
 
+test("who gets the name of a person who was removed gets nothing of their copies, not even of the one that was going to be made", async () => {
+  const { guri, records } = start();
+  const hers = (command) => guri.call("bash/run", { command }, { ...at(guri, "guri", "terminal", "ana"), host: "boat" });
+  await hers("echo private > note");
+  await until(() => records() === 1);
+  await hers("echo late > other");
+  guri.sessions.remove("ana", "emilia");
+  guri.editPassword("ana", "another password", "emilia");
+  expect(await hers("cat note other 2>&1")).not.toMatch(/private|late/);
+  await hers("echo new > mine");
+  await until(() => records() > 1);
+  await Bun.sleep(600);
+  const { home } = boat.boxes.at(-1);
+  rmSync(home, { recursive: true });
+  mkdirSync(join(home, "workspace"), { recursive: true });
+  expect(await hers("cat mine; ls")).toBe("new\nmine");
+  close(guri);
+});
+
 test("what an agent runs in its turn is copied", async () => {
   const { guri, records } = start();
   provider.answers.push(RUN, "done");

@@ -29,6 +29,9 @@ const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "$
 /** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, and `problem` why the last of them failed. */
 const computers = new Map();
 
+/** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
+const nameOf = ({ bot, channel, starter, person, removed }) => [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
 export function masterOf(dir) {
@@ -36,7 +39,7 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
-const folderIn = (master, { bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+const folderIn = (master, who) => createHmac("sha256", master).update(nameOf(who)).digest("hex").slice(0, 32);
 /** A file that is there if the computer has copies, to know it while the bucket does not answer. */
 const markOf = (dir, who) => join(dir, "files.copies", folderIn(masterOf(dir), who));
 function mark(dir, who) {
@@ -217,8 +220,8 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
 
 const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
-function computerOf({ dir, bot, channel, starter, person }) {
-  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+function computerOf(who) {
+  const name = `${who.dir} ${nameOf(who)}`;
   if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
   return computers.get(name);
 }
