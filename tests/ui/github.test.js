@@ -11,7 +11,7 @@ const dir = createData();
 writeFileSync(join(dir, "github.json"), JSON.stringify(github.places));
 const guri = createGateway(dir);
 const terminal = createTerminal(guri);
-const { chooses, chosen, copied, open, press, sees } = terminal;
+const { chooses, chosen, copied, open, press, sees, shown } = terminal;
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -24,10 +24,10 @@ afterAll(() => {
 });
 
 test("the terminal gives the link, and shows what came of it", async () => {
-  await press("/settings agents\r");
+  await press("/settings team\r");
   await chooses("@guri");
   await press("\r");
-  await sees("Connect to GitHub");
+  await sees("How it works");
   while (!chosen().includes("Connect to GitHub")) await press(DOWN);
   await press("\r");
   await sees("The organization that has the repositories");
@@ -38,6 +38,7 @@ test("the terminal gives the link, and shows what came of it", async () => {
   expect((await goThrough(link)).status).toBe(302);
   await press("\r");
   await sees("guri-emilia[bot]");
+  while (!shown().includes("Disconnect from GitHub")) await press(DOWN);
   await sees("Let @ana make it use GitHub");
   await sees("Disconnect from GitHub");
 });

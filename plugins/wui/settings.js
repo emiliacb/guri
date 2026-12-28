@@ -9,17 +9,17 @@ import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
 
-/** One of a list, which shows its own options when it is open. With only an action, that is seen without opening it. */
-function itemOf({ name, title, help, color, at, options }, list) {
+/** One of a list, which shows its own options when it is open, or goes to the section that has them. With only an action, that is seen without opening it. */
+function itemOf({ name, title, help, color, at, to, options }, list) {
   const about = [help, at && when(at)].filter(Boolean).join(" · ");
   const [only] = options;
-  if (options.length === 1 && only.type === "action") return { ...only, title, help: about, who: title.startsWith("@") };
-  return { name: `${list}/${name}`, item: true, title, help: about, color, options };
+  if (options.length === 1 && only.type === "action") return { ...only, title, help: about };
+  return { name: `${list}/${name}`, item: true, title, help: about, color, to, options };
 }
 
 /** The groups of a section, each one in a box, and each list in one of its own. */
@@ -62,7 +62,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   let inside = false; // the address has a section. A narrow window shows only it, or only the list of them
 
   menu.ariaLabel = "Settings";
-  node.append(menu, body);
+  node.append(menu, body, changes.files);
 
   function drawSections(sections, current) {
     keep(list, rowsOf(sections), {
@@ -80,16 +80,16 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     });
   }
 
-  function itemNode({ title }) {
-    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), arrow(15));
-    return element("div", "item-box", open, element("div", "inside-item"));
+  function itemNode({ title, to }) {
+    const open = button(to ? "go" : "item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), to ? icon("chevron-right", { size: 15 }) : arrow(15));
+    return element("div", "item-box", Object.assign(open, { to }), element("div", "inside-item"));
   }
 
   function updateItem(node, item) {
     const [open, inside] = node.children;
     const isOpen = opened.has(item.name);
     node.item = item;
-    open.ariaExpanded = String(isOpen);
+    open.ariaExpanded = item.to ? null : String(isOpen);
     open.querySelector(".value").textContent = item.help;
     keep(inside, isOpen ? item.options : [], rows);
   }
@@ -97,7 +97,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const withSigns = (row) => ({ ...row, keys: signs(shortcuts.textOf(row.value)), pair: row.pair && withSigns(row.pair) });
   const rows = {
     key: ({ name }) => name,
-    make: (row) => row.item ? itemNode(row) : optionNode(...(row.type === "color" ? [element("span", "avatar big")] : row.who ? [avatar(app, row.title)] : [])),
+    make: (row) => row.item ? itemNode(row) : optionNode(...(row.type === "color" ? [element("span", "avatar big")] : row.type === "picture" ? [avatar(app, row.who, "big")] : [])),
     update(node, row) {
       if (row.item) return updateItem(node, row);
       const color = row.type === "color" && (row.value ?? colorOf(app, row.who));
