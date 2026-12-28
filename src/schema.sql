@@ -155,6 +155,10 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             "asked", the id of what asked for it, when no bot was answering
   --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/
   --   {"sticker": "0123456789abcdef.webp", "name": "wave"}      one that a person has, to send it. Only they see it
+  --   {"text": "I will send it", "offer": {"to": "ana", "goal": "The contract is sent"}}
+  --                                                             a task that a plugin or an agent offers there. With "answer", who accepted it or
+  --                                                             dismissed it, and the chat that was opened
+  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear the channel, or not. The last one counts
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away

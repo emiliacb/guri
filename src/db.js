@@ -28,6 +28,11 @@ function patched(value, fields) {
   return after;
 }
 
+/** Throws if it is not a time as a channel has it. */
+export function checkDeadline(deadline) {
+  if (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T")))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
+}
+
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
