@@ -165,7 +165,7 @@
 .date.within:nth-child(7n) { border-radius: 0 var(--corner) var(--corner) 0; }
 .date.limit:nth-child(n) { border-radius: var(--corner); background: var(--accent); color: var(--on); }
 .date.at { outline: 2px solid var(--text); outline-offset: -2px; }
-.of-board .note-center .button { margin-left: 10px; color: var(--text); }
+:is(.of-board, .of-places) .note-center .button { margin-left: 10px; color: var(--text); }
 @media (hover: hover) and (pointer: fine) {
   .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
   .filter-button[aria-expanded="true"]:hover { background: var(--selected); }

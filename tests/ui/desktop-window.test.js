@@ -1,5 +1,7 @@
 /** The program that draws the window, without a screen. It is only tested where somebody built it, because to build it takes minutes. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { findProgram, startWindow } from "../../plugins/desktop/window.js";
 import { COLORS } from "../../plugins/desktop/colors.js";
 import { ICONS } from "../../plugins/desktop/icons.js";
@@ -285,6 +287,20 @@ async function topOf(name) {
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   return all((await act({ tree: true })).at(-1).tree).find((node) => node.name === name).bounds[1];
 }
+
+check("a text says its whole only while it is cut", async () => {
+  const says = async (name) => {
+    window.show("root", col({ wide: true, tall: true, pad: 20 }, row({ key: "one", w: 200 }, text(name, { cut: true, shrink: true, help: name }))));
+    await act({ do: "move", x: 500, y: 300 });
+    const [before, after] = ["before", "after"].map((when) => join(tmpdir(), `guri-help-${process.pid}-${when}.png`));
+    await act({ picture: before });
+    await act({ do: "move", x: 40, y: 30 });
+    await act({ picture: after });
+    return !Buffer.from(await Bun.file(before).arrayBuffer()).equals(Buffer.from(await Bun.file(after).arrayBuffer()));
+  };
+  expect(await says("sales")).toBe(false);
+  expect(await says("a name that is too long for the place that it has")).toBe(true);
+});
 
 check("Page Up goes half of what is seen", async () => {
   window.show("root", col({ wide: true, tall: true }, col({ key: "half", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"] }, Array.from({ length: 100 }, (_, i) => text(`line ${i}`)))));
