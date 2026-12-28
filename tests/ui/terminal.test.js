@@ -212,6 +212,13 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await until(() => !guri.find("m.content ->> '$.text' = '@guri another'").length);
   await press("\x05 more\r");
   await sees("@guri another more");
+  await press("@guri nothing\r");
+  await sees("@guri nothing");
+  await press("\x18"); // the last message
+  await sees("r removes it");
+  await press("r");
+  await until(() => !guri.find("m.content ->> '$.text' = '@guri nothing'").length, "it is removed");
+  await until(() => !shown().includes("@guri nothing"), "it is not on the screen");
   await press("draft", ESCAPE);
   await sees("emilia stopped guri.");
   await sees("after it");

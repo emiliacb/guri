@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CLOSING, MOVING } from "./same.js";
-import { LEFT, RUNS, click, go, mouse, openBoth, openChrome, openWorld, options, press, section, view } from "./both.js";
+import { LEFT, RUNS, click, go, menuOf, mouse, openBoth, openChrome, openWorld, options, press, section, view } from "./both.js";
 
 const { PICTURES } = process.env;
 const IS_ASKED = RUNS && Boolean(PICTURES); // they take minutes, so they are for who asks for them, with the folder for the pictures
@@ -15,7 +15,6 @@ const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longes
 const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
-const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 352 }); };
 const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);
 const notice = () => world.notice("the disk of the gateway is almost full");
 
@@ -23,7 +22,7 @@ const notice = () => world.notice("the disk of the gateway is almost full");
 const MOVES = {
   "a menu opens": [[go("#ideas")], 150, options],
   "a menu closes": [[go("#ideas"), options], 150, away],
-  "the menu of a row opens": [[go("#ideas")], 150, row],
+  "the menu of a row opens": [[go("#ideas"), mouse(LEFT, "website", "move")], 150, menuOf("website")],
   "where to go opens": [[go("#ideas")], 150, click("button.place")],
   "where to go closes": [[go("#ideas"), click("button.place"), mouse(".popup input", "", "move")], 150, away],
   "the menu of the person opens": [[go("#ideas")], 150, click(".me")],

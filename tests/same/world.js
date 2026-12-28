@@ -184,6 +184,7 @@ async function open(name) {
   const { url, server } = servePage(guri, port);
   process.on("exit", () => server.kill());
   const { token } = await guri.call("POST /sessions", { name: "emilia", password: PASSWORD, device: "a test" }, {});
+  Date.now = () => NOW; // each screen counts from the time that the gateway says, and they do not connect at once
   process.send({ url, token, dir: guri.dir, now: NOW });
   return guri;
 }
