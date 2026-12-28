@@ -11,8 +11,10 @@ import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
 import { heardPath } from "./outside.js";
 import { readMachines } from "./rows.js";
+import { askedIn } from "./turns.js";
 
 const HERE = "here";
+const SHUT = "here shut"; // instead of `here`, for a turn that cannot reach it: no host has this name, so nothing runs
 const NAME = /^host\/([^/]+)\/run$/;
 const ROOM = /^host\/([^/]+)\/room$/;
 const TRIES = 3; // of what is done before a computer stops
@@ -34,7 +36,7 @@ export function createHosts(guri) {
   const find = (name) => all().find((one) => one.name === name);
   const titleOf = (name) => find(name)?.title ?? name;
   /** The ones that a person can use. */
-  const of = (person) => all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person)));
+  const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
 
   const last = new Map(); // by person, the host of what they sent last
   function lastOf(person) {
@@ -73,7 +75,9 @@ export function createHosts(guri) {
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name);
+    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Agents`, 403);
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
+    if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
     if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the computers of your settings, or choose another place next to where you write`);
@@ -91,6 +95,18 @@ export function createHosts(guri) {
 
   const api = {
     all, of, find, titleOf, usual, check, hostOf, forChats, keepOut,
+    /** Where a turn runs, read now, because a profile can change in the middle. An agent that is not accepted does not get another one to do it either. */
+    ofTurn(bot, rows) {
+      const host = askedIn(rows)?.host;
+      const authors = () => rows.filter(({ asks }) => asks).flatMap((row) => [row, ...guri.attention.causesOf(row)]).map(({ author }) => author);
+      return host === HERE && ![bot, ...authors()].every(guri.people.isAccepted) ? SHUT : host;
+    },
+    isShut: (who) => who.host === SHUT,
+    /** The place that no agent of a channel can reach until the owner accepts the profiles, if that is for them to know. */
+    shutFor(person, path) {
+      const bots = guri.botsIn(path);
+      return person === guri.owner() && bots.length && !bots.some(guri.people.isAccepted) ? HERE : undefined;
+    },
 
     async readPeople() {
       const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
@@ -102,10 +118,10 @@ export function createHosts(guri) {
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
-    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs. */
+    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs, or for a guest. */
     turnOf(who) {
       const path = `host/${hostOf(who)}/turn`;
-      return guri.paths.has(path) && check(hostOf(who), personOf(who)) ? path : undefined;
+      return guri.paths.has(path) && guri.can({ person: personOf(who) }, "member") && check(hostOf(who), personOf(who)) ? path : undefined;
     },
 
     /** Whether a bot can run a whole turn in a machine of its host that is on now. */
@@ -183,7 +199,7 @@ export function createHosts(guri) {
 
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {
-      if (!name || name === hostOf(who)) return hostOf(who);
+      if (!name || name === hostOf(who)) return hostOf(who) === SHUT ? HERE : hostOf(who); // its turns are shut too, until the profile is accepted
       keepOut(name, who);
       return check(name, personOf(who));
     },
@@ -229,9 +245,11 @@ export function hostsPaths(guri) {
       } else if (done || failed) await host("stop", {});
     }, seconds * 1_000).unref();
   }
+  const isMember = ({ starter, person }) => guri.can({ person: starter ?? person }, "member");
   async function ask(what, input, who) {
     const name = guri.hosts.hostOf(who);
     const path = guri.paths.get(`host/${name}/${what}`);
+    if (name === HERE && !guri.people.isAccepted(who.bot)) guri.hosts.check(SHUT);
     if (what === "run" || what === "turn" || (path && what === "wake") || isGone(who)) guri.hosts.check(name, who.starter ?? who.person);
     return path?.run(input, who);
   }
@@ -264,7 +282,7 @@ export function hostsPaths(guri) {
     },
     "agent/closing": { by: "plugin", params: ["last?"], help: "a computer is going to stop: what a plugin does before says {done} or {failed}", run: () => ({}) },
     /** Nothing waits for it. */
-    "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => ask("wake", {}, who) },
+    "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => isMember(who) && ask("wake", {}, who) },
     "agent/machines": {
       help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has",
       async run() {
@@ -282,6 +300,8 @@ export function hostsPaths(guri) {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
       async run(_, who) {
+        if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
+        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Agents.`, commands: "nowhere" };
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);

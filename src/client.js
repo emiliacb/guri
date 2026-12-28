@@ -2,6 +2,13 @@
 
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
 
+/** Whether nobody in the middle can read a password that goes there: by https, or without leaving this computer. */
+export const isSafe = (address) => {
+  const { protocol, hostname } = new URL(address);
+  return protocol === "https:" || /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+};
+export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
+
 /**
  * A gateway, as a screen or a script reaches it: the other end of server.js.
  * @param {{ url?: string, unix?: string }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer

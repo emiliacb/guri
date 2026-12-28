@@ -4,7 +4,7 @@ guri in a browser. The gateway serves it, on http://127.0.0.1:4821.
 
 ## From another computer
 
-It is plain HTTP: outside your computer, put TLS in front or keep it in a private network. The browser only shows notifications on this computer or over HTTPS.
+It is plain HTTP, so it only answers on this computer until you put HTTPS in front, like Caddy or `tailscale serve`, and write that address in `url`. With an address without HTTPS the gateway does not open the port, because anybody on the way could read the passwords.
 
 In `server` of `config.json`:
 
@@ -16,4 +16,4 @@ In `server` of `config.json`:
 
 ## On a server apart
 
-`guri wui --url http://server:4821` serves only the web, and keeps nothing. It has its own `listen`, `url` and `proxies` in `plugins.wui` of its `config.json`. The gateway has to have the address of this server in its `server.proxies`.
+`guri wui --url https://guri.example.com` serves only the web, and keeps nothing. It has its own `listen`, `url` and `proxies` in `plugins.wui` of its `config.json`. The gateway has to have the address of this server in its `server.proxies`.

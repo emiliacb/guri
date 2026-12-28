@@ -8,6 +8,7 @@
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
+import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
 export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
@@ -58,6 +59,8 @@ export const LINK = { again: "Connecting again…", lost: "Could not connect to 
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
   const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
+  /** The places of the person, as a channel can use them. */
+  const placesOf = (channel) => (app.me().hosts ?? []).map((one) => one.name === rows.channel.get(channel)?.shut ? { ...one, missing: "you have not accepted the profile of its agent. Read it in the settings, in Agents" } : one);
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
@@ -147,7 +150,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+        .map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
     });
   }
 
@@ -213,9 +216,9 @@ export function createApp(where, { state, quit }) {
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        const direct = paths.filter(({ direct, by }) => direct && app.can(by)).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
         app.ways = waysOf(paths);
-        commands = [...paths.filter(({ slash, by }) => slash && by?.includes("person")).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
+        commands = [...paths.filter(({ slash, by }) => slash && app.can(by)).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
         changed();
       }, () => {});
       return;
@@ -404,27 +407,32 @@ export function createApp(where, { state, quit }) {
      * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
      */
     host(channel) {
-      const { hosts = [], host: usual } = app.me();
-      const there = channel == null ? usual : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
+      const hosts = placesOf(channel);
+      const there = channel == null ? app.me().host : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
       const picked = state.hosts[channel ?? ""];
       const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
-      return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+      return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
     /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
       const picked = state.hosts[channel ?? ""] ?? "auto";
-      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
+      const shut = now.missing && now.name === rows.channel.get(channel)?.shut;
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead ?? (shut && { skipped: now.title });
       const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
-      const usual = app.me().hosts.find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
-      const option = (name, title, short = title, about = undefined) => ({ title, short, about, checked: name === picked, run() {
+      const usual = placesOf(channel).find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
+      const option = (name, title, { short = title, about, why } = {}) => ({ title, short, about, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
         state.hosts[channel ?? ""] = name;
+        if (why) return tell(why);
         tell("");
       } });
-      return [option("auto", auto, "Auto", instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      const said = { short: "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined, why: shut && `${now.title} cannot be used now: ${now.missing}` };
+      return [option("auto", auto, said), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
+    /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
+    can: (by) => allows(hello.role, by),
     last: () => last ?? 0,
     views: () => sorted("view"),
     view: listOf,

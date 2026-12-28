@@ -125,7 +125,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? name : `#${name}`);
     const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
-    const created = !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
+    const created = !app.can("member") || !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${full}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
@@ -152,7 +152,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const full = /^[@#]/.test(name) ? name : `#${name}`;
     const rank = (title) => title === full || title === `@${name}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
-    const isNew = !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
+    const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
     const created = isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [];
     if (over) return upward(found, created);
     if (!queryOf(seeking)) return [...found.map(itemOf), ...operators, ...created];
