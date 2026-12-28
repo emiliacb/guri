@@ -1,4 +1,4 @@
-/** What the mouse takes: a row of a list into one that takes it, a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
+/** What the mouse takes: a row of a list into one that takes it or to the favorites, a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
 import { LEAST_ROWS, placeBefore } from "guri/ui";
 import { targetOf } from "./titles.js";
 
@@ -43,7 +43,12 @@ export function createDrag({ navigation }) {
     move(taken, below, place) {
       if (!dragged && below?.id === taken.id && below.where === taken.where) return;
       if (taken.into) { // a row of a list
-        if (!navigation.center.canTake(taken.id)) return;
+        if (!dragged) moving.take(taken.row);
+        if (moving.canTake(taken.row) && place?.ids?.includes("favorites")) {
+          moving.over();
+          dragged = { ...taken, into: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+          return;
+        }
         dragged = { ...taken, over: below?.into && navigation.center.takes(taken.id, below.id) ? below.id : undefined };
         return;
       }
@@ -111,7 +116,7 @@ export function createDrag({ navigation }) {
       const { where, id, index, over = index, places, tall, rows, all, favors, line, isOut } = dragged ?? {};
       if (favors || isOut) {
         dragged = undefined;
-        moving.leave(favors ? { before: line?.row.channel ?? null } : { out: true });
+        moving.leave(favors ? { before: line?.row.favorite ?? null } : { out: true });
         return true;
       }
       const at = places ? placeIn(navigation.center.shown().columns[over].cards, dragged) : undefined;

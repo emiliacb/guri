@@ -26,7 +26,7 @@ export function face(name, color) {
 /** One row of the list, with its marks at the end, which do something of their own. */
 function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
-  const isAlias = Boolean(apart && row.channel); // another way to a channel
+  const isAlias = Boolean(apart && (row.channel || row.favorite)); // another way to a channel, or to a row of a view
   const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),

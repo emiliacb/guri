@@ -1,13 +1,15 @@
 /** A routine, a file, a folder and a channel in Favorites: they go there with the mouse and with their menu, open from there what they open where they are, and go out. */
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, turnOn } from "../boat.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { serve } from "../../src/server.js";
+import { newFolder } from "../folders.js";
 import { addRoutine, newPort, until } from "../setup.js";
+import { createTerminal } from "../terminal.js";
 
 const boat = openBoat();
 const guri = turnOn(boat);
@@ -17,6 +19,7 @@ guri.close = serve(guri);
 const browser = createBrowser(guri);
 const { click, gone, has, mouse, still, value } = browser;
 const desktop = createDesktop(guri);
+const terminal = createTerminal(guri);
 const who = { ...at(guri), host: "boat" };
 const kept = () => guri.config.sidebars?.emilia?.favorites ?? [];
 
@@ -31,6 +34,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   desktop.stop?.();
+  terminal.screen?.kill();
   await browser.close();
   guri.close();
   boat.close();
@@ -121,7 +125,7 @@ test("they have one order, are there when the page is opened again, and one whos
 
 async function clear() { for (const favorite of kept()) await guri.call("PATCH /favorites", { favorite, out: true }, { person: "emilia" }); }
 
-/** Where each one is in the window, and what is seen there when it opens. */
+/** Where each one is in the window and in the terminal, and what is seen there when it opens. */
 const OTHERS = [
   { name: "check the mail", link: "Routines", sees: "Last runs" },
   { name: "report.txt", link: "Files", sees: "Saved in" },
@@ -208,5 +212,70 @@ describe.skipIf(!findProgram())("in the program that draws the window", () => {
     await drawn.ask({ do: "move", ...there });
     await drawn.ask({ do: "up", ...there });
     await until(() => kept().length === 1, "it is kept");
+  });
+});
+
+describe("in the terminal", () => {
+  /** Where a text is, from a column of the screen on. */
+  const spot = (words, from = 0) => {
+    const rows = terminal.seen().split("\n");
+    const y = rows.findIndex((row) => row.indexOf(words, from) >= 0);
+    return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`;
+  };
+  const sees = (...what) => until(() => spot(...what), terminal.seen);
+  const wide = () => terminal.seen().split("\n").find((row) => row.includes("│")).indexOf("│");
+  /** Where a row of the left sidebar is, below another one. */
+  const below = (above, name) => until(() => {
+    const rows = terminal.seen().split("\n").map((row) => row.slice(0, row.indexOf("│")));
+    const from = rows.findIndex((row) => row.includes(above));
+    const y = rows.findIndex((row, i) => from >= 0 && i > from && row.includes(name));
+    return y < 0 ? undefined : `${rows[y].indexOf(name) + 2};${y + 1}`;
+  }, terminal.seen);
+  const press = (button, at, end = "M") => terminal.press(`\x1b[<${button};${at}${end}`);
+  const click = async (at, button = 0) => { for (const end of ["M", "m"]) await press(button, at, end); };
+  /** Favorites comes only when something is carried. */
+  async function carry(from, to) {
+    const [x, y] = from.split(";").map(Number);
+    await press(0, from);
+    await press(32, `${x};${y + 1}`);
+    const there = await sees(to);
+    await press(32, there);
+    await press(0, there, "m");
+  }
+  async function choose(at, option) {
+    await click(at, 2);
+    await click(await sees(option));
+  }
+
+  beforeAll(async () => {
+    const home = newFolder(); // its downloads are not the ones of who runs this
+    mkdirSync(join(home, "Downloads"));
+    const { HOME } = process.env;
+    process.env.HOME = home;
+    try { await terminal.open(); } finally { process.env.HOME = HOME; }
+  });
+  beforeEach(clear);
+
+  test.each(OTHERS)("$name goes to Favorites with the mouse and with its menu, opens from there and goes out", async ({ name, link, sees: opened }) => {
+    const own = async () => {
+      if (!link) return below("Channels", name);
+      await click(await below("guri", "Board")); // a click on the link that is open closes its column
+      await click(await below("guri", link));
+      return sees(name, wide());
+    };
+    const favorite = () => below("Favorites", name);
+    const ways = [
+      [async () => carry(await own(), "Favorites"), async () => carry(await favorite(), "Direct messages")],
+      [async () => choose(await own(), "Add to favorites"), async () => choose(await favorite(), "Remove from favorites")],
+    ];
+    for (const [add, takeOut] of ways) {
+      await add();
+      await until(() => kept().length === 1, terminal.seen);
+      await click(await below("guri", "Board"));
+      await click(await favorite());
+      await sees(opened, wide());
+      await takeOut();
+      await isEmpty(terminal.seen);
+    }
   });
 });
