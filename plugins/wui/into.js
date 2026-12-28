@@ -44,6 +44,7 @@ export function createInto(page, { center, favorites, menu }) {
   function aim() {
     const { copy, by, x, y, row, width } = carried;
     carried.favorites = row && favorites().aim(x, y);
+    copy.classList.toggle("narrow", Boolean(carried.favorites));
     copy.style.width = `${carried.favorites ? WIDE : width}px`;
     copy.style.transform = `translate(${x - (carried.favorites ? BESIDE : by.x)}px, ${y - by.y}px)`;
     carried.to = carried.favorites ? undefined : under(carried);
