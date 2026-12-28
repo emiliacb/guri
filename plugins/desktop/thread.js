@@ -127,8 +127,8 @@ export function threadTree(app, messages, { wide, picked, chosen, size, until, k
     return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
-  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
-    col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
+  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", sharp: true, grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
+    col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 18 },
       isEmpty ? emptyNode(app) : col({ maxw: wide, wide: true, together: true, key: "messages" },
         sections(nodes)))));
 }

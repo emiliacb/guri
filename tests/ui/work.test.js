@@ -7,7 +7,7 @@ const guri = createGateway();
 const terminal = createTerminal(guri);
 const { chooses, click, press, seen, sees } = terminal;
 const place = () => seen().split("\n").at(-1);
-const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
+const goes = (name) => until(() => place().includes(`${name.replace(/^[@#]/, "")} ▾`), () => `${name} in the input:\n${seen()}`);
 const at = Date.now();
 const prices = { id: 77, failed: false, text: "Which price do people see first?", questions: [
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },

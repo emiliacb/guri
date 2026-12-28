@@ -24,7 +24,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 19;
+pub const SPEAKS: u64 = 20;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {

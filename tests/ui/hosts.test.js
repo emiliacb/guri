@@ -170,7 +170,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await sees("Auto ▾");
   await clickOn("Auto ▾");
   await sees("Auto runs in Far server now");
-  await clickOn("Auto", { after: "├" });
+  await clickOn("Auto ▴");
   await Bun.sleep(200);
   expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Gateway computer");
@@ -182,11 +182,11 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("it is done\r");
   await wrote("it is done", "here");
   await type("#terminal\r");
-  await until(() => /#terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
+  await until(() => /(?<!#)terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
   await shotOfTerminal("terminal-closed");
-  await clickOn("▾", { after: "#terminal ▾" });
+  await clickOn(/(Auto|Far server) ▾/.exec(seen())[0]);
   await sees("Gateway computer");
-  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*├─+┤[^]*Auto[^]*╰─+╯/); // the list and its field are one box
+  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*╰─+╯.*\n.*(?<!#)terminal ▾ .*(Auto|Far server) ▴/); // its name is written where it is
   await shotOfTerminal("terminal-open");
   await clickOn("Gateway computer");
   await sees("Gateway computer ▾");

@@ -25,7 +25,7 @@ test("a click takes one of the drawer, and the wheel goes through it", async () 
   await click("#terminal/trip", { after: "╭" });
   await sees("#terminal/trip");
   await press("\r");
-  await until(() => seen().split("\n").at(-1).includes("#terminal/trip"));
+  await until(() => seen().split("\n").at(-1).includes("terminal/trip ▾"));
 });
 
 const place = () => seen().split("\n").at(-1);
@@ -38,7 +38,7 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await click("▾", { after: "#sales" });
   await until(() => listed().includes("trip"));
   await click("#sales");
-  await until(() => place().includes("#sales"));
+  await until(() => place().includes("sales ▾"));
   await click("…", { after: "#sales" });
   await sees("New channel inside");
   await click("Rename");
@@ -65,12 +65,12 @@ test("what is over the conversation goes up, finds a channel and shows or hides 
   await press("#terminal/trip\r");
   await sees("Goal: see the sea");
   await click("#terminal", { after: "◧" });
-  await until(() => place().includes("#terminal") && !place().includes("trip"));
+  await until(() => place().includes("terminal ▾") && !place().includes("trip"));
   await click("#terminal", { after: "◧" });
   await sees("Enter renames it · Escape cancels");
   await press(ESCAPE);
   expect(place()).not.toContain("@emilia"); // it is always the same person
-  await click("#terminal", { after: " emilia " });
+  await click("terminal ▾", { after: " emilia " });
   await sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await press(ESCAPE);
   await click("…", { after: "◧" });
@@ -114,7 +114,7 @@ test("a click on a subchannel goes in", async () => {
   await press("#terminal\r");
   await sees("trip ›");
   await click("trip ›");
-  await until(() => seen().split("\n").at(-1).includes("#terminal/trip"));
+  await until(() => seen().split("\n").at(-1).includes("terminal/trip ▾"));
 });
 
 test("what a key does while an account is asked for is done with a click too", async () => {

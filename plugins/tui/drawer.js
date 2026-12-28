@@ -5,7 +5,7 @@ import { paint, wrap } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
 
 const DRAWER_ROWS = 10; // commands or channels that it shows at once
-const CHOOSER = 48; // columns of one with its own field
+const CHOOSER = 48; // columns of one that is over a name of the input
 
 /**
  * What asks for the account that a bot needs. The person writes it where the messages go.
@@ -61,10 +61,10 @@ const STAYS = { keeps: true, run() {} }; // without them a click there closes th
  * @param {number} room rows
  * @param {number} whole columns
  * @param {{ pick: (index: number) => void, move: (step: number) => void }} on
- * @param {(columns: number) => string} [field] where it is looked for, at the end of the same box, which is then narrower
+ * @param {boolean} [isOver] whether it is over a name of the input, and not as wide as all of it
  */
-export function drawerRows(items, chosen, room, whole, on, field) {
-  const width = field ? Math.min(CHOOSER, whole) : whole;
+export function drawerRows(items, chosen, room, whole, on, isOver) {
+  const width = isOver ? Math.min(CHOOSER, whole) : whole;
   const inner = width - 4;
   const lines = []; // the items of each row
   let used = inner;
@@ -75,9 +75,9 @@ export function drawerRows(items, chosen, room, whole, on, field) {
     lines.at(-1).push(i);
     used += size;
   });
-  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), whole - 2)).map((row) => ` ${paint(90, row.trimStart())}`).slice(0, field ? Math.max(0, room - 5) : undefined) : [];
-  const size = Math.min(lines.length, DRAWER_ROWS, room - (field ? 4 : 2) - said.length); // without the borders
-  if (size < 1 || inner < 10) return field && room > 0 ? [rowOf({ text: field(whole), ...STAYS })] : [];
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), whole - 2)).map((row) => ` ${paint(90, row.trimStart())}`).slice(0, isOver ? Math.max(0, room - 3) : undefined) : [];
+  const size = Math.min(lines.length, DRAWER_ROWS, room - 2 - said.length); // without the borders
+  if (size < 1 || inner < 10) return [];
 
   const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
   const hasChecks = items.some(({ checked }) => checked !== undefined);
@@ -103,8 +103,7 @@ export function drawerRows(items, chosen, room, whole, on, field) {
     const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
-  const below = lines.length - first - size;
-  return [...said, border("╭", "╮", "↑", first), ...rows, ...(field ? [border("├", "┤", "↓", below), rowOf({ text: `${paint(90, "│")} ${field(inner)} ${paint(90, "│")}`, wheel: on.move, ...STAYS })] : []), border("╰", "╯", "↓", field ? 0 : below)];
+  return [...said, border("╭", "╮", "↑", first), ...rows, border("╰", "╯", "↓", lines.length - first - size)];
 }
 
 /**

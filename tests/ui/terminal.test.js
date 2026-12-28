@@ -67,7 +67,7 @@ test("the sidebar has the channels, with what they have inside below them, and t
   await press(LEFT);
   await chooses("#terminal");
   await press("\r");
-  await until(() => shown().split("\n").at(-1).includes("#terminal ") && !chosen());
+  await until(() => shown().split("\n").at(-1).includes("terminal ▾") && !chosen());
   expect(shown()).not.toMatch(/doing|working/);
 });
 
@@ -114,7 +114,7 @@ test("the master key moves a channel among the ones of its level, and the people
 test("Space opens a channel and stays, without the arrows opening others", async () => {
   await press(LEFT, UP, " ");
   await chooses("#sales");
-  await until(() => shown().split("\n").at(-1).includes("#sales"));
+  await until(() => shown().split("\n").at(-1).includes("sales ▾"));
   await press(DOWN);
   await chooses("#terminal");
   expect(shown()).not.toContain("the answer");
@@ -285,7 +285,7 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await press(LEFT, LEFT);
   await chooses("milk");
   await press(DOWN, DOWN, "\r");
-  await until(() => shown().split("\n").at(-1).includes("#sales"));
+  await until(() => shown().split("\n").at(-1).includes("sales ▾"));
   expect(JSON.stringify([guri.channelRows(), guri.statuses()])).toBe(before);
   await press("#terminal\r");
 }, 10_000);
