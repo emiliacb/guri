@@ -70,6 +70,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
     });
     head.classList.toggle("together", heads.length > 1);
     say(part.total, count || "");
+    part.turn.hidden = front.folded === undefined;
     part.turn.toggleAttribute("data-open", !folded && (group.rows.length > 0 || Boolean(group.note))); // not on the fold spring, which takes longer than an arrow may
   } else {
     const [open] = head.children;
