@@ -284,7 +284,7 @@ test("what a turn in a computer says of its container is shown while it is on", 
     guri.saveConfig(guri.config);
     provider.answers = [[["bash", { command: "true" }]], "done"];
     expect(await say(guri, "@guri run it")).toBe("done");
-    await until(() => guri.machines.some(({ text }) => text?.startsWith("The keys are not hidden from this agent here")), "it is said", 15_000);
+    await until(() => guri.machines.some(({ text }) => text?.startsWith("The keys are not hidden from the agents here")), "it is said", 15_000);
   } finally {
     Object.assign(RELEASE, included);
     nono.close();

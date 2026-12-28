@@ -52,9 +52,6 @@ const end = (result) => console.log(JSON.stringify({ type: "result", result }));
       found: bash("cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | grep -ac 'sk-ant-oat01-[i]nvented'; env | grep -c 'sk-ant-oat01-[i]nvented'"),
       substitute: process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), model,
       sudo: bash("sudo -n true 2>/dev/null; echo $?"),
-      // The node processes of the turn that are outside of nono: they must not listen for a debugger when they are told to.
-      signalled: bash('n=0; for p in /proc/[0-9]*; do tr -c "[:print:]" " " 2>/dev/null < $p/cmdline | grep -qE "^[^ ]*node .*(follow[.]js|in-machine[.]js|child_process)" && kill -USR1 $(basename $p) && n=$((n+1)); done; echo $n'),
-      debugger: bash("sleep 1; curl -s -m 2 -o /dev/null http://127.0.0.1:9229/json/list; echo $?"),
     }));
   }
 })();
@@ -94,6 +91,9 @@ function make(name, before) {
   inside(name, "cat > /usr/local/bin/claude && chmod 755 /usr/local/bin/claude", CLAUDE);
 }
 
+/** Tells the node processes of a turn that are outside of nono, from outside of it too, to listen for a debugger. It says how many were told, and what curl ends with: 7 is that nothing listens. */
+const SIGNAL = 'n=0; for p in /proc/[0-9]*; do tr -c "[:print:]" " " 2>/dev/null < $p/cmdline | grep -qE "^[^ ]*node .*(follow[.]js|in-machine[.]js|child_process)" && kill -USR1 ${p#/proc/} && n=$((n+1)); done; sleep 1; curl -s -m 2 -o /dev/null http://127.0.0.1:9229/json/list; echo $n $?';
+
 const contents = (guri) => guri.find("m.author = 'claude'").map(({ content }) => content);
 const running = (name) => docker(["top", name, "-eo", "pid,args"]).stdout.includes(SLEEPS);
 
@@ -116,7 +116,7 @@ for (const before of [false, true]) {
     make(name, before);
 
     const found = JSON.parse(await say(guri, "look", "claude/emilia"));
-    expect(found).toMatchObject({ user: "node", uid: "1000", found: "0\n0", substitute: "guri-", signalled: "3", debugger: "7" }); // 7 is that nothing listens
+    expect(found).toMatchObject({ user: "node", uid: "1000", found: "0\n0", substitute: "guri-" });
     if (before) expect(found.home).toBe("/root");
     expect(found.wrote).toBe(`mine\n${found.home}/workspace`);
     expect(found.sudo).not.toBe("0");
@@ -130,6 +130,8 @@ for (const before of [false, true]) {
     await clear(guri);
     const stopped = say(guri, "forever", "claude/emilia");
     await until(() => running(name), "its command runs", 120_000);
+    expect(inside(name, SIGNAL)).toBe("3 7"); // follow.js, in-machine.js and what watches the proxy
+    expect(running(name)).toBe(true);
     await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
     expect(await stopped).toBe("emilia stopped claude.");
     await until(() => !running(name), "its command ends", 60_000);

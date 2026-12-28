@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { RELEASE } from "./nono.js";
+import { NOT_HIDDEN } from "./machines.js";
 import { CLEAN, quote } from "./shell.js";
 
 const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
@@ -42,7 +43,7 @@ export async function turnInside(guri, id, open, who) {
     if (news.fatal) fatal = new Fatal(news.fatal);
     // It is said in the state of the machine, if its host has where.
     // Each ask says that nono ran, so it is kept also if the gateway was closed when it began.
-    if (news.note !== undefined || (news.ran && !noted)) noted = guri.call("program/note", { text: news.note ?? "", ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
+    if (news.note !== undefined || (news.ran && !noted)) noted = guri.call("program/note", { text: news.note === undefined ? "" : NOT_HIDDEN + news.note, ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
     await noted;
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
