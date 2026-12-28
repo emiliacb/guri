@@ -6,7 +6,7 @@
  * says why too.
  */
 import { Fatal } from "guri";
-import { appOf, ask, installLink, nameOf, placesOf, saveApp, signedBy, userOf } from "./apps.js";
+import { appOf, ask, installLink, nameOf, personKey, placesOf, saveApp, signedBy, userOf } from "./apps.js";
 import { PERMISSIONS } from "./connect.js";
 
 const LEFT_MS = 10 * 60_000; // that a token has at least when a command starts
@@ -24,7 +24,7 @@ function allowed(who) {
   const app = appOf(dir, bot);
   if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Agents`);
   const asker = askerOf(who);
-  if (asker !== owner && !app.people?.includes(asker)) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Agents`);
+  if (asker !== owner && !app.people?.includes(personKey(asker, who.removed))) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Agents`);
   return app;
 }
 
