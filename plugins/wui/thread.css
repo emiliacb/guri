@@ -216,6 +216,11 @@
 [data-phone] {
   .edit, .message-acts { --icon-button: 44px; top: -14px; }
   .changed, .answers { min-height: 44px; }
+  /* The background of the buttons of a message starts where it does, and not over the code of the one above. */
+  .message.again { --above: 4px; }
+  .message.again:has(.opened), .message:not(.again):has(.text > .code:first-child) { --above: 10px; }
+  .message .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 var(--above, 0px); }
+  .message:not(.again) .message-acts { background-size: 100% calc(32px - var(--above, 0px)); }
   .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 88px; }
   .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -24px; }
   .message.again:has(.text > .code:first-child) .body .message-acts { top: 2px; right: 46px; background: none; } /* in the row of the button to copy: higher they cover the message above */
