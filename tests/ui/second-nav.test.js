@@ -98,6 +98,7 @@ test("without room both are popups of their buttons, and go away with Escape, a 
     await has(".column.over .current", "Lisbon trip");
     await still();
     expect(await box(".wiki article")).toEqual(text);
+    for (const one of [".column.over", ".listing-corner"]) expect(await value(`getComputedStyle(document.querySelector("${one}")).backgroundColor`), one).not.toBe("rgba(0, 0, 0, 0)");
     expect((await box(".column")).top).toBeGreaterThan((await box(".listing-button")).bottom);
     await press("Escape");
     await gone(".column");

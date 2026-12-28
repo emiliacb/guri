@@ -55,9 +55,9 @@
 .listing .letter { display: none; }
 .of-places { padding: 10px max(10px, (100% - 640px) / 2) 20px; }
 .of-places > .note-center { padding-inline: 10px; }
-.column.over { z-index: 5; top: 100px; bottom: auto; left: 19px; width: min(300px, 100% - 38px); max-height: min(480px, 100% - 180px); padding: 6px; border: 1px solid var(--line); border-radius: var(--corner-large); --ground: var(--raised); background: var(--raised); box-shadow: var(--floating); transform-origin: 14px 0; }
+.column.over { z-index: 5; top: 100px; bottom: auto; left: 19px; width: min(300px, 100% - 38px); max-height: min(480px, 100% - 180px); padding: 6px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--floating); transform-origin: 14px 0; }
 #conversation > .edge { top: 52px; left: calc(var(--wide) - 3px); }
-.listing-corner { position: absolute; top: 12px; left: 19px; display: flex; border-radius: var(--corner); background: var(--back); box-shadow: 0 0 8px 6px var(--back); }
+.listing-corner { position: absolute; top: 12px; left: 19px; display: flex; border-radius: var(--corner); background: var(--fill); box-shadow: 0 0 8px 6px var(--fill); }
 .listing-corner:has(.listing-button[hidden]) { display: none; }
 #conversation:has(.listing-button:not([hidden])) > #beside { padding-left: 58px; }
 @media (min-width: 760px) { #conversation:has(.listing-button:not([hidden])):has(> #beside[hidden]) { --column: min(100% - 116px, 760px); } } /* nothing of a conversation goes under it */
