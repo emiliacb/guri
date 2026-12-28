@@ -105,6 +105,7 @@ const ON_PURPOSE = {
   "preview isVideo: wui,desktop": "the card of Rubric reads it there",
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
+  "setting terminal: wui": "src/panel.js takes those options out for a screen that is not a terminal",
   "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
