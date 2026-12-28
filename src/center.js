@@ -47,6 +47,7 @@ function aboutOf({ changed, verified }) {
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message or a page again
  * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
+ * @param {(id: number) => void} options.takeOut removes a message that nobody read
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
@@ -58,7 +59,7 @@ function aboutOf({ changed, verified }) {
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -338,6 +339,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
     canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
+    message.waiting && message.author === state.person && { title: "removes it", name: "Remove", key: "r", run: () => takeOut(message.id) },
     canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
