@@ -36,6 +36,13 @@ test("going up, the older ones are asked for, without a jump, and the end is one
   await sees(`line ${N - 1}.`);
 });
 
+test("who writes from far up goes to the end", async () => {
+  for (let i = 0; i < 500 && numbers().at(-1) > N - 300; i++) await press(PAGE_UP);
+  await sees("more below");
+  await press("sent from above\r");
+  await sees("sent from above");
+});
+
 test("going down from far up, the end comes back", async () => {
   for (let i = 0; i < 80; i++) await press(PAGE_UP);
   let last = numbers().at(-1);
@@ -46,6 +53,7 @@ test("going down from far up, the end comes back", async () => {
     last = numbers().at(-1);
   }
   expect(last).toBe(N - 1);
+  for (let i = 0; i < 5; i++) await press(PAGE_DOWN); // what was sent is below
   guri.send("one more", { channel: "sales", author: "emilia" });
   await sees("one more");
 });

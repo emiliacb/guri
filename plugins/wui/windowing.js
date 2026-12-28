@@ -1,6 +1,6 @@
 /**
- * Which messages of a long conversation a screen draws: the ones that are seen and a margin over and under. The rest is only their height, which is
- * the one that was measured, or an estimate until then. Each screen has its own unit: pixels, or rows of a terminal. The browser loads this file too.
+ * Which messages of a long conversation the page draws: the ones that are seen and a margin over and under. The rest is only their height, which is
+ * the one that was measured, or an estimate until then.
  */
 
 /**

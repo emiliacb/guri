@@ -56,7 +56,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -70,10 +70,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier) });
-  const stickers = createStickers({ app, window, form, send(words) {
-    window.send({ end: `thread ${channel}` });
-    navigation.sendSticker(words);
-  }, remove: navigation.removeSticker });
+  const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });

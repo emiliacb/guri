@@ -16,12 +16,11 @@ export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
-export { createWindowing } from "./windowing.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
-export { createDrawn, drawnOf } from "./drawn.js";
+export { createDrawn, cutOf } from "./drawn.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 import { machineLines } from "./machines.js";
 export { KEYS } from "./keys.js";
@@ -48,6 +47,7 @@ const MOST = 3_000; // messages of a conversation that a screen has at once, whe
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+const KEPT = 20; // channels whose messages are not asked for again
 /** What a screen says meanwhile, by `app.link`. When it is "lost" it offers app.retry(). */
 export const LINK = { again: "Connecting again…", lost: "Could not connect to guri" };
 
@@ -99,9 +99,12 @@ export function createApp(where, { state, quit }) {
 
   /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
   function load(channel) {
-    let thread = threads.get(channel);
-    if (channel === null || (thread && !thread.stale)) return thread?.loaded;
-    if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
+    if (channel === null) return;
+    const thread = threads.get(channel) ?? { messages: new Map(), arrived: false, stale: true };
+    threads.delete(channel); // the last one that was read goes last
+    threads.set(channel, thread);
+    if (threads.size > KEPT) threads.delete(threads.keys().next().value);
+    if (!thread.stale) return thread.loaded;
     thread.stale = false;
     const { messages } = thread; // another one takes its place when a jump leaves what it had
     const old = [...messages.keys()]; // they stay on the screen until the new ones are here
@@ -109,8 +112,8 @@ export function createApp(where, { state, quit }) {
       thread.arrived = true;
       if (thread.messages !== messages) return;
       Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
-      for (const id of old) messages.delete(id);
-      for (const message of found) if (!taken.has(message.id)) messages.set(message.id, message);
+      const newer = [...messages].filter(([id]) => id > (found.at(-1)?.id ?? 0) && !old.includes(id)); // came meanwhile
+      thread.messages = new Map([...found.filter(({ id }) => !taken.has(id)).map((message) => [message.id, message]), ...newer]); // another Map, so what was asked for before is not added to it
     }, ({ message, status }) => {
       if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
@@ -127,14 +130,14 @@ export function createApp(where, { state, quit }) {
   async function reach(channel, id) {
     await load(channel);
     await latest(channel);
-    const { messages } = threads.get(channel) ?? {};
-    while (messages && !messages.has(id)) {
-      const found = await gateway.call("GET /messages", { channel, before: Math.min(...messages.keys()) });
+    const thread = threads.get(channel);
+    while (thread && !thread.messages.has(id)) {
+      const found = await gateway.call("GET /messages", { channel, before: Math.min(...thread.messages.keys()) });
       if (!found.length || found.at(-1).id < id) break;
-      for (const message of found) messages.set(message.id, message);
+      for (const message of found) thread.messages.set(message.id, message);
       changed();
     }
-    return Boolean(messages?.has(id));
+    return Boolean(thread?.messages.has(id));
   }
 
   /**
@@ -143,13 +146,16 @@ export function createApp(where, { state, quit }) {
    */
   async function more(channel, isAbove) {
     const thread = threads.get(channel);
-    if (!thread?.arrived || thread.asking || (isAbove ? thread.isWhole : !thread.isCut)) return;
+    if (app.link || !thread?.arrived || thread.asking || thread.retryAt > Date.now() || (isAbove ? thread.isWhole : !thread.isCut)) return;
     const { messages } = thread;
     const ids = () => [...messages.keys()].sort((a, b) => a - b);
     Object.assign(thread, { asking: true, missed: false });
     const edge = isAbove ? { before: ids()[0] } : { after: ids().at(-1) };
-    const found = await gateway.call("GET /messages", { channel, ...edge }).finally(() => { thread.asking = false; });
-    if (threads.get(channel) !== thread || thread.messages !== messages) return;
+    const found = await gateway.call("GET /messages", { channel, ...edge }).catch(({ message, status }) => {
+      thread.retryAt = Date.now() + 5_000; // what is drawn again would ask at once, over and over
+      if (status) tell(message);
+    }).finally(() => { thread.asking = false; });
+    if (!found || threads.get(channel) !== thread || thread.messages !== messages) return;
     if (!found.length) Object.assign(thread, isAbove ? { isWhole: true } : { isCut: thread.missed });
     for (const message of found) if (!taken.has(message.id)) messages.set(message.id, message);
     const sorted = ids();
@@ -159,11 +165,12 @@ export function createApp(where, { state, quit }) {
       Object.assign(thread, isAbove ? { isCut: true } : { isWhole: false });
     }
     changed();
+    return true;
   }
 
   /** Back to the end of a conversation that has something below what is here. */
   function latest(channel) {
-    if (!threads.get(channel)?.isCut) return;
+    if (app.link || !threads.get(channel)?.isCut) return; // without a gateway what is here stays
     threads.delete(channel);
     return load(channel);
   }
@@ -318,6 +325,7 @@ export function createApp(where, { state, quit }) {
         await listen().catch(({ status }) => status === 401 && app.quit()); // the session was closed
       }
       app.link = "";
+      for (const thread of threads.values()) thread.retryAt = 0;
       tell(""); // what failed meanwhile
       app.onReconnect();
     });
@@ -437,9 +445,9 @@ export function createApp(where, { state, quit }) {
     loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
     jump,
-    /** Asks for what is above what a screen has of a conversation, or below. */
-    older: (channel) => more(channel, true).catch(({ message }) => tell(message)),
-    newer: (channel) => more(channel, false).catch(({ message }) => tell(message)),
+    /** Asks for what is above what a screen has of a conversation, or below. It gives true if something came of it. */
+    older: (channel) => more(channel, true),
+    newer: (channel) => more(channel, false),
     latest,
     /** Whether something is above what is here of a conversation, or below. */
     hasOlder: (channel) => threads.get(channel)?.isWhole === false,

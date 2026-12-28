@@ -1,6 +1,6 @@
 /** Of a long conversation only what is seen and a margin is drawn. */
 import { expect, test } from "bun:test";
-import { createWindowing } from "../../src/windowing.js";
+import { createWindowing } from "../../plugins/wui/windowing.js";
 
 const keys = Array.from({ length: 200_000 }, (_, i) => i);
 const drawn = (parts) => parts.filter(({ gap }) => gap === undefined).map(({ key }) => key);

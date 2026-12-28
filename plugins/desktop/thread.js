@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, previewOf, threadOf, workTexts, writtenBy, drawnOf } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, previewOf, threadOf, workTexts, writtenBy, cutOf } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
@@ -108,9 +108,8 @@ function sections(nodes) {
 export function threadTree(app, messages, { wide, picked, chosen, size, until, keeps, above, below, far, top, edits, opened, busyWith }) {
   const work = app.work(app.state.channel);
   const items = opened(threadOf(messages, Boolean(work))).filter(({ type }) => type !== "reply" || work); // one that is not drawn takes no place
-  const { from, to } = drawnOf(items, size, until);
-  const isCut = to < items.length || below; // what is below the last one that is drawn is not the end
-  const nodes = blocksOf(items.slice(from, to), Boolean(work) && !isCut).map((one) => {
+  const { items: drawn, above: isMore, isCut } = cutOf(items, { size, until, above, below });
+  const nodes = blocksOf(drawn, Boolean(work) && !isCut).map((one) => {
     const { key, type, message, again, asks, at } = one;
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
@@ -119,7 +118,7 @@ export function threadTree(app, messages, { wide, picked, chosen, size, until, k
     return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
-  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...((from > 0 || above) && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
+  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? emptyNode(app) : col({ maxw: wide, wide: true, together: true, key: "messages" },
         sections(nodes)))));
