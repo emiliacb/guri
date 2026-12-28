@@ -43,7 +43,7 @@ export function openWith({ find, isPublic: isOpen = isPublic }) {
       if (!found.length || !found.every(({ address }) => isOpen(address))) throw new Error(`${name} is not on the internet`);
       if (all) done(null, found);
       else done(null, found[0].address, found[0].family);
-    }).catch(done);
+    }).catch((error) => done(error));
   }
 
   function ask(url, { accept, signal }) {

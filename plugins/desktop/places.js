@@ -1,4 +1,4 @@
-/** What the person does with the parts of the sidebars: carries one, sends it somewhere with a menu and takes that back. */
+/** What the person does with the parts of the sidebars: carries one, sends it somewhere with a menu, and takes that back. */
 import { CORNER, FLOATING, row, text } from "./elements.js";
 
 const SAID_MS = 6000;

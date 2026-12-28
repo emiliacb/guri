@@ -227,7 +227,10 @@ function pageLines(view, width, on) {
  * @returns {boolean} whether the list over the text opened, where the keys go then
  */
 export function toggleTitles(place, { saved, save }, went) {
-  if (place.beside) return void save({ titlesClosed: !saved.titlesClosed }) ?? false;
+  if (place.beside) {
+    save({ titlesClosed: !saved.titlesClosed });
+    return false;
+  }
   place.titles = place.titles ? undefined : { since: went ?? "" };
   return Boolean(place.titles);
 }

@@ -15,7 +15,7 @@ const AROUND = 90; // what is not for it in a sidebar
 const ONLY = 46; // how high what chooses the agent is
 
 /** The key of what draws a row. */
-export const keyOf = ({ id, part, header }) => id === "me" ? id : `${part ? "work" : "row"} ${part && header ? part : id}`;
+export const keyOf = ({ id, part, header }) => ["me", "settings"].includes(id) ? id : `${part ? "work" : "row"} ${part && header ? part : id}`;
 
 const ringed = ({ chosen }) => chosen && { ring: true };
 const optionsOf = ({ id }, where, side) => ["options", id, where, side];

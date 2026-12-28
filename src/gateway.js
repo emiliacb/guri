@@ -234,7 +234,7 @@ export function openServices(guri) {
       }
     }
   };
-  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) void run(path);
 }
 
 /** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */

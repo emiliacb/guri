@@ -32,7 +32,7 @@ async function pagesFor({ call }) {
   const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
   const names = new Map([[ROOT, [""]]]); // of each page, with all the ones that what is above it had
   return pages.map((page) => {
-    const { id, path } = page;
+    const { path } = page;
     const [first, second] = named[nameOf(path)];
     const { was } = page;
     const parent = path.slice(0, path.lastIndexOf("/"));

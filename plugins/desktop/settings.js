@@ -5,7 +5,7 @@ import { signs } from "./keys.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });
@@ -215,13 +215,13 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     pick: (i, n) => save(shown[i], shown[i].change, shown[i].choices[n].value),
     other(i) {
-      const { title, other, change, value } = shown[i];
+      const { title, other, change } = shown[i];
       form.open({ title, label: "Save", fields: [{ name: "other", title: `Write ${other}`, type: "write", value: "" }], save: ({ other: given = "" }) => send({ title }, change, given) });
     },
     turn(i) {
       const option = shown[i];
       if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
-      else save(option, option.change, !option.value);
+      else void save(option, option.change, !option.value);
     },
     secret: (i) => ask(shown[i]),
     remove: (i) => ask({ title: shown[i].title, type: "secret", danger: true, ...shown[i].remove }),

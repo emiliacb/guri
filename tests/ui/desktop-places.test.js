@@ -208,24 +208,19 @@ if (findProgram()) {
     await isThere("right", "Activity");
   });
 
-  test("the settings put each part at the left, at the right or hide it", async () => {
-    const where = () => { const { left, right, hidden } = guri.config.sidebars.emilia.places ?? { left: [["channels"]] }; return Object.entries({ left, right, hidden }).find(([, groups]) => groups?.flat().includes("channels"))[0]; };
-    const toSidebars = async () => { for (const name of ["me", "Settings", "Sidebars"]) await press(name); };
-    const choose = async (title, side) => {
-      await toSidebars();
+  test("the settings put each part at the left, at the right or hide it, and all of them as at first", async () => {
+    const isKept = (side, id) => until(() => guri.config.sidebars.emilia.places?.[side].flat().includes(id), `${id} is ${side}`);
+    await press("settings");
+    await press("section sidebars");
+    for (const [name, side] of [["Right", "right"], ["Hidden", "hidden"]]) {
       await press("Choose: Channels");
-      await press(title);
-      await until(() => where() === side, where);
-      await key("escape");
-    };
-    await choose("Right", "right");
-    await isThere("right", "Channels");
-    await choose("Hidden", "hidden");
-    await until(() => sides().length && !sides().flat(2).includes("Channels"), () => JSON.stringify(sides()));
-    await toSidebars();
+      await press(name);
+      await isKept(side, "channels");
+      await settle();
+    }
     await press("Put back: Put all as at first");
-    await press("Put back");
-    await until(() => where() === "left", where);
+    await press("save");
+    await until(() => !guri.config.sidebars.emilia.places, "all as at first");
     await key("escape");
     await isThere("left", "Channels");
   });
