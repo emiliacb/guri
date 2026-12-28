@@ -13,6 +13,10 @@ const stays = (words) => `[...document.querySelectorAll("#thread .message.asked"
 
 /** Scrolls until the top of the screen is this far past where a message begins. */
 async function past(words, by) {
+  for (let i = 0; i < 20 && !await value(`Boolean(${stays(words)})`); i++) { // only what is near is drawn
+    await value('document.querySelector("#scroll").scrollTop -= 1000');
+    await frames();
+  }
   await value(`((scroll, section) => { scroll.scrollTop += section.getBoundingClientRect().top - scroll.getBoundingClientRect().top + ${by}; })(document.querySelector("#scroll"), ${stays(words)}.parentElement)`);
   await frames();
 }
@@ -60,6 +64,9 @@ test("it stays in step while the answer under it grows, and when the window chan
   const talk = (author, text) => guri.dispatch({ channel: guri.channelId("sales"), author, content: { text } });
   talk("emilia", paragraphs(5, "a late question"));
   talk("guri", "it starts");
+  await Bun.sleep(300);
+  await value('document.querySelector("#scroll").scrollTop = 1e9'); // only what is near is drawn
+  await frames();
   await until(() => value(`Boolean(${stays("a late question")})`), "it is there");
   const moved = async (by) => {
     await past("a late question", by);
