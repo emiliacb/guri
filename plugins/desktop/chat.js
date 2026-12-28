@@ -76,7 +76,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, naming, previews, redraw, saved, save });
+  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save });
   let focused = true;
   let queued = false;
   let closed = false;
@@ -315,7 +315,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
-  const retitle = createRetitle(app);
+  const retitle = createRetitle();
 
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),

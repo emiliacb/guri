@@ -1,5 +1,5 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, placeBefore } from "guri/ui";
+import { addressOf, headingStart, placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
@@ -12,7 +12,7 @@ const BESIDE = 960; // the narrowest center with the titles of a page at its sid
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, naming, previews, redraw, saved, save }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, writer, naming, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -112,7 +112,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.rest();
       center.follow(to);
     },
-    write: writing.start,
+    write() {
+      if (titles.was[2]) writer.beginAt(headingStart(app.state.half?.[center.shown().page.text.id]?.written ?? center.shown().page.text.content.text, marked())); // where one was reading
+      writing.start();
+    },
     async done() {
       const { channel } = app.state;
       if (!await writing.save(center.shown().page.text) || app.state.channel !== channel) return redraw(); // it stays written, or another thing is seen
