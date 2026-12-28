@@ -100,7 +100,7 @@ impl Places {
         let box_ = &self.sides[side];
         let (x, y) = (x - self.left_of(side, box_.out.x), y - self.top(side) + box_.at);
         let part = self.parts.iter().filter(|part| part.group.side == side && !part.is_hole).rfind(|part| y >= part.y.x && y < part.y.x + part.size())?;
-        if y >= part.y.x + ROW {
+        if part.group.bare || y >= part.y.x + ROW {
             return None;
         }
         let tab = part.tabs.iter().find(|tab| part.group.titled && x >= tab.x && x < tab.x + tab.w);
@@ -422,7 +422,7 @@ impl Places {
         let end = below.map_or(self.sides[part.group.side].end.x, |below| below.y.x - below.air); // where it is now, also halfway
         let mut past = Past::default();
         past.add([0.0, y], clock);
-        self.pull = Some(Pull { key: part.key, had: (end - part.y.x - ROW - SPACE).max(0.0), from: y, y, past });
+        self.pull = Some(Pull { key: part.key, had: (end - part.y.x - part.group.head()).max(0.0), from: y, y, past });
     }
 
     fn tug(&mut self) {

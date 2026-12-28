@@ -26,6 +26,7 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
 #chat > #right .top { display: none; }
 #chat > #right .list { margin-top: 10px; } /* its first title is on the line of the header */
+#chat > #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; } /* and so are the avatars, without one */
 
 /* Every row of the two sidebars is as high, as far from the next one and from the two edges, and one level more inside is one step more to the right. */
 :is(nav, .fly) { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
@@ -34,6 +35,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
+.view-link .turn { margin-right: 4px; }
+.view-link .part-more:has(+ .turn:not([hidden])) { margin-right: 0; }
 
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
@@ -45,7 +48,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lead { display: grid; flex: none; place-items: center; width: 20px; color: var(--faint); }
 .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.about { flex: 1 10 0; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.row-text { flex: 1 10 0; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .row .news { margin: 0 8px 0 4px; }
 .acts { display: flex; flex: none; padding-right: 4px; }
 .act { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--corner-small); color: var(--quiet); }
@@ -117,6 +120,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .parts-move :is(.part-of, .parts-end) { will-change: transform; }
 .part-in { position: relative; }
 .part-body { margin-top: var(--gap); overflow: hidden; }
+.part-top.bare { display: none; }
+.part-top.bare + .part-body { margin-top: 0; }
 .part-body.rolls { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 
 .part-top { position: relative; display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; }
@@ -179,6 +184,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .part-more { visibility: hidden; }
+  .view-link:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
   .titled:hover .part-turn { opacity: 1; }
@@ -201,6 +207,10 @@ nav:not(.drawer > nav) .hide { display: none; }
   .start { min-width: 40px; min-height: 40px; }
   .me { padding: 9px 8px; }
   nav { font-size: 15px; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
+  .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
+  .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 }
 
 /* ─── On a phone, what is touched is at the bottom, over the list ─── */
@@ -221,6 +231,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
   .view-link .open { gap: 12px; padding-left: 14px; }
+  .view-link .turn { margin-right: 0; }
   .root .back { margin-left: 4px; }
   .root .open { padding-left: 2px; }
   .plain { padding: 0 0 0 12px; }

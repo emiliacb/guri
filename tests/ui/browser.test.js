@@ -70,7 +70,7 @@ test("the private conversations are under the channels, and Space opens one and 
   await press("ArrowLeft");
   for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title
   await shows("direct", ">ana,guri,helper");
-  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Favorites,Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
   for (let i = 0; i < 4; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");
@@ -118,11 +118,13 @@ test("a channel is dragged to another place, without a status that is not seen t
   await press("d", "d");
   expect(await value('document.querySelector("#field").value')).toBe("d");
   await press("Backspace");
-  const [start, end] = [await boxOf("sales"), await boxOf("terminal")];
+  const start = await boxOf("sales");
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y + 8 });
-  await mouse("mouseMoved", { ...start, y: end.y + 60 });
-  await mouse("mouseReleased", { ...start, y: end.y + 60 });
+  await Bun.sleep(400); // Favorites comes over them
+  const end = await boxOf("trip");
+  await mouse("mouseMoved", { ...start, y: end.y + 10 });
+  await mouse("mouseReleased", { ...start, y: end.y + 10 });
   await shows("left", "terminal,·trip,sales");
   expect(guri.channelRows().filter(({ status }) => status).map(({ path }) => path)).toEqual(["terminal"]);
 });
@@ -245,12 +247,12 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(views.asked).toEqual([]);
 
   await unfold("Notes");
-  await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
+  await shows("left", "·▾ doing,·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
   expect(await value('document.querySelector("#left .name b")')).toBeNull();
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
   await shot("notes");
   await mouse("mouseMoved", await value('(() => { const { x, y } = document.querySelector("#left .chosen .extra").getBoundingClientRect(); return { x: x + 4, y: y + 4 }; })()'), "none");
   await until(() => value('document.querySelector(".tooltip[data-open]")?.textContent === "throw awayx"'), "what the button does");
@@ -262,7 +264,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await until(() => value('!document.querySelector("ui-dialog")'), "no question");
   expect(views.done).toEqual([]);
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
   await press("x", "x");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");
   await still();
@@ -273,11 +275,11 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(await value("document.activeElement.id")).toBe("field");
 
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
   await press("ArrowRight");
-  await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,·the brand,▾ errands,go to sales");
+  await shows("left", "·▾ doing,>·milk <b>now</b>\x1b[2J,··the brand,·▾ errands,·go to sales");
   await press("ArrowLeft");
-  await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,▾ errands,go to sales");
+  await shows("left", "·▾ doing,>·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
   await press("Escape");
   await unfold("Empty");
   await has("#left .note", "Nothing here yet");
