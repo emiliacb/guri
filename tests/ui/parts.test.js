@@ -19,7 +19,7 @@ const kept = () => guri.config.sidebars?.emilia?.places;
 async function reset() {
   await press("Escape");
   guri.config.sidebars = {};
-  guri.editChannel(guri.channelId("sales"), { favorite: true }, "emilia");
+  guri.editChannel(guri.channelId("place-7"), { favorite: true }, "emilia");
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   await shows(FIRST);
   await still();
@@ -48,7 +48,7 @@ beforeAll(async () => {
   await open();
   await size(1300, 900);
   await login();
-  guri.editChannel(guri.channelId("sales"), { favorite: true }, "emilia");
+  guri.editChannel(guri.channelId("place-7"), { favorite: true }, "emilia");
   await shows(FIRST);
 }, 30_000);
 afterAll(close);

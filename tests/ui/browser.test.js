@@ -245,7 +245,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(views.asked).toEqual([]);
 
   await unfold("Notes");
-  await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
+  await shows("left", "·▾ doing,·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
   expect(await value('document.querySelector("#left .name b")')).toBeNull();
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");
