@@ -215,6 +215,15 @@ test("what was left in the settings under a name does not win over the channel t
   expect(guri.isIn("ana", "a/salaries")).toBe(false);
 });
 
+test("a channel that takes a name that was already private is private, with the rest of its settings", () => {
+  const guri = createChannels();
+  guri.join("a", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { a: { bots: [] }, pay: { private: true, bots: ["guri"] }, "pay/may": { private: true } } });
+  guri.rename(guri.channelId("a"), "pay", "emilia");
+  expect(guri.config.channels).toEqual({ pay: { private: true, bots: [] }, "pay/may": { private: true } });
+  expect(guri.isPrivate("pay")).toBe(true);
+});
+
 test("a new channel does not get the settings that another one left under its name", async () => {
   const guri = createChannels();
   const left = { "a/pay": { private: false, bots: ["guri"] }, "a/pay/may": { private: false }, d: { private: false, bots: ["guri"] }, e: { private: true, bots: ["guri"] }, "guri/emilia/trip": { private: false }, b: { private: true } };
