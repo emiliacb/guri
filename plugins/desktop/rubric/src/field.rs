@@ -814,7 +814,7 @@ impl Words {
 
 fn font(whole: &Style, theme: &Theme) -> TextStyle {
     let size = theme.size * whole.size;
-    TextStyle::new(size, whole.weight).family(theme.font).lh((size * theme.height).round())
+    TextStyle::new(size, whole.weight).family(theme.font).lh(size * theme.height)
 }
 
 fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &Places, colors: &Colors) -> Words {
@@ -891,7 +891,7 @@ const NARROW: f32 = 2.5;
 fn row<S: HasField>(field: &Field, index: usize, first: usize, columns: &Columns, whole: &Style, places: &Places, colors: &Colors) -> El {
     let (note, theme) = (&field.note, &field.theme);
     let id = note.lines[index].id;
-    let height = (theme.size * whole.size * theme.height).round();
+    let height = (theme.size * whole.size * theme.height).floor(); // a cursor higher than its line would make it higher
     let cells = field.cells(index);
     let cursor = (places.cursor.0 == index && field.is_focused).then(|| cell_at(&cells, places.cursor.1));
     let around = theme.size * SIDE * 2.0 + 2.0; // with room for the borders, so that the words do not fold
@@ -902,7 +902,7 @@ fn row<S: HasField>(field: &Field, index: usize, first: usize, columns: &Columns
             let (at, start) = (words.cursor, words.start);
             let shows_cursor = cursor == Some(column);
             if shows_cursor {
-                words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(at, colors.accent)));
+                words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(at, colors.accent).caret_width(1.0)));
             }
             let drawn = words.draw(format!("{id}:{column}"), whole, theme, colors).w_full();
             places.mark::<S>(field, drawn, at, start, shows_cursor, height)
@@ -991,7 +991,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
     let pictures = field.shown(index, &look);
     let theme = field.theme;
     let size = theme.size * whole.size;
-    let height = (size * theme.height).round();
+    let height = size * theme.height;
     if whole.is_row && !field.shows_marks {
         let (first, columns) = columns(field, index, places, colors);
         if index != first + 1 {
@@ -1009,7 +1009,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
 
     let shows_cursor = places.cursor.0 == index && field.is_focused;
     if shows_cursor {
-        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent)));
+        words.highlights.extend((!field.hides_cursor.get()).then(|| TextHighlight::caret(cursor, colors.accent).caret_width(1.0)));
     }
     let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });
     for (at, sign) in signs {
@@ -1023,8 +1023,8 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
         let ([width, height], drawn) = field.draw_picture(picture);
         line = line.inline(at, InlineBox::new(width, height).align(InlineAlign::TextTop), drawn);
     }
-    // As high as its line, so that this is seen whole. In small letters that would make the line higher.
-    let tall = if size < theme.size { height - 2.0 } else { height };
+    // As high as its line, so that this is seen whole. In small letters, or in a line that is not of whole points, that would make the line higher.
+    let tall = if size < theme.size || height.fract() > 0.0 { height - 2.0 } else { height };
     line = places.mark::<S>(field, line, cursor, start, shows_cursor, tall);
     if let Some(fill) = whole.fill {
         // Lines that follow each other are one block, with round corners at its ends.
@@ -1088,7 +1088,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
         (None, None) => place.h_full().scroll(ScrollSpec::default()),
     };
     let is_empty = field.composed.is_empty() && note.lines.len() == 1 && note.lines[0].text.is_empty();
-    let font = TextStyle::new(theme.size, 400.0).family(theme.font).lh((theme.size * theme.height).round());
+    let font = TextStyle::new(theme.size, 400.0).family(theme.font).lh(theme.size * theme.height);
     let hint = is_empty.then(|| rune::text(field.hint.as_str()).font(font).color(colors.quiet).truncate().pin(Some(0.0), Some(0.0), Some(0.0), None));
     place
         .padding(theme.padding)
