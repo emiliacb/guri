@@ -10,10 +10,6 @@ function wordsNode(app, { items, chosen }) {
 
 const MARKS = { failed: "bad", starting: "accent", waking: "accent" };
 
-/**
- * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
- */
 /** The button of the computer, apart from the rest because its words count the seconds while one starts. */
 export function machineTree(app) {
   const computer = app.computer();
@@ -23,6 +19,10 @@ export function machineTree(app) {
   return computer.mark ? { ...button, in: [...button.in, dot(MARKS[computer.mark] ?? "quiet", { pin: [3, 3, null, null], w: 6, h: 6, radius: 3 })] } : button;
 }
 
+/**
+ * @param {any} app
+ * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
+ */
 export function composerTree(app, { written, words, waiting, far, hint, quoted, over, ways = [], away, wide, tall }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);

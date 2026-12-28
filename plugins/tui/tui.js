@@ -307,6 +307,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
     options.push(...quoted, ...pieces);
+    const computer = app.computer();
+    moves = computer?.moves;
+    // why it did not start is read only here, so all of it is
+    if (!view) options.push(...(computer?.lines.slice(0, computer.failed) ?? []).flatMap((text) => wrap(clean(text), width).map((row) => paint(31, row))));
     const over = data.over(Math.floor((height - size) / 2));
     const under = 1 + over.length; // the row where the conversation starts
     const room = Math.max(0, height - size - under - 1 - options.length);
@@ -319,8 +323,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
-    const computer = app.computer();
-    moves = computer?.moves;
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -369,8 +371,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else if (state.notice) status.push(notice(state.notice));
     else {
-      const said = computer && !view && !did ? short(clean(computer.lines.join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
-      if (said) status.push(paint(computer.mark === "failed" ? 31 : 90, said), "  ");
+      const said = computer && !view && !did ? short(clean(computer.lines.slice(computer.failed).join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
+      if (said) status.push(paint(90, said), "  ");
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
     }
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });

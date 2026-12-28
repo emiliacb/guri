@@ -53,6 +53,8 @@ test("the terminal says what a machine does in the place of the work, and over t
   await sees("Waking up the computer of guri · ");
   await does("failed", { text: "there is no\x1b[2J money" });
   await sees("The computer of guri did not start: there is no money");
+  await does("failed", { text: `${"the account cannot start one more ".repeat(6)}until somebody pays` });
+  await sees("until somebody pays"); // all of the reason, however long
   await press("#sales\r");
   await until(() => !shown().includes("computer"));
   await press("#terminal\r");
