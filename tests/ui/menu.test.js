@@ -96,9 +96,13 @@ test("each thing of the menu does what it says", async () => {
   await shows("left", "sales,terminal,·from the menu,·trip");
   await write("#sales");
   await opens("#sales");
+  await shows("left", "sales,terminal"); // only the way to what is open is unfolded
+  await still();
   await mouse("mouseMoved", await boxOf("terminal"), "none"); // the arrow is seen when the mouse is there
-  await clickOn("#left .channel:hover .turn", "");
-  await shows("left", "sales,terminal");
+  for (const seen of ["sales,terminal,·from the menu,·trip", "sales,terminal"]) {
+    await clickOn("#left .channel:hover .turn", "");
+    await shows("left", seen);
+  }
   await until(() => value('document.activeElement.id === "field"'), "the text has the keys");
 
   await rightClick("terminal");
