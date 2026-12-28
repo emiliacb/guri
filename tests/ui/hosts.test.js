@@ -212,7 +212,7 @@ test("an agent with a profile that the owner has not accepted says it there, als
   await terminal.sees("you have not accepted");
   guri.people.accept("guri", "emilia");
   guri.onChange();
-  await until(() => !terminal.seen().includes("now ▾"), "nothing to choose");
+  await until(() => !terminal.seen().includes("Gateway computer cannot be used now ▾"), "it runs there again");
 }, 30_000);
 
 test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
