@@ -43,7 +43,7 @@ export const wrong = (message, more) => Object.assign(new Fatal(message), more);
 /** @returns {string} the origin of the Sentry of this guri, which only config.json changes */
 export function homeOf({ url = HOME } = {}) {
   const { protocol, hostname, origin } = URL.canParse(url) ? new URL(url) : {};
-  if (protocol !== "https:" && !(protocol === "http:" && HERE.includes(hostname))) throw wrong('"url" in "sentry" of config.json has to be an address with https');
+  if (protocol !== "https:" && !(protocol === "http:" && HERE.includes(hostname))) throw wrong("The address of Sentry, in the page of Sentry of the settings, has to have https");
   return origin;
 }
 

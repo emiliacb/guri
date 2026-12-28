@@ -4,7 +4,7 @@
  */
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { NAME_CHARS } from "./client.js";
+import { NAME_CHARS, isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
 
@@ -62,7 +62,7 @@ function changeConfig(guri, change) {
   let config;
   try { config = JSON.parse(text); } catch (error) { throw new Fatal(`config.json cannot be read, so nothing changed: ${error.message}`, 409); }
   change(config);
-  for (const name of ["plugins", "shortcuts"]) if (!Object.keys(config[name] ?? {}).length) delete config[name];
+  for (const name of ["plugins", "shortcuts", "server"]) if (!Object.keys(config[name] ?? {}).length) delete config[name];
   writeConfig(path, config, text);
   guri.readConfig();
   guri.onSettings();
@@ -100,7 +100,21 @@ export function setName(guri, name = "") {
   changeConfig(guri, (config) => {
     const { name: _, ...server } = config.server ?? {};
     config.server = given ? { ...server, name: given } : server;
-    if (!Object.keys(config.server).length) delete config.server;
+  });
+}
+
+/** The address that people open, or several split with commas. The web does not open with one that is not safe, so it is never written. */
+export function setUrl(guri, url = "") {
+  const given = String(url).split(",").map((one) => one.trim()).filter(Boolean);
+  const origins = given.map((one) => {
+    const { protocol, origin } = URL.canParse(one) ? new URL(one) : {};
+    if (protocol !== "http:" && protocol !== "https:") throw new Fatal(`${one} is not an address of the web: write it like https://guri.example.com`, 400);
+    if (!isSafe(origin)) throw new Fatal(`${one} has to be an address with https, or one of this computer`, 400);
+    return origin;
+  });
+  changeConfig(guri, (config) => {
+    const { url: _, ...server } = config.server ?? {};
+    config.server = origins.length ? { ...server, url: origins.length > 1 ? origins : origins[0] } : server;
   });
 }
 

@@ -9,11 +9,7 @@ A bucket in the computer of the gateway, for the plugins that keep files in one,
 ## Turning it on
 
 1. Install Garage 2.3 or later. In a Mac, `brew install garage`. In Linux it is one file, [from its releases](https://garagehq.deuxfleurs.fr/download/), in a folder of the PATH. guri never downloads it.
-2. Add this to `config.json`, and open the gateway again:
-
-```json
-"plugins": { "own-bucket": {} }
-```
+2. Turn on Bucket of your own in Settings, Plugins, and open the gateway again.
 
 guri makes the bucket and its keys, and starts and stops Garage with the gateway. If it falls it starts again, and the owner reads why. The settings say whether it is on. Garage asks for 1 GB of memory.
 

@@ -12,7 +12,7 @@ Open the settings, in Team, choose the agent and then Connect to GitHub. If the 
 
 Then ask the agent in your own words: "open a pull request in website that fixes the typo". To choose other repositories later, open the address that is in the settings of the agent.
 
-GitHub never has to reach the gateway, only your browser does, so it works on your own computer with nothing open to the internet. The gateway needs an address for that browser: `server.listen` in `config.json`, and `server.url` if you open guri from another computer. The settings say it when it is missing.
+GitHub never has to reach the gateway, only your browser does, so it works on your own computer with nothing open to the internet. The gateway needs an address for that browser: its web, and its address in Advanced of the settings if you open guri from another computer. The settings say it when it is missing.
 
 `git` 2.31 or later, and `gh`, have to be where the commands of the agent run.
 
