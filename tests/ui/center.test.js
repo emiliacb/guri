@@ -403,7 +403,7 @@ test("a page is deleted from its options, once it is asked, and the ones inside 
   await press("\r");
   await sees("The 2 pages inside it go");
   await click("Delete", { after: "╭" });
-  await until(() => !guri.config.channels["wiki/museums"] && guri.config.channels["wiki/blue"] && guri.config.channels["wiki/small"]);
+  await until(() => !guri.exists("wiki/museums") && guri.exists("wiki/blue") && guri.exists("wiki/small"));
   await press("#wiki/blue\r");
   await sees("◧ Wiki/Blue");
 });

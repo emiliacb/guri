@@ -4,11 +4,11 @@ import { machineText, queueText } from "./machines.js";
 
 const SOON_MS = 2_000; // what an agent needs to read a message when it does nothing else
 
-/** What an agent does and for how long, apart because only the second one moves. @returns {[string, string]} */
-export function workTexts({ machine, tool, type, queued }, ms) {
-  if (queued) return [queueText(queued), ""];
-  if (machine) return [machineText(machine), ""];
-  return [tool ? `Using ${tool}` : type === "command" ? "Working" : "Thinking", `· ${lasted(ms, 1)}`];
+/** What an agent does and for how long, apart because only the second one moves. `now` is the time in the gateway. @returns {[string, string]} */
+export function workTexts({ machine, tool, type, queued, since = 0 }, now) {
+  if (queued) return [queueText(queued, now), ""];
+  if (machine) return [machineText(machine, now), ""];
+  return [tool ? `Using ${tool}` : type === "command" ? "Working" : "Thinking", `· ${lasted(now - since, 1)}`];
 }
 
 /**
@@ -60,6 +60,5 @@ export function createWork(app, redraw, onEnd = () => {}) {
         if (work) started.set(place.id, work.bot);
       }
     },
-    lasts: (channel) => Date.now() - (app.work(channel)?.since ?? Date.now()),
   };
 }

@@ -71,7 +71,7 @@ test("a page that is emptied is saved, and says that there is nothing", async ()
   expect([page.body.text, errors]).toEqual(["", []]);
 });
 
-test("at every width the title, the bar and the text start in one column, and the formats are in one line", async () => {
+test("at every width the title, the words of the bar and the text start in one column, and the formats are in one line", async () => {
   await value('location.hash = "#/channels/wiki/long"');
   await has(".wiki h1", "Long");
   await click(".turns .mode");
@@ -79,7 +79,7 @@ test("at every width the title, the bar and the text start in one column, and th
   for (const [width, height, mobile] of [[1440, 900], [1024, 700], [700, 700], [390, 760, true]]) {
     await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Boolean(mobile) });
     await Bun.sleep(300);
-    const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".page-bar"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
+    const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".page-bar .kind > span"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
     const [title, text, kind, lines, over] = await measure();
     expect([width, title - text]).toEqual([width, 0]);
     if (mobile) continue; // its formats are over the keyboard, in a line that is scrolled

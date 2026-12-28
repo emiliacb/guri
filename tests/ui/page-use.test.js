@@ -56,3 +56,19 @@ test("what says that a page is archived is in the column of its text", async () 
   const left = (selector) => value(`document.querySelector("${selector}").getBoundingClientRect().x`);
   expect(await left(".wiki .archived span")).toBe(await left(".wiki h1"));
 });
+
+test("a page is deleted from its options, once it is asked, and the one inside it goes one level up", async () => {
+  await guri.call("POST /wiki/pages", { name: "trip" }, person);
+  guri.create("wiki/trip/food", "emilia");
+  await click("#left .row .open", "Trip");
+  await has(".wiki h1", "Trip");
+  await click("#header [aria-label='What to do with it']");
+  await click(".menu .item", "Delete");
+  await has(".dialog", "Delete Trip? Its text and all its versions go, and cannot be brought back. The page inside it goes one level up");
+  await click(".dialog button", "Delete");
+  await until(() => !guri.exists("wiki/trip") && guri.exists("wiki/food"), "it is deleted");
+  await click("#left .row .open", "Food");
+  await has(".wiki h1", "Food");
+  expect(await value('document.querySelector("#header h1").textContent')).toBe("Wiki/Food");
+  expect(errors).toEqual([]);
+});

@@ -13,7 +13,7 @@ Talk with the bots by email. guri has an address, you write to it from yours, an
 
 It can also have `user`, if you do not log in with the address, `folder` ("INBOX"), `seconds` between one look and the next (20), `imap_port` (993), `smtp_port` (465), more than one `authserv` in a list, and `ca`, a file with the authority that signs the certificate of your own server.
 
-Without `email` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
+While it is off the plugin does nothing and asks for nothing.
 
 ## Writing to it
 

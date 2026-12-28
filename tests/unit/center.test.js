@@ -177,6 +177,14 @@ test("the wiki opens the last page that the person opened, unless they went some
   data["GET /wiki"].pages = pages;
 });
 
+test("a list with nothing to choose does not ask to choose", () => {
+  for (const [hasRows, note] of [[true, "Choose one at the left."], [false, ""]]) {
+    center = createCenter({ app, column: () => ({ id: "channels", title: "Channels", list: true, isBeside: true, hasRows }), redraw() {} });
+    app.state.center = { path: "channels" };
+    expect(center.shown()).toMatchObject({ kind: "places", note });
+  }
+});
+
 test("a page can be asked for while something else is in the center", async () => {
   center.open("GET /board");
   center.ask();

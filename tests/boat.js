@@ -225,4 +225,4 @@ export function watch(guri, person = "emilia", channel = "terminal") {
   };
   return seen;
 }
-export const lines = (seen) => machineLines(seen.at(-1)).map(({ text }) => text);
+export const lines = (seen) => machineLines(seen.at(-1), Date.now()).map(({ text }) => text);

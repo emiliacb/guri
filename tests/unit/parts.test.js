@@ -19,7 +19,7 @@ beforeEach(() => {
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
-    state: { channel: 5, person: "emilia" }, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
+    state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); };
@@ -336,9 +336,12 @@ test("a list among the links is a row that opens it in the center, with what it 
     expect([seen(), did.at(-1)]).toEqual([[false, false, undefined, "opens it", []], `view ${id}`]);
     app.state.center = { path: id };
     const { rows, current } = sides.sidebar("left");
-    expect([rows[current].of, sides.column(), titles("column")]).toMatchObject([id, { id, isBeside: true }, wanted]);
+    expect([rows[current].of, sides.column(), titles("column")]).toMatchObject([id, { id, isBeside: true, hasRows: true }, wanted]);
     app.state.center = undefined;
   }
+  me.sidebars = { favorites: [], places: { left: [["favorites"]], links: ["favorites"] } };
+  app.state.center = { path: "favorites" };
+  expect(sides.column()).toMatchObject({ id: "favorites", hasRows: false });
 });
 
 test("the column has the places around what is open, and a list of a side has none", () => {

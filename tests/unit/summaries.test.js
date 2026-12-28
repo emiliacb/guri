@@ -1,7 +1,7 @@
 /** The summaries of the board, with a model that is not real. */
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { newKey } from "../../src/sealed.js";
-import { addPlugin, client, createData, createGateway, provider, settle, until } from "../setup.js";
+import { addPlugin, client, close, createData, createGateway, provider, settle, until } from "../setup.js";
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
@@ -25,7 +25,10 @@ async function start({ key } = {}) {
   guri = createGateway(dir);
   return client(guri).login("emilia");
 }
-afterEach(() => guri.close());
+afterEach(() => {
+  setSystemTime();
+  guri.close();
+});
 
 async function add(name, answers, person = "emilia") {
   provider.at[`guri/${person}/${name}`] = answers;
@@ -42,7 +45,7 @@ const noteOf = async (who, name) => (await cards(who)).find(({ title }) => title
 const says = async (who, name, note) => { let now; await until(async () => (now = await noteOf(who, name)) === note, () => `${note}, and not ${now}`); };
 const dataOf = ({ messages }) => JSON.parse(messages[0].content);
 
-test("a card says what the model wrote, which only gets the last messages, as data and without tools", async () => {
+test("a card says what the model wrote, which only gets the last message, as data and without tools", async () => {
   const emilia = await start();
   const wait = Promise.withResolvers();
   answer = () => wait.promise;
@@ -51,7 +54,7 @@ test("a card says what the model wrote, which only gets the last messages, as da
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ model: "haiku", tools: [], effort: "low" });
   expect(asked[0].messages).toHaveLength(1);
-  expect(dataOf(asked[0])).toEqual({ goal: "trip is right", now: `done: ${long("The hotel is booked")}`, messages: [{ from: "emilia", text: expect.any(String) }, { from: "guri", text: "ok" }] });
+  expect(dataOf(asked[0])).toEqual({ goal: "trip is right", message: { from: "guri", text: "ok" } });
   wait.resolve(said(" It booked\nthe hotel "));
   await says(emilia, "trip", "It booked the hotel");
 });
@@ -68,10 +71,60 @@ test("it is written again only when there is something new, and never twice at o
   await write("trip", "the blue one", done("breakfast"));
   expect(await noteOf(emilia, "trip")).toBe("summary 1"); // until the next one is there
   await says(emilia, "trip", "summary 2");
-  expect(dataOf(asked[1]).messages.map(({ text }) => text).slice(1)).toEqual(["ok", "the blue one", "ok"]);
   await cards(emilia);
   expect(asked).toHaveLength(2);
   expect(guri.logOf("messages", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
+});
+
+test("only another last message or an edit of it asks again: not its goal, its state nor another start", async () => {
+  let emilia = await start();
+  await add("trip", done("hotel"));
+  await cards(emilia);
+  await says(emilia, "trip", "a summary");
+  const id = guri.channelId("guri/emilia/trip");
+  const looks = async (times) => {
+    for (let again = 0; again < 3; again++) { await cards(emilia); await Bun.sleep(20); }
+    expect(asked).toHaveLength(times);
+  };
+  await emilia.ask(`PATCH /channels/${id}`, { goal: "another goal" });
+  await looks(1);
+  await emilia.ask(`PATCH /channels/${id}`, { status: "in progress" });
+  await emilia.ask(`PATCH /channels/${id}`, { status: "done" });
+  await settle(guri);
+  await looks(1);
+
+  const last = guri.find("c.id = ? AND m.content ->> '$.text' = 'ok'", id).at(-1);
+  guri.alter(last.id, { text: "the hotel and the train" });
+  await looks(2);
+  expect(dataOf(asked[1])).toEqual({ goal: "another goal", message: { from: "guri", text: "the hotel and the train" } });
+
+  const { dir } = guri;
+  guri.close();
+  close(guri);
+  guri = createGateway(dir);
+  emilia = await client(guri).login("emilia");
+  await looks(2);
+});
+
+test("when a wait ends, what guri writes to the agent is not the last message", async () => {
+  const emilia = await start();
+  const time = Math.ceil(Date.now() / 60_000) * 60_000 + 3_600_000;
+  await add("trip", [call("chat/wait", { until: new Date(time).toISOString().slice(0, 16) }), "I look again in an hour"]);
+  await cards(emilia);
+  expect(asked).toEqual([]);
+
+  const thinking = Promise.withResolvers();
+  provider.at["guri/emilia/trip"] = [thinking.promise];
+  setSystemTime(new Date(time));
+  guri.pump();
+  const texts = () => guri.find("m.channel = ?", guri.channelId("guri/emilia/trip")).map(({ content }) => content.text);
+  await until(() => texts().at(-1)?.startsWith("The time that this chat waited for came"));
+  await cards(emilia);
+  await says(emilia, "trip", "a summary");
+  await cards(emilia);
+  expect(asked.map((request) => dataOf(request).message)).toEqual([{ from: "guri", text: "I look again in an hour" }]);
+  thinking.resolve("ok");
+  await settle(guri);
 });
 
 test("a few at a time, and the screens ask for the board again when one is there", async () => {
@@ -137,7 +190,6 @@ test("one without anything said, or with a short result, needs no model", async 
 
   await add("page", [call("chat/done", { result: "a long result ".repeat(20) }), "ok"]);
   await says(emilia, "page", "a summary");
-  expect(dataOf(asked[0]).now).toStartWith("done: a long result");
 
   provider.at["guri/emilia/slow"] = [new Promise(() => {})];
   guri.create("@guri/slow", "emilia", "emilia", "it ends");
@@ -149,8 +201,8 @@ test("nobody gets a summary of what they cannot read, and the model neither", as
   const emilia = await start();
   const ana = await client(guri).login("ana");
   answer = ({ messages }) => said(`about ${messages[0].content.includes("blue house") ? "the blue house" : "the red car"}`);
-  await add("house", [[["call", { path: "GET /channels", input: "{}" }]], ...done("I saw the blue house")]);
-  await add("car", done("I saw the red car"), "ana");
+  await add("house", [[["call", { path: "GET /channels", input: "{}" }]], done("house")[0], "I saw the blue house"]);
+  await add("car", [done("car")[0], "I saw the red car"], "ana");
   await says(emilia, "house", "about the blue house");
   await says(ana, "car", "about the red car");
   expect((await cards(emilia)).map(({ title }) => title)).toEqual(["house"]);
@@ -159,8 +211,7 @@ test("nobody gets a summary of what they cannot read, and the model neither", as
 
   const readable = async (who, name) => (await who.ask("GET /messages")).filter(({ channel }) => channel === guri.channelId(name)).map(({ content }) => content.text);
   for (const [who, name, i] of [[emilia, "guri/emilia/house", 0], [ana, "guri/ana/car", 1]]) {
-    const texts = await readable(who, name);
-    for (const { text } of dataOf(asked[i]).messages) expect(texts).toContain(text);
+    expect(await readable(who, name)).toContain(dataOf(asked[i]).message.text);
   }
   // What only one of the people of a channel is told of is in no summary.
   guri.dispatch({ channel: guri.channelId("guri/emilia/house"), author: "guri", content: { text: "opened a secret", child: guri.channelId("guri/ana/car") } });

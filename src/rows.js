@@ -103,7 +103,7 @@ export function seenBy(guri, person) {
     const progress = guri.chats.rowOf(row.id);
     if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
-  const hearers = guri.offers.inEach(channel);
+  const hearers = guri.offers.inEach(channel, person);
   for (const row of channel) if (hearers.has(row.id)) row.hearers = hearers.get(row.id);
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {

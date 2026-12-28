@@ -15,6 +15,7 @@ import { button, capital, element, named } from "./element.js";
 import { NARROW } from "./column.js";
 import { createFilters } from "./filters.js";
 import { formDialog } from "./form.js";
+import { reloadIfOld } from "./fresh.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
@@ -41,7 +42,7 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "token", "person", "folded", "unfolded", "only", "hidesColumn"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only", "hidesColumn"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -532,10 +533,7 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
-  app.onReconnect = async () => {
-    const now = await code();
-    if (now !== null && now !== await loaded) location.reload(); // without an answer it would be lost, and the next time it looks again
-  };
+  app.onReconnect = () => reloadIfOld(app);
   app.onChange = () => {
     clearRead();
     redraw();
@@ -555,8 +553,6 @@ function openChat(app) {
 
 followKeyboard();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
-const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => null);
-const loaded = code(); // of what was loaded, and not of what is there after a long login
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 app.onStartOver = startOver;
@@ -567,6 +563,7 @@ const known = saved.token && await enter(door, app, saved.token, workspaces.name
 if (!known) for (const key in saved) delete saved[key]; // who logs in now can be another person
 if (!known) await workspaces.asked;
 const link = known ? back?.finish : await login(door, app, { back, person, nameOf: workspaces.name });
+workspaces.allow(); // of who is in now, who can be another person
 openChat(app);
 link?.().catch(({ message }) => {
   saved.notice = message;

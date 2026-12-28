@@ -158,7 +158,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
-    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), only: state.only, isFolded: (part) => state.folded[part] ?? true });
     const rows = all.map((row) => row.header ? row : hasProgress(row) ? { ...row, news: calls(row) } : isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
     const talk = agent && (agent !== app.me()?.name || app.places().some(({ name }) => name === `@${agent}`)) ? [talkWith(agent)] : []; // most write nothing to themselves
@@ -249,7 +249,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const { items, isOpen } = channels(waits);
     const favorites = waits ? [] : parts.favored().map((id) => byId(app.places(), id)).filter((one) => one && !keeperOf(one) && !isChat(one));
     const seen = [...favorites, ...tree(items, waits ? () => true : opensWith(isOpen))];
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, isFolded: () => false }).rows.filter(isChat)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;
@@ -434,7 +434,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, parts.favorite(id)],
       [...(progress ? says(id) : []), progress?.state === "working" && isAgent(app, progress.agent) && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
-      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, ...hearerOptions(isPage ? [] : row.hearers ?? [], state.person, (plugin, on) => ask("PUT /channels/:channel/hearers/:plugin", { plugin, on })()), !isPage && places.length > 0 && { title: "Run it in", is: "host", inside: places }],
+      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, ...hearerOptions(isPage ? [] : row.hearers ?? [], (plugin, on) => ask("PUT /channels/:channel/hearers/:plugin", { plugin, on })()), !isPage && places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage && app.can("member") ? memberOptions(row, app.agents(), {
         me: app.me().name, choose: (level, agent) => ask("PUT /channels/:channel/subscription", { agent, level })(),
         add: (person) => ask("PUT /channels/:channel/members/:name", { name: person })(), remove: (person) => ask("DELETE /channels/:channel/members/:name", { name: person })(), write: (person) => go(`@${person}`),
@@ -550,12 +550,12 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /**
-   * The navigation of what is in the center: the `id` and the `title` of its part, and whether its column `isBeside` it. Without room for it, or while the person hides it, the way to it is the center itself.
-   * @returns {{ id: string, title: string, icon?: string, isBeside: boolean } | undefined}
+   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, and whether it `hasRows` to choose. Without room for it, or while the person hides it, the way to it is the center itself.
+   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean } | undefined}
    */
   function column() {
     const { body, ...part } = section() ?? {};
-    return body && { ...part, isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming())) };
+    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming())) };
   }
 
   return {

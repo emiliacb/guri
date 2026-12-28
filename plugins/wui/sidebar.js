@@ -58,7 +58,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
-  const shift = createShift({ navigation, stage, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
+  const shift = createShift({ navigation, stage, places, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -143,6 +143,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     const [group = { note: "", rows: [] }] = shown.column.groups;
     const was = places.of;
     places.of = open?.id;
+    if (was !== open?.id) column.node.scrollTop = 0;
     if (open?.isBeside && places.parentElement !== column.node) column.node.append(places);
     drawRows({ content: places }, group, itemsOf(group), was === open?.id && !isNew(places, "root", group.root), foldedIn(places, group.rows));
     column.show(Boolean(open?.isBeside), was !== undefined && was === open?.id);
@@ -241,6 +242,10 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });
+    node.addEventListener("pointerdown", ({ button, isPrimary, pointerType, target, clientX, clientY }) => {
+      const pressed = rowAt(target);
+      if (!button && isPrimary && pointerType !== "touch" && pressed?.closest(".part-rows") && !pressed.row.page) shift.press(pressed, where, clientX, clientY); // a finger moves the list
+    });
   }
   attendRows("column", places);
 
@@ -248,10 +253,6 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     const scroller = nav.querySelector(".list");
     scroller.addEventListener("scroll", more, { passive: true });
     attendRows(where, scroller);
-    scroller.addEventListener("pointerdown", ({ button, isPrimary, pointerType, target, clientX, clientY }) => {
-      const node = rowAt(target);
-      if (!button && isPrimary && pointerType !== "touch" && node?.closest(".part-rows") && !node.row.page) shift.press(node, where, clientX, clientY); // a finger moves the list
-    });
   }
 
   const sideOf = (where) => ({

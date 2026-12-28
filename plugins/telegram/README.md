@@ -6,11 +6,11 @@ Talk with the bots of guri from [Telegram](https://core.telegram.org/bots), in a
 
 1. In Telegram, write `/newbot` to [@BotFather](https://t.me/BotFather) and choose a name. It gives you a token: whoever has it controls the bot, so do not paste it in any chat.
 2. Write `/setjoingroups` to BotFather and choose Disable. guri ignores the groups anyway.
-3. Turn it on in Plugins of the settings, or add `"plugins": { "telegram": {} }` to `config.json`, and open the gateway again. It asks for the token and keeps it in the keychain, or reads it from `TELEGRAM_BOT_TOKEN`, which is the way on a server without one.
+3. In Settings, Plugins, open the page of Telegram, write the token, turn it on, and open the gateway again. A server without a keychain reads the token from `TELEGRAM_BOT_TOKEN`.
 4. On a screen of guri, in Accounts of the settings, ask for a code to write from Telegram, and choose the conversation where you want to write, like @guri. The code lasts ten minutes.
 5. Send that code to your bot in Telegram. From then on that account of Telegram is you.
 
-Each person links their own. Without `telegram` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
+Each person links their own. While it is off the plugin does nothing and asks for nothing.
 
 ## Using it
 

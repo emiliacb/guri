@@ -9,6 +9,8 @@ const END = "format end";
 const BAR = 38;
 /** How much of the one of a page is over its text, with the space over it. */
 export const ROOM = BAR + 8;
+/** How far its sides are out of the text, so its first words start where the text does. */
+export const OUT = 14;
 const line = (side = 6) => row({ px: side }, col({ w: 1, h: 18, fill: "strong" }));
 
 /** The keys that are of a format while one can be given, before they are of anything else. */
@@ -60,7 +62,7 @@ export function createFormat({ window, menu, writer, focus }) {
       });
       cut = groups.flatMap((group, i) => group.slice(shown[i].length));
       return row({ key: "formats", wide: true, between: true, h: BAR, px: 4, gap: 1, radius: CORNER.large, border: "line", fill: "raised", shadow: LOW },
-        row({ key: KIND, h: 28, minw: 100, pl: 9, pr: 7, gap: 4, between: true, radius: CORNER.small, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), arrow(menu.isAt(KIND), { size: 12 })),
+        row({ key: KIND, h: 28, minw: 100, pl: 10, pr: 7, gap: 4, between: true, radius: CORNER.small, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), arrow(menu.isAt(KIND), { size: 12 })),
         shown.filter(({ length }) => length).map((group) => [line(3), group.map((one) => tool(one, on))]),
         cut.length > 0 && iconButton("more", "All the formats", ["format", "end"], { key: END, help: "All the formats", ...(menu.isAt(END) && { fill: "selected" }) }));
     },

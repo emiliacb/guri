@@ -268,9 +268,9 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   };
 
   /** The places of a part while none is open. The ones of a view with pages can be none. */
-  function placesOf({ title, isBeside }, { pages, lists = [], loaded, error } = {}) {
+  function placesOf({ title, isBeside, hasRows = true }, { pages, lists = [], loaded, error } = {}) {
     const isEmpty = Boolean(loaded && !error && !pages.length && !lists.length);
-    const note = isEmpty ? EMPTY.pages : !isBeside || state.center.isGoing ? "" : error || CHOOSE; // the list itself says what failed
+    const note = isEmpty ? EMPTY.pages : !isBeside || state.center.isGoing ? "" : error || (hasRows ? CHOOSE : ""); // the list itself says what failed
     return { path: state.center.path, kind: "places", title, isBeside, note, failed: Boolean(error && note === error), adds: isEmpty && app.can("member") ? [{ title: "new page", key: "n" }] : [] };
   }
 
