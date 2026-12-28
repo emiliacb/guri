@@ -49,8 +49,29 @@ const loadNode = ({ title, value }) => {
   return element("div", "meter", element("span", "", `${title} ${Math.round(value * 100)}%`), bar);
 };
 
-const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "state", state),
-  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(loadNode))));
+const opened = new Set(); // the boxes of the map, by name
+
+/** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
+function nodeBox({ name, title, state, off, load, about, agents, options }) {
+  const said = (text) => element("span", "more", text);
+  const head = button("box", "box-head", element("b", "", title), element("span", "state", state), ...load.map(loadNode), ...(about ? [said(about)] : []),
+    ...agents.map((agent) => element("span", agent.asleep ? "on-it more" : "on-it", element("span", "", agent.title), said(agent.help), ...agent.load.map(loadNode))));
+  const node = element("div", off ? "node off" : "node", head, element("div", "settings more", ...options.map((option) => {
+    const row = optionNode();
+    updateOption(row, option);
+    return row;
+  })));
+  const show = () => {
+    node.classList.toggle("open", opened.has(name));
+    head.ariaExpanded = String(opened.has(name));
+  };
+  head.addEventListener("click", () => {
+    if (!opened.delete(name)) opened.add(name);
+    show();
+  });
+  show();
+  return node;
+}
 
 /** The computers around the one of the gateway. */
 function mapNode({ middle, around }) {

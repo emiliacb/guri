@@ -2,7 +2,8 @@
  * The section of the settings with the computers of the agents. Each host says what it is like, and how loaded its computers are, with
  * `host/<name>/status`: `places`, each with `facts` in words, `to`, the section where it is changed, and `missing`, why it cannot be used,
  * and `loads`, only when it is asked for them, with what loadOf() gives of each one. A load is only asked for while somebody looks at the section.
- * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, and its own `options`.
+ * A place can be of one `person`, with its `id`, its `name`, whether it is `away` and since when, `at`, its own `options`, and with `load`, the one of the
+ * whole of it. With more than the computer of the gateway there is a map, which has all that there is to say of each one, and no groups.
  */
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
@@ -31,6 +32,8 @@ function metersOf({ cpu, memory, disk } = {}) {
   const of = (title, pair) => pair && { title, value: Math.min(1, pair[0] / pair[1]), text: `${size(pair[0]).replace(size(pair[1]).slice(-3), "")} of ${size(pair[1])}` };
   return [cpu !== undefined && { title: "Processor", value: cpu, text: `${Math.round(cpu * 100)}%` }, of("Memory", memory), of("Disk", disk)].filter(Boolean);
 }
+
+const partsOf = (load) => metersOf(load).map(({ title, value }) => ({ title, value }));
 
 /** What the agent of a machine does now for its person, by the name of the tool only. */
 function doing(guri, { bot, channel, person }) {
@@ -71,18 +74,26 @@ export async function overview(guri, { person }, wanted) {
       const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       const sleeping = its.filter((one) => one.state === "asleep").length;
-      const drawn = { title, state: [missing ?? state, sleeping && `${sleeping} asleep`].filter(Boolean).join(" · "), off: Boolean(missing || place.away),
-        agents: its.filter((one) => one.state !== "asleep").map((one) => ({ title: called(one), load: metersOf(load.get(keyOf(one))).map(({ title: of, value }) => ({ title: of, value })) })) };
+      const about = place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1));
+      const own = (place.options ?? []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` }));
+      const id = `${host.name}.${place.id ?? ""}`;
+      const helpOf = (one) => [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · ");
+      const drawn = { name: id, title, state: [missing ?? state, sleeping && `${sleeping} asleep`].filter(Boolean).join(" · "), off: Boolean(missing || place.away),
+        load: partsOf(place.load), about,
+        agents: its.map((one) => (one.state === "asleep"
+          ? { title: called(one), asleep: true, load: [], help: [isOther(one) && `for @${one.person}`, `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken by a message`].filter(Boolean).join(" · ") }
+          : { title: called(one), load: partsOf(load.get(keyOf(one))), help: helpOf(one) })),
+        options: [...own, ...(isOwner && place.to ? [{ name: `machines.to.${id}`, type: "text", title: "Its settings", value: "", to: place.to }] : [])] };
       if (host.name === HERE) map.middle = drawn;
       else map.around.push(drawn);
       return { title, options: [
-        { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
+        { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: about, value: "", to: isOwner ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
           name: `machines.${idOf(one)}`, type: "meters", title: called(one),
-          help: [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),
+          help: helpOf(one),
           meters: metersOf(load.get(keyOf(one))),
         })),
-        ...(place.options ?? []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` })),
+        ...own,
       ] };
     });
   }).flat();
@@ -98,9 +109,8 @@ export async function overview(guri, { person }, wanted) {
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
-    ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),
-    ...groups,
-    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken by a message", options: asleep.map((one) => ({
+    ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : groups),
+    ...(asleep.length && !map.around.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken by a message", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
     })) }] }] }] : []),
   ];
