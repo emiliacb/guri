@@ -1,6 +1,4 @@
-nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--side); user-select: none; }
-#left { border-right: 1px solid var(--line); }
-#right { border-left: 1px solid var(--line); }
+nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--fill); user-select: none; }
 #chat > .leaving { position: absolute; z-index: 1; top: 0; }
 #left.leaving { left: 0; width: var(--left); }
 #right.leaving { right: 0; width: var(--right); }
@@ -12,10 +10,10 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 #right.reaching { right: 0; width: var(--right); }
 #chat.with-left > #conversation { grid-column: 2; }
 .edge { position: absolute; z-index: 2; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
-#left .edge { right: -6px; }
-#right .edge { left: -3px; }
+#left .edge { right: -8px; }
+#right .edge { left: -8px; }
 .drawer .edge { display: none; }
-.edge::after { content: ""; position: absolute; inset: 0 auto 0 1px; width: 2px; background: var(--accent); opacity: 0; transition: opacity 150ms ease; }
+.edge::after { content: ""; position: absolute; inset: 0 auto 0 3px; width: 2px; background: var(--quiet); opacity: 0; transition: opacity 150ms ease; }
 .edge:active::after { opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .edge:hover::after { opacity: 1; transition-delay: 100ms; } }
 @media (pointer: coarse) { .edge { width: 20px; } }
@@ -52,7 +50,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .row .news { margin: 0 8px 0 4px; }
 .acts { display: flex; flex: none; padding-right: 4px; }
 .act { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--corner-small); color: var(--quiet); }
-.current:is(.row, .view-link) { background: var(--selected); color: var(--text); font-weight: 500; }
+.current:is(.row, .view-link) { background: var(--fill); box-shadow: var(--shadow); color: var(--text); font-weight: 500; }
 .unseen { color: var(--text); font-weight: 600; }
 
 /* What a row has inside is below it, under its name and a step to the right. */
@@ -65,7 +63,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .root { color: var(--text); font-weight: 600; }
 .root .open { padding-left: 6px; }
 .root .back { position: relative; margin-left: 6px; }
-.root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--side); }
+.root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--fill); }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
 
@@ -107,7 +105,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .old b { color: var(--quiet); }
 .row.dragged { opacity: 0.4; }
 .row-fly { z-index: 101; opacity: 0.85; pointer-events: none; }
-.row-fly .row { background: var(--raised); box-shadow: var(--floating); }
+.row-fly .row { background: var(--fill); box-shadow: var(--floating); }
 .row.before::before, .row.after::after { content: ""; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 1px; background: var(--accent); }
 .row.after::after { inset: auto 6px -1px; }
 
@@ -115,10 +113,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 
 .list { overflow-anchor: none; }
 .parts { position: relative; overflow: clip; overflow-clip-margin: 8px; }
-.part-of { position: absolute; left: 0; right: 0; background: var(--side); }
+.part-of { position: absolute; left: 0; right: 0; background: var(--fill); }
 .part-of.leaves { z-index: 0 !important; pointer-events: none; }
-.part-air { position: absolute; right: 0; bottom: 100%; left: 0; height: 14px; transform-origin: 0 100%; background: var(--side); pointer-events: none; }
-.parts-end { position: absolute; z-index: 80; top: 0; right: 0; left: 0; height: 2400px; background: var(--side); pointer-events: none; }
+.part-air { position: absolute; right: 0; bottom: 100%; left: 0; height: 14px; transform-origin: 0 100%; background: var(--fill); pointer-events: none; }
+.parts-end { position: absolute; z-index: 80; top: 0; right: 0; left: 0; height: 2400px; background: var(--fill); pointer-events: none; }
 .parts-divider { position: absolute; z-index: 81; top: 0; right: 0; left: 0; height: 2px; border-radius: 1px; background: var(--faint); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
 .parts-divider.seen { opacity: 1; }
 .parts-move :is(.part-of, .parts-end, .parts-divider) { will-change: transform; }
@@ -155,19 +153,19 @@ nav:not(.drawer > nav) .hide { display: none; }
 /* The one that the keys have taken. */
 .taken { z-index: 70 !important; }
 .taken .part-air { visibility: hidden; }
-.taken .part-in { border-radius: var(--corner); background: var(--raised); box-shadow: 0 0 0 4px var(--raised), 0 0 0 5px var(--strong), 0 8px 24px 4px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)); }
+.taken .part-in { border-radius: var(--corner); background: var(--fill); box-shadow: 0 0 0 4px var(--fill), 0 0 0 5px var(--strong), 0 8px 24px 4px var(--deep); }
 
 .fly { position: fixed; inset: 0 auto auto 0; overflow: visible; margin: 0; padding: 0; border: 0; background: none; color: var(--text); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; will-change: transform; }
 .fly-card { position: relative; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; } /* its surface is what can be caught */
 .fly .part-more { visibility: hidden !important; }
 .fly :is(.part-turn, .part-border) { opacity: 0 !important; }
 .fly-back, .fly-shade { position: absolute; top: 0; left: 0; border-radius: var(--corner-large); transform-origin: 0 0; will-change: transform, opacity; }
-.fly-back { background: var(--raised); box-shadow: 0 0 0 1px var(--line); }
-.fly-shade { box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 12px 32px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)); }
+.fly-back { background: var(--fill); box-shadow: 0 0 0 1px var(--line); }
+.fly-shade { box-shadow: 0 1px 2px var(--dim), 0 12px 32px var(--deep); }
 .fly-pill { position: absolute; top: 0; left: 0; display: flex; align-items: center; height: var(--row); padding: 0 8px; isolation: isolate; transform-origin: 0 0; font-size: 12px; font-weight: 600; white-space: nowrap; will-change: transform, opacity; }
 .fly-pill.is-row { padding: 0; font-size: 14px; font-weight: 400; }
 .fly-pill.is-row > span, .fly-pill.is-row .part-top { flex: 1; min-width: 0; }
-.fly-face { position: absolute; z-index: -1; inset: 0; border-radius: var(--corner); background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 6px 18px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5)); }
+.fly-face { position: absolute; z-index: -1; inset: 0; border-radius: var(--corner); background: var(--fill); box-shadow: 0 0 0 1px var(--line), 0 6px 18px var(--deep); }
 .carries::after { content: ""; position: fixed; z-index: 100; inset: 0; cursor: grabbing; } /* and not a cursor for each node, which would give all of the page its style again */
 .carries .fly { cursor: grabbing; }
 .carries :is(.part-of, nav) { pointer-events: none; }
@@ -175,8 +173,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 /* Only who uses the keys needs to know which one they are on. */
 [data-by="keys"] :is(.row, .part-tab, .agent, .view-link, .me, .go-settings).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
-[data-by="keys"] .row.chosen.current { background: var(--selected); }
-[data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
+[data-by="keys"] .row.chosen.current { background: var(--fill); }
+[data-by="keys"] :is(.row, .tab).held { background: var(--fill); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
 
 .foot { display: flex; flex: none; align-items: center; gap: 4px; margin: 6px 10px 8px; }
 .me { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 7px 8px; border-radius: var(--corner); }
@@ -197,13 +195,13 @@ nav:not(.drawer > nav) .hide { display: none; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
   .titled:hover .part-turn { opacity: 1; }
-  .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--glance); color: var(--text); }
+  .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
   :is(.act, .start):hover { background: var(--hover); color: var(--text); }
 }
 [data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { visibility: hidden; }
 
-.drawer { display: flex; width: min(300px, 86vw); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--side); box-shadow: var(--floating); outline: 0; }
+.drawer { display: flex; width: min(300px, 86vw); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--fill); box-shadow: var(--floating); outline: 0; }
 .drawer nav { width: 100%; border: 0; }
 .drawer #left { padding-left: env(safe-area-inset-left); }
 .drawer #right { padding-right: env(safe-area-inset-right); }
@@ -268,7 +266,7 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .job, .job .open { height: auto; border-radius: var(--corner-large); }
   .job .open { gap: 12px; padding: 9px 8px 9px 12px; }
   .job .avatar { width: 24px; height: 24px; }
-  .agent .news { box-shadow: 0 0 0 2px var(--side); }
+  .agent .news { box-shadow: 0 0 0 2px var(--fill); }
   .row.chat-line { height: 48px; }
   .row.chat-line .open { height: 100%; }
 }
