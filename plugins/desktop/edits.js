@@ -1,5 +1,5 @@
 /** A message that is changed in its place in a conversation. */
-import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "guri/ui";
+import { canEdit, editedBy, halfOf, keepHalf, saveText, shownName, tellUnsaved } from "guri/ui";
 import { col, longField, quietLink } from "./elements.js";
 
 const FIELD = "edit";
@@ -24,11 +24,11 @@ export function createEdits({ app, window, redraw, focus, center }) {
 
   const does = {
     start(message) {
-      const { id, author, content } = message;
+      const { id, called, content } = message;
       if (now?.id === id) return focus(FIELD);
       keep();
       const { from, written } = halfOf(app, message);
-      now = { id, author, channel: app.state.channel, from, text: content.text, problem: "" };
+      now = { id, called, channel: app.state.channel, from, text: content.text, problem: "" };
       window.write(FIELD, written);
       focus(FIELD);
     },
@@ -44,7 +44,7 @@ export function createEdits({ app, window, redraw, focus, center }) {
       Object.assign(mine, { busy: true, problem: "" });
       try {
         const theirs = await saveText(app, mine, written, mine.from);
-        if (theirs) Object.assign(mine, { from: theirs.edited.versions, problem: `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.` });
+        if (theirs) Object.assign(mine, { from: theirs.edited.versions, problem: `${shownName(app, theirs.edited.author)} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.` });
         else {
           keepHalf(app, mine.id);
           if (now === mine) close();
@@ -78,7 +78,7 @@ export function createEdits({ app, window, redraw, focus, center }) {
     act: (what, ...given) => does[what]?.(...given),
     /** The field in the place of the message, or nothing if it is not being changed. */
     formOf({ id }) {
-      return now?.id === id ? col({ wide: true, pt: 4 }, longField(FIELD, { value: now.text, size: 15, problem: now.problem, label: `What ${now.author} wrote`, line: 22.5 }, ...WAYS)) : undefined;
+      return now?.id === id ? col({ wide: true, pt: 4 }, longField(FIELD, { value: now.text, size: 15, problem: now.problem, label: `What ${now.called} wrote`, line: 22.5 }, ...WAYS)) : undefined;
     },
     /** Who changed it, which opens what it said before. */
     linkOf({ id, edited }, size = 12) {

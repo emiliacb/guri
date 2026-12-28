@@ -34,7 +34,7 @@ function paint(app, node) {
  * @param {"" | "big" | "medium"} [size]
  */
 export function avatar(app, name, size = "") {
-  const who = name.replace(/^@/, "").split("/")[0];
+  const who = name.replace(/^@/, "").split("/")[0].toLowerCase();
   const node = Object.assign(element("span", `avatar ${size}`), { who });
   paint(app, node);
   node.ariaHidden = "true";

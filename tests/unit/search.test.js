@@ -119,17 +119,17 @@ test("an operator that is written becomes a piece, is completed from what is off
 
   seeker.open("");
   seeker.type("@from:");
-  expect([chosen(), titles()]).toEqual(["from:@guri", ["Filters", "from:@guri", "from:@ana"]]);
+  expect([chosen(), titles()]).toEqual(["from:@Guri", ["Filters", "from:@Guri", "from:@Ana"]]);
   await seeker.finish();
-  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@guri" }], ""]);
+  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@Guri" }], ""]);
   seeker.type("hola");
   await settled();
-  expect([asked.at(-1), titles()]).toEqual(["from:@guri hola", ["No results", "Create #hola"]]);
+  expect([asked.at(-1), titles()]).toEqual(["from:@Guri hola", ["No results", "Create #hola"]]);
 
   seeker.open("");
   seeker.type("@from:@guri hola");
   await settled();
-  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@Guri hola", [{ name: "from", value: "@Guri" }], "hola"]);
 
   seeker.open("");
   seeker.type("has:file hola");
@@ -171,7 +171,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   const answers = [];
   const visited = [];
   const places = [{ id: 1, name: "#river" }, { id: 2, name: "@guri" }];
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
+  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "#river", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
   const seeker = createSeeker({ app, go: (id) => went.push(id), find: ({ id }) => went.push(`message ${id}`), redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   seeker.open("");
@@ -199,7 +199,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
 
   seeker.open("");
   seeker.type("r");
-  expect(titles()).toEqual(["Channels", "#river", "Agents", "@guri", "Create #r"]);
+  expect(titles()).toEqual(["Channels", "#river", "Agents", "@Guri", "Create #r"]);
   for (let i = 0; i < 2; i++) seeker.type("r", 1);
   answers.shift()(message);
   await until(() => titles().includes("Messages"));
@@ -216,7 +216,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   places.push({ id: 3, name: "@guri/river trip", progress: { state: "working" } });
   seeker.open("");
   seeker.type("river");
-  expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@guri/river trip"]);
+  expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@Guri/river trip"]);
 });
 
 test("over the field there are at most seven names, the best one last, and what ended is there only when it is written", () => {

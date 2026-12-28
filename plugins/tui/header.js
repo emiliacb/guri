@@ -9,13 +9,13 @@ const TOGGLES = { left: "◧", right: "◨" };
 
 /**
  * The name of a view that covers the conversation goes in the place of the one of the channel.
- * @param {any[]} places
+ * @param {any} app
  * @param {number | null} channel
  * @param {number} width
  * @param {{ view?: any, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `field` the one of another name while it is written
  */
-export function headerRow(places, channel, width, { view, filters, views, sides, go, rename, field, search, menu, toggle }) {
-  const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
+export function headerRow(app, channel, width, { view, filters, views, sides, go, rename, field, search, menu, toggle }) {
+  const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(app, channel);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
   const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
@@ -26,7 +26,7 @@ export function headerRow(places, channel, width, { view, filters, views, sides,
     room -= Bun.stringWidth(shown);
     return shown;
   };
-  const name = places.find((one) => one.id === channel)?.name ?? "";
+  const name = app.places().find((one) => one.id === channel)?.name ?? "";
   /** A click on the name of where the person is writes another one in its place. */
   function last(title, i) {
     if (field) {

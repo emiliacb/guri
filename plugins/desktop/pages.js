@@ -1,5 +1,5 @@
 /** Pages that people and agents write together: the one that is open. */
-import { embedsOf, missingIn } from "guri/ui";
+import { embedsOf, missingIn, shownName } from "guri/ui";
 import { CORNER, around, button, col, dot, iconButton, lateNode, noteField, quietLink, row, text } from "./elements.js";
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
@@ -92,7 +92,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const below = [
     (!written?.isOpen || view.failed) && middle(said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 })),
     chats.length > 0 && middle(col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id))),
-    work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" }))),
+    work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${shownName(app, work.bot)} is working on this page`, { color: "quiet" }))),
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
   // Where it can be written its bar does not scroll. What it says first starts where the text does, as in the page.

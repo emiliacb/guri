@@ -86,8 +86,8 @@ test("a change that cannot be saved after its conversation was left says so, and
   await press(`change ${id}`);
   await write(" or six");
   await key("cmd+enter");
-  await press("@guri");
-  await until(() => desktop.said("title") === "@guri");
+  await press(`row ${guri.channelId("guri/emilia")}`);
+  await until(() => desktop.said("title") === "guri");
   fail(new Error("the gateway is closed"));
   await sees("What you changed in #sales was not saved");
   app.call = call;
@@ -184,11 +184,11 @@ test("what changed in a channel or an agent is in its options, only when somethi
 
   guri.join("@guri", "emilia");
   await guri.call("PATCH /agents/:name", { name: "guri", profile: "short answers" }, { person: "emilia" });
-  await press("@guri");
-  await until(() => desktop.said("title") === "@guri");
+  await press(`row ${guri.channelId("guri/emilia")}`);
+  await until(() => desktop.said("title") === "guri");
   expect(await optionsOf()).toContain("Changes");
   await press("Changes");
-  await sees("Changes of @guri");
+  await sees("Changes of guri");
   await sees("emilia set the profile");
   await key("escape");
   await until(() => !shown().includes("Changes of"));
@@ -251,14 +251,14 @@ test("one of somebody else that waits for the agent is changed too", async () =>
   await press(desktop.nodes().findLast(({ label }) => label === "Change what ana wrote").key);
   await write(" too");
   await key("cmd+enter");
-  await sees("@guri and then this too");
+  await sees("@Guri and then this too");
 });
 
 test("what waits is below what the agent does, and is taken back or removed from there", async () => {
   await guri.call("POST /messages", { channel: "sales", text: "@guri and last" }, { person: "emilia" });
   await sees("and last");
   expect(shown().indexOf("and last")).toBeGreaterThan(shown().indexOf("Thinking"));
-  expect(desktop.nodes().some(({ label }) => label === "Waits, emilia: @guri and last")).toBe(true);
+  expect(desktop.nodes().some(({ label }) => label === "Waits, emilia: @Guri and last")).toBe(true);
   await press("Edit");
   await until(() => desktop.state.window.field("draft").text === "@guri and last", "it is in the field");
   await key("enter");

@@ -60,7 +60,7 @@ test("what was in the bucket before there were messages is listed, also if the b
   await share("new.txt");
   const found = await rows();
   const page = await guri.call("GET /files", {}, { person: who.person });
-  expect(page.rows.map(({ title, facts }) => [title, ...facts])).toEqual([["new.txt", "@guri", "4 B"], ["old notes.txt", "@guri", "3 B"]]);
+  expect(page.rows.map(({ title, facts }) => [title, ...facts])).toEqual([["new.txt", "guri", "4 B"], ["old notes.txt", "guri", "3 B"]]);
   expect(await (await fetch(await link(found[1]))).text()).toBe("old");
   close(guri);
 });

@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, excerptOf, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
-import { MODES, linksIn, pageOf, plainText, withoutIds, withoutLinks } from "guri/ui";
+import { MODES, linksIn, pageOf, plainText, shownName, withoutIds, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -142,12 +142,13 @@ function keepOpened(who, id) {
 }
 
 /** What goes below the first page: the last pages that the person opened, and the last ones that anybody changed. */
-function lately(who, pages) {
+async function lately(who, pages) {
+  const everybody = await who.call("GET /agents");
   const opened = keptOf(who).opened.flatMap((id) => pages.find((page) => page.id === id) ?? []);
   const changed = pages.map((page) => ({ page, ...bodyOf(page) })).filter((one) => one.changed).sort((a, b) => b.changed.at - a.changed.at);
   return [
     { title: "Opened lately", rows: opened.slice(0, LATEST).map(({ title, link }) => ({ title, link })) },
-    { title: "Edited lately", rows: changed.slice(0, LATEST).map(({ page: { title, link }, changed: { by, at } }) => ({ title, text: `by ${by}`, at, link })) },
+    { title: "Edited lately", rows: changed.slice(0, LATEST).map(({ page: { title, link }, changed: { by, at } }) => ({ title, text: `by ${shownName({ agents: () => everybody }, by, at)}`, at, link })) },
   ];
 }
 
@@ -177,7 +178,7 @@ export async function read({ channel }, who) {
   const isHome = open === home;
   if (!isHome) keepOpened(who, open.id);
   const archived = all.filter((page) => page.gone === page.id).map(({ id, title, link }) => ({ title, link, channel: id })); // by its id: in use, another one can have its name
-  const lists = isHome ? [...lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(pages).map((page) => ({ page, ...bodyOf(page) })), pages, open) }];
+  const lists = isHome ? [...await lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(pages).map((page) => ({ page, ...bodyOf(page) })), pages, open) }];
   const children = open?.messages.flatMap(({ content }) => content.child ?? []) ?? [];
   return {
     kind: "pages", title: "Wiki",

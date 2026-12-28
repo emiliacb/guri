@@ -11,10 +11,10 @@ const LOCK = "🔒"; // a private channel
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: number }} Line the rows of one thing, and which of the list it is */
 
-/** The @ of who a private conversation is with has their color. */
+/** The first letter of who a private conversation is with has their color. */
 function painted(style, text, color) {
-  const at = color ? text.indexOf("@") : -1;
-  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, "@") + paint(style, text.slice(at + 1));
+  const at = color ? text.search(/[\p{L}\p{N}]/u) : -1;
+  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, text[at]) + paint(style, text.slice(at + 1));
 }
 
 /** The agent of a chat: its letter over its color. */

@@ -73,8 +73,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
-      const { author } = app.messages(state.channel).find((one) => one.id === id);
-      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
+      const { called } = app.messages(state.channel).find((one) => one.id === id);
+      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${called} wrote` });
     },
     fold: (id) => center.run(id),
     /** Shows the lines of a folded part that was pressed. */

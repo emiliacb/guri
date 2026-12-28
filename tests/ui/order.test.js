@@ -174,7 +174,7 @@ test("the keys of the terminal do the same", async () => {
   await reset();
   await isOrder("guri ana helper");
   await terminal.press(LEFT);
-  await until(async () => { if (terminal.chosen()?.includes("@guri")) return true; await terminal.press(DOWN); return false; });
+  await until(async () => { if (terminal.chosen()?.includes("guri")) return true; await terminal.press(DOWN); return false; });
   await terminal.press("m", DOWN);
   await isOrder("ana guri helper");
   await terminal.press(UP);
@@ -185,15 +185,16 @@ test("the keys of the terminal do the same", async () => {
   await terminal.press("\r", "\x1b");
 });
 
-const at = (words) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.includes(words)); return `${rows[y].indexOf(words) + 2};${y + 1}`; };
+/** Where a row of the sidebar is. The first line and the messages say guri too. */
+const at = (words) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row, i) => i > 0 && row.split("│")[0].includes(words)); return `${rows[y].indexOf(words) + 2};${y + 1}`; };
 const [PRESS, MOVE, LEAVE] = [(to) => `\x1b[<0;${to}M`, (to) => `\x1b[<32;${to}M`, (to) => `\x1b[<0;${to}m`];
 
 test("in the terminal the mouse does it too, and a right click or Escape in the middle ends it", async () => {
   await reset();
   await Bun.sleep(300); // it is drawn once for each message
-  await terminal.drag("@guri", "@helper");
+  await terminal.press(PRESS(at("guri")), MOVE(at("helper")), LEAVE(at("helper")));
   await isOrder("ana helper guri");
-  const [own, other] = [at("@helper"), at("@ana")];
+  const [own, other] = [at("helper"), at("ana")];
   await terminal.press(PRESS(own), MOVE(other), `\x1b[<2;${other}M`, `\x1b[<2;${other}m`, LEAVE(other));
   await terminal.press(PRESS(own), MOVE(other), "\x1b", MOVE(other), LEAVE(other));
   await Bun.sleep(100);
@@ -204,13 +205,13 @@ test("in the terminal the mouse does it too, and a right click or Escape in the 
 test("in the terminal a row goes to the one that the mouse was on, also if others come before it until it lets go", async () => {
   await reset();
   await isOrder("guri ana helper");
-  await until(() => { const rows = terminal.listed(); return rows.indexOf("@guri") < rows.indexOf("@ana") && rows.indexOf("@ana") < rows.indexOf("@helper"); }, () => terminal.listed().join(" / "));
-  await terminal.press(PRESS(at("@guri")), MOVE(at("@ana")));
+  await until(() => { const rows = terminal.listed(); return rows.lastIndexOf("guri") < rows.indexOf("ana") && rows.indexOf("ana") < rows.indexOf("helper"); }, () => terminal.listed().join(" / "));
+  await terminal.press(PRESS(at("guri")), MOVE(at("ana")));
   await until(() => terminal.seen().includes("Favorites"));
-  const there = at("@ana");
+  const there = at("ana");
   await terminal.press(MOVE(there));
   favor("helper", true);
-  await until(() => { const rows = terminal.listed(); return rows.indexOf("@helper") < rows.indexOf("Channels"); });
+  await until(() => { const rows = terminal.listed(); return rows.indexOf("helper") < rows.indexOf("Channels"); });
   await terminal.press(LEAVE(there));
   await until(() => order().startsWith("ana"), order);
   favor("helper", false);
@@ -241,7 +242,7 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
   await until(() => terminal.listed().filter((row) => row === "#sales").length === 1);
   const lift = async () => { // Favorites is there only while something is carried
-    await terminal.press(PRESS(at("@helper")), MOVE(at("#sales")));
+    await terminal.press(PRESS(at("helper")), MOVE(at("#sales")));
     await until(() => terminal.seen().includes("Favorites"));
   };
   await lift();
@@ -255,10 +256,10 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   const there = at("Favorites");
   await terminal.press(MOVE(there), LEAVE(there));
   await are(helper);
-  const [sells, first] = [at("#sales"), at("@helper")];
+  const [sells, first] = [at("#sales"), at("helper")];
   await terminal.press(PRESS(sells), MOVE(first), LEAVE(first)); // before it
   await are(sales, helper);
-  const [wiki, between] = [at("Wiki"), at("@helper")];
+  const [wiki, between] = [at("Wiki"), at("helper")];
   await terminal.press(PRESS(wiki), MOVE(between), LEAVE(between));
   await are(sales, guri.channelId("wiki"), helper);
   guri.editChannel(guri.channelId("wiki"), { favorite: false }, "emilia");
@@ -277,7 +278,7 @@ describe.skipIf(!findProgram())("in the window", () => {
   const desktop = createDesktop(guri, undefined, ["1000", "700"]);
   const ids = (names) => names.map((name) => guri.channelId(name));
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
-  const rows = async () => all((await desktop.ask({ tree: true })).tree).filter(({ role }) => role === "button").map(({ name, bounds: [x, y, w, h] }) => ({ name, x: x + w / 2, y: y + h / 2 }));
+  const rows = async () => all((await desktop.ask({ tree: true })).tree).filter(({ role }) => role === "button").map(({ name, bounds: [x, y, w, h] }) => ({ name, x: x + w / 2, y: y + h / 2 })).filter(({ y }) => y > 40); // the home over them is called guri too
   /** Takes the row of that name to where another one is, a bit over its middle or below it. */
   async function pull(name, other, by, at = 0) {
     await until(async () => !(await desktop.ask({})).moves, "it is still");
@@ -298,7 +299,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: false }, "emilia"); // each name is then in one row
     await desktop.open();
     await desktop.login();
-    await until(async () => (await rows()).some(({ name }) => name === "@helper"), desktop.shown);
+    await until(async () => (await rows()).some(({ name }) => name === "helper"), desktop.shown);
   }, 20_000);
   afterAll(() => {
     desktop.stop();
@@ -307,12 +308,12 @@ describe.skipIf(!findProgram())("in the window", () => {
 
   test("the mouse orders the conversations too, and a click still opens", async () => {
     await isOrder("guri ana helper");
-    await pull("@helper", "@guri", -4);
+    await pull("helper", "guri", -4);
     await isOrder("helper guri ana");
-    await pull("@helper", "@ana", 6);
+    await pull("helper", "ana", 6);
     await isOrder("guri ana helper");
     await desktop.press(`row ${guri.enter("@ana", "emilia")}`);
-    await until(() => desktop.said("title") === "@ana", () => desktop.said("title"));
+    await until(() => desktop.said("title") === "ana", () => desktop.said("title"));
   });
 
   test("and the channels, which do not leave their part", async () => {
@@ -320,7 +321,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     const [first, last] = channels().split(" ");
     await pull(`#${last}`, `#${first}`, -4);
     await until(() => channels() === `${last} ${first}`, channels);
-    await pull(`#${last}`, "@helper", 6);
+    await pull(`#${last}`, "helper", 6);
     await Bun.sleep(100);
     expect(channels()).toBe(`${last} ${first}`);
     await isOrder("guri ana helper");
@@ -370,7 +371,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: false }, "emilia");
     await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
     await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
-    const [row, title] = ["@helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));
+    const [row, title] = ["helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));
     const from = row(await rows());
     await desktop.ask({ do: "down", x: from.x, y: from.y });
     await desktop.ask({ do: "move", x: from.x, y: from.y - 12 });
@@ -383,9 +384,9 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.ask({ do: "up", x: to.x, y: to.y });
     await until(() => !desktop.shown().includes("Leave it here"), desktop.shown);
     expect(favorites()).toBe("");
-    await pull("@helper", "Favorites", 0);
+    await pull("helper", "Favorites", 0);
     await are("helper/emilia");
-    await pull("#sales", "@helper", -4);
+    await pull("#sales", "helper", -4);
     await are("sales helper/emilia");
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window 3 after.png` });
     await pull("#sales", "#website", 4);
@@ -405,7 +406,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     const places = JSON.stringify(guri.config.sidebars.emilia.places);
     for (const [name, at] of [["#sales", 0], ["Wiki", 0]]) { // another window takes the keys
       await until(async () => !(await desktop.ask({})).moves, "it is still");
-      const [from, to] = [(await rows()).filter((one) => one.name === name)[at], (await rows()).find((one) => one.name === "@ana")];
+      const [from, to] = [(await rows()).filter((one) => one.name === name)[at], (await rows()).find((one) => one.name === "ana")];
       await desktop.ask({ do: "down", x: from.x, y: from.y });
       await desktop.ask({ do: "move", x: from.x, y: from.y + 12 });
       await desktop.ask({ do: "move", x: to.x, y: to.y });
@@ -414,7 +415,7 @@ describe.skipIf(!findProgram())("in the window", () => {
       await Bun.sleep(100);
       expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
     }
-    await pull("Wiki", "@helper", -10);
+    await pull("Wiki", "helper", -10);
     await are("sales wiki helper/emilia");
     const isOnce = (check) => until(async () => { const all = (await rows()).map(({ name }) => name); return all.filter((name) => name === "Wiki").length === 1 && check(all.indexOf("Wiki"), all.indexOf("#sales")); }, desktop.shown);
     await isOnce((wiki, sales) => wiki > sales);

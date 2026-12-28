@@ -220,7 +220,7 @@ test("the profile of whoever wrote a message covers the conversation, and the on
   center.openProfile("system");
   expect(center.shown()).toBeUndefined();
   center.openProfile("guri");
-  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "Agent · one", about: expect.stringContaining("Ask an agent") });
+  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "@Guri · Agent · one", about: expect.stringContaining("Ask an agent") });
   expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
 });
 

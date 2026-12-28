@@ -66,9 +66,9 @@ test("who does it is chosen from a list with people and agents", async () => {
   await page.click("#beside button", "Edit");
   await page.has("ui-dialog-content", "Who does it");
   const names = await page.value('[...document.querySelectorAll("ui-dialog select option")].map((one) => one.textContent).join()');
-  expect(names.split(",").sort()).toEqual(["ana", "emilia", "guri"]);
-  expect(await page.value('document.querySelector("ui-dialog select").selectedOptions[0].textContent')).toBe("guri");
-  await page.value('(() => { const one = document.querySelector("ui-dialog select"); one.selectedIndex = [...one.options].findIndex(({ textContent }) => textContent === "ana"); })()');
+  expect(names.split(",").sort()).toEqual(["@Ana", "@Emilia", "@Guri"]);
+  expect(await page.value('document.querySelector("ui-dialog select").selectedOptions[0].textContent')).toBe("@Guri");
+  await page.value('(() => { const one = document.querySelector("ui-dialog select"); one.selectedIndex = [...one.options].findIndex(({ textContent }) => textContent === "@Ana"); })()');
   await page.click("ui-dialog button", "Save");
   const routine = () => guri.find("c.path = ?", "routines").find(({ content }) => content.first);
   await until(() => routine().content.text === "@ana check the website");

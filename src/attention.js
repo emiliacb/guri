@@ -6,6 +6,7 @@ import { LEVELS } from "./alerts.js";
 import { createAway } from "./away.js";
 import { Fatal, opens } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
+import { userName } from "./who.js";
 
 export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a message or an @, before they ask the person
 
@@ -151,7 +152,7 @@ export function createAttention(guri) {
     setLevel(name, channel, level) {
       if (level && !Object.hasOwn(LEVELS, level)) throw new Fatal(`it can be ${Object.keys(LEVELS).join(", ")}, or empty for the usual one`);
       const isBot = Boolean(guri.agent(name).model);
-      if (isBot && level === "all" && guri.modelOf(name)?.account) throw new Fatal(`@${name} answers with the account of who asks, so in a channel it only gets the messages that name it`);
+      if (isBot && level === "all" && guri.modelOf(name)?.account) throw new Fatal(`${userName(name)} answers with the account of who asks, so in a channel it only gets the messages that name it`);
       // For a bot what is already there is not new, or it would answer it when guri opens again.
       guri.sql("INSERT INTO seen (agent, channel, level, message) VALUES (?, ?, ?, ?) ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level, message = coalesce(excluded.message, message)", name, channel, level || null, isBot ? guri.lastId() : null);
       counted.delete(name); // what names them in a channel that says nothing does not count
