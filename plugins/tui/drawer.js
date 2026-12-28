@@ -155,8 +155,9 @@ export function tellingRows({ says, choices }, width, pick) {
  * @param {string} line
  * @param {number} cursor
  * @param {number} width
+ * @param {number} [least] rows, also while what is written needs fewer
  */
-export function inputRows(label, line, cursor, width) {
+export function inputRows(label, line, cursor, width, least = 1) {
   const rows = [label];
   const start = Bun.stringWidth(label);
   const indent = start <= width / 2 ? start : 0;
@@ -185,6 +186,7 @@ export function inputRows(label, line, cursor, width) {
   if (!place && column >= width) next();
   spots.push({ at, row: rows.length - 1, column });
   place ??= { row: rows.length - 1, column };
+  while (rows.length < least) rows.push("");
   /** Where the cursor is one row up or down, if there is one. */
   const near = (step) => {
     const row = spots.filter((spot) => spot.row === place.row + step);
