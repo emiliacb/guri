@@ -242,7 +242,7 @@ check("a column of a table is never less than its longest word, and what does no
 });
 
 test("a message with a very wide row does not take all the memory", () => {
-  const [table] = markdownNodes({}, { text: `a|b\n-|-\n${"x|".repeat(20_000)}${"\n|".repeat(2_000)}` }, "one");
+  const [{ in: [table] }] = markdownNodes({}, { text: `a|b\n-|-\n${"x|".repeat(20_000)}${"\n|".repeat(2_000)}` }, "one");
   expect(table.columns).toBe(50);
   expect(table.in.length).toBe(50 * 2_002);
 });

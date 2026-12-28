@@ -70,10 +70,9 @@ function mapNode({ middle, around }, how) {
 function lookNode(colors, props) {
   const { light, dark } = paletteOf(colors);
   const box = (name, more, ...inside) => col({ fill: `${light[name]}|${dark[name]}`, radius: 3, ...more }, inside);
-  const line = (name, w, h = 3) => box(name, { w, h, radius: 1.5 });
-  return row({ ...props, h: 74, pad: 4, gap: 4, middle: false, radius: CORNER.medium, fill: `${light.s1}|${dark.s1}` },
-    box("s2", { grow: 1, basis: 0, tall: true, px: 4, pt: 9, gap: 4, radius: CORNER.small }, box("s6", { h: 9, wide: true }), box("wait", { h: 9, wide: true }), line("quiet", 18)),
-    box("s4", { grow: 2, basis: 0, tall: true, px: 7, pt: 8, gap: 5, radius: CORNER.small }, line("text", 34), box("s3", { h: 10, wide: true }), box("s5", { h: 14, wide: true }), box("s7", { pin: [null, 6, 6, null], w: 34, h: 22, shadow: "dot" })));
+  return row({ ...props, h: 82, pad: 4, gap: 4, middle: false, radius: CORNER.medium, fill: `${light.s1}|${dark.s1}` },
+    box("s2", { grow: 1, basis: 0, tall: true, px: 4, pt: 9, gap: 4, radius: CORNER.small }, box("s6", { h: 9, wide: true }), box("wait", { h: 9, wide: true }), box("quiet", { w: 20, h: 3, radius: 1.5 })),
+    box("s4", { grow: 2, basis: 0, tall: true, px: 7, pt: 7, gap: 5, radius: CORNER.small }, box("s3", { h: 14, wide: true }), box("s5", { h: 14, wide: true }), box("s7", { pin: [null, 6, 7, null], w: 34, h: 26, shadow: "dot" })));
 }
 
 /** The ones to choose, each with its picture, and the three colors apart to choose others. */
@@ -83,7 +82,7 @@ const paletteNode = ({ title, value, choices, own }, at) => col({ key: `option $
     return col({ key: `look ${name}`, grow: 1, basis: 0, shrink: true, pad: 6, gap: 8, radius: CORNER.large, hover: "hover", role: "radio", label: name, checked: isIt, do: ["set", "look", at, i], ...(isIt && { border: "text", thick: 2 }) }, lookNode(colors, { wide: true }), text(name, { weight: 500, px: 4 }));
   })),
   row({ key: "look own", gap: 14, pad: 6, wide: true, radius: CORNER.large, ...(own.isChosen && { border: "text", thick: 2 }) }, lookNode(value, { w: 136 }), text(own.title, { weight: 600, grow: 1 }),
-    row({ gap: 6 }, own.parts.map(({ name, title: said }) => row({ key: `part ${name}`, h: 28, px: 10, gap: 7, radius: CORNER.small, border: "strong", fill: "raised", hover: "hover", role: "button", label: said, do: ["set", "part", at, name] },
+    row({ gap: 6 }, own.parts.map(({ name, title: said }) => row({ key: `part ${name}`, h: 28, px: 10, gap: 7, radius: CORNER.small, border: "strong", fill: "raised", hover: "hover", shadow: LOW, role: "button", label: said, do: ["set", "part", at, name] },
       col({ w: 12, h: 12, radius: 6, round: true, fill: value[name] }), text(said, { size: 13, weight: 500 }))))));
 
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */

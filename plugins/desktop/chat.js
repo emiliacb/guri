@@ -134,7 +134,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   }
 
   /** Whether something in the middle waits for the person: then what waits in a sidebar is not the nearest one. */
-  const asksHere = () => !center.isAlone() && Boolean(navigation.question.shown() || (center.now() ? navigation.center.shown().columns?.some(({ cards: all }) => all.some(({ needs }) => needs)) : cards().some(({ asks }) => asks)));
+  const asksHere = () => Boolean((!center.isAlone() && navigation.question.shown()) || (center.now() ? navigation.center.shown().columns?.some(({ cards: all }) => all.some(({ needs }) => needs)) : cards().some(({ asks }) => asks)));
 
   function toast() {
     const words = (!app.link && state.notice) || navigation.done();

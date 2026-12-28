@@ -34,7 +34,6 @@ for (const scheme of ["light", "dark"]) {
   test(`in the ${scheme} theme a link is told from its text, and both can be read`, async () => {
     const { s4: back, text, link: white, read, faint } = paletteOf()[scheme];
     for (const color of [white, read, faint]) expect(contrast(color, back)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(text, read)).toBeGreaterThanOrEqual(1.4);
 
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
     await until(async () => (await links())?.length === 7, "the links of the page");

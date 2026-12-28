@@ -123,7 +123,7 @@ export function paletteOf({ start, end, accent } = PRESETS[0].colors) {
 }
 
 /** A color of that hue that is read as well over black as over white, because nobody knows which one a terminal has behind. */
-function between(spread, hue) {
+function evenly(spread, hue) {
   let [least, most] = [0.3, 0.8];
   for (let i = 0; i < 12; i++) {
     const half = (least + most) / 2;
@@ -137,8 +137,8 @@ function between(spread, hue) {
 export function inksOf({ start, end, accent } = PRESETS[0].colors) {
   const [first, last, waiting] = [start, end, accent].map(hueOf);
   return {
-    lead: between(0.12 * last.much, last.hue), quiet: between(0.03 * first.much, first.hue), accent: between(0.17 * waiting.much, waiting.hue),
-    good: between(0.12, GOOD), warn: between(0.12, WARN), bad: between(0.16, BAD),
+    lead: evenly(0.12 * last.much, last.hue), quiet: evenly(0.03 * first.much, first.hue), accent: evenly(0.17 * waiting.much, waiting.hue),
+    good: evenly(0.12, GOOD), warn: evenly(0.12, WARN), bad: evenly(0.16, BAD),
   };
 }
 

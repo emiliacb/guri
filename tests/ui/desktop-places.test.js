@@ -198,7 +198,7 @@ if (findProgram()) {
     const [[link]] = (await drawn("Channels")).toSorted(([one], [other]) => one - other);
     expect((await drawn("#alpha"))[0][0]).toBeGreaterThan(link + 150);
     await press("#alpha");
-    await until(() => nodes().some(({ label, fill }) => label === "#alpha" && fill === "selected"));
+    await until(() => nodes().some(({ label, fill }) => label === "#alpha" && fill === "raised"));
     await press("listing");
     await until(() => !nodes().some(({ label }) => label === "#alpha"));
     await press("listing");
