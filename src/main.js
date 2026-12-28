@@ -18,6 +18,8 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
   guri tui         a screen to talk to them in the terminal, as many as you want
   guri wui         the same in the browser, from a server apart. The gateway already has it on http://127.0.0.1:4821
   guri desktop     the same in a window of its own. It has to be built once, with Rust
+  guri join <address>
+                   lets your agents run in this computer, each one in a container, for the gateway at that address
 
   --dir <folder>   where the data lives (~/.guri)
   --url <address>  with tui, wui or desktop, a gateway on another computer, like http://server:4821
@@ -129,7 +131,7 @@ async function main() {
   if (command === "run-gateway") return runGateway();
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
-  if (command !== "check") return openUi(command, dir, url);
+  if (command !== "check") return openUi(command, dir, command === "join" ? file : url);
   await tryOut(dir, await messagesKey(dir));
   console.log("This code works.");
   process.exit(0);

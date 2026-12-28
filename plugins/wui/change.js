@@ -97,7 +97,7 @@ export function createChanges({ panel, say, copy, shortcuts }) {
     choose: (option, pressed) => new Promise((done) => {
       let picked;
       const inside = option.choices.map(({ title, value }) => ({ title, checked: value === option.value, run: () => { picked = save(option, option.change, value); } }));
-      const others = option.other ? [[{ title: "Another one…", run: () => { picked = other(option); } }]] : [];
+      const others = option.other ? [[{ title: "Another one", run: () => { picked = other(option); } }]] : [];
       openMenu(option.title, [[{ inside, flat: true }], ...others], pressed, { from: pressed, close: () => setTimeout(() => done(picked)) });
     }),
     /** A long text is written in its place. */

@@ -237,10 +237,10 @@ test("the views of the plugins are parts of the left sidebar, which are only ask
   await to("Notes");
   await sees("Notes · Enter unfolds it · Space takes it · Ctrl+O options");
   await press(RIGHT);
-  await sees("▾ errands");
+  await sees("▴ errands");
   expect(views.asked).toEqual(["emilia"]);
   await press(RIGHT);
-  await chooses("▾ doing");
+  await chooses("▴ doing");
   await press(DOWN);
   await chooses("milk");
   await sees("two liters of it · Enter taste · x throw away · 3 fail");

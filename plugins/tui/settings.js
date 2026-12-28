@@ -148,7 +148,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const edit = (line) => ({ type: "form", title, help, long, hint: option.kind === "number" ? `From ${option.min} to ${option.max}` : "", line, done: (text) => save(text, edit({ text, at: text.length })) });
       ask(edit({ ...lineOf(clean(value)), ...(long && { selected: false }) }));
     } else if (type === "choice") {
-      const other = option.other ? [{ title: "Another one…", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
+      const other = option.other ? [{ title: "Another one", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
     } else if (type === "keys") {
       const wait = { type: "keys", title, help, now: value, problem: "", done: (keys) => save(keys, wait) };
