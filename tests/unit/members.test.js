@@ -94,6 +94,14 @@ test("who leaves a channel is out of the ones inside it too, with one line, and 
   expect(() => leave("emilia", "@ana")).toThrow("cannot be left");
 });
 
+test("a task that a person has from a channel stays theirs after they leave it", () => {
+  create();
+  add("ana");
+  guri.chats.start("ana/emilia/contract", "emilia", "the contract is sent", { text: "send it", from: guri.channelId("sales"), to: "ana" });
+  leave("ana");
+  expect(seenBy(guri, "ana").rows.channel.find(({ path }) => path === "ana/emilia/contract").progress).toMatchObject({ agent: "ana", from: null });
+});
+
 test("only who added a person, or the owner, takes them out", () => {
   create();
   add("ana");
