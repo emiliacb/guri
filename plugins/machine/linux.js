@@ -131,11 +131,15 @@ async function open(dir, say, programs) {
 }
 
 const opening = new Map(); // by the folder of the data
+/** Whether the disk of its system is there, so it opens in seconds. */
+const isMade = (dir, programs) => existsSync(join(folderOf(dir), `system-${version(programs)}.raw`));
+
 /** What the plugin uses of the machine, which the tests change. */
 export const LINUX = {
   idleSeconds: 60, // with no agent working, until it turns off
   waitSeconds: 600, // that a turn waits for a gateway that closed, once it can do nothing without it
   lacks,
+  isMade,
   socketOf,
   /** @param {string} dir @param {(text: string) => void} say @param {ReturnType<typeof import("guri").programsOf>} programs that its Linux has besides the ones of all */
   open(dir, say, programs) {

@@ -176,7 +176,11 @@ export function createWork(guri) {
     const { id } = askedIn(work.rows);
     const open = (until) => following({ ...at, id, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
     const first = work.rows.find(({ content }) => content.blocks);
-    if (!first || at.there === undefined) at.there = ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who, Boolean(first))) || ""; // before its first step its place can stop being one
+    if (!first || at.there === undefined) {
+      const inside = first ? first.content.inside : at.whole && (guri.modelOf(bot).turn || await guri.hosts.isMade(who));
+      signal.throwIfAborted();
+      at.there = (inside && guri.hosts.turnOf(who, Boolean(first))) || ""; // before its first step its place can stop being one
+    }
     if (at.there) return void await turnInside(guri, id, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${shownName(guri, bot)}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);

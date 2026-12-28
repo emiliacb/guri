@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
@@ -45,11 +45,11 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only", "hidesColumn"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
-const LEAST = 568; // pixels of the center, below which there is no room for a column and what is beside it
+const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
 async function copy(text) {
   if (navigator.clipboard) return navigator.clipboard.writeText(text);
@@ -116,6 +116,7 @@ function openChat(app) {
   const keys = followKeys();
   const [scroll, thread, latest, header, goal, box] = ["scroll", "thread", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
+  state.hidesColumn = Boolean(localStorage.getItem(HIDES_COLUMN));
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
   let isLate = false; // something waits until nothing is carried
@@ -310,7 +311,7 @@ function openChat(app) {
   const question = createQuestionCard({ node: document.getElementById("question"), line: document.getElementById("telling"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
-    byKeys: keys.are, redraw, drawer: draw,
+    byKeys: keys.are, redraw, drawer: draw, column: () => navigation.column()?.isBeside,
     close() {
       if (navigation.sidebar("left").asks) navigation.leave(); // or it would be out again
       release();
@@ -331,7 +332,7 @@ function openChat(app) {
 
   const search = createSearch({ app, navigation, open: () => goTo(search.node, ""), close: focusField });
   const top = createHeader({
-    header, goal, app, navigation, search, presses: [filters.bar, sidebars.press],
+    header, goal, app, navigation, search, presses: [filters.bar],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
@@ -380,6 +381,7 @@ function openChat(app) {
   });
 
   function save() {
+    localStorage.setItem(HIDES_COLUMN, state.hidesColumn ? "1" : "");
     if (leaving) return;
     state.draft = field.value;
     sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
@@ -389,9 +391,9 @@ function openChat(app) {
   function measure() {
     const wide = document.getElementById("conversation").clientWidth;
     if (!wide) return;
-    const isNarrow = NARROW.matches || wide < LEAST;
+    const isNarrow = NARROW.matches || !besideText(PIXELS, {}, wide).column.fits;
     if (isNarrow === state.isNarrow) return;
-    state.isNarrow = isNarrow;
+    Object.assign(state, { isNarrow, showsColumn: false });
     redraw();
   }
 
