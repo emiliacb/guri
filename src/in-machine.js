@@ -55,7 +55,7 @@ async function protection() {
     ran = true;
     return guard;
   } catch (error) {
-    process.stdout.write(`${JSON.stringify({ note: `The keys are not hidden from this agent here: ${error.message}`, ran: false })}\n`);
+    process.stdout.write(`${JSON.stringify({ note: error.message, ran: false })}\n`);
     if (!error.broken) return;
     process.stdout.write(`${JSON.stringify({ fatal: error.message })}\n`); // the turn ends with it, and it is not tried again
     end(1);
