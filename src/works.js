@@ -1,4 +1,4 @@
-/** What a screen knows of the work in every channel, also in the ones that are not on it: since when each one works, and which messages wait. The browser loads this file too. */
+/** What a screen knows of the work in every channel, also in the ones that are not on it: for how long each one works, and which messages wait. The browser loads this file too. */
 import { lasted } from "./jobs.js";
 import { machineText, queueText } from "./machines.js";
 
@@ -18,7 +18,7 @@ export function workTexts({ machine, tool, type, queued }, ms) {
  */
 export function createWork(app, redraw, onEnd = () => {}) {
   const { state } = app;
-  const started = new Map(); // by channel, the agent and when this screen saw it start
+  const started = new Map(); // by channel, the agent that works there
   const waiting = new Map(); // by message, when this screen saw that nobody read it, or 0 if somebody else has to end first
 
   /** Where an agent works, out of a channel. */
@@ -53,13 +53,13 @@ export function createWork(app, redraw, onEnd = () => {}) {
       for (const place of app.places()) {
         const work = app.work(place.id);
         const before = started.get(place.id);
-        if (before && before.bot !== work?.bot) {
+        if (before && before !== work?.bot) {
           started.delete(place.id);
-          onEnd(before.bot, place);
+          onEnd(before, place);
         }
-        if (work && (!started.has(place.id) || started.get(place.id).queued !== Boolean(work.queued))) started.set(place.id, { bot: work.bot, queued: Boolean(work.queued), at: Date.now() });
+        if (work) started.set(place.id, work.bot);
       }
     },
-    lasts: (channel) => Date.now() - (started.get(channel)?.at ?? Date.now()),
+    lasts: (channel) => Date.now() - (app.work(channel)?.since ?? Date.now()),
   };
 }
