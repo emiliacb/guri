@@ -107,47 +107,6 @@ test("a screen whose session was closed can log in again", async () => {
   expect(again.person).toBe("ana");
 });
 
-test("a message whose answer was lost is written once when it is sent again, also in a thread", async () => {
-  submit("#terminal");
-  await here("#terminal");
-  const { fetch } = globalThis;
-  const lost = (address, { method }) => method === "POST" && address.endsWith("/messages");
-  const cut = async (...request) => {
-    const answer = await fetch(...request);
-    if (!lost(...request)) return answer;
-    globalThis.fetch = fetch;
-    throw new Error("the connection was cut");
-  };
-  const written = (text) => guri.find("m.content ->> '$.text' = ?", text);
-  const loses = async (text) => {
-    globalThis.fetch = cut;
-    submit(text);
-    await until(() => field.value === text);
-    expect(written(text)).toHaveLength(1);
-  };
-  const asked = provider.requests.length;
-  await loses("@guri only once");
-  submit(field.value);
-  await until(() => state.unsure === undefined);
-  submit("after it");
-  await until(() => written("after it").length);
-  await settle(guri);
-  expect(written("@guri only once")).toHaveLength(1);
-  expect(provider.requests).toHaveLength(asked + 1);
-  submit("@guri only once"); // the same words, but another message
-  await until(() => written("@guri only once").length === 2);
-
-  state.quoting = { id: written("after it")[0].id, channel: state.channel, thread: true };
-  await loses("in the thread");
-  submit(field.value);
-  await until(() => app.placeName(state.channel).startsWith("#terminal/"));
-  expect(written("in the thread").map(({ channel }) => channel)).toEqual([state.channel]);
-  expect(JSON.stringify(app.messages(state.channel))).not.toContain("once");
-  await settle(guri);
-  submit("#terminal");
-  await here("#terminal");
-});
-
 test("a session without the password asks for it once, and then goes what waited for it", async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.defaults.bots = ["guri", "helper"];

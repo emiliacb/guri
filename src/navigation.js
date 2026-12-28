@@ -49,7 +49,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, titles, readPicture }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -125,7 +125,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   /** To the message that another one quotes, also if it is older than the ones that are here. */
   async function find({ id, channel }) {
     if (channel !== state.channel) go(channel);
-    if (await app.reach(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
+    if (await app.jump(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
     redraw();
   }
 
@@ -424,10 +424,24 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   }
 
   /** What did not reach the gateway goes back to the field. */
-  const send = (text, quoted) => app.send(text, state.channel, quoted).then((sent) => {
-    if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
-    if (sent === false && quoted) state.quoting = quoted;
-  });
+  const send = (text, quoted) => {
+    sends?.(); // who writes goes to the end, also from far up
+    return app.send(text, state.channel, quoted).then((sent) => {
+      if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
+      if (sent === false && quoted) state.quoting = quoted;
+    });
+  };
+
+  const isBack = ({ text }) => field.text().trim() === text;
+  /** What came back and had arrived leaves the field, unless the person changed it. */
+  app.onArrived = (message) => {
+    if (!isBack(message)) return;
+    field.set("");
+    if (message.quoted) quoting.leave();
+    redraw();
+  };
+  /** What came back is another message once its text changes, even if it is written again as it was. Enter empties the field just before it sends it. */
+  const forgetBack = () => { if (state.unsure && !isBack(state.unsure)) queueMicrotask(() => { if (state.unsure && !isBack(state.unsure)) state.unsure = undefined; }); };
 
   /** What was written goes to who has asked for it, or to the conversation. */
   function submit(text) {
@@ -553,7 +567,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** What there is while no conversation is open, as recentOf() says. */
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
-    drawer: () => openList().shown(),
+    drawer() {
+      forgetBack(); // every screen draws this after each key
+      return openList().shown();
+    },
     /** What createSidebars() says of a side. */
     sidebar: sides.sidebar,
     parts: sides.parts, moving: sides.moving,

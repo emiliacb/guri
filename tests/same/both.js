@@ -63,7 +63,7 @@ export const placeOf = (page, selector, text) => until(() => page.value(`(() => 
   const node = [...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}));
   if (!node) return;
   const { x, y, width, height } = node.getBoundingClientRect();
-  const at = { x: x + width / 2, y: y + height / 2 };
+  const at = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
   const top = document.elementFromPoint(at.x, at.y);
   return top && (top.contains(node) || node.contains(top)) ? at : undefined;
 })()`), `the mouse gets to ${selector} ${text}`);
@@ -241,7 +241,7 @@ export async function openBoth(mode, width, still, closed) {
     },
     /** Waits until nothing moves, and compares them. */
     async look(name, mouse = { x: width / 2, y: 2 }) {
-      await page.mouse("mouseMoved", mouse, "none");
+      for (let i = 0; i < 2; i++) await page.mouse("mouseMoved", mouse, "none"); // a button that the first one shows is only under the mouse with the next one
       const later = await opensLater(page);
       let { clock } = await window.ask({ do: "move", ...mouse, picture: file });
       if (later) {
@@ -251,7 +251,7 @@ export async function openBoth(mode, width, still, closed) {
       const isMoving = `${moving}.some((one) => one.playState === "running")`;
       do {
         await page.still();
-        await page.value(`Promise.all(${moving}.map(async (one) => { one.pause(); await one.ready; one.currentTime = ${clock * 1000}; })).then(() => {})`); // what never ends
+        await page.value(`Promise.all(${moving}.filter((one) => one.effect.getTiming().iterations === Infinity).map(async (one) => { one.pause(); await one.ready; one.currentTime = ${clock * 1000}; })).then(() => {})`); // what never ends
         await Bun.sleep(50);
       } while (await page.value(isMoving)); // something can begin late
       return differ(name);

@@ -25,7 +25,7 @@ export function placeName(guri, path, person) {
 export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host", "once"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
 function shownOf(guri, content, reads) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
@@ -134,9 +134,28 @@ export function seenBy(guri, person) {
     },
     reads,
     messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
+    /** As messages(), but only the last `most` of them, or with `first` the first ones. Only those are read. */
+    page: (where, values, most, first) => shown(guri.find(`m.id IN (SELECT m.id FROM messages m WHERE m.content ->> '$.text' IS NOT NULL AND (${where}) ORDER BY m.id ${first ? "" : "DESC"} LIMIT ${most})`, ...values)),
     /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
     search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
+}
+
+/**
+ * A part of a conversation, or of all of them without a channel: the last ones, the ones before or after an id, or the ones around it.
+ * @param {ReturnType<typeof seenBy>} seen
+ * @param {number | undefined} channel
+ * @param {{ after?: unknown, before?: unknown, around?: unknown }} ids
+ * @param {number} most
+ */
+export function partOf(seen, channel, { after, before, around }, most) {
+  const given = (value) => value === undefined || value === "" ? undefined : Number(value);
+  const page = (bounds, size, first) => {
+    const wanted = [channel ? ["m.channel = ?", channel] : ["m.channel IN (SELECT value FROM json_each(?))", JSON.stringify(seen.rows.channel.map((row) => row.id))], ...bounds].filter(([, value]) => value !== undefined);
+    return seen.page(wanted.map(([where]) => where).join(" AND "), wanted.map(([, value]) => value), size, first);
+  };
+  if (given(around) !== undefined) return [...page([["m.id <= ?", given(around)]], most / 2), ...page([["m.id > ?", given(around)]], most / 2, true)];
+  return page([["m.id > ?", given(after)], ["m.id < ?", given(before)]], most, given(after) !== undefined);
 }
 
 /** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
