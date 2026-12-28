@@ -242,6 +242,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [as] its name as a tool of a bot
  * @property {string} help what it does, in one sentence. One that replaces another keeps the one it had
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional
+ * @property {string[]} [texts] the ones of its input that have to be texts
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
@@ -582,8 +583,7 @@ export class Guri extends Db {
     if (isColumn) this.chats.put(id, clean.status, by);
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
-    if (favorite !== undefined && typeof favorite !== "boolean") throw new Fatal("favorite is true or false", 400);
-    if (favorite !== undefined) setFavorite(this, person, id, favorite);
+    if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
     this.refreshViewOf(path);
