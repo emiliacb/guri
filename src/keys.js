@@ -120,11 +120,15 @@ export function changed(mine, name, keys) {
 function checked(mine) {
   for (const main of mine.main === "option" ? ["alt"] : ["ctrl", "cmd"]) {
     const seen = new Map();
-    for (const { name, keys: usual, does } of SHORTCUTS) {
+    for (const one of SHORTCUTS) {
+      const { name, keys: usual } = one;
       const keys = (mine[name] ?? usual).replace("main", main);
       if (KEPT[keys]) throw new Error(`${textOf(keys)} ${KEPT[keys]}`);
-      if (seen.has(keys)) throw new Error(`those keys are already of the one that ${mine[name] ? seen.get(keys) : does}`);
-      seen.set(keys, does);
+      if (seen.has(keys)) {
+        const { does, terminal } = mine[name] ? seen.get(keys) : one;
+        throw new Error(terminal ? `those keys are already of a shortcut of the terminal, the one that ${does}. Choose others, or change that one first in the settings of a terminal` : `those keys are already of the one that ${does}`);
+      }
+      seen.set(keys, one);
     }
   }
   return mine;
