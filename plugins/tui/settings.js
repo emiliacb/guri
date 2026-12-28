@@ -364,6 +364,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     if (row.box) return `Enter ${opened.has(row.box.name) ? "closes it" : "opens it"} · ↑ ↓ move · Escape goes back`;
     if (type === "picture" && !row.option.change) return "↑ ↓ move · Escape goes back";
     if (to && type !== "switch") return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
+    if (row.option?.opens) return "Enter opens its options · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", picture: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""}${to ? " · Right opens its options" : ""} · ↑ ↓ move · Escape goes back`;
   }
