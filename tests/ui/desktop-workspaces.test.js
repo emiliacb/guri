@@ -112,9 +112,16 @@ test("the menu says which one does not answer, and it does not stop the others",
   await until(async () => (await listed())[2] === "Gone, Does not answer", "it says it");
   await go("Gone");
   await sees("could not reach");
+  await sees("Log in to Gone");
   await press("Go to Office"); // its door leads to the others
   await sees("garden");
-  await workspaces.leave(address);
+  await go("Gone");
+  await sees("could not reach");
+  await press("Leave this workspace");
+  await sees("kitchen");
+  await until(() => workspaces.list().length === 2, "it is not in the list");
+  await go("Office");
+  await sees("garden");
 });
 
 test("the one that is open is not added again, and leaving one closes its session and goes to the other", async () => {

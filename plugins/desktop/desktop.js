@@ -66,7 +66,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   function showDoor(how = {}) {
     door = how;
     window.show("over");
-    window.show("root", doorTree({ ways, code, empty, others: workspaces.list().filter(({ address }) => address !== kept.address), ...door }));
+    const [mine, others] = [true, false].map((isHere) => workspaces.list().filter(({ address }) => (address === kept.address) === isHere));
+    window.show("root", doorTree({ ways, code, empty, others, ...(others.length && { name: mine[0]?.name }), ...door }));
     front.send({ keys: code ? { escape: ["invited"] } : {} });
     window.send({ focus: how.problem === undefined ? "name" : "password" });
   }
@@ -286,6 +287,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
     if (said.act?.[0] === "workspace") go(said.act[1]);
+    else if (said.act?.[0] === "leave workspace") leaveWorkspace();
     else if (said.act?.[0] === "nth workspace") go(workspaces.list()[said.act[1]]?.address);
     else if (said.act?.[0] === "told" && said.act[1] < 0) openTold(kept.told[-said.act[1] - 1]);
     else if (chat) chat.hear(said, kept.focused);
