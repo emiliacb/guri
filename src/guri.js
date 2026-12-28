@@ -473,11 +473,11 @@ export class Guri extends Db {
   // The accounts of the people
 
   /** Opens the accounts of a person, who has just logged in. */
-  async unlock(person, password) {
+  async unlock(person, password, isLost = () => false) {
     if (this.unlocked.has(person)) return;
     const salt = this.agent(person).salt ?? newSalt();
     this.sql("UPDATE agents SET salt = ? WHERE name = ?", salt, person);
-    this.open(person, await keyOf(password, salt));
+    await keyOf(password, salt).then((key) => isLost() || this.open(person, key)); // or the keys that they held would be taken up again
   }
 
   /** Opens the accounts of a person with their key, which comes from their password or from a session of theirs. */
@@ -496,10 +496,10 @@ export class Guri extends Db {
   }
 
   /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost: a plugin still waits for its secret. */
-  async rekey(person, password) {
+  async rekey(person, password, checkAccess = () => {}) {
     const { accounts = {} } = this.unlocked.get(person) ?? {};
     const salt = newSalt();
-    const key = await keyOf(password, salt);
+    const key = await keyOf(password, salt).finally(checkAccess);
     const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
