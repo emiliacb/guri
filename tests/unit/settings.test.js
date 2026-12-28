@@ -126,6 +126,17 @@ test("the shortcuts that are used most are seen, the rest is folded, and only a 
   expect(folded((await groups(true))[2].options)).toContain("keys.next-part");
 });
 
+test("the settings of the terminal that are opened again forget the colors that were being tried", async () => {
+  await import("../../src/plugins.js");
+  const { createSettings } = await import("../../plugins/tui/settings.js");
+  const app = { state: {}, me: () => ({}), call: () => ana.ask("GET /settings"), onChange() {}, tried: undefined };
+  const settings = createSettings({ app, redraw() {}, copy() {}, fit: (text) => text, shortcuts: {}, readPicture: () => "" });
+  settings.open("colors");
+  await until(() => settings.press("enter") ?? settings.press("down") ?? app.tried);
+  settings.open();
+  expect(app.tried).toBeUndefined();
+});
+
 test("keys that a shortcut of the terminal has say so, because no other screen shows it", async () => {
   const search = await option(ana, "keys.search");
   await expect(change(ana, search, "main+r")).rejects.toThrow("of a shortcut of the terminal, the one that renames. Choose others, or change that one first in the settings of a terminal");

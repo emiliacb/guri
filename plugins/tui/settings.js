@@ -491,6 +491,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     },
     /** @param {string} [section] the name of one. Without it the person chooses */
     open(section) {
+      dialog?.leaves?.();
       dialog = undefined;
       state.settings = { section: section?.toLowerCase() || undefined, focus: section ? "options" : "sections", inside: [], key: undefined, index: 0 };
       redraw();
