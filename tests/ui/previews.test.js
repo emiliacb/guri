@@ -5,7 +5,7 @@ import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, unfold, value } = createBrowser(guri);
+const { click, close, errors, gone, has, login, open, unfold, value } = createBrowser(guri);
 const mode = async (name) => {
   await click("#header .more");
   await click(".menu .item", name);

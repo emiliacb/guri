@@ -24,6 +24,7 @@ nav .top { display: flex; flex: none; align-items: center; justify-content: spac
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .start { margin-left: -8px; padding: 4px 8px; border-radius: var(--corner); }
 nav:not(.drawer > nav) .hide { display: none; }
+.hide { margin-left: auto; }
 #chat > #right .top { display: none; }
 #chat > #right .list { margin-top: 10px; } /* its first title is on the line of the header */
 #chat > #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; } /* and so are the avatars, without one */
@@ -70,7 +71,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .status { margin-top: 12px; font-size: 12px; font-weight: 600; }
 .part-rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; }
-.status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status .total { padding-left: 4px; font-size: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
 .status .icon { transition: transform 150ms var(--ease-out); }
 [data-by="keys"] .status .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
@@ -133,11 +134,11 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-tab:is(.on, .unseen) { color: var(--text) !important; }
 .part-tab .news { flex: none; margin-left: 6px; }
 .part-tab.leaves { position: absolute; top: 0; pointer-events: none; }
-.part-end { position: relative; display: grid; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }
-.part-total { position: absolute; left: 0; font-variant-numeric: tabular-nums; }
-.part-turn { position: absolute; left: 18px; display: grid; opacity: 0; }
+.part-end { position: relative; display: flex; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }
+.part-total { margin-right: 4px; font-variant-numeric: tabular-nums; }
+.part-turn { display: grid; opacity: 0; }
 .together .part-total { display: none; }
-.together .part-turn { left: 2px; }
+.together .part-turn { margin-left: 2px; }
 .full { overflow: hidden; }
 .full .part-tab:has(> .icon) { padding: 0 4px; }
 .full .part-tab.on { flex: 0 1 auto; min-width: 0; }
@@ -168,13 +169,14 @@ nav:not(.drawer > nav) .hide { display: none; }
 .carries :is(.part-of, nav) { pointer-events: none; }
 
 /* Only who uses the keys needs to know which one they are on. */
-[data-by="keys"] :is(.row, .part-tab, .agent, .view-link, .me).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+[data-by="keys"] :is(.row, .part-tab, .agent, .view-link, .me, .go-settings).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
 
-.me { display: flex; flex: none; align-items: center; gap: 9px; margin: 6px 10px 8px; padding: 7px 8px; border-radius: var(--corner); }
-.me .name { flex: 1; font-weight: 500; }
+.foot { display: flex; flex: none; align-items: center; gap: 4px; margin: 6px 10px 8px; }
+.me { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 7px 8px; border-radius: var(--corner); }
+.me .name { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -183,6 +185,9 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
+  .row.channel .news { position: absolute; right: 0; } /* where its buttons come */
+  .row.channel.unseen .acts { min-width: 28px; }
+  .row.channel:is(:hover, :focus-within, [data-by="keys"] .chosen) .news { visibility: hidden; }
   .part-more { visibility: hidden; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
@@ -205,6 +210,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .act { width: 40px; height: 40px; }
   .start { min-width: 40px; min-height: 40px; }
   .me { padding: 9px 8px; }
+  .go-settings { --icon-button: 44px; }
   nav { font-size: 15px; }
   .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
   .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
@@ -223,7 +229,8 @@ nav:not(.drawer > nav) .hide { display: none; }
   .top b { font-size: 20px; }
   .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
   .list { padding: 0 12px max(12px, var(--low)); }
-  .me { margin: 0 12px max(6px, var(--low)); padding: 9px 8px; }
+  .foot { margin: 0 12px max(6px, var(--low)); }
+  .me { padding: 9px 8px; }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
   :is(.part-tab, .part-end, .fly-pill) { font-size: 14px; }
   .row.channel, .row.channel .open { border-radius: 23px; }

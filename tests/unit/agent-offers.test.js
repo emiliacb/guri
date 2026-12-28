@@ -107,7 +107,7 @@ test("a message that an agent changed gets no other offer, and what is accepted 
 });
 
 test("an agent does not offer to ask a guest", async () => {
-  const { emilia, ana } = await enter();
+  const { emilia } = await enter();
   const id = await offers(emilia, {});
   guri.people.give("ana", "guest", "emilia");
   await expect(emilia.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 409 });

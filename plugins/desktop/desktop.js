@@ -118,7 +118,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     window.forget("name", "password");
     const { address } = kept;
     const { app, draft, name } = here();
-    workspaces.put({ name: name ?? nameOf(address), address, person: app.state.person });
+    workspaces.put({ name, address, person: app.state.person });
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
     chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own, giveBack: (text) => kept.giveBack(address, text) });
     if (draft?.text) window.write("draft", draft.text, draft.before);
@@ -323,16 +323,16 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   window.onEnd = leave;
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
-    if (said.act?.[0] === "workspace") go(said.act[1]);
-    else if (said.act?.[0] === "leave workspace") leaveWorkspace(kept.address);
-    else if (said.act?.[0] === "nth workspace") go(workspaces.list()[said.act[1]]?.address);
-    else if (said.act?.[0] === "told" && said.act[1] < 0) openTold(kept.told[-said.act[1] - 1]);
+    if (said.act?.[0] === "workspace") void go(said.act[1]);
+    else if (said.act?.[0] === "leave workspace") void leaveWorkspace(kept.address);
+    else if (said.act?.[0] === "nth workspace") void go(workspaces.list()[said.act[1]]?.address);
+    else if (said.act?.[0] === "told" && said.act[1] < 0) void openTold(kept.told[-said.act[1] - 1]);
     else if (chat) chat.hear(said, kept.focused);
-    else if (door.away && said.act?.[0] === "retry") comeBack();
+    else if (door.away && said.act?.[0] === "retry") void comeBack();
     else if (door.busy || door.opens || door.away) return;
     else if (said.typed === "name") readInvitation(said.text);
     else if (said.act?.[0] === "invited") invited();
-    else if (said.act?.[0] === "login") login(said.act[1]);
+    else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
   window.send({ theme: COLORS, icons: ICONS });

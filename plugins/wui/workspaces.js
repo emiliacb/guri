@@ -1,5 +1,5 @@
 /** The other guris of the person, in the menu of their name. Each one is its own origin and has its own session, so a page knows of the others only the name and the address, and never asks them for anything. */
-import { movesIn, nameFor } from "/ui.js";
+import { movesIn, nameFor, tellApart } from "/ui.js";
 import { formDialog, sureDialog } from "./form.js";
 
 const KEPT = "guri workspaces";
@@ -23,6 +23,7 @@ export function createWorkspaces({ call, person, copy, quit }) {
   const isHere = ({ address }) => address === here.address;
   /** In the order of the person. This one is always there. */
   const all = () => read().some(isHere) ? read().map((one) => isHere(one) ? here : one) : [here, ...read()];
+  const name = () => tellApart(all()).find(isHere).name;
   const save = (list) => localStorage.setItem(placeOf(), JSON.stringify(list));
 
   const add = () => formDialog({ title: "Add a workspace", label: "Add", fields: [
@@ -38,7 +39,7 @@ export function createWorkspaces({ call, person, copy, quit }) {
   } });
 
   async function leave() {
-    if (!await sureDialog({ title: `Leave ${here.name}?`, confirm: "It closes your session here and goes to the next one. Your account stays.", label: "Leave", danger: true })) return;
+    if (!await sureDialog({ title: `Leave ${name()}?`, confirm: "It closes your session here and goes to the next one. Your account stays.", label: "Leave", danger: true })) return;
     next = all().find((one) => !isHere(one)).address;
     await quit();
   }
@@ -56,7 +57,7 @@ export function createWorkspaces({ call, person, copy, quit }) {
 
   call("GET /health").then(({ name }) => { if (name) here.name = name; }, () => {});
   return {
-    name: () => here.name,
+    name,
     /** Goes to another one, if this one was left. */
     goOn() {
       if (next) location.assign(next);
@@ -64,7 +65,7 @@ export function createWorkspaces({ call, person, copy, quit }) {
     },
     /** The groups of the menu of the person. A dialog waits until the menu has given back the keys. */
     options() {
-      const list = all();
+      const list = tellApart(all());
       const adding = [{ title: "Add a workspace", image: "plus", run: () => setTimeout(add) }];
       if (list.length < 2) return [adding];
       return [list.map((one, i) => ({ title: one.name, checked: isHere(one), run() { if (!isHere(one)) location.assign(one.address); }, more: () => optionsOf(one, i, list) })), adding];

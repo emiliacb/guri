@@ -100,8 +100,11 @@ test("a page is changed where it is read, and what was being written comes back 
   await press("\r");
   await sees("Writing Wiki");
   await press("\x15\r");
-  await sees("write something, or press Escape");
-  await press(ESCAPE);
+  await sees("Nothing here yet");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await press("Eat fish and rice\r");
+  await sees("Eat fish and rice");
   await until(() => !seen().includes("Writing Wiki"));
   expect(textOf(inside.part)).toBe("Eat fish and rice");
 });

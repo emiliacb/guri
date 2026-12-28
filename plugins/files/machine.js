@@ -395,4 +395,7 @@ async function share({ path, put, limit }) {
   const input = JSON.parse(said);
   const answer = await { copy, take, leave, wants, hand, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
   process.stdout.write(JSON.stringify(answer));
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -121,7 +121,7 @@ test("a notification of the other one says its name, and a click on it goes ther
 
 test("the menu of a row moves its workspace, and the one of the person only has the list and how to add another", async () => {
   await menu();
-  expect(nodes().filter(({ role }) => role === "menuitem").map(({ label }) => label)).toEqual(["Settings", "This computer", "Office", "Add a workspace", "Log out"]);
+  expect(nodes().filter(({ role }) => role === "menuitem").map(({ label }) => label)).toEqual(["This computer", "Office", "Add a workspace", "Log out"]);
   await close();
   await choose("This computer", "Move", "After Office");
   expect(await listed()).toEqual(["Office", "This computer in front"]);
@@ -139,7 +139,7 @@ test("what could not be sent goes back to the draft of its own workspace, and ne
   await write("not sent");
   app.send = () => sent.promise;
   await desktop.key("enter");
-  expect(desktop.text("draft")).toBe("");
+  await until(() => desktop.text("draft") === "", "it is sent");
   app.call = (route, input) => route === "POST /images" ? image.promise : call(route, input);
   desktop.image = "data:image/png;base64,iVBORw0KGgo=";
   await desktop.hear({ act: ["attach"], files: ["/tmp/a.png"] });
@@ -166,7 +166,7 @@ test("one that takes its time says at once that it is being opened, and has nowh
   workspaces.put({ name: "Old laptop", address: silent.url.origin, person: "emilia" });
   await workspaces.session(silent.url.origin).keep("a token");
   await menu();
-  desktop.hear({ act: nodes().find(({ label }) => label === "Old laptop").do });
+  void desktop.hear({ act: nodes().find(({ label }) => label === "Old laptop").do });
   await sees("Opening Old laptop…");
   expect(shown()).not.toContain("kitchen");
   expect(nodes().some(({ t }) => t === "field")).toBe(false);
@@ -214,13 +214,13 @@ test("one that is left and opened again while it connects is drawn once", async 
   workspaces.put({ name: "Slow", address, person: "ana" });
   await workspaces.session(address).keep((await two.sessions.open({ name: "ana", password: PASSWORD })).token);
   const place = workspaces.list().findIndex((one) => one.address === address);
-  desktop.hear({ act: ["nth workspace", place] });
+  void desktop.hear({ act: ["nth workspace", place] });
   await until(() => opened(address), "it connects");
   let drawn = 0;
-  Object.defineProperty(opened(address), "onGoal", { configurable: true, get() {}, set() { drawn++; } });
+  Object.defineProperty(opened(address), "onGoal", { configurable: true, get: () => undefined, set() { drawn++; } });
   await desktop.hear({ act: ["nth workspace", 0] });
   await sees("kitchen");
-  desktop.hear({ act: ["nth workspace", place] });
+  void desktop.hear({ act: ["nth workspace", place] });
   await sees("Opening Slow…");
   resolve();
   await sees("garden");
@@ -260,8 +260,8 @@ test("a notification opens nothing if the person went somewhere else meanwhile, 
   await until(() => opened(two.url).state.channel !== undefined);
   const before = opened(address).state.channel;
   await go("This computer");
-  desktop.hear({ act: told });
-  desktop.hear({ act: ["nth workspace", 0] });
+  void desktop.hear({ act: told });
+  void desktop.hear({ act: ["nth workspace", 0] });
   await sees("kitchen");
   await Bun.sleep(100);
   expect(desktop.app.state.channel).toBe(before);

@@ -93,6 +93,20 @@ test("a gateway without a name of its own is this computer, or its address", () 
   expect(["/a/guri.sock", "http://127.0.0.1:4821", "http://localhost:1", "https://guri.example.com", "https://guri.example.com:8443"].map(nameFor)).toEqual(["This computer", "This computer", "This computer", "guri.example.com", "guri.example.com:8443"]);
 });
 
+test("two of this computer without a name have their port too, which is not saved", async () => {
+  const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
+  list.put({ address: "http://127.0.0.1:4821", person: "emilia" });
+  list.put({ name: "Office", address: "http://127.0.0.1:4822" });
+  const names = () => list.list().map(({ name }) => name);
+  expect(names()).toEqual(["This computer", "Office"]);
+  list.put({ address: "/a/guri.sock" });
+  list.put({ address: "http://localhost:4823" });
+  expect(names()).toEqual(["This computer 4821", "Office", "This computer", "This computer 4823"]);
+  list.put({ address: "http://127.0.0.1:4821", person: "ana" });
+  for (const address of ["/a/guri.sock", "http://localhost:4823"]) await list.leave(address);
+  expect(names()).toEqual(["This computer", "Office"]);
+});
+
 test("it refuses an address that anybody on the way could read", async () => {
   await expect(workspaces.find("http://guri.example.com")).rejects.toThrow("https");
   await expect(workspaces.find("")).rejects.toThrow("address");

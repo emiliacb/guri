@@ -53,7 +53,7 @@ afterAll(() => desktop.stop());
 test("the links over the channels open a view, and Escape goes back", async () => {
   await press("Routines");
   await sees("check the mail");
-  expect(desktop.nodes().some(({ key: name }) => name === "recent")).toBe(false);
+  expect(desktop.nodes().some(({ key: name }) => name === "start")).toBe(false);
   await key("escape");
   await desktop.isHome();
 });
@@ -308,14 +308,13 @@ test("the program is told once what completes the links, and gets the pages for 
   }
 });
 
-test("the text from before is not verified while somebody else saves the page", async () => {
+test("what somebody else saves shows at once, also with the cursor in the page", async () => {
   await writes();
   const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel: page.channel, text: "theirs", from: page.body.from }, { person: "emilia" });
-  await until(() => !desktop.nodes().some(({ label }) => label === "Verify"));
-  await desktop.hear({ within: false });
+  await until(() => desktop.text("note") === "theirs");
   await sees("Verify");
-  expect(desktop.text("note")).toBe("theirs");
+  await desktop.hear({ within: false });
 });
 
 test("v does not verify what is half written", async () => {

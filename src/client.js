@@ -9,10 +9,16 @@ export const isSafe = (address) => {
 };
 /** Where the gateway of an address is, as connect() takes it. An address is an origin, or the path of the file of a gateway of this computer. */
 export const whereOf = (address) => address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
+const HERE = "This computer";
 /** What a gateway without a name of its own is called. */
 export function nameFor(address) {
   const { host, hostname } = new URL(whereOf(address).url);
-  return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? "This computer" : host;
+  return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? HERE : host;
+}
+/** The workspaces as a person reads them: two of this computer without a name have their port too. It is not to be saved, because one of them can go. */
+export function tellApart(list) {
+  if (list.filter(({ name }) => name === HERE).length < 2) return list;
+  return list.map((one) => one.name === HERE ? { ...one, name: `${HERE} ${new URL(whereOf(one.address).url).port}`.trim() } : one);
 }
 /** What a person reads when something failed there. */
 export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;

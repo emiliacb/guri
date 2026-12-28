@@ -292,7 +292,7 @@ async function copyLater(computer, who) {
     const { text: pass } = await who.call("pass/keep");
     setTimeout(() => {
       computer.waits = false;
-      work(computer, who, "copy", pass).then((copied) => copied || tell(computer, who, `the files of the computer of ${who.bot} were not copied: ${whyOf(computer.problem)}`, pass));
+      void work(computer, who, "copy", pass).then((copied) => copied || tell(computer, who, `the files of the computer of ${who.bot} were not copied: ${whyOf(computer.problem)}`, pass));
     }, Math.min(who.settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
   } catch {
     computer.waits = false; // the next command tries again

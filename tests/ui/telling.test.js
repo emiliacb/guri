@@ -48,9 +48,9 @@ beforeAll(async () => {
   await terminal.open();
 }, 60_000);
 afterAll(() => {
-  browser.close();
   Object.values(windows).forEach((one) => { one.stop?.(); one.close(); });
   terminal.screen?.kill();
+  return browser.close();
 });
 
 test("the page has a button for each thing, and the field takes the words", async () => {

@@ -100,7 +100,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
       } finally { terminal.close(); }
       await workspaces.session(address).keep(app.state.token);
     }
-    workspaces.put({ name: name ?? nameOf(address), address, person: app.state.person });
+    workspaces.put({ name, address, person: app.state.person });
     state.open.set(address, one);
     known?.app.quit(); // an invitation takes the place of the session that was there
     return app;

@@ -5,7 +5,7 @@ import { signs } from "./keys.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });
@@ -215,13 +215,13 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     pick: (i, n) => save(shown[i], shown[i].change, shown[i].choices[n].value),
     other(i) {
-      const { title, other, change, value } = shown[i];
+      const { title, other, change } = shown[i];
       form.open({ title, label: "Save", fields: [{ name: "other", title: `Write ${other}`, type: "write", value: "" }], save: ({ other: given = "" }) => send({ title }, change, given) });
     },
     turn(i) {
       const option = shown[i];
       if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
-      else save(option, option.change, !option.value);
+      else void save(option, option.change, !option.value);
     },
     secret: (i) => ask(shown[i]),
     remove: (i) => ask({ title: shown[i].title, type: "secret", danger: true, ...shown[i].remove }),
@@ -276,10 +276,10 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
         col({ w: 248, pr: 1, tall: true, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Settings" },
           row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17 }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
           col({ px: 10, wide: true }, listed().map(({ name, title, part }, i, all) => [
-            part !== all[i - 1]?.part && col({ h: 42, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
+            part !== all[i - 1]?.part && col({ h: 44, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
             row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: CORNER.medium, wide: true, group: true, hover: name === lit?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name], ...(name === lit?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === lit?.name ? 500 : 400, color: name === lit?.name ? "text" : "quiet", lit: "text" })),
           ]))),
-        col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, pl: 21, pr: 20, pt: 44, pb: 44 },
+        col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, px: 20, pt: 44, pb: 44 },
           col({ maxw: WIDTH, wide: true },
             error && text(error, { size: 13, color: "bad", wrap: true, role: "status" }),
             over && row({ gap: 6, pb: 12, x: -8 }, iconButton("chevron-left", `Back to ${over.title}`, ["set", "section", over.name], { size: 17 }), text(over.title, { color: "quiet" })),
