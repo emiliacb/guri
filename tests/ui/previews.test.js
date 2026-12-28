@@ -33,16 +33,15 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("an address alone and one with words are links, and only ![words](address) shows something", async () => {
+test("an address alone is a text, one with words is a link, and only ![words](address) shows something", async () => {
   await page("plain", `${at("/card/16-9.png")}\n\n[words](${at("/card/16-9.png")}) and www.example.com`);
   await has(".part .text a", "words");
   for (const how of ["Preview", "Live preview", "Source"]) {
     await mode(how);
     expect(await value(CARDS)).toEqual([]);
-    if (how !== "Preview") expect(await value('document.querySelector(".writer .rubric-link").textContent')).toBe(at("/card/16-9.png"));
   }
   await mode("Preview");
-  expect(await value('[...document.querySelectorAll(".part .text a")].map((one) => one.textContent)')).toEqual([at("/card/16-9.png"), "words"]);
+  expect(await value('document.querySelectorAll(".part .text a").length')).toBe(1);
   expect(asked).toEqual([]);
 });
 

@@ -26,16 +26,16 @@ const withAddresses = (spans) => spans.flatMap((span, i) => {
   return [span, ...(span.href.replace(/^mailto:/, "") === label.replace(/^mailto:/, "") ? [] : [{ text: ` (${span.href})` }])];
 });
 
-/** The spans of a text, where a preview says what its address is called. */
-const titled = (spans, titleOf) => partsOf(spans).flatMap(({ address, spans: all }) => {
+/** The spans of a page, where an address alone is a text, and a preview says what its address is called. In a message it is a link. */
+const ofPage = (spans, titleOf, inMessage) => partsOf(spans).flatMap(({ address, spans: all }) => {
   const title = address && titleOf(address);
-  return title ? [{ text: title, href: address }] : all;
+  return title ? [{ text: title, href: address }] : all.map(({ bare, href, ...span }) => bare && !inMessage ? span : { ...span, href });
 });
 
 /** @param {((address: string) => string | undefined) | undefined} titleOf of a page or a message, what each address is called if that is known */
 function blocksOf(text, titleOf, inMessage = false) {
   const change = (block) => ({
-    ...block, ...(block.spans && { spans: titled(block.spans, titleOf) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => titled(cell, titleOf))) }),
+    ...block, ...(block.spans && { spans: ofPage(block.spans, titleOf, inMessage) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => ofPage(cell, titleOf, inMessage))) }),
     ...(block.blocks && { blocks: block.blocks.map(change) }), ...(block.items && { items: block.items.map((item) => ({ ...item, blocks: item.blocks.map(change) })) }),
   });
   const blocks = (inMessage ? parseMarkdown : parsePage)(text);

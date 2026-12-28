@@ -5,7 +5,7 @@
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
-/** @typedef {{ text: string, bold?: true, italic?: true, strike?: true, code?: true, href?: string, preview?: true }} Span the text can have line breaks. A link is a `preview` if it is written as ![words](address) */
+/** @typedef {{ text: string, bold?: true, italic?: true, strike?: true, code?: true, href?: string, bare?: true, preview?: true }} Span the text can have line breaks. A link is `bare` if it is only an address, which a page shows as a text, and a `preview` if it is written as ![words](address) */
 /** @typedef {{ mark: string, apart: boolean, blocks: Block[] }} Item its mark is "•", a number as it was written, or a box: ☐ or ☑ */
 /**
  * With `apart` there was an empty line above it. The first row of a table is its head.
@@ -115,19 +115,19 @@ function spansOf(text) {
     else if (mark[0] === "<") add({ text: mark.slice(1, -1), ...(!link && { href: mark.slice(1, -1) }) });
     else if (/^[hm]/i.test(mark)) {
       const address = trimAddress(mark);
-      add({ text: address, ...(!link && isAddress(address) && { href: address }) });
+      add({ text: address, ...(!link && isAddress(address) && { href: address, bare: true }) });
       at = index + address.length;
     } else add({ text: mark[0] === "\\" ? mark.slice(1) : mark });
   }
 
   const styles = { bold: 0, italic: 0, strike: 0 };
   const spans = [];
-  for (const { text: written, char, left, on, off, code, href, preview } of pieces) {
+  for (const { text: written, char, left, on, off, code, href, bare, preview } of pieces) {
     for (const style of off) styles[style]--;
     const shown = written ?? char.repeat(left);
-    const span = { ...Object.fromEntries(Object.keys(styles).filter((style) => styles[style]).map((style) => [style, true])), ...(code && { code }), ...(href && { href }), ...(preview && { preview }) };
+    const span = { ...Object.fromEntries(Object.keys(styles).filter((style) => styles[style]).map((style) => [style, true])), ...(code && { code }), ...(href && { href }), ...(bare && { bare }), ...(preview && { preview }) };
     const last = spans.at(-1);
-    if (last && ["bold", "italic", "strike", "code", "href", "preview"].every((key) => last[key] === span[key])) last.text += shown;
+    if (last && ["bold", "italic", "strike", "code", "href", "bare", "preview"].every((key) => last[key] === span[key])) last.text += shown;
     else if (shown) spans.push({ text: shown, ...span });
     for (const style of on) styles[style]++;
   }

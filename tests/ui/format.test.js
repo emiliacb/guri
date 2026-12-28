@@ -115,7 +115,7 @@ test("where nothing can be written there is no bar, and no key gives a format", 
   if (MAC) await main("b"); // it was of the page, which hid the sidebar
 });
 
-test("a page has all of them under its title while it is written, and they stay there, but not its title", async () => {
+test("a page has all of them over its title while it is written, and they stay there, but not its title", async () => {
   await unfold("Wiki");
   await click("#left .row .open", "Wiki");
   await has(".mode[aria-label=Edit]");

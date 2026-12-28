@@ -24,8 +24,8 @@ function linked(app, run) {
   });
 }
 
-const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], color: "link", under: "faint", help: href }),
+const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "link", under: "faint", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
