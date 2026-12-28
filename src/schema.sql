@@ -76,7 +76,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
-  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of the channel.
+  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
+  -- the channel, and the start of the ones of the other people there.
   profile TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
@@ -150,7 +151,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             for later, so nobody answers it: a plugin asks to write it again when its
   --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
   --   {"text": "@guri check the mail", "asked": 12}             what was written in the name of a person, with the id of the one that they left for later
-  --   {"text": "guri could not finish: ...", "system": true, "failed": true}
+  --   {"text": "guri could not finish: ...", "system": true, "failed": true, "resets": 1798150000000}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
   --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/
