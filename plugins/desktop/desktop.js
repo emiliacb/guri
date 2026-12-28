@@ -38,7 +38,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     kept.updating = true; // a change that arrives while it builds does not build again
     try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
     const front = kept.open?.get(kept.address);
-    if (front && chat) front.draft = old.field("draft"); // a door does not have it
+    const draft = old.field("draft"); // blank at a door, which has no draft
+    if (front && draft.text) front.draft = draft;
     old.onEnd = () => {};
     old.close();
     kept.window = undefined;
