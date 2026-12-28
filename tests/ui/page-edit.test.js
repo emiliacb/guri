@@ -115,3 +115,17 @@ test("a link to a page that is not there looks the same while it is written", as
   await until(async () => (await written()).some(([words]) => words === "pots"), "the new link");
   expect(errors).toEqual([]);
 });
+
+test("a cell that a row of a table lacks is written when it is pressed, and keeps the keys", async () => {
+  await guri.call("POST /wiki/pages", { name: "beds", text: "| Bed | Plant |\n| --- | --- |\n| North |" }, { person: "emilia" });
+  await click("#left .row .open", "Beds");
+  await has(".wiki h1", "Beds");
+  await click(".mode");
+  await has(".rubric-row .rubric-box");
+  const [x, y] = await value('(() => { const { x, y } = [...document.querySelectorAll(".rubric-box")].at(-1).getBoundingClientRect(); return [x + 5, y + 5]; })()');
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  await until(() => value('[...document.querySelectorAll(".rubric-box")].at(-1).firstChild.nodeName !== "BR"'), "the cell");
+  await cdp("Input.insertText", { text: "Beans" });
+  await until(() => value('[...document.querySelectorAll(".rubric-box")].at(-1).textContent.trim() === "Beans"'), "the word");
+  expect(errors).toEqual([]);
+});

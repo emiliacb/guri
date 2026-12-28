@@ -1,5 +1,5 @@
-/** The files that an agent shares from its computer. New ones go to the bucket if there is one, and if not to the folder of the data. What is in either is listed. */
-import { hasBucket, inMachine } from "./files.js";
+/** The files that an agent shares from its computer. New ones go to the bucket if there is one that people can reach, and if not to the folder of the data. What is in either is listed. */
+import { bucketFor, inMachine } from "./files.js";
 import { folderOf, isId } from "./folder.js";
 
 const MOST = 100 * 2 ** 20;
@@ -9,6 +9,7 @@ const NOT_SHARED = ".env files and logins are not shared";
 const IN_BUCKET = `Anyone who has a link can read the file, and a link lasts 1 hour. ${NOT_SHARED}`;
 const IN_FOLDER = `Only you can open it, from guri. ${NOT_SHARED}`;
 const missing = () => refused("there is no file with that id", 404);
+const hasLinks = async (who) => Boolean((await bucketFor(who))?.url); // a link to a bucket that only the gateway reaches opens nothing
 const inBucket = (does, input, who) => who.call("files/bucket", { does, ...input });
 
 /** Its bytes, a part each time. The computer is of the agent, so nothing that it says of the file is believed: what comes is counted here. */
@@ -33,7 +34,7 @@ export async function share({ path: given }, who) {
   const path = String(given);
   const name = path.split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");
   if (!name) throw refused("say which file to share");
-  const goesOut = hasBucket(who);
+  const goesOut = await hasLinks(who);
   if (goesOut) await inBucket("add", { path, name, limit: MOST }, who);
   else await folderOf(who).add({ name, bot: who.bot }, partsOf(path, who));
   await who.call("view/refresh", { path: "GET /files" });
@@ -50,15 +51,15 @@ const rowOf = ({ id, bot, name, size }, status, first, ends) => ({
 /** GET /files, the view. */
 export async function list(_, who) {
   const rows = [
-    ...(hasBucket(who) ? await inBucket("list", {}, who) : []).map((one) => rowOf(one, IN_BUCKET, { title: "open it", path: "POST /files/:id/open", open: true }, "Its links stop working")),
+    ...(await hasLinks(who) ? await inBucket("list", {}, who) : []).map((one) => rowOf(one, IN_BUCKET, { title: "open it", path: "POST /files/:id/open", open: true }, "Its links stop working")),
     ...folderOf(who).list().map((one) => rowOf(one, IN_FOLDER, { title: "download it", path: "GET /files/:id/file", save: true }, "It is deleted from guri")),
   ];
-  return { rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"", status: hasBucket(who) ? IN_BUCKET : IN_FOLDER }] };
+  return { rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"", status: await hasLinks(who) ? IN_BUCKET : IN_FOLDER }] };
 }
 
 /** POST /files/:id/open, for one of the bucket. */
 export async function open({ id }, who) {
-  const { open: link } = hasBucket(who) ? await inBucket("open", { id }, who) : {};
+  const { open: link } = await hasLinks(who) ? await inBucket("open", { id }, who) : {};
   if (!link) throw missing();
   return { open: link };
 }
@@ -80,6 +81,6 @@ export function download({ id }, who) {
 export async function unshare({ id }, who) {
   if (!isId(id)) throw missing();
   folderOf(who).remove(id);
-  if (hasBucket(who)) await inBucket("remove", { id }, who);
+  if (await hasLinks(who)) await inBucket("remove", { id }, who);
   return {};
 }

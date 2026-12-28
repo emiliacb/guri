@@ -1,9 +1,9 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, blockOf, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
-import { composerTree } from "./composer.js";
+import { composerTree, machineTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
 import { CORNER, FLOATING, act, button, col, icon, part, row, text } from "./elements.js";
@@ -26,7 +26,7 @@ import { DRAWER, sideTree } from "./sides.js";
 import { pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
-import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { PAGE, WIDE, threadTree, workTree } from "./thread.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -57,7 +57,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
   const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
-    form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
+    form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
   const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app), embeds: embedsOf(app) }) });
@@ -253,7 +253,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     [reached, found] = [next, navigation.center.found()];
     const agent = state.only ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
-    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+    for (const [i, row] of [menu.seen(), center.titleRow(), form.seen()].entries()) {
       if (row && row !== rows[i]) window.send({ reveal: row });
       rows[i] = row;
     }
@@ -267,7 +267,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
-    window.show("machines", machinesTree(app));
+    window.show("machines", machineTree(app));
     if (!settings.isOpen()) drawSides().trees();
   }
 
@@ -321,9 +321,11 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
+  const retitle = createRetitle(app);
+
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
-    retitle: (id) => naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }),
+    retitle: (id) => retitle(id, navigation.center.shown().page.mode !== "preview") ? naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }) : redraw(),
     row(id, where) {
       again(id);
       navigation.click(where, id);
@@ -375,14 +377,12 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     /** Of a page: a key that its field does not get, or what a button does. */
     [NOTE](what, value) {
-      const { text: page } = navigation.center.shown().page;
       if (what === "complete") writing.complete(value);
       else if (what === "follow") writing.follow(value, actions.open);
-      else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
     me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
-    host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
+    host: () => menu.open(app.computer().lines.join("\n"), () => [app.hosts(state.channel ?? state.to)].filter((one) => one.length), { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
       navigation.choose("right", path || undefined);
@@ -440,7 +440,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
         navigation.close();
         return actions.me();
       } else if (key === "ctrl+o" && where) {
-        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !row.empty) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
+        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !(row.empty && row.does)) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
         return;
       }
       keys.press(key);
