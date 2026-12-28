@@ -53,16 +53,18 @@ const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().f
 export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
 /**
- * How many groups, from the top of the left, are the area of links, where any part is a link with its icon. It is the cut that leaves the fewest parts on the wrong side: lists over it, or views below it.
+ * How many groups, from the top of the left, are the area of links, where any part is a link with its icon. It is the cut that leaves the least on the wrong side: views below it, or lists over it, where one that starts further below weighs more, so a view that goes under Channels does not make a link of Channels.
  * @param {string[][]} groups the ones of the left
  * @param {{ id: string, list: boolean }[]} parts
  */
 export function linksOf(groups, parts) {
-  const isView = (ids) => ids.length === 1 && !parts.find(({ id }) => id === ids[0]).list;
+  const lists = parts.filter(({ list }) => list).map(({ id }) => id);
+  const isView = (ids) => ids.length === 1 && !lists.includes(ids[0]);
+  const weightOf = (ids) => Math.max(1, ...ids.map((id) => lists.indexOf(id) + 1));
   let wrong = groups.filter(isView).length;
   let best = { count: 0, wrong };
   for (const [i, ids] of groups.entries()) {
-    wrong += isView(ids) ? -1 : 1;
+    wrong += isView(ids) ? -1 : weightOf(ids);
     if (wrong < best.wrong || (wrong === best.wrong && isView(ids))) best = { count: i + 1, wrong };
   }
   return best.count;

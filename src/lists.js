@@ -68,7 +68,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const opened = items.map(channelIn);
     const marked = items.map((item, i) => ({
       ...item, id: idOf(item.id), parent: item.parent === undefined && item.status ? `/${item.status}/${part}` : idOf(item.parent), view: short, failed: app.hasFailed(opened[i]), unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0,
-      ...(!item.actions.length && { view: undefined, listed: path, says: "opens it", does: () => view(path) }),
+      ...(!item.actions.length && { view: undefined, listed: path, empty: true, text: String(item.count ?? item.text ?? ""), count: undefined, says: "opens it", does: () => view(path) }),
     }));
     const heads = [...Map.groupBy(marked.filter(({ parent }) => String(parent).startsWith("/")), ({ parent }) => parent)]
       .map(([id, { length: count, 0: { status: title } }]) => ({ id, name: "", title, header: true, view: short, folded: Boolean(state.folded[id.slice(1)]), count }));

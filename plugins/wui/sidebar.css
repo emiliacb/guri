@@ -231,6 +231,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
   .view-link .open { gap: 12px; padding-left: 14px; }
+  .view-link .turn { margin-right: 0; }
   .root .back { margin-left: 4px; }
   .root .open { padding-left: 2px; }
   .plain { padding: 0 0 0 12px; }

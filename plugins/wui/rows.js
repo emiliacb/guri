@@ -90,7 +90,7 @@ export function createRows({ app, choose, fieldOf }) {
       if (row.naming) return element("div", "row naming", smallField(row.naming, fieldOf(row.naming)));
       if (row.part === "chat") return talkNode();
       if (row.back) return rootNode();
-      if (row.does && !row.apart && !row.view) return allNode();
+      if (row.does && !row.apart && !row.listed) return allNode();
       if (row.header) return headerNode();
       return row.part ? jobNode() : channelNode();
     },
