@@ -1,6 +1,6 @@
 /** A person changes their user name: all that is theirs follows it, all or nothing, and who takes the old one gets nothing. */
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { computerKey, computerOf } from "../../src/hosts.js";
 import { serve } from "../../src/server.js";
@@ -230,6 +230,47 @@ test.each([["before the database"], ["after it"]])("cut in the middle, %s, it is
   expect(guri.calledNow("ana", 0)).toBe("bea");
   expect(guri.sql("SELECT json_array_length(log) AS many FROM agents WHERE name = 'bea'")[0].many).toBe(1);
   expect(existsSync(join(guri.dir, "renaming.json"))).toBe(false);
+  gateway.end();
+});
+
+test("when the database has the name already and a file cannot be written, guri does not open and says which one", async () => {
+  const gateway = open();
+  const ana = await client(gateway.guri).login("ana");
+  const { dir } = gateway.guri;
+  gateway.guri.saveConfig(gateway.guri.config = { ...gateway.guri.config, roles: { ...gateway.guri.config.roles, ana: "admin" }, talks: { ana: { "task-finder": "off" } } });
+  keep(gateway.guri, "bridges.json", { sent: {}, links: [{ bridge: "login/fake", from: "7", person: "ana" }] });
+  const files = ["config.json", "bridges.json"].map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }));
+  await gateway.rename(ana, "bea");
+  for (const { name, text } of files) writeFileSync(join(dir, name), text);
+  keep(gateway.guri, "renaming.json", { from: "ana", to: "bea", files });
+  mkdirSync(join(dir, "bridges.json.new")); // where it is written first
+  expect(() => gateway.reopen()).toThrow(join(dir, "bridges.json could not be written"));
+  expect(existsSync(join(dir, "renaming.json"))).toBe(true);
+
+  rmdirSync(join(dir, "bridges.json.new"));
+  gateway.guri.close = () => {};
+  const guri = gateway.reopen();
+  expect([guri.agent("ana"), guri.agent("bea")?.name, guri.people.roleOf("bea")]).toEqual([undefined, "bea", "admin"]);
+  expect(read(guri, "config.json").talks).toEqual({ bea: { "task-finder": "off" } });
+  expect(read(guri, "bridges.json").links[0].person).toBe("bea");
+  expect(existsSync(join(dir, "renaming.json"))).toBe(false);
+  gateway.end();
+});
+
+test("a page that is saved again still names who it named, also when somebody else had that name when it was written", async () => {
+  const gateway = open();
+  const emilia = await client(gateway.guri).login("emilia");
+  const ana = await client(gateway.guri).login("ana");
+  const bea = await come(gateway.guri, emilia, "bea");
+  const { join: channel } = await emilia.ask("POST /wiki/pages", { name: "food" });
+  const bodyOf = async () => (await emilia.ask(`GET /wiki?channel=${channel}`)).page.body;
+  const save = async (text) => emilia.ask("PATCH /wiki/pages", { channel, text, from: (await bodyOf()).from });
+  await save("ask @ana");
+  await gateway.rename(bea, "cris");
+  await gateway.rename(ana, "bea");
+  expect((await bodyOf()).text).toBe("ask @bea");
+  await save("ask @bea");
+  expect((await bodyOf()).text).toBe("ask @bea");
   gateway.end();
 });
 

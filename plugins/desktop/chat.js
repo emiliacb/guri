@@ -2,7 +2,7 @@
 import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
-import { COLUMN, createColumn, hasRoom, placesRows } from "./column.js";
+import { aroundOf, createColumn, listingButton, listingMenu, placesRows } from "./column.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree, placeTree } from "./composer.js";
 import { createDraft } from "./draft.js";
@@ -36,7 +36,6 @@ import { NOTE, createWriter } from "./writer.js";
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
 const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const LEAST = 420; // how wide a conversation is, also where that is not enough room for it
-const AROUND = 40; // what it has at its sides
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -172,7 +171,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const beside = { left: isOpen("left"), right: isOpen("right") && !isNarrow() };
     edges.follow(beside);
     const room = window.width - SIDES.reduce((sum, where) => sum + (beside[where] ? edges.width(where) : 0), 0);
-    state.isNarrow = !hasRoom(room);
+    if (state.isNarrow === edges.fits()) state.showsColumn = false;
+    state.isNarrow = !edges.fits();
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
     if (isLog !== (shownView?.view.kind === "log")) {
@@ -212,17 +212,20 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     list = lists;
     drawClocks();
     const column = navigation.column();
-    const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - (column?.isBeside ? COLUMN : 0))); // as with both sidebars, so its lines stay while one comes or goes
+    const taken = column?.isBeside ? edges.width("column") : 0;
+    const around = aroundOf(column);
+    const wide = Math.max(LEAST, Math.min(WIDE, window.width - around - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - taken)); // as with both sidebars, so its lines stay while one comes or goes
     const isHome = !shownView && channel === null;
-    breadth = Math.min(isHome ? HOME : wide, room - (column?.isBeside ? COLUMN : 0) - AROUND);
+    breadth = Math.min(isHome ? HOME : wide, room - taken - around);
     window.show("place", placeTree(app, choosing()));
     const goal = !center.isAlone() && goalTree(app, wide);
     const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
-    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, room, draw: conversation, inside: () => placesRows(app, shift, navigation.sidebar("column", true)) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
+    const listing = (width) => placesRows(app, shift, navigation.sidebar("column", true), width);
+    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
-        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), column: column && { ...column, isNarrow: state.isNarrow, goesBack: navigation.center.goesBack() }, filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }), room }),
+        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },

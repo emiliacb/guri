@@ -281,3 +281,24 @@ test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("this Mac
   expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain(nameHere());
   boat.close();
 });
+
+test("a turn does not wait for a machine that is not made yet, which is made meanwhile", async () => {
+  const ways = globalThis.waysForTests = { made: false, woken: 0, turns: 0 };
+  const dir = createData();
+  addPlugin(dir, "far", `${FAR}
+    const ways = globalThis.waysForTests;
+    export const made = () => ways.made;
+    export const wake = () => new Promise(() => { ways.woken++; });
+    export const turn = () => { ways.turns++; throw Object.assign(new Error("no turn here"), { fatal: true }); };`, { ...FACTS, ...Object.fromEntries(["made", "wake", "turn"].map((name) => [`host/far/${name}`, { function: name, help: "for the tests", when: "far" }])) });
+  guri = createGuri(dir);
+  setFar({});
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, in_machine: "agent" } });
+  provider.answers = ["hello"];
+  await post("@guri hello", "far");
+  await settle(guri);
+  expect([ways.woken, ways.turns, lastRead(guri)]).toEqual([1, 0, expect.anything()]);
+  expect(guri.find("m.author = 'guri'").at(-1).content.text).toBe("hello");
+  ways.made = true;
+  await post("@guri hello", "far");
+  await until(() => ways.turns);
+});

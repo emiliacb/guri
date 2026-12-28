@@ -13,6 +13,7 @@ export function openMachine(linux) {
   const paths = new Map();
   Object.assign(linux, {
     lacks: () => undefined,
+    isMade: () => true,
     socketOf(dir) {
       if (!paths.has(dir)) paths.set(dir, join(newFolder(), "s"));
       return paths.get(dir);

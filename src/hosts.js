@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `people`, who can use it now, if it is not everybody, `called`, the name of its computer, or the one of each person, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
+ * `people`, who can use it now, if it is not everybody, `called`, the name of its computer, or the one of each person, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, `made` if the first time takes long, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails nothing runs: it
  * never goes to another one by itself. One that is not there anymore is as if the message said none.
@@ -115,6 +115,10 @@ export function createHosts(guri) {
 
     /** What a plugin says of a computer has the holder of its person, and here it gets their name. */
     withPerson: (one) => one.person ? { ...one, holder: one.person, person: guri.heldBy(one.person) } : one,
+
+    /** Whether the machine of the host of a bot is made. The first time it can take minutes, and a turn that needs no command does not wait for it. */
+    isMade: async (who) => await guri.paths.get(`host/${hostOf(who)}/made`)?.run({}, who) ?? true,
+
     /** Whether a machine is of who has the name of its person now, and not of somebody who was removed. */
     isTheirs: ({ person, removed }) => removed === guri.sessions.accessOf(person).removed,
     /** Whether a bot can run a whole turn in a machine of its host that is on now. */

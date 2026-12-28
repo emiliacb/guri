@@ -73,6 +73,7 @@ function renameRows(db, from, to, agents) {
  * @param {import("./db.js").Db} db
  * @param {string} dir
  * @returns {{ person: string, text: string } | undefined} why it could not, and then nothing changed
+ * @throws {Fatal} when the database has the new name since before, and a file cannot be written
  */
 export function finishRenaming(db, dir) {
   if (!existsSync(orderOf(dir))) return undefined;
@@ -82,6 +83,7 @@ export function finishRenaming(db, dir) {
   const agents = [...db.agents().map(({ name }) => name), from, to];
   const write = (name, text) => writeWhole(join(dir, name), text, name === "bridges.json" ? 0o600 : undefined);
   const done = () => rmSync(orderOf(dir));
+  let file;
   try {
     db.db.transaction(() => {
       if (db.agent(from)) {
@@ -90,6 +92,7 @@ export function finishRenaming(db, dir) {
       }
       // Last, so when one fails the database is as it was too.
       for (const { name, text } of files) {
+        file = join(dir, name);
         const all = JSON.parse(text);
         if (name === "bridges.json") write(name, JSON.stringify({ ...all, links: all.links?.map((link) => link.person === from ? { ...link, person: to } : link) }, null, 2));
         else {
@@ -100,6 +103,12 @@ export function finishRenaming(db, dir) {
       }
     })();
   } catch (error) {
+    // An opening that was cut left the new name in the database: with the files of before, the roles and settings would be nobody's.
+    if (!db.agent(from)) {
+      db.db.close();
+      db.lock.close();
+      throw new Fatal(`${file} could not be written. ${userName(from)} is ${userName(to)} already, and guri does not open until that file says it too: ${error.message}`);
+    }
     for (const { name, text } of files) if (readFileSync(join(dir, name), "utf8") !== text) write(name, text);
     done();
     return { person: from, text: `You are still ${userName(from)}, and nothing changed: ${error.message}` };

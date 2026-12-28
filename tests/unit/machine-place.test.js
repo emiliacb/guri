@@ -12,7 +12,7 @@ import { openMachine } from "../machine.js";
 import { REAL } from "../nono.js";
 import { until } from "../setup.js";
 
-const { LINUX, run } = await import("../../plugins/machine/machine.js"); // it imports "guri", which setup.js has to register first
+const { LINUX, list, run, wake } = await import("../../plugins/machine/machine.js"); // it imports "guri", which setup.js has to register first
 const { allOf, downloads, getAll } = await import("../../plugins/machine/downloads.js");
 const real = { ...LINUX };
 const ID = "0123456789abcdef01234567";
@@ -66,6 +66,24 @@ test("a command that can have begun never runs again", async () => {
   expect(readFileSync(counted, "utf8").length).toBeLessThanOrEqual(2);
   expect(passed).toBe(2); // whether it is on, and the command
   cut = undefined;
+});
+
+test("a turn that begins has its Linux made, once and only if it is not, and it is said", async () => {
+  const { isMade, open } = LINUX;
+  const opened = Promise.withResolvers();
+  let opens = 0;
+  try {
+    LINUX.open = (_, say) => { opens++; say("downloading its Linux"); return opened.promise; };
+    await wake({}, who);
+    expect(opens).toBe(0);
+    LINUX.isMade = () => false;
+    const woken = wake({}, who);
+    await until(() => opens);
+    expect(list({}, who)).toMatchObject([{ bot: "guri", state: "starting", text: "downloading its Linux" }]);
+    opened.resolve();
+    await woken;
+    expect(list({}, who)).toEqual([]);
+  } finally { Object.assign(LINUX, { isMade, open }); }
 });
 
 /** A turn whose gateway goes away when it says something. */

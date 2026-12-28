@@ -1,5 +1,5 @@
-/** The edge of each sidebar, which the mouse or the keys move. */
-import { PIXELS, widthsOf } from "guri/ui";
+/** The edge of each sidebar and of the column of the center, which the mouse or the keys move. */
+import { PIXELS, besideText, widthsOf } from "guri/ui";
 
 const STEP = 16; // pixels of a key
 
@@ -19,8 +19,14 @@ export function createEdges({ window, saved, save }) {
 
   return {
     /** @param {{ left: boolean, right: boolean }} seen the ones beside the conversation */
-    follow(seen) { [beside, widths] = [seen, widthsOf(PIXELS, asked, window.width, seen)]; },
+    follow(seen) {
+      const { left, right } = widthsOf(PIXELS, asked, window.width, seen);
+      const { column } = besideText(PIXELS, asked, window.width - (seen.left ? left.now : 0) - (seen.right ? right.now : 0));
+      [beside, widths] = [{ ...seen, column: column.fits }, { left, right, column }];
+    },
     width: (where) => widths[where].now,
+    /** Whether the column has room beside the text. */
+    fits: () => beside.column,
     widen(where, step) {
       if (!beside[where]) return;
       ask(where, widths[where].now + step * STEP);
@@ -32,7 +38,7 @@ export function createEdges({ window, saved, save }) {
       if (step === "down") from = { now, asked: asked[where] };
       if (step === "back") asked[where] = from.asked;
       else if (clicks === 2) asked[where] = undefined;
-      else if (step === "move" && by) ask(where, from.now + (where === "left" ? by : -by));
+      else if (step === "move" && by) ask(where, from.now + (where === "right" ? -by : by));
       if (step === "up") save({ widths: asked });
     },
   };

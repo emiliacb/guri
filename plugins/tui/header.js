@@ -1,11 +1,11 @@
 /** The row over the conversation: where the person is, what it is for, and what shows or hides each side. */
 import { headOf, renamesHere } from "guri/ui";
-import { columnButton } from "./column.js";
 import { filterParts } from "./filters.js";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
 
+const COLUMN = "◫";
 const TOGGLES = { left: "◧", right: "◨" };
 
 /**
@@ -20,8 +20,8 @@ export function headerRow(app, channel, width, { view, column, filters, views, s
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
   const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
-  const start = [...button("left"), ...(column?.isNarrow && column.goesBack ? [{ text: paint(90, " ‹ "), run: column.turn }] : [])];
-  const end = [...(column && !column.isNarrow ? [columnButton({ title: column.title, isOpen: column.isBeside, isShort, run: column.turn })] : []), ...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
+  const start = [...button("left"), ...(column?.isNarrow && column.goesBack ? [{ text: paint(90, " ‹ "), run: column.turn }] : []), ...(column && !column.isNarrow ? [{ text: paint(column.isBeside ? 0 : 90, ` ${COLUMN} `), run: column.turn }] : [])];
+  const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
   let room = width - [...start, ...options, ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
