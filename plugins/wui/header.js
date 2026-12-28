@@ -7,6 +7,9 @@ import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { signs } from "./shortcuts.js";
 import { newsDot } from "./news.js";
+import { ON_ITS_SIDE } from "./phone.js";
+
+const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
 
 /**
  * @param {object} options
@@ -33,7 +36,11 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   const naming = createNaming(on.redraw);
   const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
-  header.append(sides[0].press, title, more, about, ...presses, field, element("div", "joined", find, sides[1].press));
+  header.append(sides[0].press, title, about, ...presses, field, element("div", "joined", find, sides[1].press));
+  /** Beside the name, or in a narrow page with the buttons at the end. */
+  const putMore = () => (NARROW.matches ? find : title).after(more);
+  NARROW.addEventListener("change", putMore);
+  putMore();
 
   /** Each part of the name goes to its channel. The last one is the one on the screen, and a click on it writes its name in its place. */
   function names(name, renames, renaming) {

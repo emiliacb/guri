@@ -162,7 +162,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 > :not(.last) { flex-shrink: 5; }
 #header h1 > :first-child:not(.last) { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
-#header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
+#header h1 .part > *, #header > .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }
@@ -176,7 +176,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1:has(+ .more:not([hidden])) { margin-right: calc(-1 * var(--gap)); }
 #chat .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: var(--corner-mark); color: var(--quiet); }
 [data-phone] #header h1 .part { padding: 0 3px; }
-[data-phone] #header h1 > .slash { width: 11px; } /* the circle of the dots is 3 pixels from the box */
+[data-phone] #header h1 > .slash { width: 11px; }
 #header h1 .renaming { background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent); }
 .retype { display: inline-grid; min-width: 3ch; overflow: hidden; }
 .retype::after { grid-area: 1 / 1; padding-right: 1px; content: attr(data-text); visibility: hidden; white-space: pre; }
@@ -203,7 +203,6 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   #header { --gap: 4px; padding: 0 8px; }
   #header h1 > .part:not(.last) { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
-  :root:not([data-phone]) #header .more.icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
   #header h1 > :first-child:not(.last) { max-width: 6em; }
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
