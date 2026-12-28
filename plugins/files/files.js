@@ -6,6 +6,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nodeOf } from "guri";
 import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
 
 const PART = 16 * 2 ** 20;
@@ -66,7 +67,7 @@ export async function listed({ s3, soon }, prefix) {
 
 /** Runs machine.js in the computer and reads its answer. */
 export async function inMachine(run, what, values) {
-  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
+  const { code, output, errors = "" } = await run({ command: nodeOf(MACHINE), input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
   let answer;
   try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
   if (answer.error) throw new Error(answer.error);
@@ -271,7 +272,7 @@ export async function turn(program, who) {
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
   // A program with a home of its own has a secret, and MACHINE is a copy of its own.
-  if (program.home || program.command[2] === MACHINE || !await isCopied(who)) return through(program);
+  if (program.home || program.command[4] === MACHINE || !await isCopied(who)) return through(program);
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
   let ran;

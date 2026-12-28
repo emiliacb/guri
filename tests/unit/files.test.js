@@ -2,7 +2,7 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { filesOf, masterOf } from "../../plugins/files/files.js";
+import { filesOf, inMachine, masterOf } from "../../plugins/files/files.js";
 import { openBucket } from "../bucket.js";
 import { newFolder } from "../folders.js";
 
@@ -18,9 +18,9 @@ const who = { bot: "guri", channel: 1, person: "emilia" };
 function computer(dir, { skel, url, pause = false, first = "", change = (script) => script } = {}) {
   const home = newFolder();
   const said = [];
-  const run = async ({ command: [, flag, script], input }) => {
+  const run = async ({ command, input }) => {
     said.push(input);
-    const program = Bun.spawn([process.execPath, flag, first + change(script)], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const program = Bun.spawn([process.execPath, "-e", first + change(command.at(-1))], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
     const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
     return { code, output, errors };
   };
@@ -40,6 +40,17 @@ async function start() {
   await first.back(who);
   return { dir, first, next: () => computer(dir) };
 }
+
+test("the program of the copy, which gets keys, does not listen for a debugger, if its node takes the flag", async () => {
+  let command;
+  await inMachine(async (program) => (({ command } = program), { code: 0, output: "{}" }), "share", {});
+  const bin = newFolder();
+  const flags = (takes) => {
+    writeFileSync(join(bin, "node"), `#!/bin/sh\n[ "$*" != "--disable-sigusr1 -e 0" ] || exit ${takes ? 0 : 9}\n[ "$*" = "-e 0" ] || printf %s "$1"\n`, { mode: 0o755 });
+    return Bun.spawnSync(command, { env: { PATH: `${bin}:/usr/bin:/bin` } }).stdout.toString();
+  };
+  expect([flags(true), flags(false)]).toEqual(["--disable-sigusr1", "-e"]);
+});
 
 test("a new computer gets the files of the one before, whole, and only what changed is sent again", async () => {
   const { dir, first, next } = await start();
