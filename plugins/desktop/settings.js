@@ -36,6 +36,9 @@ const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role
   text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
   row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
 
+const TONES = { good: "good", warn: "warn", bad: "bad", quiet: "quiet" };
+const BRANCH = 18; // how far what hangs is from what it hangs from
+
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
 function optionNode(option, at, first, now, who) {
   const { title, help, note, type, kind, value } = option;
@@ -209,8 +212,22 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     ];
   }
 
+  /** One node of a map, with what hangs from it below, joined by lines. */
+  function branchNode(map, { name, title, state, tone, help, options, items = [] }) {
+    const key = `${map}/${name}`;
+    const isOpen = opened.has(key);
+    return col({ key: `node ${key}`, wide: true, gap: 6 },
+      col({ wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 },
+        row({ key: `item ${key}`, gap: 10, px: 12, minh: 40, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: [title, state, help].filter(Boolean).join(", "), expanded: isOpen, do: ["set", "fold", key] }, text(title, { weight: 500, cut: true, grow: 1, basis: 0, shrink: true }), help && short(help), state && text(state, { size: 12, color: TONES[tone] }), arrow(isOpen, { size: 15 })),
+        isOpen && col({ key: `inside ${key}`, wide: true, sides: LINE.sides, pt: 1 }, options.map((option, i) => nodeOf(option, !i)))),
+      items.length > 0 && col({ wide: true, gap: 6 }, items.map((one, i) => row({ key: `branch ${map}/${one.name}`, wide: true, middle: false },
+        col({ w: BRANCH, tall: true }, col({ pin: [-6, null, i === items.length - 1 ? null : 0, 6], w: 1, fill: "strong", ...(i === items.length - 1 && { h: 27 }) }), col({ pin: [20, 0, null, 6], h: 1, fill: "strong" })),
+        col({ grow: 1, basis: 0, shrink: true }, branchNode(map, one))))));
+  }
+
   /** Each list in a box of its own, and what is between two of them in another. */
   function groupNodes(section, { title, options }, i) {
+    if (options[0].type === "map") return col({ wide: true, pt: 28 }, options[0].items.map((one) => branchNode(options[0].name, one)));
     const boxes = [];
     for (const option of options) {
       if (option.type === "list") boxes.push({ isList: true, name: option.title === section.title ? "" : option.title, rows: option.items.flatMap((item, n) => itemNodes(option.name, item, !n)) });

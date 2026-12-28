@@ -39,6 +39,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
  *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there.
+ *   - map: `items`, a tree of nodes, each with its own `options`, the `items` that hang from it, and in `state` one word that `tone` colors: good, warn, bad or quiet.
  *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
@@ -50,7 +51,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {"text" | "map" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
  * @property {{ title: string, value: number, text: string }[]} [meters]
  * @property {string} [to]
  * @property {string} [help]
@@ -70,7 +71,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @property {boolean} [danger]
  * @property {string} [command]
  * @property {{ label: string, confirm?: string, change: Change }} [remove]
- * @property {{ name: string, title: string, help?: string, color?: string, at?: number, options: Option[] }[]} [items]
+ * @property {{ name: string, title: string, help?: string, color?: string, at?: number, state?: string, tone?: "good" | "warn" | "bad" | "quiet", options: Option[], items?: any[] }[]} [items]
  */
 /** @typedef {{ title?: string, options: Option[] }} Group */
 /** @typedef {{ name: string, title: string, help: string, part: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it */

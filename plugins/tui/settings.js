@@ -21,6 +21,16 @@ const tint = (color, text) => {
   return code ? `${code}${text}\x1b[39m` : text;
 };
 
+const TONES = { good: 32, warn: 33, bad: 31, quiet: 90 };
+
+/** The nodes of a map, each with the lines of the tree that lead to it. */
+const branches = (nodes, above = "", isRoot = true) => nodes.flatMap((node, i) => {
+  const isLast = i === nodes.length - 1;
+  return [{ ...node, lines: isRoot ? "" : `${above}${isLast ? "└─" : "├─"} ` }, ...branches(node.items ?? [], isRoot ? "" : `${above}${isLast ? "   " : "│  "}`, false)];
+});
+/** What can be opened of an option, each with its `key`. */
+const openable = ({ type, name, items = [] }) => (type === "map" ? branches(items) : items).map((one) => ({ ...one, key: `${name}/${one.name}` }));
+
 /**
  * @param {object} options
  * @param {any} options.app
@@ -51,7 +61,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     let groups = section?.groups ?? [];
     const path = [];
     for (const name of settings.inside) {
-      const item = groups.flatMap(({ options }) => options).flatMap(({ name: list, items = [] }) => items.map((one) => ({ ...one, key: `${list}/${one.name}` }))).find(({ key }) => key === name);
+      const item = groups.flatMap(({ options }) => options).flatMap(openable).find(({ key }) => key === name);
       if (!item) break;
       path.push(item);
       groups = [{ options: item.options }];
@@ -59,7 +69,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (section) settings.inside.length = path.length; // the rest is gone
     const rows = groups.flatMap(({ title, options }) => [
       ...(title ? [{ title }] : []),
-      ...options.flatMap((option) => option.type === "list" ? [...(option.title === section.title ? [] : [{ title: option.title }]), ...option.items.map((item) => ({ key: `${option.name}/${item.name}`, item }))] : [{ key: option.name, option }]),
+      ...options.flatMap((option) => option.type === "map" ? openable(option).map((node) => ({ key: node.key, item: node, node })) : option.type === "list" ? [...(option.title === section.title ? [] : [{ title: option.title }]), ...option.items.map((item) => ({ key: `${option.name}/${item.name}`, item }))] : [{ key: option.name, option }]),
     ]);
     const keys = rows.flatMap(({ key }) => key ?? []);
     const known = keys.indexOf(settings.key);
@@ -265,7 +275,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   const linesOf = (text, room) => (text ?? "").split("\n").flatMap((line) => !line.startsWith("• ") ? (line ? words(line, room) : [""])
     : words(line.slice(2), room - 2, undefined, "").map((row, i) => ` ${i ? " " : "•"} ${row}`));
 
-  function optionRows({ title, option, item }, room, isChosen) {
+  function optionRows({ title, option, item, node }, room, isChosen) {
+    if (node) return [headRow(`${paint(90, node.lines)}${oneLine(node.title)}`, [node.state && paint(TONES[node.tone], node.state), node.help && paint(90, oneLine(node.help))].filter(Boolean).join(" "), room, isChosen)];
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
     if (option?.type === "meters") return [headRow(oneLine(option.title), "", room, isChosen), ...words(option.help, room - 2, 90, "   "), ...option.meters.map((one) => `   ${fit(one.title, 10)}${"█".repeat(Math.round(one.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(one.value * BAR)))} ${one.text}`)];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];

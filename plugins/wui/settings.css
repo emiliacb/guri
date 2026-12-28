@@ -89,3 +89,28 @@ button.setting > .icon { color: var(--quiet); }
   .writes textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .switch::after, button.setting > .icon { transition: none; } }
+
+/* The map: the gateway, the computers that hang from it, and what works in each one. The lines are of wires.js. */
+#page article .settings.map { position: relative; border: 0; background: none; box-shadow: none; overflow: visible; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--strong); }
+.map ul { margin: 0; padding: 0; list-style: none; }
+.map > ul > .node > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); align-items: start; gap: 16px; margin-top: 20px; padding-left: 16px; }
+.map .node { min-width: 0; }
+.map > ul > .node > .head, .map > ul > .node > .inside-item, .map > ul > .node > ul > .node { border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); }
+.map > ul > .node > ul > .node:has(> .head[aria-expanded="true"], > ul > .node > .head[aria-expanded="true"]) { grid-column: 1 / -1; }
+.map .node[data-tone="bad"] { border-color: var(--bad); }
+.map .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; width: 100%; padding: 8px 12px; text-align: left; border-radius: var(--corner-large); overflow-wrap: anywhere; }
+.map .head > b { flex: 1; font-weight: 500; }
+.map .head > .value { flex: 1 0 100%; font-size: 12px; }
+.map .head > :empty { display: none; }
+.map .state { color: var(--quiet); font-size: 12px; }
+.map [data-tone="good"] > .head > .state { color: var(--good); }
+.map [data-tone="warn"] > .head > .state { color: var(--warn); }
+.map [data-tone="bad"] > .head > .state { color: var(--bad); }
+.map ul ul ul > .node { border-top: 1px solid var(--line); }
+.map ul ul ul .head { border-radius: 0; font-size: 13px; }
+.map .inside-item { margin: 0 8px 8px; }
+.map > ul > .node > .inside-item { margin: 8px 0 0; }
+.map .setting { flex-wrap: wrap; }
+.map .setting.meters > .control:not(:empty) { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+@media (hover: hover) and (pointer: fine) { .map .head:hover { background: var(--hover); } }

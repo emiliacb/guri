@@ -8,6 +8,24 @@ import { openBoat, runs, turnOn as boatOn } from "../boat.js";
 import { openContainers, turnOn } from "../containers.js";
 import { close, createGuri } from "../setup.js";
 
+const computersOf = (section) => section.groups[0].options[0].items[0].items;
+const piecesOf = (section) => computersOf(section).flatMap(({ items }) => items);
+
+test("each computer has what works in it, and says if it is free or full", async () => {
+  const guri = createGuri();
+  const add = (path, run, more) => guri.paths.set(path, { path, run, ...more });
+  const channel = guri.channelId("terminal");
+  add("host/far/run", () => {}, { title: "Far" });
+  add("host/far/list", () => ["asleep", "on"].map((state, i) => ({ bot: ["guri", "helper"][i], channel, person: "emilia", state })));
+  add("host/far/room", () => ({ turns: 1 }));
+  await readMachines(guri);
+  const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
+  const far = computersOf(section).find(({ title }) => title === "Far");
+  expect(far.state).toBe("full");
+  expect(far.items.map(({ state }) => state)).toEqual(["on", "asleep"]);
+  close(guri);
+});
+
 test("a load is only asked for while the section is, and each person sees their own computers", async () => {
   const guri = createGuri();
   const asked = [];
@@ -27,7 +45,7 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(asked).toEqual([false]);
   expect(await read("emilia", "machines")).toContain("Processor");
   const hers = await read("ana", "machines");
-  expect(hers).toContain("1 environment");
+  expect(hers).toContain("0 environments on");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
   close(guri);
@@ -78,7 +96,7 @@ test("a computer that hangs has a row with no meters, and the others keep theirs
   guri.config.plugins.containers.program = program;
   await readMachines(guri);
   const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const rows = section.groups.flatMap(({ options }) => options).filter(({ type }) => type === "meters");
+  const rows = piecesOf(section).map(({ options }) => options[0]);
   expect(rows.map(({ meters }) => meters.length).sort()).toEqual([0, 1]);
   close(guri);
 }, 10_000);
@@ -93,7 +111,7 @@ test("a host that fails or does not answer says so, with why, and is not ready",
   add("broken", () => { throw new Error("its key was refused\nat line 3"); });
   add("silent", () => new Promise(() => {}));
   const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const rowOf = (name) => section.groups.find(({ title }) => title === name).options[0];
+  const rowOf = (name) => computersOf(section).find(({ title }) => title === name).options[0];
   expect(rowOf("broken")).toMatchObject({ title: "Does not answer", help: "its key was refused" });
   expect(rowOf("silent")).toMatchObject({ title: "Does not answer", help: "it did not answer" });
   close(guri);

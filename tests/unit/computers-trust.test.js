@@ -21,7 +21,7 @@ function end(guri) {
 }
 
 const codeOf = async (guri, person) => (await guri.call("POST /computers/codes", {}, { person })).code;
-const listed = async (guri, person) => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
+const listed = async (guri, person) => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups[0].options[0].items[0].items.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
 const who = (guri, person, bot = "guri") => ({ bot, person, channel: guri.channelId("terminal"), wrote: true });
 const post = (guri, path, body) => fetch(`${guri.url}${path}`, { method: "POST", body: JSON.stringify(body) });
 

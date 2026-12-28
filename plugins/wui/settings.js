@@ -2,12 +2,13 @@
 import { createPanel, when } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createChanges } from "./change.js";
-import { button, element, named } from "./element.js";
+import { button, element, named, say } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
+import { wires } from "./wires.js";
 
 const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
@@ -98,6 +99,27 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row.type === "keys" ? { ...row, keys: signs(shortcuts.textOf(row.value)) } : row),
   };
 
+  function updateBranch(node, map, item) {
+    const [open, inside, below] = node.children;
+    const key = `${map}/${item.name}`;
+    const isOpen = opened.has(key);
+    node.item = { name: key };
+    node.dataset.tone = item.tone ?? "";
+    open.ariaExpanded = String(isOpen);
+    const [title, state, help] = open.children;
+    say(title, item.title);
+    say(state, item.state ?? "");
+    say(help, item.help ?? "");
+    keep(inside, isOpen ? item.options : [], rows);
+    keep(below, item.items ?? [], branchesOf(map));
+  }
+
+  const branchesOf = (map) => ({
+    key: ({ name }) => name,
+    make: () => element("li", "node", button("item", "head", element("b"), element("span", "state"), element("span", "value")), element("div", "inside-item"), element("ul")),
+    update: (node, item) => updateBranch(node, map, item),
+  });
+
   function drawSection(page, section) {
     page.children[1].textContent = section.help;
     keep(page.children[2], boxesOf(section), {
@@ -107,7 +129,11 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
         const [heading, inside] = box.children;
         heading.textContent = title ?? "";
         heading.hidden = !title;
-        keep(inside, inBox, rows);
+        const [map] = inBox;
+        if (map?.type !== "map") return keep(inside, inBox, rows);
+        inside.className = "map";
+        if (!inside.firstChild) inside.append(wires(inside), element("ul"));
+        keep(inside.lastChild, map.items, branchesOf(map.name));
       },
     });
   }

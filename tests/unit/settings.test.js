@@ -70,7 +70,7 @@ test("each one gets their sections, and every option is one that they can use", 
     for (const one of options) {
       expect(one.title, one.name).toBeTruthy();
       const changes = [one.change, one.remove?.change].filter(Boolean);
-      expect(changes.length > 0, one.name).toBe(!["text", "list"].includes(one.type));
+      expect(changes.length > 0, one.name).toBe(!["text", "list", "map"].includes(one.type));
       for (const { path: route } of changes) expect(guri.can(person, guri.paths.get(route).by), route).toBe(true);
     }
   }
