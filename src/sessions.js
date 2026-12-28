@@ -3,6 +3,7 @@
  * a code that works once: schema.sql says what is kept of each one, and why the bots, who can read it, cannot use it.
  */
 import { randomBytes } from "node:crypto";
+import { isIPv6 } from "node:net";
 import { Fatal } from "./db.js";
 import { askedIn } from "./turns.js";
 import { seal, unseal } from "./vault.js";
@@ -22,6 +23,16 @@ const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret))
 const wrapOf = (token) => new Bun.CryptoHasher("sha256", token).update("the key of a session").digest();
 const newSecret = () => randomBytes(32).toString("base64url");
 const anyOf = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** What one client has in the line: of IPv6 a whole /64, where it can take any address. */
+function laneOf(address) {
+  const [ip] = String(address).split("%");
+  if (!isIPv6(ip)) return address;
+  const [head, tail] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::").map((part) => part ? part.split(":").map((group) => parseInt(group, 16)) : []);
+  const groups = tail ? [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail] : head;
+  const isIPv4 = groups[5] === 0xffff && groups.slice(0, 5).every((group) => group === 0);
+  return isIPv4 ? groups.slice(6).flatMap((group) => [group >> 8, group & 255]).join(".") : groups.slice(0, 4).join(":");
+}
 
 export class Sessions {
   /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each open session and of all the guests, and until when they wait */
@@ -101,7 +112,7 @@ export class Sessions {
   }
 
   /** The line by address, each one with the same chance, so many tries from one address do not leave the others behind. */
-  lanes = () => [...Map.groupBy(this.line, ({ address }) => address).values()];
+  lanes = () => [...Map.groupBy(this.line, ({ address }) => laneOf(address)).values()];
 
   longest() {
     const lanes = this.lanes();
