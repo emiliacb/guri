@@ -261,11 +261,17 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     else if (!navigation.press(key) && typed) keys.write(typed);
   }
 
-  /** An arrow while a message is written again goes to another of its rows, and not to what was sent before. */
+  /** An arrow up or down goes to another row of what is written. From the first one and the last one it goes to what was sent before, but not while a message is written again. */
   function type(key, part) {
-    if (!editing.now() || (key !== "up" && key !== "down")) return keys.write(part);
+    const step = { up: -1, down: 1 }[key];
+    if (!step) return keys.write(part);
     const width = (stdout.columns || 80) - taken("left") - taken("right");
-    editor.cursor = moveIn({ text: editor.line.replaceAll(NEWLINE, "\n"), at: editor.cursor }, key === "up" ? -1 : 1, writesPage() ? roomOf(width) : width - Bun.stringWidth(labelOf(app.placeName(state.channel)))).at;
+    const text = editor.line.replaceAll(NEWLINE, "\n");
+    let at = writesPage() ? moveIn({ text, at: editor.cursor }, step, roomOf(width)).at
+      : inputRows(labelOf(app.titleOf(state.channel ?? state.to)), text, editor.cursor, width).near(step);
+    if (at === undefined && !editing.now()) return keys.write(part);
+    at ??= step < 0 ? 0 : text.length;
+    editor.cursor = at;
     redraw();
   }
 

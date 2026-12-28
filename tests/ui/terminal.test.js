@@ -435,6 +435,13 @@ test("a paste only writes its text, also the control characters that it brings",
   await press("\x05\x15");
 });
 
+test("Up and Down move in a text of more than one row, before what was sent", async () => {
+  await press("\x05\x15", "\x1b[200~first\nsecond\x1b[201~", UP, "!", DOWN, "?");
+  await sees("first!");
+  await sees("second?");
+  await press("\x05\x15");
+});
+
 test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
   await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);
