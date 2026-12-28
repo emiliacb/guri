@@ -3,6 +3,7 @@ import { afterAll } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isMainThread } from "node:worker_threads";
 
 const NAME = "guri-test-";
 const mine = join(tmpdir(), NAME + process.pid);
@@ -19,7 +20,12 @@ for (const name of readdirSync(tmpdir())) {
   const pid = name.startsWith(NAME) && Number(name.slice(NAME.length));
   if (pid && isOver(pid)) remove(join(tmpdir(), name));
 }
-afterAll(() => remove(mine)); // bunfig.toml loads this file before the tests, so it is after the last one
+const end = () => remove(mine);
+try {
+  afterAll(end); // bunfig.toml loads this file before the tests, so it is after the last one
+} catch { // tests/same/run.js is no test, and its workers have the same folder
+  if (isMainThread) process.on("exit", end);
+}
 
 /** A new folder that is empty. */
 export function newFolder() {
