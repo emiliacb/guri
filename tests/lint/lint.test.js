@@ -101,6 +101,7 @@ const ON_PURPOSE = {
   "offers sure: wui": "the browser shows what is asked in its own dialog",
   "row folds: tui": "src/center.js opens what a row has inside, and only a click and an address have to know which rows do",
   "card last: wui": "src/center.js orders the cards by it for every screen, and the others have something else with that name",
+  "offers pickPicture: tui": "a terminal cannot choose a file: its path is written",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };
 /** What is missing today. A line goes when its screen has it. */

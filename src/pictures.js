@@ -1,13 +1,14 @@
 /**
- * The picture that somebody chose instead of their little animal. It is one more file of the folder of the images, which the gateway
+ * The picture that somebody chose instead of their little animal, or of the icon of a channel. It is one more file of the folder of the images, which the gateway
  * always writes again from its pixels, so nothing else that was in what came is kept.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "./db.js";
+import { EMPTY, Fatal } from "./db.js";
 import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
+import { viewOf } from "./view.js";
 
 const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const SIDE = 256; // pixels
@@ -38,7 +39,7 @@ async function middleOf(image) {
  * @param {string} data any image, in base64
  * @returns {Promise<string>} the name of its file
  */
-export async function savePicture(folder, data) {
+async function savePicture(folder, data) {
   const wrong = (why) => new Fatal(`that cannot be a picture: ${why}`, 400);
   const given = Buffer.from(String(data), "base64");
   if (given.length > MAX_IMAGE) throw wrong(`it has more than ${MAX_IMAGE / 1024 ** 2} MB`);
@@ -51,14 +52,29 @@ export async function savePicture(folder, data) {
   } catch ({ code, message }) { throw wrong(code === "ERR_IMAGE_TOO_MANY_PIXELS" ? `it has more pixels than ${MAX_SIDE} x ${MAX_SIDE}` : message); }
 }
 
+/**
+ * What is kept of the `picture` that is given for somebody or for a channel: its file, or nothing for the little animal or the icon.
+ * @param {string} [picture] the bytes of an image, in base64, or -
+ */
+export async function pictureFor(guri, picture) {
+  if (picture === "") throw new Fatal(EMPTY, 400);
+  return picture === "-" ? "" : picture && savePicture(guri.images, picture);
+}
+
+/** A channel inside another one is seen without an icon, a private conversation has the face of who it is with, and what a view keeps has the icon of the view. */
+export function needPictured(guri, path, person) {
+  if (!guri.can({ person }, "member")) throw new Fatal("only a member can change the picture of a channel", 403);
+  if (path.includes("/") || viewOf(guri.views(), `#${path}`)) throw new Fatal(`${path} cannot have a picture: only a channel that is not inside another one can`, 400);
+}
+
 /** The paths of the images, which createPaths() adds to the others. */
 export const picturesPaths = (guri) => ({
   "POST /images": { by: "guest", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
   "GET /images/:name": {
-    by: "guest", params: ["name"], help: "an image that a message that you can read names, a sticker that it has or that is yours, or the picture of somebody",
+    by: "guest", params: ["name"], help: "an image that a message that you can read names, a sticker that it has or that is yours, or the picture of somebody or of a channel that you can read",
     run({ name }, { person }) {
       const its = seenBy(guri, person);
-      const seen = () => its.rows.agent.some(({ picture }) => picture === name) || guri.stickers.has(person, name) || its.search(`[image ${name}]`, { most: 1 }).length || its.messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
+      const seen = () => [...its.rows.agent, ...its.rows.channel].some(({ picture }) => picture === name) || guri.stickers.has(person, name) || its.search(`[image ${name}]`, { most: 1 }).length || its.messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
       if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
       return Bun.file(join(guri.images, name));
     },

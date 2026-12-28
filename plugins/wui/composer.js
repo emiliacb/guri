@@ -1,6 +1,6 @@
 /** Where the person writes: the place that it goes to, and the field with what can be added to it. */
 import { NOWHERE, signedOf } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { avatar, pictured } from "./avatar.js";
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -98,15 +98,15 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const { title, name, face, icon: own } = signedOf(app, state.channel ?? state.to);
+      const { title, name, face, picture, icon: own } = signedOf(app, state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
-      if (isNew(place, "name", [title, face, own])) {
+      if (isNew(place, "name", [title, face, picture, own])) {
         place.said.textContent = name || NOWHERE;
-        sign.replaceChildren(own ? icon(own, { size: 14 }) : avatar(app, face));
+        sign.replaceChildren(own ? pictured(app, picture, icon(own, { size: 14 })) : avatar(app, face));
         place.classList.toggle("none", !name);
         place.ariaLabel = title || "Choose a channel, a person or an agent";
       }
