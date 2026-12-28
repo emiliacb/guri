@@ -7,7 +7,7 @@
  * Nothing here deletes a container or an image.
  */
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
@@ -224,8 +224,27 @@ export function list(_, who) {
   });
 }
 
+const ANSWER_MS = 3_000; // that a program has to say that it runs
+const KEPT_MS = 10_000; // what it said, so that a menu does not wait for it
+const OPEN = { docker: "open Docker Desktop, or start its service", podman: "run `podman machine start`", container: "run `container system start`" };
+/** @type {Map<string, { at: number, said: Promise<string | undefined> }>} */
+const asked = new Map();
+
+async function answers(program) {
+  const name = basename(program);
+  const proc = Bun.spawn([program, ...(name === "container" ? ["system", "status"] : ["info"])], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  const timer = setTimeout(() => proc.kill(9), ANSWER_MS);
+  const code = await proc.exited;
+  clearTimeout(timer);
+  return code === 0 ? undefined : `${name} is not running: ${OPEN[name] ?? "open it"}, and try again`;
+}
+
 /** Why `program` cannot have containers in this computer, with what to do, or nothing if it can. */
-export const lacks = (program) => Bun.which(program) ? undefined : `${program} is not installed: install Docker, Podman or the container of Apple, and name it in "program" if it is not docker`;
+export async function lacks(program) {
+  if (!Bun.which(program)) return `${program} is not installed: install Docker, Podman or the container of Apple, and name it in "program" if it is not docker`;
+  if (!(Date.now() - asked.get(program)?.at < KEPT_MS)) asked.set(program, { at: Date.now(), said: answers(program) });
+  return asked.get(program).said;
+}
 
 /** host/containers/missing */
 export const missingHere = (_, who) => lacks(settingsOf(who).program);
@@ -233,7 +252,7 @@ export const missingHere = (_, who) => lacks(settingsOf(who).program);
 /** host/containers/status. To run in a container that is on does not count as use of it. */
 export async function status({ load }, who) {
   const { program, image, idle_seconds: idle } = settingsOf(who);
-  const missing = lacks(program);
+  const missing = await lacks(program);
   const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
