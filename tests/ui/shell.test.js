@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, clickOn, close, errors, login, mouse, ofPart, open, opens, press, shows, still, value, write } = createBrowser(guri);
+const { cdp, close, errors, login, mouse, ofPart, open, opens, press, shows, still, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const has = (selector, text = "") => until(() => value(`[...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility() && one.textContent.includes('${text}'))`), `${selector} with ${text}`);
 const gone = (selector) => until(() => value(`![...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility())`), `no ${selector}`);
@@ -42,7 +42,7 @@ test("everything can be done with only the mouse", async () => {
   await type("new place");
   await has(".places .option", "Create #new place");
   expect(Math.abs(await value('document.querySelector(".places").getBoundingClientRect().top - document.querySelector(".find").getBoundingClientRect().top'))).toBeLessThan(1);
-  await clickOn(".places .option", "Create #new place");
+  await click(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");
@@ -205,10 +205,10 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
 });
 
 test("on a phone a button at the top opens the search, which has more room in a wide page", async () => {
-  await gone('#header [aria-label="Search"]');
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await tap('#header [aria-label="Search"]');
+  await gone("#left");
+  await tap("#header .search");
   await tap(".places .option", "from the title");
   await opens("#from the title");
   await gone(".places");
