@@ -6,6 +6,7 @@ import { Fatal, cut } from "guri";
 import { checkLogin, optionsOf } from "./login.js";
 import { fetchFor } from "./remote.js";
 import { PLACE, accountOf, headersOf, lastingOf, saveSecret, secretOf, without } from "./secret.js";
+import { NO_PROGRAM } from "./servers.js";
 
 const CONNECT_SECONDS = 60; // npx may have to download the server
 const PROBE_SECONDS = 5; // for the first question, which old programs may leave without an answer
@@ -25,7 +26,7 @@ export const isOpen = (who, server) => connections.has(idOf(who, server));
 
 async function transportOf(who, server, one) {
   const { secret } = one;
-  if (server.command) return new (await import("./program.js")).Program({ command: server.command, env: { ...server.env, ...(secret && { [server.key]: secret }) } });
+  if (!server.url) throw new Fatal(NO_PROGRAM);
   const { StreamableHTTPClientTransport } = await import("./sdk.js");
   const account = accountOf(secret);
   if (secret && !account) return new StreamableHTTPClientTransport(new URL(server.url), { fetch: fetchFor(server.near), requestInit: { headers: headersOf(server, secret) } });
