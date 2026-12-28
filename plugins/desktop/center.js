@@ -171,7 +171,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
           retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
-      if (view.kind === "profile") return profileTree(app, view);
+      if (view.kind === "profile") return profileTree(app, view, center.chosen());
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
     /** The row of the titles that has to be seen in their list. */
