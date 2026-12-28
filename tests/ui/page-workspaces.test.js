@@ -40,6 +40,12 @@ const optionsOf = async (name) => {
   await value(`[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes(${JSON.stringify(name)})).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
 };
 
+async function reload() {
+  await value("globalThis.isOld = true");
+  await cdp("Page.reload");
+  await until(() => value('!globalThis.isOld && Boolean(document.querySelector("#left .row"))'), "the page is loaded again");
+}
+
 test("with one there is only how to add another, in the menu of the person", async () => {
   await click(".me");
   await has(".menu .item", "Add a workspace");
@@ -52,6 +58,11 @@ test("with one there is only how to add another, in the menu of the person", asy
   await value('document.querySelector("ui-dialog-content input").value = ""');
   await write(address);
   await until(() => value('!document.querySelector("ui-dialog-content")'), "the dialog closes");
+  await click(".me");
+  await has(".menu .item", `This computer ${door.port}`);
+  expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([`${MINE} ${PORT}`, `This computer ${door.port}`, "Add a workspace"]); // the page can ask it when it is loaded again
+  expect(errors.splice(0).filter((one) => !one.includes("connect-src"))).toEqual([]);
+  await reload();
   await click(".me");
   await has(".menu .item", THEIRS);
   expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
@@ -179,11 +190,15 @@ test("the menu that is open changes with the name of the other one, and two with
 test("one that does not answer has the last name that it said, or its address, and the menu does not wait for it", async () => {
   const { port } = silent;
   await value(`((key) => localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key)), { address: "http://127.0.0.1:${port}" }, { address: "https://nobody.invalid", name: "Attic" }, { address: "https://never.invalid" }])))("guri workspaces emilia")`);
+  await reload(); // it says to the gateway which ones it has
+  await reload();
   await click(".me");
   await has(".menu .item", "Attic");
   expect(await listed()).toEqual(expect.arrayContaining([`This computer ${PORT}`, THEIRS, `This computer ${port}`, "Attic", "never.invalid"]));
   await closeMenu();
   await value(`((key) => localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).slice(0, 2))))("guri workspaces emilia")`);
+  await reload();
+  expect(await value("document.cookie")).toBe(`guri-workspaces-${PORT}=${address}`);
 });
 
 test("another person on this browser does not see the list", async () => {

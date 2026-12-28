@@ -7,7 +7,7 @@ import { openUi } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
 
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self' https: http://localhost:* http://*.localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 const guri = createGateway();
 const closing = [() => guri.close()];
@@ -83,6 +83,25 @@ test("a page of any other address reads the name of the gateway, and nothing mor
   }
   await emilia.ask("PUT /name", { name: "" });
   expect(await (await asked("GET", "/name")).json()).toEqual({});
+});
+
+test("the page can only reach its gateway and the workspaces that its cookie has, and odd text there adds nothing", async () => {
+  const { port } = new URL(guri.url);
+  const reach = async (value, name = `guri-workspaces-${port}`, path = "/") => {
+    const policy = (await fetch(guri.url + path, { headers: value === undefined ? {} : { cookie: `a=b; ${name}=${value}; c=d` } })).headers.get("content-security-policy");
+    const [reached] = policy.match(/connect-src [^;]*/);
+    expect(policy.replace(reached, "connect-src 'self'")).toBe(CSP);
+    return reached.split(" ").slice(1);
+  };
+  expect(await reach()).toEqual(["'self'"]);
+  expect(await reach("")).toEqual(["'self'"]);
+  expect(await reach("https://guri.example.com")).toEqual(["'self'", "https://guri.example.com"]);
+  expect(await reach("https://guri.example.com:8443|http://127.0.0.1:4822")).toEqual(["'self'", "https://guri.example.com:8443", "http://127.0.0.1:4822"]);
+  for (const odd of ["*", "https:", "https://*", "https://*.example.com", "https://a.com:*", "https://a.com/path", "https://a.com/", "https://a.com https://b.com", "https://a.com, script-src *", "https://a.com%3B script-src *", "https://a.com'", "https://me@a.com", "https://A.com", "https://a.com:99999", "https://a..com", "http://a.com", "ws://a.com", "data:", "'unsafe-inline'", "javascript:1", "https://[::1]"]) expect([odd, await reach(odd)]).toEqual([odd, ["'self'"]]);
+  expect(await reach("https://a.com;script-src *")).toEqual(["'self'"]);
+  expect(await reach("*|https://guri.example.com|https://*")).toEqual(["'self'", "https://guri.example.com"]);
+  expect(await reach("https://guri.example.com", "guri-workspaces-1")).toEqual(["'self'"]);
+  expect(await reach("https://guri.example.com", undefined, "/health")).toEqual(["'self'"]);
 });
 
 test("a public address is accepted, the web can be off, and without a UI for the browser there is no port", async () => {

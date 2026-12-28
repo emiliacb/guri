@@ -547,6 +547,7 @@ const known = saved.token && await enter(door, app, saved.token, workspaces.name
 if (!known) for (const key in saved) delete saved[key]; // who logs in now can be another person
 if (!known) await workspaces.asked;
 const link = known ? back?.finish : await login(door, app, { back, person, nameOf: workspaces.name });
+workspaces.allow(); // of who is in now, who can be another person
 openChat(app);
 link?.().catch(({ message }) => {
   saved.notice = message;

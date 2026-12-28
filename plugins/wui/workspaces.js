@@ -4,6 +4,7 @@ import { formDialog, sureDialog } from "./form.js";
 
 const KEPT = "guri workspaces";
 const ASK_MS = 5_000;
+const COOKIE_S = 400 * 24 * 3600; // the most that a browser keeps one
 
 /** The origin of an address that a browser can open safely, or nothing. */
 function originOf(text) {
@@ -27,7 +28,15 @@ export function createWorkspaces({ app, copy }) {
   /** With the names as they are read. */
   const named = () => tellApart(all().map(({ address, name = nameFor(address) }) => ({ address, name })));
   const name = () => named().find(isHere).name;
-  const save = (list) => localStorage.setItem(placeOf(), JSON.stringify(list));
+  /** Says to the gateway which origins this page can ask for their name, the next time that it is loaded. */
+  function allow() {
+    const others = all().filter((one) => !isHere(one)).map(({ address }) => address);
+    document.cookie = [`guri-workspaces-${location.port}=${others.join("|")}`, "path=/", "samesite=strict", `max-age=${others.length ? COOKIE_S : 0}`, ...(location.protocol === "https:" ? ["secure"] : [])].join("; ");
+  }
+  function save(list) {
+    localStorage.setItem(placeOf(), JSON.stringify(list));
+    allow();
+  }
 
   /** Asks another one for its name. One that does not answer keeps the last that it said. */
   async function ask(address) {
@@ -47,7 +56,6 @@ export function createWorkspaces({ app, copy }) {
     if (!origin) return "Write an address with https, like https://guri.example.com";
     if (origin === here.address) return "This is the one that is open";
     save([...all().filter((one) => one.address !== origin), { address: origin }]);
-    void ask(origin);
     if (link) location.assign(link);
   } });
 
@@ -74,6 +82,7 @@ export function createWorkspaces({ app, copy }) {
   const asked = app.call("GET /health").then(({ name }) => { app.name = ownName(name); }, () => {});
   return {
     name,
+    allow,
     /** Ends when the gateway said its name, for the door: with a session the stream says it. */
     asked,
     /** Goes to another one, if this one was left. */
