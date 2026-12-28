@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { client, createGateway, until } from "../setup.js";
+import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -146,8 +146,9 @@ test("an agent has a view of its own under the team, with its picture and how it
   await until(() => guri.agent("helper").profile === "It helps");
   await press("Change: Picture");
   expect(said("pick").do).toEqual(["picture", "helper"]);
-  const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  await (await client(guri).login("emilia")).ask("PATCH /agents/helper", { picture });
+  desktop.image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  await desktop.hear({ act: said("pick").do, files: ["/a/face.png"] });
+  await until(() => guri.agent("helper").picture);
   await sees("Remove");
   await press("Remove: Picture");
   await until(() => !guri.agent("helper").picture);
