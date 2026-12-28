@@ -58,8 +58,8 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait, without the one that opened a chat, which is what the chat is.
- * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, busy?: boolean, waiting: number[] }[]} by channel
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, `since` when its turn began, and the messages that still wait, without the one that opened a chat, which is what the chat is.
+ * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, since?: number, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
@@ -70,7 +70,7 @@ function workRows(guri) {
     if (!work) continue;
     const row = rowOf(work.channel);
     const queued = guri.isWorking(key) ? undefined : guri.queueOf(key);
-    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued });
+    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued, since: queued ? undefined : guri.beganOf(key) });
     row.busy ||= !queued && work.type !== "command";
   }
   return [...rows.values()];
@@ -116,7 +116,8 @@ export function seenBy(guri, person) {
   const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
-  const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+  const isSeen = ({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person);
+  const shown = (messages) => messages.filter(isSeen)
     .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
@@ -138,7 +139,7 @@ export function seenBy(guri, person) {
     /** As messages(), but only the last `most` of them, or with `first` the first ones. Only those are read. */
     page: (where, values, most, first) => shown(guri.find(`m.id IN (SELECT m.id FROM messages m WHERE m.content ->> '$.text' IS NOT NULL AND (${where}) ORDER BY m.id ${first ? "" : "DESC"} LIMIT ${most})`, ...values)),
     /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
-    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
+    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], { ...which, test: isSeen })),
   };
 }
 
