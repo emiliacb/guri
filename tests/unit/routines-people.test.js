@@ -50,6 +50,7 @@ test("while one is not done the next time says so there, and after it another on
   expect(chats()).toEqual([first]);
   expect(textsIn(first)).toEqual(["send the hours", "ana started.", expect.stringContaining("this one is not done")]);
   expect(rowOf(first).state).toBe("working");
+  expect((await row()).beside.groups[1].facts.map(([, result]) => result)).toEqual(["not answered yet"]);
   await says(first, "done");
   await attend("2030-01-18T09:00");
   expect(chats()).toHaveLength(2);
@@ -84,12 +85,6 @@ test("who cannot log in is not asked, nor who lost their access since then", asy
   expect((await row()).beside.groups[1].facts[0][1]).toBe("failed");
 });
 
-test("who is not in the private conversation is not asked", async () => {
-  const { isIn } = guri;
-  guri.isIn = (name, path) => name !== "bea" && isIn.call(guri, name, path); // as somebody who can only be in the channels where they were put
-  await expect(save({ who: "bea" })).rejects.toThrow("emilia cannot ask bea");
-});
-
 test("the view has who does it to choose, people and agents, and goes from one to the other", async () => {
   await save();
   const { fields } = (await row()).beside.actions[0];
@@ -98,6 +93,8 @@ test("the view has who does it to choose, people and agents, and goes from one t
   expect(await change({ text: "send the bills" })).toBe("");
   expect(kept().content).toMatchObject({ text: "@ana send the bills", to: guri.channelId(TALK) });
   expect(await change({ who: "carla" })).toContain("cannot ask carla");
+  expect(await change({ text: "@bea send the bills" })).toBe("");
+  expect(kept().content).toMatchObject({ text: "@bea send the bills", to: guri.channelId("bea/emilia") });
 
   expect(await change({ who: "guri" })).toBe("");
   expect([kept().content.text, kept().content.to]).toEqual(["@guri send the bills", undefined]);
