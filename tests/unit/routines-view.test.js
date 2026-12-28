@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { givenBy } from "../../src/view.js";
+import { givenBy, pickedIn, stepped } from "../../src/view.js";
 import { attendRoutines, createGuri as openGuri, settle } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
@@ -139,4 +139,28 @@ test("one that runs once from now on still does its next time", async () => {
   expect(inside(guri).map((path) => contents(guri, path).length)).toEqual(ran);
   expect(contents(guri)[0].first).toBe("2030-01-02T09:00:00.000Z");
   expect((await view(guri))[0].status).toBe("Active");
+});
+
+test("a written time moves by its parts, and a month without that day gives its last one", () => {
+  expect(stepped("2027-01-31 09:00", "Month", 1)).toBe("2027-02-28 09:00");
+  expect(stepped("2028-02-29 09:00", "FullYear", 1)).toBe("2029-02-28 09:00");
+  expect(stepped("2027-01-31 23:30", "Minutes", 30)).toBe("2027-02-01 00:00");
+  expect(pickedIn("2027-01-31 09:00")).toEqual(["2027-01-31", "09:00"]);
+  expect(pickedIn("2027-01-31")).toEqual(["2027-01-31", "00:00"]);
+  expect(pickedIn("2027-01-31 09:")).toEqual(["2027-01-31", "00:00"]);
+  expect(pickedIn("some day")[0]).toMatch(/^\d{4}-\d\d-\d\d$/);
+});
+
+test("a written time moves by the clock also where the hour changes", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Madrid"; // on 2027-03-28 there is no 02:30
+  try {
+    expect(new Date(2027, 6, 1).getTimezoneOffset()).toBe(-120);
+    expect(stepped("2027-03-28 03:00", "Minutes", -30)).toBe("2027-03-28 02:30");
+    expect(stepped("2027-03-27 02:30", "Date", 1)).toBe("2027-03-28 02:30");
+    expect(stepped("2027-03-28 02:30", "Date", 1)).toBe("2027-03-29 02:30");
+    expect(pickedIn("2027-03-28 02:30")).toEqual(["2027-03-28", "02:30"]);
+  } finally {
+    process.env.TZ = zone ?? "UTC";
+  }
 });

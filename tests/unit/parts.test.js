@@ -39,11 +39,11 @@ beforeEach(() => {
 const titles = (where = "left") => sides.sidebar(where, true).rows.map(({ title }) => title);
 const heads = (where) => sides.sidebar(where).groups.map((group) => group.heads.map(({ title }) => title).join("+")).join(" ");
 const chosen = (where = "left") => { const { rows, chosen: at } = sides.sidebar(where); return rows[at]?.title; };
-const run = (where, id, title) => sides.options(where, id).flat().find((one) => one.title === title).run();
+const run = (where, id, title) => (sides.options(where, id).flat().find((one) => one.title === title) ?? sides.parts.options(id.slice("part ".length)).flat().find((one) => one.title === title)).run(); // a part without a title has no row of its own
 
 test("each part has its title and what it lists, and only what can be seen is asked for", () => {
   expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "@guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "@guri", "emilia"]);
-  expect(titles("right")).toEqual(["Agents", "Whose work"]);
+  expect(titles("right")).toEqual(["Whose work"]); // alone in its sidebar, without a title
   expect(asked).toEqual([]);
   sides.click("left", "part GET /notes");
   sides.click("left", "part GET /wiki");
@@ -124,13 +124,13 @@ test("Space takes a part, the arrows go through every spot, and Escape leaves it
   sides.press("up");
   expect([heads("left").endsWith("Channels+Direct messages"), sides.sidebar("left").says, did]).toEqual([true, "together with Channels", []]);
   sides.press("right");
-  expect([sides.where(), heads("right"), chosen("right")]).toEqual(["right", "Direct messages Agents", "Direct messages"]);
+  expect([sides.where(), heads("right"), chosen("right")]).toEqual(["right", "Direct messages Activity", "Direct messages"]);
   sides.press("escape");
   expect([sides.where(), sides.sidebar("left").says, did, chosen()]).toEqual(["left", "Cancelled", [], "Direct messages"]);
   sides.press("m");
   sides.press("right");
   sides.press("enter");
-  expect([did, told[0].text, chosen("right")]).toEqual([['PATCH /sidebars {"part":"direct","side":"right","before":"agents"}'], "Direct messages: above Agents in the right sidebar", "Direct messages"]);
+  expect([did, told[0].text, chosen("right")]).toEqual([['PATCH /sidebars {"part":"direct","side":"right","before":"agents"}'], "Direct messages: above Activity in the right sidebar", "Direct messages"]);
   sides.press(" ");
   sides.close();
   expect(sides.parts.carried()).toBeUndefined();
@@ -147,7 +147,7 @@ test("Undo puts all as it was, or only that part if another screen changed the r
   me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "direct", side: "right", before: null }) } };
   told[1].undo();
   await Bun.sleep(0);
-  expect([heads("left"), heads("right")]).toEqual(["Board Wiki Notes Favorites Channels", "Agents Direct messages"]);
+  expect([heads("left"), heads("right")]).toEqual(["Board Wiki Notes Favorites Channels", "Activity Direct messages"]);
 });
 
 test("what another screen or a plugin that goes off changes in the middle neither breaks what is carried nor its Undo", async () => {
@@ -192,9 +192,9 @@ test("Undo leaves the parts of a plugin that is off where they were", async () =
 test("what the gateway refuses goes back, and what is new in a part that is folded is a mark in its title", async () => {
   answers = false;
   run("left", "part channels", "To the right sidebar");
-  expect(heads("right")).toBe("Agents Channels");
+  expect(heads("right")).toBe("Activity Channels");
   await Bun.sleep(0);
-  expect(heads("right")).toBe("Agents");
+  expect(heads("right")).toBe("Activity");
   answers = true;
   app.fresh.add(5);
   const mark = () => sides.sidebar("left").rows.find(({ id }) => id === "part channels").news;
@@ -216,18 +216,18 @@ test("Right goes from a title to what it has, and only Left folds it", async () 
   sides.enter("right", "whose work");
   sides.press("enter");
   sides.press("ctrl+o");
-  expect([sides.hints().ways, sides.question(), did.length]).toEqual([[{ text: "← → change the tab" }], undefined, 2]);
+  expect([sides.question().items.map(({ title }) => title).includes("To the left sidebar"), did.length]).toEqual([true, 2]);
 });
 
 test("the keys choose what goes in a sidebar without anything, and Escape gives them up", () => {
   run("right", "part agents", "Hide");
   sides.enter("right");
-  expect(sides.question()).toMatchObject({ items: [{ title: "Show Agents" }, { title: "Put all as at first" }], chosen: 0 });
+  expect(sides.question()).toMatchObject({ items: [{ title: "Show Activity" }, { title: "Put all as at first" }], chosen: 0 });
   sides.press("escape");
   expect(sides.isOpen()).toBe(false);
   sides.enter("right");
   sides.press("enter");
-  expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Agents", "Agents", "right"]);
+  expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Activity", "Whose work", "right"]);
 });
 
 test("a channel that gets another name is seen, wherever its part is", () => {
@@ -238,7 +238,7 @@ test("a channel that gets another name is seen, wherever its part is", () => {
   sides.close();
   run("left", "part channels", "To the right sidebar");
   run("right", "part channels", "Move up");
-  run("right", "part channels", "Together with Agents");
+  run("right", "part channels", "Together with Activity");
   sides.click("right", "part agents");
   expect(asks()).toEqual(["right", "channels false", "zoo"]);
   sides.close();
@@ -267,6 +267,30 @@ test("the options of the conversation on the screen are of no side", () => {
 
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
-  expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Agents", "Put all as at first"]]);
+  expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Activity", "Put all as at first"]]);
   expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+});
+
+test("a part that is alone in its sidebar has no title and is not folded, and its first line has its menu", async () => {
+  const right = () => sides.sidebar("right").groups.map(({ bare, folded }) => [bare, folded]);
+  run("right", "part agents", "To the left sidebar");
+  await Bun.sleep(0);
+  run("left", "part channels", "To the right sidebar");
+  await Bun.sleep(0);
+  expect([right(), titles("right")]).toEqual([[[true, false]], ["#sales", "#zoo"]]);
+  expect(sides.options("right", sides.sidebar("right").rows[0].id).flat().map(({ title }) => title)).toContain("To the left sidebar");
+  run("left", "part agents", "To the right sidebar");
+  await Bun.sleep(0);
+  expect([right().map(([bare]) => bare), titles("right")[0]]).toEqual([[false, false], "Channels"]);
+});
+
+test("a part without rows keeps its title, and Left and the hints of a part without one say nothing of a title", async () => {
+  me.sidebars.favorites = [];
+  me.sidebars.places = { left: [["channels"]], right: [["favorites"]], hidden: [["agents"], ["direct"], ...VIEWS.map(({ path }) => [path])] };
+  expect([heads("right"), titles("right")]).toEqual(["Favorites", ["Favorites"]]);
+  expect(sides.options("right", "part favorites").flat().map(({ title }) => title)).toContain("To the left sidebar");
+  const { id } = sides.sidebar("left").rows.find(({ title }) => title === "#sales");
+  sides.enter("left", id);
+  sides.press("left");
+  expect([sides.sidebar("left").groups[0].bare, sides.sidebar("left").rows[sides.sidebar("left").chosen].id]).toEqual([true, id]);
 });
