@@ -35,15 +35,17 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
-const profileLines = ({ name, role, about, does }, width, { colorOf, leave, chosen, run, asked, small }) => [{ rows: [
-  rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
-  ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+  rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
-  rowOf(" ", { text: paint(id === chosen ? 7 : 4, title), run: () => run(id) }),
-  ...(asked && id === "picture" ? [paint(36, ` ${asked.hint}`), ` ${lineRow(small, width - 2, "")}`] : []),
+  rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
+  ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
 ] })), { rows: [
   ...(does.length ? [""] : []),
-  ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
+  paint(36, " Doing now"), ...(idle ? [paint(90, ` ${idle}`)] : []),
+] }, ...doing.map((chat) => chatLine(chat, width, on)), { rows: [
+  "", ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 
 /** A change, with what there was before it below when it is open. */
@@ -315,4 +317,11 @@ export function centerRows(view, width, height, on) {
   if (!isSplit) return all;
   const panel = scrolled(panelLines(filters, on), height, followed, on.place.panel ??= {});
   return all.map((row, i) => rowOf(filled(panel[i] ?? "", PANEL - 2), paint(90, "│ "), row));
+}
+
+/** The page that is written has what somebody else saves in it, and the cursor stays where it was. */
+export function followPage({ page }, editor, editing) {
+  const [before, after] = [editor.line.slice(0, editor.cursor), editor.line.slice(editor.cursor)];
+  if (page) editing.follow(page.text);
+  if (editor.line !== before + after) editor.cursor = editor.line.startsWith(before) ? before.length : Math.max(0, editor.line.length - after.length);
 }

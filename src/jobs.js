@@ -32,6 +32,12 @@ export function lineOf(progress, said = progress.until ? `${progress.step} ${whe
   return progress.state === "needs" ? progress.step || (progress.needs?.text ?? "") : [said, progress.host].filter(Boolean).join(" · ");
 }
 
+/** The chats that somebody is in charge of and that are not over, of the ones that who looks can see: first what is for them, and the last one that changed. */
+export function doingOf(places, name, me) {
+  const turn = ({ progress }) => Object.keys(PARTS).indexOf(partOf(progress, me));
+  return places.filter(({ progress }) => progress?.agent === name && !isOver(progress)).sort((a, b) => turn(a) - turn(b) || b.progress.since - a.progress.since);
+}
+
 /**
  * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a chat was `asked`.
  * @returns {{ parts: { title: string, id?: number }[], goal: string, asked?: { id: number, title: string } }}

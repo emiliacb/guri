@@ -4,26 +4,26 @@
  * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
  * for the `terminal` are only there: the browser or the system already use them for something else. The ones of a `sidebar` are for the text while no sidebar has the keys.
  * The `fixed` ones are in the page of the browser too, but only with Ctrl, because with Cmd they are of the browser.
- * `short` is for the line below.
- * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean, fixed?: boolean, sidebar?: boolean }} Key
+ * `short` is for the line below. In the settings the ones that are used `often` are seen first, and one with a `pair` shares its row with the shortcut of that name, which says what `both` do.
+ * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean, fixed?: boolean, sidebar?: boolean, often?: boolean, pair?: string, both?: string }} Key
  * @type {Record<string, Key[]>}
  */
 export const KEYS = {
   Anywhere: [
-    { name: "search", keys: "main+k", does: "searches" },
-    { name: "home", keys: "main+g", does: "goes to the start screen" },
-    { name: "above", keys: "alt+up", does: "goes to the conversation above" },
+    { name: "search", keys: "main+k", does: "searches", often: true },
+    { name: "home", keys: "main+g", does: "goes to the start screen", often: true },
+    { name: "above", keys: "alt+up", does: "goes to the conversation above", often: true, pair: "below", both: "goes to the conversation above or below" },
     { name: "below", keys: "alt+down", does: "goes to the conversation below" },
-    { name: "waits-above", keys: "alt+shift+up", does: "goes to the one above that waits for you" },
+    { name: "waits-above", keys: "alt+shift+up", does: "goes to the one above that waits for you", pair: "waits-below", both: "goes to the one above or below that waits for you" },
     { name: "waits-below", keys: "alt+shift+down", does: "goes to the one below that waits for you" },
-    { name: "terminal-above", keys: "main+p", does: "goes to the conversation above", terminal: true },
+    { name: "terminal-above", keys: "main+p", does: "goes to the conversation above", terminal: true, pair: "terminal-below", both: "also goes to the conversation above or below" },
     { name: "terminal-below", keys: "main+n", does: "goes to the conversation below", terminal: true },
-    { name: "next-part", keys: "tab", does: "goes to the next part", short: "next part", terminal: true },
+    { name: "next-part", keys: "tab", does: "goes to the next part", short: "next part", terminal: true, pair: "part-before", both: "goes to the next part or to the one before" },
     { name: "part-before", keys: "shift+tab", does: "goes to the part before", terminal: true },
-    { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar" },
+    { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar", often: true },
     { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true, fixed: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
-    { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys" },
+    { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys", often: true },
     { keys: "escape", does: "goes back, or stops the agent" },
   ],
   Text: [
@@ -44,7 +44,7 @@ export const KEYS = {
     { keys: "+ -", does: "show more or fewer rows of a part, on its title", terminal: true },
     { keys: "ctrl+z", does: "undoes the last change of the parts, for some seconds", terminal: true },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
-    { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true },
+    { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true, pair: "edge-right", both: "moves the edge of a sidebar to the left or to the right" },
     { name: "edge-right", keys: "alt+shift+right", does: "moves its edge to the right", sidebar: true },
   ],
   Center: [
@@ -123,11 +123,15 @@ export function changed(mine, name, keys) {
 function checked(mine) {
   for (const main of mine.main === "option" ? ["alt"] : ["ctrl", "cmd"]) {
     const seen = new Map();
-    for (const { name, keys: usual, does } of SHORTCUTS) {
+    for (const one of SHORTCUTS) {
+      const { name, keys: usual } = one;
       const keys = (mine[name] ?? usual).replace("main", main);
       if (KEPT[keys]) throw new Error(`${textOf(keys)} ${KEPT[keys]}`);
-      if (seen.has(keys)) throw new Error(`those keys are already of the one that ${mine[name] ? seen.get(keys) : does}`);
-      seen.set(keys, does);
+      if (seen.has(keys)) {
+        const { does, terminal } = mine[name] ? seen.get(keys) : one;
+        throw new Error(terminal ? `those keys are already of a shortcut of the terminal, the one that ${does}. Choose others, or change that one first in the settings of a terminal` : `those keys are already of the one that ${does}`);
+      }
+      seen.set(keys, one);
     }
   }
   return mine;

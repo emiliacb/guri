@@ -38,7 +38,7 @@ const idOf = (path) => guri.channelId(path);
 test("only the user of the computer can open the socket", () => expect(statSync(join(guri.dir, "guri.sock")).mode & 0o777).toBe(0o600));
 
 test("each path of the core says who can reach it", () => {
-  const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
+  const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
     "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code",
@@ -51,10 +51,10 @@ test("each path of the core says who can reach it", () => {
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot",
     "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot", "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/progress | person", "POST /channels/:channel/archive | person bot",
     "program/run | plugin", "program/turn | plugin", "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
-    "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/subscription | person bot",
+    "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "DELETE /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/subscription | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
-    "bash/run | bot bash", "model/ask | plugin", "model/read | code",
+    "bash/run | bot bash", "bash/env | code", "bucket/find | plugin", "model/ask | plugin", "model/read | code",
   ]);
 });
 
@@ -121,7 +121,8 @@ const ROUTES = {
   "POST /channels/terminal/archive": [undefined, 401, 400, 400],
   "GET /channels": [undefined, 401, 200, 200],
   "GET /channels/terminal": [undefined, 401, 200, 200],
-  "PUT /channels/terminal/members/ana": [undefined, 401, 200, 403],
+  "PUT /channels/terminal/members/ana": [undefined, 401, 200, 200],
+  "DELETE /channels/terminal/members/nobody": [undefined, 401, 403, 404],
   "POST /channels": [(name) => ({ channel: `room-of-${name}` }), 401, 200, 200],
   "PATCH /channels/terminal": [{ goal: "a goal" }, 401, 200, 200],
   "GET /channels/terminal/log": [undefined, 401, 200, 200],

@@ -38,6 +38,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
+import { createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
@@ -91,6 +92,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
  *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done. A person ends no turn, so theirs counts at once, and only it changes a chat between people.
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
+ *   - `added`: comes with a `system` text. The person that somebody added to the channel.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
@@ -137,6 +139,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ from: number, waits: number[], anyway?: number, to?: string, offered?: string }} [task]
  * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
  * @property {import("./chats.js").End} [end]
+ * @property {string} [added]
  * @property {number} [from]
  */
 
@@ -236,7 +239,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
- * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
+ * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "machines", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
@@ -262,6 +265,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
  * being done, for the time in `since`, in milliseconds since 1970. `at` is a time that goes after the note, in the clock of who looks. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it. `last` is when something was last said in it, and `needs` that it waits for the person.
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, last?: number, needs?: boolean, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
+ */
+/**
+ * What a plugin that has a bucket with the API of S3 answers to bucket/find: where the gateway reaches it, the bucket and its key. In `url` goes the address where the computers of the
+ * agents and the browsers of people reach it, and without one only the gateway does. When it is `full`, nothing new is written there.
+ * @typedef {{ endpoint?: string, bucket?: string, access_key_id?: string, key?: string, region?: string, url?: string, full?: boolean }} Bucket
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
@@ -385,6 +393,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.members = createMembers(this);
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);

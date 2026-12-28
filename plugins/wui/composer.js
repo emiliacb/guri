@@ -64,6 +64,21 @@ export function createComposer({ where, box, field, app, work, on }) {
   });
   sending.addEventListener("action", () => send.act === "stop" ? on.stop() : work.justEnded() && !field.value.trim() || on.send());
 
+  /** The button says where it runs and how the computers are, which counts the seconds while one starts. */
+  function computer() {
+    const now = app.computer();
+    aside.hidden = !now;
+    if (!now) return;
+    const said = [now.where, ...now.lines].filter(Boolean);
+    if (!isNew(host, "host", [said, now.mark, now.host?.missing])) return;
+    aside.payload = { text: said.join("\n") };
+    host.setAttribute("aria-label", said.join(". "));
+    host.classList.toggle("missing", Boolean(now.host?.missing));
+    if (now.mark) host.dataset.mark = now.mark;
+    else delete host.dataset.mark;
+  }
+  setInterval(computer, 1_000);
+
   return {
     place,
     /**
@@ -83,14 +98,7 @@ export function createComposer({ where, box, field, app, work, on }) {
         place.classList.toggle("none", !name);
         place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }
-      const runs = app.host(state.channel ?? state.to);
-      aside.hidden = !runs;
-      if (runs && isNew(host, "host", [runs.title, runs.missing])) {
-        const said = runs.missing ? `${runs.title} cannot be used now` : `Runs in ${runs.title}`;
-        aside.payload = { text: said };
-        host.setAttribute("aria-label", said);
-        host.classList.toggle("missing", Boolean(runs.missing));
-      }
+      computer();
       field.placeholder = asks || `Message ${name}`;
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);

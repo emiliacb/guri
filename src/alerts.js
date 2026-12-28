@@ -2,22 +2,10 @@
 import { withoutLinks } from "./links.js";
 import { parseMarkdown } from "./markdown.js";
 
-/** What a person can choose for each channel, and how it is called. */
+/** What a person can get of each channel, and how it is called. */
 export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
-
 /** The same for an agent, which is subscribed to a channel unless it gets nothing there. */
-const AGENT_LEVELS = { ...LEVELS, mentions: "Only when named" };
-
-/**
- * The option for the agents of a channel: each one with what it gets there, and inside what it can get. Choosing for one that gets nothing subscribes it.
- * @param {Record<string, string>} levels by the name of the agent
- * @param {any[]} agents as the gateway gives them. One with an `account` cannot get all the messages
- * @param {(agent: string, level: string) => void} choose
- */
-export function agentOptions(levels, agents, choose) {
-  const inside = agents.filter(({ name }) => levels[name]).map(({ name, account }) => ({ title: `@${name}`, key: AGENT_LEVELS[levels[name]], inside: Object.entries(AGENT_LEVELS).filter(([level]) => !account || level !== "all").map(([level, title]) => ({ title, checked: level === levels[name], run: () => choose(name, level) })) }));
-  return inside.length ? [{ title: "Agents", is: "agent", inside }] : [];
-}
+const OF_AGENTS = { ...LEVELS, mentions: "Only when named" };
 
 /**
  * The options for a row of a channel, the first one to have what the channel above has.
@@ -45,6 +33,28 @@ export const hearerOptions = (hearers, me, choose) => hearers.map(({ plugin, tit
 });
 
 /**
+ * The option for who is in a channel, with everybody of this guri: what each one gets there, and inside what can be changed. An agent that gets nothing
+ * is subscribed by choosing something for it, and a person who is not there is added. What another person is told of is only theirs.
+ * @param {{ agents: Record<string, string>, people: Record<string, boolean>, takes: string[], alerts?: string, usual: string }} row `agents` has the level of each one, and `people` whether each one is there, both by name. `takes` has who can be taken out by who looks
+ * @param {any[]} everybody as the gateway gives them. An agent with an `account` cannot get all the messages
+ * @param {{ me: string, choose: (level: string, agent?: string) => void, add: (person: string) => void, remove: (person: string) => void, write: (person: string) => void }} does
+ */
+export function memberOptions(row, everybody, { me, choose, add, remove, write }) {
+  const inside = everybody.flatMap(({ name, model, account }) => {
+    const title = `@${name}`;
+    if (model) {
+      const level = row.agents[name];
+      return level ? { title, key: OF_AGENTS[level], inside: Object.entries(OF_AGENTS).filter(([one]) => !account || one !== "all").map(([one, says]) => ({ title: says, checked: one === level, run: () => choose(one, name) })) } : [];
+    }
+    if (name === me) return { title, key: LEVELS[row.alerts || row.usual], inside: levelOptions(row, choose) };
+    const isIn = row.people[name];
+    if (isIn === undefined) return [];
+    return { title, key: isIn ? "Is here" : "Is not here", inside: isIn ? [{ title: `Write to ${name}`, run: () => write(name) }, ...(row.takes.includes(name) ? [{ title: "Take out of the channel", run: () => remove(name) }] : [])] : [{ title: "Add to the channel", run: () => add(name) }] };
+  });
+  return [{ title: "People and agents", is: "members", inside }];
+}
+
+/**
  * Where a person is told of what no screen of theirs has seen. Without a linked service there is nothing to choose.
  * @param {{ away?: string, ways?: string[] }} mine
  * @param {(bridge: string) => void} choose
@@ -70,8 +80,14 @@ const linesOf = (blocks) => blocks.flatMap(({ spans, rows, items, blocks, text }
 const saidIn = (text) => linesOf(parseMarkdown(text)).join(" ");
 
 /** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
-const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
-export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
+const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in", added: "added you to" };
+/** The same for what a message says of how a chat is, whose name is what was asked. */
+const OF_CHATS = { asked: "asks you", done: "says it is done", refused: "cannot do it", question: "needs an answer" };
+export function sayOf({ author, notify, place }) {
+  const chat = place.split("/").at(-1);
+  if (notify === "time") return `It is time: ${chat}`;
+  return OF_CHATS[notify] ? `${author} ${OF_CHATS[notify]}: ${chat}` : `${author} ${REASONS[notify]} ${place}`;
+}
 
 const TOGETHER_MS = 150; // what a screen missed during a cut comes in many events
 const MAX_TEXT = 200; // characters of a message in a notification
