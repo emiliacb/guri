@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, login, mouse, open, press, settled, still, value } = createBrowser(guri);
+const { cdp, click, close, errors, login, mouse, open, press, settled, still, value } = createBrowser(guri);
 const person = { person: "emilia" };
 const [LEFT, COLUMN, RIGHT] = ["#left", ".column", "#right"];
 const put = (part, side, link) => guri.call("PATCH /sidebars", { part, side, before: link ? "GET /board" : null, link }, person);
@@ -18,6 +18,7 @@ beforeAll(async () => {
   await guri.call("POST /files/folders", { name: "Bills", inside: rows.find(({ title }) => title === "Papers").id.replace("folder ", "") }, person);
   await open();
   await login();
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1700, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the second navigation beside the text
 }, 30_000);
 afterAll(close);
 
