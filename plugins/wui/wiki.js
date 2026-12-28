@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
+import { blockOf, createWriting, missingIn, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { createRetitle, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
@@ -232,6 +232,7 @@ export function createWiki(app, navigation, on) {
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
     for (const link of text.querySelectorAll(".page-link")) markMissing(link, pagesOf(app));
+    if (isOpen) field.misses(missingIn(pagesOf(app), words));
     foot.hidden = !message.content.text;
     says.textContent = about;
     says.disabled = !edited;

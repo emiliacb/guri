@@ -1,6 +1,7 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
 import { EMBEDS, LINKS, PREVIEWS, copiedCode, cursorIn, inField, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
+import { isNew } from "./keep.js";
 import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
 
@@ -143,6 +144,8 @@ export function createWriter(on) {
       now.editor.marks = marks;
       drawCopies(now);
     },
+    /** @param {Map<string, string>} missing what missingIn() says of its links */
+    misses(missing) { if (now.editor && isNew(now.root, "missing", [...missing.keys()])) now.editor.missing = missing; },
     completes: () => true,
     start: () => queueMicrotask(() => { // what calls it shows the field right after, and what is hidden takes no keys
       if (!now) return;

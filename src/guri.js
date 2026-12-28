@@ -919,10 +919,10 @@ export class Guri extends Db {
    * @param {{ text: string, from: number, by: string, person: string }} change `from` is how many versions it had when they read it, and `person` who it is changed for, also when a bot does it
    * @returns {Message}
    */
-  edit(message, { text, from, by, person }) {
+  edit(message, { text, from, by, person, page }) {
     const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
-    if (!text.trim() && message.content.upto === undefined) throw new Fatal("text is missing", 400); // a page can be emptied
+    if (!text.trim() && !page) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     this.people.checkEdit(id, by, person);
     if (!this.amend(message, by, { text })) return message;
