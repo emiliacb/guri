@@ -95,7 +95,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call, of a turn that does not run in a machine: any path that says bot here |
 | GET /routines | person | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
-| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
+| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or with the name of a person in who, to ask them in a chat, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
 | GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | owner | Which model writes those summaries, and the ones that can |
