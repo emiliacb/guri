@@ -6,7 +6,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { KNOWN, compare, failing } from "./same.js";
-import { addRoutine, chatWith, createGateway, provider, until } from "../setup.js";
+import { addRoutine, chatWith, createGateway, listView, provider, until } from "../setup.js";
 const HEIGHT = 900;
 const SILENT_MS = 45_000; // after these client.js says that the gateway stopped, and the page loads again, so its timer is never held
 
@@ -40,6 +40,7 @@ async function createDemo() {
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");
   await guri.call("POST /messages", { channel: guri.channelId("helper/emilia/test on phones"), text: "and on a tablet too, please" }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "lisbon trip" }, { person: "emilia" });
+  await listView(guri);
   guri.join("wiki", "ana");
   for (const [person, where] of [["emilia", "where"], ["ana", "**where**"]]) {
     const { page } = await guri.call("GET /wiki", {}, { person });
@@ -92,17 +93,8 @@ export const drag = (selector, by) => async (page, window) => {
   await both("mouseReleased", "up", at.x + by);
 };
 export const click = (selector, text = "") => mouse(selector, text, "move", "down", "up");
-/** Opens what a view has: the title of a wiki only shows its pages, and the first one is the wiki. */
-export const view = (name) => async (page, window) => {
-  if (name !== "Wiki") return click("#left .part-top", name)(page, window);
-  if (await page.value('![...document.querySelectorAll("#left .channel .name")].some((one) => one.textContent === "Wiki")')) {
-    await click("#left .part-top", name)(page, window);
-    await page.has(LEFT, name);
-    await page.still();
-    await window.ask({});
-  }
-  await click(LEFT, name)(page, window);
-};
+/** Opens a view: Wiki is among the lists, and its first page is the wiki. */
+export const view = (name) => click(name === "Wiki" ? LEFT : "#left .part-top", name);
 /** Chooses an option of a part of the left sidebar. */
 export const ofPart = (title, option) => (page, window) => Promise.all([page.ofPart(title, option), window.press(`More of ${title}`).then(() => window.press(option))]);
 export const press = (...keys) => async (page, window) => { for (const key of keys) await Promise.all([page.press(key, key === "Enter" ? "\r" : undefined), window.key(key.toLowerCase().replace("arrow", ""))]); };
