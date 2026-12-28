@@ -142,15 +142,15 @@ test("the browser only comes back to an address of config.json, and from there t
 });
 
 test("a gateway that is far away needs https, and the one of a web on a server apart is in the settings", async () => {
-  const far = open({ url: "https://web.example.com" }, { url: ["http://server:4821", "https://guri.example.com"] }, newPort());
+  const far = open({ url: "https://web.example.com" }, { url: ["https://guri.local", "https://guri.example.com"] }, newPort());
   const redirectOf = async (input) => new URL((await client(far).ask(WAY, input)).url).searchParams.get("redirect_uri");
   expect(await redirectOf({ at: "https://web.example.com" })).toBe("https://web.example.com/logins/google/callback");
   expect(await redirectOf({ at: "https://guri.example.com" })).toBe("https://guri.example.com/logins/google/callback");
-  await refuses(client(far).ask(WAY, { at: "http://server:4821" }), 409, "with https");
+  await refuses(client(far).ask(WAY, { at: "https://guri.local" }), 409, "with https");
   expect(await redirectOf({ port: 5_000 })).toStartWith("https://");
   far.close();
 
-  const near = open({}, { url: "http://server:4821", proxies: ["127.0.0.1"] }, newPort());
+  const near = open({}, { url: "https://guri.local", proxies: ["127.0.0.1"] }, newPort());
   const ask = (address) => client(`http://${near.config.server.listen}`).ask(WAY, { port: 5_000 }, { "x-forwarded-for": address });
   await refuses(ask("10.0.0.7"), 409, "with https"); // its browser would look for the gateway on its own computer
   expect((await ask("127.0.0.1")).ticket).toBeString();

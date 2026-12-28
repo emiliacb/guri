@@ -116,7 +116,7 @@ test("only who asked or the owner stops a bot, and only in that channel", async 
   provider.answers = [never(), never()];
   write(guri, "@guri hello", "terminal");
   await Bun.sleep(20);
-  expect(() => stop(guri, "ana", "terminal")).toThrow("only emilia");
+  expect(() => stop(guri, "ana", "terminal")).toThrow("only an admin, or who asked for it");
   stop(guri);
   expect(guri.turns.size).toBe(1);
   stop(guri, "emilia", "terminal");

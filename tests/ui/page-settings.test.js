@@ -185,6 +185,9 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   const { x, y, width, height } = await value('(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(".shades").getBoundingClientRect())');
   await mouse("mousePressed", { x: x + 5, y: y + height / 2 });
   await mouse("mouseMoved", { x: x + width * 0.75, y: y + height / 2 });
+  await mouse("mouseMoved", { x: x + width + 20, y: y + height / 2 });
+  expect(await value('document.querySelector(".shades").style.getPropertyValue("--across")')).toBe("1"); // both ends are the same red
+  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height / 2 });
   await mouse("mouseReleased", { x: x + width * 0.75, y: y + height / 2 });
   expect(await chosen()).toBe(shadeAt([0.75, 0.5]));
   expect(await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage')).not.toBe(before);
@@ -227,9 +230,13 @@ test("an invitation stays until it is closed", async () => {
   await go("People");
   await click("#page .setting button", "Invite");
   await type("bea");
+  await has(".dialog", "Invite only who you trust");
+  await value('(() => { const select = document.querySelector(".dialog select"); select.selectedIndex = 2; select.dispatchEvent(new Event("change", { bubbles: true })); })()');
+  await has(".dialog", "Only talks in the channels where you add them");
+  expect(await value('document.querySelector(".dialog").textContent.includes("Invite only who you trust")')).toBe(false);
   await click(".dialog button", "Invite");
   await has(".dialog code a[target=_blank]", "#invite=");
-  await has(".dialog .said-whole", "For bea, once and for a day. They will");
+  await has(".dialog .said-whole", "For bea, as guest, once and for a day. They will");
   await click(".dialog button", "Done");
   await gone(".dialog");
   await has("#page .setting", "@bea");

@@ -5,9 +5,9 @@
   "POST /github/apps/:agent": { "function": "connect", "by": "owner", "params": ["agent", "organization?"], "help": "connect an agent to GitHub: get the link that makes its app, once and for an hour" },
   "DELETE /github/apps/:agent": { "function": "disconnect", "by": "owner", "params": ["agent"], "help": "disconnect an agent from GitHub, and forget its key" },
   "PUT /github/apps/:agent/people/:person": { "function": "share", "by": "owner", "params": ["agent", "person", "on"], "help": "let a person make an agent use GitHub, or not anymore" },
-  "GET /github/connect/:id": { "function": "start", "by": "guest", "params": ["id"], "help": "the page that takes a browser to GitHub to make the app of an agent" },
-  "GET /github/callback": { "function": "callback", "by": "guest", "params": ["state?", "code?"], "help": "where a browser comes back from GitHub with the new app" },
-  "GET /github/installed": { "function": "installed", "by": "guest", "help": "where a browser comes back from GitHub after choosing the repositories" },
+  "GET /github/connect/:id": { "function": "start", "by": "anyone", "params": ["id"], "help": "the page that takes a browser to GitHub to make the app of an agent" },
+  "GET /github/callback": { "function": "callback", "by": "anyone", "params": ["state?", "code?"], "help": "where a browser comes back from GitHub with the new app" },
+  "GET /github/installed": { "function": "installed", "by": "anyone", "help": "where a browser comes back from GitHub after choosing the repositories" },
   "GET /github": { "function": "status", "by": "bot", "help": "who a bot is in GitHub, and which repositories it can use", "call": "{}: who you are in GitHub, and which repositories you can use." },
   "PUT /github/repositories": { "function": "choose", "by": "bot", "params": ["repositories"], "help": "say which repositories a bot needs in a channel, so git and gh work there", "call": "{repositories}: a list of names. Do it before you use git or gh with GitHub, only with the ones that you need for what you were asked: then they work in bash in this channel, already logged in as you, and what you do there has your name. Clone with https. If they fail, GET /github says why. Never ask for a token." },
   "bash/env": { "function": "environment" }

@@ -23,9 +23,9 @@ addPlugin(dir, "dice", `
   export const lucky = ({ agent }) => { if (agent === "helper") throw new Error("no luck"); return { options: [{ name: "lucky", title: "Lucky", type: "text", value: agent }] }; };
   export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
   "agent/wake": facts("roll"),
-  "PUT /dice": facts("change", { by: "person" }),
-  "GET /dice/options": facts("options", { by: "person", settings: "plugin" }),
-  "GET /dice/bad": facts("bad", { by: "person", settings: "plugin" }),
+  "PUT /dice": facts("change", { by: "member" }),
+  "GET /dice/options": facts("options", { by: "member", settings: "plugin" }),
+  "GET /dice/bad": facts("bad", { by: "member", settings: "plugin" }),
   "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
   "GET /dice/secret": facts("secret", { by: "owner", settings: "plugin" }),
 });
@@ -72,8 +72,8 @@ test("each one gets their sections, and every option is one that they can use", 
     for (const one of options) {
       expect(one.title, one.name).toBeTruthy();
       const changes = [one.change, one.remove?.change].filter(Boolean);
-      expect(changes.length > 0, one.name).toBe(!["text", "list"].includes(one.type));
-      for (const { path: route } of changes) expect(guri.can(person, guri.paths.get(route).by), route).toBe(true);
+      expect(changes.length > 0, one.name).toBe(!["text", "list", "map"].includes(one.type));
+      for (const { path: route } of changes) expect(guri.can({ person }, guri.paths.get(route).by), route).toBe(true);
     }
   }
 });
@@ -155,6 +155,18 @@ test("each plugin has a view of its own, where a person only finds what they can
   await change(emilia, await option(emilia, "plugin.wiki"), false);
   expect([await view(emilia, "wiki"), await view(ana, "wiki"), (await option(emilia, "plugin.wiki")).to]).toEqual([undefined, undefined, undefined]);
   await change(emilia, await option(emilia, "plugin.wiki"), true);
+});
+
+test("an admin finds in the view of a plugin what an admin can change, and nothing that is only of the owner", async () => {
+  guri.people.give("ana", "admin", "emilia");
+  const names = async (section) => optionsOf((await ana.ask(`GET /settings?section=plugins/${section}`)).sections).map(({ name }) => name);
+  expect(await names("wiki")).toEqual(["wiki.mode", "wiki.days"]);
+  expect([await names("board"), await names("files"), await names("cloud")]).toEqual([["board.summaries"], [], []]);
+  expect((await option(ana, "plugin.wiki")).to).toBe("plugins/wiki");
+  expect((await option(ana, "plugin.files")).to).toBeUndefined();
+  await change(ana, await option(ana, "wiki.days"), 3);
+  await change(ana, await option(ana, "wiki.days"), 0);
+  guri.people.give("ana", "member", "emilia");
 });
 
 test("a person who left the menu for a view of a plugin that is not there anymore is in the one before it", () => {

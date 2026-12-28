@@ -12,7 +12,7 @@ beforeEach(() => {
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
-    state: { channel: 5, person: "emilia" }, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({ sidebars: { favorites: [] } }), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
+    state: { channel: 5, person: "emilia" }, can: () => true, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({ sidebars: { favorites: [] } }), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };

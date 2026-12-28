@@ -1,5 +1,5 @@
 /** The chooser of a color: one surface with all of them, and the little animal of its person in the one that is chosen. */
-import { HUES, VEIL, placeOf, shadeAt, stepIn } from "guri/ui";
+import { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "guri/ui";
 import { CORNER, FLOATING, LOW, animal, away, button, col, row } from "./elements.js";
 
 const [WIDTH, HEIGHT, HANDLE] = [238, 148, 18];
@@ -24,7 +24,7 @@ export function createShades() {
     open({ color, ...given }) { open = { ...given, place: placeOf(color) }; },
     act: (what, ...given) => open && does[what](...given),
     /** Where the mouse is on the surface. */
-    pull({ step, at }) { if (open && step !== "back") open.place = placeOf(shadeAt(at)); },
+    pull({ step, at }) { if (open && step !== "back") open.place = snapped(at); },
     keys: () => ({ escape: ["set", "shades", "close"], enter: ["set", "shades", "save"], ...Object.fromEntries(["up", "down", "left", "right"].map((arrow) => [arrow, ["set", "shades", "step", arrow]])) }),
     tree() {
       const { who, key, place: [across, down] } = open;
