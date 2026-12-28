@@ -12,7 +12,7 @@ const isScreen = () => process.stdin.isTTY && process.stdout.isTTY;
  * @returns {Promise<() => void>} closes the screen
  */
 export async function openWorkspaces({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, state, saved, save }, openScreen) {
-  const ready = (app, address) => Object.assign(app, { onName: (name) => state.named(address, name), goOut: (path, input, on) => goOut(app.call, path, input, on) });
+  const ready = (app, address) => Object.assign(app, { onName: (name) => workspaces.named(address, name), goOut: (path, input, on) => goOut(app.call, path, input, on) });
   state.open ??= new Map(); // by address, each workspace where the person is in: its `app`
   state.address ??= unix ? workspaces.front()?.address ?? unix : url;
   const joining = new Map(); // by address, the ones that are getting in without being in front
@@ -28,11 +28,6 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     if (isScreen()) await workspaces.session(address).forget();
     if (address === state.address) process.exit(0);
     state.open.delete(address);
-    screen?.redraw();
-  };
-
-  state.named = (address, name) => {
-    workspaces.named(address, name);
     screen?.redraw();
   };
 
@@ -122,6 +117,10 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
     const newsOf = (other) => state.open.get(other)?.app?.news() ?? {};
     screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, newsOf, missed: () => missed, giveBack: (text) => state.giveBack(address, text), go, add, leave, move } });
+    app.onName = (name) => {
+      workspaces.named(address, name);
+      screen?.redraw(); // its onChange draws the row with the list of before
+    };
     canGoBack = true;
     if (closed) screen.stop();
   }
