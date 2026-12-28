@@ -1,4 +1,4 @@
-// Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (LICENSE). Made by build.js
+// Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -753,7 +753,7 @@ fn row(field: &Field, index: usize, pieces: &[Piece], whole: &Style, places: &Pl
 
 /// How many times the size of the text the space between two columns is, and a column that can fold.
 const GAP: f32 = 1.2;
-const WIDE: f32 = 8.0;
+const WIDE: f32 = 5.0;
 
 fn cells<'a>(field: &Field, pieces: &'a [Piece<'a>]) -> impl Iterator<Item = &'a [Piece<'a>]> {
     pieces.split(|piece| field.is_gap(piece)).filter(|cell| !cell.is_empty())
