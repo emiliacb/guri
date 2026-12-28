@@ -31,7 +31,7 @@ function updateRoot(node, { title, alert, fresh }) {
   const open = node.querySelector(".open");
   node.querySelector(".back .news").hidden = !alert;
   node.querySelector(":scope > .news").hidden = !fresh;
-  open.firstChild.textContent = open.title = title;
+  open.firstChild.textContent = open.whole = title;
 }
 
 /** The title of a group of a view. */
@@ -62,17 +62,26 @@ function updateChannel(node, row, app) {
   if (isNew(node, "lead", [place, row.private, own, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
   say(open.children[1], name);
   say(open.children[2], text);
-  open.title = [name, text].filter(Boolean).join(" · ");
+  open.whole = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", row.fresh);
   hide(dot, !row.fresh);
   if (isNew(node, "acts", [actions, more, depth > 0, row.empty && row.does, phone.matches])) acts.replaceChildren(
-    ...(phone.matches || depth || more ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
+    ...(phone.matches || depth || more ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra letter", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty && row.does ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
     ...(more ? [named(button("unfold", "act turn", arrow(15)), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
+}
+
+const isCut = (node) => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight;
+
+/** Says the `whole` text of a row to who has the mouse over it, only while something of it is cut. */
+function sayWhole(node) {
+  const open = node.querySelector(".open");
+  if (open) node.addEventListener("pointerenter", () => { open.title = open.whole && [...open.querySelectorAll(".name, .row-text, b, small")].some(isCut) ? open.whole : ""; });
+  return node;
 }
 
 /**
@@ -80,20 +89,22 @@ function updateChannel(node, row, app) {
  * @returns {{ make: (row: any) => Element, update: (node: any, row: any, is: { open: boolean, chosen: boolean, held: boolean }) => void }}
  */
 export function createRows({ app, choose, fieldOf }) {
+  function nodeOf(row) {
+    if (row.page && row.heading) return partNode(row);
+    if (row.apart === "whose") {
+      const agents = createAgents(app, choose);
+      return Object.assign(element("div", "whose", agents.node), { agents });
+    }
+    if (row.naming) return element("div", "row naming", smallField(row.naming, fieldOf(row.naming)));
+    if (row.part === "chat") return talkNode();
+    if (row.back) return rootNode();
+    if (row.does && !row.apart && !row.listed) return allNode();
+    if (row.header) return headerNode();
+    return row.part ? jobNode() : channelNode();
+  }
+
   return {
-    make(row) {
-      if (row.page && row.heading) return partNode(row);
-      if (row.apart === "whose") {
-        const agents = createAgents(app, choose);
-        return Object.assign(element("div", "whose", agents.node), { agents });
-      }
-      if (row.naming) return element("div", "row naming", smallField(row.naming, fieldOf(row.naming)));
-      if (row.part === "chat") return talkNode();
-      if (row.back) return rootNode();
-      if (row.does && !row.apart && !row.listed) return allNode();
-      if (row.header) return headerNode();
-      return row.part ? jobNode() : channelNode();
-    },
+    make: (row) => sayWhole(nodeOf(row)),
     update(node, row, is) {
       node.row = row;
       node.style.setProperty("--depth", row.depth ?? 0);

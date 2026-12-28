@@ -363,6 +363,15 @@ test("an invitation opens its door, and takes the place of the session that was 
   await sees("kitchen");
   await add(link);
   await sees("Welcome to Loft");
+  desktop.stop();
+  Object.assign(desktop.state.window, { speaks: 0, close() {} }); // the program is the one of other code, and another one takes its place
+  await desktop.open();
+  await sees("What are we working on?");
+  expect(desktop.text("draft")).toBe("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(link);
+  await sees("Welcome to Loft");
   await desktop.login("another password", "leo");
   await until(() => desktop.app?.state.person === "leo", "the new one is in");
   await until(() => !three.sessions.list("bea").length, "the session of before is closed");

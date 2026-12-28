@@ -113,14 +113,14 @@ pub struct Ui {
     held: Option<(usize, f32)>,
 }
 
-/// The first line that will be seen whole in `page` when its title and `over` points more stay over what scrolls, or the last one. Nothing if it is not scrolled.
+/// The first line that will be seen whole in `page` when `over` points stay over what scrolls, or the last one. Nothing if it is not scrolled.
 fn held(all: &[ElementInfo], page: &str, over: f32) -> Option<(usize, f32)> {
     let rect = |key: &str| all.iter().find(|one| !one.exiting && one.key.as_deref() == Some(key)).map(|one| one.rect);
-    let ([_, top, ..], [_, title, _, high]) = (rect(page)?, rect("page title")?);
+    let ([_, top, ..], [_, title, ..]) = (rect(page)?, rect("page title")?);
     if title >= top {
         return None;
     }
-    let lines = all.iter().filter_map(|one| Some((one.key.as_deref()?.strip_prefix("line ")?.parse().ok()?, one.rect[1] - top - high - over)));
+    let lines = all.iter().filter_map(|one| Some((one.key.as_deref()?.strip_prefix("line ")?.parse().ok()?, one.rect[1] - top - over)));
     let (below, above): (Vec<(usize, f32)>, Vec<_>) = lines.partition(|(_, at)| *at >= FADE);
     below.into_iter().min_by(|a, b| a.1.total_cmp(&b.1)).or_else(|| above.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)))
 }

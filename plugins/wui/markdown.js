@@ -16,7 +16,7 @@ const spanNodes = (spans, previews) => !previews ? spans.map(spanNode)
   : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare && !previews.hasLinks ? span : { ...span, href })));
 
 /** page.js copies its `code` with a click. */
-export const copyNode = (code) => Object.assign(button("copy", "icon-button copy-code", icon("copy")), { ariaLabel: "Copy", code });
+const copyNode = (code) => Object.assign(button("copy", "icon-button copy-code", icon("copy")), { ariaLabel: "Copy", code });
 
 const DRAW = {
   paragraph: ({ spans }, previews) => element("p", "", ...spanNodes(spans, previews)),

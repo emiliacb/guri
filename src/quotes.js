@@ -13,15 +13,17 @@ export function createQuotes(guri) {
   /** @type {Map<number, number>} the message that each thread starts from, by its channel */
   const sources = new Map(guri.sql("SELECT m.channel, q.id FROM messages m JOIN messages q ON q.id = m.content ->> '$.quote' WHERE q.channel <> m.channel").map(({ channel, id }) => [channel, id]));
 
-  /** Throws if a message of that channel cannot be quoted. @returns {number} its id */
-  function check(id, channel) {
+  /** Throws if a message of that channel cannot be quoted by that person. @returns {number} its id */
+  function check(id, channel, person) {
     const message = find(id);
-    if (message?.channel !== channel || message.content.child || message.at < guri.sessions.sinceOf(message.path)) throw new Fatal("there is no message with that id in this channel", 404);
+    if (message?.channel !== channel || message.content.child || message.at < guri.sessions.sinceOf(message.path, person)) throw new Fatal("there is no message with that id in this channel", 404);
     return message.id;
   }
 
-  /** Whether everybody who is in a channel can read a message, because a bot can repeat there what it says. A guest only gets into the ones where they are. */
-  function isForAll({ path }, where) {
+  /** Whether everybody who reads a message can read the one that it quotes, because a bot can repeat there what it says. A guest only gets into the channels where they are. */
+  function isForAll({ path, at }, { path: where, at: when }) {
+    const since = guri.sessions.sinceOf(path);
+    if (at < since && when >= since) return false;
     return path === where || guri.agents().every(({ name, model }) => model || !(guri.isPrivate(path) || guri.people.isGuest(name)) || !guri.isIn(name, where) || guri.isIn(name, path));
   }
 
@@ -32,12 +34,12 @@ export function createQuotes(guri) {
     whole(message) {
       if (!message.content.quote) return message;
       const quoted = find(message.content.quote);
-      return { ...message, quoted: quoted && isForAll(quoted, message.path) ? quoted : undefined };
+      return { ...message, quoted: quoted && isForAll(quoted, message) ? quoted : undefined };
     },
-    /** What a person sees of it, if they can read the channels that `reads` says. Without it nobody knows whether it is gone or not theirs. */
-    shown(id, reads) {
+    /** What a person sees of it, if it is one that `isSeen` says that they can read. Without it nobody knows whether it is gone or not theirs. */
+    shown(id, isSeen) {
       const message = find(id);
-      return message && reads(message.channel) ? { id, channel: message.channel, author: message.author, text: message.content.text.slice(0, SHOWN) } : { id };
+      return message && isSeen(message) ? { id, channel: message.channel, author: message.author, text: message.content.text.slice(0, SHOWN) } : { id };
     },
     /** The messages that quote any of those. */
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
@@ -45,7 +47,7 @@ export function createQuotes(guri) {
     /** Writes in the thread of a message of a channel, which is made with its first answer. In a private conversation it is a chat, and that answer is its goal. @returns {number} its channel */
     thread(text, { channel, author, quote, host, once }) {
       if (guri.people.isGuest(author)) throw new Fatal("a guest cannot start a thread: answer in the channel", 403);
-      const id = check(quote, channel);
+      const id = check(quote, channel, author);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
       const said = text.replace(/^\//, " /"); // it is not a command
       if (known) return guri.send(said, { channel: known, author, host, once }).channel;

@@ -25,7 +25,7 @@ export function siteFor({ at, port }, { origins, settings, address }) {
   const far = sites.findLast((site) => site.startsWith("https:"));
   const isNear = ["this computer", "127.0.0.1", "::1"].includes(address);
   const site = port === undefined ? sites.find((one) => one === at) : far ?? (isNear ? sites[0] : undefined);
-  const instead = sites.length ? `Open guri at ${sites.join(" or ")} to use Google` : 'Whoever opened this guri has to write one in "server.url" of config.json, like "https://guri.example.com"';
+  const instead = sites.length ? `Open guri at ${sites.join(" or ")} to use Google` : "The owner of this guri has to write one in Advanced of the settings, like https://guri.example.com";
   if (!site) throw new Fatal(`Google only comes back to an address with https and a name, or to the computer of the gateway. ${instead}`, 409);
   return site;
 }

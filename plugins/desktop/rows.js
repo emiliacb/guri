@@ -7,7 +7,6 @@ const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
 const SIDE = 8; // before it
 const GAP = 8; // after it
-export const INSIDE = SIDE + LEAD + GAP + STEP; // where the words of what a link has inside start
 const AIR = 12; // over the name of what is below it
 const JOB = 48;
 const LINE = 17; // of what a chat says
@@ -23,7 +22,7 @@ const optionsOf = ({ id }, where, side) => ["options", id, where, side];
 
 const newsDot = (key, props) => dot("accent", { key, label: "Something new", role: "status", ...props });
 
-/** What folds and unfolds what a row, or the link of a part, has inside. */
+/** What folds and unfolds what a row has inside. */
 export const turn = (id, isOpen) => row({ key: `turn ${id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(isOpen), do: ["unfold", id] }, arrow(isOpen, { size: 15, lit: "text" }));
 
 /** What is at the end of a row: whether there is something new, and with the mouse over it, its options and what shows what it has inside. */
@@ -52,8 +51,8 @@ function placeRow(app, item, how, side) {
     do: ["row", id, side], ...(!(item.empty && item.does) && { alt: optionsOf(item, undefined, side) }), ...(!depth && { enter: "line" }),
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
-  text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
-  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true })),
+  text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, help: title, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
+  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
   tail(item, side));
 }
 
@@ -68,31 +67,31 @@ const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: item.
 /** The channel that has all the list. */
 const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `root ${id}`, h: ROW, pl: 2, pr: 4, radius: CORNER.medium, wide: true, ...(how.current && { fill: "selected" }), ...ringed(how) },
   row({}, act("chevron-left", "Back", ["unfold", id], { key: "back to the channels" }), alert && badge(2, 2, { label: "Something new", role: "status", key: "new outside" })),
-  row({ key: `row ${id}`, h: ROW, px: 6, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "hover", role: "button", label: title, do: ["row", id, side], alt: optionsOf({ id }, undefined, side) }, text(title, { size: 14, weight: 600, cut: true, shrink: true })),
+  row({ key: `row ${id}`, h: ROW, px: 6, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "hover", role: "button", label: title, do: ["row", id, side], alt: optionsOf({ id }, undefined, side) }, text(title, { size: 14, weight: 600, cut: true, shrink: true, help: title })),
   fresh && row({ px: 6 }, newsDot(`new in ${id}`)),
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
 /** The work of everybody, or of one. Where its part has no title, it has the options of the part. */
-const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, wide: true, group: true, chosen: how.chosen },
+const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, ...(how.over && { pr: 32 }), wide: true, group: true, chosen: how.chosen },
   row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ...ringed(how) }),
   }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" })))),
   leads && row({ hovered: true }, act("more", "What to do with it", optionsOf({ id }, "more whose", side), { key: "more whose" })));
 
 /** The conversation with an agent, in one line. */
-const talkRow = ({ id, title, text: said, fresh }, how, side) => row({ key: `work ${id}`, enter: "line", h: ROW, px: SIDE, gap: 8, radius: CORNER.medium, wide: true, role: "button", label: `${title}: ${said}`, help: [title, said].filter(Boolean).join(" · "), hover: how.current ? "selected" : "glance", ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
-  text(title, { size: 14, weight: 500, cut: true, shrink: true }), text(said, { size: 12.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), fresh && newsDot(`yours ${id}`));
+const talkRow = ({ id, title, text: said, fresh }, how, side) => row({ key: `work ${id}`, enter: "line", h: ROW, px: SIDE, gap: 8, radius: CORNER.medium, wide: true, role: "button", label: `${title}: ${said}`, hover: how.current ? "selected" : "glance", ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
+  text(title, { size: 14, weight: 500, cut: true, shrink: true, help: title }), text(said, { size: 12.5, color: "quiet", cut: true, help: said, grow: 1, basis: 0, shrink: true }), fresh && newsDot(`yours ${id}`));
 
 /** The work of an agent in a channel. What it asks for has two lines. */
 function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, how, side) {
   const about = plainText(said ?? "");
   const h = JOB + (fresh && about.length * LETTER > how.wide - AROUND ? LINE : 0);
-  return row({ key: `work ${id}`, enter: "line", h, pl: SIDE, pr: 4, gap: 10, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
+  return row({ key: `work ${id}`, enter: "line", h, pl: SIDE, pr: 4, gap: 10, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${title}: ${about}`, ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
     row({ w: LEAD, center: true, ...(isOver(progress) && { opacity: 0.55 }) }, agent ? avatar(app, agent) : icon("hash", { size: 15 })),
     col({ grow: 1, basis: 0, shrink: true },
-      text(title, { size: 14, line: 19, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
-      about && text(about, { size: 12.5, line: LINE, color: "quiet", ...(h > JOB ? { wrap: true, lines: 2 } : { cut: true }) })),
-    live && col({ unhovered: true, pr: 4, ...(about && { h: h - 12 }) }, text(lasted(Date.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
+      text(title, { size: 14, line: 19, weight: 500, cut: true, help: title, ...(isOver(progress) && { color: "quiet" }) }),
+      about && text(about, { size: 12.5, line: LINE, color: "quiet", help: about, ...(h > JOB ? { wrap: true, lines: 2 } : { cut: true }) })),
+    live && col({ unhovered: true, pr: 4, ...(about && { h: h - 12 }) }, text(lasted(app.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
     fresh && row({ unhovered: true, pr: 4 }, newsDot(`yours ${id}`)),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, key: `stop ${id}` }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` })));
 }
@@ -101,7 +100,7 @@ function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, ho
  * What draws a row of a part, with the name of what begins with it. All of them say how high they are, because the program puts the next part below without waiting to see this one.
  * @param {any} app
  * @param {any} item as lists.js says
- * @param {{ current: boolean, chosen: boolean, before?: any, wide: number }} how `before` is the row over it, and `wide` its sidebar
+ * @param {{ current: boolean, chosen: boolean, before?: any, wide: number, over?: boolean }} how `before` is the row over it, `wide` its sidebar, and `over` whether that is over the conversation, with its button on the line of the agents
  * @param {string} side where its part is
  */
 export function rowsOf(app, item, how, side) {

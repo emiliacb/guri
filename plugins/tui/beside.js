@@ -1,14 +1,12 @@
-/** The data of the row of a view that is open, next to its conversation. */
+/** The data of the row of a view that is open, over its conversation. */
 import { monthOf, pickedIn, stepped } from "guri/ui";
 import { calendarRows } from "./filters.js";
-import { hitsOf, rowOf, textOf, under } from "./hits.js";
+import { rowOf, textOf, under } from "./hits.js";
 import { areaRows, lineRow, moveIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { clean, fit } from "./text.js";
+import { clean } from "./text.js";
 
-const NAMES = 9; // columns of the name of a fact
-const SPLIT = 72; // columns from which the data of an open row is beside its conversation
-const BESIDE = 32;
+const GAP = "  "; // between the data of a row
 const AREA = 6; // rows of a long field
 const MONTH = 12; // the least rows where a month is seen with its field
 const WHEEL_ROWS = 3;
@@ -44,37 +42,40 @@ function inSight(at, { rows, field }, height, width) {
 
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
+/** Some parts one after the other, in as many rows as they need. */
+function flowed(parts, width) {
+  const rows = [];
+  let left = 0;
+  for (const part of parts) {
+    const size = Bun.stringWidth(textOf(part)) + GAP.length;
+    if (size - GAP.length > left) {
+      rows.push([]);
+      left = width;
+    } else rows.at(-1).push(GAP);
+    rows.at(-1).push(part);
+    left -= size;
+  }
+  return rows;
+}
+
 /**
- * Where the data goes: beside the conversation, which takes what is left, or over it where there is no room.
  * @param {any} center createCenter() of the navigation
- * @param {{ left: number, width: number, line: any, redraw: () => void, write: (text: string) => void }} on `write` puts another text in the small field
+ * @param {number} most how many rows there are for it
+ * @param {{ width: number, line: any, redraw: () => void, write: (text: string) => void }} on `write` puts another text in the small field
+ * @returns {import("./hits.js").Row[]}
  */
-export function placeBeside(center, { left, width, line, redraw, write }) {
+export function dataRows(center, most, { width, line, redraw, write }) {
   const open = center.beside();
-  const isBeside = Boolean(open) && width >= SPLIT;
-  const asked = center.naming();
-  const wide = isBeside ? BESIDE - 1 : width;
-  const of = open && `${open.path} ${open.channel} ${open.title}`;
-  if (open && scrolls.get(center)?.of !== of) scrolls.set(center, { of, top: 0, most: 0, room: 0 });
+  if (!open || most <= 0) return [];
+  const of = `${open.path} ${open.channel} ${open.title}`;
+  if (scrolls.get(center)?.of !== of) scrolls.set(center, { of, top: 0, most: 0, room: 0 });
   const at = scrolls.get(center);
-  if (open) at.room = wide - 2;
-  const about = (height) => !open || height <= 0 ? [] : inSight(at, besideRows(open, wide, {
-    chosen: center.chosen(), line, height, write, redraw, asked: asked?.fields ? asked : undefined,
-    run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.back(); redraw(); },
-  }), height, wide);
-  return {
-    left: isBeside ? left + BESIDE : left,
-    width: isBeside ? width - BESIDE : width,
-    /** The rows that go over the conversation, `most` at most. */
-    over: (most) => isBeside ? [] : about(most),
-    /** @param {number} height the rows of the screen @returns the column next to the conversation and what a click does there, or nothing */
-    column(height) {
-      if (!isBeside) return;
-      const seen = about(height);
-      const rows = Array.from({ length: height }, (_, i) => seen[i] ?? "");
-      return { side: { column: left + 1, width: BESIDE, rows: rows.map((row) => `${fit(textOf(row), BESIDE - 1)}${paint(90, "│")}`) }, hits: hitsOf(rows, 0, left) };
-    },
-  };
+  at.room = width - 2;
+  const asked = center.naming();
+  return inSight(at, besideRows(open, width, {
+    chosen: center.chosen(), line, height: most, write, redraw, asked: asked?.fields ? asked : undefined,
+    run: (id, key) => { center.run(id, key); redraw(); },
+  }), most, width);
 }
 
 /** @type {WeakMap<object, string>} the month that is seen for each written line, when it is not its own */
@@ -91,22 +92,15 @@ function monthRows(line, width, write, redraw) {
 
 /**
  * @param {any} open what createCenter() has in beside()
- * @param {{ chosen: any, run: (id: string, key?: string) => void, leave: () => void, asked?: { hint: string, long?: boolean, time?: boolean }, line: any, height: number, write: (text: string) => void, redraw: () => void }} on `asked` is the small field while it asks for a field of an action, and `line` what is written there
+ * @param {{ chosen: any, run: (id: string, key?: string) => void, asked?: { hint: string, long?: boolean, time?: boolean }, line: any, height: number, write: (text: string) => void, redraw: () => void }} on `asked` is the small field while it asks for a field of an action, and `line` what is written there
  * @returns the rows, and in `field` the first and the last one of what is being written
  */
-function besideRows({ about, groups, actions, hides }, width, { chosen, run, leave, asked, line, height, write, redraw }) {
+function besideRows({ about, groups, actions, hides }, width, { chosen, run, asked, line, height, write, redraw }) {
   const room = width - 2;
-  const acts = [[]];
-  for (const { title, key } of actions) {
-    const one = { text: paint(chosen === "beside" ? 7 : 4, capital(title)), run: () => run("beside", key) };
-    const used = acts.at(-1).reduce((sum, { title: other }) => sum + other.length + 2, 0);
-    if (used && used + title.length > room) acts.push([]);
-    acts.at(-1).push({ ...one, title });
-  }
+  const rows = (parts) => flowed(parts, room).map((row) => rowOf(" ", ...row));
   const top = [
-    rowOf(" ", { text: paint(4, "‹ Back"), run: leave }), "",
-    ...wrap(clean(about), room).slice(0, 4).map((row) => ` ${paint(1, row)}`), "",
-    ...acts.map((row) => rowOf(" ", ...row.flatMap((one, i) => [...(i ? ["  "] : []), one]))),
+    ...wrap(clean(about), room).slice(0, 2).map((row) => ` ${paint(1, row)}`),
+    ...rows(actions.map(({ title, key }) => ({ text: paint(chosen === "beside" ? 7 : 4, capital(title)), run: () => run("beside", key) }))),
   ];
   const written = !asked ? [] : asked.long ? areaRows(line, room, Math.max(1, Math.min(AREA, height - 4))) : [lineRow(line, room, "")];
   const month = asked?.time ? monthRows(line, width, write, redraw) : [];
@@ -114,11 +108,10 @@ function besideRows({ about, groups, actions, hides }, width, { chosen, run, lea
   if (asked) top.push("", paint(36, ` ${asked.hint}`), ...written.map((row) => ` ${row}`), ...month);
   return { field, rows: [
     ...top,
-    ...(hides ? ["", ...wrap("Not all of this channel is shown.", room).map((row) => ` ${paint(90, row)}`), rowOf(" ", { text: paint(chosen === "whole" ? 7 : 4, "Show the whole channel"), run: () => run("whole") })] : []),
-    ...groups.flatMap(({ title, facts, empty }) => ["", ...(title ? [paint(36, ` ${title}`)] : []),
-      ...(facts.length ? facts : [["", empty]]).flatMap(([name, value]) => {
-        const size = title || !name ? Math.min(17, Bun.stringWidth(name) + 2) : NAMES;
-        return wrap(clean(value), Math.max(1, room - size)).map((row, i) => ` ${paint(90, fit(i ? "" : clean(name), size))}${row}`);
-      })]),
+    ...groups.flatMap(({ title, facts, empty }) => rows([
+      ...(title ? [paint(36, title)] : []), ...(facts.length ? facts.map(([name, value]) => `${paint(90, clean(name))} ${clean(value)}`) : [paint(90, empty)]),
+    ])),
+    ...(hides ? rows([paint(90, "Not all of this channel is shown."), { text: paint(chosen === "whole" ? 7 : 4, "Show the whole channel"), run: () => run("whole") }]) : []),
+    paint(90, "─".repeat(width)),
   ] };
 }

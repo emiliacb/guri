@@ -48,9 +48,9 @@ test("each path of the core says who can reach it", () => {
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | member", "PUT /channels/:channel/hearers/:plugin | guest", "GET /agents | guest", "POST /agents | admin bot agent",
     "PATCH /agents/:name | guest bot profile", "GET /agents/:name/log | member bot", "PUT /agents/:name/accounts/:model | member", "DELETE /agents/:name/accounts/:model | member", "secret/read | plugin", "secret/save | plugin",
     "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin",
-    "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin",
+    "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "own/delete | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin",
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
-    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "PUT /name | admin", "PUT /keys | guest",
+    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
     "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
@@ -110,7 +110,9 @@ const ROUTES = {
   "GET /settings": [undefined, 401, 200, 200],
   "PATCH /config": [{ bash_seconds: 60 }, 401, 403, 200],
   "PATCH /agents/guri/config": [{ effort: "high" }, 401, 403, 200],
+  "GET /name": [undefined, 200, 200, 200],
   "PUT /name": [{ name: "Office" }, 401, 403, 200],
+  "PUT /url": [{}, 401, 403, 200],
   "PUT /keys": [{ name: "search" }, 401, 200, 200],
   "PUT /plugins/probe": [{ on: true }, 401, 403, 200],
   "PUT /drafts/nothing": [{ version: "x" }, 401, 403, 404],
@@ -191,9 +193,10 @@ const ROUTES = {
   "GET /wiki/pages": [undefined, 401, 200, 200],
   "GET /wiki/search": [undefined, 401, 400, 400],
   "POST /wiki/pages": [{ name: "terminal" }, 401, 200, 200],
-  "PATCH /wiki/pages": [{ text: "hello" }, 401, 200, 409],
-  "POST /wiki/pages/mark": [{ channel: "wiki", source: "none", id: "a1" }, 401, 409, 409],
-  "POST /wiki/pages/verify": [{ from: "1.0" }, 401, 409, 409],
+  "PATCH /wiki/pages": [{ channel: "wiki/terminal", text: "hello" }, 401, 200, 409],
+  "DELETE /wiki/pages": [{ channel: "wiki/none" }, 401, 404, 404],
+  "POST /wiki/pages/mark": [{ channel: "wiki/terminal", source: "none", id: "a1" }, 401, 409, 409],
+  "POST /wiki/pages/verify": [{ channel: "wiki/terminal", from: "1.0" }, 401, 409, 409],
   "GET /wiki/settings": [undefined, 401, 403, 200],
   "PUT /wiki/settings": [{ days: 0 }, 401, 403, 200],
   "GET /wiki/mode": [undefined, 401, 200, 200],
@@ -222,7 +225,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has

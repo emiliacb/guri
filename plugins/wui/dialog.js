@@ -117,13 +117,13 @@ export function createDialogs(navigation, on) {
   return {
     update() {
       const asking = navigation.asking();
-      const { items } = navigation.drawer();
+      const { items, about } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
       const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list && !navigation.small().over ? "list" : question ? "question" : undefined;
       if (wanted === open?.what) return open?.dialog.update?.();
       open?.dialog.api.close();
       if (open && !wanted && !navigation.small()) on.close();
-      open = wanted && { what: wanted, dialog: wanted === "list" ? listDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
+      open = wanted && { what: wanted, dialog: wanted === "list" ? listDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog([{ ...items[0], help: about }, items[1]], navigation.pick) };
       open?.dialog.update?.();
     },
   };

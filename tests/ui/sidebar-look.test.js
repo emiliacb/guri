@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, open, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, mouse, open, press, settled, value, write } = createBrowser(guri);
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -38,20 +38,6 @@ test("the clock of a chat that says nothing is in line with its name", async () 
   expect(Math.abs(await middle(".since") - await middle("b"))).toBeLessThanOrEqual(1);
 });
 
-test("the note of an empty list among the links is in line with the rows of another one", async () => {
-  const id = guri.channelId("orders");
-  const startOf = (selector) => value(`(({ x }, { paddingLeft }) => Math.round(x + parseFloat(paddingLeft)))(document.querySelector('${selector}').getBoundingClientRect(), getComputedStyle(document.querySelector('${selector}')))`);
-  const places = { left: [["favorites"], ["channels"], ["GET /wiki"], ["direct"]], links: ["favorites", "channels", "GET /wiki"], folded: { favorites: false, channels: false } };
-  guri.editChannel(id, { favorite: false }, "emilia");
-  await guri.call("PUT /sidebars", { places }, { person: "emilia" });
-  await has("#left .note", "Drag here what you use the most");
-  await has("#left .nested .name", "team-1");
-  expect(await startOf("#left .note:not([hidden])")).toBe(await startOf("#left .nested .name"));
-  guri.editChannel(id, { favorite: true }, "emilia");
-  await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  await has("#left .titled", "Favorites");
-});
-
 test("a sidebar that was closed, or is a drawer now, is where it was left", async () => {
   const at = (top) => until(() => value(`document.querySelector("#left .list").scrollTop === ${top}`), `the list is at ${top}`);
   const tap = (button) => value(`document.querySelector('${button}').click()`); // the one of the drawer is not seen beside the conversation
@@ -72,6 +58,32 @@ test("a sidebar that was closed, or is a drawer now, is where it was left", asyn
   await at(500);
   await reopen();
   await at(500);
+});
+
+test("a row says its whole name only while it is cut", async () => {
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  const long = "team-with-a-name-that-is-much-longer-than-what-fits";
+  guri.create(long, "emilia");
+  guri.onChange();
+  const row = (name) => `[...document.querySelectorAll("#left .channel .open")].find((one) => one.textContent.includes("${name}"))`;
+  const said = async (name) => {
+    await until(() => value(`Boolean(${row(name)})`), name);
+    const at = await value(`(() => { ${row(name)}.scrollIntoView({ block: "center" }); const { x, y, height } = ${row(name)}.getBoundingClientRect(); return { x: x + 20, y: y + height / 2 }; })()`);
+    await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+    await mouse("mouseMoved", at, "none");
+    return value(`${row(name)}.title`);
+  };
+  expect([await said("team-2"), await said(long)]).toEqual(["", long]);
+});
+
+test("the button that closes the right sidebar over the conversation is in the line of the agents, with the mouse too", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
+  await click('[aria-label="Show the right sidebar"]');
+  await has(".drawer #right .agent", "All");
+  const boxOf = (selector) => value(`(({ left, right, top, bottom }) => ({ left, right, middle: (top + bottom) / 2 }))(document.querySelector('${selector}').getBoundingClientRect())`);
+  const [faces, hides] = [await boxOf("#right .agents"), await boxOf("#right .hide")];
+  expect(Math.abs(faces.middle - hides.middle)).toBeLessThanOrEqual(2);
+  expect(faces.right).toBeLessThanOrEqual(hides.left);
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));

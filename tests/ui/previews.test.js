@@ -5,7 +5,7 @@ import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, gone, has, login, open, unfold, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, unfold, value } = createBrowser(guri);
 const mode = async (name) => {
   await click("#header .more");
   await click(".menu .item", name);
@@ -29,7 +29,7 @@ beforeAll(async () => {
   await open();
   await login();
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "First");
 }, 30_000);
 afterAll(close);
 
@@ -74,5 +74,21 @@ test("what does not answer is a link and nothing else", async () => {
   await mode("Preview");
   expect(await value('[...document.querySelectorAll(".part .text a")].map((one) => [one.textContent, one.href, one.className])')).toEqual([["the words", at("/nowhere"), "preview"], ["inside", "http://127.0.0.1:1/", "preview"]]);
 });
+
+test("what is erased while a page is written comes back with its pictures, however many came in between", async () => {
+  const some = (name, count) => Array.from({ length: count }, (_, i) => `![${i}](${at(`/file/16-9.png?${name}${i}`)})`).join("\n\n");
+  const selectAll = () => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["selectAll"] });
+  await page("many", "nothing yet");
+  await mode("Live preview");
+  await has(".writer > .rubric", "nothing yet");
+  await value('document.querySelector(".writer > .rubric").focus()');
+  for (const [name, count] of [["old", 45], ["new", 15]]) {
+    await selectAll();
+    await cdp("Input.insertText", { text: `${some(name, count)}\n\nthe ${name} end` });
+    await shows(`${PICTURES}.length`, count);
+  }
+  for (let i = 0; i < 5 && !await value('document.querySelector(".writer").textContent.includes("the old end")'); i++) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await shows(`${PICTURES}.length`, 45);
+}, 30_000);
 
 test("nothing was refused by the page", () => expect(errors).toEqual([]));

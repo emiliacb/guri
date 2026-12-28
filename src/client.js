@@ -2,6 +2,29 @@
 
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
 
+const ROWS = ["channel", "agent", "work", "view"]; // the events that are a row
+
+/**
+ * Makes whole what comes in GET /events. A row that was sent before has only what changed in it, and in `without` the fields that it does not have anymore.
+ * @returns {(event: string, data: any) => any} for only one stream, because it keeps the rows of it
+ */
+export function createJoin() {
+  const known = Object.fromEntries(ROWS.map((name) => [name, new Map()]));
+  return (event, data) => {
+    const rows = known[event];
+    if (!rows) return data;
+    if (data.gone) {
+      rows.delete(data.id);
+      return data;
+    }
+    const { without = [], ...changed } = data;
+    const row = { ...rows.get(data.id), ...changed };
+    for (const field of without) delete row[field];
+    rows.set(data.id, row);
+    return row;
+  };
+}
+
 /** Whether nobody in the middle can read a password that goes there: by https, or without leaving this computer. */
 export const isSafe = (address) => {
   const { protocol, hostname } = new URL(address);
@@ -15,8 +38,9 @@ export function nameFor(address) {
   const { host, hostname } = new URL(whereOf(address).url);
   return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? HERE : host;
 }
+export const NAME_CHARS = 60;
 /** What a gateway calls itself, on one line, or nothing. It is text of somebody else, so it cannot have what a terminal obeys or what turns the letters around it. */
-export const ownName = (name) => (typeof name === "string" && name.replace(/[\s\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]+/gu, " ").trim()) || undefined;
+export const ownName = (name) => (typeof name === "string" && name.replace(/[\s\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]+/gu, " ").trim().slice(0, NAME_CHARS)) || undefined;
 /** The workspaces as a person reads them: the ones with the same name have their host too, or their port on this computer. It is not to be saved, because one of them can go. */
 export function tellApart(list) {
   const named = Object.groupBy(list, ({ name }) => name);
@@ -28,6 +52,8 @@ export function tellApart(list) {
 }
 /** What a person reads when something failed there. */
 export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;
+/** What a screen says while its gateway does not answer. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
+export const linkText = ({ link }, name) => ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
 
 /**
@@ -36,6 +62,7 @@ export const UNSAFE = "goes without https, so anybody on the way could read the 
  */
 export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   let stream; // what stops the one that is open
+  let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
 
   /** Without `timeout`, because Bun cuts at five minutes and a program that a plugin asks for can take more. */
   async function request(method, path, body, more = {}) {
@@ -98,6 +125,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let pending = "";
+      const join = createJoin();
       let silent;
 
       stream = stop;
@@ -112,7 +140,10 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
             pending = parts.pop();
             for (const part of parts) {
               const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
-              if (event) onEvent(event, JSON.parse(data), id && Number(id));
+              if (!event) continue;
+              const row = join(event, JSON.parse(data));
+              if (event === "hello") ahead = Date.now() - row.now;
+              onEvent(event, row, id && Number(id));
             }
           }
         } catch {} // it was cut
@@ -120,6 +151,8 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       };
       return { cut: read() };
     },
+    /** The time in the gateway, to compare with the ones that it gives. */
+    now: () => Date.now() - ahead,
     close: () => stream?.abort(),
   };
   return gateway;

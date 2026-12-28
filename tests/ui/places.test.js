@@ -228,7 +228,7 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        Off,People and agents,Search inside,New channel inside,Rename,Leave the channel");
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Leave the channel");
   expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Leave the channel"); // what is inside has a button of its own
 });
 
@@ -308,9 +308,9 @@ test("in a narrow page a long name leaves room for where it is, and nothing goes
     await until(() => browser.value(`document.querySelector("#header .last .said")?.textContent === ${JSON.stringify(title)}`), title);
     const [isInside, isWhole, least] = await browser.value(`(() => {
       const all = [...document.querySelectorAll("#header h1 > *")];
-      const [first] = all.filter((one) => one.matches(".up"));
+      const [first] = all;
       const end = document.querySelector("#header .more").getBoundingClientRect().left;
-      return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".up, .last")).map((one) => one.offsetWidth))];
+      return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".part")).map((one) => one.offsetWidth))];
     })()`);
     expect([place, isInside, isWhole]).toEqual([place, true, true]);
     expect(least, place).toBeGreaterThanOrEqual(26);

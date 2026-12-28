@@ -33,11 +33,12 @@ async function createDemo() {
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");
   await guri.call("POST /messages", { channel: guri.channelId("helper/emilia/test on phones"), text: "and on a tablet too, please" }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "lisbon trip" }, { person: "emilia" });
+  const { join: plans } = await guri.call("POST /wiki/pages", { name: "plans" }, { person: "emilia" });
   await listView(guri);
-  guri.join("wiki", "ana");
+  guri.join("wiki/plans", "ana");
   for (const [person, where] of [["emilia", "where"], ["ana", "**where**"]]) {
-    const { page } = await guri.call("GET /wiki", {}, { person });
-    await guri.call("PATCH /wiki/pages", { text: `What we know, and ${where} it is.\n\n- [[Lisbon trip]]: the flights\n- [[Food]]`, from: page.body.from }, { person });
+    const { page } = await guri.call("GET /wiki", { channel: plans }, { person });
+    await guri.call("PATCH /wiki/pages", { channel: plans, text: `What we know, and ${where} it is.\n\n- [[Lisbon trip]]: the flights\n- [[Food]]`, from: page.body.from }, { person });
   }
   put("ideas", "emilia", "a newsletter?");
   await guri.call("PATCH /messages/:id", { id: guri.find("c.id = ?", guri.channelId("ideas"))[0].id, text: "a newsletter, maybe?", from: 1 }, { person: "emilia" });
@@ -54,11 +55,11 @@ async function createDemo() {
 async function keep(guri) {
   guri.paths.get("PUT /screens/:screen").run = () => {};
   const { ask } = guri.programs;
-  const openedOf = ({ page }) => page.lists.filter(({ title }) => title === "Opened lately");
+  const openedOf = ({ lists }) => lists.filter(({ title }) => title === "Opened lately");
   const opened = guri.paths.has("GET /wiki") ? openedOf(await guri.call("GET /wiki", {}, { person: "emilia" })) : [];
   guri.programs.ask = async (path, ...given) => {
     const said = await ask(path, ...given);
-    if (path.path === "GET /wiki") said.page.lists = [...opened, ...said.page.lists.filter(({ title }) => title !== "Opened lately")];
+    if (path.path === "GET /wiki") said.lists = [...opened, ...said.lists.filter(({ title }) => title !== "Opened lately")];
     return said;
   };
 }
@@ -183,6 +184,7 @@ async function open(name) {
   const { url, server } = servePage(guri, port);
   process.on("exit", () => server.kill());
   const { token } = await guri.call("POST /sessions", { name: "emilia", password: PASSWORD, device: "a test" }, {});
+  Date.now = () => NOW; // each screen counts from the time that the gateway says, and they do not connect at once
   process.send({ url, token, dir: guri.dir, now: NOW });
   return guri;
 }

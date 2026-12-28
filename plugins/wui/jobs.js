@@ -14,7 +14,7 @@ export const talkNode = () => element("div", "row chat-line", button("open", "op
 
 export function updateTalk(node, { title, text, fresh }) {
   const [name, said, dot] = node.firstChild.children;
-  node.firstChild.title = [title, text].filter(Boolean).join(" · ");
+  node.firstChild.whole = [title, text].filter(Boolean).join(" · ");
   name.textContent = title;
   said.textContent = text;
   dot.hidden = !fresh;
@@ -26,8 +26,8 @@ export function updateJob(node, { title, text, live, fresh, agent, progress, pro
   if (!isNew(node, "job", [title, text, isOver(progress), fresh, agent, agent && app.colorOf(agent), live && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", isOver(progress));
-  open.title = [title, plainText(text)].filter(Boolean).join(" · ");
-  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since) : fresh ? newsDot() : "");
+  open.whole = [title, plainText(text)].filter(Boolean).join(" · ");
+  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since, app) : fresh ? newsDot() : "");
   acts.replaceChildren(
     ...(live ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it"),

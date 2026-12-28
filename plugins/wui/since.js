@@ -2,6 +2,9 @@
 import { lasted } from "/ui.js";
 import { element } from "./element.js";
 
-export const sinceNode = (since) => Object.assign(element("time", "since", lasted(Date.now() - since)), { since });
+export function sinceNode(since, app) {
+  const says = () => lasted(app.now() - since);
+  return Object.assign(element("time", "since", says()), { says });
+}
 
-setInterval(() => { for (const node of document.querySelectorAll(".since")) node.textContent = lasted(Date.now() - node.since); }, 1000);
+setInterval(() => { for (const node of document.querySelectorAll(".since")) node.textContent = node.says(); }, 1000);

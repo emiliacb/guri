@@ -25,7 +25,7 @@ test("a stream starts with who it is for and every row that they see, and then o
   const screen = await listen("emilia");
   const first = screen.events.map(({ event }) => event);
   expect([first[0], first.at(-1)]).toEqual(["hello", "ready"]);
-  expect(screen.of("hello")).toEqual([{ person: "emilia", role: "owner", master: "m", screen: expect.any(Number), last: guri.lastId(), at: expect.any(Number) }]);
+  expect(screen.of("hello")).toEqual([{ person: "emilia", role: "owner", master: "m", screen: expect.any(Number), last: guri.lastId(), at: expect.any(Number), now: expect.any(Number) }]);
   expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "view", "ready"])); // no message from before
   expect(screen.of("channel")).toEqual(await screen.ask("GET /channels"));
   expect(screen.of("agent")).toEqual(await screen.ask("GET /agents"));
@@ -36,13 +36,34 @@ test("a stream starts with who it is for and every row that they see, and then o
   provider.answers = [answer.promise];
   const { id } = await screen.ask("POST /messages", { channel: "terminal", text: "@guri hello" });
   await until(() => screen.of("work").length);
-  expect(screen.of("work")).toEqual([{ id: terminal, waiting: [], bot: "guri", type: "step", busy: true }]);
+  expect(screen.of("work")).toEqual([{ id: terminal, waiting: [], bot: "guri", type: "step", since: expect.any(Number), busy: true }]);
   answer.resolve("hi");
   await until(() => screen.of("work").at(-1).gone);
   const after = screen.events.slice(count);
   expect(after.filter(({ event }) => event === "message").map(({ id: sent, data }) => [sent, data.id, data.author, data.content.text])).toEqual([[id, id, "emilia", "@guri hello"], [id + 1, id + 1, "guri", "hi"]]);
   expect(after.filter(({ event }) => event === "channel").map(({ data }) => [data.path, data.status, data.count])).toEqual([["terminal", "working", 2], ["terminal", undefined, 3]]);
   expect(new Set(after.map(({ event }) => event))).toEqual(new Set(["channel", "work", "message"])); // the agents did not change
+});
+
+test("a row that changes comes with only what changed, and together it is the row that its list gives", async () => {
+  const [screen, other] = [await listen("emilia"), await listen("ana")];
+  for (const one of [screen, other]) one.came.length = 0;
+  const answer = Promise.withResolvers();
+  provider.answers = [answer.promise];
+  await screen.ask("POST /messages", { channel: "terminal", text: "@guri hello again" });
+  await until(() => screen.of("work").some(({ bot }) => bot));
+  answer.resolve("hi again");
+  await until(() => screen.of("work").at(-1).gone);
+  await settle(guri);
+  await until(() => other.of("message").some(({ content }) => content.text === "hi again"));
+  const rows = [screen, other].flatMap(({ came }) => came.filter(({ event }) => event === "channel").map(({ data }) => data));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) for (const field of ["path", "name", "people", "agents", "order"]) expect(row).not.toHaveProperty(field);
+  expect(rows.some(({ without }) => without?.includes("status"))).toBe(true);
+  for (const one of [screen, other]) {
+    const last = new Map(one.of("channel").map((row) => [row.id, row]));
+    expect([...last.values()]).toEqual(await one.ask("GET /channels"));
+  }
 });
 
 test("after a cut a stream gets what it missed, and nothing twice", async () => {
@@ -116,12 +137,13 @@ test("two people at once get each their own, in the order it happened", async ()
   ]);
   expect(new Set(sent.map(({ id }) => id)).size).toBe(12);
   await settle(guri);
-  await until(() => textsOf(emilia).length === 12 && textsOf(ana).length === 12);
+  const written = (screen) => screen.of("message").filter(({ content }) => !content.nowhere).map(({ content }) => content.text); // without what says that ana has no place for commands
+  await until(() => written(emilia).length === 12 && written(ana).length === 12);
   const shared = Array.from({ length: 10 }, (_, i) => `both ${i}`);
-  expect(textsOf(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);
-  expect(textsOf(ana).filter((text) => text.startsWith("both"))).toEqual(shared);
-  expect(textsOf(emilia).filter((text) => !text.startsWith("both"))).toEqual(["from emilia", "for emilia"]);
-  expect(textsOf(ana).filter((text) => !text.startsWith("both"))).toEqual(["from ana", "for ana"]);
+  expect(written(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);
+  expect(written(ana).filter((text) => text.startsWith("both"))).toEqual(shared);
+  expect(written(emilia).filter((text) => !text.startsWith("both"))).toEqual(["from emilia", "for emilia"]);
+  expect(written(ana).filter((text) => !text.startsWith("both"))).toEqual(["from ana", "for ana"]);
   for (const one of [emilia, ana]) expect(one.events.filter(({ id }) => id).map(({ id }) => id)).toEqual(one.events.filter(({ id }) => id).map(({ id }) => id).sort((a, b) => a - b));
   expect(JSON.stringify(ana.events)).not.toMatch(/from emilia|for emilia|guri\/emilia/);
 

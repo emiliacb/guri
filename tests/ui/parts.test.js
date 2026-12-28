@@ -125,6 +125,7 @@ test("a link goes above or below another one by the half that is nearer, never a
 
 test("in the hand it already is what it will be there: a link among the links, and a list with its pages among the lists", async () => {
   await reset();
+  const { join: channel } = await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   const rows = () => value('document.querySelectorAll(".fly-card .part-rows > *").length');
   const from = await take("Wiki");
   const [board, direct] = [await headOf("Board"), await headOf("Direct messages")];
@@ -134,6 +135,7 @@ test("in the hand it already is what it will be there: a link among the links, a
   await until(async () => await rows() === 0, "it is a link");
   await mouse("mouseReleased", { ...board, y: board.y + 14 });
   await shows(FIRST);
+  await guri.call("DELETE /wiki/pages", { channel }, { person: "emilia" });
 });
 
 test("between the last link and the first list it is one or the other by the nearer, and nothing else changes", async () => {
@@ -164,18 +166,22 @@ test("an empty Favorites does not come while a list is in the hand, and does not
   await shows("Board,Wiki,Routines,Files,Direct messages,Channels | Activity");
 });
 
-test("Channels among the links unfolds there with its arrow, one step inside, and the same click folds it", async () => {
+test("Channels among the links opens in the column, with nothing unfolded in its place, and what is chosen beside it", async () => {
   await reset();
   await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
   await has(".view-link", "Channels");
   await still();
   await gone("#left .channel", "sales");
   await click(".view-link .name", "Channels");
-  await has("#left .channel.nested", "sales");
-  expect(await value('document.querySelector(".view-link .turn:not([hidden])").ariaExpanded')).toBe("true");
-  await still();
-  await click(".view-link .name", "Channels");
+  await has(".view-link.current", "Channels");
+  await click(".column .channel .open", "sales");
+  await has(".column .current", "sales");
   await gone("#left .channel", "sales");
+  expect(await value('document.querySelector(".view-link:has([aria-label=Channels]) .turn:not([hidden])")')).toBeNull();
+  await click(".listing-button");
+  await gone(".column");
+  await click(".listing-button");
+  await has(".column .current", "sales");
 });
 
 test("one that is thrown inside of its sidebar goes where it was seen", async () => {
@@ -383,11 +389,11 @@ test("with less motion nothing goes across the page", async () => {
 test("the first page opens before there is any, and a new one is asked for from anywhere", async () => {
   await reset();
   await click(".part-top", "Wiki");
-  expect(await value('document.querySelector("#left .row.current")')).toBeNull();
+  await gone("#left .row.current");
   await ofPart("Wiki", "New page");
-  await has("#left .small");
+  await has(".column .small");
   await press("Escape");
-  await gone("#left .small");
+  await gone(".column .small");
 });
 
 test("a finger takes a part after a moment, and before it the list scrolls", async () => {

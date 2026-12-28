@@ -115,9 +115,10 @@ test("where nothing can be written there is no bar, and no key gives a format", 
   if (MAC) await main("b"); // it was of the page, which hid the sidebar
 });
 
-test("a page has all of them under its title while it is written, and they stay there", async () => {
+test("a page has all of them over its title while it is written, and they stay there, but not its title", async () => {
+  await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Trip");
   await has(".mode[aria-label=Edit]");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
@@ -151,6 +152,7 @@ test("a page has all of them under its title while it is written, and they stay 
   expect(await written()).toEndWith("- [ ] line 39**last**");
   const bar = await boxOf(".page-bar");
   expect(bar.top).toBeGreaterThan(0);
+  expect((await boxOf(".wiki h1")).bottom).toBeLessThan(0);
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["moveToBeginningOfDocument"] });
   await settled();
   expect((await boxOf(".writer > .rubric > div > div")).top).toBeGreaterThanOrEqual((await boxOf(".page-bar")).bottom);
@@ -222,18 +224,22 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
   await key("cmd+b");
   await sees("Direct messages");
-  const links = () => nodes().filter(({ label, do: does }) => label === "Wiki" && does);
-  await until(() => links().length > 1, "the page is below the title of its part");
-  await push(links().at(-1).key);
+  await push("Trip");
   await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
   await push("channel options");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const bounds = async (name) => all((await ask({ tree: true })).tree).findLast((node) => node.name?.startsWith(name))?.bounds;
+  const [left, top] = await bounds("What this line is");
+  expect(left + 10).toBe((await bounds("Rename this page"))[0]); // its words have 10 before them
   const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
   await push("format quote"); // nobody had the cursor there yet, so it starts at the end
   await ends("> - [ ] line 39");
   await ask({ do: "write", text: "!" });
   await ends("> - [ ] line 39!");
+  expect((await bounds("What this line is"))[1]).toBe(top);
+  expect((await bounds("Rename this page"))?.[1] ?? 0).toBeLessThan(top); // it went with the text
   await push("format list");
   await ends("> - line 39!");
   await push("format kind");

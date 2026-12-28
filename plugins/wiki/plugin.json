@@ -1,7 +1,7 @@
 {
-  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/mark", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
+  "about": { "title": "Wiki", "help": "Pages that people and agents write together", "uses": ["GET /channels", "own/read", "own/open", "own/keep", "own/delete", "own/mark", "own/verify", "config/save", "view/refresh"], "fields": ["days"] },
   "wiki/reset": { "function": "reset", "help": "forget the pages that each one opened, when guri starts from zero" },
-  "GET /wiki": { "function": "read", "by": "member", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki", "in": "wiki" },
+  "GET /wiki": { "function": "read", "by": "member", "params": ["channel?"], "help": "the pages of the wiki, with the one of a channel if it is one, the last ones that you opened, the last ones that somebody changed and the archived ones", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki", "in": "wiki" },
   "GET /wiki/pages": { "function": "listed", "by": "member", "params": ["of?"], "help": "the pages of the wiki, for a link to one, or what the one with that id says. It does not count as opened" },
   "GET /wiki/search": { "function": "search", "by": "member", "params": ["q", "from?", "has?", "since?", "until?"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them. Without words, all of them, the last opened first. from, has (link or image), since and until (when it last changed, in milliseconds) leave only the ones that are like that" },
   "wiki/read": {
@@ -9,7 +9,7 @@
     "by": "bot",
     "params": ["channel?", "q?"],
     "help": "read a page of the wiki, or find the ones that have some words",
-    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it or to verify it, and who verified it last. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\"."
+    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it or to verify it, and who verified it last. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\". Only a person deletes one, in its options."
   },
   "POST /wiki/pages": {
     "function": "create",
@@ -21,15 +21,16 @@
   "PATCH /wiki/pages": {
     "function": "save",
     "by": "member bot",
-    "params": ["channel?", "text?", "from?"],
+    "params": ["channel", "text?", "from?"],
     "texts": ["text"], "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
     "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too. A ^id at the end of a block is where links go: leave it there."
   },
+  "DELETE /wiki/pages": { "function": "remove", "by": "member", "params": ["channel"], "help": "delete a page of the wiki, with its text and all its versions, which cannot be brought back. The pages inside it go one level up" },
   "POST /wiki/pages/mark": { "function": "mark", "by": "member", "params": ["channel", "source", "nth?", "id"], "help": "write the id of a block of a page at its end, so [[page#^id]] goes to it. source is what the block says, and nth which one it is of the ones that say the same. It is no version of the page" },
   "POST /wiki/pages/verify": {
     "function": "verify",
     "by": "member bot",
-    "params": ["channel?", "from"],
+    "params": ["channel", "from"],
     "help": "say that all that a page of the wiki says is still right, without changing it. from is the one that it had when you read it",
     "call": "{channel, from}: says in your name that a page is up to date. Only after you checked everything that it says against where it comes from, like the code, the web or who knows it, and never because it only looks right. If something is wrong, save the page with it fixed. from is the one that wiki/read gave."
   },

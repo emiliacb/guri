@@ -26,13 +26,14 @@ export function face(name, color) {
 /** One row of the list, with its marks at the end, which do something of their own. */
 function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
+  const isAlias = Boolean(apart && row.channel); // another way to a channel
   const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(row.private ? [{ text: LOCK }] : []),
     ...(fresh ? [{ text: NEWS }] : []),
-    ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
-    ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
+    ...((header ? folded && count : shows && !isAlias && count) ? [{ text: String(count) }] : []),
+    ...((!shows || isAlias) && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
@@ -49,9 +50,9 @@ function itemRow(row, { chosen, current, held, dragged, over, onSettings }, widt
 }
 
 /** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen, current }, width, on) {
+function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen, current, now }, width, on) {
   const style = chosen ? 7 : current ? 1 : fresh ? 39 : 90;
-  const marks = [...(live ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   const words = clean(text).replace(/\n/g, " ");
@@ -119,16 +120,17 @@ function fewRows(lines, most, follow, place, inner) {
 }
 
 /**
- * A side of the screen: the groups of parts that the person has there, each one below its title, and at the bottom of the left one the person.
+ * A side of the screen: the groups of parts that the person has there, each one below its title, and at the bottom of the left one the person. Or the column beside the center.
  * @param {any} list what navigation.sidebar() says
- * @param {"left" | "right"} where
+ * @param {"left" | "right" | "column"} where
  * @param {number} height
- * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {number} width with the line that separates it, which one that `isAlone` in the center leaves out
+ * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
-export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { small, colorOf, place, dragged, taken, rowsOf, does, adds, only, seek, grow, home }) {
+export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { isAlone = false, small, colorOf, now, place, dragged, taken, rowsOf, does, adds, only, seek, grow, home }) {
+  const isSide = where !== "column"; // where a part can go
   const inner = width - 1;
   const blank = " ".repeat(inner);
   const followed = chosen >= 0 ? chosen : current;
@@ -146,7 +148,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
-    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
+    const how = { now, chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
     const on = does(row);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
@@ -160,8 +162,8 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const countOf = (some) => some.flatMap((line) => line.rows).length;
 
   /** What a part has below its title. The row after it makes it taller. */
-  function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
-    const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
+  function bodyOf({ ids, front, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
+    const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : [];
     const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0]).menu })) : says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
@@ -170,7 +172,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const most = rowsOf(front) ?? wanted;
     const seen = most ? fewRows(all, most, follow, inside, inner) : all;
     if (isShort) ends.push(seen !== all && !inside.all ? inside.top + most > count - 3 ? 0 : Infinity : countOf([...lines, ...seen]));
-    const pulls = (line) => ({ ...line, rows: line.rows.map((row) => under(row, inner, { tall: { part: front, rows: Math.min(most ?? count, count), all: count } })) });
+    const pulls = (line) => ({ ...line, rows: line.rows.map((row) => under(row, inner, isSide ? { tall: { part: front, rows: Math.min(most ?? count, count), all: count } } : {})) });
     const end = [...seen, { rows: [blank] }];
     return end.map((line, i) => i < seen.length - (seen === all ? 0 : 1) ? line : pulls(line)).map((line) => placed(line, { ids, is: "after" }));
   }
@@ -185,11 +187,11 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     if (isLine && taken.spot.link) underlineLast(lines);
     if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
     if (isLine && !taken.spot.link) underlineLast(lines);
-    const title = titleRow(group, {
+    const title = heads.length > 0 && titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
     }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head); return { run: open, menu, drag }; } });
     const isHere = followed >= first && followed < first + heads.length;
-    if (!group.bare) lines.push(placed({ index: isHere ? followed : first, rows: [title] }, { ids, is: "before" }));
+    if (title) lines.push(placed({ index: isHere ? followed : first, rows: [title] }, { ids, is: "before" }));
     if (!folded) lines.push(...bodyOf(group, first + heads.length));
     const back = group.rows.findIndex((row) => row.back);
     const at = back < 0 ? -1 : lines.findIndex(({ index }) => index === first + heads.length + back);
@@ -213,8 +215,9 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (ends.some((end) => place.top + list.length > end - 3)) grow();
   const filler = Array(Math.max(0, height - head.length - list.length - foot.length)).fill(blank);
   return [...head, ...list, ...filler, ...foot].slice(0, height).map((row) => {
-    const filled = under(row, inner, { over: { side: where } });
-    const line = { text: paint(90, "│"), edge: where };
-    return where === "left" ? rowOf(filled, line) : rowOf(line, filled);
+    const filled = under(row, inner, isSide ? { over: { side: where } } : {});
+    if (isAlone) return filled;
+    const line = { text: paint(90, "│"), ...(isSide && { edge: where }) };
+    return where !== "right" ? rowOf(filled, line) : rowOf(line, filled);
   });
 }

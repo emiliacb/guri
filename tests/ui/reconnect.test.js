@@ -108,12 +108,13 @@ test("after the database was restored, what is written then arrives", async () =
   });
 }, 30_000);
 
-test("with another code of the page it is loaded again, and never shows the empty conversation", async () => {
+test("with another code of the page it is loaded again, also when it looked and got no answer, and never shows the empty conversation", async () => {
   await reopen("after the new code");
   await value("window.old = true");
   guri.close();
   await until(() => value('document.body.textContent.includes("Connecting again")'), "it was seen");
-  utimesSync(join(ROOT, "plugins", "wui", "page.js"), new Date(), new Date());
+  await cutNext("/");
+  utimesSync(join(ROOT, "src", "client.js"), new Date(), new Date());
   await Bun.sleep(1_500); // the server of the page opens again when its code changes, and a page that it is loading then would lose a file
   guri.close = serve(guri);
   await until(() => value('!window.old && Boolean(document.querySelector("#thread")?.textContent.includes("after the new code"))'), "it was loaded again", 10_000);

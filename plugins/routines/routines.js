@@ -8,12 +8,12 @@ import { Fatal } from "guri";
 const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
 const UNIT_NAMES = { m: "minute", h: "hour", d: "day", w: "week" };
-const MIN_MS = 5 * UNITS.m;
+const LAST_MS = Date.parse("9999-12-31T23:59Z"); // a date after it is not written with four digits in its year
 const AHEAD_MS = 5 * UNITS.m; // a clock that goes back less than this was only corrected, and does no time again
 const WAIT_MS = UNITS.m; // the longest timer: one does not count while the computer sleeps, and above 24.8 days it ends at once
 
 const lengthOf = (every) => {
-  const [, count, unit] = every.match(/^(\d{1,3})([mhdw])$/) ?? [];
+  const [, count, unit] = every.match(/^(\d+)([mhdw])$/) ?? [];
   return every === "once" ? Infinity : count * UNITS[unit];
 };
 
@@ -169,7 +169,9 @@ function startOf(first, now, wrong = `write a time that has not passed, in UTC, 
 }
 
 function checkEvery(every) {
-  if (!(lengthOf(every) >= MIN_MS)) throw new Fatal("after the time write how often: once, or like every day, every 2 hours or 30m, from 5m");
+  const length = lengthOf(every);
+  if (!(length > 0)) throw new Fatal("after the time write how often: once, or like every day, every 2 hours or 30m, from 1m");
+  if (every !== "once" && Date.now() + length > LAST_MS) throw new Fatal("that is after the year 9999");
 }
 
 /** PATCH /routines/:id */

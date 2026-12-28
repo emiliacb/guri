@@ -239,6 +239,10 @@ test("a gear opens the view of a plugin, which is in the menu while it is on", a
   await click(".dialog button", "Turn it off").catch(() => {});
   await gone('#page [aria-label="Options of Wiki"]');
   expect(await value('document.querySelector(".sections").textContent')).not.toContain("Wiki");
+  expect(await value('document.querySelector(".sections").textContent')).not.toContain("Sentry"); // it is off, and has options
+  await click('#page [aria-label="Options of Sentry"]');
+  await has("#page h1", "Sentry");
+  await go("Plugins");
   await click('#page .switch[aria-label="Wiki"]');
   await has('#page [aria-label="Options of Wiki"]');
 });

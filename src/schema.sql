@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
+  -- One that was deleted stays as the first level, a dot and its id, like wiki/.12, with nothing in its messages, so no other one gets its id.
   path TEXT NOT NULL UNIQUE,
   -- Its status. Deleting one leaves its channels without it. The first level of a private conversation
   -- does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
@@ -108,8 +109,6 @@ CREATE TABLE IF NOT EXISTS agents (
   away TEXT,
   -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
   told INTEGER,
-  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
-  times TEXT NOT NULL DEFAULT '[]',
   -- Only for a person, in a sealed database. JSON: {"pub": "...", "sig": "...", "priv": "...", "rec": "..."}, their X25519 pair. `sig`
   -- is the stamp of the public key, made with the key of the gateway. The private key is sealed with the key that their password
   -- gives, the same one of subscriptions, and in `rec` with their recovery code, which is never kept. The owner also has `gate`, the
@@ -122,8 +121,8 @@ CREATE TABLE IF NOT EXISTS agents (
   keys TEXT NOT NULL DEFAULT '{}'
 );
 
--- What everybody said and did, each thing once. Nothing is deleted from here, except when the owner starts from zero: /clear and
--- /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
+-- What everybody said and did, each thing once. No row is deleted from here, except when the owner starts from zero: a page that is
+-- deleted leaves its rows empty, and /clear and /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
 -- opens, so it can be closed at any moment.
 CREATE TABLE IF NOT EXISTS messages (
   -- Also the order: a higher one was saved later.
@@ -160,7 +159,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "I will send it", "offer": {"to": "ana", "goal": "The contract is sent"}}
   --                                                             a task that a plugin or an agent offers there. With "answer", who accepted it or
   --                                                             dismissed it, and the chat that was opened
-  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear the channel, or not. The last one counts
+  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear what they write in the channel and in the ones inside, or not. The last one counts, and without any they let it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
@@ -177,8 +176,11 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
--- What people let the plugins hear is asked for each time that something changes.
+-- What people turned on or off is asked for each time that something changes.
 CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
+
+-- Who was told in a channel that nothing can run for them is asked for with each message of a person to a bot.
+CREATE INDEX IF NOT EXISTS nowhere ON messages (channel) WHERE content ->> '$.nowhere' IS NOT NULL;
 
 -- Each message that a screen sends is looked for, in case it is already here.
 CREATE INDEX IF NOT EXISTS once ON messages (content ->> '$.once') WHERE content ->> '$.once' IS NOT NULL;

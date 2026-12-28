@@ -13,9 +13,8 @@ export const NOT_HIDDEN = "The keys are not hidden from the agents here: ";
 /** The text of a machine that was made again, which can also say that the keys are not hidden. */
 export const both = (gone, note) => [gone, note].filter(Boolean).join(". ") || undefined;
 
-/** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. */
-export function machineText({ bot, state, at = Date.now(), text, again }) {
-  const now = Date.now();
+/** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. `now` is the time in the gateway, as all of its times. */
+export function machineText({ bot, state, text, again, at }, now) {
   const why = text ? `: ${text}` : "";
   if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when it has to run something`;
   const hidden = text?.indexOf(NOT_HIDDEN) ?? -1;
@@ -24,7 +23,7 @@ export function machineText({ bot, state, at = Date.now(), text, again }) {
   if (state === "on") return `The computer of ${bot} is new${why}`;
   if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
   const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;
-  return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - at) / 1_000))}s`);
+  return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - (at ?? now)) / 1_000))}s`);
 }
 
 /** The state of a machine in a few words. */
@@ -34,21 +33,22 @@ export const stateWord = ({ state, text }) => `${{ on: "On", asleep: "Asleep", s
  * Why a turn did not start yet: for the model, or for a computer of a `place`. `before` is how many go first, `began` when the oldest one that works there did, and `until` when there can be another computer.
  * @typedef {{ place?: string, before: number, began?: number, until?: number }} Queued
  * @param {Queued} queued
+ * @param {number} now the time in the gateway
  */
-export function queueText({ place, before, began, until }) {
+export function queueText({ place, before, began, until }, now) {
   if (until) return `${place} starts no more computers for now · next at ${when(until)}`;
-  return [`Waiting for ${place ? "a computer" : "the model"}`, before && `${before} before`, began && `the one ahead began ${inTime(Math.max(1, Date.now() - began))} ago`].filter(Boolean).join(" · ");
+  return [`Waiting for ${place ? "a computer" : "the model"}`, before && `${before} before`, began && `the one ahead began ${inTime(Math.max(1, now - began))} ago`].filter(Boolean).join(" · ");
 }
 
 /**
  * What to say of the machines of a channel while no agent works there. The ones that are asleep go together at the end.
  * @returns {{ text: string, state: string, moves: boolean }[]} `moves` if the text changes with the time
  */
-export function machineLines(machines) {
+export function machineLines(machines, now) {
   const lines = ORDER.flatMap((state) => machines.filter((one) => one.state === state && (state !== "on" || one.text)))
-    .map((one) => ({ text: machineText(one), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
+    .map((one) => ({ text: machineText(one, now), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > now }));
   const asleep = machines.filter(({ state }) => state === "asleep");
   const names = asleep.map(({ bot }) => bot);
-  const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when it has to run something` : asleep.map(machineText).join();
+  const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when it has to run something` : asleep.map((one) => machineText(one, now)).join();
   return text ? [...lines, { text, state: "asleep", moves: false }] : lines;
 }

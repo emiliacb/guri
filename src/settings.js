@@ -11,13 +11,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, setAgent, setDefaults, setKeys, setName, setOwn, setPlugin, sidebarsOf, waitingOf } from "./config.js";
+import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, setAgent, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { overview } from "./overview.js";
-import { declaredGroups, pluginSettingsPaths } from "./plugin-settings.js";
+import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -227,22 +227,24 @@ function sidebars(guri, { person }) {
   ];
 }
 
-function plugins(guri, _who, _isWanted, views) {
+async function plugins(guri, who, _isWanted, views) {
   const drafts = draftsOf(guri).map(({ name, folder, title, help, version, asks, problem }) => problem
     ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
     : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, folder: `It is in ${folder}.`, change: change("PUT /drafts/:name", { name, version }) }));
-  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: pluginsOf(guri).map((plugin) => {
-    const { name, title, on, running, missing, loses, help } = plugin;
-    const needs = !on && missing.length ? `It needs ${missing.join(", ")}` : undefined;
-    const now = running === on ? undefined : running;
+  const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
+    const { name, title, on, running, loses, help } = plugin;
+    const missing = on ? [] : [...plugin.missing, ...await missingKeys(guri, name)];
     const to = views.find((view) => view.name === viewOf(name))?.name;
+    const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
+    const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
-  }) }];
+  }));
+  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }];
 }
 
 const viewOf = (plugin) => `plugins/${plugin}`;
 
-/** What each plugin has for who asks, in a section of its own. The menu has the ones with something to configure, and the others only have the way to take them away, if they can be. */
+/** What each plugin has for who asks, in a section of its own. The menu has the ones that are on with something to configure. One that is off can have what it needs to be turned on, and it is only opened from its switch. */
 async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
@@ -253,7 +255,7 @@ async function pluginViews(guri, who, wanted) {
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
       guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
     return {
-      name: viewOf(name), title, help, part: given.length || declared.length ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
+      name: viewOf(name), title, help, part: on && (given.length || declared.length) ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
       groups: withOptions(guri, who, [...declared, ...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
     };
   }));
@@ -281,7 +283,8 @@ function defaultOption(guri, name) {
 /** Only the owner chooses where the agents run. */
 const advanced = (guri, who) => [
   { options: Object.keys(DEFAULTS).filter((name) => DEFAULTS[name].title && (name !== "host" || guri.can(who, "owner"))).map((name) => defaultOption(guri, name)) },
-  { options: [write("server.name", "Name of this guri", "Whoever has more than one tells them apart with it. Without a name it is its address", { kind: "line", value: guri.config.server?.name ?? "", change: change("PUT /name", undefined, "name") })] },
+  { options: [write("server.name", "Name of this guri", "Whoever has more than one tells them apart with it. Without a name it is its address", { kind: "line", value: guri.config.server?.name ?? "", change: change("PUT /name", undefined, "name") }),
+    write("server.url", "Address of this guri", "What people open, like https://guri.example.com. It is used when the gateway opens again", { kind: "line", value: [guri.config.server?.url ?? []].flat().join(", "), change: change("PUT /url", undefined, "url") })] },
   { title: "Danger", options: [resetOption(guri)] },
 ];
 
@@ -393,7 +396,9 @@ export const settingsPaths = (guri) => ({
       return setAgent(guri, name, values);
     },
   },
+  "GET /name": { by: "anyone", help: "the name of this guri, if it has one, and nothing else. A page of any other address can read it too", run: () => ({ name: guri.config.server?.name }) },
   "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
+  "PUT /url": { by: "owner", params: ["url?"], help: "say the address that people open guri with, which other services send the browser back to", run: ({ url }) => setUrl(guri, url) },
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),

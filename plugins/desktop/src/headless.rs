@@ -73,7 +73,11 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
             for _ in 0..test.and_then(|test| number(test.get("frames"))).unwrap_or(0.0) as usize {
                 stepper.step_by(1.0 / 60.0)?;
             }
-            stepper.step_by(f64::from(test.and_then(|test| number(test.get("pass"))).unwrap_or(0.0)) / 1000.0)?;
+            let pass = f64::from(test.and_then(|test| number(test.get("pass"))).unwrap_or(0.0)) / 1000.0;
+            let steps = (pass / STEP).ceil().max(1.0); // the sidebars go on for STEP at most in each frame
+            for _ in 0..steps as usize {
+                stepper.step_by(pass / steps)?;
+            }
         } else {
             stepper.step_frame()?;
             if test.is_some() {

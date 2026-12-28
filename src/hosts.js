@@ -117,15 +117,19 @@ export function createHosts(guri) {
       const used = usual(person, path);
       return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used, person) };
     },
-    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. If it is nowhere it says it once, with the way to where it is solved. It returns the message. */
+    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. If it is nowhere it says it once to each person, and again when a place that they had since then cannot be used either, with the way to where it is solved. It returns the message. */
     explain(message, person, name, bot) {
       const { channel, path, content: { host } } = message;
       if (!bot || (name && name !== "auto") || host !== usual(person, path) || !guri.can({ person }, "member")) return message;
       const found = api.instead(person, path);
       const why = found && `${found.skipped} cannot be used now: ${found.why}`;
       const say = (text, more) => guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true, ...more } });
+      const runs = host && (!found || found.runs);
+      const writer = guri.writerOf(person);
+      const [told] = guri.sql("SELECT id FROM messages WHERE channel = ? AND content ->> '$.nowhere' = ? ORDER BY id DESC LIMIT 1", channel, writer);
+      if (runs && told) guri.alter(told.id, { nowhere: null });
       if (found?.runs) say(`runs in ${found.runs}, as ${why}`);
-      else if ((found || !host) && !guri.sql("SELECT 1 FROM messages WHERE channel = ? AND content ->> '$.nowhere' LIMIT 1", channel).length) say(why ? `cannot run commands, as ${why}, and there is no other place` : "cannot run commands: there is no isolated place for them yet", { nowhere: true });
+      else if (!runs && !told) say(why ? `cannot run commands, as ${why}, and there is no other place` : "cannot run commands: there is no isolated place for them yet", { nowhere: writer });
       return message;
     },
     /** Where what a person writes now runs, or nothing if there is no place. `name` is the one that they chose, if they did. */

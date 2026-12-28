@@ -376,10 +376,11 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   await guri.editChannel(id, { description: "the last one" }, "emilia"); // so the menu gets one more option when it is already open
   guri.onChange();
   await openSide("left");
-  await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
+  await value('[...document.querySelectorAll("#left .channel")].find((one) => one.textContent.includes("place-9")).id = "nine"');
+  await tap("#nine [aria-label='What to do with it']");
   await has(".menu .item", "Changes");
   await still();
-  const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
+  const [menu, row] = [await boxOf(".menu"), await boxOf("#nine")];
   expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
   expect(menu.top).toBeGreaterThanOrEqual(0);
   expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(8).fill(true));
@@ -407,7 +408,7 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
 test("a name that is written in the sidebar stays over the keyboard", async () => {
   await openSide("left");
   await value('document.querySelector("#left .list").scrollTop = 9999');
-  await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
+  await tap("#nine [aria-label='What to do with it']");
   await tap(".menu .item", "Rename");
   await has("#left .naming .small");
   await size(390, 420);
@@ -479,7 +480,7 @@ test("the filters of a board come in a sheet, and beside its columns on a wide p
   await has(".filter-bar .badge", "1");
   await tap(".sheet .choice", "guri");
   await size(1300, 760);
-  await has('#conversation > #filters .choice[aria-checked="false"]', "guri");
+  await has('#conversation > .column > #filters .choice[aria-checked="false"]', "guri");
   await tap(".filter-button");
   await size(390, 760);
   await visit("sales");
@@ -517,17 +518,6 @@ test("nothing is over the end of a long line of a message without a name", async
   for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
   await has("#thread .exchange:last-child .message.again:last-child .text", "middle one");
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
-});
-
-test("a tap on Wiki opens it and takes the drawer away, and nothing is unfolded under it", async () => {
-  for (const path of ["wiki", "wiki/menu"]) guri.create(path, "emilia");
-  await visit("sales");
-  await openSide("left");
-  await tap("#left .view-link .open", "Wiki");
-  await gone("#left");
-  await has(".wiki");
-  await openSide("left");
-  await gone("#left .open", "Menu");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
