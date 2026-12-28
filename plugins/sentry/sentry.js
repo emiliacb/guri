@@ -4,7 +4,7 @@ import { counted, failuresOf, tagsOf } from "./view.js";
 
 export { attend, change, show, view } from "./view.js";
 
-export const NAME = "sentry/account";
+const NAME = "sentry/account";
 const WAIT_MS = 1_000; // the settings do not wait long for a plugin
 const SCOPES = "org:read, event:read, event:write and member:read";
 
@@ -16,7 +16,7 @@ export async function accountOf({ call, settings }) {
 }
 
 /** What a secret has, or nothing: there is none, or its person wrote something else there. */
-export function parsed(text) {
+function parsed(text) {
   try {
     const account = JSON.parse(text);
     return account.token && account.organization ? account : undefined;

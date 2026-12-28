@@ -9,7 +9,7 @@ import { icon } from "./icon.js";
 
 const PAUSE_MS = 500; // after a turn ends, so a second click on Stop is not for what comes next
 
-export const workMark = () => Object.assign(element("span", "pulse"), { role: "img", ariaLabel: "An agent works here" });
+const workMark = () => Object.assign(element("span", "pulse"), { role: "img", ariaLabel: "An agent works here" });
 
 /** What createWork() knows, with a region that says the end of each work to who does not see it. */
 export function followWork(app, redraw) {
