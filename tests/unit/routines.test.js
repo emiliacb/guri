@@ -47,7 +47,8 @@ test("its time is the next one with that hour, or a day that has not passed", as
   expect(await routine(guri, "2030-02-03T10:00 once x")).toContain("once · next 2030-02-03 10:00 UTC");
   expect(await routine(guri, "2029-12-31T10:00 once x")).toContain("Now it is 2030-01-01 08:00");
   for (const text of ["9am 1d x", "25:00 1d x"]) expect(await routine(guri, `${text}`)).toContain("in UTC, like 09:00");
-  for (const text of ["09:00", "09:00 4m x", "09:00 daily x"]) expect(await routine(guri, `${text}`)).toContain("from 5m");
+  for (const text of ["09:00", "09:00 0m x", "09:00 daily x"]) expect(await routine(guri, `${text}`)).toContain("from 1m");
+  expect(await routine(guri, "09:00 99999999w x")).toContain("after the year 9999");
   for (const text of ["09:00 1d", "09:00 1d /quit"]) expect(await routine(guri, `${text}`)).toContain("Error: write what to do");
   expect(contents(guri)).toHaveLength(2);
 });
@@ -294,6 +295,20 @@ test("two routines with the same words and time are both done, and one that was 
   await routine(guri, `stop ${ids[2]}`);
   await attend(guri, "2030-01-01T09:00");
   expect(inside(guri)).toEqual(["routines/x", `routines/x-${ids[1]}`]);
+});
+
+test("one of each minute is written each minute, and one of a thousand days waits for them", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1m x");
+  const times = () => contents(guri, "routines/x").filter(({ asked }) => asked).length;
+  for (const [minute, count] of [["00", 1], ["01", 2], ["02", 3]]) {
+    await attend(guri, `2030-01-01T09:${minute}`);
+    expect(times()).toBe(count);
+  }
+  at("2030-01-01T10:00");
+  expect(await routine(guri, "2030-01-02T09:00 1000d y")).toContain("every 1000 days");
+  at("2030-01-03T10:00");
+  expect(await routine(guri, "")).toContain("next 2032-09-28 09:00 UTC");
 });
 
 test("one whose turn before goes on does not start another", async () => {
