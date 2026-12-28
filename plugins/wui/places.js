@@ -45,16 +45,25 @@ export function createPlaces({ app, navigation, anchor, close }) {
   const input = command.node.querySelector("input");
   const { ariaLabel: label, placeholder } = input;
   const seek = input.closest(".seek");
-  const signs = { search: seek.firstElementChild, host: icon("computer", { size: 14 }) };
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
   let from;
-  let named; // what it is opened from
+  let named; // the chooser whose name is written in its place
 
-  /** Where the name is, which the CSS of what opens over it counts from. The keyboard of a phone moves it. */
+  /** Where the name is, which the CSS of the field that takes its place counts from. The name keeps the room of what is written, and the keyboard of a phone moves it. */
   function locate() {
-    const { left, top, bottom } = named.getBoundingClientRect();
-    for (const [side, at] of Object.entries({ left, top, bottom })) popover.style.setProperty(`--name-${side}`, `${at}px`);
+    if (!named) return;
+    named.said.dataset.typed = input.value || input.placeholder;
+    const [box, said, bar] = [named, named.said, named.closest("#where")].map((node) => node.getBoundingClientRect());
+    const left = Math.max(8, Math.min(box.left, innerWidth - 288));
+    for (const [what, at] of Object.entries({ left, bar: bar.top, "name-left": box.left - left - 1, "name-top": box.top - bar.top, "name-width": box.width, "name-height": box.height, "text-left": said.left - box.left, "text-width": said.width })) content.style.setProperty(`--${what}`, `${at}px`);
+  }
+
+  /** The name that is being written in its place, or none. */
+  function take(chooser) {
+    named?.removeAttribute("aria-expanded");
+    named = chooser;
+    named?.setAttribute("aria-expanded", "true");
   }
 
   content.setAttribute("initial-focus", "none");
@@ -62,6 +71,8 @@ export function createPlaces({ app, navigation, anchor, close }) {
   document.body.append(popover);
   const list = command.node.querySelector(".options"); // when it gets its size, or another one, the chosen one is still seen
   new ResizeObserver(() => list.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" })).observe(list);
+  input.addEventListener("input", locate);
+  seek.addEventListener("click", ({ target }) => { if (named && target !== input) navigation.leave(); });
   for (const moves of [window, window.visualViewport]) moves.addEventListener("resize", () => { if (asked) locate(); });
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && navigation.small() === asked) navigation.leave(); });
 
@@ -74,27 +85,26 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(now); // a drawer leaves, and it would close with it
-        const { over, missing, heading, hint } = now;
+        const { missing, heading, hint } = now;
+        const over = place.matches(".chooser") && now.over;
         const isWide = !over && place.act === "search";
         content.classList.toggle("wide", isWide);
         content.setAttribute("align", isWide ? "end" : "start");
         content.setAttribute("side", place.matches(".chooser") && app.state.channel !== null ? "top" : "bottom");
         content.setAttribute("side-offset", String(isWide ? -place.offsetHeight : 4)); // its field goes over what opened it
         content.classList.toggle("over", Boolean(over));
-        seek.firstElementChild.replaceWith(signs[over] ?? signs.search);
-        signs.search.hidden = over === "place";
-        seek.style.paddingInline = over ? `calc(${getComputedStyle(place).paddingLeft} - 1px)` : ""; // the name is written where it was
+        seek.firstElementChild.hidden = Boolean(over);
         content.classList.toggle("missing", Boolean(missing));
         input.ariaInvalid = missing ? "true" : null;
         input.ariaLabel = missing || now.list ? heading : label;
         input.placeholder = over === "place" ? NOWHERE : now.list ? hint : placeholder;
         asked = now;
-        named = place;
-        locate();
+        take(over ? place : undefined);
         popover.api.open({ anchor: place });
       } else if (!now && asked) {
         asked = undefined;
         from = undefined;
+        take();
         popover.api.close();
         close();
       }
@@ -104,6 +114,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
       problem.textContent = app.state.notice ?? "";
       problem.hidden = !app.state.notice;
       command.update(asked);
+      locate();
     },
   };
 }

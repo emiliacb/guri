@@ -97,12 +97,14 @@ const ON_PURPOSE = {
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
   "setting terminal: wui": "src/panel.js takes those options out for a screen that is not a terminal",
-  "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
+  "offers sure: wui": "the browser shows what is asked in its own dialog",
+  "row folds: desktop,tui": "src/center.js and src/sidebar.js fold the rows for every screen, and the browser has a spring with that name",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
+  "offers comparesTexts: wui,desktop": "only the terminal draws what changed in a text line by line",
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
 };
 

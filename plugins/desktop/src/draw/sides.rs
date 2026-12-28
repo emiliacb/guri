@@ -72,7 +72,7 @@ impl Drawing<'_> {
         let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
             .on_drag(grabs(i)).focusable(false).preserve_focus_on_press(true).cursor(if places.hand.is_some() { Cursor::Grabbing } else { Cursor::Default });
         let list = at_once(rune::col()).w_full().px(SIDE).child(list);
-        at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(PAD)).child(list)
+        at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(24.0)).child(list)
             .on_scroll_offset_state(move |ui: &mut Ui, at, tx: &mut Tx| {
                 ui.places.scrolled(i, at.offset[1], at.viewport[1]);
                 tx.live_only();

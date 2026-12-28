@@ -1,7 +1,7 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
-import { lasted, plainText } from "guri/ui";
+import { ADDS, lasted, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
-import { CORNER, FLOATING, LOW, arrow, avatar, button, col, dot, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 140; // of a board, at least. A narrower window goes through them
@@ -13,22 +13,34 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
+function rowNode({ id, title, text: about, actions, news, depth, unfolded }, first, last, isChosen) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
-    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, row({ gap: 6 }, unfolded !== undefined && arrow(unfolded, { size: 13 }), text(title, { weight: 500, cut: true, shrink: true })), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
     news && dot("accent", { label: "Something new", role: "status" }));
 }
 
+/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. */
+function lineNode({ id, title, icon: kind, facts, at, depth, unfolded }, isChosen) {
+  const column = (words, w) => row({ w, minw: w, end: true }, words && text(words, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }));
+  const more = `more ${id}`;
+  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
+    row({ w: 14, minw: 14, center: true }, unfolded !== undefined && arrow(unfolded, { size: 13 })), icon(kind, { size: 16 }),
+    row({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, shrink: true })),
+    facts.map((fact) => column(fact, 84)), column(at, 104),
+    row({ w: 24, minw: 24, h: 24 }, row({ pin: [0, 0, 0, null], hovered: true }, act("more", "What to do with it", ["options", id, more, "center"], { key: more }))));
+}
+
 export const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
 
-export function listTree({ title, rows, ...view }, chosen) {
+export function listTree({ title, rows, about, adds, ...view }, chosen) {
   const groups = [];
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
   return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
-    text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
-    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
+    row({ gap: 12, wide: true }, row({ grow: 1, basis: 0, shrink: true }, text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" })), adds.map(({ title: name, key }) => button(titled(name), ["center", "follow", ADDS, key], "", { small: true, icon: "plus", key: `${ADDS} ${key}`, ring: chosen === ADDS }))),
+    about && text(about, { size: 13, color: "quiet", wrap: true, pt: 4 }), col({ h: about ? 14 : 20 }), said(view),
+    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen)) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {

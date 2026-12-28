@@ -117,8 +117,8 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.opens("#terminal");
   await browser.cdp("Input.insertText", { text: "a draft" });
   await shot("label-channel");
-  await browser.clickOn("#where .place", "#terminal");
-  await fieldHas("#terminal");
+  await browser.clickOn("#where .place", "terminal");
+  await fieldHas("terminal");
   expect((await drawer()).split(",").length).toBeGreaterThan(4);
   expect((await drawer()).split(",").at(-1)).toBe(">terminal"); // next to the name
   await browser.cdp("Input.insertText", { text: "trip" });
@@ -143,18 +143,18 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.opens("#terminal/a new place");
   expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);
 
-  await browser.clickOn("#where .place", "#terminal");
-  await fieldHas("#terminal/a new place");
+  await browser.clickOn("#where .place", "terminal");
+  await fieldHas("terminal/a new place");
   await browser.write("#terminal/Not this");
-  await until(async () => (await said()).includes("can only have"), said);
+  await until(() => browser.value('document.querySelector(".places .options").innerText === "Nothing has that name"'), "a name that cannot be made is not offered");
   expect(await small()).toBe("#terminal/Not this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
   await until(async () => (await drawer()).endsWith(">sales"), drawer);
   await browser.clickOn(".option", "sales");
   await browser.opens("#sales");
-  await browser.clickOn("#where .place", "#sales");
-  await fieldHas("#sales");
+  await browser.clickOn("#where .place", "sales");
+  await fieldHas("sales");
   for (const type of ["mousePressed", "mouseReleased"]) await browser.mouse(type, { x: 650, y: 200 });
   await isClosed();
   expect([await browser.place(), await field()]).toEqual([expect.stringContaining("#sales"), "a draft"]);
@@ -172,8 +172,8 @@ test("in a narrow page the sidebars open from the header", async () => {
   await shot("narrow-left");
   await browser.press("Escape");
   await until(async () => !await isSeen(), "the left one is away");
-  await browser.clickOn("#where .place", "#sales");
-  await fieldHas("#sales");
+  await browser.clickOn("#where .place", "sales");
+  await fieldHas("sales");
   await shot("narrow-field");
   expect(await browser.value("document.documentElement.scrollWidth")).toBe(390);
   await browser.press("Escape");
@@ -261,15 +261,15 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   const progressOf = (path) => guri.chats.rowOf(guri.channelId(path));
   await browser.press("Escape"); // a sidebar had the keys
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await shot("goal");
   await browser.press("Escape");
   await isClosed();
   expect(guri.exists("guri/emilia/plan")).toBe(false);
-  await browser.clickOn("#where .place", "#sales");
+  await browser.clickOn("#where .place", "sales");
   await browser.has(".places .option");
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await browser.cdp("Input.insertText", { text: "the plan is written" });
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
@@ -277,7 +277,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   expect(progressOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
 
   await terminal.press("@guri/trip\r");
-  await terminal.sees("The goal of @guri/trip");
+  await terminal.sees("The goal of guri/trip");
   await terminal.press("the hotel is booked");
   await terminal.sees("Create @guri/trip");
   await terminal.press("\r");
@@ -290,7 +290,7 @@ test("in the browser the plus of an agent asks for a name, and then for the goal
   await browser.click(".menu .item", "inside");
   await browser.has("#left .naming .small");
   await browser.write("menu");
-  await browser.has(".dialog", "The goal of @guri/menu");
+  await browser.has(".dialog", "The goal of guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
   expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);

@@ -82,23 +82,19 @@
 .places .options > .operator { width: auto; }
 .operator :is(.icon, small) { display: none; }
 .options mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
-/* What is chosen over the field is where the next one is written, in one box with what fits, which goes over it. Red if a message was sent without a place. */
-.popup.over { --field: 34px; position: fixed !important; inset: auto auto calc(100dvh - (var(--name-top) + var(--name-bottom)) / 2 - var(--field) / 2 - 1px) max(8px, min(var(--name-left), 100vw - 288px)) !important; width: 280px; margin: 0 !important; transition: none; } /* the library would put it under a name that has little over it */
-.over ui-command { display: flex; flex-direction: column-reverse; max-height: calc(var(--name-bottom) - 8px); }
+/* What is chosen over the field is written in the place of its name, in the bar, and what fits goes up from the line over it. */
+.popup.over { position: fixed !important; inset: auto auto calc(100dvh - var(--bar)) var(--left) !important; width: 280px; margin: 0 !important; border-bottom: 0; border-radius: var(--corner-large) var(--corner-large) 0 0; box-shadow: 0 -10px 24px -12px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5)); transition: none; } /* the library would put it under a name that has little over it */
+.over ui-command { display: flex; flex-direction: column-reverse; max-height: calc(var(--bar) - 8px); }
 .over ui-command > :not(.options) { flex: none; }
 .over .explains { max-width: none; padding: 9px 14px 3px; }
-.over .seek { height: var(--field); gap: 4px; border-width: 1px 0 0; border-top: 1px solid var(--line); border-radius: 0 0 calc(var(--corner-large) - 1px) calc(var(--corner-large) - 1px); color: var(--text); }
-.over .seek .icon { color: var(--quiet); }
-.over .seek .small { width: 100%; height: 100%; font-size: 13px; font-weight: 500; }
+.over .seek { position: absolute; top: calc(100% + var(--name-top)); left: var(--name-left); width: var(--name-width); height: var(--name-height); padding: 0; border: 0; color: var(--text); }
+.over .seek .small { --room: calc(var(--text-width) + 2px); position: absolute; inset: 0 auto 0 var(--text-left); width: var(--room); height: 100%; min-width: 0; min-height: 0; font-size: 13px; font-weight: 500; } /* the 2 are for the caret at the end */
 .over .options { min-height: 0; max-height: 320px; }
 .over .problem { padding: 8px 14px; }
-.over.missing { border-color: var(--bad); }
 .over .seek .small::placeholder { font-weight: 400; }
-.missing .seek { background: color-mix(in srgb, var(--bad) 10%, var(--back)); }
 .missing .small, .missing .small::placeholder { color: var(--bad); caret-color: var(--bad); }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .popup.over { --field: 44px; }
-  .over .seek .small { font-size: 16px; }
+  .over .seek .small { width: calc(var(--room) / 0.8125); font-size: 16px; transform: scale(0.8125); transform-origin: left; } /* seen at 13, but with less than 16 Safari would zoom the page */
 }
 :root:has(.places[data-open]) .tooltip { display: none; }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
@@ -235,7 +231,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 
 [data-phone] {
   .select select { height: 44px; }
-  .option, .seek .small, .over .seek { min-height: 44px; }
+  .option, .seek .small { min-height: 44px; }
   .options .operator { min-width: 44px; justify-content: center; }
   .toast .icon-button { --icon-button: 44px; }
   .did, .away { height: 52px; }

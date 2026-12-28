@@ -16,21 +16,67 @@ const FASTER = 20; // what moves in the page
 
 export { PORT, URL };
 
-/** @param {any} guri @param {string[]} [more] what Chrome gets */
-export function createBrowser(guri, more = []) {
-  const errors = [];
-  const waiting = new Map(); // what Chrome has to answer
-  const downloads = newFolder(); // instead of the ones of who runs this
-  let server;
-  let chrome;
-  let socket;
+/** The server apart of a gateway, which serves the page. */
+export const servePage = (guri, port = newPort()) => ({
+  url: `http://127.0.0.1:${port}`,
+  server: Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } }),
+});
 
-  /** Sends a command to Chrome. */
-  const cdp = (method, params = {}) => new Promise((done) => {
-    const id = waiting.size + 1;
-    waiting.set(id, done);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
+/** Talks with a Chrome, or with one of its pages. @param {(method: string, params: any) => void} [hear] gets what it says without being asked */
+async function connect(url, hear) {
+  const waiting = new Map(); // what it has to answer
+  const socket = new WebSocket(url);
+  await new Promise((done) => { socket.onopen = done; });
+  socket.onmessage = ({ data }) => {
+    const { id, method, params, result, error } = JSON.parse(data);
+    if (method) hear?.(method, params);
+    waiting.get(id)?.(result ?? error);
+    waiting.delete(id);
+  };
+  let last = 0;
+  return {
+    cdp: (method, params = {}) => new Promise((done) => {
+      waiting.set(++last, done);
+      socket.send(JSON.stringify({ id: last, method, params }));
+    }),
+    close: () => socket.close(),
+  };
+}
+
+/** A Chrome without a window. @param {string[]} [more] what it gets */
+export async function startChrome(more = []) {
+  if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
+  const profile = newFolder();
+  const downloads = newFolder(); // instead of the ones of who runs this
+  mkdirSync(join(profile, "Default"));
+  writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
+  let said = "";
+  for await (const part of chrome.stderr) {
+    said += new TextDecoder().decode(part);
+    if (/DevTools listening on \S+\s/.test(said)) break;
+  }
+  return {
+    url: said.match(/DevTools listening on (\S+)/)[1],
+    downloads,
+    async close() {
+      chrome.kill();
+      await chrome.exited; // it writes in its folder until it ends
+    },
+  };
+}
+
+/** @param {any} guri @param {string[]} [more] what Chrome gets @param {{ url?: string, chrome?: string }} [there] where the page is served already, and the address of a Chrome that is open, where it is as in one of its own */
+export function createBrowser(guri, more = [], there = {}) {
+  const errors = [];
+  const { url = URL } = there;
+  let server;
+  let chrome; // its own
+  let shared; // the one of `there`
+  let context; // of the page in the shared one, where nothing of the other pages is
+  let page;
+
+  const cdp = (method, params) => page.cdp(method, params);
   /** The value of an expression in the page. */
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   const settled = () => value("settled()");
@@ -40,7 +86,7 @@ export function createBrowser(guri, more = []) {
     let seen;
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
   };
-  const place = () => value('document.querySelector("#where .place")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
+  const place = () => value('((one) => one?.matches(".none") ? one.innerText.trim() : one?.ariaLabel ?? "")(document.querySelector("#where .place"))');
   const opens = (name) => until(async () => (await place()).endsWith(name) && !await isHome(), `${name} is open`);
   const isHome = () => value('Boolean(document.querySelector(".home"))');
 
@@ -104,36 +150,30 @@ export function createBrowser(guri, more = []) {
   }
 
   async function open() {
-    if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-    server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
-    await until(() => fetch(URL).then(() => true, () => false), "the page is served");
+    if (!there.url) ({ server } = servePage(guri, PORT));
+    await until(() => fetch(url).then(() => true, () => false), "the page is served");
 
-    const profile = newFolder();
-    mkdirSync(join(profile, "Default"));
-    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
-    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
-    let said = "";
-    for await (const part of chrome.stderr) {
-      said += new TextDecoder().decode(part);
-      if (/DevTools listening on \S+\s/.test(said)) break;
-    }
-    const { host } = new globalThis.URL(said.match(/DevTools listening on (\S+)/)[1]);
-    const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
-    socket = new WebSocket(webSocketDebuggerUrl);
-    await new Promise((done) => { socket.onopen = done; });
-    socket.onmessage = ({ data }) => {
-      const { id, method, params, result, error } = JSON.parse(data);
+    const hear = (method, params) => {
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
       if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
-      waiting.get(id)?.(result ?? error);
     };
+    if (there.chrome) {
+      shared = await connect(there.chrome);
+      ({ browserContextId: context } = await shared.cdp("Target.createBrowserContext", { disposeOnDetach: true }));
+      const { targetId } = await shared.cdp("Target.createTarget", { url: "about:blank", browserContextId: context, newWindow: true, width: 1300, height: 760 });
+      page = await connect(`ws://${new globalThis.URL(there.chrome).host}/devtools/page/${targetId}`, hear);
+    } else {
+      chrome = await startChrome(more);
+      const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${new globalThis.URL(chrome.url).host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
+      page = await connect(webSocketDebuggerUrl, hear);
+    }
     await cdp("Runtime.enable");
     await cdp("Log.enable");
     await cdp("Page.enable");
     await cdp("Animation.enable");
     await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `{ ${readFileSync(join(ROOT, "tests", "settled.js"), "utf8")} }` });
-    await cdp("Page.navigate", { url: URL });
+    await cdp("Page.navigate", { url });
     await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
@@ -146,11 +186,11 @@ export function createBrowser(guri, more = []) {
   }
 
   async function close() {
-    chrome?.kill();
-    await chrome?.exited; // it writes in its folder until it ends
+    shared?.close();
+    await chrome?.close();
     server?.kill();
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, downloads, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
 }

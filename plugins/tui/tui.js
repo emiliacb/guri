@@ -78,6 +78,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const undo = createUndo(redraw, () => navigation.parts.places());
   const readPicture = (written) => image(imagePath(written));
   const navigation = createNavigation({
+    comparesTexts: true,
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app, sends: () => long.toEnd(),
     adds: () => [
@@ -281,7 +282,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const computer = app.computer();
     const field = small?.place && !small.over && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
-    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && computer, width, navigation);
+    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation);
     const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
@@ -334,7 +335,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
     }) : state.channel === null ? startRows(navigation.greeting, width, room, height) : [...pinned, ...all.slice(top + pinned.length, end)];

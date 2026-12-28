@@ -43,8 +43,6 @@ async function agentGroups(guri, who, { name, added }) {
   const { model, color, profile, creator } = agent;
   const models = guri.models.map((one) => ({ value: one.name, title: one.name }));
   const canChange = guri.can(who, "admin");
-  const isAccepted = guri.people.isAccepted(name);
-  const note = isAccepted ? undefined : "It does not run on the computer of the gateway until the owner accepts this profile";
   const to = (field) => change("PATCH /agents/:name", { name }, field);
   const works = Object.entries(OF_AGENTS).filter(([field]) => field !== "max_tokens" || !guri.modelOf(name)?.agent); // the program of an agent says how much it writes
   return [
@@ -53,8 +51,7 @@ async function agentGroups(guri, who, { name, added }) {
       canChange ? write(`agent.${name}.fullname`, "Full name", `What people see as its name. Without one they see ${name}, and ${userName(name)} still mentions it`, { kind: "line", value: agent.fullname ?? "", change: to("fullname") }) : agent.fullname && text(`agent.${name}.fullname`, "Full name", "Only an admin changes it", { value: agent.fullname }),
       canChange ? choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }) : text(`agent.${name}.model`, "Model", "Only an admin changes it", { value: model }),
       text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: colorOf(color) }),
-      canChange ? write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: profile ?? "", note, change: to("profile") }) : text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { kind: "long", value: profile ?? "It has none", note }),
-      !isAccepted && guri.can(who, "owner") && action(`agent.${name}.accept`, "Accept its profile", "Read it first: with it the agent can run commands on the computer of the gateway, as you", { label: "Accept", change: change("PATCH /agents/:name", { name, profile: profile ?? "" }) }),
+      canChange ? write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: profile ?? "", change: to("profile") }) : text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { kind: "long", value: profile ?? "It has none" }),
     ] },
     { title: "How it works", options: works.map(([field, { title, help, choices, min, max }]) => {
       const facts = { value: guri.setting(field, "/", name), note: ownNote(guri, field) };

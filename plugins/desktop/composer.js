@@ -34,7 +34,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
   const name = app.titleOf(state.channel ?? state.to);
   const work = app.work(state.channel);
   const stops = !written.trim() && Boolean(work);
-  const waits = Boolean(written.trim() && work && (name.startsWith("@") || written.includes(`@${work.bot}`)));
+  const waits = Boolean(written.trim() && work && (name.startsWith("@") || written.toLowerCase().includes(`@${work.bot}`)));
   const label = stops ? waiting.length ? "Stop, and send what waits" : "Stop what the agent is doing" : "Send";
   const off = !stops && !written.trim();
   const add = iconButton("plus", "Add", ["add"], { key: "add" });

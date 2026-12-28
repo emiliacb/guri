@@ -54,7 +54,7 @@ export async function overview(guri, who, wanted) {
   const isOwner = guri.can(who, "owner");
   const names = new Map(seenBy(guri, person).rows.channel.map(({ id, name }) => [id, name]));
   const machines = guri.machines.filter((one) => guri.hosts.isTheirs(one) ? isAdmin || one.person === person : isOwner); // one of somebody who was removed can still cost money
-  const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
+  const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
   const channelOf = ({ channel }) => names.has(channel) ? placeTitle(guri, guri.channelPath(channel), person) : "a channel that you are not in";
   const isOther = (one) => Boolean(one.person) && one.person !== person;
@@ -68,7 +68,7 @@ export async function overview(guri, who, wanted) {
     const load = new Map(loads.map((one) => [computerKey(one), one]));
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
-    const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
+    const runs = whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
     for (const place of places.filter((one) => isAdmin || !one.person || one.person === person)) {
       const title = place.name ? `${place.name}${place.person === person ? "" : ` of ${shownName(guri, place.person)}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
@@ -89,13 +89,11 @@ export async function overview(guri, who, wanted) {
           ? { title: called(one), asleep: true, load: [], help: [forWhom(one), `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
           : { title: called(one), load: isTheirs ? [] : metersOf(load.get(computerKey(one))), help: helpOf(one) })),
         options: [...own, ...(isAdmin && place.to ? [{ name: `machines.to.${id}`, type: "text", title: "Its settings", value: "", to: place.to }] : [])] };
-      if (host.name === HERE) map.middle = drawn;
-      else (place.here ? inside : map.around).push(drawn);
+      (place.here ? inside : map.around).push(drawn);
     }
   });
 
-  // The computer of the gateway is only of the owner, and the others still hang from it.
-  const middle = map.middle ?? { name: HERE, title: guri.hosts.titleOf(HERE), state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
+  const middle = { name: HERE, title: "Gateway", state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
   for (const one of inside) {
     middle.sleeping += one.sleeping;
     middle.agents.push(...one.agents);
@@ -113,8 +111,8 @@ export async function overview(guri, who, wanted) {
     return [turns && `${title} takes ${turns} at once`, starts !== undefined && `${Math.max(0, starts)} starts left today in ${title} for agents on their own`].filter(Boolean);
   }) : [];
 
-  const alone = hosts.every(({ name }, i) => name === HERE || statuses[i].places?.length === 0); // a computer is still to be added
-  const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isAdmin ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
+  const alone = statuses.every(({ places }) => places?.length === 0); // a computer is still to be added
+  const empty = alone ? { help: "An agent only runs commands in a computer of its own, which a plugin gives it", to: isAdmin ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     machines.length
       ? { help: [`${on} ${on === 1 ? "environment" : "environments"} on`, ...limits].join(" · "), options: [] } // said under the title

@@ -145,7 +145,6 @@ export function createPaths(guri) {
 
     guri.checkModel(model);
     guri.editRow("agents", agent.name, { ...(!tool && { status, before }), fullname: fullNameFor(guri, fullname, agent, who), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
-    if (profile !== undefined && agent.model && !tool && guri.can(who, "owner")) guri.people.accept(agent.name, person); // also if it is the same text
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -297,7 +296,6 @@ export function createPaths(guri) {
       run({ id, text, from = 1 }, who) {
         const message = messageOf(id, who);
         if (guri.people.isGuest(personOf(who)) && message.author !== personOf(who)) throw new Fatal("a guest only changes their own messages", 403);
-        if (who.tool) guri.hosts.keepOut(guri.hosts.ofMessage(message), who); // a routine is a message, and what it says is what is done
         const changed = guri.edit(message, { text: String(text), from: Number(from), by: actorOf(who), person: personOf(who) });
         return who.tool ? "Changed." : { id: changed.id, edited: changed.edited };
       },

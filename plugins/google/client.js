@@ -53,7 +53,7 @@ export async function setup(_, who) {
     ...STEPS.flatMap((one) => one.name === "scopes" ? [step(one), step({ name: "list", title: "The text to paste in step 6", help: "All that guri can ask for. Each person chooses what to give" }, "Copy it")] : [step(one)]),
     ...(redirect ? [step({ name: "address", title: "The address to paste in step 7", help: redirect }, "Copy it")] : []),
     { name: "id", type: "write", kind: "line", title: "8. Paste here the client ID", help: "It ends in .apps.googleusercontent.com, and it is not a secret", value: id ?? "", change: { path: "PUT /google/client", field: "id" } },
-    { name: "secret", type: "text", title: "9. Give the client secret to guri", value: secret ? "guri has it" : "Missing", help: "Never here or in a message. Close guri gateway in its terminal with Ctrl+C, open it again, and paste the secret when it asks" },
+    { name: "secret", type: "text", title: "9. Give the client secret to guri", value: secret ? "guri has it" : "Missing", help: "Never in a message. Write it in the field of the client secret, at the top of this page" },
   ];
   return { options };
 }

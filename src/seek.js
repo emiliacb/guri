@@ -49,7 +49,10 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   let seeking; // the field that is open
   const here = () => state.channel ?? state.to;
   /** A page is only read, so nobody writes to it from outside. */
-  const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
+  const placesFor = (stays) => known().filter(({ name }) => {
+    const view = viewOf(app.views(), name);
+    return stays ? !view || view.kind === "list" && !view.short : !view?.short;
+  });
 
   const stateOf = ({ id, progress }) => (progress && partOf(progress, app.me()?.name)) ?? (app.work(id) ? "working" : undefined);
   const fullnameIn = (place) => place.startsWith("@") ? fullnameOf(app, storedAs(place).slice(1)) : "";
@@ -159,7 +162,9 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
 
     const word = bare(name);
-    const full = /^[@#]/.test(name) ? storedAs(name) : `#${name}`;
+    const near = app.placeName(here());
+    const isInside = over && near.startsWith("@") && name.includes("/") && name.split("/")[0].toLowerCase() === near.slice(1).split("/")[0]; // the field has the name of a chat without its @
+    const full = isInside ? storedAs(`@${name}`) : /^[@#]/.test(name) ? storedAs(name) : `#${name}`;
     const rank = (title) => title === full || title === `@${name.toLowerCase()}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => bare(one.name).includes(word) || saysFullname(one.name, word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
     const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && canBeMade(full);
@@ -194,7 +199,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   };
 
   /** @param {(text: string) => any[]} list */
-  const openList = (list, { hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over, about });
+  const openList = (list, { start = "", hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start, text: start, hint, chosen, list, heading, isKeys, over, about });
 
   return {
     asked: () => seeking,
@@ -207,12 +212,12 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
     },
     /**
-     * @param {string} [given] what is already written, like #trips/. A page writes nothing, because it is read by its title
+     * @param {string} [given] what is already written, like #trips/
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
      */
     open(given, { stays, missing, pieces = [] } = {}) {
       const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
-      const start = given ?? (storedAs(app.titleOf(here())) === app.placeName(here()) ? app.titleOf(here()) : "");
+      const start = given ?? app.titleOf(here()).replace(/^[@#]/, "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);
