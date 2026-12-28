@@ -355,7 +355,7 @@ test("a sidebar without parts leaves its room, and comes out again when one is c
   await reset();
   await ofPart("Activity", "Hide");
   await gone("#right");
-  expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBe(1300);
+  expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBe(1292); // 8 of the frame
   await click('#header [aria-label^="The right sidebar is empty"]');
   await has(".menu .item", "Show Activity");
   await press("Escape");
