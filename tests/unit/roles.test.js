@@ -338,6 +338,20 @@ test("an admin puts a guest in a channel and takes them out, and says it in the 
   expect(await member.status("GET /settings?section=team")).toBe(200);
 });
 
+test("the settings say the role of another person only to an admin", async () => {
+  const guri = await gateway();
+  const seen = async (name) => {
+    const who = await client(guri).login(name);
+    const groupsOf = async (section) => (await who.ask(`GET /settings?section=${section}`)).sections[0].groups.flatMap(({ options }) => options);
+    const { items } = (await groupsOf("team")).find((one) => one.name === "people");
+    const views = await Promise.all(items.map(async (one) => (await groupsOf(one.to)).find(({ title }) => title === "Role")?.value.toLowerCase()));
+    return Object.fromEntries(items.map((one, i) => [one.name, [one.help, views[i]]]));
+  };
+  const all = { emilia: ["owner", "owner"], bea: ["admin", "admin"], ana: ["member", "member"], gus: ["guest", "guest"] };
+  expect(await seen("bea")).toEqual(all);
+  expect(await seen("ana")).toEqual({ emilia: ["", undefined], bea: ["", undefined], ana: all.ana, gus: ["", undefined] });
+});
+
 test("only an admin adds a guest and never a bot, a guest leaves alone, and an admin takes out who is below them", async () => {
   const guri = await gateway();
   guri.create("plans", "ana");

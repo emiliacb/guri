@@ -12,6 +12,8 @@ const lostBy = (guri) => guri.sealed ? `If they had a password before, ${ALONE}`
 const rolesFor = (guri, person) => (person === guri.owner() ? ["admin", "member", "guest"] : ["member", "guest"]).map((value) => ({ value, title: titleOf(value) }));
 const inviting = (input) => change("POST /invites", input);
 
+const seesRole = (guri, who, name) => name === who.person || guri.can(who, "admin");
+
 export function team(guri, who) {
   const [people, agents] = [false, true].map((isAgent) => guri.agents().filter(({ model }) => Boolean(model) === isAgent));
   const rowsOf = (all, helpOf) => all.map((one) => ({ name: one.name, title: `@${one.name}`, help: helpOf(one), color: one.color ?? undefined, to: `@${one.name}` }));
@@ -19,7 +21,7 @@ export function team(guri, who) {
   return [
     { options: [list("agents", "Agents", rowsOf(agents, ({ model }) => model))] },
     { options: [
-      list("people", "People", rowsOf(people, ({ name, password }) => `${guri.people.givenTo(name)}${password ? "" : ", cannot log in"}`)),
+      list("people", "People", rowsOf(people, ({ name, password }) => seesRole(guri, who, name) ? `${guri.people.givenTo(name)}${password ? "" : ", cannot log in"}` : "")),
       action("people.invite", "Invite somebody", "A link that works once, for a day. Who opens it chooses their password", { label: "Invite", confirm: lostBy(guri), fields: [
         { name: "name", title: "Their name", help: "Without one, they choose it", type: "write", optional: true },
         { name: "role", title: "Their role", type: "choice", value: "member", choices: roles },
@@ -77,8 +79,8 @@ function personGroups(guri, who, { name }) {
   return [
     { options: [
       pictureOf(`person.${name}`, person, isMine),
-      canChange ? choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: rolesFor(guri, me), change: change("PUT /agents/:name/role", { name }, "role") })
-      : text(`person.${name}.role`, "Role", role === "owner" ? "Who opened this guri for the first time. They cannot lose their access" : `Only ${role === "admin" ? "the owner" : "an admin"} can change it`, { value: titleOf(role) }),
+      seesRole(guri, who, name) && (canChange ? choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: rolesFor(guri, me), change: change("PUT /agents/:name/role", { name }, "role") })
+      : text(`person.${name}.role`, "Role", role === "owner" ? "Who opened this guri for the first time. They cannot lose their access" : `Only ${role === "admin" ? "the owner" : "an admin"} can change it`, { value: titleOf(role) })),
       text(`person.${name}.color`, "Color", isMine ? "Of your name" : "Of their name", { value: colorOf(color), ...inProfile }),
       text(`person.${name}.about`, isMine ? "About you" : "About them", isMine ? "What the agents and the others know of you" : "What they say of themselves", { kind: "long", value: profile ?? "Nothing yet", ...inProfile }),
     ] },
