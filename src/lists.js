@@ -1,6 +1,6 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
-import { changed, frontOf, isFolded } from "./arrangement.js";
-import { pageRows } from "./pages.js";
+import { changed, frontOf } from "./arrangement.js";
+import { pageRows, pagesOut } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
 export const headOf = (id) => `part ${id}`;
@@ -23,21 +23,23 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {any} [options.pages]
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
+ * @param {() => boolean} options.isCarrying whether the person has something that can go to Favorites
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, isOver, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, isOver, isCarrying, centerOpen }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
   function favorites() {
-    const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).map((place) => {
-      const kind = viewOf(app.views(), place.name)?.kind;
-      return { ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
-        go(place.id);
-        state.favorite = place.id; // the row that was opened is the one that is marked
-      } };
+    const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).flatMap((place) => {
+      const view = viewOf(app.views(), place.name);
+      const isFirst = place.name === `#${view?.channel}`;
+      const id = `favorite ${place.id}`;
+      const row = { ...place, id, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isFirst && { link: view.path }) };
+      const naming = isFirst && view.kind === "pages" && pages?.naming();
+      return [row, ...(naming ? pageRows(app, { top: id, pages: app.view(view.path).pages ?? [], naming }) : [])]; // a wiki that is only here has no other place for the name of a page
     });
-    return { rows, note: isOver() && !rows.length ? "Leave it here" : "", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
+    return { rows, note: rows.length ? "" : isCarrying() ? "Leave it here" : "Drag here what you use the most", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
 
   function conversations(kind) {
@@ -54,7 +56,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   function pagesOf(part, visible) {
     const { pages: all = [], loaded, error } = app.view(part.view, visible);
-    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], naming: pages.naming() })
+    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...pagesOut(all, parts.favored())], naming: pages.naming() })
       .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => view(part.view) } : row); // the first page, before somebody opens the wiki
     return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
@@ -67,7 +69,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const opened = items.map(channelIn);
     const marked = items.map((item, i) => ({
       ...item, id: idOf(item.id), parent: item.parent === undefined && item.status ? `/${item.status}/${part}` : idOf(item.parent), view: short, failed: app.hasFailed(opened[i]), unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0,
-      ...(!item.actions.length && { view: undefined, listed: path, says: "opens it", does: () => view(path) }),
+      ...(!item.actions.length && { view: undefined, listed: path, empty: true, text: String(item.count ?? item.text ?? ""), count: undefined, says: "opens it", does: () => view(path) }),
     }));
     const heads = [...Map.groupBy(marked.filter(({ parent }) => String(parent).startsWith("/")), ({ parent }) => parent)]
       .map(([id, { length: count, 0: { status: title } }]) => ({ id, name: "", title, header: true, view: short, folded: Boolean(state.folded[id.slice(1)]), count }));
@@ -81,27 +83,27 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return { ...(part.kind === "pages" ? pagesOf(part, visible) : listOf(part, visible)), news: isNewIn(part.view) };
   }
 
-  /** A view that opens in the center alone has only its title. The parts that are lists have what they list, and so does any other one that is a tab. */
-  const hasBody = (part, ids) => part.list || part.kind === "pages" || ids.length > 1 || byId(app.views().map((one) => ({ ...one, id: one.path })), part.id).place !== "center";
+  /** A view that has nothing short to list is only its title. */
+  const hasBody = (part) => part.list || part.kind === "pages" || Boolean(part.short);
 
   /** The page or the channel that gets a name has to be seen, also when the person hid its part or another tab is in front of it. */
   function placesNow() {
     const now = isOver() ? changed(parts.now(), { part: "favorites", front: true, folded: false }) : parts.now();
-    const naming = (pages?.naming() && parts.all().find(({ kind }) => kind === "pages")?.id) || renaming();
+    const naming = (pages?.naming() && (parts.all().find(({ kind }) => kind === "pages")?.id ?? "favorites")) || renaming();
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
 
-  function groupOf(ids, now, visible, naming, isAlone) {
+  function groupOf(ids, now, visible, naming, isAlone = false) {
     const all = ids.map((id) => byId(parts.all(), id));
     const front = byId(all, frontOf(ids, now));
-    const isList = hasBody(front, ids);
-    const titled = ids.length > 1 || front.list;
-    const mayBeBare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id;
-    const isKept = !isList || (isFolded(front, now) && naming !== front.id);
-    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && (mayBeBare ? isList : !isKept))]));
+    const titled = !now.links.includes(front.id);
+    const isList = front.list || (titled && hasBody(front));
+    const mayBeBare = isAlone && titled && isList && ids.length === 1 && parts.carried()?.id !== front.id;
+    const isKept = naming !== front.id && (!isList || (now.folded[front.id] ?? !titled));
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && (mayBeBare || !isKept))]));
     const body = bodies.get(front.id);
     const bare = mayBeBare && body.rows.length > 0; // without a title it cannot be folded, and without rows the title is all that there is of it
-    const isShut = !isList || (!bare && isKept);
+    const isShut = !bare && isKept;
     const isBare = isList && naming !== front.id && !body.rows.length && !body.note; // there is nothing to unfold
     const can = isList && !isBare;
     const folded = isShut || isBare;
@@ -109,20 +111,21 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const isFront = part === front;
       const { id, title, icon, view: path } = part;
       const shuts = isFront && can;
-      const opens = part.kind === "pages" && centerOpen() !== path; // one click opens a wiki with its pages, and only on the open one it folds them
-      const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
+      const opens = isFront && !can && !isBare;
+      const says = opens ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
-        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
+        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded || !body.rows.some(isFresh)), ...(ids.length === 1 && path && { link: path }),
         does() {
-          if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
-          else if (opens && can && folded) parts.change({ part: id, folded: false });
-          else if (can && !opens) parts.change({ part: id, folded: !folded });
-          if (opens || (!can && !isBare)) view(path);
+          if (!isFront) parts.change({ part: id, front: true, ...(now.folded[id] && { folded: false }) });
+          else if (can) parts.change({ part: id, folded: !folded });
+          else if (opens) view(path);
         },
       };
     });
-    const rows = folded ? [] : body.rows.map((row) => ({ ...row, fresh: isFresh(row) }));
+    const seen = folded ? [] : isList ? body.rows : body.rows.filter((row) => row.naming); // the link of a view has below it only the name that is being written
+    const step = Math.min(...seen.map(({ depth = 0 }) => depth)) - (titled || !isList ? 0 : 1);
+    const rows = seen.map((row) => ({ ...row, depth: (row.depth ?? 0) - step, fresh: isFresh(row), ...(front.view && { icon: front.icon ?? "" }) }));
     if (bare && rows.length) rows[0] = { ...rows[0], leads: front.id };
     return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows, isOpen: body.isOpen ?? (() => false) };
   }
@@ -134,26 +137,24 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    return now[where].map((ids) => groupOf(ids, now, visible, naming, now[where].length === 1));
+        const isUnused = (ids, i) => where === "left" && i === now.links.length && ids.length === 1 && ids[0] === "favorites" && !isCarrying() && !favorites().rows.length; // empty, and where it is at first
+    const seen = now[where].filter((ids, i) => !isUnused(ids, i));
+    return seen.map((ids) => groupOf(ids, now, visible, naming, seen.length === 1));
   }
 
-  /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */
-  function openIn(groups, others) {
+  /** The row that is marked as the open one: the channel itself, or what it is inside of. */
+  function openIn(groups) {
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
-    const isFavorite = ({ apart, channel }) => apart === "favorite" && channel === state.channel;
-    const isThere = (check) => others().some((group) => group.rows.some(check));
-    const favorite = rows.find(isFavorite);
-    const isByFavorite = !state.center && !state.beside && state.favorite === state.channel;
-    if (favorite && isByFavorite) return favorite;
+    const favorite = !state.center && !state.beside && rows.find(({ apart, channel }) => apart === "favorite" && channel === state.channel);
+    if (favorite) return favorite;
     const center = centerOpen();
     if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));
-    if (isByFavorite && isThere(isFavorite)) return undefined;
-    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? (favorite && !isThere(({ id }) => id === state.channel) ? favorite : undefined);
+    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1);
   }
 
   return {
     groupsAt, openIn,
-    /** A part as it is when it goes without the ones that it is together with. */
-    alone: (id) => groupOf([id], parts.now(), true),
+    /** A part as it is without the ones that it is together with, where it is now or where it would go. */
+    alone: (id) => groupOf([id], parts.now(), true, undefined),
   };
 }
