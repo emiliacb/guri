@@ -485,7 +485,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
     else if (name === "preview") previews.ask(id);
-    else if (name === "code") copyCode(id, words);
+    else if (name === "code") void copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
     else return false;
     return true;
@@ -493,7 +493,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   /** Doing anything else while the name is written saves it. */
   function keepName() {
-    naming.finish();
+    void naming.finish();
     naming.leave();
   }
 
@@ -501,7 +501,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
     if (said.typed === "find") navigation.type(said.text);
-    if (said.asks) previews.answer(said.asks);
+    if (said.asks) void previews.answer(said.asks);
     if (said.format) format.hear(said.format);
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);

@@ -146,12 +146,12 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
       redraw();
-    } else if (changes[act]) change(act, pressed);
+    } else if (changes[act]) void change(act, pressed);
   });
   node.addEventListener("submit", (event) => {
     if (!event.target.matches(".line")) return;
     event.preventDefault();
-    change("line", event.target.querySelector("input"));
+    void change("line", event.target.querySelector("input"));
   });
 
   node.addEventListener("keydown", (event) => {

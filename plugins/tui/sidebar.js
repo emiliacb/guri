@@ -66,7 +66,7 @@ function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen,
 const heading = (title, width) => paint(90, fit(` ${title}`, width - 1));
 
 /** The channel that has all the list: the arrow gives it back, and the marks look for what it has inside, create one more and open its options. */
-function rootRow({ id, name, title, alert, fresh }, { chosen, current }, width, on, seek) {
+function rootRow({ id, name, title, alert, fresh }, { chosen }, width, on, seek) {
   const marks = [["⌕", () => seek({ inside: id })], ["+", () => seek(`${name}/`)], [OPTIONS, on.menu]];
   const back = ` ‹${alert ? NEWS : " "}`;
   const does = { run: on.open, menu: on.menu, drag: on.drag };
