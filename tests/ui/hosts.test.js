@@ -85,13 +85,13 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   usual("shut");
   await write("#sales");
   await opens("#sales");
-  await named("Shut server cannot be used now");
-  const colorOf = (button) => value(`getComputedStyle(document.querySelector("${button}")).color`);
-  expect(await colorOf("#where .host")).not.toBe(await colorOf("#box .add"));
-    await write("good morning");
-  await wrote("good morning", "shut");
+  await named("Runs in Far server"); // the one of the settings cannot be used, so another one that a plugin adds
+  await click("#where .host");
+  await has(".menu .item", "Auto: Far server, as Shut server cannot be used now");
+  await press("Escape");
+  await write("good morning");
+  await wrote("good morning", "far");
   usual("far");
-  await runsIn("Far server");
 }, 30_000);
 
 test("a chat says where it runs", async () => {
@@ -208,8 +208,11 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   await readMachines(guri);
   await named("Far server cannot be used now");
   await write("three");
+  await has("body", "Far server cannot be used now, so this is Auto again. Send it again");
+  expect(await value('document.querySelector("#field").value')).toBe("three"); // kept, and nothing ran
+  expect(last().text).not.toBe("three");
+  await press("Enter", "\r");
   await wrote("three", "shut");
-  await has("body", "Far server cannot be used now, so this is Auto again");
   globalThis.farGone = false;
   delete guri.keys["shut-key"];
   await readMachines(guri);

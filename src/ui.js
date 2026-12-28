@@ -409,11 +409,13 @@ export function createApp(where, { state, quit }) {
       const now = app.host(channel);
       if (!now) return [];
       const picked = state.hosts[channel ?? ""] ?? "auto";
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
+      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
       const option = (name, title) => ({ title, checked: name === picked, run() {
         state.hosts[channel ?? ""] = name;
         tell("");
       } });
-      return [option("auto", "Auto"), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      return [option("auto", auto), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     last: () => last ?? 0,
     views: () => sorted("view"),
@@ -437,14 +439,15 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
       let host = app.host(channel) && state.hosts[channel];
       const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
-      if (gone) {
-        tell(`${app.host(channel).title} cannot be used now, so this is Auto again`);
-        host = state.hosts[channel] = "auto";
+      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
+        state.hosts[channel] = "auto";
+        return Promise.resolve(false);
       }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },

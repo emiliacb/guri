@@ -43,22 +43,17 @@ function meterNode({ title, value, text }) {
   return element("div", "meter", element("span", "", title), element("span", "value", text), bar);
 }
 
-const loadNode = ({ title, value }) => {
-  const bar = element("i");
-  bar.style.setProperty("--value", value);
-  return element("div", "meter", element("span", "", `${title} ${Math.round(value * 100)}%`), bar);
-};
-
 const opened = new Set(); // the boxes of the map, by name
 
 /** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
 function nodeBox({ name, title, state, off, load, about, agents, options }) {
   const said = (text) => element("span", "more", text);
-  const head = button("box", "box-head", element("b", "", title), element("span", "state", state), ...load.map(loadNode), ...(about ? [said(about)] : []),
-    ...agents.map((agent) => element("span", agent.asleep ? "on-it more" : "on-it", element("span", "", agent.title), said(agent.help), ...agent.load.map(loadNode))));
+  const head = button("box", "box-head", element("b", "", title), element("span", "state", state), ...load.map(meterNode), ...about.map(said),
+    ...agents.map((agent) => element("span", agent.asleep ? "on-it more" : "on-it", element("span", "", agent.title), said(agent.help), ...agent.load.map(meterNode))));
   const node = element("div", off ? "node off" : "node", head, element("div", "settings more", ...options.map((option) => {
     const row = optionNode();
     updateOption(row, option);
+    row.classList.toggle("bare", option.type === "action"); // its button says it already
     return row;
   })));
   const show = () => {

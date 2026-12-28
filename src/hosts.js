@@ -61,8 +61,11 @@ export function createHosts(guri) {
     const wanted = guri.setting("host", path);
     const mine = of(person);
     if (!wanted && lastOf(person) && !mine.some(({ name }) => name === lastOf(person))) return lastOf(person);
-    if (wanted && (!find(wanted) || mine.some(({ name }) => name === wanted))) return wanted;
-    return auto(person, path);
+    if (wanted && !find(wanted)) return wanted;
+    const set = mine.find(({ name }) => name === wanted);
+    if (set && !set.missing) return set.name;
+    const other = auto(person, path);
+    return set && mine.find(({ name }) => name === other)?.missing ? set.name : other; // with nothing that can be used it says why of the one of the settings
   }
 
   const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
@@ -114,6 +117,24 @@ export function createHosts(guri) {
 
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
     inChannel,
+    /** When the one that the settings say cannot be used now: its title, why, and the title of the one that `runs` in its place, if there is one. */
+    instead(person, path = "/") {
+      const wanted = guri.setting("host", path);
+      const set = of(person).find(({ name }) => name === wanted);
+      if (!set?.missing) return undefined;
+      const used = usual(person, path);
+      return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used) };
+    },
+    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. It returns the message. */
+    explain(message, person, name, bot) {
+      const { channel, path, content: { host } } = message;
+      const found = bot && (!name || name === "auto") && api.instead(person, path);
+      if (!found || host !== usual(person, path)) return message;
+      const why = `${found.skipped} cannot be used now: ${found.why}`;
+      const text = found.runs ? `runs in ${found.runs}, as ${why}` : `cannot run commands, as ${why}, and there is no other place`;
+      guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true } });
+      return message;
+    },
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
       // Auto is what it is with nothing chosen, unless that cannot be used now.
