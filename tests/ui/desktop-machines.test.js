@@ -1,7 +1,7 @@
 /** What the desktop shows of the machines of the agents. The words are in tests/unit/machines.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { addPlugin, createData, createGateway, provider } from "../setup.js";
+import { addPlugin, createData, createGateway, provider, until } from "../setup.js";
 
 const dir = createData();
 let list = [];
@@ -24,13 +24,18 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the computer of an agent is a quiet line, and the work while it starts", async () => {
+test("the computer of an agent is in its button, and in the work while it starts", async () => {
   await does("asleep");
-  await sees("The computer of guri is asleep. It wakes up when it has to run something");
+  const says = () => desktop.nodes().find((node) => node.key === "host")?.label;
+  await until(() => says() === "The computer of guri is asleep. It wakes up when it has to run something", () => `asleep, and not ${says()}`);
+  expect(shown()).not.toContain("computer");
+  await press("host");
+  await sees("The computer of guri is asleep");
+  await key("escape");
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
   await does("starting");
-  await sees("Starting the computer of guri for this channel · 1s"); // nobody works, and it counts
+  await until(() => says() === "Starting the computer of guri for this channel · 1s", () => `it counts, and not ${says()}`); // nobody works
   await write("@guri hello");
   await key("enter");
   await sees("Stop");
