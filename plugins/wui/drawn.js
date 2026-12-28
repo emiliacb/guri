@@ -2,7 +2,7 @@
 import { createWindowing } from "./windowing.js";
 
 const MARGIN = 1500; // pixels over and under what is seen
-const KEPT = 600; // nodes that are not on the page, so what was formatted is not formatted again
+const KEPT = 100; // nodes that are not on the page, so what was formatted is not formatted again
 
 /**
  * @param {HTMLElement} scroll
@@ -30,10 +30,6 @@ export function createDrawn(scroll, messages) {
       const node = nodes.get(key) ?? Object.assign(make(), { key });
       nodes.delete(key);
       nodes.set(key, node);
-      for (const [old] of nodes) {
-        if (nodes.size <= KEPT) break;
-        nodes.delete(old);
-      }
       return node;
     },
     /** The blocks to put on the page, with `keep` in sight, or the end without it, and the ones of `also`. */
@@ -49,6 +45,8 @@ export function createDrawn(scroll, messages) {
     },
     measure() {
       for (const node of drawn()) if (node.offsetHeight && !node.classList.contains("stuck")) windowing.measure(node.key, node.offsetHeight);
+      const away = [...nodes].filter(([, node]) => !node.isConnected);
+      for (const [key] of away.slice(0, -KEPT)) nodes.delete(key);
     },
     forget: windowing.forget,
     /** What another channel had is made again when it comes back, as what was open in it. */

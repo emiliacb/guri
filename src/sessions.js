@@ -326,6 +326,7 @@ export class Sessions {
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
+    for (const [path, { only }] of Object.entries(guri.config.channels)) if (only === name) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?2 AND channel IN (SELECT id FROM channels WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')", path, name);
     guri.offers.leave(name);
     guri.people.stopFor(name, by);
     guri.pump(); // what waited ends now, as attend() in work.js says
