@@ -41,6 +41,7 @@ test("what is not an image, or is too large, is not a picture", async () => {
   const guri = createGuri();
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><script>1</script></svg>';
   for (const given of [Buffer.from(svg).toString("base64"), "https://example.com/a.png", Buffer.alloc(5 * 1024 ** 2).toString("base64"), discOf(400, 10).toString("base64")]) expect(await change(guri, "emilia", given)).toContain("cannot be a picture");
+  expect(await change(guri, "emilia", "")).toContain("that file is empty");
   expect(guri.agent("emilia").picture).toBeNull();
   close(guri);
 });

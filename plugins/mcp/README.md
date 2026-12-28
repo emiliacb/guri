@@ -14,7 +14,7 @@ There you also change a key, forget it, or end a login.
 
 ## Who can do what
 
-- A server is only of the person who added it. The bots use it for what that person asks, also in a routine or in a chat that another bot opens. To add or remove one, the person has to ask that bot.
+- A server is only of the person who added it. The bots use it for what that person asks, also in a routine or in a chat that another bot opens. To add or remove one, the person has to ask that bot. Who gets the name of a person who was removed is somebody else, and has none of their servers.
 - **A server that is a program cannot run on the computer of the gateway**, only one with a url. One of `mcp.json` that was a program is not opened, and the settings say it.
 - An address of this computer or of its network is only for the owner, with a request to `POST /mcp/servers`. No bot adds one.
 - Anybody else can add addresses on the internet, with https.

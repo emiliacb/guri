@@ -359,6 +359,7 @@ export function createApp(where, { state, quit }) {
     Object.assign(state, { person: hello.person, token: gateway.token });
     state.hosts ??= {}; // the place to run it that the person chose in each channel. Not before: a page that has to log in forgets its state
     if (typeof state.channel !== "number") state.channel = null;
+    await load(state.channel); // a screen that opens again starts with what it had
   }
 
   /** To subscribe to the channel where the person is not, or what went wrong. */

@@ -16,7 +16,7 @@ export function createQuotes(guri) {
   /** Throws if a message of that channel cannot be quoted. @returns {number} its id */
   function check(id, channel) {
     const message = find(id);
-    if (message?.channel !== channel || message.content.child) throw new Fatal("there is no message with that id in this channel", 404);
+    if (message?.channel !== channel || message.content.child || message.at < guri.sessions.sinceOf(message.path)) throw new Fatal("there is no message with that id in this channel", 404);
     return message.id;
   }
 
