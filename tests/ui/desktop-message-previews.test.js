@@ -52,7 +52,7 @@ test("a GIF moves, and for less motion it is still until it is pressed", async (
   const moves = async (name) => {
     const seen = new Set();
     for (let i = 0; i < 6 && seen.size < 2; i++) {
-      await desktop.ask({ picture: join(folder, name) });
+      await desktop.ask({ picture: join(folder, name), pass: 300 }); // each of its four pictures lasts 250 ms
       seen.add(Bun.hash(await Bun.file(join(folder, name)).bytes()));
     }
     return seen.size > 1;
@@ -60,6 +60,7 @@ test("a GIF moves, and for less motion it is still until it is pressed", async (
   const bird = () => pictures().find(({ name }) => name.includes("moving.gif"));
   say(`![a bird](${at("/file/moving.gif")})`);
   await until(async () => (await desktop.ask({}), bird()), "the GIF"); // a frame, which says that it is near
+  await desktop.ask({ do: "hold" }); // or a whole second goes on before each picture, which is what the GIF lasts
   expect(await moves("window-gif.png")).toBe(true);
   await desktop.ask({ do: "still" });
   expect(await moves("window-gif-still.png")).toBe(false);
