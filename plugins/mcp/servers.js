@@ -51,7 +51,7 @@ export function personOf({ person, starter, tool, asked }, changing = false) {
  * Whether what is only for this computer can be added: a program runs here, as who opened the gateway, so it is for the owner. A bot
  * that runs its commands somewhere else is not trusted with this computer, and then the owner has to do it without it.
  */
-export function needsThisComputer(who, what) {
+function needsThisComputer(who, what) {
   if (who.person !== who.owner) throw new Fatal(`${what} is on the computer of the gateway, so only ${who.owner} can add it`, 403);
   if (!who.tool) return;
   if (who.host !== "here") throw new Fatal(`${what} is on the computer of the gateway, and you work in another one, so you cannot add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);

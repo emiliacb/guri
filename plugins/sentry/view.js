@@ -9,7 +9,7 @@ const UNITS = [["day", 86_400_000], ["h", 3_600_000], ["min", 60_000]];
 export const counted = (count, what) => `${Number(count).toLocaleString("en-US")} ${Number(count) === 1 ? what : what === "person" ? "people" : `${what}s`}`;
 
 /** Without a zone: the gateway can be far from who reads it. */
-export function ago(date) {
+function ago(date) {
   const ms = Date.now() - Date.parse(date);
   if (Number.isNaN(ms)) return "at an unknown time";
   const [unit, size] = UNITS.find(([, size]) => ms >= size) ?? [];

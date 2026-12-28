@@ -52,7 +52,7 @@ export function questionDialog([action, cancel], answer) {
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-export function accountDialog({ heading, about, label, send: goes, problem: wrong, bot, title, command, connected }, on) {
+function accountDialog({ heading, about, label, send: goes, problem: wrong, bot, title, command, connected }, on) {
   const secret = Object.assign(element("input"), { type: "password", autocomplete: heading ? "current-password" : "off", required: true });
   const copyButton = plain("button small-button", icon("copy"), "Copy");
   const cancelButton = plain("button", "Cancel");

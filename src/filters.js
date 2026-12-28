@@ -51,7 +51,7 @@ const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: 
  * `isOn` says if it hides something, `fits` whether a card is still seen, `takes` whether a value can be kept, and `rows` what a person chooses in it: each one with what it `changes`.
  * With `many` more than one can be chosen.
  */
-export const FILTERS = [
+const FILTERS = [
   {
     name: "agents", title: "Who", many: true,
     takes: (value) => Array.isArray(value) && value.every((one) => typeof one === "string"),
