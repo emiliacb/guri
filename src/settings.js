@@ -384,7 +384,6 @@ export const settingsPaths = (guri) => ({
       return setDefaults(guri, values);
     },
   },
-  "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
   "PATCH /agents/:name/config": {
     by: "admin", params: ["name", ...Object.keys(OF_AGENTS).map((name) => `${name}?`)], help: "change how an agent works, where its channel does not say another thing in config.json",
     run({ name, ...values }) {
@@ -392,6 +391,7 @@ export const settingsPaths = (guri) => ({
       return setAgent(guri, name, values);
     },
   },
+  "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
