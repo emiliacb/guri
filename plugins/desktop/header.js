@@ -15,7 +15,7 @@ function crumbs(app, name, renames, field) {
     const place = !last && app.places().find((one) => one.name === path);
     const said = titleOf(app.views(), path);
     const isPage = said !== path;
-    const sign = i || isPage ? undefined : name.startsWith("@") ? [avatar(app, part), row({ w: 8 })] : text("#", { color: "quiet", size: 15, track: -0.01 });
+    const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
     const slash = i > 0 && text("/", { color: "quiet", size: 15, track: -0.01, pl: 8, pr: 8 });
     if (last && field) return [slash, sign, field];
     const shown = text(isPage ? said : i ? part : part.slice(1), { pt: 2, size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
@@ -57,7 +57,7 @@ export function headerTree(app, { left, right, news, empty, center, naming, filt
       row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
       iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", pt: 2 })),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
-    !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
+    !channel && (center || !left) && text(center?.title ?? "guri", { pl: 6, size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
     { t: "tools", in: [filters, room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search" })
       : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: CORNER.medium, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },

@@ -23,7 +23,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
   const hostName = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
   const off = !stops && !written.trim();
   const add = iconButton("plus", "Add", ["add"], { key: "add" });
-  const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 45 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
+  const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 46 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
   const send = row({ key: "send", w: 32, h: 32, radius: CORNER.small, center: true, sinks: !off, role: "button", label, ...(stops && waiting.length > 0 && { help: "Send now", helpkeys: ["Esc"] }), fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "onaccent" }));
   return col({ wide: true, middle: true, px: 20, pt: 6, pb: 12, drop: ["attach"] },
