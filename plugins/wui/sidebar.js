@@ -129,7 +129,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     part.drawnOf = group.front;
     const moves = !isNew(part.content, "list", [group.front, group.root, app.state.only, app.state.channel, group.note, group.rows.length > 0]); // another list, or the way to another channel, is there at once
     const folding = foldedIn(part, group.rows);
-    part.folding = isSame && moves && !now ? folding : undefined;
+    part.folding = isSame && !now ? folding : undefined; // also on the way to another channel, so all that is below goes as when only that row is opened
     drawRows(part, group, itemsOf(group), isSame && moves && !now, part.folding);
   }
 

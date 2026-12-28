@@ -986,14 +986,14 @@ impl Places {
     /// Puts in a text what tells where the cursor is, and where what is selected starts.
     fn mark<S: HasField>(&self, field: &Field, mut drawn: El, cursor: usize, start: Option<usize>, shows_cursor: bool, tall: f32) -> El {
         if let Some(start) = start.filter(|_| field.is_focused && field.note.head != field.note.selected().start) {
-            let place = rune::el().key("start").size(0.0, tall).on_layout(|state: &mut S, rect| {
+            let place = rune::el().key("start").transition(rune::Transition::none()).size(0.0, tall).on_layout(|state: &mut S, rect| {
                 let field = state.field_mut();
                 field.start = (field.note.selected().start, rect);
             });
             drawn = drawn.inline(start, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
         }
         if shows_cursor {
-            let place = rune::el().key("cursor").size(0.0, tall).ime_cursor().on_layout(|state: &mut S, rect| state.field_mut().cursor = rect);
+            let place = rune::el().key("cursor").transition(rune::Transition::none()).size(0.0, tall).ime_cursor().on_layout(|state: &mut S, rect| state.field_mut().cursor = rect);
             drawn = drawn.inline(cursor, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
         }
         drawn

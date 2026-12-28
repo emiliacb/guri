@@ -73,6 +73,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 
 #box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
 #box:has(#field:focus-within) { border-color: var(--link); }
+[data-by="keys"] #box { transition: none; }
 #quoting { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 calc(var(--words) - 1px); }
 #quoting .quoted { flex: 1; min-width: 0; max-width: none; margin: 0; }
 #quoting .icon-button { flex: none; --icon-button: 26px; }
