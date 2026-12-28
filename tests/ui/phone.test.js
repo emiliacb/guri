@@ -555,4 +555,17 @@ test("the filters of a board are not under the camera of a phone on its side", a
   await size(390, 760);
 });
 
+test("a piece of the search does not stay as under the mouse after a finger", async () => {
+  await value('document.body.append(Object.assign(document.createElement("button"), { className: "piece", textContent: "from" }))');
+  const color = () => value('getComputedStyle(document.querySelector("body > .piece")).backgroundColor');
+  const before = await color();
+  await cdp("DOM.enable");
+  await cdp("CSS.enable");
+  const { root } = await cdp("DOM.getDocument");
+  const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "body > .piece" });
+  await cdp("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+  expect(await color()).toBe(before);
+  await value('document.querySelector("body > .piece").remove()');
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
