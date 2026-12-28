@@ -239,7 +239,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await write("#sales");
   expect(await titles()).not.toContain("Notes");
   const { places } = guri.config.sidebars?.emilia ?? {};
-  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+  await guri.call("PATCH /sidebars", { part: "channels", side: "hidden" }, { person: "emilia" });
   await value("window.before = true");
   addViews(guri);
   await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
@@ -247,12 +247,12 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(views.asked).toEqual([]);
 
   await unfold("Notes");
-  await shows("left", "·▾ doing,·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
+  await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
   expect(await value('document.querySelector("#left .name b")')).toBeNull();
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await shot("notes");
   await mouse("mouseMoved", await value('(() => { const { x, y } = document.querySelector("#left .chosen .extra").getBoundingClientRect(); return { x: x + 4, y: y + 4 }; })()'), "none");
   await until(() => value('document.querySelector(".tooltip[data-open]")?.textContent === "throw awayx"'), "what the button does");
@@ -264,7 +264,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await until(() => value('!document.querySelector("ui-dialog")'), "no question");
   expect(views.done).toEqual([]);
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await press("x", "x");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");
   await still();
@@ -275,11 +275,11 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(await value("document.activeElement.id")).toBe("field");
 
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">·milk")) await press("ArrowDown");
+  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await press("ArrowRight");
-  await shows("left", "·▾ doing,>·milk <b>now</b>\x1b[2J,··the brand,·▾ errands,·go to sales");
+  await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,·the brand,▾ errands,go to sales");
   await press("ArrowLeft");
-  await shows("left", "·▾ doing,>·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
+  await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,▾ errands,go to sales");
   await press("Escape");
   await unfold("Empty");
   await has("#left .note", "Nothing here yet");
