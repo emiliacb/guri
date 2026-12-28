@@ -59,6 +59,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
 test("who gets the name of a person that was removed reads none of their messages, and a new password changes nothing", async () => {
   const { emilia, ana, share } = await start();
   await share("ana");
+  await rows(ana);
   const { channel } = message();
   await ana.ask("PUT /agents/ana/password", { password: "a new one", old: PASSWORD });
   expect(await rows(await client(guri).login("ana", "a new one"))).toHaveLength(1);
@@ -123,14 +124,15 @@ test("the message after one that was deleted has another id, or the screens woul
 test("what was shared before there were messages is listed once, and does not come back", async () => {
   const { emilia, ana } = await start();
   const bytes = async function* () { yield Buffer.from("old"); };
-  const { id } = await folderOf({ dir: guri.dir, person: "ana" }).add({ name: "old.txt", bot: "guri" }, bytes());
+  await folderOf({ dir: guri.dir, person: "ana" }).add({ name: "old.txt", bot: "guri" }, bytes());
   expect(await rows(emilia)).toEqual([]);
-  expect((await rows(ana)).map((row) => [row.id, row.title])).toEqual([[id, "old.txt"]]);
-  await ana.ask(`DELETE /files/${id}`);
+  const [row, ...others] = await rows(ana);
+  expect([row.title, others]).toEqual(["old.txt", []]);
+  await ana.ask(`DELETE /files/${row.id}`);
   expect(await rows(ana)).toEqual([]);
 });
 
-test("what stops in the middle of the first listing goes on the next time, with each file once", async () => {
+test("what stops in the middle of a listing goes on the next time, with each file once", async () => {
   const { ana } = await start();
   const folder = folderOf({ dir: guri.dir, person: "ana" });
   const bytes = async function* () { yield Buffer.from("old"); };
@@ -169,6 +171,7 @@ test("a file that is moved while its folder is deleted is not lost", async () =>
 test("what a bot shares is of its person, so nothing waits to be read where nobody can", async () => {
   const { ana, share } = await start();
   await share("ana");
+  await rows(ana);
   expect([message().author, message().content.data.bot]).toEqual(["ana", "guri"]);
   expect((await ana.ask("GET /channels")).filter(({ unseen }) => unseen)).toEqual([]);
 });
@@ -187,4 +190,37 @@ for (const isSealed of [false, true]) test(`who becomes a guest reaches no file,
   expect([(await ana.raw("GET /files")).status, (await ana.raw(`GET /files/${id}/file`)).status]).toEqual([403, 403]);
   await emilia.ask("PUT /agents/ana/role", { role: "member" });
   expect(JSON.stringify(await rows(await client(guri).login("ana")))).toContain("secret-plan.txt");
+});
+
+test("what is shared twice by an agent is listed once each time", async () => {
+  const { ana, share } = await start();
+  for (const count of [1, 2]) {
+    await share("ana");
+    await share("ana");
+    for (const _ of [1, 2]) expect(await rows(ana)).toHaveLength(2 * count);
+  }
+  expect(guri.find("m.content -> '$.data' IS NOT NULL")).toHaveLength(4);
+});
+
+test("where channels start private, each person has their own files", async () => {
+  const { emilia, ana, share } = await start();
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, private: true } });
+  for (const [person, screen] of [["emilia", emilia], ["ana", ana]]) {
+    await share(person);
+    const [{ id }] = await rows(screen);
+    await screen.ask(`POST /files/${id}/move`, { folder: "trips/lisbon" });
+    expect((await rows(screen))[0].inside[0].inside[0].id).toBe(id);
+  }
+});
+
+test("no folder gets the name of one that was deleted, or what is inside would not be seen", async () => {
+  const { ana, share } = await start();
+  await share("ana");
+  const [{ id }] = await rows(ana);
+  await ana.ask("POST /files/folders", { name: "trips" });
+  const [folder] = await rows(ana);
+  const number = folder.id.split(" ")[1];
+  await ana.ask(`DELETE /files/folders/${number}`, { files: 0 });
+  await expect(ana.ask(`POST /files/${id}/move`, { folder: `deleted-${number}` })).rejects.toThrow("was deleted");
+  expect((await rows(ana)).map((row) => row.id)).toEqual([id]);
 });

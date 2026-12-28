@@ -32,6 +32,7 @@ export function createMembers(guri) {
   const say = (channel, author, person, text, more) => guri.dispatch({ channel, author, content: { text, system: true, by: person, ...more, ...(author !== person && { sent: true }) } });
 
   return {
+    onlyOf,
     /** What says for a path and who looks whether each person is in it, by their name, as isIn(), and which of them they can take out, who looks among them. It only has who is not there if who looks can add them. */
     rows(me) {
       const joined = Map.groupBy(guri.sql("SELECT s.agent, c.path, m.content ->> '$.by' AS by FROM seen s JOIN channels c ON c.id = s.channel LEFT JOIN messages m ON m.id = s.joined AND s.joined > 1 WHERE s.joined"), ({ path }) => path);

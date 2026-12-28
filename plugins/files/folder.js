@@ -72,7 +72,6 @@ export function folderOf(who) {
         const facts = openSync(halfFacts, "wx", 0o600);
         try { writeWhole(facts, Buffer.from(JSON.stringify({ name, bot, size, at: Date.now() }))); } finally { closeSync(facts); }
         renameSync(halfFacts, join(folder, id + FACTS));
-        return { id, size };
       } catch (error) {
         for (const path of [half, halfFacts, join(folder, id)]) rmSync(path, { force: true });
         throw error;

@@ -65,6 +65,22 @@ test("what was in the bucket before there were messages is listed, also if the b
   close(guri);
 });
 
+test("what is in the bucket is listed when it comes back, also if the person looked without it", async () => {
+  const { guri, share, rows, runs } = start();
+  await runs("echo new > new.txt");
+  await share("new.txt");
+  const { files } = guri.config.plugins;
+  const use = (its) => {
+    guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, files: its } });
+    guri.readPaths();
+  };
+  use({});
+  expect(await rows()).toEqual([]);
+  use(files);
+  expect((await rows()).map(({ title }) => title)).toEqual(["new.txt"]);
+  close(guri);
+});
+
 test("a file that reached the bucket, which then does not answer, is taken away", async () => {
   const { guri, share, rows, runs } = start();
   await runs("echo new > new.txt");
