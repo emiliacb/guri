@@ -30,6 +30,20 @@ test("what is new in the channels that a view shows is a mark in its title", () 
   expect(sides.news()).toEqual({ left: true, right: false });
 });
 
+test("a row has the mark of what is new by its messages, also in what it hides, and a chat by its state", () => {
+  app.known.push(...withGoals({ id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "working") }));
+  for (const id of [2, 9]) app.fresh.add(id);
+  const marked = (where) => rowsOf(where).filter(({ fresh }) => fresh).map(({ title }) => title);
+  expect([marked("left"), marked("right")]).toEqual([["#sales"], ["prices"]]);
+});
+
+test("a part with nothing in it has no arrow, and a click on it changes nothing", () => {
+  const favorites = () => sides.sidebar("left").rows.find(({ of }) => of === "favorites");
+  expect([favorites().folded, favorites().says, favorites().count || 0]).toEqual([undefined, "is empty", 0]);
+  sides.click("left", "part favorites");
+  expect(did).toEqual([]);
+});
+
 test("the chats are at the right by their part, and not with the conversations", () => {
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
   expect(titles()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
