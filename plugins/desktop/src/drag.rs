@@ -61,6 +61,13 @@ fn with(tells: &Value, step: &str) -> Value {
     Value::from(tells.as_array().unwrap_or(&[]).iter().cloned().chain([Value::from(step)]).collect::<Vec<_>>())
 }
 
+/// Where the line is while a wiki, which is a part, goes among the favorites.
+fn wiki_line(ui: &Ui, place: &Value, at: u64) -> Option<u64> {
+    let slot = ui.places.hand.as_ref().filter(|hand| hand.over.is_some())?.to.before? as u64;
+    let last = ui.places.part_of("favorites")?.group.rows.len() as u64;
+    (string(place, "column") == "favorites" && (slot == at || (slot == last && at + 1 == last))).then_some(slot)
+}
+
 /// What the mouse can do with a node when it takes it, or leaves something in it, which has the color `lit` meanwhile. The `line` is where a card would go.
 pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El {
     let follow = |what: Value| move |ui: &mut Ui, drag: &mut Drag, _: &mut Tx| {
@@ -121,7 +128,7 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
             all.extend(slot(&place, carried, at.y, at.h).map(Value::from));
             act(&Value::from(all));
         });
-        if let Some(slot) = &ui.line.as_ref().filter(|(at, _)| *at == mine).and_then(|(_, slot)| *slot) {
+        if let Some(slot) = &ui.line.as_ref().filter(|(at, _)| *at == mine).and_then(|(_, slot)| *slot).or_else(|| wiki_line(ui, node.get("place").unwrap_or(&Value::Null), place_at)) {
             let end = if string(node.get("place").unwrap_or(&Value::Null), "side") == "under" || *slot > place_at { (None, Some(-1.0)) } else { (Some(-1.0), None) };
             made = made.child(rune::el().pin(Some(2.0), end.0, Some(2.0), end.1).h(2.0).radius(1.0).fill(line));
         }

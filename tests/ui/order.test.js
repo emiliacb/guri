@@ -127,7 +127,16 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   await are("helper/emilia");
   await value('[...document.querySelectorAll("button")].find((one) => one.textContent === "Undo").click()');
   await are("helper/emilia sales");
-  for (const name of ["sales", "helper/emilia"]) guri.editChannel(guri.channelId(name), { favorite: false }, "emilia");
+  const places = JSON.stringify(guri.config.sidebars.emilia.places);
+  const ends = await carry(async () => ({ ...await at("Wiki"), x: 220 }), () => at("Favorites", "sales"), -10);
+  await shot("web 4 Wiki between them");
+  expect(await value('document.querySelector(".fly-pill").getBoundingClientRect().left')).toBeGreaterThanOrEqual(0);
+  await mouse("mouseReleased", ends);
+  await are("helper/emilia wiki sales");
+  await mouse("mouseReleased", await carry(() => at("Wiki"), () => at("Favorites"), 0));
+  await are("wiki helper/emilia sales");
+  expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places); // it stays where it was too
+  for (const name of ["sales", "helper/emilia", "wiki"]) guri.editChannel(guri.channelId(name), { favorite: false }, "emilia");
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   guri.onChange();
 }, 15_000);
@@ -203,6 +212,11 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   await are(helper);
   const [sells, first] = [at("#sales"), at("@helper")];
   await terminal.press(PRESS(sells), MOVE(first), LEAVE(first)); // before it
+  await are(sales, helper);
+  const [wiki, between] = [at("Wiki"), at("@helper")];
+  await terminal.press(PRESS(wiki), MOVE(between), LEAVE(between));
+  await are(sales, guri.channelId("wiki"), helper);
+  guri.editChannel(guri.channelId("wiki"), { favorite: false }, "emilia");
   await are(sales, helper);
   const [own, out] = [at("#sales"), at("Direct messages")];
   await terminal.press(PRESS(own), MOVE(out), LEAVE(out));
@@ -321,6 +335,10 @@ describe.skipIf(!findProgram())("in the window", () => {
       await Bun.sleep(100);
       expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
     }
+    await pull("Wiki", "@helper", -10);
+    await are("sales wiki helper/emilia");
+    expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places); // it stays where it was too
+    await until(async () => (await rows()).some(({ name }) => name === "Wiki"), desktop.shown);
   }, 15_000);
 });
 
