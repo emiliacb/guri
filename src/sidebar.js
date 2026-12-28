@@ -4,7 +4,7 @@
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
-import { agentOptions, awayOptions, levelOptions } from "./alerts.js";
+import { agentOptions, awayOptions, hearerOptions, levelOptions } from "./alerts.js";
 import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
@@ -379,7 +379,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, parts.favorite(id)],
       [...(progress ? says(id) : []), progress?.state === "working" && isAgent(app, progress.agent) && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
-      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
+      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, ...hearerOptions(isPage ? [] : row.hearers ?? [], state.person, (plugin, on) => ask("PUT /channels/:channel/hearers/:plugin", { plugin, on })()), places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [
         (row.more || row.back) && !isPage && { title: "Search inside", is: "find", run: () => seek({ inside: id }) },
@@ -403,8 +403,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const inside = app.hosts(id).map((one) => ({ ...one, run() { one.run(); redraw(); } }));
       return inside.length ? [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }] : undefined;
     }
-    const { inside } = options(where, id).flat().find((one) => is && one.is === is) ?? {};
-    if (inside) return [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }];
+    const { inside, about } = options(where, id).flat().find((one) => is && one.is === is) ?? {};
+    if (inside) return [{ items: inside, about, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }];
     const row = byId(app.places(), id);
     if (row) changes?.ask(changes.placeOf(row));
     const items = () => options(where, id).flat();
@@ -417,9 +417,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function pressChoice(key) {
     const { choosing, clicked } = side;
     const level = choosing.at(-1);
-    const { inside, run } = level.items[level.chosen];
+    const { inside, about, run } = level.items[level.chosen];
     if (moves(level, key, level.items.length)) return true;
-    if (inside && (key === "enter" || key === "right")) choosing.push({ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) });
+    if (inside && (key === "enter" || key === "right")) choosing.push({ items: inside, about, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) });
     else if (key === "enter") choosing.length = 0;
     else if (level.asks || key === "left" || key === "escape") choosing.pop();
     if (!choosing.length) side = clicked || (key !== "enter" && !sidebar(side.where).rows.length) ? undefined : { ...side, choosing: undefined };
@@ -506,8 +506,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question() {
-      const { items, chosen } = side?.choosing?.at(-1) ?? {};
-      return items && { items: items.map(({ title, key = "", checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key })), chosen };
+      const { items, chosen, about } = side?.choosing?.at(-1) ?? {};
+      return items && { about, items: items.map(({ title, key = "", checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key })), chosen };
     },
     /** Chooses one of them. */
     pick(index) {

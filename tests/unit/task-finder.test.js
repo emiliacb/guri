@@ -98,7 +98,7 @@ async function talk(one, other, ...lines) {
 }
 
 test("it offers a task to who does it, once, with its time", async () => {
-  const [asked, repeated, promised, timed] = await talk("emilia", "ana", ["ana", "me mandás el contrato firmado?"], ["emilia", "dale, te mando el contrato firmado mañana"], ["ana", "yo me encargo de la factura"], ["ana", "can you review the budget tomorrow"]);
+  const [asked, repeated, promised, timed] = await talk("emilia", "ana", ["ana", "me mandás el contrato firmado?"], ["emilia", "dale, te mando el contrato firmado mañana"], ["ana", "yo me encargo de la factura"], ["ana", "can you send me the invoice tomorrow"]);
   expect([asked, repeated, promised]).toEqual([{ to: "emilia", goal: "Me mandás el contrato firmado" }, undefined, { to: "ana", goal: "La factura" }]);
   expect(timed).toMatchObject({ to: "emilia", until: new Date(new Date().setHours(23, 59, 0, 0)).setDate(new Date().getDate() + 1) });
 });

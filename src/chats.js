@@ -250,13 +250,13 @@ export function createChats(guri) {
     if (guri.attention.isTooLong({ content: { asked } })) throw new Fatal(`${MAX_CHAIN} turns of agents led to this one. Ask the person before you go on`);
   }
 
-  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. */
-  function start(path, author, goal, { text, from, waits = [], to, offered, ...sent }) {
+  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. With `isLinked` a message there leads to it already. */
+  function start(path, author, goal, { text, from, waits = [], to, offered, isLinked, ...sent }) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
       guri.startGoal(id, goal);
-      guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
+      if (!isLinked) guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits, to, offered } } });
       return id;
     })();

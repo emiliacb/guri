@@ -412,6 +412,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       navigation.center.run(`message ${id}`, key);
       focus = "draft";
     },
+    /** Adds the task that a message offers, dismisses it or goes to its chat. */
+    offer: (id, key) => navigation.center.run(`message ${id}`, key),
     unquote: () => navigation.quoting.leave(),
     find: (id, where) => navigation.find({ id, channel: where }),
     async take(id, edits) {

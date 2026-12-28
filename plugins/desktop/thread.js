@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, machineLines, offerOf, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
@@ -42,6 +42,15 @@ function staying(app, { id, author, at, waiting, content: { text: said, images, 
   return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }
 
+/** The task that a message offers, and the way to its chat once somebody added it. */
+function offerNode(message) {
+  const offer = offerOf(message);
+  if (!offer) return undefined;
+  const act = (label, key) => quietLink(label, ["offer", message.id, key], 13, { key: `${label} ${message.id}` });
+  if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["offer", message.id, "o"], 13, { key: `task ${message.id}`, shrink: true }));
+  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && act("Add", "a"), offer.isOpen && act("Dismiss", "d"));
+}
+
 function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {
   const { id, person, author, at, thread, content: { system, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
@@ -59,7 +68,7 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
   const waits = message.waiting && `Waits, ${author}: ${said}`; // the gray says it only to who sees
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
   const words = edits.formOf(message) ?? [
-    quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
+    quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), offerNode(message), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
   // `asked` puts it apart from what is before, edited or not: else it is mounted again
   const passes = { asked, ...(asked && !edits.isOn(message) && { stays: staying(app, message, again, top) }) };

@@ -1,11 +1,12 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { answeredIn, answersOf, arrowOf, editedBy, loadingText, quotedText, writtenBy } from "guri/ui";
+import { answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf, quotedText, writtenBy } from "guri/ui";
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
+export const OFFER_ACTS = "Add  Dismiss"; // at the end of the line of a task that is offered
 const PLACE = "TEXT"; // where the text goes in a prompt
 const ACCENT = "#d97757"; // what waits for the person, as in the page
 
@@ -41,7 +42,7 @@ export function opening(rows, addresses, titleOf) {
   });
 }
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and a last one if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
   const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
@@ -57,6 +58,8 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
+  const offer = !drawn && offerOf({ content });
+  if (offer) rows.push(offer.isOpen ? `${paint(90, short(clean(offer.text), Math.max(8, room - OFFER_ACTS.length - 2)))}  ${paint(1, OFFER_ACTS)}` : paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
   const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
   const before = 1 + (content.quote ? 1 : 0) + (above && !again ? 1 : 0);

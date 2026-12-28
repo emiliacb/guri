@@ -28,8 +28,8 @@ export function createOffers(guri) {
   const peopleIn = (path) => guri.agents().filter(({ name, model, password }) => !model && password && guri.isIn(name, path)).map(({ name }) => name);
 
   /** The message with which each person of a channel turned a plugin on, if it is still on. What somebody said before they lost their access does not count: who has their name after is somebody else. */
-  function yesesIn(channel, plugin) {
-    const said = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel).filter(({ content }) => content.hears === plugin);
+  function yesesIn(channel, plugin, all = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel)) {
+    const said = all.filter(({ content }) => content.hears === plugin);
     if (!said.length) return [];
     return peopleIn(guri.channelPath(channel)).flatMap((name) => {
       const last = said.findLast(({ author }) => author === name);
@@ -38,8 +38,7 @@ export function createOffers(guri) {
   }
 
   /** @returns {number | undefined} the message since which a plugin hears a channel, which is the last yes, or nothing if somebody did not say it */
-  function hearsSince(channel, plugin) {
-    const yeses = yesesIn(channel, plugin);
+  function hearsSince(channel, plugin, yeses = yesesIn(channel, plugin)) {
     if (!yeses.length) return undefined;
     const path = guri.channelPath(channel);
     const isAlone = guri.pair(path)?.some(({ model, password }) => !model && !password); // the other one lost their access
@@ -61,7 +60,7 @@ export function createOffers(guri) {
     guri.sessions.needOpen(who, bots);
     guri.needAccounts(person, bots);
     const inside = pathFrom(guri, guri.pathOf(`@${other}`, person), goal);
-    const made = guri.chats.ask(inside, person, goal, { text: goal.replace(/^\//, " /"), from: channel, offered: offer.offered, mine, place: { id: channel, path } });
+    const made = guri.chats.ask(inside, person, goal, { text: goal.replace(/^\//, " /"), from: channel, isLinked: true, offered: offer.offered, mine, place: { id: channel, path } });
     if (offer.until) guri.editChannel(made, { deadline: deadlineOf(offer.until) }, person);
     return made;
   }
@@ -116,8 +115,18 @@ export function createOffers(guri) {
       return { join: channel };
     },
 
-    /** The plugins that can hear a channel, with who has each one `on` there, and whether it `hears`. */
-    of: (channel) => hearers().map(({ plugin, help }) => ({ plugin, title: guri.plugins.about(plugin).title, help, on: yesesIn(channel, plugin).map(({ author }) => author), hears: Boolean(hearsSince(channel, plugin)) })),
+    /** The plugins that can hear a channel, with its `people`, who of them has each one `on`, and whether it `hears`. */
+    of: (channel, said) => hearers().map(({ plugin, help }) => {
+      const yeses = yesesIn(channel, plugin, said);
+      return { plugin, title: guri.plugins.about(plugin).title, help, people: peopleIn(guri.channelPath(channel)), on: yeses.map(({ author }) => author), hears: Boolean(hearsSince(channel, plugin, yeses)) };
+    }),
+
+    /** The same for several channels, by channel, only where there are several people. */
+    inEach(channels) {
+      if (!hearers().length) return new Map();
+      const said = Map.groupBy(guri.find("m.content ->> '$.hears' IS NOT NULL"), ({ channel }) => channel);
+      return new Map(channels.map(({ id }) => [id, this.of(id, said.get(id) ?? [])]).filter(([, [{ people }]]) => people.length > 1));
+    },
 
     turn(channel, plugin, on, person) {
       if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
