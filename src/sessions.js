@@ -23,6 +23,8 @@ const newSecret = () => randomBytes(32).toString("base64url");
 export class Sessions {
   /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each name and of each address, and until when they wait */
   waits = new Map();
+  /** @type {Map<string, number>} how many times each person lost their access since the gateway opened */
+  removals = new Map();
   turn = Promise.resolve();
   inLine = 0;
   /** @type {(ids: number[]) => void} called with the sessions that were closed */
@@ -59,12 +61,15 @@ export class Sessions {
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
     const until = Math.max(...keys.map((key) => this.waits.get(key)?.until ?? 0));
     if (until > now) throw new Fatal(`too many tries. Wait ${Math.ceil((until - now) / 1_000)} s and try again`, 429);
+    const removals = this.removals.get(name); // one that comes while the password is checked wins
     const checked = this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
       const hash = this.guri.agent(name)?.password ?? (this.nobody ??= await Bun.password.hash(newSecret()));
       if (!password || !await Bun.password.verify(String(password), hash)) return false;
       await this.guri.unlock(name, String(password));
-      return true;
+      if (this.removals.get(name) === removals) return true;
+      this.guri.unlocked.delete(name);
+      return false;
     });
     fail(keys[0]); // only once it is in line, or a stranger could fill the memory with names
     const right = await checked;
@@ -172,6 +177,12 @@ export class Sessions {
   async setPassword(name, { password, code, old }, who) {
     const { guri } = this;
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
+    const removals = this.removals.get(name);
+    const checkAccess = () => {
+      if (this.removals.get(name) === removals) return;
+      guri.unlocked.delete(name);
+      throw new Fatal(`${name} lost their access meanwhile. Ask for an invitation`, 403);
+    };
     if (code) {
       const [invite] = guri.sql("SELECT code, agent AS name FROM invites WHERE code = ? AND expires > ?", hashOf(code), Date.now());
       if (!invite || (invite.name ?? name) !== name) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
@@ -184,9 +195,12 @@ export class Sessions {
       await this.verify(name, old, who.address);
     }
     await this.alone(async () => {
-      guri.editPassword(name, await Bun.password.hash(String(password)), name);
+      const hash = await Bun.password.hash(String(password));
+      checkAccess();
+      guri.editPassword(name, hash, name);
       await guri.rekey(name, String(password));
     });
+    checkAccess();
     const mine = who.person === name ? who.screen : undefined;
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
@@ -208,6 +222,7 @@ export class Sessions {
     const { guri } = this;
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
+    this.removals.set(name, (this.removals.get(name) ?? 0) + 1);
     guri.editPassword(name, null, by);
     guri.sql("DELETE FROM invites WHERE agent = ?", name);
     guri.bridges.forget(name);
