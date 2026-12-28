@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js, what a favorite is in favorites.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent, and the name, the color and the picture of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js, what a favorite is in favorites.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, all the ones of a screen in palette.js, what a conversation shows in thread.js, who is an agent, and the name, the color and the picture of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
@@ -12,7 +12,7 @@ import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView } from "./view.js";
 import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
-export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf } from "./view.js";
+export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf, wayTo } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -37,6 +37,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, placeIn, saidApart } from "./panel.js";
+export { colorsIn, isPalette, tryColors } from "./palette.js";
 export { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "./shades.js";
 export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
@@ -363,8 +364,9 @@ export function createApp(where, { state, quit }) {
   async function login(attempt) {
     if (attempt.token) gateway.token = attempt.token;
     else {
-      if (attempt.code) await gateway.call("PUT /agents/:name/password", attempt);
-      await gateway.call("POST /sessions", attempt);
+      // An invitation can be used by a screen that closed before the answer: who has the password that was chosen then goes on.
+      const used = attempt.code && await gateway.call("PUT /agents/:name/password", attempt).then(() => undefined, (error) => { if (error.status === 403) return error; throw error; });
+      await gateway.call("POST /sessions", attempt).catch((error) => { throw used && error.status === 401 ? used : error; });
     }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });
@@ -423,8 +425,7 @@ export function createApp(where, { state, quit }) {
   }
 
   const app = {
-    state,
-    login,
+    state, login,
     /** Closes the session and the screen. */
     quit() {
       closed = true;

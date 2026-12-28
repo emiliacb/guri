@@ -153,14 +153,20 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("the wiki opens its list, and with no pages there is what makes one", () => {
+test("the wiki opens its start, whose rows go to their pages, and with no pages there is what makes one", () => {
   app.can = () => true;
   center.open("GET /wiki");
   expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "Choose one at the left.", adds: [] });
   expect(did).toEqual([]);
   const { pages } = data["GET /wiki"];
-  data["GET /wiki"].pages = [];
-  expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });
+  data["GET /wiki"].start = [{ title: "Opened lately", rows: [{ channel: 6, title: "Trip", text: "" }] }];
+  expect(center.shown()).toMatchObject({ note: "", start: [{ title: "Opened lately" }], under: "" });
+  expect(center.stops().map(({ id }) => id)).toEqual(["row 0 0"]); // it is no page: there is nothing to edit
+  center.run("row 0 0");
+  expect(did.splice(0)).toEqual(["go 6"]);
+  Object.assign(data["GET /wiki"], { pages: [], start: [] });
+  center.open("GET /wiki");
+  expect(center.shown()).toMatchObject({ kind: "places", note: "There are no pages yet.", failed: false });
   press("enter");
   expect(center.naming().hint).toBe("name of the page");
   data["GET /wiki"].pages = pages;

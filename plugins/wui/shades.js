@@ -1,4 +1,4 @@
-/** The chooser of a color: one surface with all of them, and the little animal of its person in the one that is chosen. */
+/** The chooser of a color: one surface with all of them, and the one that is chosen, on the little animal of its person if it is of one. */
 import { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "/ui.js";
 import { paintAnimal } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -11,7 +11,7 @@ export function createShades() {
   const save = button("save", "button small-button primary", "Save");
   const content = element("ui-popover-content", "popup shader", surface, element("div", "buttons", animal, save));
   const popover = element("ui-popover", "", content);
-  let place, who, chosen, done;
+  let place, who, sees, chosen, done;
 
   for (const [name, value] of Object.entries({ align: "end", side: "bottom", "initial-focus": ".shades", "final-focus": "none", "aria-label": "Choose a color" })) content.setAttribute(name, value);
   surface.style.background = `linear-gradient(rgb(255 255 255 / ${VEIL}), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, rgb(0 0 0 / ${VEIL})), linear-gradient(90deg, ${HUES.join(", ")})`;
@@ -24,7 +24,8 @@ export function createShades() {
     surface.style.setProperty("--down", place[1]);
     handle.style.background = color;
     surface.ariaValueText = color;
-    paintAnimal(animal, who, color);
+    if (who) paintAnimal(animal, who, color);
+    sees?.(color);
   }
 
   function follow({ clientX, clientY }) {
@@ -51,10 +52,12 @@ export function createShades() {
   save.addEventListener("click", end);
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value) done(chosen); });
 
-  /** @returns {Promise<string | undefined>} nothing if the person left it as it was */
-  return ({ who: whose, color, from }) => new Promise((resolve) => {
-    [who, chosen, done] = [whose, undefined, resolve];
+  /** @param {{ who?: string, color: string, from: HTMLElement, sees?: (color: string) => void }} given `sees` gets each color that the person goes through @returns {Promise<string | undefined>} nothing if the person left it as it was */
+  return ({ who: whose, color, from, sees: seen }) => new Promise((resolve) => {
+    [who, sees, chosen, done] = [whose, undefined, undefined, resolve];
+    animal.hidden = !whose;
     show(placeOf(color));
+    sees = seen; // the first place is only the closest one to what there is
     popover.api.open({ anchor: from });
   });
 }

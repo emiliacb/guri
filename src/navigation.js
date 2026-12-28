@@ -349,8 +349,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
-  /** Whether there is nothing to choose in the center, and so its keys are for its column. */
-  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places");
+  /** Whether there is nothing to choose in the center, and so its keys are for its column, or nothing more before the one that is below it. */
+  function goesToColumn(key) {
+    const [view, last, column] = [center.shown(), center.stops().at(-1), sides.column()];
+    if (!last) return view && (column?.isBeside || view.kind === "places");
+    return key === "down" && view?.kind === "places" && !view.isBeside && column?.hasRows && center.chosen() === last.id;
+  }
 
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
@@ -388,7 +392,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       removeSticker(word.slice(1, -1));
       return true;
     }
-    if (goesToColumn() && (STEP[key] || key === "enter")) {
+    if (goesToColumn(key) && (STEP[key] || key === "enter")) {
       sides.enter("column");
       return true;
     }
@@ -524,6 +528,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       release();
       go(channel);
     },
+    /** A click on the part of a name that a view keeps. */
+    openView: (path) => { release(); center.open(path); },
     /** A click on what opened() gives: it goes to the channel of one that has it, and opens or closes the others in their place. */
     pressOpened(one) {
       release();

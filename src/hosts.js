@@ -1,12 +1,12 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `people`, who can use it now, if it is not everybody, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
+ * `people`, who can use it now, if it is not everybody, `called`, the name of its computer, or the one of each person, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails nothing runs: it
  * never goes to another one by itself. One that is not there anymore is as if the message said none.
  */
 import { Fatal, opens } from "./db.js";
-import { heardPath, underOf } from "./outside.js";
+import { heardPath, programsOf, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const NAME = /^host\/([^/]+)\/run$/;
@@ -30,18 +30,20 @@ export function computerOf(key) {
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
   let people = new Map(); // by host
+  let called = new Map(); // by host, what `host/<name>/called` says
   let absent = new Map(); // by host, what `host/<name>/missing` says
   let looking; // the timer that asks it again
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
-  const all = () => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
+  const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
-    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
+    const its = called.get(name);
+    return { name, title: (typeof its === "string" ? its : its?.[person]) || (title ?? name), owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
-  const find = (name) => all().find((one) => one.name === name);
-  const titleOf = (name) => find(name)?.title ?? name;
+  const find = (name, person) => all(person).find((one) => one.name === name);
+  const titleOf = (name, person) => find(name, person)?.title ?? name;
   /** The ones that a person can use. */
-  const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
+  const of = (person) => guri.can({ person }, "member") ? all(person).filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
 
   /** The place where the last tool of an agent of a channel ran for a person, while its computer is there: it has their repository and their files. */
   function workedIn(person, { id }) {
@@ -75,7 +77,7 @@ export function createHosts(guri) {
 
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
-    const found = find(name);
+    const found = find(name, person);
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     if (!name) throw new Fatal("there is no isolated place that can be used now, so nothing runs. The computers of the settings say how to have one");
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
@@ -94,7 +96,7 @@ export function createHosts(guri) {
     all, of, find, titleOf, usual, check, hostOf, forChats, isUsable,
     async readPeople() {
       const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
-      [people, absent] = await Promise.all([asked("people"), asked("missing")]);
+      [people, called, absent] = await Promise.all([asked("people"), asked("called"), asked("missing")]);
       // A program can be closed or opened at any time, and nothing says it.
       clearTimeout(looking);
       if (absent.size && !guri.stopped) looking = setTimeout(() => readMachines(guri), LOOK_MS).unref();
@@ -127,7 +129,7 @@ export function createHosts(guri) {
       const set = of(person).find(({ name }) => name === wanted);
       if (!set?.missing) return undefined;
       const used = usual(person, place);
-      return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used) };
+      return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used, person) };
     },
     /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. If it is nowhere it says it once to each person, and again when a place that they had since then cannot be used either, with the way to where it is solved. It returns the message. */
     explain(message, person, name, bot) {
@@ -288,6 +290,7 @@ export function hostsPaths(guri) {
       return { closing: guri.stopped };
     } },
     "agent/heard": heardPath,
+    "agent/programs": { by: "plugin", help: "the programs that a machine has to have for the agents that are one, as their plugins say them", run: () => programsOf(guri) },
     "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
@@ -296,7 +299,7 @@ export function hostsPaths(guri) {
         if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
         const host = guri.hosts.hostOf(who);
         if (!guri.hosts.isUsable(host, who.starter ?? who.person)) {
-          const { title = host, missing } = guri.hosts.find(host) ?? {};
+          const { title = host, missing } = guri.hosts.find(host, who.starter ?? who.person) ?? {};
           const why = !host ? "there is no isolated place that can be used" : missing ? `${title} cannot be used: ${missing}` : `${host} is not there anymore`;
           return { text: `Your commands do not run now: ${why}. The rest goes on as always: answer and talk. Say it only if what they ask for needs a command: they solve it in the settings, in Computers.`, commands: "nowhere" };
         }

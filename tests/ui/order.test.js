@@ -227,7 +227,7 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   const are = (...wanted) => until(() => favorites().join() === wanted.join(), () => `${favorites()} and not ${wanted}\n${terminal.seen()}`);
   for (const id of [sales, website]) putFavorite(guri, id, false);
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
-  await until(() => terminal.listed().filter((row) => row === "#sales").length === 1);
+  await until(() => !terminal.listed().includes("Favorites"), terminal.seen); // it goes away without rows, and the others change of place
   const lift = async () => { // Favorites is there only while something is carried
     await terminal.press(PRESS(at("helper")), MOVE(at("#sales")));
     await until(() => terminal.seen().includes("Favorites"));
@@ -339,7 +339,11 @@ describe.skipIf(!findProgram())("in the window", () => {
     const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
     for (const channel of ids(["sales", "website"])) putFavorite(guri, channel);
     guri.onChange();
-    await until(async () => (await rows()).filter(({ name }) => name === "#website").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
+    await until(async () => {
+      const names = (await rows()).map(({ name }) => name);
+      const inside = names.slice(names.indexOf("Favorites") + 1, names.indexOf("Channels"));
+      return ["#sales", "#website"].every((name) => inside.includes(name)) && !(await desktop.ask({})).moves;
+    }, desktop.shown);
     const kept = favorites().map((id) => id === ids(["sales"])[0] ? "sales" : "website");
     await pull(`#${kept[1]}`, `#${kept[0]}`, -4);
     await isKept(kept.toReversed());
@@ -352,7 +356,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     const are = (wanted) => until(() => favorites() === wanted, () => `${favorites()} and not ${wanted}`);
     for (const channel of ids(["sales", "website"])) putFavorite(guri, channel, false);
     await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
-    await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
+    await until(async () => !(await rows()).some(({ name }) => name === "Favorites") && !(await desktop.ask({})).moves, desktop.shown);
     const [row, title] = ["helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));
     const from = row(await rows());
     await desktop.ask({ do: "down", x: from.x, y: from.y });

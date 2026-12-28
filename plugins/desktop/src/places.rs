@@ -226,6 +226,9 @@ pub struct Side {
     /// The last one that there was, which is seen until it goes.
     pub tree: Option<Value>,
     pub end: Spring,
+    /// The line between its links and its lists, and how much of it is seen.
+    pub divider: Spring,
+    pub shade: Spring,
     /// What its parts need, and what they have while something moves.
     pub tall: f32,
     pub drawn: f32,
@@ -236,11 +239,13 @@ pub struct Side {
     pub most: f32,
     pub out_at: Live<[f32; 2]>,
     pub end_at: Live<[f32; 2]>,
+    pub divider_at: Live<[f32; 2]>,
+    pub divider_shade: Live<f32>,
 }
 
 impl Side {
     fn new() -> Self {
-        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]) }
+        Self { open: false, over: false, wide: 264.0, out: Spring::new(0.0, 0.1), give: Spring::new(0.0, 0.1), is_in: false, tree: None, end: Spring::new(0.0, 0.1), divider: Spring::new(0.0, 0.1), shade: Spring::new(0.0, 0.01), tall: 0.0, drawn: 0.0, at: 0.0, seen: 0.0, roll: None, most: 0.0, out_at: Live::new([0.0; 2]), end_at: Live::new([0.0; 2]), divider_at: Live::new([0.0; 2]), divider_shade: Live::new(0.0) }
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
@@ -363,8 +368,14 @@ impl Places {
 
     /// Where what scrolls in a sidebar starts.
     pub fn top(&self, side: usize) -> f32 {
-        let has_faces = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| group.bare && group.front == "agents");
-        if side == 1 && (!self.sides[1].over || has_faces()) { BARE } else { TOP }
+        let is_lined = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| !group.bare || group.front == "agents");
+        if side == 1 && (!self.sides[1].over || is_lined()) { BARE } else { TOP }
+    }
+
+    /// What the button of a sidebar over the conversation takes of the line of its first title.
+    pub fn taken(&self, group: &Group) -> f32 {
+        let is_first = group.side == 1 && self.groups.iter().find(|one| one.side == 1).is_some_and(|one| one.ids == group.ids);
+        if is_first && self.sides[1].over { BUTTON + GAP } else { 0.0 }
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
@@ -437,7 +448,7 @@ impl Places {
                 self.keys += 1;
                 Part::new(self.keys, group.clone())
             });
-            let tabs = tabs_of(&group, room);
+            let tabs = tabs_of(&group, room - self.taken(&group));
             let coming = (group.ids.len() > 1).then(|| group.ids.iter().find(|id| self.is_flying(id)).cloned()).flatten();
             if coming != part.coming {
                 if let Some(before) = part.coming.take().filter(|before| !group.has(before)) {

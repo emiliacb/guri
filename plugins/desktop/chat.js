@@ -8,9 +8,9 @@ import { composerTree, machineTree, placeTree } from "./composer.js";
 import { createDraft } from "./draft.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { col, part, row } from "./elements.js";
+import { away, col, part, row } from "./elements.js";
 import { awayTree, noticeTree } from "./notices.js";
-import { finderTree, listTree } from "./finder.js";
+import { SEARCH, finderTree, listTree, searchTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { FORMAT_KEYS, createFormat } from "./format.js";
 import { goalTree, headerTree } from "./header.js";
@@ -125,23 +125,29 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     return words && !navigation.small()?.place && noticeTree(words, { isDone: !state.notice });
   }
 
+  /** The key of what the field that finds a channel opens next to, which is "search" for the one of the header. */
+  const placeOf = (now) => now.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place");
+  const isSearch = () => Boolean(small?.place) && !small.list && placeOf(small) === "search";
+  const finding = () => isSearch() ? SEARCH : "find";
+
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
     const now = navigation.small();
     if (now === small && now?.turn === turn) return;
     turn = now?.turn;
-    if (now && now === small) return void window.write("find", now.start);
+    if (now && now === small) return void window.write(finding(), now.start);
     window.forget("find", "naming");
+    if (isSearch()) window.write(SEARCH, "");
     isWhole = Boolean(now) && !now.start && !now.over;
-    if (now) window.write(now.place ? "find" : "naming", now.start);
-    focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
+    if (now) window.write(now.place ? finding() : "naming", now.start);
+    focus = now ? now.place ? finding() : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     if (!now) from = undefined;
   }
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, small.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text, breadth) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
@@ -216,7 +222,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, room, draw: conversation, inside: () => placesRows(app, shift, navigation.sidebar("column", true)) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
-        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), column: column && { ...column, isNarrow: state.isNarrow, goesBack: navigation.center.goesBack() }, filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
+        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), column: column && { ...column, isNarrow: state.isNarrow, goesBack: navigation.center.goesBack() }, filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }), room }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },
@@ -341,15 +347,15 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       from = at;
       navigation.seek(start ?? undefined);
     },
-    step: (by) => navigation.type(window.field("find").text, by),
+    step: (by) => navigation.type(window.field(finding()).text, by),
     near(i) {
       reached = `word ${i}`; // it is seen already
       navigation.near(i);
     },
-    found: () => navigation.finish(window.field("find").text),
+    found: () => navigation.finish(window.field(finding()).text),
     leave: () => navigation.leave(),
     unpiece: (at) => navigation.drop(at),
-    complete: () => navigation.complete() || navigation.type(window.field("find").text, 1), // without an operator to complete, Tab goes down
+    complete: () => navigation.complete() || navigation.type(window.field(finding()).text, 1), // without an operator to complete, Tab goes down
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
@@ -357,6 +363,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       again(id);
       navigation.open(id);
     },
+    view: navigation.openView,
     home: navigation.home,
     adds: () => navigation.center.ask(),
     settings: () => settings.open(),
@@ -498,7 +505,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
-    if (said.typed === "find") navigation.type(said.text);
+    if (small?.place && said.typed === finding()) navigation.type(said.text);
     if (said.asks) void previews.answer(said.asks);
     if (said.format) format.hear(said.format);
     if (said.typed === NOTE) writing.wrote();

@@ -2,7 +2,7 @@
  * What a person sees, as rows: what GET /channels, /agents and /messages answer, and what GET /events sends again each
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
-import { keysOf, sidebarsOf } from "./config.js";
+import { colorsOf, keysOf, sidebarsOf } from "./config.js";
 import { SAVED, WORKING, opens } from "./db.js";
 import { viewWith } from "./favorites.js";
 import { sizesIn } from "./gateway.js";
@@ -136,7 +136,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: views().map((view, order) => ({ id: view.path, ...view, order })),
     },

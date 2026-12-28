@@ -200,8 +200,8 @@ test("what goes to another place is big enough for a finger, also in the header"
 test("what a finger presses answers at once, without selecting its text", async () => {
   await openSide("left");
   await still();
-  const pressed = () => value(`getComputedStyle(${seen("#left .channel .open")}).backgroundImage`);
-  expect(await pressed()).toBe("none");
+  const pressed = () => value(`getComputedStyle(${seen("#left .channel .open")}).backgroundColor`);
+  const before = await pressed();
   const press = async (states) => { // a touch of these tests does not make anything :active
     const { root } = await cdp("DOM.getDocument");
     const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "#left .channel .open" });
@@ -210,7 +210,7 @@ test("what a finger presses answers at once, without selecting its text", async 
   await cdp("DOM.enable");
   await cdp("CSS.enable");
   await press(["active"]);
-  expect(await pressed()).not.toBe("none");
+  expect(await pressed()).not.toBe(before);
   await press([]);
   expect(await value(`getComputedStyle(${seen("#left .channel .open")}).userSelect`)).toBe("none");
   await tap("#left .hide");
@@ -307,7 +307,7 @@ test("a page that was made bigger moves to the sides with a finger, and does not
 test("a phone that is on its side leaves all its width to the conversation, and a tablet does not", async () => {
   const left = async () => (await boxOf("#conversation")).left;
   await size(844, 1100);
-  await until(async () => await left() === 248, "it is beside the conversation");
+  await until(async () => await left() === 264, "it is beside the conversation");
   await size(844, 390);
   await until(async () => await left() === 0, "it is a drawer");
   await size(390, 760);
@@ -521,6 +521,13 @@ test("nothing is over the end of a long line of a message without a name", async
   for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
   await has("#thread .exchange:last-child .message.again:last-child .text", "middle one");
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
+});
+
+test("the first title of the right sidebar has all the width of a phone, where nothing is over it", async () => {
+  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, with: "agents" }, { person: "emilia" });
+  await openSide("right");
+  await until(() => value('document.querySelectorAll("#right .part-top.first .part-tab").length === 3'), "they are together");
+  expect(await value('[...document.querySelectorAll("#right .part-top.first .part-tab")].filter((one) => !one.querySelector(".name")).length')).toBe(0); // none is only its icon
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
