@@ -10,12 +10,16 @@ describe.skipIf(!findProgram())("Search", () => {
   const { ask, key, nodes, write } = desktop;
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   const find = async (is) => all((await ask({ tree: true })).tree).find(is)?.bounds;
-  const wide = async () => (await find(({ role }) => role === "dialog"))?.[2];
-  const isOpen = () => nodes().some((node) => node.key === "finder");
+  /** The box of the field, closed or open. */
+  const box = () => find(({ role, name }) => (role === "dialog" && name === "Search") || (role === "button" && name === "Search…"));
+  const isOpen = () => nodes().some((node) => node.key === "finds");
+  const right = ([x, , w]) => Math.round(x + w);
+  const isBetween = (now, field, panel) => [2, 3].every((i) => now[i] > field[i] + 0.15 * (panel[i] - field[i]) && now[i] < panel[i] - 0.15 * (panel[i] - field[i]));
+  const rest = () => ask({ pass: 1500 });
   async function open(how = "keys") {
     if (how === "keys") await key("cmd+k");
     else {
-      const [x, y, w, h] = await find(({ name }) => name === "Search…");
+      const [x, y, w, h] = await box();
       for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 });
     }
     await until(isOpen);
@@ -40,43 +44,54 @@ describe.skipIf(!findProgram())("Search", () => {
     desktop.close();
   });
 
-  test.each(["mouse", "keys"])("is seen while it opens and closes with the %s, and has the letters that are typed at once", async (how) => {
+  test.each(["mouse", "keys"])("its field grows from its place with the %s, and has the letters that are typed at once", async (how) => {
+    const field = await box();
+    const one = () => nodes().filter(({ key: name }) => name === "search").length + nodes().filter(({ key: name }) => name === "searched").length;
+    expect(one()).toBe(2); // the box and its field, in the two states
+    await open(how);
+    expect(one()).toBe(2);
+    expect((await box()).map(Math.round)).toEqual(field.map(Math.round));
+    await ask({ pass: 120 });
+    const half = await box();
+    await rest();
+    const panel = await box();
+    expect([panel[2], isBetween(half, field, panel), right(half), right(panel)]).toEqual([520, true, right(field), right(field)]);
+    await close();
+    await ask({ pass: 80 });
+    expect((await box())[2]).toBeLessThan(half[2]); // it closes faster
+    await rest();
+    expect(await box()).toEqual(field);
+
     await open(how);
     await write("sal");
-    expect((await ask({ frames: 2 })).moves).toBe(true);
     await desktop.sees("Create #sal");
-    expect((await ask({ frames: 30 })).moves).toBe(false);
     await close();
-    expect((await ask({ frames: 1 })).moves).toBe(true);
-    expect((await ask({ frames: 30 })).moves).toBe(false);
+    await rest();
   });
 
   test("turns around halfway from where it is", async () => {
+    const field = await box();
     await open();
-    await ask({ frames: 20 });
-    const whole = await wide();
+    await ask({ pass: 60 });
+    const opening = await box();
     await close();
-    await ask({ frames: 1 });
+    expect((await box())[2]).toBeGreaterThan(opening[2] * 0.9);
+    await ask({ pass: 60 });
+    const closing = await box();
+    expect([closing[2] > field[2], closing[2] < opening[2] + 60]).toEqual([true, true]);
     await open();
-    const halfway = await wide();
-    expect([halfway > whole * 0.94, halfway < whole]).toEqual([true, true]);
-    await ask({ frames: 1 });
-    expect(await wide()).toBeGreaterThan(halfway);
-    await ask({ frames: 20 });
-    expect(await wide()).toBe(whole);
+    expect((await box())[2]).toBeLessThan(400);
+    await rest();
+    expect((await box())[2]).toBe(520);
     await close();
-    await ask({ frames: 20 });
+    await rest();
   });
 
   test("only fades with less motion", async () => {
     await ask({ do: "still" });
     await open();
-    await ask({ frames: 20 });
-    const whole = await wide();
+    expect([(await box())[2], (await ask({ frames: 1 })).moves]).toEqual([520, true]);
     await close();
-    expect((await ask({ frames: 1 })).moves).toBe(true);
-    await open();
-    expect(await wide()).toBe(whole);
-    await close();
+    expect((await box())[2]).toBe(200);
   });
 });

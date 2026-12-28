@@ -28,7 +28,7 @@ test("the search opens from anywhere, also from the settings, and Escape goes ba
   await hear({ act: ["settings"] });
   await sees("How others see you here");
   await key("cmd+k");
-  await until(() => focus() === "find");
+  await until(() => focus() === "searched");
   expect(shown()).not.toContain("How others see you here");
   await key("escape");
   await until(() => focus() === "draft");
@@ -182,7 +182,7 @@ test("another main key changes them all", async () => {
   await key("escape");
   expect(await key("cmd+k")).toBe(false);
   await key("alt+k");
-  await until(() => focus() === "find");
+  await until(() => focus() === "searched");
 });
 
 test.skipIf(!findProgram())("the right sidebar over the conversation leaves the keys in the field", async () => {

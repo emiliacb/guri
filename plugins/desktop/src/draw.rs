@@ -214,6 +214,9 @@ impl Drawing<'_> {
         if is(node, "secret") {
             made = made.secure();
         }
+        if is(node, "idle") {
+            made = made.inert();
+        }
         let (edited, typed) = (name.clone(), name.clone());
         made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
         if name == NOTE {
@@ -408,6 +411,9 @@ impl Drawing<'_> {
         }
         if node.get("cuts").and_then(Value::as_bool).is_some_and(|cuts| cuts || self.ui.by_keys) {
             made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
+        }
+        if is(node, "raised") {
+            made = made.raise();
         }
         if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
             made = made.mount_whole();
