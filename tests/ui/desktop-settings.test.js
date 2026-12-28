@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
+import { placeOf, shadeAt, stepIn } from "../../src/shades.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -64,14 +65,47 @@ test("a long text is written in its place", async () => {
   await sees("I make pages");
 });
 
-test("a color is chosen with a dot, or with another that is written", async () => {
+test("a color is chosen with a dot, or in a surface that shows it on the little animal", async () => {
   const dot = desktop.nodes().find(({ key: name }) => name?.startsWith("dot "));
   await press(dot.key);
   await until(() => guri.agent("emilia").color === dot.fill);
+  const at = () => desktop.nodes().find(({ key: name }) => name === "shade surface")?.label;
+  const animals = () => desktop.nodes().filter(({ name }) => name?.startsWith("critter")).map(({ name }) => name.split(" ")[1]);
   await press("Another: Color");
-  await write("#ff8800");
+  expect(at()).toBe(`Color: ${shadeAt(placeOf(dot.fill))}`);
+  const node = (is) => desktop.nodes().find(is);
+  expect(node(({ behind }) => behind).behind).toBe(node(({ key: name }) => name === "shades").over.key); // or what is behind takes the mouse
+  for (const [step, x] of [["down", 0.1], ["move", 0.75], ["up", 0.75]]) await desktop.hear({ act: ["shade"], step, at: [x, 0.5] });
+  expect([at(), animals().includes(shadeAt([0.75, 0.5]))]).toEqual([`Color: ${shadeAt([0.75, 0.5])}`, true]);
+  await key("escape");
+  expect([at(), guri.agent("emilia").color]).toEqual([undefined, dot.fill]); // it stays as it was
+  await sees("How others see you here");
+  await press("Another: Color");
+  await desktop.hear({ act: ["shade"], step: "down", at: [0.25, 0.5] });
+  await key("right");
+  await key("up");
   await key("enter");
-  await until(() => guri.agent("emilia").color === "#ff8800");
+  const next = shadeAt(stepIn(stepIn([0.25, 0.52], "right"), "up"));
+  await until(() => guri.agent("emilia").color === next);
+  expect(at()).toBeUndefined();
+});
+
+test("a gear opens the view of a plugin, which is in the menu while it is on", async () => {
+  await press("section plugins");
+  await press("Options: Wiki");
+  await sees("Open pages in");
+  await key("escape");
+  await sees("What guri has besides its core");
+  await press("section plugins/wiki");
+  await sees("Open pages in");
+  expect(desktop.nodes().some(({ label }) => label === "Back to Plugins")).toBe(false);
+  await press("section plugins");
+  const has = (name) => desktop.nodes().some(({ key: one }) => one === name);
+  await press("Wiki: Wiki");
+  await until(() => !has("section plugins/wiki") && !has("gear plugins/wiki"));
+  await press("Wiki: Wiki");
+  await until(() => has("section plugins/wiki") && has("gear plugins/wiki"));
+  await press("section profile");
 });
 
 test("what is wrong is said in the dialog, which stays open", async () => {
