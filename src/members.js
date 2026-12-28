@@ -12,6 +12,13 @@ export function createMembers(guri) {
 
   const takesOut = (person, name, by) => name === person || guri.people.isUnder(person, name) || (by === person && guri.can({ person }, "member"));
 
+  /** Throws if one of those channels would be left with nobody who can read it: nobody could get into it again. */
+  function checkLast(name, paths, why) {
+    const isAlone = (path) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && guri.isIn(other.name, path));
+    const last = paths.find((path) => (guri.isPrivate(path) || (guri.sealed && !guri.byItself(path))) && isAlone(path));
+    if (last) throw new Fatal(why(last), 409);
+  }
+
   /** One line in the channel, from who did it. `by` is the person who asked for it. */
   const say = (channel, author, person, text, more) => guri.dispatch({ channel, author, content: { text, system: true, by: person, ...more, ...(author !== person && { sent: true }) } });
 
@@ -47,6 +54,17 @@ export function createMembers(guri) {
       return `Added ${name} to ${path}.`;
     },
 
+    /** Takes a person out of every channel, together with the change that asks for it. Their private conversations stay theirs. */
+    leaveAll(name, save) {
+      const paths = guri.channelRows().map(({ path }) => path).filter((path) => !guri.pair(path) && guri.isIn(name, path));
+      checkLast(name, paths, () => `${name} is the last one who can read a private channel, and a guest loses the channels where they are. The owner can open it to others first, in config.json`); // its name is not for who asks
+      guri.locks.together(() => {
+        guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?", name);
+        if (guri.sealed) guri.locks.leave(name);
+        save();
+      });
+    },
+
     /** A person leaves a channel and the ones inside it, but not the private ones, which have their own people. Who added them can take them out, and an admin who has a role above theirs. */
     remove(channel, name, { person, by }) {
       const path = guri.channelPath(channel);
@@ -56,9 +74,7 @@ export function createMembers(guri) {
       if (isInAbove(name, path)) throw new Fatal(`${name} is there because of #${above(path)}, which is the one to leave`, 409);
       const isApart = (one) => one !== path && (guri.fenced(one) || isApart(above(one)));
       const gone = guri.channelRows().filter((one) => `${one.path}/`.startsWith(`${path}/`) && !isApart(one.path));
-      const isAlone = (one) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && guri.isIn(other.name, one.path));
-      const last = gone.find((one) => (guri.isPrivate(one.path) || (guri.sealed && !guri.byItself(one.path))) && isAlone(one));
-      if (last) throw new Fatal(`${name} is the last one who can read #${last.path}: nobody could get into it again`, 409);
+      checkLast(name, gone.map((one) => one.path), (last) => `${name} is the last one who can read #${last}: nobody could get into it again`);
       guri.locks.together(() => {
         for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
         if (guri.sealed) guri.locks.leave(name);
@@ -86,6 +102,7 @@ export const membersPaths = (guri, { channelOf, nameOf, personOf, actorOf, check
     call: "{channel, name?}: only when who asks wants it, takes them out of a channel, or with name another person that they added, or one with a role below theirs if they are an admin. In a private channel only a person does it, in its options.",
     run({ channel, name }, who) {
       const id = channelOf(channel, who);
+      if (who.tool && guri.people.isGuest(personOf(who))) throw new Fatal("a guest cannot come back alone, so only they leave a channel, in its options", 403);
       if (who.tool && guri.isPrivate(guri.channelPath(id))) throw new Fatal("in a private channel only a person can take somebody out, in its options", 403); // what the agent read could have asked for it
       return guri.members.remove(id, nameOf(name ?? personOf(who)), { person: personOf(who), by: actorOf(who) });
     },

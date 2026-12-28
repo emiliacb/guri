@@ -63,7 +63,7 @@ export function createPaths(guri) {
   const reach = (named, who) => {
     const here = guri.channelPath(who.channel);
     const path = named ? guri.pathOf(named, who.starter ?? who.person) : here;
-    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(who.bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
+    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(who.bot, here).includes(path)) throw guri.people.missing(who.starter ?? who.person, `you cannot use ${path} here`);
     return path;
   };
   /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
