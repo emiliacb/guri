@@ -16,7 +16,7 @@ const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), 
 const scripts = files.filter(({ path }) => path.endsWith(".js") && !made(path));
 
 const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, "").replace(/^\s*(\/\/|--).*$/gm, "");
-const importsOf = (code) => [...code.matchAll(/^import (?:(.+?) from )?"(.+?)"/gm)].map(([, names = "", from]) => ({ names, from }));
+const importsOf = (code) => [...code.matchAll(/^import (?:.+? from )?"(.+?)"/gm)].map(([, from]) => ({ from }));
 /** The files where something is wrong, to see them all at once. */
 const wrong = (list, check) => list.filter(check).map(({ path }) => path);
 
