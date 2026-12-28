@@ -44,6 +44,9 @@ export function shownName(app, name, at) {
   return everybody.some((one) => one.name !== name && [one.name, one.fullname ?? ""].some((other) => foldOf(other) === same)) ? `${shown} ${userName(name)}` : shown;
 }
 
+/** A private conversation as it is stored, however the user name of who it is with was written. */
+export const storedAs = (place) => place.replace(/^@[^/]+/, (user) => user.toLowerCase());
+
 /** A place where it is only read: a private conversation has the name that is shown of who it is with, and a page is its title. */
 export function shownPlace(app, place) {
   const [first, ...inside] = place.split("/");

@@ -94,21 +94,21 @@ test("each person has their own folders, and deleting one leaves its files", asy
   await share("ana", "terminal");
   const [file] = await rows(ana);
   await ana.ask(`POST /files/${file.id}/move`, { folder: "Trips/lisbon" });
-  expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["trips", "lisbon", "secret-plan.txt"]]);
+  expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["Trips", "lisbon", "secret-plan.txt"]]);
   expect((await rows(emilia)).map(({ title }) => title)).toEqual(["secret-plan.txt"]);
-  expect((await ana.ask("GET /files")).rows.map(({ title, facts }) => [title, facts])).toEqual([["trips", ["", "", "1 file"]]]);
+  expect((await ana.ask("GET /files")).rows.map(({ title, facts }) => [title, facts])).toEqual([["Trips", ["", "", "1 file"]]]);
 
   const [trips] = await rows(ana);
   const id = folderId(trips);
   const change = (name) => ana.ask(`PATCH /files/folders/${id}`, { name });
   await ana.ask("POST /files/folders", { name: "other" });
   await expect(change("other")).rejects.toThrow("already a folder");
-  await expect(change("a/b")).rejects.toThrow("can only have");
+  await expect(change("a/b")).rejects.toThrow("cannot have /");
   await expect(emilia.ask(`PATCH /files/folders/${id}`, { name: "mine" })).rejects.toThrow("no folder");
   await expect(emilia.ask(`DELETE /files/folders/${id}`)).rejects.toThrow("no folder");
   await expect(emilia.ask("POST /files/folders", { name: "mine", inside: id })).rejects.toThrow("no folder");
   await change("Travel");
-  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other", "travel", ...[]]);
+  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other", "Travel", ...[]]);
 
   const travel = (await rows(ana))[1];
   expect(travel.actions.at(-1).confirm).toContain("Its 1 file stay");

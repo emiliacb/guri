@@ -34,7 +34,7 @@ function movesOf(guri, id) {
   const above = path.slice(0, path.lastIndexOf("/"));
   const inside = guri.channels().filter((one) => isInside(one, path) && !one.slice(path.length + 1).includes("/"));
   const placeOf = (one) => `${above}/${nameIn(one)}`;
-  const taken = inside.find((one) => placeOf(one) !== path && guri.exists(placeOf(one)));
+  const taken = inside.find((one) => guri.placed(placeOf(one)) !== path && guri.exists(placeOf(one)));
   if (taken) throw new Fatal(`there is already a page called ${nameIn(taken)} one level up. Give one of them another name first`, 409);
   return { path, inside, placeOf };
 }

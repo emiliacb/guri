@@ -10,7 +10,7 @@ test("two clicks on the title of a page that is read rename it", async () => {
   expect(await p.value('document.activeElement.matches(".wiki h1")')).toBe(true);
   await p.cdp("Input.insertText", { text: "Manual" });
   await p.value('document.activeElement.blur()');
-  await until(() => p.value('location.hash === "#/channels/wiki/manual"'), "renamed");
+  await until(() => p.value('location.hash === "#/channels/wiki/Manual"'), "renamed");
   await p.close(); await guri.close();
 }, 30000);
 
