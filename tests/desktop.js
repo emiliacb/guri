@@ -74,7 +74,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     }
     if (line.reopen) {
       fields.note = { n: fields.note.n + 1, text: line.reopen.text };
-      hear({ typed: "note", ...fields.note, before: 0 });
+      void hear({ typed: "note", ...fields.note, before: 0 });
     }
     if (line.set) fields[line.set.field] = { n: 0, ...fields[line.set.field], text: line.set.text };
   }
