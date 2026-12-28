@@ -76,6 +76,7 @@ test("one that cannot be used says so, and its computer is red", async () => {
   const { far: _, ...only } = guri.config.plugins;
   guri.saveConfig(guri.config = { ...guri.config, plugins: only });
   guri.readPaths();
+  guri.paths.delete("host/near/run");
   guri.onChange();
   const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
   expect(button.in[0]).toMatchObject({ color: "bad" });
