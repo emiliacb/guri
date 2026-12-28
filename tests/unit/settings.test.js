@@ -273,7 +273,7 @@ test("when it cannot be written, config.json is the one of before", async () => 
 
 test("a plugin waits for the gateway to open again, and until then nothing says that it changed", async () => {
   const pigeon = () => option(emilia, "plugin.pigeon");
-  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: "It needs loft, pigeon key", opens: true });
+  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: "It needs loft, Pigeon key", opens: true });
   await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
   writeFileSync(path, JSON.stringify({ ...config(), plugins: { pigeon: { enabled: false, loft: "roof" } } }));
   expect((await change(emilia, await pigeon(), true)).text).toContain("still off");
