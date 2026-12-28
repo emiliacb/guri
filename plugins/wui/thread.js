@@ -10,6 +10,7 @@ import { isNew } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawOpened } from "./chats.js";
+import { createDrawn } from "./drawn.js";
 import { createPagePreviews } from "./previews.js";
 import { createTurns } from "./turns.js";
 import { workNode } from "./work.js";
@@ -90,6 +91,8 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   let found = navigation.center.found();
 
   const turns = createTurns(scroll, messages);
+  const drawn = createDrawn(scroll, messages);
+  let waits = false; // for a frame, to draw what came near
 
   thread.append(empty, messages);
 
@@ -119,8 +122,11 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
 
   /** The first message that can be seen, and where. New things above it, like an answer that arrives late, do not move it. */
   function anchor() {
-    const top = scroll.getBoundingClientRect().top;
-    const node = nodes().find((one) => !one.classList.contains("stuck") && one.getBoundingClientRect().bottom > top); // a stuck one stays where it is, whatever is above
+    const { top, bottom } = scroll.getBoundingClientRect();
+    const node = nodes().find((one) => { // a stuck one stays where it is, whatever is above
+      const box = one.getBoundingClientRect();
+      return !one.classList.contains("stuck") && box.bottom > top && box.top < bottom;
+    });
     return node && { node, at: node.getBoundingClientRect().top };
   }
 
@@ -144,24 +150,39 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     return { again, asks, takes: message.author === state.person, where };
   }
 
-  function update() {
+  /** @param {any} [lost] the key to draw around, when the bar was taken to where nothing is drawn */
+  function update(lost, toEnd) {
     const doing = app.work(state.channel);
     const same = shown === state.channel;
-    const place = same && state.scroll > AT_END ? anchor() : undefined;
+    if (!same) drawn.leave();
+    // With something below that is not here yet, its end is not the end of the conversation.
+    const place = same && !toEnd && lost === undefined && (state.scroll > AT_END || app.hasNewer(state.channel)) ? anchor() : undefined;
+    const chosen = navigation.center.chosen();
+    const picked = chosen?.startsWith("message ") ? Number(chosen.slice(8)) : undefined;
+    const isFound = found !== navigation.center.found();
+    const { scrollTop } = scroll;
 
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).map((message) => ({ ...message, waiting: queued.has(message.id) })); // one that is read at once is never seen as waiting
-    const blocks = blocksOf(navigation.opened(threadOf(list, Boolean(doing))), Boolean(doing));
+    const isBusy = Boolean(doing) && !app.hasNewer(state.channel); // the answer is written at the end
+    const blocks = blocksOf(navigation.opened(threadOf(list, isBusy)), isBusy);
     drawEmpty(!app.loading(state.channel) && !blocks.length);
-    turns.draw(blocks, {
-      make({ type, at }) {
+    const keyOf = (id) => id === undefined ? undefined : blocks.find(({ message }) => message?.id === id)?.key;
+    const target = keyOf(picked);
+    // One that left the screen, and the keys went to another, moves nothing.
+    const moved = target !== undefined && (isFound || (messages.picked !== picked && (messages.picked === undefined || keyOf(messages.picked) !== undefined)));
+    messages.picked = picked;
+    turns.draw(drawn.of(blocks, moved ? target : lost ?? place?.node.key, [target]), {
+      make: ({ key, type, at }) => drawn.node(key, () => {
+        if (type === "gap") return element("div", "gap");
         if (type === "message" || type === "opened") return messageNode();
         if (type === "reply") return element("article", "message reply", element("div", "side"), element("div", "body", element("div", "who"), line.node));
         return type === "day" ? element("div", "day", element("span", "", dayName(at))) : element("div", "day cleared", element("span", "", "Agents start fresh from here"));
-      },
+      }),
       update(node, block) {
-        const { type, message } = block;
+        const { type, message, height } = block;
+        if (type === "gap") node.style.height = `${height}px`;
         if (message) {
           updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
@@ -172,12 +193,17 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
       },
     });
     tick();
-    const chosen = navigation.center.chosen();
     for (const node of nodes()) node.classList.toggle("chosen", `message ${node.message.id}` === chosen);
-    if (place?.node.isConnected) scroll.scrollTop += place.node.getBoundingClientRect().top - place.at;
+    const slid = place?.node.isConnected ? place.node.getBoundingClientRect().top - place.at : 0;
+    if (place?.node.isConnected) {
+      if (slid) scroll.scrollTop += slid; // writing it stops a scroll that goes on its own on a phone
+      if (scroll.clientHeight) state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop); // more can have come below
+    }
+    else if (lost !== undefined) scroll.scrollTop = scrollTop;
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
+    drawn.measure();
     shown = state.channel;
-    if (found !== navigation.center.found()) showFound(messages.querySelector(".chosen"));
+    if (isFound) showFound(messages.querySelector(".chosen"));
     else if (isNew(messages, "chosen", chosen)) turns.reveal(messages.querySelector(".chosen"), "nearest");
     follow();
   }
@@ -211,13 +237,25 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     if (working) line.update(working, work.lasts(state.channel));
   }
 
-  /** The message that stays at the top, and the way to the end below. */
+  /** The message that stays at the top, and the way to the end below. What comes near is drawn, and asked for if it is not here. */
   function follow() {
-    hide(latest, !(state.scroll > scroll.clientHeight / 2));
+    hide(latest, !(state.scroll > scroll.clientHeight / 2 || app.hasNewer(state.channel)));
     turns.follow();
+    if (!scroll.clientHeight) return;
+    if (!navigation.center.beside() && drawn.isNearTop() && app.hasOlder(state.channel)) app.older(state.channel);
+    if (!navigation.center.beside() && drawn.isNearEnd() && app.hasNewer(state.channel)) app.newer(state.channel);
+    if (waits || !drawn.isShort()) return;
+    waits = true;
+    requestAnimationFrame(() => {
+      waits = false;
+      // Taken to the end, it is the end also when what is there is higher than it was thought.
+      update(state.scroll > AT_END || app.hasNewer(state.channel) ? drawn.lost() : undefined);
+      state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop);
+    });
   }
 
   let height = scroll.clientHeight;
+  let width = scroll.clientWidth;
 
   scroll.addEventListener("scroll", () => {
     if (scroll.clientHeight !== height) return; // it was the field that grew, and not the person
@@ -226,10 +264,16 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   });
   new ResizeObserver(() => {
     height = scroll.clientHeight;
+    if (width !== scroll.clientWidth) drawn.forget(); // everything has another height
+    width = scroll.clientWidth;
     turns.resized();
     scroll.scrollTop = scroll.scrollHeight - height - (state.scroll ?? 0);
   }).observe(scroll);
-  latest.addEventListener("click", () => { scroll.scrollTop = scroll.scrollHeight; });
+  latest.addEventListener("click", async () => {
+    await app.latest(state.channel);
+    state.scroll = 0;
+    update(undefined, true); // without a gateway it is the end of what there is
+  });
   thread.addEventListener("focusin", ({ target }) => {
     const stuck = target.matches(":focus-visible") && target.closest(".message.stuck");
     if (stuck) turns.reveal(stuck, "nearest"); // what has the keys can be in the part of it that is not seen
@@ -259,6 +303,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
       on.redraw();
     } else if (pressed.act === "say") on.say(pressed.textContent);
   });
+  document.addEventListener("selectionchange", () => { if (drawn.isSplit()) update(); });
   setInterval(tick, 250);
 
   return {
