@@ -137,12 +137,13 @@ test("two people at once get each their own, in the order it happened", async ()
   ]);
   expect(new Set(sent.map(({ id }) => id)).size).toBe(12);
   await settle(guri);
-  await until(() => textsOf(emilia).length === 12 && textsOf(ana).length === 12);
+  const written = (screen) => screen.of("message").filter(({ content }) => !content.nowhere).map(({ content }) => content.text); // without what says that ana has no place for commands
+  await until(() => written(emilia).length === 12 && written(ana).length === 12);
   const shared = Array.from({ length: 10 }, (_, i) => `both ${i}`);
-  expect(textsOf(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);
-  expect(textsOf(ana).filter((text) => text.startsWith("both"))).toEqual(shared);
-  expect(textsOf(emilia).filter((text) => !text.startsWith("both"))).toEqual(["from emilia", "for emilia"]);
-  expect(textsOf(ana).filter((text) => !text.startsWith("both"))).toEqual(["from ana", "for ana"]);
+  expect(written(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);
+  expect(written(ana).filter((text) => text.startsWith("both"))).toEqual(shared);
+  expect(written(emilia).filter((text) => !text.startsWith("both"))).toEqual(["from emilia", "for emilia"]);
+  expect(written(ana).filter((text) => !text.startsWith("both"))).toEqual(["from ana", "for ana"]);
   for (const one of [emilia, ana]) expect(one.events.filter(({ id }) => id).map(({ id }) => id)).toEqual(one.events.filter(({ id }) => id).map(({ id }) => id).sort((a, b) => a - b));
   expect(JSON.stringify(ana.events)).not.toMatch(/from emilia|for emilia|guri\/emilia/);
 
