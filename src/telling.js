@@ -22,8 +22,8 @@ function morning(now, fits = () => true) {
 }
 const timesFrom = (now) => [["In an hour", now + HOUR], ["Tomorrow at 9:00", morning(now)], ["Monday at 9:00", morning(now, (day) => day.getDay() === 1)]];
 
-/** A time as a person writes it, in their clock. Without a day it is the next time that it comes. @returns {number | undefined} */
-export function timeIn(text, now = Date.now()) {
+/** A time as a person writes it, in their clock. Without a day it is the next time that it comes. `now` is the time in the gateway, which refuses one that passed. @returns {number | undefined} */
+export function timeIn(text, now) {
   const [, day, hour = "9:00"] = text.trim().match(/^(?:(\d{4}-\d\d-\d\d)(?:[ T]|$))?(\d{1,2}:\d\d)?$/) ?? [];
   if (!text.trim() || (!day && !/\d:/.test(text))) return undefined;
   const today = new Date(now);
@@ -100,7 +100,7 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
     if (!chat || isAsked()) return undefined;
     const { channel, is } = now() ?? {};
     if (!is) return { says: lineOf(chat), choices: movesOf(state.channel).map((one, i) => ({ ...one, primary: !i && chat.isMine && !chat.isOver })) };
-    const times = is === "waits" ? timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })) : [];
+    const times = is === "waits" ? timesFrom(app.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })) : [];
     return { says: WORDS[is][0], choices: [...times, { title: "Cancel", run: leave }] };
   }
 
@@ -110,14 +110,14 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
     shown, now, leave,
     pick: (index) => shown()?.choices[index]?.run(),
     /** The same as options of the chat, where the times are inside. */
-    options: (channel) => movesOf(channel).map((one) => one.is === "waits" ? { title: one.title, is: one.is, inside: [...timesFrom(Date.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })), { title: "Another time", run: one.run }] } : one),
+    options: (channel) => movesOf(channel).map((one) => one.is === "waits" ? { title: one.title, is: one.is, inside: [...timesFrom(app.now()).map(([title, at]) => ({ title, run: () => { void wait(channel, at); } })), { title: "Another time", run: one.run }] } : one),
     /** What the field says while nothing is written. */
     placeholder: () => now() && WORDS[now().is][1],
     /** What was written is what they say. False if it is only a message. */
     submit(text) {
       const { channel, is } = now() ?? {};
       if (!is) return false;
-      const at = is === "waits" && timeIn(text);
+      const at = is === "waits" && timeIn(text, app.now());
       if (is === "waits" && !at) {
         field.set(text);
         warn({ message: "Write a time that has not passed, like 18:00 or 2027-01-31 09:00" });
