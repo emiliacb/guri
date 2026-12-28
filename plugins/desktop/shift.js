@@ -27,10 +27,6 @@ export function createShift(navigation) {
     }),
     /** What all of Favorites needs, also while none of its rows is seen. */
     under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
-    /** Whether the first page of a part would be a favorite if it is left there. */
-    favors: (part) => Boolean(navigation.parts.favors(part)),
-    /** The favorite that is in a `slot` of a side, or none for the end. */
-    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.channel ?? null,
     isCarrying: () => isCarrying,
     does: {
       land,

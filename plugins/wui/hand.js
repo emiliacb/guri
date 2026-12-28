@@ -1,7 +1,6 @@
 /** The part of a sidebar that the mouse or a finger carries: from where it was taken to where it is left, or to where it is thrown. */
 import { element } from "./element.js";
 import { isCalm } from "./motion.js";
-import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js";
 import { MOVE, Spring, THROWN, moveOf, project, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
@@ -86,16 +85,6 @@ export function createHand({ stage, parts, sides, on }) {
     return fly;
   }
 
-  /** Where it goes it is a tab with its name, or one row of the favorites. */
-  function shape(fly, isRow) {
-    if (Boolean(fly.isRow) === isRow) return;
-    fly.isRow = isRow;
-    fly.pill.classList.toggle("is-row", isRow);
-    fly.pill.style.width = isRow ? `${fly.wide - BESIDE}px` : "";
-    fly.pill.lastChild.replaceChildren(isRow ? fly.card.querySelector(".part-top").cloneNode(true) : parts.titleOf(fly.id));
-    fly.pillWide = fly.pill.offsetWidth;
-  }
-
   /** It is one surface alone, which goes from the size of the part to the one of its tab. */
   stage.fly = (fly, seconds) => {
     if (fly.lands) {
@@ -107,7 +96,7 @@ export function createHand({ stage, parts, sides, on }) {
     for (const spring of [fly.scale, fly.tab, fly.up]) spring.step(seconds);
     const [tab, up, scale] = [within(fly.tab.x), within(fly.up.x), fly.scale.x];
     const mix = (whole, small) => whole + (small - whole) * tab;
-    const off = fly.isRow ? 0 : Math.max(0, fly.grab.x - fly.pillWide + 10) * (fly.lands ? up : 1); // the tab is under the hand
+    const off = Math.max(0, fly.grab.x - fly.pillWide + 10) * (fly.lands ? up : 1); // the tab is under the hand
     const [x, y] = [fly.grab.x * (1 - scale), fly.grab.y * (1 - scale)];
     const [wide, high] = [mix(scale, fly.pillWide / (fly.wide + 2 * RIM)), mix(scale, heightOf({ fly }))];
     const surface = `${moveOf(mix(x - RIM * scale, off), mix(y - RIM * scale, 0))} scale(${wide.toFixed(4)}, ${high.toFixed(4)})`;
@@ -115,7 +104,7 @@ export function createHand({ stage, parts, sides, on }) {
     const inner = moveOf(mix(x, off), mix(y, 0), mix(scale, 1));
     const isIcon = fly.lands && stage.parts.some(({ isFull, ids }) => isFull && ids.includes(fly.id));
 
-    fly.node.style.transform = moveOf(fly.x.x + (fly.isRow ? (keptIn(stage, stage.hand?.x ?? fly.x.x, fly.x.x, fly.pillWide) - fly.x.x) * tab : 0), fly.y.x);
+    fly.node.style.transform = moveOf(fly.x.x, fly.y.x);
     Object.assign(fly.card.style, { transform: inner, opacity: Math.max(0, 1 - tab * 2.5) });
     Object.assign(fly.pill.style, { transform: inner, opacity: Math.min(1, tab * 2.5) * (isIcon ? up : 1) });
     fly.face.style.opacity = within((tab - 0.7) / 0.15); // it is whole before the other one goes, so nothing is seen through
@@ -207,14 +196,8 @@ export function createHand({ stage, parts, sides, on }) {
     const isTogether = hand.to.join && hand.over ? 1 : 0; // away from the sidebars it is the whole part, also if it was a tab
     if (fly.tab.to !== isTogether) fly.tab.go(isTogether, { response: TOGETHER, now: isCalm() });
     if (isNew) {
-      if (hand.over) shape(fly, Boolean(to.favors));
       parts.aim(to);
       on.draw();
-    }
-    unmark();
-    if (hand.over && hand.to.favors) {
-      const all = favoriteRows(stage);
-      markIn(all, all.find(({ row }) => row.channel === hand.to.before));
     }
     sides.carry({ x: hand.x, side: hand.to.side });
     const isAway = !hand.over;
@@ -242,11 +225,11 @@ export function createHand({ stage, parts, sides, on }) {
     const spot = spotIn(side, middle);
     if (same(spot, to)) return spot;
     if (to.side === side && [-STAYS, STAYS].some((by) => same(spotIn(side, middle + by), to))) return undefined;
-    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
+    if (spot.join && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
     return spot;
   }
 
-  /** The edge of a part is over it, its title is together with it and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer. */
+  /** The edge of a part is over it, its title is together with it and the rest is below it. The sums are of the list without what is carried, so what moves away does not change the answer. */
   function spotIn(side, middle, isAlone) {
     const { id } = stage.hand?.fly ?? press;
     const { row } = stage;
@@ -258,10 +241,7 @@ export function createHand({ stage, parts, sides, on }) {
       const before = rest[i - 1];
       top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
       const size = stage.sizeOf(part);
-      if (!isAlone && part.ids.includes("favorites") && parts.favors(id)) {
-        if (y < top + row * 0.3) return { side, i };
-        if (y < top + size + row * 0.9) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
-      } else if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
+      if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
       else if (!isAlone && y < top + Math.min(row * 1.8, size + row * 0.28)) return { side, i, join: true };
       top += size;
     }
@@ -284,7 +264,6 @@ export function createHand({ stage, parts, sides, on }) {
     }
     stage.hand = undefined;
     root.classList.remove("carries");
-    unmark();
     fly.lands = true;
     const how = isThrown ? THROWN : MOVE;
     fly.x.go(fly.x.x, { ...how, speed: isLeft ? speed.x : 0 });
@@ -292,7 +271,7 @@ export function createHand({ stage, parts, sides, on }) {
     fly.scale.go(1);
     fly.up.go(0);
     fly.tab.go(to.join ? 1 : 0, { response: TOGETHER });
-    if (isCalm() || to.favors) { // a wiki stays where it was too, and what the hand had does not go back to it
+    if (isCalm()) {
       flies.delete(fly);
       fade(fly.node, 1, 0, { gone: true });
     }
@@ -306,7 +285,7 @@ export function createHand({ stage, parts, sides, on }) {
       const part = stage.partOf(fly.id);
       if (part) fade(part.ids.length > 1 ? [...part.head.querySelectorAll(".part-tab")].find((tab) => tab.of === fly.id) : part.node, 0, 1);
     }
-    if (!to.favors) stage.reveal(fly.id);
+    stage.reveal(fly.id);
   }
 
   function letGo() {
