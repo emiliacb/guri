@@ -363,8 +363,9 @@ export function createApp(where, { state, quit }) {
   async function login(attempt) {
     if (attempt.token) gateway.token = attempt.token;
     else {
-      if (attempt.code) await gateway.call("PUT /agents/:name/password", attempt);
-      await gateway.call("POST /sessions", attempt);
+      // An invitation can be used by a screen that closed before the answer: who has the password that was chosen then goes on.
+      const used = attempt.code && await gateway.call("PUT /agents/:name/password", attempt).then(() => undefined, (error) => { if (error.status === 403) return error; throw error; });
+      await gateway.call("POST /sessions", attempt).catch((error) => { throw used && error.status === 401 ? used : error; });
     }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });

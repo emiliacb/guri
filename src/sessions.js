@@ -248,13 +248,13 @@ export class Sessions {
       if (this.removals.get(name) !== removals) throw new Fatal(`${name} lost their access meanwhile. Ask for an invitation`, 403);
     };
     const current = guri.agent(name)?.password; // an invitation that ends while the old one is checked wins
-    if (code) {
+    const checkInvite = () => {
       const invite = this.invited(code, name);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
-      if (!invite.name) guri.saveAgent({ name, model: null, password: null });
-      if (!invite.name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
-      guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
-    } else {
+      return invite;
+    };
+    if (code) checkInvite();
+    else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
       await this.verify(name, old, who);
     }
@@ -264,12 +264,19 @@ export class Sessions {
       checkAccess();
       if (!code && guri.agent(name).password !== current) throw new Fatal("your password changed meanwhile. Log in again", 403);
       if (code) { // here and not before the wait, or a request of an old session would open again what the old password did
+        if (!checkInvite().name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
         this.close(name, { keep: mine?.id });
         if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);
         guri.unlocked.delete(name);
       }
-      if (this.accessOf(name).since === Infinity) guri.editRow("agents", name, { fullname: "" }, name); // it was of who had the name before
-      guri.editPassword(name, hash, name);
+      guri.db.transaction(() => { // a gateway that closes in the middle leaves the invitation as it was
+        if (code) {
+          if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: null });
+          guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", hashOf(code), name);
+        }
+        if (this.accessOf(name).since === Infinity) guri.editRow("agents", name, { fullname: "" }, name); // it was of who had the name before
+        guri.editPassword(name, hash, name);
+      })();
       await guri.rekey(name, String(password), checkAccess);
     });
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
