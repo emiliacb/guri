@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- of the plugins, so there is no table of models. NULL for a person, and that is what tells them apart.
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
-  -- and has not chosen it yet, or whose access the owner took away.
+  -- and has not chosen it yet, or whose access was taken away.
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
@@ -209,7 +209,7 @@ SELECT name, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE mo
 
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
 -- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
--- person logs out, when they change their password, when the owner takes their access away, and after 30 days without being used.
+-- person logs out, when they change their password, when their access is taken away, and after 30 days without being used.
 CREATE TABLE IF NOT EXISTS sessions (
   -- What GET /sessions shows and DELETE /sessions/:id takes. It says nothing of the token.
   id INTEGER PRIMARY KEY,
@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   --     much as the password until its session is closed, so a screen must keep it where other programs cannot read it.
   --   - The row goes away with the session. After a logout, or 30 days without use, the token opens nothing.
   --   - A new password is a new key, and the accounts are sealed again with it: all the other sessions of that person are deleted
-  --     then, because what they have here is the key of before. The owner taking the access of somebody away deletes them too.
+  --     then, because what they have here is the key of before. Taking the access of somebody away deletes them too.
   -- What this does not protect from is the gateway itself: while it runs it has the key in memory, as it always did.
   key TEXT NOT NULL,
   -- What the screen said of where it is, like "terminal on mini" or the name of a browser, so the person can tell their sessions
@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   used INTEGER NOT NULL
 );
 
--- The invitations that nobody has used yet. Only the owner makes one, and gets a code that is shown once: with it a person chooses
+-- The invitations that nobody has used yet. An admin makes one, and gets a code that is shown once: with it a person chooses
 -- their password, and then it is deleted. It lasts a day. Whoever has the code is that person, so it travels like a password would.
 CREATE TABLE IF NOT EXISTS invites (
   -- The SHA-256 of the code, for the same reason as the token of a session.

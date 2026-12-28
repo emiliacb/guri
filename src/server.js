@@ -15,6 +15,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
+import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
@@ -89,7 +90,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined });
+        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
@@ -121,7 +122,7 @@ export function createScreens(guri) {
     /** @type {(channel: number | undefined, text: string, person?: string) => void} something went wrong in a channel and there is no message about it, with the only person who can know it if it is not for all */
     onNotice(channel, text, person) {
       console.error(text);
-      tell("notice", { channel, text }, (stream) => (!person || person === stream.person) && (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? "")));
+      tell("notice", { channel, text }, (stream) => (person ? person === stream.person : channel !== undefined || !guri.people.isGuest(stream.person)) && (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? "")));
     },
     /** What a view returns is not the same anymore. */
     onRefresh: (path) => tell("refresh", { path }),
@@ -183,15 +184,15 @@ export async function answer(guri, request, enter) {
 export function serve(guri) {
   const beat = setInterval(guri.beat, BEAT_MS);
 
-  /** With the token of a session. A guest is nobody, and the owner is the first person. */
+  /** With the token of a session, or without one, who is nobody. */
   const reply = (request, address) => answer(guri, request, (token, { path, by = "" }) => {
     if (!path.includes(" ")) throw new Fatal(`there is no POST /${path}`, 404);
     const screen = token && guri.sessions.find(token);
     if (token && !screen) throw new Fatal("Log in again.", 401);
     const person = screen?.person;
-    const can = by.includes("guest") || (person && guri.can(person, by));
+    const can = guri.can({ person }, by);
     if (!can && !person) throw new Fatal("Log in first.", 401);
-    if (!can) throw by.includes("owner") ? new Fatal("only the owner can do that", 403) : new Fatal(`there is no ${path}`, 404);
+    if (!can) throw allows("owner", by) ? new Fatal(`only ${leastOf(by)} can do that`, 403) : new Fatal(`there is no ${path}`, 404);
     return { who: { person, screen, address } };
   });
 
