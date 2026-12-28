@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
+import { blockOf, createWriting, missingIn, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { createRetitle, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
@@ -87,7 +87,8 @@ export function createWiki(app, navigation, on) {
   const turn = button("mode", "mode");
   const turnHint = withHint(turn, "Edit");
   const cancel = button("cancel", "button small-button", "Cancel");
-  const corner = element("div", "corner", element("div", "turns", cancel, turnHint, withHint(opener, "On this page")), titles);
+  const unsaved = element("span", "unsaved", "Not saved");
+  const corner = element("div", "corner", element("div", "turns", unsaved, cancel, turnHint, withHint(opener, "On this page")), titles);
 
   const titleNode = ({ title, depth }, i) => {
     const node = Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
@@ -170,7 +171,7 @@ export function createWiki(app, navigation, on) {
   function retitles(heading) {
     let was;
     let channel;
-    const retitle = createRetitle(app);
+    const retitle = createRetitle();
     heading.addEventListener("click", () => { // a dblclick does not come from a finger in every phone
       if (heading.isContentEditable || center.shown().page.archived) return;
       if (!retitle(app.state.channel, center.shown().page.mode !== "preview")) return on.redraw();
@@ -207,6 +208,7 @@ export function createWiki(app, navigation, on) {
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
     cancel.hidden = !isHalf || isSaving || Boolean(gone);
+    unsaved.hidden = !isHalf || isOpen; // what is read looks like what is saved
     const name = mode === "preview" && !isHalf ? "Edit" : "Done"; // only Edit is understood as an icon alone
     if (turn.ariaLabel !== name || !turn.firstChild) {
       turn.ariaLabel = name;
@@ -230,10 +232,11 @@ export function createWiki(app, navigation, on) {
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
     for (const link of text.querySelectorAll(".page-link")) markMissing(link, pagesOf(app));
+    if (isOpen) field.misses(missingIn(pagesOf(app), words));
     foot.hidden = !message.content.text;
     says.textContent = about;
     says.disabled = !edited;
-    verify.hidden = !canVerify;
+    verify.hidden = !canVerify || isHalf;
     place();
   }
 

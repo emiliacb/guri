@@ -308,14 +308,13 @@ test("the program is told once what completes the links, and gets the pages for 
   }
 });
 
-test("the text from before is not verified while somebody else saves the page", async () => {
+test("what somebody else saves shows at once, also with the cursor in the page", async () => {
   await writes();
   const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel: page.channel, text: "theirs", from: page.body.from }, { person: "emilia" });
-  await until(() => !desktop.nodes().some(({ label }) => label === "Verify"));
-  await desktop.hear({ within: false });
+  await until(() => desktop.text("note") === "theirs");
   await sees("Verify");
-  expect(desktop.text("note")).toBe("theirs");
+  await desktop.hear({ within: false });
 });
 
 test("v does not verify what is half written", async () => {
@@ -333,6 +332,18 @@ test("v does not verify what is half written", async () => {
   await sees("Verify");
   await press("Verify");
   await until(async () => await verifiedAt() !== before, "it is verified");
+});
+
+test("the field knows which links of the page have no page, also while they are written", async () => {
+  await guri.call("POST /wiki/pages", { name: "garden", text: "[[Lisbon trip]] [[winter plan#March|the plan]] [guide](https://example.com)" }, { person: "emilia" });
+  await press("Garden");
+  const missing = () => desktop.nodes().find(({ t }) => t === "note")?.missing ?? {};
+  await writes();
+  expect(missing()).toEqual({ "winter plan#March": "There is no page with this name. A click makes it" });
+  await write(" [[pots]]");
+  await until(() => "pots" in missing(), "the new link");
+  await press("Cancel");
+  await press("Lisbon trip");
 });
 
 test("the window holds what is read before the field is there, and puts it back after", async () => {
