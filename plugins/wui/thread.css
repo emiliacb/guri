@@ -203,3 +203,8 @@
   .body:has(.edit:not([hidden])) .message-acts { right: 0; }
   #thread :is(.message:not(.again), .message.waiting) .message-acts { opacity: 1; pointer-events: auto; }
 }
+
+[data-phone] {
+  .edit, .message-acts { --icon-button: 44px; top: -14px; }
+  .changed, .answers { min-height: 44px; }
+}

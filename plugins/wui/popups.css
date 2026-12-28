@@ -218,6 +218,11 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 
 [data-phone] {
   .select select { height: 44px; }
+  .option, .seek .small, .over .seek { min-height: 44px; }
+  .options .operator { min-width: 44px; justify-content: center; }
+  .toast .icon-button { --icon-button: 44px; }
+  .did, .away { height: 52px; }
+  .did button, .away button { height: 44px; }
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
   .item.marked { padding-left: 42px; }
