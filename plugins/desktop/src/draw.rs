@@ -164,7 +164,7 @@ impl Drawing<'_> {
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
                 let marked = SpanBox::new().bg(self.color(color));
-                boxes.push((from..to, if is(run, "mono") { marked.pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0) } else { marked }));
+                boxes.push((from..to, if is(run, "mono") { marked.pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0) } else { marked.vpad(0.0).radius(0.0) }));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
