@@ -94,7 +94,7 @@ export const longField = (key, { label, value, size = 14, line, problem }, save,
   problemNode(problem),
   row({ gap: 8, wide: true, end: true }, saveButtons(save, cancel)));
 
-/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get, and `missing` where the links go that have no page. */
+/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get, and `missing` what missingIn() says of its links. */
 export const noteField = (key, { label, fits, value, missing }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
   { t: "note", key, label, missing, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
 

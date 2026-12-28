@@ -1,12 +1,12 @@
-// Rubric a188954ed9641385f4d171f3392b924c6cc6bd96, MIT (LICENSE). Made by build.js
+// Rubric ae403653c1e87f3a598aba6b264c5a016644677a, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
 use rune::text::TextHighlight;
-use rune::{Cursor, Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHit, TextStyle, Tx};
+use rune::{Cursor, Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHelp, TextHit, TextStyle, Tx};
 
 use crate::cards::{self, Below, Cards};
 use crate::code::{self, Copies};
@@ -34,8 +34,8 @@ pub struct Field {
     pub opens_links: bool,
     /// The cursor is not drawn, as when the keys that are pressed do something else.
     pub hides_cursor: Cell<bool>,
-    /// The addresses of the links that lead to nothing, which are quieter.
-    pub missing: HashSet<String>,
+    /// The addresses of the links that lead to nothing, each with what is said of it under the mouse.
+    pub missing: HashMap<String, String>,
     /// What is drawn for the address of a picture. It is seen as a link if there is none, or if it could not be read.
     pub picture: Pictures,
     pub(crate) options: Options,
@@ -167,7 +167,7 @@ pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
 
 impl Field {
     pub fn new(key: &'static str, text: &str, styler: Styler) -> Self {
-        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), missing: HashSet::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), copies: Copies::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
+        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), missing: HashMap::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), copies: Copies::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
     }
 
     /// Another text, as when a message was sent: nothing of the one before can be undone.
@@ -674,6 +674,7 @@ struct Words {
     text: String,
     spans: Vec<Span>,
     decorations: Vec<TextDecoration>,
+    helps: Vec<TextHelp>,
     highlights: Vec<TextHighlight>,
     signs: Vec<(usize, Sign)>,
     cursor: usize,
@@ -684,7 +685,7 @@ struct Words {
 impl Words {
     fn draw(self, id: String, whole: &Style, theme: &Theme, colors: &Colors) -> El {
         let ink = whole.color.unwrap_or(colors.text);
-        rune::text(self.text).key(id).font(font(whole, theme)).color(ink).wrap_anywhere().spans(self.spans).text_decorations(self.decorations).text_highlights(self.highlights)
+        rune::text(self.text).key(id).font(font(whole, theme)).color(ink).wrap_anywhere().spans(self.spans).text_decorations(self.decorations).text_helps(self.helps).text_highlights(self.highlights)
     }
 }
 
@@ -700,7 +701,7 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
     let high = if places.to.0 > index { usize::MAX } else if places.to.0 == index { places.to.1 } else { 0 };
     let start = field.note.byte_of(index, 0);
     let over = field.peek.over.as_ref().filter(|link| field.opens(link));
-    let mut words = Words { text: String::new(), spans: Vec::new(), decorations: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0, start: None };
+    let mut words = Words { text: String::new(), spans: Vec::new(), decorations: Vec::new(), helps: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0, start: None };
     for piece in pieces {
         let mut style = Style { size: 1.0, ..whole.clone() };
         field.change(piece.style, colors, &mut style);
@@ -721,8 +722,9 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
             continue;
         }
         let at = start + piece.from;
-        if style.is_link && field.note.link_at(at + 1).is_some_and(|link| field.missing.contains(link.target.trim())) {
+        if style.is_link && let Some(says) = field.note.link_at(at + 1).and_then(|link| field.missing.get(link.target.trim())) {
             style.color = Some(colors.quiet);
+            words.helps.push(TextHelp::new(range.clone(), says));
         }
         if !piece.hides && over.is_some_and(|link| link.start <= at && at + piece.size <= link.end) {
             words.decorations.push(TextDecoration::underline(range.clone()).color(style.color.unwrap_or(ink)).thickness(1.0).offset(0.5));

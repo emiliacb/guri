@@ -1,4 +1,4 @@
-/* Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric ae403653c1e87f3a598aba6b264c5a016644677a, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -173,6 +173,7 @@
 .rubric .rubric-italic { font-style: italic; }
 .rubric .rubric-strike { text-decoration: line-through; }
 .rubric .rubric-link { color: var(--rubric-accent); cursor: pointer; }
+.rubric .rubric-missing { color: var(--rubric-quiet); }
 .rubric :is(.rubric-mark, .rubric-number, .rubric-task, .rubric-bullet) { color: var(--rubric-quiet); }
 .rubric .rubric-done:not(.rubric-task) { color: var(--rubric-quiet); text-decoration: line-through; }
 
