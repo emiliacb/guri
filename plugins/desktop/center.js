@@ -7,7 +7,7 @@ import { col, row } from "./elements.js";
 import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
-const BESIDE = 1050; // the narrowest center with the titles of a page at its side, beside its text in the middle
+const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has

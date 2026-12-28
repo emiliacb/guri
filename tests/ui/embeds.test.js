@@ -136,7 +136,7 @@ test("the titles of a page that is shown inside another one are not titles of th
   const begins = () => value('document.querySelector(".wiki h1").getBoundingClientRect().x');
   /** How far the drawing of each button of a sidebar is from its end of the bar. */
   const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list beside a text in the middle
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list beside a text in the middle
   await has(".outline-button[aria-pressed=true]");
   expect(await off()).toBe(0);
   const [at, title, name] = [await spot(), await begins(), await named()];
