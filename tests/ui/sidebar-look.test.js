@@ -16,6 +16,7 @@ beforeAll(async () => {
   addChats(guri, { "helper/emilia/report": { state: "working", agent: "helper", by: "emilia", on: null, since: Date.now() } });
   guri.channelId("helper/emilia/report");
   guri.join("helper/emilia/report", "emilia");
+  for (let i = 0; i < 40; i++) guri.create(`team-${i}`, "emilia");
   await open();
   await login();
 }, 30_000);
@@ -49,4 +50,23 @@ test("the clock of a chat that says nothing is in line with its name", async () 
   await has("#right .job .since");
   const middle = (selector) => value(`(({ y, height }) => Math.round(y + height / 2))(document.querySelector("#right .job ${selector}").getBoundingClientRect())`);
   expect(Math.abs(await middle(".since") - await middle("b"))).toBeLessThanOrEqual(1);
+});
+
+test("a sidebar that was closed, or is a drawer now, is where it was left", async () => {
+  const at = (top) => until(() => value(`document.querySelector("#left .list").scrollTop === ${top}`), `the list is at ${top}`);
+  const tap = (button) => value(`document.querySelector('${button}').click()`); // the one of the drawer is not seen beside the conversation
+  const reopen = async () => {
+    await tap("#left .hide");
+    await until(() => value('!document.querySelector("#left .list").clientHeight'), "it is closed");
+    await tap('[aria-label="Show the left sidebar"]');
+  };
+  await value('document.querySelector("#left .list").scrollTop = 500');
+  await at(500);
+  await reopen();
+  await at(500);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 760, deviceScaleFactor: 1, mobile: false });
+  await click('[aria-label="Show the left sidebar"]');
+  await at(500);
+  await reopen();
+  await at(500);
 });
