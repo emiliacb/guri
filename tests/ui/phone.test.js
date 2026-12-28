@@ -530,4 +530,14 @@ test("a tap on Wiki opens it and takes the drawer away, and its pages are unfold
   await has("#left .open", "Menu");
 });
 
+test("a setting with a long choice leaves room to read what it is", async () => {
+  await size(320, 640);
+  await value("location.hash = '#/settings/advanced'");
+  await has("#page .setting > .control button");
+  expect(await value('Math.min(...[...document.querySelectorAll("#page .setting > .control:not(:empty)")].map((one) => one.parentNode.firstElementChild.offsetWidth))')).toBeGreaterThanOrEqual(150);
+  await size(390, 760);
+  await value("history.back()");
+  await has("#header");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
