@@ -308,8 +308,8 @@ check("what is read stays where it was when it is written, with a bar that was n
   await act({});
   window.send({ note: { text: lines.join("\n\n"), marks: false, within: "read", is: 1 } });
   window.send({ hold: "read", over: 46 });
-  const before = await topOf("place 34");
-  window.show("root", col({ wide: true, tall: true }, title(), col({ h: 46 }), page(col({ wide: true }, { t: "note", key: "note", label: "Its text" }))));
+  const before = await topOf("place 32");
+  window.show("root", col({ wide: true, tall: true }, col({ h: 46 }), page(title(), col({ wide: true }, { t: "note", key: "note", label: "Its text" }))));
   window.send({ down: true });
-  expect(await topOf("place 34")).toBeCloseTo(before, 0);
+  expect(await topOf("place 32")).toBeCloseTo(before, 0);
 });

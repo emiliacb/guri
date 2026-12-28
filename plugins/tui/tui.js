@@ -219,7 +219,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   /** What sidebarRows() needs of this screen. */
   function sideWays(where) {
     return {
-      small: line, colorOf: app.colorOf, place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
+      small: line, colorOf: app.colorOf, now: app.now(), place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
       only: (agent) => { state.only = agent; },
       adds: (id) => navigation.parts.options(id).flat().find(({ is }) => is === "create")?.run,
       seek: navigation.seek,
@@ -320,7 +320,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Math.max(0, Date.now() - (work.since ?? 0))) } };
+    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, app.now()) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -341,7 +341,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
     }) : state.channel === null ? startRows(navigation.greeting, width, room, height) : [...pinned, ...all.slice(top + pinned.length, end)];

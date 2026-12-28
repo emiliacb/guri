@@ -1,5 +1,6 @@
 /** What the bots do for a person who loses their access. Their name can be of somebody else later, who did not ask for it. */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { partOf, seenBy } from "../../src/rows.js";
 import { attendRoutines, chatWith, close, createGuri, provider, settle, until } from "../setup.js";
 
 let guri;
@@ -116,4 +117,37 @@ test("who gets their name sees nothing of their private conversations, and the o
   await settle(guri);
   expect(JSON.stringify(provider.requests.at(-1).messages)).not.toContain("under the mat");
   expect(await texts("ana")).toContain("for the new one");
+});
+
+test("a page of the history has as many messages as there are to see, with others hidden among them", async () => {
+  guri = createGuri();
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  for (const text of ["old 1", "old 2"]) write(text, "@emilia", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "terminal/secret": { private: true } } });
+  for (const text of ["one", "two", "three"]) write(text, "terminal", "ana");
+  guri.create("terminal/secret", "emilia"); // it is said in #terminal, only to who reads it
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  for (const text of ["new 1", "new 2"]) write(text, "@ana", "emilia");
+  const page = (person, channel, bounds = {}) => partOf(seenBy(guri, person), channel && guri.enter(channel, person), bounds, 3).map(({ content }) => content.text);
+  expect(page("ana", "terminal")).toEqual(["one", "two", "three"]);
+  expect(page("ana", "@emilia", { after: 0 })).toEqual(["new 1", "new 2"]);
+  expect(page("ana", undefined, { after: 0 })).toEqual(["one", "two", "three"]);
+  expect(page("emilia", "@ana", { after: 0 })).toEqual(["old 1", "old 2", "new 1"]);
+});
+
+test("the other person of a private conversation can quote what was said before, and who has the name now does not read it", async () => {
+  guri = createGuri();
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  const old = write("the key is under the mat", "@emilia", "ana");
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  const { id } = guri.send("I remember", { channel: "@ana", author: "emilia", quote: old.id });
+  const quoted = (person) => seenBy(guri, person).messages("m.id = ?", id)[0].content.quote;
+  expect(quoted("emilia").text).toBe("the key is under the mat");
+  expect(quoted("ana")).toEqual({ id: old.id });
+  expect(guri.quotes.whole(guri.find("m.id = ?", id)[0]).quoted).toBeUndefined();
+  expect(() => guri.send("what is it?", { channel: "@emilia", author: "ana", quote: old.id })).toThrow("there is no message with that id");
 });

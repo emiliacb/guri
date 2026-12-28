@@ -14,9 +14,9 @@ Gmail and Calendar, in the settings of the owner, has each step with its link, a
 6. If it is External, list what it asks for: the settings give the text to paste.
 7. Create a client of the type *Web application*, with the address that the settings give in *Authorized redirect URIs*. Keep that page open: the secret is shown only once.
 8. Write the client ID in the settings.
-9. Close the gateway and open it again. It asks for the client secret, and keeps it in the keychain. On a server without one, open it with the secret in `GMAIL_CLIENT_SECRET`.
+9. Write the client secret in the page of Gmail and Calendar, which keeps it in the keychain, and open the gateway again. A server without a keychain reads it from `GMAIL_CLIENT_SECRET`.
 
-Google only comes back to an address with https and a name, or to this computer (`localhost` or `127.0.0.1`). For a gateway on another computer, set `server.url` in `config.json` first. When it changes, the address of step 7 changes too.
+Google only comes back to an address with https and a name, or to this computer (`localhost` or `127.0.0.1`). For a gateway on another computer, write its address in Advanced of the settings first. When it changes, the address of step 7 changes too.
 
 **An External app that Google has not verified** shows each person a warning, *Google hasn't verified this app*, and they go on with *Advanced* and then *Go to* the name of the app. At most 100 people can connect in the whole life of the project. To verify it, Google asks for a yearly security review to read mail, which makes no sense for a guri of a few people.
 

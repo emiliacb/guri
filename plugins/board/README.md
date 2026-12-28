@@ -17,9 +17,9 @@ Filters, over the columns, opens a panel with what you want to see: what some ag
 
 What you choose is yours: it is kept in `board.json`, in the folder of the data, by the name of each person, and only your screens get it.
 
-A card has the goal of its chat and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. Without one, the card says how the chat is, like what its agent does now or its result, and one that needs you always shows its question. What two people say goes to no model, so their cards have no summary. Below is the last image or link that the agent sent.
+A card has the goal of its chat and a summary of its last message: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. Without one, the card says how the chat is, like what its agent does now or its result, and one that needs you always shows its question. What two people say goes to no model, so their cards have no summary. Below is the last image or link that the agent sent.
 
-The summaries spend the key of this guri. One is written only when there is something new in a chat and somebody is looking at the board, three at a time, and it is kept with the chat. In the settings, in Board, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
+The summaries spend the key of this guri. One is written only when the last message of a chat is another one, or was edited, and somebody is looking at the board, three at a time, and it is kept with the chat. In the settings, in Board, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
 
 The link Board opens it, and a card opens its chat. By their last activity, the newest are first, and one that waits goes after the ones that it waits for.
 

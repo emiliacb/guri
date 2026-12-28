@@ -92,7 +92,7 @@ function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, ho
     col({ grow: 1, basis: 0, shrink: true },
       text(title, { size: 14, line: 19, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
       about && text(about, { size: 12.5, line: LINE, color: "quiet", ...(h > JOB ? { wrap: true, lines: 2 } : { cut: true }) })),
-    live && col({ unhovered: true, pr: 4, ...(about && { h: h - 12 }) }, text(lasted(Date.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
+    live && col({ unhovered: true, pr: 4, ...(about && { h: h - 12 }) }, text(lasted(app.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
     fresh && row({ unhovered: true, pr: 4 }, newsDot(`yours ${id}`)),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, key: `stop ${id}` }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` })));
 }

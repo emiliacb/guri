@@ -14,7 +14,7 @@ function updateCard(node, { title, text, note, agent, mark, since, live, held, i
   node.classList.toggle("held", Boolean(held));
   if (!isNew(node, "card", [title, text, note, agent, agent && app.colorOf(agent), mark, live && since, image?.name, link])) return;
   if (isNew(node, "picture", [image?.name])) node.picture = image && pictureNode(app, image.name, image.size, { largest: PICTURE });
-  const end = live && since ? sinceNode(since) : mark ? newsDot() : "";
+  const end = live && since ? sinceNode(since, app) : mark ? newsDot() : "";
   node.replaceChildren(element("span", "line-one", agent ? avatar(app, agent) : "", element("b", "", title), end), ...(text ? [element("span", "goal", text)] : []), ...(note ? [element("span", "says", plainText(note))] : []), ...(image ? [node.picture] : []), ...(link ? [element("span", "goes", link)] : []));
 }
 

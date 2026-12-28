@@ -65,17 +65,15 @@ test("one that is dismissed goes away for both, and nobody is notified of any", 
   expect(guri.logOf("messages", id)).toEqual([]);
 });
 
-test("the options of the conversation turn it on, say what it does and what the other one chose", async () => {
+test("the options of the conversation say what it does and turn it off for what a person writes", async () => {
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
   await has(".explains", "nothing leaves it");
-  await has(".explains", "ana has it off.");
   expect(await value('(({ scrollWidth, clientWidth, offsetHeight }) => [scrollWidth <= clientWidth, offsetHeight > 40, getComputedStyle(document.querySelector(".menu .explains")).whiteSpace])(document.querySelector(".menu .explains"))')).toEqual([true, true, "pre-line"]); // all of it is read
   await inThemes("page-switch");
-  await click(".menu .item", "On");
-  await until(() => guri.offers.of(channel)[0].on.includes("emilia"), "it is on");
-  await ana.ask(`PUT /channels/${channel}/hearers/task-finder`, { on: true });
-  await until(() => guri.offers.of(channel)[0].on.length === 2, "it hears");
+  await click(".menu .item", "Off");
+  await until(() => !guri.offers.of(channel, "emilia")[0].on, "it is off");
+  expect(guri.offers.of(channel, "ana")[0].on).toBe(true);
 });
 
 test("a phone has the same, large enough for a finger", async () => {
@@ -87,7 +85,7 @@ test("a phone has the same, large enough for a finger", async () => {
   await inThemes("phone-offer");
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
-  await has(".explains", "ana has it on.");
+  await has(".explains", "nothing leaves it");
   await inThemes("phone-switch");
   expect(errors).toEqual([]);
 });

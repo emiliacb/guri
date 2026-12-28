@@ -4,12 +4,12 @@ guri in a browser. The gateway serves it, on http://127.0.0.1:4821.
 
 ## From another computer
 
-It is plain HTTP, so it only answers on this computer until you put HTTPS in front, like Caddy or `tailscale serve`, and write that address in `url`. With an address without HTTPS the gateway does not open the port, because anybody on the way could read the passwords.
+It is plain HTTP, so it only answers on this computer until you put HTTPS in front, like Caddy or `tailscale serve`, and write that address in Advanced of the settings. With an address without HTTPS the gateway does not open the port, because anybody on the way could read the passwords.
 
 In `server` of `config.json`:
 
 - `listen`: the address and the port of the gateway, like `0.0.0.0:4821`. `GURI_LISTEN` says it for one run
-- `url`: the address that people open, like `https://guri.example.com`. `GURI_URL` says it for one run
+- `url`: the address that people open, like `https://guri.example.com`, also in Advanced of the settings. `GURI_URL` says it for one run
 - `proxies`: the addresses of the servers in front, which guri believes about who asks. Each address, and of IPv6 each /64, has the same chance of being the next to log in. When too many wait, one of those with the most tries is refused, so somebody with many addresses can get others refused. Behind a server that is not here everybody has the same one, so somebody who guesses passwords makes the others wait more
 - `GURI_PROXIED`, in the environment: for a proxy in front whose address nobody knows. `1` believes the last address of its `X-Forwarded-For`, and the name of another header, like `x-real-ip`, believes that one. Only when nothing else reaches the port, or whoever does says any address. On Render and Railway it is already set
 - `web: false`: the gateway goes on without the web

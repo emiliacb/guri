@@ -27,11 +27,11 @@ export const placeTitle = (guri, path, person) => titleOf(titledViews(guri), pla
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
-function shownOf(guri, content, reads) {
+function shownOf(guri, content, reads, isSeen) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   const { answer } = content.offer ?? {};
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
@@ -104,7 +104,7 @@ export function seenBy(guri, person) {
     const progress = guri.chats.rowOf(row.id);
     if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
-  const hearers = guri.offers.inEach(channel);
+  const hearers = guri.offers.inEach(channel, person);
   for (const row of channel) if (hearers.has(row.id)) row.hearers = hearers.get(row.id);
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
@@ -117,7 +117,12 @@ export function seenBy(guri, person) {
   const reads = (id) => mine.has(id);
   const isSeen = ({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person);
   const shown = (messages) => messages.filter(isSeen)
-    .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
+    .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads, isSeen) }));
+  /** The same as isSeen() for a query, so that what is hidden does not count for a limit. */
+  const seenWhere = () => {
+    const since = channel.map(({ id, path }) => [id, guri.sessions.sinceOf(path, person)]).filter(([, at]) => at);
+    return [`(m.content ->> '$.child' IS NULL OR m.content ->> '$.child' IN (SELECT value FROM json_each(?))) AND m.at >= coalesce((SELECT value FROM json_each(?) WHERE key = m.channel), 0)`, JSON.stringify([...mine]), JSON.stringify(Object.fromEntries(since))];
+  };
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
 
@@ -136,7 +141,10 @@ export function seenBy(guri, person) {
     reads,
     messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
     /** As messages(), but only the last `most` of them, or with `first` the first ones. Only those are read. */
-    page: (where, values, most, first) => shown(guri.find(`m.id IN (SELECT m.id FROM messages m WHERE m.content ->> '$.text' IS NOT NULL AND (${where}) ORDER BY m.id ${first ? "" : "DESC"} LIMIT ${most})`, ...values)),
+    page(where, values, most, first) {
+      const [isSeen, ...given] = seenWhere();
+      return shown(guri.find(`m.id IN (SELECT m.id FROM messages m WHERE m.content ->> '$.text' IS NOT NULL AND (${where}) AND ${isSeen} ORDER BY m.id ${first ? "" : "DESC"} LIMIT ${most})`, ...values, ...given));
+    },
     /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
     search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], { ...which, test: isSeen })),
   };

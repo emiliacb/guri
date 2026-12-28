@@ -12,7 +12,9 @@ const door = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
   return new Response(body, { status, headers });
 } });
 const address = `http://127.0.0.1:${door.port}`;
-const [MINE, THEIRS] = [`This computer ${PORT}`, `This computer ${door.port}`]; // the page cannot ask the other one for its name
+const [MINE, THEIRS] = ["This computer", "Office"];
+/** It takes the connection and never answers. */
+const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: () => new Promise(() => {}) });
 const { cdp, click, close, errors, has, login, open, still, value, write } = createBrowser(guri);
 
 setDefaultTimeout(20_000);
@@ -25,6 +27,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await close();
   door.stop(true);
+  silent.stop(true);
   guri.close();
   other.close();
 });
@@ -37,10 +40,18 @@ const optionsOf = async (name) => {
   await value(`[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes(${JSON.stringify(name)})).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
 };
 
+const isNew = () => until(() => value('!globalThis.isOld && Boolean(document.querySelector("#left .row"))'), "the page is loaded again");
+async function reload() {
+  await value("globalThis.isOld = true");
+  await cdp("Page.reload");
+  await isNew();
+}
+
 test("with one there is only how to add another, in the menu of the person", async () => {
   await click(".me");
   await has(".menu .item", "Add a workspace");
   expect((await items()).filter((one) => /workspace|list/.test(one))).toEqual(["Add a workspace"]);
+  await value('document.querySelector("#field").value = "half written"; globalThis.isOld = true');
   await click(".menu .item", "Add a workspace");
   await has("ui-dialog-content input");
   expect(await value('[...document.querySelectorAll("ui-dialog-content ui-field-label")].map((one) => one.textContent)')).toEqual(["Address"]);
@@ -48,7 +59,9 @@ test("with one there is only how to add another, in the menu of the person", asy
   await has(".problem", "https");
   await value('document.querySelector("ui-dialog-content input").value = ""');
   await write(address);
-  await until(() => value('!document.querySelector("ui-dialog-content")'), "the dialog closes");
+  await isNew();
+  expect(await value('document.querySelector("#field").value')).toBe("half written");
+  await value('document.querySelector("#field").value = ""');
   await click(".me");
   await has(".menu .item", THEIRS);
   expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
@@ -133,7 +146,7 @@ test("the name of the one that is open follows its gateway, as text, and goes wi
   await until(() => value(`document.title.endsWith(" · " + ${JSON.stringify(name)}) || document.title === ${JSON.stringify(name)}`), "the title of the window");
   await click(".me");
   await has(".menu .item", name);
-  await has(".menu .item", "This computer"); // the other one, which has no port with only one without a name
+  await has(".menu .item", THEIRS);
   expect(await value('document.querySelector(".menu img")')).toBeNull();
   await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
   await until(() => value('!document.querySelector(".menu")'), "the menu closes");
@@ -145,6 +158,46 @@ test("the name of the one that is open follows its gateway, as text, and goes wi
   await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
   await until(() => value('!document.querySelector(".menu")'), "the menu closes");
   await emilia.ask("DELETE /sessions/current");
+});
+
+const closeMenu = async () => {
+  await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await until(() => value('!document.querySelector(".menu")'), "the menu closes");
+};
+const listed = async () => (await items()).filter((one) => !/Settings|notifications|Log out|Add a/.test(one));
+
+test("the menu that is open changes with the name of the other one, and two with the same one have their port", async () => {
+  const [mine, theirs] = [await client(guri).login("emilia"), await client(other).login("emilia")];
+  await theirs.ask("PUT /name", { name: "Harbor" });
+  await click(".me");
+  await has(".menu .item", "Harbor");
+  await closeMenu();
+  await mine.ask("PUT /name", { name: "Harbor" });
+  await until(() => value('document.title.endsWith("Harbor")'), "the name of this one");
+  await click(".me");
+  expect((await listed()).toSorted()).toEqual([`Harbor ${PORT}`, `Harbor ${door.port}`].toSorted());
+  await closeMenu();
+  await mine.ask("PUT /name", { name: "" });
+  await theirs.ask("PUT /name", { name: "Office" });
+  await until(() => value('document.title.endsWith("guri")'), "no name");
+  await click(".me");
+  await has(".menu .item", THEIRS);
+  await closeMenu();
+  for (const one of [mine, theirs]) await one.ask("DELETE /sessions/current");
+});
+
+test("one that does not answer has the last name that it said, or its address, and the menu does not wait for it", async () => {
+  const { port } = silent;
+  await value(`((key) => localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key)), { address: "http://127.0.0.1:${port}" }, { address: "https://nobody.invalid", name: "Attic" }, { address: "https://never.invalid" }])))("guri workspaces emilia")`);
+  await reload(); // it says to the gateway which ones it has
+  await reload();
+  await click(".me");
+  await has(".menu .item", "Attic");
+  expect(await listed()).toEqual(expect.arrayContaining([`This computer ${PORT}`, THEIRS, `This computer ${port}`, "Attic", "never.invalid"]));
+  await closeMenu();
+  await value(`((key) => localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).slice(0, 2))))("guri workspaces emilia")`);
+  await reload();
+  expect(await value("document.cookie")).toBe(`guri-workspaces-${PORT}=${address}`);
 });
 
 test("another person on this browser does not see the list", async () => {

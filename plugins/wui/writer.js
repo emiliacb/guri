@@ -134,6 +134,7 @@ export function createWriter(on) {
     },
     close() {
       now.editor?.close();
+      on.previews.leavePage();
       now.root.remove();
       now.copies.remove();
       now = undefined;
