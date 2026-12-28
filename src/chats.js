@@ -146,7 +146,8 @@ export function createChats(guri) {
       const { state, ...more } = peoplesState(chat);
       return { agent, by: opening.author, from, offered, state, column: COLUMN[state], waits: [], ...more };
     }
-    const host = guri.hosts.label(guri.hosts.ofMessage(lastAsk(chat)));
+    const asked = lastAsk(chat);
+    const host = guri.hosts.label(guri.hosts.ofMessage(asked), guri.attention.starterOf(asked));
     const on = guri.pair(opening.path)?.find(({ model }) => !model)?.name;
     const row = (state, step, since, more) => ({ agent, by: opening.author, ...(state === "needs" && { on }), from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
     if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });

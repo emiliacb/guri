@@ -3,11 +3,14 @@
  * settings of src/nono.js, closes the rest. There is no way here to run a program of an agent without it.
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { Fatal, RELEASE, WORKSPACE, computerKey, computerOf, getRelease, hasRelease, quote, runProgram } from "guri";
 import { endAll, endLeft, keeperOf, markOf, marked } from "./left.js";
 
 const MAX_ERRORS = 1_000;
+const NAME = /^[A-Za-z_]\w*$/;
+const OUTSIDE = "GURI_ENV_"; // the names of the variables until they are inside of nono: with the real ones they could change what runs it
 const GETTING = "getting what keeps each agent apart, only this once";
 /** How long a turn goes on with no gateway. */
 export const ALONE = { ms: 60_000 };
@@ -23,6 +26,12 @@ export function lacks() {
   if (process.platform !== "darwin") return "it cannot run agents yet: for now only a computer with macOS can";
   if (process.getuid() === 0) return "guri runs as root here: run it as another user";
   if (!Bun.which("node")) return "it needs node: install it";
+}
+
+/** The name that the person gave to this computer. */
+export function nameHere() {
+  const said = process.platform === "darwin" && Bun.spawnSync(["/usr/sbin/scutil", "--get", "ComputerName"]).stdout.toString().trim();
+  return said || hostname().replace(/\.local$/, "");
 }
 
 /** Ends later what was left by a gateway that closed, if none of its turns goes on in this one. */
@@ -73,14 +82,14 @@ async function get(who, home) {
   await say(who, home, "starting", GETTING);
   try { await getRelease(RELEASE); } catch ({ message, passing }) {
     await say(who, home, "failed", message);
-    throw new (passing ? Error : Fatal)(`nothing ran in this computer: ${message}`);
+    throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
   }
 }
 
-/** Runs a script for an agent, and ends all that it left when nothing else runs for it. `stop` ends a turn. */
-async function runHere(who, script, { env, stop, ...more }) {
+/** Runs a program for an agent, and ends all that it left when nothing else runs for it. `stop` ends a turn. */
+async function runHere(who, words, { env = {}, stop, ...more }) {
   const why = lacks();
-  if (why) throw new Fatal(`nothing ran in this computer: ${why}`);
+  if (why) throw new Fatal(`nothing ran in ${nameHere()}: ${why}`);
   const home = folderOf(who);
   const one = homes.get(home);
   await one.ending;
@@ -94,8 +103,8 @@ async function runHere(who, script, { env, stop, ...more }) {
     stop?.addEventListener("abort", over);
     if (stop?.aborted) over();
     // None of the variables of the gateway go in but these.
-    const given = { PATH, LANG, USER, HOME: home, TMPDIR: join(home, "tmp"), ...env, GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
-    return await runProgram({ command: ["/bin/bash", "-c", `${WORKSPACE}; ${script}`], env: given, ...more }, { folder: home, secrets: Object.keys(process.env), signal: stop ? undefined : who.signal });
+    const given = { PATH, LANG, USER, HOME: home, TMPDIR: join(home, "tmp"), ...Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value])), GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
+    return await runProgram({ command: ["/bin/bash", "-c", `${WORKSPACE}; exec ${words.map(quote).join(" ")}`], env: given, ...more }, { folder: home, secrets: Object.keys(process.env), signal: stop ? undefined : who.signal });
   } finally {
     stop?.removeEventListener("abort", over);
     if (!--one.running) {
@@ -110,14 +119,18 @@ async function runHere(who, script, { env, stop, ...more }) {
 /** host/nono/run. Without `under` it is a program of guri itself, which writes the answers of a turn. */
 export function run({ command, env, input, seconds, maxChars, home, under = [] }, who) {
   if (home) throw new Fatal("a program with a key of its own cannot run in this computer yet");
-  return runHere(who, `exec ${[...under, ...command].map(quote).join(" ")}`, { env, input, seconds, maxChars });
+  const names = Object.keys(env ?? {});
+  const wrong = names.find((name) => !NAME.test(name)); // they go in the script
+  if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
+  const restore = names.map((name) => `export ${name}="$${OUTSIDE}${name}"; unset ${OUTSIDE}${name}; `).join("");
+  return runHere(who, [...under, "/bin/bash", "-c", `${restore}exec "$@"`, "bash", ...command], { env, input, seconds, maxChars });
 }
 
-/** host/nono/turn. It goes on while the gateway is closed, and the next one finds it. A computer that joined brings its own `heard`. */
-export async function turn({ command, listener, heard }, who) {
+/** host/nono/turn. It goes on while the gateway is closed, and the next one finds it. */
+export async function turn({ command, listener }, who) {
   let sent = Promise.resolve();
-  heard ??= (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
-  const ran = await runHere(who, `exec ${command.map(quote).join(" ")}`, { heard, maxChars: MAX_ERRORS, stop: who.signal?.stopped ?? who.signal ?? new AbortController().signal });
+  const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
+  const ran = await runHere(who, command, { heard, maxChars: MAX_ERRORS, stop: who.signal?.stopped ?? who.signal ?? new AbortController().signal });
   await sent;
   return ran;
 }
@@ -142,7 +155,10 @@ export async function reset({ copy }, { dir }) {
 export const status = () => ({ places: [{ here: true, missing: lacks(), facts: ["each agent only uses a folder of its own"] }] });
 
 /** What an agent has to know of a computer, which is `where`. */
-export const describe = (where) => `Your commands run in ${where}, with macOS, in the folder workspace of your home, which is only for you, this channel and the person who asks: leave your files there, and temporary ones in $TMPDIR. You cannot read or write anything else of the computer, nor reach its other programs, and what you leave running is ended. Install what you need in your home.`;
+export const describe = (where) => `Your commands run in ${where}, a computer with macOS, in the folder workspace of your home, which is only for you, this channel and the person who asks: leave your files there, and temporary ones in $TMPDIR. You cannot read or write anything else of the computer, nor reach its other programs, and what you leave running is ended. Install what you need in your home.`;
 
 /** host/nono/place */
-export const place = () => ({ text: describe("the computer of guri"), commands: "in this computer, in a folder of its own" });
+export const place = () => ({ text: describe(`${nameHere()}, where guri is`), commands: `in ${nameHere()}, in a folder of its own` });
+
+export { openComputer } from "./computer.js";
+export { addCode, calledFar, joinComputer, listFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, statusFar, stream } from "./computers.js";

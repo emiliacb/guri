@@ -27,7 +27,7 @@ const MAC_READ = ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/libexec", "/us
 const MAC_FILES = ["/private/etc/hosts", "/private/etc/passwd", "/private/etc/group", "/private/etc/protocols", "/private/etc/services", "/private/etc/shells", "/private/etc/profile", "/private/etc/bashrc", "/private/etc/paths"];
 const MAC_GROUPS = ["system_read_macos", "system_write_macos", "user_tools", "homebrew_macos", "dangerous_commands", "dangerous_commands_macos"];
 const DNS = "/private/var/run/mDNSResponder";
-/** What nono leaves open in macOS: the environment of any process of the person, the clipboard, the programs that open others, and the sockets of services like the one of Docker, which run commands outside. */
+/** What nono leaves open in macOS: the environment of any process of the person, the clipboard, the programs that open others, and the sockets of services, which can run commands outside. */
 const macRules = (home, ports) => [
   '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
   '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',

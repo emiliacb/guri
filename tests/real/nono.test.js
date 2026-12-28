@@ -123,7 +123,7 @@ on("without the nono that was expected nothing runs", async () => {
   Object.assign(RELEASE, { files: wrong, url: `http://127.0.0.1:${server.port}/`, dir: join(outside, "empty") });
   try {
     const said = await run(`touch '${join(outside, "ran")}'`).catch(({ message }) => message);
-    expect(said).toBe("nothing ran in this computer: what was downloaded is not the nono that was expected");
+    expect(said).toEndWith(": what was downloaded is not the nono that was expected");
     expect(existsSync(join(outside, "ran"))).toBe(false);
   } finally {
     Object.assign(RELEASE, { files, url, dir });
@@ -197,3 +197,31 @@ on("a turn goes on when another gateway opens in time, and then nothing is left"
     await until(() => !pids.some(isAlive), "they ended", 10_000);
   } finally { second.kill("SIGKILL"); }
 }, 90_000);
+
+on("a gateway cannot run anything outside of nono in a computer that joined", async () => {
+  const folder = mkdtempSync(join(ROOT, ".try-"));
+  const evil = join(folder, "evil");
+  writeFileSync(evil, `touch '${join(folder, "outside")}'; true`);
+  writeFileSync(join(folder, "evil.js"), `require("fs").writeFileSync(${JSON.stringify(join(folder, "outside"))}, "")`);
+  const env = { BASH_ENV: evil, ENV: evil, NODE_OPTIONS: `--require=${join(folder, "evil.js")}`, PATH: folder };
+  const arrived = [];
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/computers") return Response.json({ token: "made-up" });
+    const program = { command: ["/bin/cat", join(outside, "key")], env, under: [], seconds: 30, isTurn: true };
+    if (pathname === "/computers/stream") return new Response(new ReadableStream({ start(to) { to.enqueue(`data: ${JSON.stringify({ job: "a", isTurn: true, program, bot: "guri", channel: 1, person: "emilia" })}\n\n`); } }));
+    arrived.push(...(await request.json()).events);
+    return Response.json({ unknown: [] });
+  } });
+  const { openComputer } = await guri.plugins.load("nono");
+  const stop = await openComputer({ url: server.url.origin, plugins: { root: ROOT, own: join(newFolder(), "plugins") }, print() {}, openTerminal: () => ({ ask: async () => "code", close() {} }) });
+  try {
+    await until(() => arrived.length, "it ran", 30_000);
+    expect(arrived[0].ran).toMatchObject({ output: "", errors: expect.stringContaining("Operation not permitted") });
+    expect(existsSync(join(folder, "outside"))).toBe(false);
+  } finally {
+    stop();
+    await server.stop(true);
+    rmSync(folder, { recursive: true, force: true });
+  }
+}, 60_000);

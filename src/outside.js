@@ -22,8 +22,8 @@ const filesIn = (guri, folder, names) => [
 ];
 
 /**
- * The words that go before a command so it runs under nono, in a machine where nono ran before.
- * @param {import("./guri.js").Guri} guri
+ * The words that go before a command so it runs under nono, in a machine where nothing runs without it.
+ * @param {{ plugins: import("./plugins.js").Plugins }} guri
  */
 export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
 

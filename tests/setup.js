@@ -132,10 +132,9 @@ const nearIn = (dir) => ({
 const { readPaths } = Guri.prototype;
 Guri.prototype.readPaths = function () {
   readPaths.call(this);
+  if (!this.config.plugins?.nono) for (const path of this.paths.keys()) if (path.startsWith("host/nono/")) this.paths.delete(path); // it is on by itself in a Mac, and it runs things
   for (const [path, one] of Object.entries(nearIn(this.dir))) this.paths.set(path, { ...one, path }); // after the ones of the plugins, which Auto takes first
 };
-const which = Bun.which;
-Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) ? null : which(name, options); // the real ones of who runs this are never used
 
 /** Its plugins are asked by HTTP, but in this process, so they reach answerForTests. */
 export function openGuri(dir, key) {
