@@ -8,6 +8,7 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
   font-size: 12.5px;
   line-height: 1.45;
+  white-space: pre-line;
   pointer-events: none;
   transform-origin: var(--transform-origin);
   transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
@@ -33,7 +34,7 @@
 [data-by="keys"] :is(.menu, .popup, .dialog, .backdrop), .words { transition-duration: 0ms !important; }
 
 .menu { min-width: 200px; max-width: min(300px, 100vw - 16px); max-height: var(--available-height); overflow: hidden auto; padding: 5px; }
-.label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
+.label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
 .item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 9px; border-radius: var(--corner-small); outline: 0; }
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

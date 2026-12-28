@@ -68,9 +68,9 @@ function updateChannel(node, row, app) {
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", row.fresh);
   hide(dot, !row.fresh);
-  if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
+  if (isNew(node, "acts", [actions, view, more, row.empty && row.does, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
-    ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
+    ...(row.empty && row.does ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
     ...(more ? [named(button("unfold", "act turn", arrow(15)), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
@@ -99,7 +99,10 @@ export function createRows({ app, choose, fieldOf }) {
       node.row = row;
       node.style.setProperty("--depth", row.depth ?? 0);
       if (row.page || row.naming) return;
-      if (row.apart === "whose") return node.agents.update(row.tabs, is.chosen);
+      if (row.apart === "whose") {
+        if (isNew(node, "leads", [Boolean(row.leads)])) node.replaceChildren(node.agents.node, ...(row.leads ? [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")] : [])); // its part has no title, which has this button
+        return node.agents.update(row.tabs, is.chosen);
+      }
       node.classList.toggle("current", is.open);
       node.classList.toggle("chosen", is.chosen);
       node.classList.toggle("held", is.held);

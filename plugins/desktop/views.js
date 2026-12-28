@@ -1,5 +1,6 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { lasted, plainText } from "guri/ui";
+import { linesOf } from "./chats.js";
 import { CORNER, FLOATING, LOW, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
@@ -60,11 +61,13 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   }));
 }
 
-export function profileTree(app, { name, role, about, does }) {
+export function profileTree(app, { name, role, about, does, doing, idle }, chosen) {
   return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
     row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
     does.length > 0 && row({ gap: 8 }, does.map(({ id, title }) => button(title, ["center", id, name], "", { small: true, key: id }))),
+    col({ gap: 6, wide: true }, text("Doing now", { size: 13, weight: 600, color: "quiet", role: "heading" }),
+      doing.length ? linesOf(app, doing, doing.find(({ id }) => `chat ${id}` === chosen)?.id) : text(idle, { color: "quiet" })),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 

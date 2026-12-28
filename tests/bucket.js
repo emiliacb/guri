@@ -36,9 +36,8 @@ function isSigned(request, url, id, secret) {
  * `fail` says which requests go wrong: `method` and `match`, a part of the name, pick them, `after` is how many of them work first, and
  * `kind` is "500", "hang" or "damage", which answers with one byte changed.
  */
-export function openBucket() {
-  const objects = new Map();
-  const bucket = { name: "trial", id: "trial-key", secret: "trial-secret", objects, fail: undefined };
+export function openBucket({ port = 0, objects = new Map(), ...own } = {}) {
+  const bucket = { name: "trial", id: "trial-key", secret: "trial-secret", ...own, objects, fail: undefined };
   let seen = 0;
 
   function broken(method, key) {
@@ -84,7 +83,7 @@ export function openBucket() {
     return new Response(bytes, { headers });
   }
 
-  const http = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, maxRequestBodySize: 2 ** 30, fetch: answer });
+  const http = Bun.serve({ port, hostname: "127.0.0.1", idleTimeout: 0, maxRequestBodySize: 2 ** 30, fetch: answer });
   bucket.url = `http://127.0.0.1:${http.port}`;
   bucket.close = () => http.stop(true);
   return bucket;
