@@ -36,8 +36,9 @@ function createBar(field, look, groups) {
       if (document.activeElement === one) field.format(name); // the arrows go on from it
       else give(name);
     });
-    tools.push({ one, name });
-    return withHint(one, title, key && mainKey(key));
+    const node = withHint(one, title, key && mainKey(key));
+    tools.push({ one, node, format });
+    return node;
   }
 
   function menu(from, title, options) {
@@ -65,9 +66,12 @@ function createBar(field, look, groups) {
   });
   return {
     node,
+    row,
+    tools,
+    menu,
     update() {
       const now = field.now();
-      for (const { one, name } of tools) one.ariaPressed = String(now.includes(name));
+      for (const { one, format } of tools) one.ariaPressed = String(now.includes(format.name));
       return now;
     },
   };
@@ -78,16 +82,42 @@ export function createPageBar(field) {
   const kind = button("kind", "kind", element("span"), arrow(12));
   kind.setAttribute("aria-haspopup", "menu");
   const [headings, ...rest] = FORMATS;
-  const { node, update } = createBar(field, "page-bar", ({ tool, menu }) => {
+  const more = button("more", "icon-button", icon("more", { size: 17 }));
+  more.setAttribute("aria-haspopup", "menu");
+  const last = named(more, "All the formats");
+  const { node, row, tools, menu: openOf, update } = createBar(field, "page-bar", ({ tool, menu }) => {
     kind.addEventListener("click", () => menu(kind, "What this line is", [kindsOf(field.now())]));
-    return [[kind, ...headings.map(tool)], ...rest.map((group) => group.map(tool))];
+    const groups = [[kind, ...headings.map(tool)], ...rest.map((group) => group.map(tool))];
+    groups.at(-1).push(last);
+    return groups;
   });
+  let cut = []; // the ones at the end that have no room, which are in the menu of the last button
+  more.addEventListener("click", () => openOf(more, "All the formats", [cut.map(({ format: { name, title, image, sign } }) => ({ name, title, image, key: sign }))]));
+
+  /** Leaves all of them in one line. A phone has them in a line that is scrolled. */
+  function fit() {
+    for (const one of row.children) one.style.display = "";
+    last.style.display = "none";
+    cut = [];
+    if (phone.matches || row.scrollWidth <= row.clientWidth) return;
+    last.style.display = "";
+    for (let i = row.children.length - 2; i > 0 && row.scrollWidth > row.clientWidth; i--) {
+      const child = row.children[i];
+      const tool = tools.find(({ node }) => node === child);
+      if (tool?.one.checkVisibility()) cut.unshift(tool);
+      child.style.display = "none";
+      if (tool?.one.tabIndex === 0) [tool.one.tabIndex, kind.tabIndex] = [-1, 0]; // or Tab does not come in
+    }
+  }
+  new ResizeObserver(fit).observe(row);
+
   return {
     node,
     update() {
       const { title } = kindsOf(update()).find(({ checked }) => checked);
       if (kind.firstChild.textContent !== title) kind.firstChild.textContent = title;
       kind.setAttribute("aria-label", `What this line is: ${title}`);
+      fit();
     },
   };
 }

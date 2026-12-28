@@ -207,6 +207,7 @@ function pageLines(view, width, on) {
   const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Done"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
   if (on.button) acts.push(" ", on.button);
+  if (view.page?.isUnsaved && !writing) acts.unshift(paint(33, "Not saved"), "  ");
   return [
     ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
