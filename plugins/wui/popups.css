@@ -43,7 +43,7 @@
 .item .act { margin: -4px -5px -4px 0; visibility: hidden; }
 .item[data-highlighted], .item[data-open] { background: var(--hover); }
 .item.marked { padding-left: 34px; }
-.marked ui-menu-item-indicator { position: absolute; left: 9px; }
+.marked ui-menu-item-indicator { position: absolute; left: 10px; }
 @media (hover: hover) and (pointer: fine) { .item[data-highlighted] .act { visibility: visible; } }
 .separator { display: block; height: 1px; margin: 5px 4px; background: var(--line); }
 
@@ -233,7 +233,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
   .item.marked { padding-left: 48px; }
-  .marked ui-menu-item-indicator { left: 14px; }
+  .marked ui-menu-item-indicator { left: 17px; }
   :is(.label, .explains) { padding: 6px 14px; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
