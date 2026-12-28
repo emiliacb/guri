@@ -61,10 +61,16 @@ export function createPeople(guri) {
     return (last?.by ?? agent.creator ?? guri.owner()) === guri.owner();
   }
 
+  /** When a person last became a guest or stopped being one. */
+  function guestAt(name) {
+    const changes = guri.logOf("agents", name).filter(({ was }) => "role" in was);
+    return changes.findLast(({ was }, i) => [was.role, changes[i + 1]?.was.role ?? givenTo(name)].includes("guest"))?.at ?? 0;
+  }
+
   return {
     /** Why somebody does not get to a channel or a person. A guest gets the same words for what is not there and for what they cannot see. */
     missing: (name, why) => new Fatal(isGuest(name) ? "that is not there, or you are not in it" : why, 404),
-    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, isAccepted,
+    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, guestAt, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
