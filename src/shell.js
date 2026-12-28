@@ -21,19 +21,22 @@ const LATE_MS = 1_000; // what the news of the start of a command can take
 /**
  * @param {import("./gateway.js").Program} program
  * @param {string} [place] goes to the folder of the bot
- * @param {boolean} [ran] nono ran in this machine: a program that gets a key with a home of its own has to be one that the agent cannot write, and `under` goes before it
+ * @param {boolean} [ran] nono ran in this machine: a program that gets a key with a home of its own has to be one that the agent cannot write, and `under` goes before it.
+ * One without `under` is of guri itself, which runs outside of nono
  * @returns {{ script: string, stop: string }} `stop` ends it with its children, and does nothing if it is not running
  */
 export function scriptOf({ command, input, seconds, maxChars, home, under }, place = WORKSPACE, ran = false) {
   const guarded = Boolean(home);
   const checked = guarded && ran;
   const before = (ran && under) || [];
-  const clean = before.length ? `${CLEAN}; ` : ""; // what runs outside of nono is of the system
+  // What runs outside of nono is of the system. A program of guri sets its own flags of node, if that node has them.
+  const clean = !under ? `${CLEAN}; unset NODE_OPTIONS; ` : before.length ? `${CLEAN}; ` : "";
+  const flagged = guarded && before.length > 0; // under.js drops NODE_OPTIONS, and the program that gets a key needs the flag if its node takes it
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   // In the machine of an agent its commands can write /tmp, so this home, with the settings of a program that gets a key, is not there.
-  const own = home && `${guarded ? `${CLEAN}; ` : ""}${checked ? `${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
+  const own = home && `${guarded ? `${CLEAN}; ` : ""}${checked ? `${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}${flagged ? "; flag=$(node --disable-sigusr1 -e 0 2>/dev/null && echo NODE_OPTIONS=--disable-sigusr1)" : ""}`;
   // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
-  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${[...before.map(quote), ...command.map((word, at) => checked && !at ? '"$bin"' : quote(word))].join(" ")}${input === undefined ? " < /dev/null" : ""}`;
+  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${[...before.map(quote), ...(flagged ? ["/usr/bin/env $flag"] : []), ...command.map((word, at) => checked && !at ? '"$bin"' : quote(word))].join(" ")}${input === undefined ? " < /dev/null" : ""}`;
   return {
     script: `${own ?? `${clean}${place}`}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=\${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
     stop: `${clean}[ ! -e ${pid} ] || kill -KILL -- "-$(cat ${pid})"`,
