@@ -2,13 +2,12 @@
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
-import { withoutIds } from "./blocks.js";
-import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { doingOf, isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
+import { createLog } from "./log.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
 import { offerOf, threadOf, when } from "./thread.js";
@@ -55,10 +54,11 @@ function aboutOf({ changed, verified }) {
  * @param {() => boolean} [options.listsTitles] shows or hides the titles of a page, and says whether the keys go to their list. Without it they are no stop
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
+ * @param {boolean} [options.comparesTexts] for createLog()
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, comparesTexts = false, listsTitles, readPicture }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -70,7 +70,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   let found = 0; // how many times a message was looked for
   let wanted; // the heading of a link that was followed, until its page is there
   const filtering = createFiltering({ state, edit, redraw });
-  const unfolded = new Set(); // the changes that say what there was before
+  const log = createLog({ changes, choose: (id) => { at = id; }, comparesTexts });
 
   const covers = () => Boolean(state.center);
   /** Whether what is written goes somewhere: to the conversation, or to the page that is being changed. */
@@ -146,16 +146,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     askEach(action.fields, save, row);
   }
 
-  /** The changes of something, of kind `log`. */
-  function logShown(place) {
-    const { log, error } = changes.of(place) ?? {};
-    const now = place.now ?? byId(app.messages(state.channel), place.message)?.content.text;
-    const rows = changesOf(log ?? [], now, place.restore && withoutIds).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
-    return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
-  }
-
   function openLog(place) {
-    unfolded.clear();
+    log.clear();
     at = marked = undefined;
     changes.ask(place);
     Object.assign(state, { center: { log: place }, notice: "" });
@@ -267,7 +259,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
-    if (state.center?.log) return logShown(state.center.log);
+    if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
     if (state.center?.profile) return profileShown(state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
@@ -397,10 +389,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       ...(readPicture ? does.map(({ id }) => stop(id, id === "picture" ? "asks for an image" : "uses it", () => id === "picture" ? askPicture(name) : setPicture(name))) : []),
       ...doing.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
     ],
-    log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
-      versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
-      restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
-    ].filter(Boolean) })),
+    log: (view) => log.stops(view, state.center.log.restore),
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
