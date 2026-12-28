@@ -152,7 +152,7 @@ test("a private channel only says its name, and not what is inside or who has it
   guri.config.channels = { ...guri.config.channels, a: { private: true, bots: ["guri"] }, gone: { private: true } };
   guri.editChannel(guri.channelId("a"), { goal: "SECRET" });
   const said = (target, enter = guri.enter) => { try { enter.call(guri, target, "ana"); } catch ({ message, status }) { return [status, message]; } };
-  const how = "is private. Who made it, or an admin who is in it, can add you";
+  const how = "is private. Who made it, or an admin who is in it, can add people";
   for (const target of ["a", "#a", "a/plan", "#a/nothing"]) for (const enter of [guri.enter, guri.join]) expect(said(target, enter)).toEqual([403, `#a ${how}`]);
   for (const path of ["a", "a/plan"]) expect(said(guri.channelId(path))).toEqual([403, `that channel ${how}`]);
   expect(said("gone")).toEqual([404, "there is no channel #gone"]);

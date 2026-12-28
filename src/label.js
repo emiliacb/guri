@@ -8,5 +8,7 @@ export const indented = (text) => text.replace(BREAK, "\n  ");
 const headOf = ({ id, author, path, at, content, edited }, named) => [`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ");
 /** What a bot reads of the message that another one answers. */
 const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/, "> ").replace(BREAK, "\n> ")}` : "[It answers a message that is not available]";
+/** What was answered to the task that an agent offered on a message. */
+const offeredIn = ({ content: { offer } }) => offer?.offered && offer.answer ? `\n[${offer.offered} offered ${offer.to} a task here: ${offer.answer.accepted ? "accepted" : "dismissed"}]` : "";
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${indented(message.content.text)}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}${message.content.added ? `\n[Added by guri: ${message.content.added}]` : ""}`;
+export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${indented(message.content.text)}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}${offeredIn(message)}${message.content.added ? `\n[Added by guri: ${message.content.added}]` : ""}`;
