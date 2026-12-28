@@ -283,8 +283,8 @@
 .turns > :has(> [hidden]) { display: none; }
 .outline-button[aria-pressed="true"] { color: var(--text); }
 .outline, .corner:not(.listed) .outline-name { display: none; }
-.titled { display: flex; align-items: center; gap: 8px; }
-.titled > :has(> [hidden]) { display: none; }
+.titled:not(.part-top) { display: flex; align-items: center; gap: 8px; }
+.titled:not(.part-top) > :has(> [hidden]) { display: none; }
 .listed .titled { width: 201px; } /* the column begins where its headings do, and the buttons stay at its end */
 .outline-name { flex: 1; min-width: 0; height: 28px; padding: 0 0 0 12px; overflow: hidden; border-radius: var(--corner-small); color: var(--quiet); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
 .listed .outline { position: absolute; top: 52px; right: 19px; display: flex; flex-direction: column; width: 201px; max-height: calc(100vh - 160px); }
