@@ -112,12 +112,12 @@ test("the button that closes the right sidebar over the conversation is in the l
 test("every list of the sidebars is of one scale, with no lines and no green, and what is inside is further in", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 800, deviceScaleFactor: 1, mobile: false });
   addChats(guri, { "guri/emilia/old": { state: "done", agent: "guri", by: "emilia", on: null, since: Date.now() } });
-  guri.create("orders/inside", "emilia"); // the first test renamed sales
+  guri.create("team-9/inside", "emilia"); // the ones of a favorite are not inside of it here
   guri.create("guri/emilia/old", "emilia", "emilia", "it is done");
   await guri.call("POST /files/folders", { name: "trips" }, { person: "emilia" });
   guri.onRefresh("GET /files/tree");
   guri.onChange();
-  await write("#orders/inside");
+  await write("#team-9/inside");
   await click("#header [aria-label='Show the right sidebar']").catch(() => {}); // it can be open
   await has("#right .row.status");
   await still();
@@ -141,6 +141,7 @@ test("every list of the sidebars is of one scale, with no lines and no green, an
     };
   })()`);
   expect([look.heights.length, look.insets.length, look.faces.length]).toEqual([1, 1, 1]);
+  expect(look.nested.length).toBeGreaterThan(0);
   expect(Math.min(...look.nested)).toBeGreaterThan(look.insets[0]);
   expect([look.lines, look.green]).toEqual([[], []]);
   expect(Math.min(...look.around)).toBeGreaterThanOrEqual(3);
@@ -148,10 +149,10 @@ test("every list of the sidebars is of one scale, with no lines and no green, an
 });
 
 test("the faces, the field and their words are on two left lines, also on a phone, and the box of a part of the path has its sign", async () => {
-  const id = guri.channelId("orders/inside");
-  guri.join("orders/inside", "guri");
+  const id = guri.channelId("team-9/inside");
+  guri.join("team-9/inside", "guri");
   guri.send("hello there", { channel: id, author: "guri" });
-  await write("#orders/inside");
+  await write("#team-9/inside");
   await has("#thread .message", "hello there");
   for (const [width, mobile] of [[1300, false], [390, true]]) {
     await cdp("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile });
