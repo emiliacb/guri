@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, blockOf, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
@@ -321,9 +321,11 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
+  const retitle = createRetitle(app);
+
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
-    retitle: (id) => naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }),
+    retitle: (id) => retitle(id, navigation.center.shown().page.mode !== "preview") ? naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }) : redraw(),
     row(id, where) {
       again(id);
       navigation.click(where, id);
@@ -375,10 +377,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     /** Of a page: a key that its field does not get, or what a button does. */
     [NOTE](what, value) {
-      const { text: page } = navigation.center.shown().page;
       if (what === "complete") writing.complete(value);
       else if (what === "follow") writing.follow(value, actions.open);
-      else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
     me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
@@ -440,7 +440,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
         navigation.close();
         return actions.me();
       } else if (key === "ctrl+o" && where) {
-        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !row.empty) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
+        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !(row.empty && row.does)) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
         return;
       }
       keys.press(key);
