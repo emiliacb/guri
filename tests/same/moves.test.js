@@ -2,11 +2,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { ROOT } from "../setup.js";
 import { CLOSING, MOVING } from "./same.js";
 import { LEFT, RUNS, click, go, mouse, openBoth, openChrome, openWorld, options, press, section, view } from "./both.js";
 
-mkdirSync(process.env.PICTURES ??= join(ROOT, "dist", "same"), { recursive: true });
+const { PICTURES } = process.env;
+const IS_ASKED = RUNS && Boolean(PICTURES); // they take minutes, so they are for who asks for them, with the folder for the pictures
+if (IS_ASKED) mkdirSync(PICTURES, { recursive: true });
 
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
@@ -72,10 +73,10 @@ const WRONG = {
 let chrome;
 let world;
 
-beforeAll(async () => { if (RUNS) [chrome, world] = await Promise.all([openChrome(), openWorld("demo")]); }, 30_000);
+beforeAll(async () => { if (IS_ASKED) [chrome, world] = await Promise.all([openChrome(), openWorld("demo")]); }, 30_000);
 afterAll(() => Promise.all([chrome?.close(), world?.close()]));
 
-describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, false, NARROW], ["dark", 1440, false, MOVES], ["dark", 1000, false, NARROW], ["light", 1440, true, MOVES], ["light", 1000, true, FADING]])("in %s, %i wide, less motion: %p", (mode, width, still, moves) => {
+describe.skipIf(!IS_ASKED).each([["light", 1440, false, MOVES], ["light", 1000, false, NARROW], ["dark", 1440, false, MOVES], ["dark", 1000, false, NARROW], ["light", 1440, true, MOVES], ["light", 1000, true, FADING]])("in %s, %i wide, less motion: %p", (mode, width, still, moves) => {
   let sides;
 
   beforeAll(async () => { sides = await openBoth(chrome.url, world, { mode, width, still }); }, 30_000);
@@ -108,7 +109,7 @@ describe.skipIf(!RUNS).each([["light", 1440, false, MOVES], ["light", 1000, fals
     } finally {
       await sides.goOn();
     }
-    if (wrong.length && !wrong.some((one) => one.includes(": see "))) wrong.push(`see ${join(process.env.PICTURES, name)} *.png`);
+    if (wrong.length && !wrong.some((one) => one.includes(": see "))) wrong.push(`see ${join(PICTURES, name)} *.png`);
     return wrong;
   }
 
