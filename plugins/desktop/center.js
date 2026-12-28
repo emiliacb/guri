@@ -114,7 +114,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     write: writing.start,
     async done() {
-      if (!await writing.save(center.shown().page.text)) return redraw(); // it stays written
+      const { channel } = app.state;
+      if (!await writing.save(center.shown().page.text) || app.state.channel !== channel) return redraw(); // it stays written, or another thing is seen
       center.show("preview");
       redraw();
     },
