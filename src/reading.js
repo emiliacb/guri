@@ -89,15 +89,15 @@ export function readingPaths(guri) {
       },
     },
     "own/open": {
-      by: "plugin", params: ["name?", "inside?", "mine?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
+      by: "plugin", params: ["name", "inside?", "mine?"], help: "get the person who asks in a new or old channel inside the one of its view. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
       run({ name, inside, mine }, who) {
         const root = channelOf(guri, who.plugin);
         const person = personOf(who);
         const above = inside ? guri.pathOf(inside, person) : root;
-        const isApart = name !== undefined && (mine || guri.members.onlyOf(above) === person);
+        const isApart = mine || guri.members.onlyOf(above) === person;
         if (isApart) guri.channelId(root); // it is there, but nobody joins it: where channels start private, only the first one could
-        const home = isApart ? undefined : guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
-        if (name === undefined) return { id: home };
+        else if (guri.exists(root)) guri.join(root, person);
+        else guri.create(root, person);
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
         const wanted = String(name).trim().toLowerCase();

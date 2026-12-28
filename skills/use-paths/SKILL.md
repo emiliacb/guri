@@ -112,9 +112,10 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | admin | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | admin | summaries, the name of a model, or off |
-| GET /wiki | member | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
+| GET /wiki | member | channel, the one of a page. The tree of the pages, and that one. Of the plugin wiki, like the next four |
 | POST /wiki/pages | member, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
-| PATCH /wiki/pages | member, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| PATCH /wiki/pages | member, bot | channel, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| DELETE /wiki/pages | member | channel. Only a person can: its text and all its versions go, and the pages inside it go one level up |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
 | browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
 | agent/forget, agent/compact | member, bot | Only as /clear and /compact, in the channel, and the tools with those names |

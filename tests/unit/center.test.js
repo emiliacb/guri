@@ -153,22 +153,11 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("the wiki opens the last page that the person opened, unless they went somewhere else meanwhile, and with no pages there is what makes one", async () => {
+test("the wiki opens its list, and with no pages there is what makes one", () => {
   app.can = () => true;
-  let last = 6;
-  app.call = async () => ({ last });
   center.open("GET /wiki");
-  expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "", adds: [] });
-  await Bun.sleep(0);
-  expect(did).toEqual(["go 6"]);
-  center.open("GET /wiki");
-  center.open("GET /list");
-  await Bun.sleep(0);
-  expect(did).toEqual(["go 6"]);
-  last = undefined;
-  center.open("GET /wiki");
-  await Bun.sleep(0);
-  expect(center.shown().note).toBe("Choose one at the left.");
+  expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "Choose one at the left.", adds: [] });
+  expect(did).toEqual([]);
   const { pages } = data["GET /wiki"];
   data["GET /wiki"].pages = [];
   expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });

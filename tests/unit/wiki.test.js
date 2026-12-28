@@ -178,7 +178,6 @@ test("below the pages are the last ones that the person opened, and the last one
   const [opened, edited] = await lists(emilia);
   expect([opened.title, edited.title]).toEqual(["Opened lately", "Edited lately"]);
   expect(opened.rows.slice(0, 2)).toEqual([{ title: "Ideas", channel: ideas }, { title: "Plan", channel: plan }]);
-  expect((await read()).last).toBe(ideas);
   expect(edited.rows).toHaveLength(5);
   expect(edited.rows[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), channel: ideas });
   const ana = await client(guri).login("ana");
@@ -405,6 +404,11 @@ test("an archived page, or one inside it, is shown to the other person who asks 
   expect(await again("attic")).toBe(attic);
   expect(await again("box", attic)).toBe(box);
   expect(await again("new", attic)).toBe(attic);
+});
+
+test("a page inside the wiki itself is one of the first level", async () => {
+  const { join } = await emilia.ask("POST /wiki/pages", { name: "first level", inside: "wiki" });
+  expect(guri.channelPath(join)).toBe("wiki/first level");
 });
 
 test("a page cannot be opened inside a channel that is not of the wiki, and nobody is left in it", async () => {

@@ -156,14 +156,14 @@ export async function listed({ of }, who) {
   return { channel: page.id, title: page.title, text, images, from };
 }
 
-/** The pages, with the one that is `open`, and the `last` one that the person opened. */
+/** The pages, with the one that is `open`. */
 export async function read({ channel }, who) {
   const all = await pagesFor(who);
   const pages = inUse(all);
   const open = all.find(({ id }) => id === Number(channel));
   if (open) keepOpened(who, open.id);
   const opened = keptOf(who).opened.flatMap((id) => pages.find((page) => page.id === id) ?? []);
-  return { kind: "pages", title: "Wiki", pages: treeOf(pages, ROOT), lists: listsOf(all, pages, opened), last: opened[0]?.id, page: open && await shownOf(open, pages, who) };
+  return { kind: "pages", title: "Wiki", pages: treeOf(pages, ROOT), lists: listsOf(all, pages, opened), page: open && await shownOf(open, pages, who) };
 }
 
 async function shownOf(open, pages, who) {
@@ -254,8 +254,9 @@ export async function mark({ channel, source, nth = 0, id }, who) {
   return { join: page.id };
 }
 
-export async function create({ name, inside, text }, who) {
+export async function create({ name, text, ...where }, who) {
   const all = await pagesFor(who);
+  const inside = where.inside === ROOT ? undefined : where.inside;
   const above = inside ? all.find(({ id, path }) => id === Number(inside) || path === inside)?.path : ROOT;
   if (!above) throw new Fatal("a page is inside another one", 400);
   const archived = all.filter(({ gone }) => gone);

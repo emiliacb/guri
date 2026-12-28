@@ -165,7 +165,7 @@ test("one click on Wiki opens it once it is a link again, and nothing is unfolde
   await click("#left .open", "sales");
   await gone(".wiki .text");
   await click(".view-link", "Wiki");
-  await has(".wiki .embed h2", "Oven"); // the last page that was opened
+  await has("#header h1", "Wiki");
   await gone("#left .open", "Menu");
 });
 
@@ -177,7 +177,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
-  await desktop.sees("Monday");
+  await desktop.sees("Meals");
   await listView(guri);
   await until(async () => desktop.nodes().some(({ label }) => label === "Menu") && !(await desktop.ask({})).moves, "it is still");
   await desktop.press("Menu");

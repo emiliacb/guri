@@ -67,10 +67,7 @@ export function createWriting({ app, center, field, redraw }) {
     const half = halfIn(message);
     keepHalf(app, message.id);
     if (half && half.written !== text) keepHalf(app, saved.id, { from: versionsOf(saved), written: half.written });
-    if (now?.message.id === message.id) {
-      if (saved.id !== message.id) starts = field.hasKeys(); // the first page has no id until it is saved
-      else Object.assign(now, { message: saved, from: versionsOf(saved) });
-    }
+    if (now?.message.id === message.id) Object.assign(now, { message: saved, from: versionsOf(saved) });
     return !halfIn(saved);
   }
 

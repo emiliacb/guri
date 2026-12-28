@@ -270,7 +270,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   /** The places of a part while none is open. The ones of a view with pages can be none. */
   function placesOf({ title, isBeside, hasRows = true }, { pages, lists = [], loaded, error } = {}) {
     const isEmpty = Boolean(loaded && !error && !pages.length && !lists.length);
-    const note = isEmpty ? EMPTY.pages : !isBeside || state.center.isGoing ? "" : error || (hasRows ? CHOOSE : ""); // the list itself says what failed
+    const note = isEmpty ? EMPTY.pages : !isBeside ? "" : error || (hasRows ? CHOOSE : ""); // the list itself says what failed
     return { path: state.center.path, kind: "places", title, isBeside, note, failed: Boolean(error && note === error), adds: isEmpty && app.can("member") ? [{ title: "new page", key: "n" }] : [] };
   }
 
@@ -327,15 +327,6 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     const place = placeIn(page.body.text, wanted.heading);
     wanted = undefined;
     if (place) [at, went, marked] = [place, place, undefined];
-  }
-
-  /** To the last page that the person opened, unless they went somewhere else, or write the name of one, before it is known. */
-  async function openLast(place) {
-    place.isGoing = true;
-    const { last } = await app.call(place.path).catch(() => ({})); // what went wrong is said where the pages would be
-    place.isGoing = false;
-    if (last && state.center === place && !naming) go(last);
-    redraw();
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -533,8 +524,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       at = held = marked = undefined;
       state.notice = "";
       state.center = { path };
-      if (view?.kind === "pages" && column()?.isBeside !== false) void openLast(state.center);
-      else if (!view && column()?.isBeside) {
+      if (!view && column()?.isBeside) {
         state.center = undefined; // what a view covered can be one of that list
         if (column()?.id !== path) state.center = { path };
       }

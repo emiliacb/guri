@@ -28,24 +28,31 @@ function keepRules(guri, id, path, inside) {
   if (guri.sealed) for (const one of inside) guri.locks.keyOf(one); // with keys of their own before they move, and it throws if one could not get it
 }
 
+/** Where a channel is, and where what it has inside would go. It throws if one of them would have the name of another one there. */
+function movesOf(guri, id) {
+  const path = guri.channelPath(id);
+  const above = path.slice(0, path.lastIndexOf("/"));
+  const inside = guri.channels().filter((one) => isInside(one, path) && !one.slice(path.length + 1).includes("/"));
+  const placeOf = (one) => `${above}/${nameIn(one)}`;
+  const taken = inside.find((one) => placeOf(one) !== path && guri.exists(placeOf(one)));
+  if (taken) throw new Fatal(`there is already a page called ${nameIn(taken)} one level up. Give one of them another name first`, 409);
+  return { path, inside, placeOf };
+}
+
 /**
  * @param {import("./guri.js").Guri} guri
  * @param {number} id one that is inside another
  * @param {string} by who does it
  */
 export async function deleteChannel(guri, id, by) {
+  movesOf(guri, id); // before any work is stopped for nothing
   for (let turns = guri.turnsIn(id); turns.length; turns = guri.turnsIn(id)) {
     for (const { stop } of turns) stop(by);
     await Bun.sleep(10);
   }
   guri.readConfig();
-  const path = guri.channelPath(id);
+  const { path, inside, placeOf } = movesOf(guri, id);
   const [root] = path.split("/");
-  const above = path.slice(0, path.lastIndexOf("/"));
-  const inside = guri.channels().filter((one) => isInside(one, path) && !one.slice(path.length + 1).includes("/"));
-  const placeOf = (one) => `${above}/${nameIn(one)}`;
-  const taken = inside.find((one) => placeOf(one) !== path && guri.exists(placeOf(one)));
-  if (taken) throw new Fatal(`there is already a page called ${nameIn(taken)} one level up. Give one of them another name first`, 409);
   if (guri.sealed) guri.locks.keyOf(path); // it throws if it is closed
 
   const before = guri.config;

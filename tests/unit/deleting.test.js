@@ -76,6 +76,11 @@ test("an agent cannot delete a page, nor what keeps them, and one that answers i
   provider.answers = [new Promise(() => {})];
   await emilia.ask("POST /messages", { channel: page, text: "@guri write it" });
   await until(() => guri.turnsIn(page).length);
+  await create("clash", page);
+  const other = await create("clash");
+  await expect(remove(page)).rejects.toMatchObject({ status: 409 });
+  expect(guri.turnsIn(page)).toHaveLength(1); // what is not done stops nothing
+  await remove(other);
   await remove(page);
   expect([guri.turnsIn(page), await read(page)]).toEqual([[], undefined]);
 });
