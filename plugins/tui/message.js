@@ -136,10 +136,10 @@ const chooser = (value, style, run, none, field, opens = true) => {
  * @param {(over: "place" | "host", most: number, sign?: string) => string | undefined} fieldOf what is drawn while the name of one is written, in so many columns at most with the # or @ that goes before it
  */
 export const choosersOf = (place, computer, width, { seek, chooseHost }, fieldOf) => {
-  const [third, quarter] = [Math.floor(width / 3), Math.floor(width / 4)];
+  const third = Math.floor(width / 3);
   return [
     chooser(short(clean(place ?? ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third, /^[@#]/.exec(place)?.[0])),
-    ...(computer ? [chooser(short(clean(computer.value), computer.settings ? Math.floor(width / 2) : quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter), !computer.settings)] : []),
+    ...(computer ? [chooser(short(clean(computer.value), computer.settings ? Math.floor(width / 2) : third), computer.host.missing && 31, chooseHost, "", fieldOf("host", third), !computer.settings)] : []),
   ];
 };
 

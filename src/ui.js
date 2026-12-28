@@ -515,7 +515,7 @@ export function createApp(where, { state, quit }) {
       if (!host && !lines.length) return undefined;
       const where = host && (!host.title ? "There is no isolated place for the commands of the agents yet" : host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
       const value = nowhere ? "No place to run · Open Computers" : !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
-      return { host, value, where, settings: nowhere ? "machines" : undefined, lines: lines.map(({ text }) => text), says: [host && !where.includes(value) && value, where, ...lines.map(({ text }) => text)].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
+      return { host, value, where, settings: nowhere ? "machines" : undefined, lines: lines.map(({ text }) => text), says: [host && !where.includes(value) && value, value !== `Auto: ${host?.title}` && where, ...lines.map(({ text }) => text)].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
@@ -529,7 +529,7 @@ export function createApp(where, { state, quit }) {
       const found = hosts.find((one) => one.name === name);
       return !name || (found && !found.missing && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
-    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
+    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` only says which one it is. What it is `about` is where Auto runs now. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
@@ -542,7 +542,7 @@ export function createApp(where, { state, quit }) {
         state.hosts[channel ?? ""] = name;
         tell("");
       } });
-      const said = { short: "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined };
+      const said = { short: usual && !usual.missing ? `Auto: ${usual.title}` : "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined };
       return [option("auto", auto, said), ...hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */

@@ -43,22 +43,25 @@ export function createHosts(guri) {
   /** The ones that a person can use. */
   const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
 
-  /** The place of the computer that the agents of a channel used last for a person, once they did more than talk there: it has their repository and their files. */
+  /** The place where the last tool of an agent of a channel ran for a person, while its computer is there: it has their repository and their files. */
   function workedIn(person, { id }) {
     const mine = guri.machines.filter((one) => one.channel === id && one.person === person && api.isTheirs(one));
-    if (!mine.length || !guri.sql("SELECT 1 FROM messages WHERE channel = ? AND content ->> '$.call' IS NOT NULL LIMIT 1", id).length) return undefined;
-    return mine.toSorted((a, b) => (b.state === "on") - (a.state === "on") || (b.at ?? 0) - (a.at ?? 0))[0].host;
+    if (!mine.length) return undefined;
+    const [last] = guri.sql("SELECT content ->> '$.ran.host' AS host FROM messages WHERE channel = ? AND content ->> '$.ran.for' = ? ORDER BY id DESC LIMIT 1", id, guri.writerOf(person));
+    return mine.find(({ host }) => host === last?.host)?.host;
   }
 
   /**
-   * What Auto takes, of the ones that can be used: where the agents of that conversation already worked, and while they only talked one that needs no key of a service, which costs.
-   * Before that, one with starts left, and for a whole agent one where a whole turn can run. Nothing if there is none.
+   * What Auto takes, of the ones that can be used. One that needs the key of a service costs, so it is only taken if there is no other. Then goes where the agents of that conversation already worked,
+   * one with starts left, and for a whole agent one where a whole turn can run. Nothing if there is none.
    */
   function auto(person, place) {
+    const usable = of(person).filter(({ missing }) => !missing);
+    if (usable.length < 2) return usable[0]?.name;
     const whole = guri.setting("in_machine", place.path) === "agent";
     const worked = workedIn(person, place);
-    const rank = ({ name }) => name === worked ? -1 : (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0) + (guri.paths.get(`host/${name}/run`).key ? 1 : 0);
-    return of(person).filter(({ missing }) => !missing).toSorted((a, b) => rank(a) - rank(b))[0]?.name;
+    const rank = ({ name }) => (guri.paths.get(`host/${name}/run`).key ? 8 : 0) + (name === worked ? 0 : 1 + (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0));
+    return usable.toSorted((a, b) => rank(a) - rank(b))[0]?.name;
   }
 
   /** The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. With nothing that can be used it is the one of the settings, which says why. */

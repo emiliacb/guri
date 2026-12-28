@@ -160,49 +160,55 @@ test("Auto goes where it can run, and nowhere without a place", async () => {
   expect(guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toBeUndefined();
 });
 
-/** With a place that needs a key, which costs, before the one that needs none. */
-async function createPaid(machines) {
-  createFar(createGuri, { ...FACTS, "host/far/run": { ...FACTS["host/far/run"], key: { name: "far-key", title: "key of far" } } });
+const PAID = { ...FACTS, "host/far/run": { ...FACTS["host/far/run"], key: { name: "far-key", title: "key of far" } } };
+/** With a computer of guri in each place, for emilia. The far one goes before when nothing else decides. */
+function createBoth(facts = FACTS) {
+  createFar(createGuri, facts);
   guri.keys["far-key"] = "x";
-  guri.machines = machines.map((one) => ({ bot: "guri", channel: guri.channelId("terminal"), person: "emilia", state: "asleep", at: 1, ...one }));
+  guri.create("sales", "emilia");
+  guri.machines = ["far", "near"].map((host) => ({ bot: "guri", channel: guri.channelId("terminal"), person: "emilia", state: "asleep", at: 1, host }));
+}
+const autoIn = (channel, person = "emilia") => guri.hosts.choose("auto", person, { id: guri.channelId(channel), path: channel });
+
+test("Auto goes where the last tool of an agent of that conversation ran, for that person, while its computer is there", async () => {
+  createBoth();
+  expect(autoIn("terminal")).toBe("far");
+  await bash("near");
+  expect([autoIn("terminal"), autoIn("sales"), autoIn("terminal", "ana")]).toEqual(["near", "far", "far"]);
+  await bash("far", "x", "ana"); // what runs for another person changes nothing
+  expect(autoIn("terminal")).toBe("near");
+  await bash("far");
+  expect(autoIn("terminal")).toBe("far");
+  await bash("near");
+  guri.machines.pop();
+  expect(autoIn("terminal")).toBe("far");
+});
+
+test("a tool that did not run in the computer does not count for Auto", async () => {
+  createBoth();
+  await bash("near");
+  globalThis.farFails = true;
+  await bash("far");
+  provider.answers = [[["call", { path: "GET /channels", input: "{}" }]], "done"];
+  await post("@guri look", "far");
+  await settle(guri);
+  expect(autoIn("terminal")).toBe("near");
+});
+
+test("a paid machine that only talked is not chosen", async () => {
+  createBoth(PAID);
   provider.answers = ["hello"];
   await post("@guri hello", "far");
   await settle(guri);
-}
-const autoIn = (channel, person = "emilia") => guri.hosts.choose("auto", person, { id: guri.channelId(channel), path: channel });
-async function work() {
-  provider.answers = [[["bash", { command: "git clone it" }]], "done"];
-  await post("@guri clone it", "far");
-  await settle(guri);
-}
-
-test("Auto does not wake up a computer that costs while the agents only talked", async () => {
-  await createPaid([{ host: "far" }]);
   expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]); // ana has no other one
 });
 
-test("Auto goes where the agents of that conversation already worked, for that person, while it can be used", async () => {
-  await createPaid([{ host: "far", at: 2 }, { host: "near" }]);
-  await work();
-  guri.create("sales", "emilia");
-  expect([autoIn("terminal"), autoIn("sales")]).toEqual(["far", "near"]);
-  provider.answers = ["done"];
-  await post("@guri go on");
-  await settle(guri);
-  expect(guri.find("m.author = 'emilia'").at(-1).content.host).toBe("far");
-  guri.machines = guri.machines.map((one) => ({ ...one, person: "ana" }));
+test("Auto takes one that is free before one that costs, also where the agents worked", async () => {
+  createBoth(PAID);
+  await bash("far");
   expect(autoIn("terminal")).toBe("near");
-  guri.machines = guri.machines.map((one) => ({ ...one, person: "emilia" }));
-  delete guri.keys["far-key"];
-  expect(autoIn("terminal")).toBe("near");
-});
-
-test("of two computers with work, Auto goes to the one that is on, and then to the last one", async () => {
-  await createPaid([{ host: "far", at: 2 }, { host: "near", at: 1 }]);
-  await work();
+  guri.paths.delete("host/near/run");
   expect(autoIn("terminal")).toBe("far");
-  guri.machines[1].state = "on";
-  expect(autoIn("terminal")).toBe("near");
 });
 
 const said = () => guri.find("m.content ->> '$.system' IS NOT NULL").map(({ content }) => content.text);
