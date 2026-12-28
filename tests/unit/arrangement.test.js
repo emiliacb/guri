@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { arranged, changeTo, changed, frontOf, isFolded, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { arranged, changeTo, changed, frontOf, isFolded, linksOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
 import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
@@ -39,8 +39,7 @@ test("a place always has a tab in front, also when it goes", () => {
 });
 
 test("a list starts unfolded and a view folded, and a spot is said in words", () => {
-  const [view] = parts, list = parts.find(({ id }) => id === "direct");
-  expect([isFolded(view, first), isFolded(list, first), isFolded(list, changed(first, { part: "direct", folded: true }))]).toEqual([true, false, true]);
+  expect([isFolded("GET /b", first, true), isFolded("GET /b", first, false), isFolded("direct", changed(first, { part: "direct", folded: true }), false)]).toEqual([true, false, true]);
   expect(changed(changed(first, { part: "direct", rows: 3 }), { part: "direct", rows: null })).toEqual(first);
   const together = moved(first, "channels", { side: "left", i: 1, join: true });
   expect([{ side: "left", i: 0 }, { side: "left", i: 1 }, { side: "left", i: 1, join: true }, { side: "left", i: 2 }, { side: "hidden", i: 0 }].map((spot) => saysOf(together, "direct", spot, titleOf)))
@@ -122,4 +121,11 @@ test("favorites that are not a list do not stop guri from opening", async () => 
   const guri = createGuri(dir);
   expect(sidebarsOf(guri.config, "ana").favorites).toEqual([]);
   await close(guri);
+});
+
+test("the links are the parts among the views, over the lists", () => {
+  const some = [..."abc"].map((id) => ({ id, list: false })).concat([..."FCD"].map((id) => ({ id, list: true })));
+  const count = (order) => linksOf([...order].map((id) => [id]), some);
+  expect(["abcFCD", "aFbcCD", "abCcFD", "aCbcFD", "aFbCcD", "FabcCD", "FCD", "abc"].map(count)).toEqual([3, 4, 2, 4, 3, 4, 0, 3]);
+  expect(linksOf([["a"], ["b", "c"], ["C"]], some)).toBe(1);
 });

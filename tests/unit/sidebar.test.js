@@ -46,11 +46,13 @@ test("what the other person writes in a chat marks it, and it is the next one th
   expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
 });
 
-test("a part with nothing in it has no arrow, and a click on it changes nothing", () => {
-  const favorites = () => sides.sidebar("left").rows.find(({ of }) => of === "favorites");
-  expect([favorites().folded, favorites().says, favorites().count || 0]).toEqual([undefined, "is empty", 0]);
-  sides.click("left", "part favorites");
-  expect(did).toEqual([]);
+test("Favorites is not there while it is empty where it is at first, and comes for what can go there", () => {
+  const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites");
+  expect(favorites()).toBeUndefined();
+  sides.moving.take(sides.sidebar("left").rows.find(({ id }) => id === 5));
+  expect(favorites().note).toBe("Leave it here");
+  sides.moving.leave();
+  expect(favorites()).toBeUndefined();
 });
 
 test("the chats are at the right by their part, and not with the conversations", () => {
@@ -105,7 +107,7 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   sides.press("up");
   expect(chosen()).toBe("Board");
   sides.press("enter");
-  expect(did.join()).toBe("view GET /board");
+  expect(did.at(-1)).toBe("view GET /board");
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
@@ -124,7 +126,7 @@ test("a channel moves only among the ones of its level", () => {
 
 test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "part GET /board");
-  expect(did).toEqual(["view GET /board"]);
+  expect(did).toEqual(['PATCH /sidebars {"part":"GET /board","folded":false}', "view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
   expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);
