@@ -1,0 +1,13 @@
+[Unit]
+Description=What the agents cannot reach
+DefaultDependencies=no
+Before=network-pre.target guri.socket
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/guri/firewall.nft
+
+[Install]
+WantedBy=multi-user.target
