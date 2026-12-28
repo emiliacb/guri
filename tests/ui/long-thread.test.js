@@ -157,8 +157,13 @@ test("going down to the end after a jump nothing jumps, and the answer on its wa
 });
 
 test("a gateway that goes away while going to the end leaves what there is, and the person stays", async () => {
-  await write("#far");
-  await value('document.querySelector("#latest").click(), true');
+  guri.create("gone", "emilia");
+  const insert = guri.db.query("INSERT INTO messages (at, channel, author, content) VALUES (?, ?, 'emilia', jsonb(?)) RETURNING id");
+  const channel = guri.channelId("gone");
+  const rows = guri.db.transaction(() => Array.from({ length: 1_007 }, (_, i) => insert.get(Date.now() - (1_007 - i) * 60_000, channel, JSON.stringify({ text: `row ${i}` })).id))();
+  guri.send("about the row", { channel: "gone", author: "emilia", quote: rows[249] });
+  await write("#gone");
+  await sees("about the row");
   await click("#scroll .message button.quoted", "row 249");
   await sees("row 249");
   await value(`(() => { window.asks = 0; const real = window.real = fetch; window.fetch = (address, ...rest) => /messages\\?channel=\\d+$/.test(String(address)) ? (window.asks++, Promise.reject(new TypeError("no network"))) : real(address, ...rest); return true; })()`);

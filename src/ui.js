@@ -34,7 +34,7 @@ export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
-export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
@@ -476,7 +476,8 @@ export function createApp(where, { state, quit }) {
     host(channel) {
       const { hosts = [], host: usual } = app.me();
       const there = channel == null ? usual : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
-      const name = there && (state.hosts[channel ?? ""] ?? there);
+      const picked = state.hosts[channel ?? ""];
+      const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
@@ -484,12 +485,14 @@ export function createApp(where, { state, quit }) {
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
-      const { hosts } = app.me();
-      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
-        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
-        state.hosts[channel ?? ""] = one.name;
+      const picked = state.hosts[channel ?? ""] ?? "auto";
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
+      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
+      const option = (name, title) => ({ title, checked: name === picked, run() {
+        state.hosts[channel ?? ""] = name;
         tell("");
-      } }));
+      } });
+      return [option("auto", auto), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     last: () => last ?? 0,
     views: () => sorted("view"),
@@ -513,10 +516,16 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
-      const host = app.host(channel) && state.hosts[channel];
+      let host = app.host(channel) && state.hosts[channel];
+      const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
+      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
+        state.hosts[channel] = "auto";
+        return Promise.resolve(false);
+      }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };
