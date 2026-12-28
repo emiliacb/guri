@@ -1,11 +1,12 @@
 /**
  * Keeps a copy of the home of each computer of an agent in a bucket, one for each agent, channel and person, and brings it back to a new one.
  * The computer sends and gets the files by itself, with addresses for one object each and keys of that copy only: the key that opens the
- * records stays here. A copy is there when its record is, which is written last.
+ * records stays here. If it cannot reach the bucket they go through the gateway, as through.js says. A copy is there when its record is, which is written last.
  */
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
 
 const PART = 16 * 2 ** 20;
 const LIMIT = 5 * 2 ** 30;
@@ -30,15 +31,25 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
-/** Whether config.json says one. Without it nothing of the computers is copied. */
-export const hasBucket = ({ settings }) => Boolean(settings?.endpoint && settings.bucket && settings.access_key_id);
+/**
+ * The bucket of config.json, or the one that another plugin offers. Without any, nothing of the computers is copied.
+ * @returns {Promise<{ settings: any, key: string, url: string, full?: boolean } | undefined>} `url` is the address where the others reach it, and is empty if only the gateway does
+ */
+export async function bucketFor({ settings, key, call }, pass) {
+  if (settings?.endpoint && settings.bucket && settings.access_key_id) return { settings, key, url: settings.endpoint };
+  const { endpoint, bucket, access_key_id, region, key: found, url = "", full } = await call("bucket/find", {}, pass);
+  return endpoint ? { settings: { ...settings, endpoint, bucket, access_key_id, region }, key: found, url, full } : undefined;
+}
 
-/** The bucket as the settings say it, with the key that opens the records, and `soon`, which gives up on a request: Bun's client has no limit of time. */
-export function bucketOf({ settings, key, dir, wait = REQUEST_MS }) {
+/**
+ * The bucket as the settings say it, with the key that opens the records, `far`, which signs the addresses for others, and `soon`, which gives up on a request:
+ * Bun's client has no limit of time.
+ */
+export function bucketOf({ settings, key, dir, url = settings.endpoint, wait = REQUEST_MS }) {
   const { endpoint, bucket, access_key_id: accessKeyId, region } = settings;
-  const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
+  const clientOf = (endpoint) => new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
   const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
-  return { s3, soon, master: masterOf(dir) };
+  return { s3: clientOf(endpoint), far: url ? clientOf(url) : undefined, soon, master: masterOf(dir) };
 }
 
 /** What is under a folder of the bucket, in the order of the names. */
@@ -54,7 +65,7 @@ export async function listed({ s3, soon }, prefix) {
 
 /** Runs machine.js in the computer and reads its answer. */
 export async function inMachine(run, what, values) {
-  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS });
+  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
   let answer;
   try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
   if (answer.error) throw new Error(answer.error);
@@ -62,12 +73,12 @@ export async function inMachine(run, what, values) {
 }
 
 /**
- * @param {{ settings: { endpoint: string, bucket: string, access_key_id: string, region?: string, pause?: boolean }, key: string, dir: string,
- *   part?: number, limit?: number, wait?: number, skel?: string, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer
+ * @param {{ settings: { endpoint: string, bucket: string, access_key_id: string, region?: string, pause?: boolean }, key: string, dir: string, url?: string, full?: boolean,
+ *   part?: number, limit?: number, wait?: number, skel?: string, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer, which cannot reach a bucket with an empty `url`
  */
-export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
+export function filesOf({ settings, key, dir, url, full, run, part = PART, limit = url === "" ? LIMIT_THROUGH : LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
   const { pause = true } = settings;
-  const { s3, soon, master } = bucketOf({ settings, key, dir, wait });
+  const { s3, far, soon, master } = bucketOf({ settings, key, dir, url, wait });
   const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -119,10 +130,12 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
 
   const machine = (what, values) => inMachine(run, what, values);
 
-  const partsOf = (pack, count, method) => Array.from({ length: count }, (_, n) => s3.presign(`${pack.name}/${n}`, { method, expiresIn: ADDRESS_S }));
+  const addressOf = (name, method) => far?.presign(name, { method, expiresIn: ADDRESS_S });
+  const partsOf = (pack, count, method) => far && Array.from({ length: count }, (_, n) => addressOf(`${pack.name}/${n}`, method));
 
   /** @returns {Promise<object | undefined>} the record of the copy, or nothing if nothing changed */
   async function copy(who) {
+    if (full) throw new Error("the disk of the bucket is almost full");
     await check();
     const last = (await recordsOf(who)).at(-1);
     const before = last ? await read(last) : undefined;
@@ -131,10 +144,10 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     const id = `${idAt(Math.max(Date.now(), then + 1))}-${randomBytes(4).toString("hex")}`;
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
     const index = `${folderOf(who)}/index/${id}`;
-    const done = await machine("copy", {
-      id, last: before?.id ?? "", key: pack.key, part, limit, pause, put: partsOf(pack, 2 * Math.ceil(limit / part), "PUT"), indexPut: s3.presign(index, { method: "PUT", expiresIn: ADDRESS_S }),
-    });
+    const most = 2 * Math.ceil(limit / part);
+    const done = await machine("copy", { id, last: before?.id ?? "", key: pack.key, part, limit, pause, put: partsOf(pack, most, "PUT"), indexPut: addressOf(index, "PUT") });
     if (done.same) return;
+    if (!far) await takeCopy({ machine, write: (name, bytes) => soon(s3.write(name, bytes)), done, pack, index, part, most });
 
     for (const [name, { size, md5 }] of [...done.parts.map((one, n) => [`${pack.name}/${n}`, one]), [index, done.index]]) {
       const there = await soon(s3.stat(name));
@@ -154,12 +167,12 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     const last = (await recordsOf(who)).at(-1);
     if (!last) return machine("back", {});
     const { id, part, index, packs } = await read(last);
-    return machine("back", {
-      skel, record: {
-        id, part, index: { key: index.key, url: s3.presign(index.name, { method: "GET", expiresIn: ADDRESS_S }) },
-        packs: Object.fromEntries(Object.entries(packs).map(([one, pack]) => [one, { key: pack.key, urls: partsOf(pack, pack.parts, "GET") }])),
-      },
-    });
+    const record = {
+      id, part, index: { key: index.key, url: addressOf(index.name, "GET") },
+      packs: Object.fromEntries(Object.entries(packs).map(([one, pack]) => [one, { key: pack.key, urls: partsOf(pack, pack.parts, "GET") }])),
+    };
+    if (!far) await handCopy({ machine, read: (name) => soon(s3.file(name).bytes()), record, index, packs, skel });
+    return machine("back", { skel, record });
   }
 
   return { check, copy, back };
@@ -176,8 +189,10 @@ function computerOf({ dir, bot, channel, starter, person }) {
 /** Copies or brings back the files of a computer, and says in one line to its person if it cannot, once while it is the same. */
 function work(computer, who, what, pass, failed = `the files of the computer of ${who.bot} were not ${what === "copy" ? "copied" : "brought back"}`) {
   const job = async () => {
+    const bucket = await bucketFor(who, pass);
+    if (!bucket) return true;
     const run = (program) => who.call("program/run", program, pass);
-    await filesOf({ settings: who.settings, key: who.key, dir: who.dir, run })[what](who);
+    await filesOf({ ...bucket, dir: who.dir, run })[what](who);
     if (what === "copy") computer.said = undefined;
     return true;
   };
@@ -190,6 +205,12 @@ function work(computer, who, what, pass, failed = `the files of the computer of 
   return computer.last;
 }
 
+/**
+ * Whether its files are kept in a bucket. The computer of the gateway is the one of its owner, and is never copied nor written. If the bucket cannot be asked for, it is
+ * as one that fails: the command runs, and the person reads why.
+ */
+const isCopied = async (who) => Boolean(who.host && who.host !== "here" && await bucketFor(who).catch(() => true));
+
 /** One copy, a while after the first command since the one before. */
 async function copyLater(computer, who) {
   if (computer.waits) return;
@@ -199,7 +220,7 @@ async function copyLater(computer, who) {
     setTimeout(() => {
       computer.waits = false;
       work(computer, who, "copy", pass);
-    }, Math.min(who.settings.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
+    }, Math.min(who.settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
   } catch {
     computer.waits = false; // the next command tries again
   }
@@ -207,7 +228,7 @@ async function copyLater(computer, who) {
 
 /** agent/closing: a last copy before a computer stops, of what was written since the one before. */
 export async function closing({ last }, who) {
-  if (!hasBucket(who) || !who.host || who.host === "here") return {};
+  if (!await isCopied(who)) return {};
   const computer = computerOf(who);
   const failed = last ? `the computer of ${who.bot} stops without a copy of its last files` : `the computer of ${who.bot} stays on to try again, because its files could not be copied`;
   const copied = await work(computer, who, "back", undefined, failed) && await work(computer, who, "copy", undefined, failed);
@@ -217,7 +238,7 @@ export async function closing({ last }, who) {
 /** program/turn: the whole turn of an agent in its computer, which has its files first, and is copied after. */
 export async function turn(program, who) {
   const through = () => who.call("program/turn", program);
-  if (!hasBucket(who) || !who.host || who.host === "here") return through();
+  if (!await isCopied(who)) return through();
   // A command of nothing brings the files back to a new computer. If the computer fails, the turn says it.
   await who.call("program/run", { command: ["true"], seconds: 60 }).catch(() => {});
   try {
@@ -230,8 +251,8 @@ export async function turn(program, who) {
 /** program/run: the programs of an agent run as always, after its computer has its files. */
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
-  // The computer of the gateway is the one of its owner, and is never copied nor written. A program with a home of its own has a secret.
-  if (!hasBucket(who) || !who.host || who.host === "here" || program.home || program.command[2] === MACHINE) return through(program); // the last is a copy of its own
+  // A program with a home of its own has a secret, and MACHINE is a copy of its own.
+  if (program.home || program.command[2] === MACHINE || !await isCopied(who)) return through(program);
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
   let ran;
@@ -256,13 +277,17 @@ export { reset } from "./owners.js";
 export { download, list, open, share, unshare } from "./shares.js";
 
 /** GET /files/settings */
-export function settings(_, who) {
-  const where = hasBucket(who)
-    ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour, and the computer of each agent is copied there" }
-    : { value: "In the data folder of the gateway", help: "They work now. A bucket adds copies of the computers" };
-  if (hasBucket(who)) masterOf(who.dir);
+export async function settings(_, who) {
+  const bucket = await bucketFor(who);
+  const where = bucket?.url
+    ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
+    : { value: "In the data folder of the gateway", help: bucket ? "Only the person that a file was shared with downloads it" : "They work now. A bucket adds copies of the computers" };
+  if (bucket) masterOf(who.dir);
   return { title: "Files", options: [
     { name: "where", type: "text", title: "Shared files", ...where },
-    ...(hasBucket(who) ? [{ name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] : []),
+    ...(bucket ? [{
+      name: "copies", type: "text", title: "Copies of the computers", value: `Up to ${(bucket.url ? LIMIT : LIMIT_THROUGH) / 2 ** 20} MB each`,
+      help: bucket.url ? "The computers send them to the bucket by themselves. A bigger home is not copied" : "They go through the gateway, because the computers cannot reach the bucket, so they are slow. A bigger home is not copied",
+    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] : []),
   ] };
 }

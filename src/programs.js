@@ -16,7 +16,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
-import { isOff, ownOf } from "./config.js";
+import { isOff, needsKey, ownOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
@@ -63,7 +63,7 @@ export function pluginPaths(guri, paths) {
     if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
-    paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
+    paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
   }
   return hidden;
 }

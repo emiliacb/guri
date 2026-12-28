@@ -133,6 +133,9 @@ export function setSidebars(guri, person, values) {
 /** What config.json has for a plugin. */
 export const ownOf = (name, config) => config.plugins?.[name];
 
+/** Whether a path needs its key: with `when`, only if what its plugin has in config.json has that field. */
+export const needsKey = ({ plugin, when, key }, config) => Boolean(key && (!key.when || ownOf(when ?? plugin, config)?.[key.when]));
+
 /** Whether config.json turns a plugin off, whatever else it has for it. */
 export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === false;
 
@@ -160,7 +163,7 @@ export function pluginsOf(guri) {
       // The gateway has nothing of a screen that is only a program of its own.
       running: isOn(mine.length === screens.length && !screens.some(({ browser }) => browser) ? config : guri.opened ?? config),
       missing: needs.filter((field) => !whens.some((when) => [ownOf(when, config)?.[field] ?? []].flat().join(""))),
-      keys: [...new Set(mine.flatMap(({ key }) => key && !guri.keys[key.name] ? key.title : []))],
+      keys: [...new Set(mine.flatMap((path) => needsKey(path, config) && !guri.keys[path.key.name] ? path.key.title : []))],
       loses: [
         ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),

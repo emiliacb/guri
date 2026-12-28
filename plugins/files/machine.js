@@ -12,6 +12,8 @@ const HOME = process.env.HOME;
 const STATE = join(HOME, ".guri-files");
 const READY = join(STATE, "ready");
 const INDEX = join(STATE, "index.json");
+const OUT = join(STATE, "tmp"); // the parts of a copy, sealed
+const IN = join(STATE, "in"); // the ones that the gateway hands over, when this computer cannot reach the bucket
 /** Logins and caches, only at the top of the home. */
 const LEFT = [".guri-files", ".cache", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
 const STOPPED_AT_MOST = 20; // seconds, after which the programs go on by themselves
@@ -32,6 +34,17 @@ async function ask(url, options) {
   if (!response.ok) throw new Error(`the bucket said ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
 }
+
+/** What there is of a file from a place, which is less than it was asked for at its end. */
+function pieceOf(path, at, length) {
+  const bytes = Buffer.alloc(length);
+  const from = fs.openSync(path, "r");
+  let got = 0;
+  try { for (let n; got < length && (n = fs.readSync(from, bytes, got, length - got, at + got)) > 0;) got += n; } finally { fs.closeSync(from); }
+  return bytes.subarray(0, got);
+}
+
+const tooBig = (limit) => `a home of more than ${Math.round(limit / 2 ** 20)} MB is not copied`;
 
 /** What can be made again is not saved. A folder that git keeps is part of the project, whatever its name is. */
 function isMadeAgain(path, names) {
@@ -86,19 +99,20 @@ function pause() {
 
 /**
  * Reads what changed while the programs go on, and then, with them stopped, what changed meanwhile: they stop only for a moment. It writes to
- * files of its own, which it sends after.
+ * files of its own, which it sends after, or leaves there for the gateway to take if it gets no addresses.
  */
 async function copy({ id, last, key, part, limit, put, indexPut, pause: stops }) {
   if (!fs.existsSync(READY)) throw new Error("the files of this computer are not back yet");
-  const temp = join(STATE, "tmp");
+  const temp = OUT;
+  const most = 2 * Math.ceil(limit / part);
   fs.rmSync(temp, { recursive: true, force: true });
   fs.mkdirSync(temp, { recursive: true });
   const before = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, "utf8")) : {};
   const buffer = Buffer.alloc(part);
-  let [used, parts] = [0, 0];
+  let [used, parts, left] = [0, 0, false];
   const flush = () => {
     if (!used) return;
-    if (parts >= put.length) throw new Error("the home is bigger than what can be copied");
+    if (parts >= most) throw new Error(tooBig(limit));
     fs.writeFileSync(join(temp, String(parts)), seal(key, `${id}/${parts}`, buffer.subarray(0, used)));
     parts++;
     used = 0;
@@ -112,7 +126,7 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
       if (type === "l") return files.push({ ...one, to: fs.readlinkSync(join(HOME, path)) });
       if (type === "d") return files.push(one);
       size += stat.size;
-      if (size > limit) throw new Error("the home is bigger than what can be copied");
+      if (size > limit) throw new Error(tooBig(limit));
       const same = prior.get(path);
       if (same?.type === "f" && same.size === stat.size && same.time === stat.mtimeMs && same.changed === stat.ctimeMs) return files.push({ ...same, mode: one.mode });
       let from;
@@ -146,15 +160,57 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
     const listed = JSON.stringify(files);
     if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
     const sent = async (url, bytes) => {
-      await ask(url, { method: "PUT", body: bytes });
+      if (url) await ask(url, { method: "PUT", body: bytes });
       return { size: bytes.length, md5: createHash("md5").update(bytes).digest("hex") };
     };
     const done = { parts: [], packs: [...new Set(files.flatMap(({ pack }) => pack ?? []))] };
-    for (let n = 0; n < parts; n++) done.parts.push(await sent(put[n], fs.readFileSync(join(temp, String(n)))));
-    done.index = await sent(indexPut, seal(key, `${id}/index`, Buffer.from(listed)));
+    for (let n = 0; n < parts; n++) done.parts.push(await sent(put?.[n], fs.readFileSync(join(temp, String(n)))));
+    const sealed = seal(key, `${id}/index`, Buffer.from(listed));
+    if (!put) fs.writeFileSync(join(temp, "index"), sealed);
+    done.index = await sent(indexPut, sealed);
+    left = !put;
     fs.writeFileSync(INDEX, JSON.stringify({ id, files })); // if the copy is not recorded, the next one does not find it as the last and reads all again
     return done;
-  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  } finally { if (!left) fs.rmSync(temp, { recursive: true, force: true }); }
+}
+
+/** A piece of a part of the copy that was made last, for the gateway. */
+const take = async ({ name, at, length }) => ({ data: pieceOf(join(OUT, name), at, length).toString("base64") });
+
+/** The gateway took all, or will not. */
+async function leave() {
+  fs.rmSync(OUT, { recursive: true, force: true });
+  return {};
+}
+
+/** A piece of a part of a copy that comes back, from the gateway. */
+async function hand({ name, at, data }) {
+  fs.mkdirSync(IN, { recursive: true });
+  fs.writeFileSync(join(IN, name), Buffer.from(data, "base64"), { flag: at ? "a" : "w" });
+  return {};
+}
+
+/** Whether a file of a copy stays as it is here. A new user is born with some, which nobody wrote, whatever their time says. */
+function stays(one, here, skel) {
+  if (!here) return false;
+  if (one.type === "l" || !here.isFile()) return true;
+  if (here.mtimeMs < one.time - 1) return false;
+  try { return !fs.readFileSync(join(skel, one.path)).equals(fs.readFileSync(join(HOME, one.path))); } catch { return true; }
+}
+
+const statOf = (path) => fs.lstatSync(join(HOME, path), { throwIfNoEntry: false });
+const indexOf = async ({ id, index }) => JSON.parse(unseal(index.key, `${id}/index`, await partAt(index.url, "index")));
+const partAt = async (url, name) => url ? ask(url) : fs.readFileSync(join(IN, name));
+
+/** The parts that back() is going to ask for, for the gateway to hand them over. */
+async function wants({ record, skel }) {
+  if (fs.existsSync(READY)) return { wants: [] };
+  const names = new Set();
+  for (const one of await indexOf(record)) {
+    if (one.type !== "f" || !one.size || stays(one, statOf(one.path), skel)) continue;
+    for (let n = Math.floor(one.at / record.part); n * record.part < one.at + one.size; n++) names.add(`${one.pack}-${n}`);
+  }
+  return { wants: [...names] };
 }
 
 /** Writes what is missing or older here than in the copy. Nothing that is newer here is written over, and nothing is deleted. */
@@ -165,20 +221,15 @@ async function back({ record, skel }) {
     fs.writeFileSync(READY, "");
     return {};
   }
-  const { id, part, index, packs } = record;
-  const files = JSON.parse(unseal(index.key, `${id}/index`, await ask(index.url)));
-  const statOf = (path) => fs.lstatSync(join(HOME, path), { throwIfNoEntry: false });
+  const { id, part, packs } = record;
+  const files = await indexOf(record);
   let cached; // the last part that came, which the next file can go on in
   async function partOf(pack, n) {
     const name = `${pack}/${n}`;
-    if (cached?.name !== name) cached = { name, bytes: unseal(packs[pack].key, name, await ask(packs[pack].urls[n])) };
+    if (cached?.name !== name) cached = { name, bytes: unseal(packs[pack].key, name, await partAt(packs[pack].urls?.[n], `${pack}-${n}`)) };
     return cached.bytes;
   }
 
-  /** Whether it is as a new user is born with it: nobody wrote it here, whatever its time says. */
-  const isBorn = (path) => {
-    try { return fs.readFileSync(join(skel, path)).equals(fs.readFileSync(join(HOME, path))); } catch { return false; }
-  };
   const folders = [];
   const kept = [];
   const real = new Set(["."]); // the folders that nothing goes out of the home through: not a file nor a link of this computer with their name
@@ -196,7 +247,7 @@ async function back({ record, skel }) {
       continue;
     }
     const here = statOf(one.path);
-    if (here && (one.type === "l" || !here.isFile() || (here.mtimeMs >= one.time - 1 && !isBorn(one.path)))) {
+    if (stays(one, here, skel)) {
       if (here.mtimeMs > one.time + 1) kept.push(one.path);
       continue;
     }
@@ -232,6 +283,7 @@ async function back({ record, skel }) {
   }
   fs.writeFileSync(INDEX, JSON.stringify({ id, files }));
   fs.writeFileSync(READY, "");
+  fs.rmSync(IN, { recursive: true, force: true });
   return { kept };
 }
 
@@ -256,11 +308,7 @@ function wanted(path, limit) {
 /** One part of it, for the gateway to keep. */
 async function read({ path, at, length, limit }) {
   const { real, size } = wanted(path, limit);
-  const bytes = Buffer.alloc(Math.max(0, Math.min(length, size - at)));
-  const from = fs.openSync(real, "r");
-  let got = 0;
-  try { for (let n; got < bytes.length && (n = fs.readSync(from, bytes, got, bytes.length - got, at + got)) > 0;) got += n; } finally { fs.closeSync(from); }
-  return { size, data: bytes.subarray(0, got).toString("base64") };
+  return { size, data: pieceOf(real, at, Math.max(0, Math.min(length, size - at))).toString("base64") };
 }
 
 /** Sends it as it is, to be read with a link. */
@@ -275,6 +323,6 @@ async function share({ path, put, limit }) {
   let said = "";
   for await (const chunk of process.stdin) said += chunk;
   const input = JSON.parse(said);
-  const answer = await { copy, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
+  const answer = await { copy, take, leave, wants, hand, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
   process.stdout.write(JSON.stringify(answer));
 })();

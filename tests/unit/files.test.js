@@ -15,7 +15,7 @@ beforeEach(() => {
 const who = { bot: "guri", channel: 1, person: "emilia" };
 
 /** A computer: a home, and what was sent to it. */
-function computer(dir, { skel, pause = false, first = "", change = (script) => script } = {}) {
+function computer(dir, { skel, url, pause = false, first = "", change = (script) => script } = {}) {
   const home = newFolder();
   const said = [];
   const run = async ({ command: [, flag, script], input }) => {
@@ -24,7 +24,7 @@ function computer(dir, { skel, pause = false, first = "", change = (script) => s
     const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
     return { code, output, errors };
   };
-  const files = filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause }, key: bucket.secret, dir, part: 1_000, limit: 100_000, wait: 500, skel, run });
+  const files = filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause }, key: bucket.secret, dir, url, part: 1_000, limit: 100_000, wait: 500, skel, run });
   const put = (path, text, time) => {
     mkdirSync(join(home, path, ".."), { recursive: true });
     writeFileSync(join(home, path), text);
@@ -193,6 +193,38 @@ test("a return that fails in the middle can be done again, and until then nothin
   bucket.fail = undefined;
   await other.back(who);
   expect([other.read("a"), other.read("b")]).toEqual(["one ".repeat(500), "two ".repeat(500)]);
+});
+
+test("a computer that does not reach the bucket is copied through the gateway, which hands over only what is missing", async () => {
+  const dir = newFolder();
+  const first = computer(dir, { url: "" });
+  await first.back(who);
+  const long = "a long line that goes on. ".repeat(200);
+  for (const name of ["one", "two"]) first.put(name, long + name);
+  expect((await first.copy(who)).id).toBeString();
+  expect(await first.copy(who)).toBeUndefined();
+  const second = computer(dir, { url: "" });
+  for (const name of ["one", "two"]) second.put(name, "newer here");
+  await second.back(who);
+  expect([second.read("one"), second.said.filter((said) => said.includes('"hand"')).length]).toEqual(["newer here", 1]); // the index
+  const third = computer(dir, { url: "" });
+  await third.back(who);
+  expect([third.read("one"), third.read("two")]).toEqual([`${long}one`, `${long}two`]);
+  expect(existsSync(join(third.home, ".guri-files", "in"))).toBe(false);
+  expect(third.said.join()).not.toContain("http");
+});
+
+test("what a computer says of the parts that the gateway takes is not believed", async () => {
+  const [size, data, parts] = ["return { size: bytes.length", "({ data:", "return done;"];
+  for (const [from, to] of [[size, "return { size: 1e12"], [data, '({ data: "aGk=", was:'], [parts, "return { ...done, parts: Array(1e6).fill(done.parts[0]) };"]]) {
+    bucket.objects.clear();
+    const dir = newFolder();
+    const one = computer(dir, { url: "", change: (script) => script.replace(from, () => to) });
+    await one.back(who);
+    one.put("note", "hello");
+    await expect(one.copy(who)).rejects.toThrow(/whole|more parts/);
+    expect([...bucket.objects.keys()].filter((name) => name.includes("/records/"))).toEqual([]);
+  }
 });
 
 test("with another key no computer starts empty as if there were no copies", async () => {
