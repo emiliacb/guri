@@ -28,9 +28,9 @@ test.each([
   ["traducime la carta del abogado", "asks", "Traducime la carta del abogado", undefined], // a verb that no example has
   ["mañana te mando el invoice", "promises", "Te mando el invoice", "2030-01-03 23:59"],
   // Forms that it learned from other sentences: none of these three is an example.
-  ["you need to get the price for Zendesk", "asks", "Get the price for Zendesk", undefined],
-  ["I will get the price for Discord", "promises", "Get the price for Discord", undefined],
-  ["tenés que conseguir el precio de Zendesk", "asks", "Conseguir el precio de Zendesk", undefined],
+  ["you need to get the price for Acme", "asks", "Get the price for Acme", undefined],
+  ["I will get the price for Globex", "promises", "Get the price for Globex", undefined],
+  ["tenés que conseguir el precio de Acme", "asks", "Conseguir el precio de Acme", undefined],
 ])("%s", (text, kind, goal, until) => {
   const task = found(text);
   expect([task.kind, task.goal, inClock(task.until)]).toEqual([kind, goal, until]);
@@ -61,7 +61,7 @@ test.each([
 test("two goals are the same if they are of the same thing", () => {
   expect(isSame("Me mandás el contrato", "Te mando el contrato")).toBe(true);
   expect(isSame("Send me the contract", "Send me the invoice")).toBe(false);
-  expect(isSame("Get the price for Zendesk", "Get the price for Discord")).toBe(false);
+  expect(isSame("Get the price for Acme", "Get the price for Globex")).toBe(false);
   expect(isSame("", "Send me the invoice")).toBe(false);
 });
 
@@ -110,8 +110,8 @@ async function talk(one, other, ...lines) {
 }
 
 test("it offers two tasks that differ only in who they are about", async () => {
-  const offers = await talk("emilia", "ana", ["ana", "you need to get the price for Zendesk"], ["ana", "you need to get the price for Discord"]);
-  expect(offers.map((offer) => offer?.goal)).toEqual(["Get the price for Zendesk", "Get the price for Discord"]);
+  const offers = await talk("emilia", "ana", ["ana", "you need to get the price for Acme"], ["ana", "you need to get the price for Globex"]);
+  expect(offers.map((offer) => offer?.goal)).toEqual(["Get the price for Acme", "Get the price for Globex"]);
 });
 
 test("it offers a task to who does it, once, with its time", async () => {
