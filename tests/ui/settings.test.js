@@ -140,6 +140,10 @@ test("the colors are three, seen in the whole screen before they are saved, and 
       await sees("Enter saves");
     };
     await choose();
+    await press("\r");
+    await chooses("Colors");
+    expect(now()).toEqual(mine); // nothing moved
+    await choose();
     const before = seen();
     await next(RIGHT, UP);
     await until(() => seen() !== before);

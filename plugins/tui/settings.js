@@ -168,7 +168,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
         tryColors(app, { [name]: colorAt(next) });
         shade(name, title, next);
       }
-      ask({ type: "shade", title, cell, move, leaves, done: (color) => save({ [name]: color }) });
+      ask({ type: "shade", title, cell, move, leaves, done: (color) => color === colorAt(cellOf(value[name])) ? leave() : save({ [name]: color }) }); // no cell is exactly the color that it had
     }
     const all = [
       ...choices.map((one) => ({ ...one, end: lookOf(one.value), run: () => save(one.value) })),
