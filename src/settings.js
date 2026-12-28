@@ -47,6 +47,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
+ *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each one has a `title`, its `state`, whether it is `off`, and `agents`, each with a `title` and its `load`, parts of a whole with what each one is.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds.
  * @typedef {object} Option
  * @property {string} name
@@ -442,9 +443,9 @@ export const settingsPaths = (guri) => ({
   },
   "POST /encryption": {
     by: "owner", params: ["password"], help: "get the recovery code that encrypting the messages asks for: it starts when you write it again",
-    async run({ password }, { person, address }) {
+    async run({ password }, who) {
       if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
-      await guri.sessions.verify(person, password, address);
+      await guri.sessions.verify(who.person, password, who);
       guri.sealing = newCode();
       guri.onSettings();
       return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
@@ -471,9 +472,9 @@ export const settingsPaths = (guri) => ({
   },
   "DELETE /encryption": {
     by: "owner", params: ["password"], help: "leave the messages in clear again. Nothing is lost, and nothing changes while a channel is closed",
-    async run({ password }, { person, address }) {
+    async run({ password }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
-      await guri.sessions.verify(person, password, address);
+      await guri.sessions.verify(who.person, password, who);
       revert(guri);
       const dropped = await guri.dropKey();
       guri.onSettings();
@@ -487,7 +488,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["password", "giveUp?", "renew?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost. With renew each channel that you hold gets a new key too",
     async run({ password, giveUp, renew }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
-      await guri.sessions.verify(who.person, password, who.address); // or whoever finds a session open could change the code
+      await guri.sessions.verify(who.person, password, who); // or whoever finds a session open could change the code
       const code = renew === true ? guri.locks.fresh(who.person, passOf(guri, who)) : guri.locks.code(who.person, { giveUp: giveUp === true });
       return { text: `Keep this code outside this computer. It is not shown again: ${code}`, copy: code };
     },

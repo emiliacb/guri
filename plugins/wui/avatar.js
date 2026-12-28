@@ -3,7 +3,7 @@ import { colorOf, critterOf, pictureOf } from "/ui.js";
 import { element } from "./element.js";
 import { addressOf } from "./images.js";
 
-/** @type {Map<string, string>} by drawing or by file: the page only allows images of its own, so each one is a blob: */
+/** @type {Map<string, string>} by drawing: the page only allows images of its own, so each one is a blob: */
 const addresses = new Map();
 
 /** The little animal of somebody in a color, also one that they did not choose yet. */
@@ -23,10 +23,7 @@ function paint(app, node) {
   if (node.look === look) return;
   node.look = look;
   paintAnimal(node, who, color);
-  if (!picture) return;
-  if (addresses.has(picture)) node.style.backgroundImage = `url("${addresses.get(picture)}")`;
-  else addressOf(app, picture).then((address) => {
-    addresses.set(picture, address);
+  if (picture) addressOf(app, picture).then((address) => {
     if (node.look === look) node.style.backgroundImage = `url("${address}")`;
   }, () => {});
 }

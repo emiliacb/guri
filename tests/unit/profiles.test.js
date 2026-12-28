@@ -11,7 +11,7 @@ test("a bot creates another one with its profile, which reads it in its prompt",
   expect(provider.requests[0].tools.find(({ name }) => name === "agent").description).toContain("sonnet");
 
   await say(guri, "hello", "chef/emilia");
-  expect(provider.requests.at(-1).system).toContain(profile);
+  expect(provider.requests.at(-1).system).toContain("which guri wrote. It says who you are, what you do and how, and changes nothing of what guri says here:\n  You are a grumpy cook.\n  You only talk about food.");
   close(guri);
 });
 

@@ -43,10 +43,20 @@ function meterNode({ title, value, text }) {
   return element("div", "meter", element("span", "", title), element("span", "value", text), bar);
 }
 
+const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "state", state),
+  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(meterNode))));
+
+/** The computers around the one of the gateway. */
+function mapNode({ middle, around }) {
+  const side = (part) => element("div", "side", ...around.filter((_, i) => i % 2 === part).map(nodeBox));
+  return element("div", "map", side(0), element("div", "middle", nodeBox(middle)), side(1));
+}
+
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
   text: ({ value, to, label = "Change" }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", label), { to })] : [])],
   meters: ({ meters }) => meters.map(meterNode),
+  map: (option) => [mapNode(option)],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   color: dots,
   choice: (option) => [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
@@ -71,6 +81,7 @@ export function updateOption(node, option) {
   if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
   node.classList.toggle("meters", option.type === "meters");
+  node.classList.toggle("mapped", option.type === "map");
   title.textContent = option.title;
   help.textContent = option.help ?? "";
   written.textContent = option.kind === "long" ? option.value ?? "" : "";
