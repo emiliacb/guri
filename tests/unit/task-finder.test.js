@@ -90,7 +90,7 @@ afterEach(() => { if (guri) close(guri); guri = undefined; });
 /** Two people who already talk, in a gateway that keeps what is offered. */
 function create() {
   const dir = createData();
-  addPlugin(dir, "offers", "export const offer = (input) => { (globalThis.offersForTests ??= []).push(input); return {}; };", { "message/offer": { function: "offer", by: "plugin", help: "for the tests" } });
+  addPlugin(dir, "offers", "export const offer = (input) => { globalThis.offersForTests.push(input); return {}; }; export const before = () => globalThis.offersForTests.map(({ message, to, goal }) => ({ id: message, offer: { to, goal } }));", { "message/offer": { function: "offer", by: "plugin", help: "for the tests" }, "message/before": { function: "before", by: "plugin", help: "for the tests" } });
   globalThis.offersForTests = [];
   guri = createGuri(dir);
   guri.send("hola", { channel: "@ana", author: "emilia" });
@@ -98,7 +98,7 @@ function create() {
 async function hears(text, author = "ana") {
   const channel = guri.channelId("ana/emilia");
   const { id } = guri.send(text, { channel, author });
-  await guri.call("message/task-finder/heard", { message: id, channel, text, author }, { person: author });
+  await guri.call("message/task-finder/heard", { message: { id, text, author }, people: ["ana", "emilia"] }, { person: author });
   return id;
 }
 const kept = () => JSON.parse(readFileSync(join(guri.dir, "task-finder.json"), "utf8"));

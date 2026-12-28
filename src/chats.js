@@ -452,8 +452,8 @@ function timeOf(text) {
   return at;
 }
 
-/** The same, from a person. */
-function whenOf(text) {
+/** The same, from a person or a plugin. */
+export function whenOf(text) {
   try { return timeOf(text); } catch ({ message }) { throw new Fatal(message, 400); }
 }
 
