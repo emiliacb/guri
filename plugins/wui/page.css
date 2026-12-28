@@ -186,16 +186,8 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header p { flex: 1 1 0; min-width: 0; overflow: hidden; padding-left: 6px; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { #chat .up:hover, #header h1 button.part:hover { background: var(--hover); color: var(--text); } }
 
-.find { display: flex; flex: 0 1 200px; align-items: center; gap: 8px; min-width: 34px; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--raised); color: var(--quiet); font-size: 13.5px; text-align: left; box-shadow: var(--shadow); }
-.find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.find kbd { color: var(--faint); font: inherit; font-size: 12px; }
-:root:not([data-phone]) .short { display: none; }
-[data-phone] .find { display: none; }
-@media (max-width: 759.98px) {
-  .find { display: none; }
-  :root:not([data-phone]) .short { display: inline-grid; }
-}
-@media (hover: hover) and (pointer: fine) { .find:hover { border-color: var(--strong); } }
+.find { position: relative; flex: 0 1 200px; min-width: 34px; height: 32px; } /* the room of Search, which popups.css draws */
+@media (max-width: 759.98px) { .find { flex: none; width: var(--icon-button); height: var(--icon-button); } }
 
 #goal { display: flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 20px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 13px; }
 #goal .up { flex: none; margin: 0; }
@@ -229,9 +221,10 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
   .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
 
-  #header .icon-button { border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
+  .find { flex: none; width: 44px; height: 44px; }
+  #header :is(.icon-button, .find) { border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); } /* it is smaller than what a finger can press */
   #header .joined { display: flex; flex: none; gap: 2px; }
-  #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
+  #header .joined > :is(.icon-button, .find) { border-inline-width: 0; border-radius: 11px; }
   #header .joined > :first-child { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
   #header .joined > button:not([hidden], :has(~ button:not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }

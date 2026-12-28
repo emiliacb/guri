@@ -153,6 +153,49 @@ test("between the last link and the first list it is one or the other by the nea
   }
 });
 
+const divider = () => value('(({ style, classList }, list) => ({ isSeen: classList.contains("seen"), y: list.getBoundingClientRect().y + new DOMMatrix(style.transform).m42 }))(document.querySelector(".parts-divider"), document.querySelector("#left .parts"))');
+/** Takes a part near the divider, and then to its other side, as far from it as `by` says. */
+async function cross(title, by) {
+  expect((await divider()).isSeen).toBe(false);
+  const from = await take(title);
+  const near = { x: from.x, y: (await divider()).y - 40 * Math.sign(by) };
+  await go(from, near);
+  await frames(40);
+  const { isSeen, y } = await divider();
+  expect(isSeen).toBe(true);
+  const to = { x: from.x, y: y + 16 * -Math.sign(by) + by };
+  await go(near, to);
+  await mouse("mouseReleased", to);
+  await still();
+  await until(async () => !(await divider()).isSeen, "the divider went away");
+}
+const linksOf = () => kept()?.links.join();
+
+test("a divider is between the links and the lists while a part is carried, and what goes over it changes", async () => {
+  await reset();
+  await cross("Files", 8);
+  await until(() => linksOf() === "GET /board,GET /wiki,GET /routines", linksOf);
+  await cross("Files", -8);
+  await until(() => linksOf() === "GET /board,GET /wiki,GET /routines,GET /files", linksOf);
+});
+
+test("the divider is there also without links, and without lists", async () => {
+  await reset();
+  for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
+  await shows("Favorites,Channels,Direct messages | Activity");
+  await cross("Channels", -8);
+  await until(() => linksOf() === "channels", linksOf);
+  await cross("Channels", 8);
+  await until(() => linksOf() === "", linksOf);
+  for (const part of ["favorites", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+  await guri.call("PATCH /sidebars", { part: "GET /files", side: "left", before: "channels", link: true }, { person: "emilia" });
+  await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: null, link: true }, { person: "emilia" });
+  await until(() => linksOf() === "GET /files,channels", linksOf);
+  await still();
+  await cross("Channels", 8);
+  await until(() => linksOf() === "GET /files", linksOf);
+});
+
 test("an empty Favorites does not come while a list is in the hand, and does not take its place", async () => {
   await reset();
   guri.editChannel(guri.channelId("place-7"), { favorite: false }, "emilia");
@@ -415,7 +458,8 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await Bun.sleep(1500); // a finger that stops the list takes nothing
   const at = await headOf("Favorites");
   await touch("touchStart", at);
-  await Bun.sleep(400);
+  await Bun.sleep(320); // held, and before it would have its menu
+  await touch("touchMove", { ...at, y: at.y + 12 }); // a phone carries it once it moves
   await has(".fly", "Favorites");
   for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
   expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
@@ -426,7 +470,7 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await still();
   const again = await headOf("Favorites");
   await touch("touchStart", again);
-  await Bun.sleep(400);
+  await Bun.sleep(320);
   await go(again, { x: 360, y: 300 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
   await until(() => value('Math.round(document.querySelector("#right").getBoundingClientRect().right) === 390'), "the other drawer comes");
   expect(await value('document.elementsFromPoint(300, 300).length > 0 && document.querySelector(".fly").matches(":popover-open")')).toBe(true);

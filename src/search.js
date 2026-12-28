@@ -1,6 +1,7 @@
 /** What a person finds with some words and operators: what each plugin that finds something has, and the messages. */
 import { partOf } from "./jobs.js";
 import { dayOf, parseQuery } from "./operators.js";
+import { bare as bareName } from "./places.js";
 import { previewOf } from "./quoting.js";
 import { placeName } from "./rows.js";
 import { viewOf } from "./view.js";
@@ -27,7 +28,7 @@ const LINK = /https?:\/\/\S/i;
 const IMAGE = /\[image [^\]]*\]/;
 
 /** A name of a person or of a place as it is compared, with or without its sign. */
-export const plain = (name) => bare(name.replace(/^[@#]/, "").replace(/\/$/, ""));
+export const plain = (name) => bareName(name.replace(/^[@#]/, "").replace(/\/$/, ""));
 const isOpen = (state) => !["done", "archived"].includes(state);
 
 /** The user name of who is asked for, also by their full name if nobody else has it. */
