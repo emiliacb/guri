@@ -369,7 +369,7 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, work,
     on: { place: (from) => goTo(from), host(from) {
       if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
       places.from(from);

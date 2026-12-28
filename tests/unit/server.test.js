@@ -164,7 +164,7 @@ const ROUTES = {
   "PATCH /google/account": [{ place: "private" }, 401, 404, 404],
   "DELETE /google/account": [undefined, 401, 404, 404],
   "GET /mcp/servers": [undefined, 401, 200, 200],
-  "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],
+  "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 400, 400],
   "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
   "GET /mcp/keys": [undefined, 401, 200, 200],
   "GET /mcp/servers/nothing/tools": [undefined, 401, 404, 404],

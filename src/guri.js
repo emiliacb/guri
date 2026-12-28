@@ -61,6 +61,7 @@ import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
+import { isFor, mentionsOf } from "./named.js";
 
 export const BOT = "guri";
 
@@ -306,9 +307,7 @@ const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("
 /** What tells apart the private conversations that go together: the ones of a person with each agent, or the ones inside the same one. */
 const levelOf = (path, person) => path.split("/").length > 2 ? parentOf(path) : path.split("/").includes(person) ? "" : "/";
 
-/** The names written with an @. */
-export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
-export { indented, label };
+export { indented, label, mentionsOf };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -851,8 +850,7 @@ export class Guri extends Db {
     if (content.from) return said.trim() !== ACK && bot === this.chats.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
-    const named = names.some((name) => bots.includes(name)) ? names.includes(bot) : content.quote && this.quotes.authorOf(content.quote) === bot;
-    return Boolean(this.pair(path) || named) || (!aimed && bot !== author && id > this.attention.allSince(bot, path));
+    return Boolean(this.pair(path)) || isFor(bot, { bots, names, quoted: () => content.quote && this.quotes.authorOf(content.quote), all: () => !aimed && bot !== author && id > this.attention.allSince(bot, path) });
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */

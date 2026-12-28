@@ -281,7 +281,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const computer = app.computer();
     const field = small?.place && !small.over && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
-    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && computer, width, navigation);
+    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation);
     const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start

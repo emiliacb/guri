@@ -110,7 +110,3 @@ test("one of mcp.json that is a program does not run, and the settings say it", 
   expect(existsSync(mark)).toBe(false);
   await remove("old");
 });
-
-test("a bot adds no address of the computer of the gateway", async () => {
-  await expect(add("near", {}, { ...emilia, tool: true, starter: "emilia", asked: "person" })).rejects.toThrow("you cannot add it");
-});

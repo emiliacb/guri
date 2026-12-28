@@ -25,6 +25,7 @@ export { createWriting } from "./writing.js";
 export { createDrawn, cutOf } from "./drawn.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 import { machineLines, stateWord } from "./machines.js";
+import { isFor, mentionsOf } from "./named.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
@@ -39,8 +40,9 @@ export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
-export { titleOf } from "./view.js";
+export { titleOf, viewOf } from "./view.js";
 export { critterOf } from "./critters.js";
+import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
@@ -484,6 +486,14 @@ export function createApp(where, { state, quit }) {
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
     machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    /** Whether an agent works with what is written in a channel. In a conversation with one it always does, also with a command. */
+    wakes(channel, text, quoted) {
+      const { name, agents } = rows.channel.get(channel) ?? {};
+      if (!name) return false;
+      if (!agents) return isAgent(app, name.slice(1).split("/")[0]);
+      const bots = Object.keys(agents).filter((bot) => agents[bot] !== "nothing");
+      return (quoted?.thread || !text.startsWith("/")) && bots.some((bot) => isFor(bot, { bots, names: mentionsOf(text), quoted: () => quoted?.author, all: () => agents[bot] === "all" }));
+    },
     /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
     computer() {
       const host = app.host(state.channel ?? state.to);

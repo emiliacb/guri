@@ -7,7 +7,7 @@
   scrollbar-color: var(--strong) transparent;
   overflow-anchor: none; /* thread.js keeps the place */
 }
-#thread { display: flex; flex-direction: column; justify-content: end; width: var(--column); min-height: 100%; margin: 0 auto; padding: 24px 0 12px; }
+#thread { display: flex; flex-direction: column; justify-content: end; width: var(--column); min-height: 100%; margin: 0 auto; padding: 24px 0 18px; }
 
 .empty { display: grid; justify-items: center; gap: 6px; margin: auto; padding: 20px 0; text-align: center; }
 .empty h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
