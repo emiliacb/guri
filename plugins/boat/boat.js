@@ -51,12 +51,12 @@ const machines = new Map();
 const accounts = new Map();
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
-const labelsOf = ({ dir, bot, channel, starter, person }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person });
+const labelsOf = ({ dir, bot, channel, starter, person, removed }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person, ...(removed && { removed: String(removed) }) });
 
 /** The name of a machine in boat.json. */
-function keyOf({ bot, channel, starter, person }) {
+function keyOf({ bot, channel, starter, person, removed }) {
   if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a machine is for"); // without all of them, two people could get the same one
-  return `${bot}/${channel}/${starter ?? person}`;
+  return [bot, channel, starter ?? person, removed].filter(Boolean).join("/"); // who gets the name of a removed person is somebody else
 }
 
 function machineOf(who) {
@@ -104,8 +104,8 @@ async function isBusy({ dir, call, pass }, key) {
 
 /** The one that asks as if it were for the machine of `key`. */
 const ofMachine = (who, key) => {
-  const [bot, channel, person] = key.split("/");
-  return { ...who, bot, channel: Number(channel), person, starter: undefined };
+  const [bot, channel, person, removed] = key.split("/");
+  return { ...who, bot, channel: Number(channel), person, starter: undefined, removed };
 };
 
 /** Stops a machine that does nothing, and its disk stays. @returns {Promise<boolean>} whether it left a place */
@@ -131,8 +131,8 @@ async function halt(who, key, id) {
 async function isReady(who, key, id) {
   const { sandbox } = await ask(who, "GET", `/sandboxes/${id}`).catch(() => ({}));
   if (!UP.includes(sandbox?.state)) return true;
-  const [bot, channel, person] = key.split("/");
-  const { stop } = await who.call("agent/stops", { seconds: 0, bot, channel: Number(channel), person }, who.pass).catch(() => ({ stop: true }));
+  const [bot, channel, person, removed] = key.split("/");
+  const { stop } = await who.call("agent/stops", { seconds: 0, bot, channel: Number(channel), person, removed }, who.pass).catch(() => ({ stop: true }));
   return stop;
 }
 
@@ -457,11 +457,11 @@ export function list(_, { dir }) {
   const inMemory = [...machines].filter(([name, { now }]) => now && name.startsWith(`${dir} `)).map(([name]) => name.slice(dir.length + 1));
 
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
-    const [bot, channel, person] = key.split("/");
+    const [bot, channel, person, removed] = key.split("/");
     const { now } = machines.get(`${dir} ${key}`) ?? {};
     const until = saved[key]?.until;
     const doing = now && now.state !== "on" ? now : until > Date.now() ? { state: "on", text: now?.text, until } : { state: "asleep", at: until };
-    return { bot, channel: Number(channel), person, ...doing };
+    return { bot, channel: Number(channel), person, removed, ...doing };
   });
 }
 
@@ -475,8 +475,8 @@ export async function status({ load }, who) {
   const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
-  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person, removed }) => {
+    const measured = execute(who, saved[keyOf({ bot, channel, person, removed })].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
     const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
     return { bot, channel, person, ...loadOf(ran?.output) };
   }));

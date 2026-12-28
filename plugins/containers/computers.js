@@ -10,7 +10,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { MAX_ERRORS, describe } from "./containers.js";
+import { MAX_ERRORS, describe, keyOf } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -20,16 +20,18 @@ const AWAY_MS = 180_000; // that an agent waits for a computer that is away
 const STOP_MS = 10_000; // for a job to end when it is told to
 const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 
-/** @typedef {{ id: string, name: string, person: string, hash: string, joined: number, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
+/** @typedef {{ id: string, name: string, person: string, removed?: number, hash: string, joined: number, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
-/** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number }>} */
+/** Whether a computer is of that person, and not of one who had their name before. */
+const isOf = (computer, person, removed) => computer.person === person && computer.removed === removed;
+
+/** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, removed?: number, until: number }>} */
 const codes = new Map();
 /** What this process knows of each computer, by its id. `send` is there while it is connected, and `stops` has the jobs that it has to end, until it says that they did. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, stops: Set<string>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
-const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
 
 /** @returns {{ computers: Computer[], places: Record<string, string> }} */
 const memoryOf = (dir) => readJson(join(dir, "computers.json"), { computers: [], places: {} });
@@ -43,7 +45,7 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
-const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text) && ["undefined", "string"].includes(typeof one.removed);
 
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
@@ -67,11 +69,11 @@ async function changed({ call }) {
 // ─── Adding one and taking it away ───────────────────────────────────────────────────────────────
 
 /** POST /computers/codes */
-export function addCode(_, { dir, person, url }) {
+export function addCode(_, { dir, person, removed, url }) {
   for (const [code, one] of codes) if ((one.dir === dir && one.person === person) || one.until < Date.now()) codes.delete(code);
   const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
-  codes.set(code, { dir, person, until: Date.now() + CODE_MS });
+  codes.set(code, { dir, person, removed, until: Date.now() + CODE_MS });
   const command = `guri join ${url ?? "<the address of this gateway>"}`;
   return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
 }
@@ -89,7 +91,7 @@ export async function joinComputer({ code, name }, who) {
   if (found?.dir !== who.dir || found.until <= Date.now() || !await hasSince(who, found.person, found.until - CODE_MS) || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
   codes.delete(given);
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
-  const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), joined: Date.now(), at: Date.now() };
+  const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, removed: found.removed, hash: hashOf(token), joined: Date.now(), at: Date.now() };
   save(who.dir, { computers: [...memoryOf(who.dir).computers, computer] });
   await changed(who);
   return { token };
@@ -111,7 +113,7 @@ function disconnect(dir, gone) {
 
 /** DELETE /computers/:computer. The owner can take away the one of anybody. */
 export async function remove({ computer: id }, who) {
-  const found = memoryOf(who.dir).computers.find((one) => one.id === id && (one.person === who.person || who.person === who.owner));
+  const found = memoryOf(who.dir).computers.find((one) => one.id === id && (isOf(one, who.person, who.removed) || who.person === who.owner));
   if (!found) throw new Fatal("you do not have that computer", 404);
   disconnect(who.dir, [found]);
   await changed(who);
@@ -137,8 +139,8 @@ export function reset({ owner }, { dir }) {
 }
 
 /** GET /computers, for the settings. */
-export function options(_, { dir, person, owner }) {
-  const items = memoryOf(dir).computers.filter((one) => person === owner || one.person === person).map(({ id, name, at, person: of }) => ({
+export function options(_, { dir, person, removed, owner }) {
+  const items = memoryOf(dir).computers.filter((one) => person === owner || isOf(one, person, removed)).map(({ id, name, at, person: of }) => ({
     name: id, title: of === person ? name : `${name}, of ${of}`, help: links.get(id)?.send ? "Connected" : "Away", at: links.get(id)?.send ? undefined : at,
     options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `${of === person ? "Your agents" : `The agents of ${of}`} will not run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   }));
@@ -263,9 +265,9 @@ export async function results({ token, events, machines }, who) {
 // ─── The host ────────────────────────────────────────────────────────────────────────────────────
 
 /** The computer that has the files of an agent, or for a new one the first that is connected. */
-function choose({ dir, starter, person }, key) {
+function choose({ dir, starter, person, removed }, key) {
   const { computers, places } = memoryOf(dir);
-  const mine = computers.filter((one) => one.person === (starter ?? person));
+  const mine = computers.filter((one) => isOf(one, starter ?? person, removed));
   return mine.find(({ id }) => id === places[key]) ?? mine.find(({ id }) => links.get(id)?.send) ?? mine[0];
 }
 
@@ -299,8 +301,8 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const link = await reach(who);
   const { promise, resolve, reject } = Promise.withResolvers();
   const id = crypto.randomUUID();
-  const { bot, channel, starter, person } = who;
-  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person };
+  const { bot, channel, starter, person, removed } = who;
+  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person, removed };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
     link.stops.add(id);

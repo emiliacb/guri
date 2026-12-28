@@ -31,9 +31,9 @@ const containers = new Map();
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** The place of a container in containers.json: the channel by its id, because its name can change. */
-function keyOf({ bot, channel, starter, person }) {
+export function keyOf({ bot, channel, starter, person, removed }) {
   if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a container is for"); // without all of them, two people could get the same one
-  return `${bot}/${channel}/${starter ?? person}`;
+  return [bot, channel, starter ?? person, removed].filter(Boolean).join("/"); // who gets the name of a removed person is somebody else
 }
 
 function containerOf(dir, key) {
@@ -85,8 +85,8 @@ function up(who) {
       who.signal?.throwIfAborted();
       if (started.code !== 0) {
         const { image } = settingsOf(who);
-        const [bot, channel, person] = key.split("/");
-        const labels = Object.entries({ guri: memoryOf(who.dir).guri, agent: bot, channel, person }).flatMap(([label, value]) => ["--label", `${label}=${value}`]);
+        const [bot, channel, person, removed] = key.split("/");
+        const labels = Object.entries({ guri: memoryOf(who.dir).guri, agent: bot, channel, person, ...(removed && { removed }) }).flatMap(([label, value]) => ["--label", `${label}=${value}`]);
         // The first process takes the ones that nobody waits for, or a turn that ended would look alive. /tmp has the turns that run, so it cannot stay when it stops.
         const made = await ask(who, ["run", "-d", "--init", "--name", name, ...labels, "--tmpfs", "/tmp", image, "sleep", "infinity"]);
         who.signal?.throwIfAborted();
@@ -217,10 +217,10 @@ export function list(_, who) {
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
     const container = containerOf(who.dir, key);
     if (saved[key]?.state === "on" && !container.idle && !container.running) rest(who, key);
-    const [bot, channel, person] = key.split("/");
+    const [bot, channel, person, removed] = key.split("/");
     const doing = container.now ?? saved[key];
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
-    return { bot, channel: Number(channel), person, ...doing, until };
+    return { bot, channel: Number(channel), person, removed, ...doing, until };
   });
 }
 
@@ -230,8 +230,8 @@ export async function status({ load }, who) {
   const missing = Bun.which(program) ? undefined : `${program} is not installed in the gateway computer`;
   const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
-  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person, removed }) => {
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, keyOf({ bot, channel, person, removed })), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
     return { bot, channel, person, ...loadOf(ran.output) };
   }));
   return { places, loads };

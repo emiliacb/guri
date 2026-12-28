@@ -137,6 +137,7 @@ test.each([["in the gateway", false], ["in the bucket", true]])("who gets the na
   expect(await rows(next)).toEqual([]);
   expect((await fileOf(next, row)).status).toBe(404);
   await expect(next.ask(`POST /files/${row.id}/open`)).rejects.toThrow("no file");
+  await runs("echo of the new one > hers.txt", "ana"); // their computer is another one too
   await share("hers.txt", "ana");
   expect(await rows(next)).toHaveLength(1);
 });

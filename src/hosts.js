@@ -108,7 +108,7 @@ export function createHosts(guri) {
     async awake(who) {
       if (!guri.paths.has(`host/${hostOf(who)}/turn`)) return false;
       const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
-      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who));
+      return !machines || machines.some((one) => one.state === "on" && one.bot === who.bot && one.channel === who.channel && one.person === personOf(who) && isStill(guri, one));
     },
 
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
@@ -167,6 +167,9 @@ export function createHosts(guri) {
   return api;
 }
 
+/** Whether a machine is of who has that name now, and not of a removed person who had it. */
+const isStill = (guri, { person, removed }) => removed === guri.sessions.accessOf(person).removed?.toString();
+
 /** The paths of the hosts, which createPaths() adds to the others. */
 export function hostsPaths(guri) {
   const workspace = join(guri.dir, "workspace");
@@ -194,8 +197,10 @@ export function hostsPaths(guri) {
   }
   function stopLater(one, who, seconds, again) {
     clearTimeout(one.timer);
+    const person = who.starter ?? who.person;
+    const { removed } = guri.sessions.accessOf(person);
     one.timer = setTimeout(async () => {
-      if (guri.stopped) return;
+      if (guri.stopped || guri.sessions.accessOf(person).removed !== removed) return; // it would be done in the computer of who has the name now
       const { done, failed, stop } = await beforeStop(one, who);
       const host = (what, input) => guri.paths.get(`host/${who.host}/${what}`)?.run(input, who);
       // With nothing done before, the host stops it when it always does.
@@ -226,8 +231,9 @@ export function hostsPaths(guri) {
       run: (program, who) => ask("turn", program, who),
     },
     "agent/stops": {
-      by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
-      async run({ seconds, again = seconds, bot, channel, person }, who) {
+      by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?", "removed?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
+      async run({ seconds, again = seconds, bot, channel, person, removed }, who) {
+        if (bot && !isStill(guri, { person, removed })) return { stop: true };
         const its = bot ? { bot, channel, person, host: who.host } : { person: who.person, starter: who.starter, bot: who.bot, channel: who.channel, host: who.host };
         const one = closingOf(its);
         if (one.closing) return { stop: false }; // also what is done before asks the computer for things
@@ -247,7 +253,7 @@ export function hostsPaths(guri) {
       help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has",
       async run() {
         const lists = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/list$/.test(path));
-        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat();
+        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat().filter((one) => isStill(guri, one));
       },
     },
     "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it. It returns `closing` if the gateway is closing", run: async () => {

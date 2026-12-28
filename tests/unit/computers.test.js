@@ -68,6 +68,19 @@ test("a code adds a computer once, only for who asked for it, and it needs https
   end(guri);
 });
 
+test("who gets the name of a removed person does not get their computer, also if nothing told the plugin", async () => {
+  const guri = openGateway();
+  const join = () => guri.sessions.setPassword("ana", { password: "another one", code: guri.sessions.invite("ana").code }, {});
+  await join();
+  await guri.call("POST /computers", { code: await codeOf(guri, "ana"), name: "hers" });
+  expect(await mine(guri, "ana")).toHaveLength(1);
+  guri.sessions.remove("ana", "emilia");
+  await join();
+  expect(await mine(guri, "ana")).toEqual([]);
+  await expect(guri.call("host/computer/place", {}, at(guri, "guri", "terminal", "ana"))).resolves.toMatchObject({ commands: "in a container of guri, in a computer" });
+  end(guri);
+});
+
 test("wrong codes do not end the one that there is, and what a computer says of its containers is checked", async () => {
   const guri = openGateway();
   const code = await codeOf(guri);

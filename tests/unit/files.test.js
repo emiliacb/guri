@@ -207,7 +207,7 @@ test("the copy of one person or agent is not given to another", async () => {
   const { first, next } = await start();
   first.put("notes", "of emilia");
   await first.copy(who);
-  for (const another of [{ ...who, person: "ana" }, { ...who, bot: "helper" }, { ...who, channel: 2 }]) {
+  for (const another of [{ ...who, person: "ana" }, { ...who, bot: "helper" }, { ...who, channel: 2 }, { ...who, removed: 5 }]) {
     const other = next();
     await other.back(another);
     expect(existsSync(join(other.home, "notes"))).toBe(false);

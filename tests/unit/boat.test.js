@@ -28,6 +28,21 @@ test("an agent has another machine in each channel, also inside another one, and
   close(guri);
 });
 
+test("who gets the name of a removed person does not get their machine", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const ana = ["guri", "terminal", "ana"];
+  await runs(guri, "echo private > note", ...ana);
+  guri.sessions.remove("ana", "emilia");
+  await guri.sessions.setPassword("ana", { password: "another one", code: guri.sessions.invite("ana").code }, {});
+  await readMachines(guri);
+  expect(guri.machines).toEqual([]);
+  expect(await runs(guri, "ls", ...ana)).toBe("(no output)");
+  expect(boat.boxes).toHaveLength(2);
+  expect(guri.machines.map(({ person }) => person)).toEqual(["ana"]);
+  close(guri);
+});
+
 test("what a bot asks another one is done in the machine of the person who began it", async () => {
   boat = openBoat();
   const guri = createOn();

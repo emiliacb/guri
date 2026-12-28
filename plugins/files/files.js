@@ -68,7 +68,7 @@ export async function inMachine(run, what, values) {
 export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
   const { pause = true } = settings;
   const { s3, soon, master } = bucketOf({ settings, key, dir, wait });
-  const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+  const folderOf = ({ bot, channel, starter, person, removed }) => createHmac("sha256", master).update([bot, channel, starter ?? person, removed].filter(Boolean).join("/")).digest("hex").slice(0, 32);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
   async function write(name, value) {
@@ -167,8 +167,8 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
 
 const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
-function computerOf({ dir, bot, channel, starter, person }) {
-  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+function computerOf({ dir, bot, channel, starter, person, removed }) {
+  const name = `${dir} ${bot}/${channel}/${starter ?? person} ${removed}`;
   if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
   return computers.get(name);
 }
