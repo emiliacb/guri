@@ -1,5 +1,6 @@
 /** Where the person writes: the place that it goes to, and the field with what can be added to it. */
-import { NOWHERE } from "/ui.js";
+import { NOWHERE, viewOf } from "/ui.js";
+import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -22,10 +23,11 @@ const keyboardClosed = () => new Promise((done) => {
  * @param {HTMLElement} options.box the field, between the button that adds to it and the one that sends
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
+ * @param {() => any} options.computer what app.computer() says, while it has to be seen
  * @param {any} options.work what followWork() gives
  * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
  */
-export function createComposer({ where, box, field, app, work, on }) {
+export function createComposer({ where, box, field, app, computer: computerNow, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   /** One of what is chosen over the field, which says what it has now. */
@@ -33,7 +35,8 @@ export function createComposer({ where, box, field, app, work, on }) {
     const said = element("span");
     return Object.assign(button(name, `chooser ${name}`, ...mark, said, arrow(13)), { said });
   };
-  const place = chooser("place");
+  const sign = element("span", "sign");
+  const place = chooser("place", sign);
   const add = button("add", "icon-button add", icon("plus", { size: 17 }));
   const host = chooser("host", icon("computer", { size: 14 }));
   const aside = withHint(host, "Where it runs");
@@ -72,7 +75,7 @@ export function createComposer({ where, box, field, app, work, on }) {
 
   /** The button says where it runs and how the computers are, which counts the seconds while one starts. */
   function computer() {
-    const now = app.computer();
+    const now = computerNow();
     aside.hidden = !now;
     if (!now) return;
     const { value, says } = now;
@@ -101,10 +104,14 @@ export function createComposer({ where, box, field, app, work, on }) {
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
-      if (isNew(place, "name", name)) {
-        place.said.textContent = name || NOWHERE;
+      const full = app.placeName(state.channel ?? state.to);
+      const own = name !== full ? viewOf(app.views(), full)?.icon : undefined;
+
+      if (isNew(place, "name", [name, own])) {
+        place.said.textContent = name.replace(/^[@#]/, "") || NOWHERE;
+        sign.replaceChildren(name.startsWith("@") ? avatar(app, name) : icon(own ?? "hash", { size: 14 }));
         place.classList.toggle("none", !name);
-        place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
+        place.ariaLabel = name || "Choose a channel, a person or an agent";
       }
       computer();
       field.placeholder = asks || `Message ${name}`;

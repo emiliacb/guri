@@ -24,7 +24,7 @@ beforeAll(async () => {
 afterAll(() => desktop.stop());
 
 test("where it runs is next to where they write, only when there is more than one place", async () => {
-  expect(shown()).not.toContain("Gateway computer");
+  expect(shown()).not.toContain("Near computer");
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far: {} } });
   guri.readPaths();
   guri.onChange();
@@ -32,17 +32,17 @@ test("where it runs is next to where they write, only when there is more than on
   await press("host");
   await sees("Auto runs in Far server now");
   expect(shown()).not.toContain("Run it in");
-  await press("Gateway computer");
+  await press("Near computer");
   await until(() => !shown().includes("Far server"), "the menu is closed");
-  await runsIn("Gateway computer");
+  await runsIn("Near computer");
   await write("hello");
   await key("enter");
-  await until(() => guri.find("m.author = 'emilia'").at(-1)?.content.host === "here", "it was sent there");
+  await until(() => guri.find("m.author = 'emilia'").at(-1)?.content.host === "near", "it was sent there");
   await key("ctrl+o");
   await sees("Run it in");
   await press("Run it in");
   await press("Far server");
-  await until(() => !shown().includes("Gateway computer"), "the other one");
+  await until(() => !shown().includes("Near computer"), "the other one");
 });
 
 test("on the home it is seen with no place picked, and what is chosen there goes with the place", async () => {
@@ -51,16 +51,16 @@ test("on the home it is seen with no place picked, and what is chosen there goes
   await desktop.isHome();
   await runsIn("Far server");
   await press("host");
-  await press("Gateway computer");
-  await runsIn("Gateway computer");
+  await press("Near computer");
+  await runsIn("Near computer");
   await press("place");
   await write("plans");
   await key("enter");
   await desktop.isHome();
-  await runsIn("Gateway computer");
+  await runsIn("Near computer");
   await write("from the home");
   await key("enter");
-  await until(() => guri.find("m.author = 'emilia' AND m.content ->> '$.text' = 'from the home'").at(-1)?.content.host === "here", "it was sent there");
+  await until(() => guri.find("m.author = 'emilia' AND m.content ->> '$.text' = 'from the home'").at(-1)?.content.host === "near", "it was sent there");
   await press("#terminal");
 });
 
@@ -76,23 +76,9 @@ test("one that cannot be used says so, and its computer is red", async () => {
   const { far: _, ...only } = guri.config.plugins;
   guri.saveConfig(guri.config = { ...guri.config, plugins: only });
   guri.readPaths();
+  guri.paths.delete("host/near/run");
   guri.onChange();
   const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
   expect(button.in[0]).toMatchObject({ color: "bad" });
   expect(nodes().find(({ label }) => label === "Add").in[0]).toMatchObject({ color: "quiet" });
-});
-
-test("an agent with a profile that the owner has not accepted says it there", async () => {
-  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, host: "here" } });
-  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
-  guri.onChange();
-  await press("@guri");
-  await until(() => nodes().find(({ label }) => label === "Gateway computer cannot be used now"), "it says so");
-  await press("host");
-  await sees("Auto: nothing runs, as Gateway computer cannot be used now");
-  await press("Auto");
-  await sees("you have not accepted the profile of its agent");
-  guri.people.accept("guri", "emilia");
-  guri.onChange();
-  await runsIn("Gateway computer");
 });

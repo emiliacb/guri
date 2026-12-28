@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
-import { close, createGuri, provider, say, until } from "../setup.js";
+import { close, provider, say, until } from "../setup.js";
 
 const { run, waiting } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
 
@@ -185,15 +185,5 @@ test("a turn that runs whole in the computer has the files of before, and what i
   await say(guri, "@guri run it");
   expect(provider.requests.at(-1).messages.at(-1).content[0].content).toBe("hello");
   expect(boat.commands.filter(({ detached }) => detached)).toHaveLength(2);
-  close(guri);
-});
-
-test("the computer of the gateway is not copied", async () => {
-  const guri = createGuri();
-  filesOn(guri);
-  expect(await guri.call("bash/run", { command: "echo hi" }, { ...at(guri), host: "here" })).toBe("hi");
-  await Bun.sleep(300);
-  expect(bucket.objects.size).toBe(0);
-  expect(existsSync(join(guri.dir, "workspace", ".guri-files"))).toBe(false);
   close(guri);
 });

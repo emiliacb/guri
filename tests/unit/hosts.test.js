@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
+import { offerOf } from "../../src/thread.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
@@ -41,43 +42,40 @@ const progressOf = (name) => guri.chats.rowOf(guri.channelId(`guri/emilia/${name
 
 test("a person chooses where each message runs, and without it a plugin goes first", async () => {
   createFar();
-  expect([hostsOf("emilia").sort(), hostsOf("ana")]).toEqual([["far", "here"], ["far"]]);
-  expect(await bash("here")).toBe("from here");
+  expect([hostsOf("emilia").sort(), hostsOf("ana")]).toEqual([["far", "near"], ["far"]]);
+  expect(await bash("near")).toBe("from here");
   expect(ran).toEqual([]);
-  expect(provider.requests.at(-1).system).toContain("Your code is in");
+  expect(provider.requests.at(-1).system).toContain("Your commands run near.");
   expect(await bash("far")).toBe("from far");
   expect(provider.requests.at(-1).system).toContain("Your commands run far away.");
   expect(await bash()).toBe("from far");
-  setHost("here");
+  setHost("near");
   expect(await bash()).toBe("from here");
   expect(await bash(undefined, "x", "ana")).toBe("from far"); // the one of the settings is not for ana
   expect(ran).toHaveLength(3);
 });
 
-test("a place that somebody cannot use is refused, and nobody but the owner gets the computer of the gateway", async () => {
+test("a place that somebody cannot use is refused, and nobody but the owner gets one that is only for the owner", async () => {
   createFar();
-  await expect(post("@guri run it", "here", "ana")).rejects.toThrow("only emilia can use");
+  await expect(post("@guri run it", "near", "ana")).rejects.toThrow("only emilia can use");
   await expect(post("@guri run it", "moon")).rejects.toThrow("moon is not there");
   expect(guri.find("m.author = 'ana'")).toEqual([]);
-  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "ana", channel: guri.channelId("terminal"), host: "here" })).rejects.toThrow("only emilia can use");
-  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "emilia", starter: "ana", channel: guri.channelId("terminal"), host: "here" })).rejects.toThrow("only emilia can use");
+  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("only emilia can use");
+  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "emilia", starter: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("only emilia can use");
   expect(existsSync(mark())).toBe(false);
 });
 
 test("when a place fails, or its key is missing, nothing runs in another one", async () => {
   createFar(createGuri, { ...FACTS, "host/far/run": { ...FACTS["host/far/run"], key: { name: "far-key", title: "key of far" } } });
   await expect(post("@guri run it", "far")).rejects.toThrow("Far server cannot be used now: the key of far is missing");
-  expect(await bash()).toContain("key of far is missing");
   guri.keys["far-key"] = "x";
   globalThis.farFails = true;
   expect(await bash("far")).toBe("Error: far is closed");
   expect(existsSync(mark())).toBe(false);
 });
 
-test("what waited for a place that is not there anymore does not run, and the person is told", async () => {
+test("what waited for a place that is not there anymore does not run", async () => {
   createFar();
-  const notices = [];
-  guri.onNotice = (_, text) => notices.push(text);
   const first = Promise.withResolvers();
   provider.answers = [first.promise, [["bash", { command: `touch ${mark()}` }]], "done"];
   await post("@guri wait", "far");
@@ -87,42 +85,18 @@ test("what waited for a place that is not there anymore does not run, and the pe
   first.resolve("done");
   await settle(guri);
   expect(lastRead()).toContain("far is not there anymore, so nothing runs");
-  expect(notices.join()).toContain("far is not there anymore, so nothing runs. Choose another place to run it");
   expect(existsSync(mark())).toBe(false);
-  setHost("far"); // the one of the settings neither
-  expect(await bash()).toContain("far is not there anymore");
-  expect(existsSync(mark())).toBe(false);
-});
-
-test("turning a plugin off sends nothing to the computer of the gateway until the person chooses it", async () => {
-  createFar();
-  const notices = [];
-  guri.onNotice = (_, text) => notices.push(text);
-  const host = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "#terminal").host;
-  expect(await bash()).toBe("from far");
-  setFar(undefined);
-  expect(host()).toBe("far"); // so there is something to choose
-  expect(await bash()).toContain("far is not there anymore");
-  expect(notices.join()).toContain("Choose another place to run it");
-  const { dir } = guri;
-  close(guri);
-  guri = createGuri(dir);
-  expect(await bash()).toContain("far is not there anymore"); // also after it opens again
-  expect(existsSync(mark())).toBe(false);
-  expect(await bash("here")).toBe("from here");
-  expect(host()).toBeUndefined();
-  expect(await bash()).toBe("from here");
 });
 
 test("a chat that a person opens runs in the place that they chose", async () => {
   createFar();
   provider.answers = [[["bash", { command: "echo from here" }]], "done", [["bash", { command: "echo from here" }]], "done"];
-  for (const [channel, host] of [["@guri/one", "here"], ["@guri/two", undefined]]) {
+  for (const [channel, host] of [["@guri/one", "near"], ["@guri/two", undefined]]) {
     await guri.call("POST /channels", { channel, goal: "it is done", host }, { person: "emilia", screen: {} });
     await settle(guri);
   }
   expect(ran).toEqual(["guri emilia echo from here"]);
-  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Gateway computer", "Far server"]);
+  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Near computer", "Far server"]);
   expect(() => guri.call("POST /channels", { channel: "@guri/three", goal: "it is done", host: "moon" }, { person: "emilia", screen: {} })).toThrow("moon is not there");
   expect(guri.exists("guri/emilia/three")).toBe(false);
 });
@@ -133,7 +107,7 @@ test("messages for two places are two turns", async () => {
   provider.answers = [first.promise, [["bash", { command: "echo from here" }]], "one", [["bash", { command: "echo two" }]], "two"];
   await post("@guri wait", "far");
   await until(() => provider.requests.length);
-  await post("@guri run this", "here");
+  await post("@guri run this", "near");
   await post("@guri run that", "far");
   first.resolve("done");
   await until(() => provider.requests.length === 5);
@@ -143,40 +117,23 @@ test("messages for two places are two turns", async () => {
 
 test("a chat runs where who opens it says, or where it is itself, and says it", async () => {
   createFar();
-  provider.at = { "guri/emilia/one": ["done"], "guri/emilia/two": ["done"], "guri/emilia/three": [[["bash", { command: "echo from here" }]], "done"] };
+  provider.at = { "guri/emilia/one": ["done"], "guri/emilia/two": ["done"] };
   const open = (name, host) => chatWith({ goal: "it is done", text: "do it", name, host });
   provider.answers = [[open("one", "far"), open("two")], "sent"];
-  await post("do it", "here", "emilia", "guri/emilia");
+  await post("do it", "near", "emilia", "guri/emilia");
   await settle(guri);
-  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Far server", "Gateway computer"]);
-
-  provider.answers = [[open("three", "here"), open("four", "moon")], "sent"];
-  await post("do it", "far", "emilia", "guri/emilia");
-  await settle(guri);
-  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("you do not run in Gateway computer, so only the person can ask for something there");
-  expect(guri.exists("guri/emilia/three") || guri.exists("guri/emilia/four")).toBe(false);
-});
-
-test("a bot that is somewhere else does not change what is asked for in the computer of the gateway", async () => {
-  createFar();
-  const { id } = await post("@guri hello", "here");
-  await settle(guri);
-  provider.answers = [[["call", { path: "PATCH /messages/:id", input: JSON.stringify({ id, text: "@guri something else" }) }]], "done"];
-  await post("@guri change it", "far");
-  await settle(guri);
-  expect(lastRead()).toContain("you do not run in Gateway computer");
-  expect(guri.find("m.id = ?", id)[0].content.text).toBe("@guri hello");
+  expect([progressOf("one").host, progressOf("two").host]).toEqual(["Far server", "Near computer"]);
 });
 
 test("what a chat sends goes back to where it was opened, and what is written in it goes on where it is", async () => {
   createFar();
   provider.at = { "guri/emilia/one": [[["bash", { command: "in the chat" }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia", text: "look at it" }) }]], "sent", [["bash", { command: "more" }]], "done", [["bash", { command: "again" }]], "done"] };
   provider.answers = [[chatWith({ goal: "it is done", text: "do it", name: "one", host: "far" })], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
-  await post("do it", "here", "emilia", "guri/emilia");
+  await post("do it", "near", "emilia", "guri/emilia");
   await until(() => existsSync(mark()));
   await settle(guri);
   expect(ran).toEqual(["guri emilia in the chat", "guri emilia more"]);
-  setHost("here");
+  setHost("near");
   await post("once more", undefined, "emilia", "guri/emilia/one");
   await settle(guri);
   expect(ran).toEqual(["guri emilia in the chat", "guri emilia more", "guri emilia again"]);
@@ -187,20 +144,20 @@ test("the settings have it, and what screens get says it, only when there is som
   const me = await client(guri).login("emilia");
   const option = async () => (await me.ask("GET /settings")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options)).find(({ name }) => name === "default.host");
   const channel = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "#terminal");
-  expect(await option()).toMatchObject({ title: "Where agents run their commands", value: "far", choices: expect.arrayContaining([{ value: "far", title: "Far server" }, { value: "here", title: "Gateway computer" }]) });
-  await me.ask("PATCH /config", { host: "here" });
-  expect([(await option()).value, channel().host]).toEqual(["here", "here"]);
+  expect(await option()).toMatchObject({ title: "Where agents run their commands", value: "far", choices: expect.arrayContaining([{ value: "far", title: "Far server" }, { value: "near", title: "Near computer" }]) });
+  await me.ask("PATCH /config", { host: "near" });
+  expect([(await option()).value, channel().host]).toEqual(["near", "near"]);
   await expect(me.ask("PATCH /config", { host: "moon" })).rejects.toThrow("far");
   setFar(undefined);
   expect([await option(), channel().host]).toEqual([undefined, undefined]);
   guri.close();
 });
 
-test("Auto goes where it can run, and to the computer of the gateway only when no plugin adds a place", async () => {
+test("Auto goes where it can run, and nowhere without a place", async () => {
   createFar();
   expect(guri.hosts.choose("auto", "emilia", { id: guri.channelId("terminal"), path: "/terminal/" })).toBe("far");
   setFar(undefined);
-  expect(() => guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toThrow("only emilia");
+  expect(guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toBeUndefined();
 });
 
 const said = () => guri.find("m.content ->> '$.system' IS NOT NULL").map(({ content }) => content.text);
@@ -215,12 +172,27 @@ test("a place of the settings that cannot be used gives way to another one of a 
   expect(said()).toContain("runs in Far server, as Shut server cannot be used now: the key of shut is missing");
 });
 
-test("with no other one it never goes to the computer of the gateway, and says that nothing runs", async () => {
+test("with no place that can be used nothing runs, it answers, and says it once with the way to the settings", async () => {
   createFar(createGuri, { "host/shut/run": { ...FACTS["host/far/run"], title: "Shut server", key: { name: "shut-key", title: "key of shut" } }, "host/shut/place": FACTS["host/far/place"] });
+  guri.paths.delete("host/near/run");
   setHost("shut");
-  provider.answers = [[["bash", { command: "echo never" }]], "done"];
-  await post("@guri run it");
+  expect(await bash()).toContain("Shut server cannot be used now");
+  provider.answers = ["hello"];
+  await post("@guri hello");
   await settle(guri);
+  expect([lastRead().includes("hello"), existsSync(mark()), ran]).toEqual([true, false, []]);
+  const [notice, ...more] = guri.find("m.content ->> '$.nowhere' IS NOT NULL");
+  expect([offerOf(notice), more]).toEqual([{ text: "Open Computers", settings: "machines" }, []]);
   expect(guri.find("m.content ->> '$.host' IS NOT NULL").at(-1).content.host).toBe("shut");
   expect(said()).toContain("cannot run commands, as Shut server cannot be used now: the key of shut is missing, and there is no other place");
+});
+
+test("what was saved for a place that does not exist takes what Auto takes", async () => {
+  createFar();
+  provider.answers = [[["bash", { command: "echo old" }]], "done"];
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "@guri run it", host: "here" } });
+  guri.pump();
+  await until(() => ran.length);
+  await settle(guri);
+  expect(ran).toEqual(["guri emilia echo old"]);
 });

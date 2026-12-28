@@ -78,7 +78,7 @@ export function toChat(rows, finished, images) {
 }
 
 /**
- * Runs a program for a bot on this machine. It is what the path host/here/run does.
+ * Runs a program of a plugin on this machine, like the one that has the containers. Never one that a bot decides.
  * @param {Program} program
  * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}

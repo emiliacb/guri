@@ -274,7 +274,7 @@ function defaultOption(guri, name) {
   const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
   const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : titles?.[one] ?? one }));
   const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
-  if (isHost && facts.choices.length < 2) return undefined;
+  if (isHost && (!value || facts.choices.length < 2)) return undefined;
   return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: ownNote(guri, name) });
 }
 
@@ -382,7 +382,6 @@ export const settingsPaths = (guri) => ({
   "PATCH /config": {
     by: "admin", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
     run(values, who) {
-      // An admin writes what the agents of the owner are told, so with this too they would run commands in the computer of the gateway.
       if (values.host !== undefined && !guri.can(who, "owner")) throw new Fatal("only the owner can choose where the agents run", 403);
       return setDefaults(guri, values);
     },

@@ -39,6 +39,7 @@
   @media (max-width: 759.98px) { .of-board { --fade: 14px; } } /* where its columns rest */
   :is(.wide, .dialog code):focus-visible { outline-offset: -2px; } /* or the mask would cut it */
   #field { --fade: 12px; }
+  #scroll { --fade-end: 0px !important; } /* the field cuts the messages */
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
   :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::before, :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::after {

@@ -98,8 +98,7 @@ async function fileOf(id, who) {
 
 /** file/share */
 export async function share({ path: given }, who) {
-  // The computer of the gateway has the keys of guri, and is the one of its owner.
-  if (!who.host || who.host === "here") throw refused("only a file of a computer of your own can be shared, not one of the computer of the gateway");
+  if (!who.host) throw refused("only a file of a computer of your own can be shared, and you have none now");
   if (who.out) throw refused("who asked for it has no access anymore, so nothing is shared with them"); // it would be of who gets their name later
   const path = String(given);
   const name = path.split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");

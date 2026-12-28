@@ -28,7 +28,8 @@ const yesIn = ({ text }) => guri.url + text.match(/href="(.+?)"/)[1];
 test("a person logs in with their browser, and then the server works", async () => {
   provider.answers = [[call("POST /mcp/servers", { name: "notes", url: fake.url })], "done"];
   await say(guri, "@guri add my notes");
-  const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
+  expect(provider.requests.at(-1).messages.at(-1).content[0].content).toContain("you cannot add it"); // no bot adds an address of the computer of the gateway
+  const content = await add("notes");
   expect(content).toContain("emilia has to log in to the MCP server notes");
   const link = linkIn(content);
   expect(link).toStartWith(`${guri.url}/mcp/login/`);
