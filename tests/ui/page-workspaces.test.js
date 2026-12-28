@@ -12,7 +12,9 @@ const door = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
   return new Response(body, { status, headers });
 } });
 const address = `http://127.0.0.1:${door.port}`;
-const [MINE, THEIRS] = [`This computer ${PORT}`, `This computer ${door.port}`]; // the page cannot ask the other one for its name
+const [MINE, THEIRS] = ["This computer", "Office"];
+/** It takes the connection and never answers. */
+const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: () => new Promise(() => {}) });
 const { cdp, click, close, errors, has, login, open, still, value, write } = createBrowser(guri);
 
 setDefaultTimeout(20_000);
@@ -25,6 +27,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await close();
   door.stop(true);
+  silent.stop(true);
   guri.close();
   other.close();
 });
@@ -133,7 +136,7 @@ test("the name of the one that is open follows its gateway, as text, and goes wi
   await until(() => value(`document.title.endsWith(" · " + ${JSON.stringify(name)}) || document.title === ${JSON.stringify(name)}`), "the title of the window");
   await click(".me");
   await has(".menu .item", name);
-  await has(".menu .item", "This computer"); // the other one, which has no port with only one without a name
+  await has(".menu .item", THEIRS);
   expect(await value('document.querySelector(".menu img")')).toBeNull();
   await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
   await until(() => value('!document.querySelector(".menu")'), "the menu closes");
@@ -145,6 +148,42 @@ test("the name of the one that is open follows its gateway, as text, and goes wi
   await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
   await until(() => value('!document.querySelector(".menu")'), "the menu closes");
   await emilia.ask("DELETE /sessions/current");
+});
+
+const closeMenu = async () => {
+  await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+  await until(() => value('!document.querySelector(".menu")'), "the menu closes");
+};
+const listed = async () => (await items()).filter((one) => !/Settings|notifications|Log out|Add a/.test(one));
+
+test("the menu that is open changes with the name of the other one, and two with the same one have their port", async () => {
+  const [mine, theirs] = [await client(guri).login("emilia"), await client(other).login("emilia")];
+  await theirs.ask("PUT /name", { name: "Harbor" });
+  await click(".me");
+  await has(".menu .item", "Harbor");
+  await closeMenu();
+  await mine.ask("PUT /name", { name: "Harbor" });
+  await until(() => value('document.title.endsWith("Harbor")'), "the name of this one");
+  await click(".me");
+  expect((await listed()).toSorted()).toEqual([`Harbor ${PORT}`, `Harbor ${door.port}`].toSorted());
+  await closeMenu();
+  await mine.ask("PUT /name", { name: "" });
+  await theirs.ask("PUT /name", { name: "Office" });
+  await until(() => value('document.title.endsWith("guri")'), "no name");
+  await click(".me");
+  await has(".menu .item", THEIRS);
+  await closeMenu();
+  for (const one of [mine, theirs]) await one.ask("DELETE /sessions/current");
+});
+
+test("one that does not answer has the last name that it said, or its address, and the menu does not wait for it", async () => {
+  const { port } = silent;
+  await value(`((key) => localStorage.setItem(key, JSON.stringify([...JSON.parse(localStorage.getItem(key)), { address: "http://127.0.0.1:${port}" }, { address: "https://nobody.invalid", name: "Attic" }, { address: "https://never.invalid" }])))("guri workspaces emilia")`);
+  await click(".me");
+  await has(".menu .item", "Attic");
+  expect(await listed()).toEqual(expect.arrayContaining([`This computer ${PORT}`, THEIRS, `This computer ${port}`, "Attic", "never.invalid"]));
+  await closeMenu();
+  await value(`((key) => localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).slice(0, 2))))("guri workspaces emilia")`);
 });
 
 test("another person on this browser does not see the list", async () => {

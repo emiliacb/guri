@@ -1,8 +1,9 @@
-/** The other guris of the person, in the menu of their name. Each one is its own origin and has its own session, so a page knows of the others only the address, and never asks them for anything: each one says its name in its own page. */
+/** The other guris of the person, in the menu of their name. Each one is its own origin and has its own session, so a page knows of the others only the address, and asks them only for their name, which any page can read. */
 import { movesIn, nameFor, ownName, tellApart } from "/ui.js";
 import { formDialog, sureDialog } from "./form.js";
 
 const KEPT = "guri workspaces";
+const ASK_MS = 5_000;
 
 /** The origin of an address that a browser can open safely, or nothing. */
 function originOf(text) {
@@ -13,18 +14,30 @@ function originOf(text) {
 
 /** @param {{ app: any, copy: (text: string) => Promise<boolean> }} options */
 export function createWorkspaces({ app, copy }) {
-  const here = { get name() { return app.name ?? nameFor(location.origin); }, address: location.origin };
+  const here = { get name() { return app.name; }, address: location.origin };
   const placeOf = () => `${KEPT} ${app.state.person}`; // another person can use this browser
-  /** @returns {{ name: string, address: string }[]} */
+  /** With the last name that each one said, if it has one. @returns {{ name?: string, address: string }[]} */
   function read() {
-    try { return JSON.parse(localStorage.getItem(placeOf()) ?? "[]").filter(({ address }) => originOf(address) === address).map(({ address }) => ({ name: nameFor(address), address })); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(placeOf()) ?? "[]").filter(({ address }) => originOf(address) === address).map(({ address, name }) => ({ address, name: ownName(name) })); } catch { return []; }
   }
   let next; // where the page goes once its session is closed
   const isHere = ({ address }) => address === here.address;
   /** In the order of the person. This one is always there. */
   const all = () => read().some(isHere) ? read().map((one) => isHere(one) ? here : one) : [here, ...read()];
-  const name = () => tellApart(all()).find(isHere).name;
-  const save = (list) => localStorage.setItem(placeOf(), JSON.stringify(list.map(({ address }) => ({ address }))));
+  /** With the names as they are read. */
+  const named = () => tellApart(all().map(({ address, name = nameFor(address) }) => ({ address, name })));
+  const name = () => named().find(isHere).name;
+  const save = (list) => localStorage.setItem(placeOf(), JSON.stringify(list));
+
+  /** Asks another one for its name. One that does not answer keeps the last that it said. */
+  async function ask(address) {
+    try {
+      const response = await fetch(`${address}/name`, { credentials: "omit", signal: AbortSignal.timeout(ASK_MS) });
+      if (!response.ok) return;
+      const name = ownName((await response.json()).name);
+      if (all().some((one) => one.address === address && one.name !== name)) save(all().map((one) => one.address === address ? { address, name } : one)); // it can have been taken out meanwhile
+    } catch {}
+  }
 
   const add = () => formDialog({ title: "Add a workspace", label: "Add", fields: [
     { name: "address", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "write" },
@@ -34,6 +47,7 @@ export function createWorkspaces({ app, copy }) {
     if (!origin) return "Write an address with https, like https://guri.example.com";
     if (origin === here.address) return "This is the one that is open";
     save([...all().filter((one) => one.address !== origin), { address: origin }]);
+    void ask(origin);
     if (link) location.assign(link);
   } });
 
@@ -49,10 +63,13 @@ export function createWorkspaces({ app, copy }) {
     save(list.with(at, list[at + step]).with(at + step, list[at]));
   }
 
-  const optionsOf = (one, i, list) => [[
-    { title: "Move", image: "chevrons-up-down", inside: movesIn(list, i, (step) => move(one.address, step)) },
-    isHere(one) ? { title: "Leave", image: "x", run: () => setTimeout(leave) } : { title: "Take out of the list", image: "hide", run: () => save(all().filter(({ address }) => address !== one.address)) },
-  ]];
+  function optionsOf(address) {
+    const list = named();
+    return [[
+      { title: "Move", image: "chevrons-up-down", inside: movesIn(list, list.findIndex((one) => one.address === address), (step) => move(address, step)) },
+      isHere({ address }) ? { title: "Leave", image: "x", run: () => setTimeout(leave) } : { title: "Take out of the list", image: "hide", run: () => save(all().filter((one) => one.address !== address)) },
+    ]];
+  }
 
   const asked = app.call("GET /health").then(({ name }) => { app.name = ownName(name); }, () => {});
   return {
@@ -66,10 +83,13 @@ export function createWorkspaces({ app, copy }) {
     },
     /** The groups of the menu of the person. A dialog waits until the menu has given back the keys. */
     options() {
-      const list = tellApart(all());
+      const list = named();
       const adding = [{ title: "Add a workspace", image: "plus", run: () => setTimeout(add) }];
       if (list.length < 2) return [adding];
-      return [list.map((one, i) => ({ title: one.name, checked: isHere(one), run() { if (!isHere(one)) location.assign(one.address); }, more: () => optionsOf(one, i, list) })), adding];
+      const says = new Map(); // by address, how to change what the menu says
+      const change = () => named().forEach(({ address, name }) => says.get(address)?.(name));
+      for (const one of list) if (!isHere(one)) void ask(one.address).then(change);
+      return [list.map((one) => ({ title: one.name, checked: isHere(one), follow: (say) => says.set(one.address, say), run() { if (!isHere(one)) location.assign(one.address); }, more: () => optionsOf(one.address) })), adding];
     },
   };
 }
