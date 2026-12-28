@@ -4,7 +4,7 @@
  */
 import { when } from "./thread.js";
 import { byId } from "./view.js";
-import { isAgent } from "./who.js";
+import { isAgent, shownName } from "./who.js";
 
 const HOUR = 3_600_000;
 /** What is asked over the field while the words are written there, and what the field says. */
@@ -85,10 +85,11 @@ export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
     return isMine && !isOver ? writing : undefined;
   }
 
-  function lineOf({ agent, by, other, isAlone, isMine, state: is, until }) {
-    const who = isMine ? "You" : agent;
+  function lineOf({ agent, by, other: name, isAlone, isMine, state: is, until }) {
+    const [doer, other] = [agent, name].map((one) => shownName(app, one));
+    const who = isMine ? "You" : doer;
     return {
-      todo: isAlone ? "Not started" : isMine ? by === agent ? `You said to ${other} that you do this` : `${other} asked you for this` : `Waiting for ${agent}`,
+      todo: isAlone ? "Not started" : isMine ? by === agent ? `You said to ${other} that you do this` : `${other} asked you for this` : `Waiting for ${doer}`,
       working: `${who} started`, waiting: until && `${who} ${isMine ? "go" : "goes"} on at ${when(until)}`,
       needs: `Waiting for the answer of ${other}`, done: "Done", archived: "Archived",
     }[is];

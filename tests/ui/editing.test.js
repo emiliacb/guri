@@ -12,7 +12,9 @@ const textOf = (id) => guri.find("m.id = ?", id)[0].content.text;
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
-  for (const name of ["sales", "wiki"]) inside[name] = guri.create(name, "emilia");
+  inside.sales = guri.create("sales", "emilia");
+  guri.create("wiki", "emilia");
+  inside.wiki = guri.create("wiki/meals", "emilia");
   inside.first = guri.dispatch({ channel: inside.sales, author: "guri", content: { text: "the price is 10" } }).id;
   inside.last = guri.dispatch({ channel: inside.sales, author: "emilia", content: { text: "it is for the page" } }).id;
   inside.part = guri.dispatch({ channel: inside.wiki, author: "emilia", content: { text: "Eat fish" } }).id;
@@ -88,23 +90,23 @@ test("going to another channel leaves the message as it was", async () => {
 
 test("a page is changed where it is read, and what was being written comes back after", async () => {
   await press("\x15");
-  await click("Wiki");
+  await press("#wiki/meals\r");
   await sees("Eat fish");
   await click("Edit");
-  await sees("Writing Wiki");
+  await sees("Writing Meals");
   await press(" and rice\r");
   await sees("Eat fish and rice");
   await sees("Edited and verified by emilia, ");
   await until(async () => { await press(DOWN); return seen().includes("Enter edits"); });
   await press("\r");
-  await sees("Writing Wiki");
+  await sees("Writing Meals");
   await press("\x15\r");
   await sees("Nothing here yet");
   await click("Edit");
-  await sees("Writing Wiki");
+  await sees("Writing Meals");
   await press("Eat fish and rice\r");
   await sees("Eat fish and rice");
-  await until(() => !seen().includes("Writing Wiki"));
+  await until(() => !seen().includes("Writing Meals"));
   expect(textOf(inside.part)).toBe("Eat fish and rice");
 });
 
@@ -116,7 +118,7 @@ test("a page that is open has what somebody else saves in it, and what is being 
   await save("Eat meat");
   await sees("Eat meat");
   await click("Edit");
-  await sees("Writing Wiki");
+  await sees("Writing Meals");
   await save("Buy bread\n\nEat meat"); // nothing is written yet
   await sees("Buy bread");
   await press(" and rice");

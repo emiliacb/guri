@@ -1,5 +1,6 @@
 /** A line of a list that is carried into another one that takes it, like a file into a folder. It is taken as the parts of the sidebars, and moves as their rows. */
-import { HOLD, createGrip, rollOf } from "./hand.js";
+import { createGrip, rollOf } from "./hand.js";
+import { HOLD } from "./menu.js";
 import { copyOf, land } from "./shift.js";
 
 /**

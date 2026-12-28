@@ -1,7 +1,7 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { ADDS, linesOf as changedLines, foldedText, isChange, lasted, partId, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
-import { CORNER, FLOATING, LOW, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, SPACE, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 140; // of a board, at least. A narrower window goes through them
@@ -13,20 +13,20 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, depth, unfolded }, first, last, isChosen) {
+function rowNode({ id, title, text: about, actions, news, depth }, first, last, isChosen) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
-    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, row({ gap: 6 }, unfolded !== undefined && arrow(unfolded, { size: 13 }), text(title, { weight: 500, cut: true, shrink: true })), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
     news && dot("accent", { label: "Something new", role: "status" }));
 }
 
 /** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. The mouse `moves` it into another one. */
-function lineNode({ id, title, icon: kind, facts, at, depth, unfolded, held, aimed }, isChosen, moves) {
+function lineNode({ id, title, icon: kind, facts, at, depth, held, aimed }, isChosen, moves) {
   const column = (words, w) => row({ w, minw: w, end: true }, words && text(words, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }));
   const more = `more ${id}`;
-  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, ...(aimed && { fill: "hover" }), ...(held && { opacity: 0.4 }), ...moves, role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
-    row({ w: 14, minw: 14, center: true }, unfolded !== undefined && arrow(unfolded, { size: 13 })), icon(kind, { size: 16 }),
+  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, ...(aimed && { fill: "hover" }), ...(held && { opacity: 0.4 }), ...moves, role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
+    icon(kind, { size: 16 }),
     row({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, shrink: true })),
     facts.map((fact) => column(fact, 84)), column(at, 104),
     row({ w: 24, minw: 24, h: 24 }, row({ pin: [0, 0, 0, null], hovered: true }, act("more", "What to do with it", ["options", id, more, "center"], { key: more }))));
@@ -60,7 +60,7 @@ const placeNode = ({ i, title, isByHand }, at, { side, ...props }, ...inside) =>
 
 /** @param {number} room how wide the place where it goes is @param {boolean} moves whether it is the same board as before @param {any} [clear] the button after what is said when it has no cards */
 export function boardTree(app, { columns, filters, ...view }, chosen, room, moves, clear) {
-  if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, row({ gap: 10 }, said(view), clear));
+  if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, row({ gap: 10, wide: true }, said(view, { shrink: true }), clear));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
   const inside = room - 40;
   const whole = inside < 378 ? 1 : inside < 532 ? 2 : 3; // and a half of the next one, so it is known that there are more
@@ -74,28 +74,33 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   }));
 }
 
-export function profileTree(app, { name, role, about, does, doing, idle }, chosen) {
+export function profileTree(app, { name, called, role, about, does, doing, idle }, chosen) {
   return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
-    row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
+    row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(called, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
     does.length > 0 && row({ gap: 8 }, does.map(({ id, title }) => button(title, ["center", id, name], "", { small: true, key: id }))),
     col({ gap: 6, wide: true }, text("Doing now", { size: 13, weight: 600, color: "quiet", role: "heading" }),
       doing.length ? linesOf(app, doing, doing.find(({ id }) => `chat ${id}` === chosen)?.id) : text(idle, { color: "quiet" })),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
-/** The data of the row that is open. Where there is no room it goes over the conversation, and not beside it. */
+/** What the column has, where there is no room for one, or what is said beside it. */
+export function placesTree(view, chosen, rows) {
+  const makes = view.adds.map(({ title }) => row({}, button(titled(title), ["center", "follow", ADDS], "", { small: true, icon: "plus", key: ADDS, ring: chosen === ADDS })));
+  return view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18, gap: 12 }, said(view), makes)
+    : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, said(view, { px: 8, py: 8 }), makes, rows()));
+}
+
+/** The data of the row that is open, over its conversation. */
 export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
-  const fact = ([name, value], i) => row({ key: `fact ${i}`, middle: false, gap: 12, wide: true }, col({ w: 96 }, text(name, { size: 13, color: "quiet", wrap: true })), text(value, { size: 13, wrap: true, tabular: true, grow: 1, basis: 0, shrink: true }));
-  const inside = [
-    row({}, button("Back", ["center", "back"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
-    text(about, { size: 15, line: 21, weight: 600, wrap: true, anywhere: true, role: "heading", lines: narrow ? 2 : 6 }),
-    row({ gap: 6, flow: true, wide: true }, actions.map(({ title, key }) => button(titled(title), ["center", "follow", "beside", key], "", { small: true, key: `${title} beside` }))),
-    hides && col({ key: "not all", gap: 6, wide: true }, text("Not all of this channel is shown.", { size: 13, color: "quiet", wrap: true }),
-      row({}, button("Show the whole channel", ["center", "follow", "whole"], "", { small: true, key: "whole channel" }))),
-    groups.map(({ title, facts, empty }, i) => col({ key: `group ${i}`, gap: 5, wide: true, ...(title && { pt: 8 }) }, title && text(title, { size: 12, weight: 600, color: "quiet" }), facts.length ? facts.map(fact) : text(empty, { size: 13, color: "quiet", wrap: true }))),
-  ];
-  return col({ key: "about it", scroll: "y", gap: 10, pad: 16, ...(narrow ? { wide: true, h: 230, sides: [0, 0, 1, 0] } : { w: 300, minw: 300, tall: true, sides: [0, 1, 0, 0] }), ...(["beside", "whole"].includes(chosen) && { ring: true }) }, inside);
+  const line = (props, ...inside) => row({ flow: true, gap: 16, wide: true, ...props }, inside);
+  const fact = ([name, value], i) => row({ key: `fact ${i}`, gap: 6 }, text(name, { size: 13, color: "quiet" }), text(value, { size: 13, tabular: true, wrap: true }));
+  const acts = row({ gap: 6, ...(narrow && { flow: true, wide: true }) }, actions.map(({ title, key }) => button(titled(title), ["center", "follow", "beside", key], "", { small: true, key: `${title} beside` })));
+  const name = text(about, { size: 15, line: 22, weight: 600, wrap: true, role: "heading", lines: 2, ...(!narrow && { grow: 1, basis: 0, shrink: true }) });
+  return col({ key: "about it", wide: true, gap: 6, px: 20, pt: 12, pb: 12, sides: [0, 0, 1, 0], ...(["beside", "whole"].includes(chosen) && { ring: true }) },
+    narrow ? [name, acts] : row({ middle: false, gap: 16, wide: true }, name, acts),
+    groups.map(({ title, facts, empty }, i) => line({ key: `group ${i}` }, title && text(title, { size: 13, color: "quiet" }), facts.length ? facts.map(fact) : text(empty, { size: 13, color: "quiet" }))),
+    hides && line({ key: "not all", gap: 10 }, text("Not all of this channel is shown.", { size: 13, color: "quiet" }), button("Show the whole channel", ["center", "follow", "whole"], "", { small: true, key: "whole channel" })));
 }
 
 const LOOKS = { added: { sign: "+", color: "good" }, removed: { sign: "−", color: "bad", strike: true }, same: { sign: "" } };

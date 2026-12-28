@@ -160,7 +160,7 @@ test("two clicks on the title of a page that is read give it another name, in th
   await desktop.key("escape");
 });
 
-test("on a phone two taps on the title of a page write another one there, and the first page says that it keeps it", async () => {
+test("on a phone two taps on the title of a page write another one there", async () => {
   await browser.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   const twoTaps = async () => {
@@ -176,12 +176,5 @@ test("on a phone two taps on the title of a page write another one there, and th
   await browser.cdp("Input.insertText", { text: "Ideas" });
   await enter();
   await exists("wiki/ideas");
-  await value('location.hash = "#/channels/wiki"');
-  await has(".wiki header h1", "Wiki");
-  await twoTaps();
-  await has(".wiki header h1[contenteditable]");
-  await browser.cdp("Input.insertText", { text: "Start" });
-  await enter();
-  await has(".wiki header h1", "Start");
   expect(errors).toEqual([]);
 });

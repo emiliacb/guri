@@ -89,13 +89,14 @@ test("in the page Escape cancels, and where it was changes nothing", async () =>
   await browser.click("#center .thin .open", "work");
   await has("#center .thin", "report.txt");
   await still();
-  const again = await spotOf("work");
-  await carry(again);
-  expect(await aimed()).toBe(""); // it is in it already
-  await mouse("mouseReleased", again);
-  await gone(".fly");
+  const inside = await spotOf("report.txt");
+  await mouse("mousePressed", inside);
+  await mouse("mouseMoved", { ...inside, y: inside.y - 8 });
+  expect(await value('document.querySelectorAll(".fly").length')).toBe(0); // no folder here takes it
+  await mouse("mouseReleased", inside);
   expect(await report()).toBe("work/report.txt");
-  await browser.click("#center .thin .open", "work");
+  await browser.click(".view-link", "Files");
+  await gone("#center .thin", "report.txt");
 });
 
 test("in the page an error puts the file back and says why", async () => {
@@ -153,7 +154,7 @@ test("in the window only the folders that take the file say so, and it goes wher
   await desktop.hear({ act: [...desktop.nodes().find(({ takes, label }) => takes && label === "work").takes, carries] });
   await says("end");
   await isAt("work/report.txt");
-  await until(() => !desktop.nodes().some(({ carries: one }) => one?.id === carries.id), "it is in the closed folder");
+  await until(() => !desktop.nodes().some(({ carries: one }) => one?.to === "center" && one.id === carries.id), "it is in the closed folder");
 });
 
 test("in the terminal the keys take the file, choose the folder and leave it there", async () => {
@@ -171,6 +172,34 @@ test("in the terminal the keys take the file, choose the folder and leave it the
   expect(await report()).toBe("report.txt");
   await terminal.press("m", "\x1b[B", "\r");
   await isAt("trips/report.txt");
+});
+
+test("in the terminal the mouse takes the file to a folder, and leaves it where it was anywhere else", async () => {
+  await terminal.sees("report.txt");
+  await terminal.drag("report.txt", "takes it"); // the line of the keys, which takes nothing
+  expect(await report()).toBe("report.txt");
+  const marked = async () => {
+    await terminal.sees("report.txt ↔");
+    await terminal.chooses("work");
+  };
+  await terminal.drag("report.txt", "work", { after: "▪", held: marked }); // the one of the list, which is above the file
+  await isAt("work/report.txt");
+});
+
+test("a folder that is not there anymore takes nothing, and is not made again", async () => {
+  const [trips] = await rows();
+  const file = (await rows()).at(-1).id;
+  const drop = () => guri.call(trips.drop.path, { ...trips.drop.input, [trips.drop.as]: file }, as);
+  const id = Number(trips.id.replace("folder ", ""));
+  await guri.call("PATCH /files/folders/:id", { id, name: "travels" }, as);
+  await drop(); // with the list from before
+  expect((await rows()).map(({ title }) => title)).toEqual(["travels", "work"]);
+  expect((await rows())[0].inside.map(({ title }) => title)).toEqual(["report.txt"]);
+  await guri.call("POST /files/:id/move", { id: file }, as);
+  await guri.call("DELETE /files/folders/:id", { id }, as);
+  await expect(drop()).rejects.toThrow("there is no folder like that");
+  expect((await rows()).map(({ title }) => title)).toEqual(["work", "report.txt"]);
+  await guri.call("POST /files/folders", { name: "trips" }, as);
 });
 
 test("a folder inside another one takes the file too", async () => {

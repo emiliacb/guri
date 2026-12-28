@@ -32,7 +32,7 @@ async function attend(text) {
 }
 
 test("at its time it opens a chat of the person in charge, in the name of who made it, and they are told", async () => {
-  expect(await save()).toContain("It opens a chat with ana each time");
+  expect(await save({ who: "@Ana" })).toContain("It opens a chat with ana each time");
   await attend("2030-01-04T09:00");
   await attend("2030-01-04T09:01");
   expect(chats()).toEqual([`${TALK}/send the hours`]);

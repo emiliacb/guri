@@ -1,4 +1,4 @@
-/** What the mouse takes: a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
+/** What the mouse takes: a row of a list into one that takes it, a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
 import { LEAST_ROWS, placeBefore } from "guri/ui";
 import { targetOf } from "./titles.js";
 
@@ -36,6 +36,11 @@ export function createDrag({ navigation }) {
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
     move(taken, below, place) {
       if (!dragged && below?.id === taken.id && below.where === taken.where) return;
+      if (taken.into) { // a row of a list
+        if (!navigation.center.canTake(taken.id)) return;
+        dragged = { ...taken, over: below?.into && navigation.center.takes(taken.id, below.id) ? below.id : undefined };
+        return;
+      }
       if (taken.part && place?.ids?.includes("favorites") && parts.favors(taken.part)) { // it goes there as a row
         if (dragged?.part) parts.leave(true);
         if (!dragged?.favors) moving.take(taken.row);
@@ -46,7 +51,7 @@ export function createDrag({ navigation }) {
       if (taken.part) {
         if (dragged?.favors) moving.leave();
         if (!dragged?.part) parts.take(taken.part);
-        dragged = { part: taken.part, over: place };
+        dragged = { part: taken.part, over: place?.side === "column" ? undefined : place };
         return;
       }
       if (!dragged && taken.where !== "center") moving.take(taken.row);
@@ -89,6 +94,12 @@ export function createDrag({ navigation }) {
         dragged = undefined;
         if (target) parts.aim(target.spot);
         parts.leave();
+        return true;
+      }
+      if (dragged?.into) {
+        const { id, over } = dragged;
+        this.cancel();
+        if (over !== undefined) void navigation.center.moveInto(id, over);
         return true;
       }
       const { where, id, index, over = index, places, tall, rows, all, favors, line, isOut } = dragged ?? {};

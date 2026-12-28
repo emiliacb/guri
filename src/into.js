@@ -5,8 +5,8 @@
 import { STEP } from "./keys.js";
 import { byId } from "./view.js";
 
-/** @param {{ app: any, edit: (path: string, input: object) => Promise<any>, redraw: () => void }} options */
-export function createInto({ app, edit, redraw }) {
+/** @param {{ app: any, edit: (path: string, input: object) => Promise<any>, redraw: () => void, rows: () => any[], path: () => string }} options `rows` and `path` are the ones of the list that is shown */
+export function createInto({ app, edit, redraw, rows: shown, path: at }) {
   let held; // the `id` of the row that the keys took, and the one where it would go `to`
   let moving; // the same for one that was left there, until the list says it. With `was`, the rows from before
 
@@ -43,7 +43,13 @@ export function createInto({ app, edit, redraw }) {
   }
 
   return {
-    takes, canTake, placed, go,
+    takes, placed,
+    /** What the screens ask: whether a row can go into another one, whether that one takes it, and to leave it there. */
+    screens: {
+      canTake: (id) => canTake(shown(), id),
+      takes: (id, to) => takes(shown(), id, to),
+      moveInto: (id, to) => go(at(), id, to),
+    },
     held: () => held,
     /** What the screens draw: the row that the keys have is `held`, and the one where it would go is `aimed`. */
     marked: (rows) => held ? rows.map((one) => one.header ? one : { ...one, held: one.id === held.id, aimed: one.id === held.to }) : rows,

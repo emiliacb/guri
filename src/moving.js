@@ -1,5 +1,6 @@
 /** Where the rows of a sidebar go when they are moved: among the ones of their level, or to the favorites and out of them. The browser loads this file too. */
-import { byId, titleOf } from "./view.js";
+import { byId } from "./view.js";
+import { shownPlace } from "./who.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const siblings = (rows, row) => rows.filter((one) => row.apart ? one.apart === row.apart : !one.apart && !one.part && !one.view && !one.does && !one.header && one.parent === row.parent && isDirect(one) === isDirect(row));
@@ -18,7 +19,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
 
   const favorites = () => app.me().sidebars?.favorites ?? [];
   const after = (channel) => favorites()[favorites().indexOf(channel) + 1] ?? null;
-  const sayOf = (channel) => titleOf(app.views(), byId(app.places(), channel)?.name ?? String(channel));
+  const sayOf = (channel) => shownPlace(app, byId(app.places(), channel)?.name ?? String(channel));
   const add = (channel, before) => edit("PATCH /sidebars", { favorite: channel, before: before === null ? null : String(before) });
   const remove = (channel) => edit("PATCH /channels/:channel", { channel, favorite: false });
 
@@ -29,7 +30,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
     if (naming || header || view || ["whose", "me", "settings"].includes(apart)) return undefined;
     return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
   }
-  /** The first page of a wiki. */
+  /** The channel of a view, if it is one that is opened. */
   function ofPart(id) {
     const view = app.views().find(({ path }) => path === id);
     return view?.channel && app.places().find(({ name }) => name === `#${view.channel}`)?.id;
@@ -72,7 +73,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
     canMove, drop, ofPart,
     /** Whether the mouse can take a row somewhere. */
     canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
-    /** What makes the first page of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
+    /** What makes the channel of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
     favors(part) {
       const channel = ofPart(part);
       return channel && ((before) => { if (before !== undefined || !favorites().includes(channel)) favor(channel, before ?? null); });

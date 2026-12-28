@@ -1,24 +1,19 @@
-/** The filters of a board: the buttons over it, and the panel beside its columns. What there is to choose is in createCenter(). */
+/** The filters of a board: the buttons over it, and what the column beside them has. What there is to choose is in createCenter(). */
 import { WEEK } from "guri/ui";
+import { COLUMN, columnButton } from "./column.js";
 import { rowOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
-export const PANEL = 28; // with the line that separates it
-const ROOM = PANEL - 4; // of what is in it, between its line and its sides
-const LEAST = 44; // of the board beside the panel. With less, the panel is over its columns
+const ROOM = COLUMN - 4; // of what is in it, between its line and its sides
 const MARKS = { many: ["☐", "▣"], one: ["○", "◉"] };
 
-/** Whether the board has its place beside the panel. */
-export const isBeside = (filters, width) => Boolean(filters?.open) && width >= PANEL + LEAST;
-
-/** How many cards are seen, what clears the filters and what opens the panel, as parts of the header. */
+/** How many cards are seen, what clears the filters and what opens the column, as parts of the header. */
 export function filterParts({ open, on, all, seen }, isShort, { chosen, run }) {
-  const button = (id, text, style) => ({ text: paint(id === chosen ? 7 : style, text), run: () => run(id) });
   return [
-    ...(on ? [...(isShort ? [] : [paint(90, `${seen} of ${all} `)]), button("clear", " Clear ", 90)] : []),
-    button("filters", ` ≡${isShort ? "" : " Filters"}${on ? ` ${on}` : ""} `, open || on ? 1 : 90),
+    ...(on ? [...(isShort ? [] : [paint(90, `${seen} of ${all} `)]), { text: paint(chosen === "clear" ? 7 : 90, " Clear "), run: () => run("clear") }] : []),
+    columnButton({ title: "Filters", isOpen: open, isShort, isChosen: chosen === "filters", count: on, run: () => run("filters") }),
   ];
 }
 

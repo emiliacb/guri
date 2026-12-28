@@ -66,22 +66,22 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await press("another draft");
   const searches = async () => {
     await press("\x0b");
-    await chooses("@guri/prices");
+    await chooses("@Guri/prices");
   };
   await searches();
   await sees("Enter goes");
   expect(seen()).toMatch(/prices +Needs attention[^\n]*\n[^\n]*header +Working now/);
   await press("sal", "\x0b"); // it starts again
-  await chooses("@guri/prices");
+  await chooses("@Guri/prices");
   await press("\r");
   await goes("/prices", "another draft");
   await press("\x05\x15", LEFT);
   await press("\x0b");
-  await chooses("@guri/header"); // the other one is open
+  await chooses("@Guri/header"); // the other one is open
   await press(ESCAPE, "\x14");
   await sees("How others see you here");
   await press("\x0b");
-  await chooses("@guri/header");
+  await chooses("@Guri/header");
   await press(ESCAPE);
   await click("Board");
   await sees("Blocked");
@@ -105,7 +105,7 @@ test("? shows all the keys by parts from any of them, and what is written leaves
   await press(LEFT, "?");
   await click("Ctrl+K");
   await sees("Enter goes");
-  await chooses("@guri/prices");
+  await chooses("@Guri/prices");
   await press(ESCAPE, "why?");
   await goes("#sales", "why?");
   expect(listed()).toBe("");
@@ -123,14 +123,14 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press(BACK, BACK, "mine", TAB, BACK);
   await goes("#sales", "mine");
   await press("\x05\x15");
-  await click("Wiki");
-  await goes("Wiki");
+  await guri.call("POST /wiki/pages", { name: "notes", text: "one" }, { person: "emilia" });
+  await press("#wiki/notes\r");
   await sees("Enter edits"); // it has no text to go back to
   await press(TAB);
   await chooses("All");
   await press(TAB);
   await sees("Wiki · Enter opens");
-  await press(TAB);
+  await press(TAB, TAB); // over the column
   await sees("Enter edits");
   await press("#sales\r", "it is mine");
   await goes("#sales", "it is mine");
@@ -149,7 +149,7 @@ test("Escape goes back to the text from any part, and what was written stays", a
   guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "to choose" } });
   await sees("to choose");
   await press("mine");
-  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+")]) {
+  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+", { after: "Direct messages" })]) {
     await open();
     await until(() => !seen().split("\n").at(-1).includes("mine") || seen().includes("Escape") || seen().includes("esc"), seen);
     await press(ESCAPE, ESCAPE);

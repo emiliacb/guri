@@ -22,12 +22,12 @@ test("an operator becomes a piece, the words are marked, and Backspace takes it 
   await until(() => desktop.focus() === "find");
   await write("@from:@emilia museums");
   await sees("of Lisbon");
-  expect([pieces(), text("find")]).toEqual([["Remove from:@emilia"], "museums"]);
+  expect([pieces(), text("find")]).toEqual([["Remove from:@Emilia"], "museums"]);
   const anchor = () => desktop.nodes().find((node) => node.key === "finder").over;
   expect(anchor().key).toBe("search"); // it does not move when a piece is made
   const marked = desktop.nodes().flatMap((node) => node.runs ?? []).filter((run) => run.fill).map((run) => run.s);
   expect(marked).toContain("museums");
-  await press("Remove from:@emilia");
+  await press("Remove from:@Emilia");
   expect([pieces(), text("find")]).toEqual([[], "museums"]);
   await desktop.hear({ typed: "find", text: "from:ana ", before: 9, n: 50 });
   await until(() => pieces().length === 1 && text("find") === "");

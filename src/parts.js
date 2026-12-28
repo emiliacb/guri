@@ -15,8 +15,8 @@ const OTHER = { left: "right", right: "left" };
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
  * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
- * @param {(id: string) => ((before?: number | null) => void) | undefined} [options.favors] what makes the first page of a part a favorite, if it can be one
- * @param {(id: string) => number | undefined} [options.firstOf] the channel of the first page of a part
+ * @param {(id: string) => ((before?: number | null) => void) | undefined} [options.favors] what makes the channel of a part a favorite, if it can be one
+ * @param {(id: string) => number | undefined} [options.firstOf] the channel of a part
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
 export function createParts({ app, edit, redraw, told = () => {}, favors = () => undefined, firstOf = () => undefined, adds = () => [] }) {
@@ -27,7 +27,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   let carried; // the part that the keys or the mouse have, by its `id`, the spot that it would go `to`, and what there `was` when it was taken: what another screen moves waits until it is left
 
   const saved = () => app.me().sidebars;
-  /** The favorites, which are only there: neither in their part nor, for the first page of a wiki, as one. Without Favorites at any side each one is in its part. */
+  /** The favorites, which are only there: neither in their part nor, for the channel of a view, as one. Without Favorites at any side each one is in its part. */
   function favored() {
     const { side } = spotOf(arranged(kept(), sidePartsOf(app.views())), "favorites");
     return side === "hidden" ? [] : saved()?.favorites ?? [];
@@ -57,7 +57,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     if (!spotsOf(seen, carried.id).some((one) => isSame(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
     return { ...carried, seen };
   }
-  /** A wiki that is carried to Favorites is a favorite, and its part is seen where it was until it is left. */
+  /** A view that is carried to Favorites is a favorite, and its part is seen where it was until it is left. */
   const favorsAt = (id, spot, seen) => spot.join && without(seen, id)[spot.side][spot.i].includes("favorites") ? favors(id) : undefined;
   /** With the part that is carried where it would go. */
   function now() {

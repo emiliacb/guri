@@ -1,11 +1,12 @@
 /** The part of a sidebar that the mouse or a finger carries: from where it was taken to where it is left, or to where it is thrown. */
 import { element } from "./element.js";
+import { HOLD, openHeld } from "./menu.js";
 import { isCalm } from "./motion.js";
+import { phone } from "./phone.js";
 import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js";
 import { MOVE, Spring, THROWN, moveOf, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
-export const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
 const PRESSED = 0.982;
 const CARRIED = 0.97;
 const TOGETHER = 0.32; // seconds to be a tab
@@ -36,8 +37,9 @@ export function rollOf(y, top, room, seconds) {
  * @param {(isLeft: boolean) => void} options.drop
  * @param {(press: any) => void} [options.pressed]
  * @param {(press: any) => void} [options.released]
+ * @param {() => boolean} [options.hasMenu] whether a finger that holds it and does not move it has its menu, and it is taken once it moves
  */
-export function createGrip({ find, isCarrying, lift, move, drop, pressed = () => {}, released = () => {} }) {
+export function createGrip({ find, isCarrying, lift, move, drop, pressed = () => {}, released = () => {}, hasMenu = () => false }) {
   let press;
   let isDropped = false; // so the click of the same button is not another one
 
@@ -55,7 +57,7 @@ export function createGrip({ find, isCarrying, lift, move, drop, pressed = () =>
     letGo();
   }
   const cancel = () => end(false);
-  const holdStill = (event) => { if (isCarrying() && event.cancelable) event.preventDefault(); };
+  const holdStill = (event) => { if ((isCarrying() || press?.isHeld) && event.cancelable) event.preventDefault(); };
 
   addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
     isDropped = false;
@@ -67,8 +69,16 @@ export function createGrip({ find, isCarrying, lift, move, drop, pressed = () =>
     target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
     mine.timer = setTimeout(() => {
       if (press !== mine || isCarrying()) return;
-      mine.isOn = true;
-      lift(mine);
+      if (!hasMenu()) {
+        mine.isOn = true;
+        return lift(mine);
+      }
+      mine.isHeld = true;
+      mine.timer = setTimeout(() => {
+        if (press !== mine || isCarrying()) return;
+        letGo();
+        openHeld(target, mine);
+      }, HOLD.menu - HOLD.ms);
     }, HOLD.ms);
   });
   addEventListener("pointermove", ({ clientX: x, clientY: y, isPrimary }) => {
@@ -76,9 +86,10 @@ export function createGrip({ find, isCarrying, lift, move, drop, pressed = () =>
     if (isCarrying()) return move(x, y);
     const far = Math.hypot(x - press.x, y - press.y);
     if (press.isOn) return;
-    if (press.isTouch) {
+    if (press.isTouch && !press.isHeld) {
       if (far > HOLD.still) letGo();
-    } else if (far >= START) {
+    } else if (press.isTouch ? far > HOLD.still : far >= START) {
+      clearTimeout(press.timer);
       press.isOn = true;
       lift(press); // from where it was pressed, or it would stay behind the hand
       if (isCarrying()) move(x, y);
@@ -432,6 +443,7 @@ export function createHand({ stage, parts, sides, on }) {
 
   const grip = createGrip({
     isCarrying: () => Boolean(stage.hand),
+    hasMenu: () => phone.matches,
     find(target) {
       const head = target.closest?.(".part-top");
       if (!head || head.closest(".fly") || target.closest(".part-more")) return undefined;

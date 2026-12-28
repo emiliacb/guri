@@ -63,11 +63,12 @@ export function createTerminal(guri) {
     await mouse(button, at);
     await mouse(button, at, "m");
   }
-  /** From a text to another one that is below. */
-  async function drag(from, to) {
-    const [start, end] = [placeOf(from), placeOf(to, from)];
+  /** From a text to another one that is below, or to the one that is `after` some text. `held` is what to see before it is left there. */
+  async function drag(from, to, { after = from, held } = {}) {
+    const [start, end] = [placeOf(from), placeOf(to, after)];
     await mouse(0, start);
     await mouse(32, end);
+    await held?.();
     await mouse(0, end, "m");
   }
   /** One step of the wheel over a text. */

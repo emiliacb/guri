@@ -29,7 +29,7 @@ test("the messages are saved as JSONB, and the ones that were saved as a text wo
   const { id } = again.send("a mistake", { channel, author: "emilia" });
   again.sql("UPDATE messages SET content = json(content) WHERE id = ?", id);
   expect(again.take(id, "emilia")).toBe("a mistake");
-  expect(again.find("m.id = ?", id)[0].content).toEqual({});
+  expect(again.find("m.id = ?", id)[0].content).toEqual({ deleted: true, host: "near" });
   [...again.turns.values()][0].stop.abort("emilia");
   await settle(again);
   close(again);

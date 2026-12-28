@@ -63,7 +63,7 @@ export const drag = (selector, by) => async (page, window) => {
 export const click = (selector, text = "") => mouse(selector, text, "move", "down", "up");
 /** Opens a view. */
 export const view = (name) => async (page, window) => {
-  if (name === "Wiki") return go("#wiki")(page, window);
+  if (name === "Wiki") return go("#wiki/plans")(page, window);
   await page.value(`location.hash = "/${name.toLowerCase()}"`);
   const link = await until(() => window.nodes().find((node) => node.do && node.label === name), `the window has ${name}`);
   await window.hear({ act: link.do });

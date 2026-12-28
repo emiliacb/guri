@@ -1,6 +1,8 @@
 /** What a screen knows of the work in every channel, also in the ones that are not on it: for how long each one works, and which messages wait. The browser loads this file too. */
 import { lasted } from "./jobs.js";
 import { machineText, queueText } from "./machines.js";
+import { mentionsOf } from "./named.js";
+import { shownName, shownPlace } from "./who.js";
 
 const SOON_MS = 2_000; // what an agent needs to read a message when it does nothing else
 
@@ -27,9 +29,9 @@ export function createWork(app, redraw, onEnd = () => {}) {
   /** Who has to read a message and works in another channel, if that is known. */
   function busyWith({ channel, content: { text } }) {
     const name = app.placeName(channel);
-    const bots = name.startsWith("@") ? [name.slice(1).split("/")[0]] : [...(text ?? "").matchAll(/@([^\s@#,.:;!?]+)/g)].map(([, bot]) => bot);
+    const bots = name.startsWith("@") ? [name.slice(1).split("/")[0]] : mentionsOf(text ?? "");
     const bot = bots.find((one) => of(one, channel));
-    return bot && `${bot} is in ${app.titleOf(of(bot, channel).id)}`;
+    return bot && `${shownName(app, bot)} is in ${shownPlace(app, of(bot, channel).name)}`;
   }
 
   /** A message is not read at once, and it would go up and down the screen if each one was seen as waiting. */
