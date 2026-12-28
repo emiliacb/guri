@@ -53,6 +53,8 @@ test("a box is opened in the window with a click, and in the terminal with Enter
   expect(disconnects()).toBe(false);
   await desktop.press("ana-laptop of @ana");
   await until(disconnects, "the box is open in the window");
+  await desktop.press("Disconnect");
+  await desktop.sees("Disconnect it"); // the question says what it does
   desktop.stop();
 
   guri.create("sales", "emilia"); // what the terminal waits for when it opens

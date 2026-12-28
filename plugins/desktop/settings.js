@@ -45,7 +45,7 @@ function nodeBox({ name, title, state, off, load, about, agents, options }, fill
     col({ key: `box ${name}`, gap: 6, px: 12, py: 10, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", name] },
       text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map((one) => meterNode(one, true)), isOpen && about.map(more),
       agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map((one) => meterNode(one, true))))),
-    isOpen && options.map((option) => nodeOf(option.type === "action" ? { ...option, title: "" } : option)));
+    isOpen && options.map((option) => nodeOf(option, option.type === "action")));
 }
 
 /** The computers around the one of the gateway, each with a line to it. The ones of a side share one that goes from the first to the last. */
@@ -150,15 +150,16 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     app.state.notice = "";
   }
 
-  const nodeOf = (option, first, who) => {
-    if (option.type === "map") return mapNode(option, { opened, nodeOf: (one) => nodeOf(one) });
+  /** What is `bare` is drawn without its title, and keeps it for what asks before doing it. */
+  const nodeOf = (option, first, who, bare) => {
+    if (option.type === "map") return mapNode(option, { opened, nodeOf: (one, isBare) => nodeOf(one, undefined, undefined, isBare) });
     if (option.type === "write" && option.kind !== "long") follow(option);
     const isHere = writing?.name === option.name;
     const keysOf = (one) => ({ ...one, keys: waiting === one.name ? "Press the keys…" : signs(shortcuts.textOf(one.value)) });
     const at = shown.push(option) - 1;
     const pair = option.pair && { ...keysOf(option.pair), at: shown.push(option.pair) - 1 };
     const isWaiting = Boolean(waiting) && [option.name, pair?.name].includes(waiting);
-    const drawn = option.type === "keys" ? { ...keysOf(option), pair } : option;
+    const drawn = option.type === "keys" ? { ...keysOf(option), pair } : bare ? { ...option, title: "" } : option;
     return optionNode(drawn, at, first, { isChoosing: menu.isAt(`choose ${at}`), isWaiting, isNew: isNew(option), problem: problems.get(option.name) || problems.get(pair?.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, who);
   };
 
