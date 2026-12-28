@@ -156,12 +156,13 @@ export function createLater(guri) {
     },
 
     /**
-     * Writes one again, unless it was stopped, that was done since that time or it is still being answered. It throws with 423 while the conversation with the person that it asks is closed.
+     * Writes one again, unless it was stopped, its last time was since that one, and before `until`, or it is still being answered. A last time that is later than that is of a clock that was ahead. It throws with 423 while the conversation with the person that it asks is closed.
      * @returns {boolean} whether it did
      */
-    again(plugin, { id, name, since }) {
+    again(plugin, { id, name, since, until = Infinity }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
-      if (!message || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
+      const [last] = guri.sql(`SELECT at FROM messages WHERE ${WRITTEN()} ORDER BY id DESC LIMIT 1`, { id: Number(id) });
+      if (!message || isBusy(message.id) || (last?.at >= since && last.at < until)) return false;
       const { path, channel, author, content: { text, host } } = message;
       const talk = talkOf(message);
       if (talk && guri.sealed) guri.locks.keyOf(talk);
@@ -194,6 +195,6 @@ export function laterPaths(guri) {
     },
     "later/stop": { by: "plugin", params: ["id"], help: "stopping what the person who asks left for later", run: ({ id }, who) => guri.later.stop(who.plugin, id, who) },
     "later/change": { by: "plugin", params: ["id", "text?", "first?", "every?", "paused?", "who?"], help: "changing or pausing what the person who asks left for later, or who does it, an agent or a person", run: ({ id, ...changes }, who) => guri.later.change(who.plugin, id, changes, who) },
-    "later/again": { by: "plugin", params: ["id", "name", "since"], help: "writing what somebody left for later when its time comes, in their name", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
+    "later/again": { by: "plugin", params: ["id", "name", "since", "until?"], help: "writing what somebody left for later when its time comes, in their name", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
   };
 }
