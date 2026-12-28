@@ -24,17 +24,17 @@ function end(guri) {
 
 const codeOf = async (guri, person = "emilia") => (await guri.call("POST /computers/codes", {}, { person })).code;
 const mine = async (guri, person = "emilia") => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
-const helps = async (guri) => (await mine(guri)).map(({ help }) => help).join();
+const helps = async (guri, person) => (await mine(guri, person)).map(({ help }) => help).join();
 
 /** What `guri join` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
-async function connect(guri, code, { there = openContainers(), folder = newFolder(), unix, idle_seconds } = {}) {
+async function connect(guri, code, { there = openContainers(), folder = newFolder(), unix, idle_seconds, person } = {}) {
   const computer = { there, folder, asked: 0, said: [] };
   const { openComputer } = await guri.plugins.load("containers");
   computer.stop = await openComputer({
     url: guri.url, unix, settings: { program: there.program, ...(idle_seconds && { idle_seconds }) }, plugins: { own: join(folder, "plugins") }, print: (text) => computer.said.push(text),
     openTerminal: () => ({ ask: async () => { computer.asked++; return code; }, close() {} }),
   });
-  await until(async () => await helps(guri) === "Connected");
+  await until(async () => await helps(guri, person) === "Connected");
   return computer;
 }
 
@@ -118,6 +118,23 @@ test("the commands and the whole turns of who added it run there, in the contain
   expect(await said).toBe("emilia stopped guri.");
   await until(() => !running());
   computer.stop();
+  end(guri);
+}, 20_000);
+
+test("the same computer has other containers for who gets the name of a person who was removed", async () => {
+  const guri = openGateway();
+  const hers = (command) => runs(guri, command, "guri", "terminal", "ana");
+  guri.editPassword("ana", "a password", "emilia");
+  const before = await connect(guri, await codeOf(guri, "ana"), { person: "ana" });
+  await hers("echo private > note");
+  await guri.call("DELETE /agents/:name/password", { name: "ana" }, { person: "emilia" });
+  await until(() => before.said.some((text) => text.includes("was disconnected")));
+  before.stop();
+  guri.editPassword("ana", "another password", "emilia");
+  const after = await connect(guri, await codeOf(guri, "ana"), { ...before, person: "ana" });
+  expect(await hers("ls")).toBe("(no output)");
+  expect(before.there.calls("run")).toHaveLength(2);
+  after.stop();
   end(guri);
 }, 20_000);
 
