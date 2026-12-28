@@ -49,7 +49,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     sure: ({ title, confirm, run }) => form.open({ title: confirm, label: title, danger: true, save: async () => run() }),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
@@ -417,10 +417,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     send,
     stickers: (...what) => stickers.act(...what),
-    add: () => menu.open("", () => [[
-      { title: "Images", image: "image", key: "⇧⌘A", run: () => actions.images() },
-      { title: "Stickers", image: "sticker", run: () => stickers.act("toggle") },
-    ]], { key: "add", side: "top" }),
+    add: () => menu.open("", () => [navigation.additions().map((one) => ({ ...one, key: one.key && signs(one.key) }))], { key: "add", side: "top" }),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: drawn.toEnd,

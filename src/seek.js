@@ -209,6 +209,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(lookedFor(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
     },
+    /** Where what is written runs, over the button of the computer. */
+    openHosts() {
+      const all = app.hosts(here()).map((one) => ({ ...one, title: one.short, help: "" }));
+      const start = app.computer().value;
+      openList((text) => {
+        const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
+        return found.length ? found : [NOBODY];
+      }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
+    },
     /**
      * @param {string} [given] what is already written, like #trips/
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
