@@ -36,7 +36,6 @@ const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role
   text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
   row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
 
-const TONES = { good: "good", warn: "warn", bad: "bad", quiet: "quiet" };
 const BRANCH = 18; // how far what hangs is from what it hangs from
 
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
@@ -218,7 +217,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const isOpen = opened.has(key);
     return col({ key: `node ${key}`, wide: true, gap: 6 },
       col({ wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 },
-        row({ key: `item ${key}`, gap: 10, px: 12, minh: 40, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: [title, state, help].filter(Boolean).join(", "), expanded: isOpen, do: ["set", "fold", key] }, text(title, { weight: 500, cut: true, grow: 1, basis: 0, shrink: true }), help && short(help), state && text(state, { size: 12, color: TONES[tone] }), arrow(isOpen, { size: 15 })),
+        row({ key: `item ${key}`, gap: 10, px: 12, minh: 40, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: [title, state, help].filter(Boolean).join(", "), expanded: isOpen, do: ["set", "fold", key] }, text(title, { weight: 500, cut: true, grow: 1, basis: 0, shrink: true }), help && short(help), state && text(state, { size: 12, color: tone }), arrow(isOpen, { size: 15 })),
         isOpen && col({ key: `inside ${key}`, wide: true, sides: LINE.sides, pt: 1 }, options.map((option, i) => nodeOf(option, !i)))),
       items.length > 0 && col({ wide: true, gap: 6 }, items.map((one, i) => row({ key: `branch ${map}/${one.name}`, wide: true, middle: false },
         col({ w: BRANCH, tall: true }, col({ pin: [-6, null, i === items.length - 1 ? null : 0, 6], w: 1, fill: "strong", ...(i === items.length - 1 && { h: 27 }) }), col({ pin: [20, 0, null, 6], h: 1, fill: "strong" })),

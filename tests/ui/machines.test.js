@@ -91,3 +91,25 @@ test("the page says it in the same words and places", async () => {
   await until(async () => await quiet() === "", "nothing of it in another channel");
   expect(errors).toEqual([]);
 }, 60_000);
+
+const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await browser.cdp("Page.captureScreenshot")).data, "base64")); };
+
+test("the settings draw the gateway, its computer and the agent in it, on the page and as a tree in the terminal", async () => {
+  const { cdp, click, errors, has, value } = browser;
+  await does("asleep", { host: "here" });
+  await value('location.hash = "#/settings/machines"');
+  await has(".map .head", "@guri in #terminal");
+  await has(".map .node[data-tone] .head", "Gateway computer");
+  await shot("map-wide");
+  await click(".map .head", "@guri in #terminal");
+  await has(".map .inside-item", "It wakes with the next message");
+  await value('document.documentElement.style.colorScheme = "dark"');
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+  await shot("map-narrow-dark");
+  expect(await value("document.querySelector('.map').scrollWidth <= document.querySelector('.map').clientWidth")).toBe(true);
+  expect(errors).toEqual([]);
+  await terminal.press("\x1b"); // from the message
+  await terminal.press("/settings machines\r");
+  await terminal.sees("└─ Gateway computer");
+  await until(() => /└─ @guri in #terminal +asleep/.test(terminal.shown()));
+}, 30_000);

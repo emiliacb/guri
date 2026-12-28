@@ -41,3 +41,13 @@ test("the computer of an agent is a quiet line, and the work while it starts", a
   await sees("the answer");
   expect(shown()).not.toContain("computer");
 });
+
+test("the settings draw the computers that hang from the gateway, and a click opens one", async () => {
+  await does("asleep", { host: "here" });
+  await write("/settings machines");
+  await key("enter");
+  await sees("Gateway computer");
+  await sees("@guri in #terminal");
+  await press("Gateway computer, free");
+  await sees("Commands run as who opened guri");
+});
