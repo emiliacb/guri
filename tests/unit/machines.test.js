@@ -1,7 +1,7 @@
 /** What the machines of the bots do, as a plugin says it and each person gets it. */
 import { afterAll, expect, test } from "bun:test";
 import { startWork } from "../../src/gateway.js";
-import { machineLines, machineText } from "../../src/machines.js";
+import { NOT_HIDDEN, both, machineLines, machineText } from "../../src/machines.js";
 import { loadingText } from "../../src/ui.js";
 import { addPlugin, client, createData, createGateway, until } from "../setup.js";
 
@@ -106,6 +106,7 @@ test("the words of what a machine does", () => {
 
   expect(texts({ bot: "claude", state: "on" })).toEqual([]);
   expect(texts({ bot: "claude", state: "on", text: "its files are gone" })).toEqual(["The computer of claude is new: its files are gone"]);
+  expect(texts({ bot: "claude", state: "on", text: both("its files are gone", `${NOT_HIDDEN}no nono`) })).toEqual(["The computer of claude is new: its files are gone. The keys are not hidden from the agents in it: no nono"]);
   expect(texts({ bot: "claude", state: "asleep" })).toEqual(["The computer of claude is asleep. It wakes up when it has to run something"]);
   expect(machineLines([{ bot: "a", state: "asleep" }, { ...starting, bot: "b" }, { bot: "c", state: "asleep" }]).map(({ text, moves }) => [text, moves])).toEqual([
     ["Starting the computer of b for this channel · 12s", true], ["The computers of a and c are asleep. Each one wakes up when it has to run something", false]]);

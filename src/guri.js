@@ -44,7 +44,7 @@ import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, 
 import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
-import { createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -198,7 +198,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
- *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] } }} Whole
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -960,7 +961,7 @@ export class Guri extends Db {
 export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
-export { computerKey, computerOf } from "./hosts.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
-export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, need, readJson, writeWhole };
+export { both } from "./machines.js";
+export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
+export { Fatal, computerKey, computerOf, need, readJson, writeWhole };

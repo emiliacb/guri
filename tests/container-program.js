@@ -43,14 +43,17 @@ if (verb === "stop") {
 const env = {};
 let hasInput = false;
 while (args[0].startsWith("-")) {
-  if (args.shift() === "-i") hasInput = true;
+  const flag = args.shift();
+  if (flag === "-i") hasInput = true;
+  else if (flag === "-u") args.shift(); // who it runs as is seen in the calls
   else env[args[0]] = process.env[args.shift()];
 }
 const [name, ...command] = args;
+const SYSTEM = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; // where a test puts its own programs first
 if (!isOn(name)) fail(`container ${name} is not running`);
 const [home, tmp] = ["home", "tmp"].map((folder) => join(box(name), folder));
 const files = ["out", "errors"].map((file) => join(root, `${file}-${process.pid}`));
-const proc = Bun.spawn(command.map((word) => word.replace(/\/tmp\/guri-(?!test)/g, `${tmp}/guri-`)), { cwd: home, env: { HOME: home, TMPDIR: tmp, PATH: `${join(root, "bin")}:/usr/bin:/bin`, ...env }, stdin: hasInput ? new Blob([await Bun.stdin.text()]) : "ignore", stdout: openSync(files[0], "a"), stderr: openSync(files[1], "a"), detached: true });
+const proc = Bun.spawn(command.map((word) => word.replaceAll(SYSTEM, `${join(root, "bin")}:${SYSTEM}`).replace(/(\/var)?\/tmp\/guri-(?!test)/g, `${tmp}/guri-`)), { cwd: home, env: { HOME: home, TMPDIR: tmp, PATH: `${join(root, "bin")}:/usr/bin:/bin`, ...env }, stdin: hasInput ? new Blob([await Bun.stdin.text()]) : "ignore", stdout: openSync(files[0], "a"), stderr: openSync(files[1], "a"), detached: true });
 writeFileSync(join(box(name), String(proc.pid)), "");
 const chunk = Buffer.alloc(65_536);
 const all = files.map((file, i) => ({ from: openSync(file, "r"), to: [process.stdout, process.stderr][i], seen: 0 }));
