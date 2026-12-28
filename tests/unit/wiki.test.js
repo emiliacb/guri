@@ -322,6 +322,18 @@ test("two that save the first text of a page at once do not both keep theirs", a
   expect((await bodyOf(page)).text).toBe("one");
 });
 
+test("a page made only of messages of its channel is emptied, and own/keep needs a text", async () => {
+  const page = await create("loose");
+  await write(page, "one");
+  await write(page, "two");
+  await save(page, "");
+  expect((await bodyOf(page)).text).toBe("");
+  await save(page, "three");
+  expect((await bodyOf(page)).text).toBe("three");
+  const who = { plugin: "wiki", person: "emilia", channel: page };
+  expect(() => guri.call("own/keep", { channel: page, parts: [], versions: 0, upto: 0 }, who)).toThrow("text is missing");
+});
+
 test("who is not in a page does not see it", async () => {
   const ana = await client(guri).login("ana");
   expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toMatchObject({ channel: null, body: { text: "" } });

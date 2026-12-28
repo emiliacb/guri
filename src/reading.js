@@ -99,19 +99,20 @@ export function readingPaths(guri) {
       by: "plugin", params: ["channel", "text?", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
       run({ channel, text, parts, versions, upto }, who) {
         const path = pathOwn(channel, who);
+        if (typeof text !== "string") throw new Fatal("text is missing", 400);
         const by = authorOf(who);
         const all = textsOf(Number(channel));
         const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
         const [message] = read;
         const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
         if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
-        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
+        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text, upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
         const [had, marks] = [read.map(({ content }) => content.text).filter(Boolean).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
-        const now = withIds(String(text), had, marks);
-        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who) }); // so what was in more than one message is in its versions too
-        if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who) }) === whole) verify(whole, who); // the same text has no version of its own
+        const now = withIds(text, had, marks);
+        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who), page: true }); // so what was in more than one message is in its versions too
+        if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who), page: true }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
-        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });
+        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true } });
         guri.refreshViewOf(path);
         return { id: message.id };
       },
