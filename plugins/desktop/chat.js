@@ -73,7 +73,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
-  const own = createOwn({ form, person: () => state.person, workspaces });
+  const own = createOwn({ form, workspaces });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier) });
   const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
@@ -176,7 +176,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       isLog = !isLog;
       focus = edits.isOpen() && !isLog ? "edit" : "draft";
     }
-    const title = shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri";
+    const title = [shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel), app.name].filter(Boolean).join(" · ") || "guri";
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
       [channel, place, far] = [drawn.of(state.channel), shownView?.path, false];

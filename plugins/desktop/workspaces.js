@@ -5,13 +5,11 @@ const SHORTCUTS = 9;
 
 /**
  * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, isNew: boolean, named: number }} Workspace `isOut` says that the person has to log in there, and `named` is how many of the new messages name the person
- * @param {{ form: any, person: () => string, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, move: (address: string, step: 1 | -1) => void, leave: (address: string) => void } }} options
+ * @param {{ form: any, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string }) => Promise<string | void>, move: (address: string, step: 1 | -1) => void, leave: (address: string) => void } }} options
  */
-export function createOwn({ form, person, workspaces }) {
+export function createOwn({ form, workspaces }) {
   const add = () => form.open({ title: "Add a workspace", label: "Add", fields: [
     { name: "text", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "text" },
-    { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: person() },
-    { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
   ], save: workspaces.add });
   const leave = ({ name, address }) => form.open({ title: `Leave ${name}?`, help: "It closes your session there and goes away from this list. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(workspaces.leave, 0, address); } });
   const optionsOf = (one, i, list) => [[{ title: "Move", image: "chevrons-up-down", inside: movesIn(list, i, (step) => workspaces.move(one.address, step)) }, { title: "Leave", image: "x", run: () => leave(one) }]];

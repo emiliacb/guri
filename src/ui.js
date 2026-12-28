@@ -6,12 +6,12 @@
  * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
-import { connect, nameFor, problemAt, tellApart, whereOf } from "./client.js";
+import { connect, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
 import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
+export { addressOf, pageOf, pickedIn, stepped, titleOf, viewOf } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -42,13 +42,12 @@ export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
-export { titleOf, viewOf } from "./view.js";
 export { critterOf } from "./critters.js";
 import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
-export { connect, nameFor, problemAt, tellApart, whereOf };
+export { connect, nameFor, ownName, problemAt, tellApart, whereOf };
 
 const MOST = 3_000; // messages of a conversation that a screen has at once, when it goes up and down a long one
 
@@ -279,6 +278,16 @@ export function createApp(where, { state, quit }) {
     app.onStartOver();
   }
 
+  /** The settings can have changed, and with them what the gateway calls itself, which is nothing if it has no name. */
+  function resettled(given) {
+    app.onSettings();
+    const name = ownName(given);
+    if (name === app.name) return;
+    app.name = name;
+    app.onName(name);
+    changed();
+  }
+
   function onEvent(event, data, id) {
     if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
@@ -288,7 +297,7 @@ export function createApp(where, { state, quit }) {
       for (const list of lists.values()) list.stale = true;
       [last, lastAt] = [data.last, data.at];
       alerts.open(data.screen);
-      app.onSettings();
+      resettled(data.name);
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && app.can(by)).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
@@ -301,7 +310,7 @@ export function createApp(where, { state, quit }) {
     if (event === "ready") arrived();
     else if (event === "quit") return data.from === state.channel && app.quit();
     else if (event === "move") return data.from === state.channel && load(data.to).then(() => move(data.to));
-    else if (event === "refresh") return data.path === "GET /settings" ? app.onSettings() : refresh(data.path);
+    else if (event === "refresh") return data.path === "GET /settings" ? resettled(data.name) : refresh(data.path);
     else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
     else if (event === "message") {
       const thread = threads.get(data.channel);
@@ -443,6 +452,9 @@ export function createApp(where, { state, quit }) {
       changed();
       wake();
     },
+    /** @type {string | undefined} what the gateway calls itself, if it has a name */
+    name: undefined,
+    onName: () => {}, // gets another name, or nothing if there is none now
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
