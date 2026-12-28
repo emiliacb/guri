@@ -176,7 +176,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
    *
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
-   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, `news` says that there is something new in what a row hides, and `fresh` that a row has the mark of what is new. The first row of each part of the work has its `heading`. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A channel with more inside than what is seen has a row below that shows the `count` of all of them. It gives the list to that channel, which is then the first row, with `back`, and with an
    * `alert` if there is something new in a private conversation, which is not seen there. The rows at the `bottom` do not move with the others, and `isShort` says that grow() has more.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.

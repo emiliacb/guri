@@ -4,6 +4,8 @@ import { pageRows } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
 export const headOf = (id) => `part ${id}`;
+/** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
+const isFresh = ({ part, news, unseen, unfolded }) => Boolean(part && part !== "chat" ? news : unseen > 0 || (news && !unfolded));
 const WHOSE = "whose work"; // the id of the row that chooses the agent
 
 /**
@@ -92,30 +94,35 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   function groupOf(ids, now, visible, naming, isAlone) {
     const all = ids.map((id) => byId(parts.all(), id));
     const front = byId(all, frontOf(ids, now));
-    const can = hasBody(front, ids);
+    const isList = hasBody(front, ids);
     const titled = ids.length > 1 || front.list;
     const bare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id; // without a title it cannot be folded
-    const folded = !can || (!bare && isFolded(front, now) && naming !== front.id);
-    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !folded)]));
+    const isShut = !isList || (!bare && isFolded(front, now) && naming !== front.id);
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !isShut)]));
     const body = bodies.get(front.id);
+    const isBare = isList && naming !== front.id && !body.rows.length && !body.note; // there is nothing to unfold
+    const can = isList && !isBare;
+    const folded = isShut || isBare;
     const heads = all.map((part) => {
       const isFront = part === front;
       const { id, title, icon, view: path } = part;
       const shuts = isFront && can;
       const opens = part.kind === "pages" && centerOpen() !== path; // one click opens a wiki with its pages, and only on the open one it folds them
-      const says = opens || !can ? "opens it" : !isFront ? "shows it" : folded ? "unfolds it" : "folds it";
+      const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
-        id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront, folded: shuts ? folded : undefined,
+        id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
         count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
-          else if (opens && folded) parts.change({ part: id, folded: false });
+          else if (opens && can && folded) parts.change({ part: id, folded: false });
           else if (can && !opens) parts.change({ part: id, folded: !folded });
-          if (opens || !can) view(path);
+          if (opens || (!can && !isBare)) view(path);
         },
       };
     });
-    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : bare && body.rows.length ? [{ ...body.rows[0], leads: front.id }, ...body.rows.slice(1)] : body.rows, isOpen: body.isOpen ?? (() => false) };
+    const rows = folded ? [] : body.rows.map((row) => ({ ...row, fresh: isFresh(row) }));
+    if (bare && rows.length) rows[0] = { ...rows[0], leads: front.id };
+    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows, isOpen: body.isOpen ?? (() => false) };
   }
 
   /**

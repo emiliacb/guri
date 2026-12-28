@@ -3,7 +3,7 @@ import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf,
 import { CORNER, act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
-const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
+export const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
 const LARGEST = { width: 420, height: 320 }; // of an image
 const STICKER = 160;
@@ -121,6 +121,9 @@ function blockNode(app, block, key) {
 }
 
 const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
+
+/** In the middle of what is wider, as wide as a text is read at the most. */
+export const middle = (node) => node && row({ wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, node));
 
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {
