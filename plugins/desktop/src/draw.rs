@@ -245,7 +245,7 @@ impl Drawing<'_> {
             },
             "field" if !HAS_CORE || string(node, "key") != DRAFT => self.field(node),
             "field" | "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
-            "changes" => compared::draw(&self.ui.compared, node, self.dark),
+            "changes" => compared::draw(self.ui, node, self.dark),
             "card" => {
                 let theme = &self.ui.note.theme;
                 let below = cards::Below { path: string(node, "path").into(), words: string(node, "words").into(), target: string(node, "target").into() };

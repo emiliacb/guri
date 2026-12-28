@@ -52,6 +52,13 @@ test("the mouse opens what is folded", async () => {
   expect(compared().chosen).toBeUndefined();
 });
 
+test.skipIf(!isBuilt)("changes that cannot be shown say why", async () => {
+  const tree = desktop.parts.root;
+  desktop.window().send({ part: "root", tree: { t: "changes", key: "compared 9", before: "one", after: "one", parts: [], opened: [] } });
+  expect(JSON.stringify((await ask({ tree: true })).tree)).toContain("What changed cannot be shown: the parts of the changes are not the lines of their texts");
+  desktop.window().send({ part: "root", tree });
+});
+
 test("a window without Rubric draws them as they are written", async () => {
   await hear({ ready: true, speaks: SPEAKS, rubric: false });
   await until(() => !compared(), "its own lines");
