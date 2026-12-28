@@ -357,6 +357,42 @@ test("only an admin adds a guest and never a bot, a guest leaves alone, and an a
   expect(["emilia", "ana", "bea", "gus"].map((name) => guri.isIn(name, "plans"))).toEqual([true, false, true, false]);
 });
 
+test("a guest who has not chosen a password yet is a guest too", async () => {
+  const guri = await gateway();
+  guri.create("plans", "ana");
+  await (await client(guri).login("bea")).ask("POST /invites", { name: "leo", role: "guest" });
+  expect(guri.people.isGuest("leo")).toBe(true);
+  expect(await (await client(guri).login("ana")).status("PUT /channels/plans/members/leo")).toBe(403);
+});
+
+test("the only reader of a private channel does not become a guest", async () => {
+  const guri = await gateway();
+  guri.create("notes", "ana");
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, notes: { private: true } } });
+  guri.readConfig();
+  const admin = await client(guri).login("bea");
+  const failed = await admin.raw("PUT /agents/ana/role", { role: "guest" });
+  const { error } = await failed.json();
+  expect([failed.status, error.includes("private channel"), error.includes("notes")]).toEqual([409, true, false]);
+  expect([guri.people.givenTo("ana"), guri.isIn("ana", "notes")]).toEqual(["member", true]);
+  guri.addMember("notes", "emilia");
+  await admin.ask("PUT /agents/ana/role", { role: "guest" });
+  expect([guri.people.givenTo("ana"), guri.isIn("ana", "notes")]).toEqual(["guest", false]);
+});
+
+test("the agent of a guest does not make them leave, and nothing says which names exist", async () => {
+  const guri = await gateway();
+  const [guest, channel] = [await client(guri).login("gus"), guri.channelId("terminal")];
+  guri.join("terminal", "gus");
+  const tool = { person: "gus", starter: "gus", tool: true, bot: "guri", channel };
+  await expect((async () => guri.call("DELETE /channels/:channel/members/:name", {}, tool))()).rejects.toThrow("a guest cannot come back alone");
+  expect(guri.isIn("gus", "terminal")).toBe(true);
+  const answers = await Promise.all(["@zed", "@ana", "@guri", "999999", String(guri.channelId("ana/emilia"))].map(async (one) => { const said = await guest.raw("POST /messages", { channel: one, text: "x" }); return [said.status, (await said.json()).error]; }));
+  expect(new Set(answers.map(String)).size).toBe(1);
+  const ofTool = await Promise.all(["@zed", "@ana"].map(async (one) => { try { await guri.call("GET /messages", { channel: one }, tool); } catch (error) { return error.message; } }));
+  expect(ofTool).toEqual(Array(2).fill("that is not there, or you are not in it"));
+});
+
 test("nobody leaves something for a guest to do, and what they had to do is not asked once they are one", async () => {
   const guri = await gateway();
   const save = (who) => guri.call("POST /routines", { first: "09:00", every: "once", text: "send the hours", who }, { person: "emilia" });

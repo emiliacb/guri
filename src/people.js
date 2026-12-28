@@ -25,7 +25,7 @@ export function createPeople(guri) {
   };
 
   /** Who is only in the channels where somebody put them, and never in the one of a person with an agent. */
-  const isGuest = (name) => roleOf(name) === "guest";
+  const isGuest = (name) => Boolean(guri.agent(name)) && !guri.agent(name).model && givenTo(name) === "guest"; // also before they choose a password, or others could add them where they are later
 
   /** Throws unless that person is over the other one, and over the role that they give. */
   function check(by, name, role) {
@@ -62,6 +62,8 @@ export function createPeople(guri) {
   }
 
   return {
+    /** Why somebody does not get to a channel or a person. A guest gets the same words for what is not there and for what they cannot see. */
+    missing: (name, why) => new Fatal(isGuest(name) ? "that is not there, or you are not in it" : why, 404),
     roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
@@ -71,10 +73,11 @@ export function createPeople(guri) {
 
     give(name, role, by) {
       const before = givenTo(name);
-      if (!guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role))) return;
+      const save = () => guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role));
+      if (role === "guest" && before !== role) guri.members.leaveAll(name, save);
+      else if (!save()) return;
       leaves(before);
       if (isOver(before, role)) stopFor(name, by);
-      if (role === "guest") guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?", name);
       guri.sessions.onClose(guri.sessions.list(name).map(({ id }) => id)); // their screens connect again, and ask for all that they can see
       guri.onSettings();
       guri.onChange();
