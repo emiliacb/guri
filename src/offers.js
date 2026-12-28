@@ -26,7 +26,9 @@ const deadlineOf = (until) => new Date(until).toLocaleString("sv").slice(0, 16).
 export function createOffers(guri) {
   /** Not the ones of the folder of the data: one there can take the name of an included one, and would get what people write. */
   const hearers = () => [...guri.paths.values()].filter(({ path, plugin }) => HEARD.test(path) && guri.plugins.comesWithGuri(plugin));
-  const peopleIn = (path) => guri.agents().filter(({ name, model, password }) => !model && password && guri.isIn(name, path)).map(({ name }) => name);
+  /** A person, also one who has not come in yet, and not one whose access was taken away. */
+  const isPerson = ({ name, model }) => !model && guri.sessions.accessOf(name).since < Infinity;
+  const peopleIn = (path) => guri.agents().filter((agent) => isPerson(agent) && guri.isIn(agent.name, path)).map(({ name }) => name);
 
   const choices = () => guri.find("m.content ->> '$.hears' IS NOT NULL");
 
@@ -41,7 +43,7 @@ export function createOffers(guri) {
 
   function hears(channel, plugin, person) {
     const path = guri.channelPath(channel);
-    const isAlone = guri.pair(path)?.some(({ name, model, password }) => !model && (!password || guri.people.isGuest(name))); // the other one cannot read it anymore
+    const isAlone = guri.pair(path)?.some((one) => !one.model && (!isPerson(one) || guri.people.isGuest(one.name))); // the other one cannot read it anymore
     return !isAlone && sinceIn(path, plugin)(person) < Infinity;
   }
 
@@ -59,10 +61,10 @@ export function createOffers(guri) {
     }
   }
 
-  /** Whether an agent can offer to a person, in the private conversation of the two, to ask somebody who is not in it: only another person with access who is not a guest. */
+  /** Whether an agent can offer to a person, in the private conversation of the two, to ask somebody who is not in it: only another person who is not a guest and whose access was not taken away. */
   function canAsk(bot, person, path, name) {
-    const { model, password } = guri.agent(name) ?? {};
-    return !model && Boolean(password) && !guri.people.isGuest(name) && [bot, person].every((one) => guri.pair(path)?.some((other) => other.name === one));
+    const other = guri.agent(name);
+    return Boolean(other) && isPerson(other) && !guri.people.isGuest(name) && [bot, person].every((one) => guri.pair(path)?.some((member) => member.name === one));
   }
 
   /** Opens the chat of an offer. Who accepts one for themselves does it for the other person: the one of the conversation, or who wrote the message. @returns {number} its channel */
@@ -180,7 +182,7 @@ export const offersPaths = (guri, messageOf) => ({
   "message/offer": {
     by: "plugin bot", params: ["message", "to", "goal", "until?"], tool: { params: ["message?", "to", "goal", "until?"] },
     help: "offer a task on a message of the conversation that it hears. It is only a chat that a person there can open",
-    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person who has access: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. read says if one was accepted or dismissed.`,
+    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. read says if one was accepted or dismissed.`,
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {

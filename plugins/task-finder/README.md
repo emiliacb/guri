@@ -6,7 +6,7 @@ There is no language model, and nothing leaves the computer of the gateway. When
 
 - It reads what everybody writes. A person turns it off for what they write in the options of the conversation.
 - A person never sees the same one again while the first is among the last ten messages.
-- It needs to know who the message is for: the other person of the conversation, or the only one that it names with @.
+- It needs to know who the message is for: the other person of the conversation, or the only one that it names with @. Somebody who has not come in yet counts like anybody else.
 - What only the messages before explain, like "I'll do it", is not suggested. Neither is what is quoted, or code.
 - A time is in the clock of the gateway. A date in numbers, like 15/3, stays in the goal, because not everybody writes the day first.
 - It keeps nothing.

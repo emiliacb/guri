@@ -385,6 +385,27 @@ test("what it reads before has no commands, nor what guri, a plugin or a routine
   expect(answers[0].map(({ text }) => text)).toEqual(["I will send the contract", "hello"]);
 });
 
+test("what is written to who has not come in yet is heard, and the chat of its offer waits for them", async () => {
+  const { emilia } = await enter();
+  guri.saveAgent({ name: "nora", model: null, password: null });
+  const channel = guri.enter("@nora", "emilia");
+  const id = await offered(emilia, "@nora", { to: "nora", goal: "the contract is sent" });
+  expect(guri.channelRows().length && guri.offers.inEach([{ id: channel, path: guri.channelPath(channel) }], "emilia").has(channel)).toBe(true);
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "nora", by: "emilia", on: "nora" });
+  guri.editPassword("nora", guri.agent("emilia").password, "emilia");
+  const nora = await client(guri).login("nora");
+  expect((await nora.ask(`GET /messages?channel=${join}`)).map(({ content }) => content.text)).toContain("the contract is sent");
+});
+
+test("what is written to who lost their access is not heard", async () => {
+  const { emilia } = await enter();
+  guri.enter("@ana", "emilia");
+  guri.sessions.remove("ana", "emilia");
+  await write(emilia, "@ana", "hello");
+  expect(said()).toEqual([]);
+});
+
 test("nobody accepts an offer with who is not there anymore", async () => {
   const { emilia } = await enter();
   const channel = guri.enter("@ana", "emilia");
