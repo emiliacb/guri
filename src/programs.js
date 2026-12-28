@@ -169,9 +169,10 @@ export function createPrograms(guri) {
         late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
       };
       more.signal?.addEventListener("abort", stop);
-      const { removed, since } = guri.sessions.accessOf(starter ?? person);
+      const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
+      const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
-      passes.set(pass, { one, who: { ...more, ...who, signal } });
+      passes.set(pass, { one, who: { ...more, ...who, removed, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read
       const through = (body) => {

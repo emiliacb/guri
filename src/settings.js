@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, setAgent, setDefaults, setKeys, setOwn, setPlugin, sidebarsOf, waitingOf } from "./config.js";
+import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, setAgent, setDefaults, setKeys, setName, setOwn, setPlugin, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
@@ -279,6 +279,7 @@ function defaultOption(guri, name) {
 /** Only the owner chooses where the agents run. */
 const advanced = (guri, who) => [
   { options: Object.keys(DEFAULTS).filter((name) => DEFAULTS[name].title && (name !== "host" || guri.can(who, "owner"))).map((name) => defaultOption(guri, name)) },
+  { options: [write("server.name", "Name of this guri", "Whoever has more than one tells them apart with it. Without a name it is its address", { kind: "line", value: guri.config.server?.name ?? "", change: change("PUT /name", undefined, "name") })] },
   { title: "Danger", options: [resetOption(guri)] },
 ];
 
@@ -390,6 +391,7 @@ export const settingsPaths = (guri) => ({
       return setAgent(guri, name, values);
     },
   },
+  "PUT /name": { by: "admin", params: ["name?"], help: "change the name of this guri, which its screens show. Without one it has none", run: ({ name }) => setName(guri, name) },
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),

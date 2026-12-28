@@ -107,6 +107,33 @@ test("one that was on when the gateway closed is stopped by the next one", async
   close(other);
 });
 
+test("where the user of the image is root, what is of an agent runs as another one, which gets the home once", async () => {
+  const there = openContainers();
+  there.add("id", '#!/bin/sh\n[ "$2" = node ] && echo 1000 || echo 0\n');
+  there.add("chown", `#!/bin/sh\necho "$*" >> "${there.root}/chowned"\n`);
+  const guri = turnOn(there);
+  expect(await runs(guri, 'echo "$HOME"')).toMatch(/\/boxes\/guri-[0-9a-f]+\/home$/);
+  await runs(guri, "true");
+  const [first, ...rest] = there.calls("exec");
+  expect(first).not.toContain("-u");
+  expect(rest.map((call) => call[call.indexOf("-u") + 1])).toEqual(["node", "node"]);
+  expect(readFileSync(join(there.root, "chowned"), "utf8").split("\n").filter((line) => line.endsWith("/home"))).toHaveLength(1);
+  close(guri);
+});
+
+test("a container where an agent ran as root before is kept, and the page of the computers says it is not trusted", async () => {
+  const there = openContainers();
+  there.add("id", '#!/bin/sh\nmkdir -p "$HOME/workspace"\n[ "$2" = node ] && echo 1000 || echo 0\n');
+  there.add("chown", "#!/bin/sh\n");
+  const guri = turnOn(there);
+  await runs(guri, "true");
+  const page = JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }));
+  expect(page).toContain("@guri in ");
+  expect(page).toContain("ran an agent as root before, and what that one changed can still read the keys that are used there");
+  expect(there.boxes()).toHaveLength(1);
+  close(guri);
+});
+
 test("a turn runs whole in the container, goes on while the gateway is closed, and ends when somebody stops it", async () => {
   const there = openContainers();
   const guri = turnOn(there);
