@@ -5,7 +5,7 @@
  */
 
 import { agentOptions, awayOptions, levelOptions } from "./alerts.js";
-import { hasGoal, hasProgress, workOf } from "./jobs.js";
+import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
@@ -14,6 +14,7 @@ import { createLists, headOf } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
 import { addressOf, byId, titleOf, viewOf } from "./view.js";
+import { isAgent } from "./who.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const isFresh = ({ unseen, news }) => unseen > 0 || news;
@@ -59,12 +60,13 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {any} [options.changes] what createChanges() has, and `log` shows one of them
  * @param {(place: any) => void} [options.log]
  * @param {(channel: number) => (() => void) | undefined} [options.copies] what copies the page of a channel, if it is the one that is open
+ * @param {(channel: number) => import("./options.js").Option[]} [options.says] what the person can say of a chat with another one
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -77,8 +79,10 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   const isNew = ({ id }) => app.unseen(id) > 0;
   /** A chat with an agent, or a subchannel with a goal that one opened, which is only at the right, and so not with the conversations. */
   const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
-  /** Whether one at the right has something for the person: only a chat with an agent says it by its state. */
-  const calls = (one) => hasProgress(one) ? one.progress.state === "needs" : isNew(one);
+  /** What a person writes changes no state, so it is new by itself. What an agent writes while it works is not. */
+  const isWritten = (one) => !isAgent(app, one.progress.agent) && isNew(one);
+  /** Whether one at the right has something for the person: one with somebody in charge says it by its state. */
+  const calls = (one) => hasProgress(one) ? isFor(one.progress, app.me()?.name) || isWritten(one) : isNew(one);
   /** The view where a channel is shown. */
   const keeperOf = ({ name }) => viewOf(app.views(), name);
 
@@ -153,10 +157,11 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
-    const { tabs, rows: all } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
-    const rows = all.map((row) => row.part === "goals" && isChat(row) ? { ...row, news: isNew(row) } : row);
+    const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const rows = all.map((row) => row.header ? row : hasProgress(row) ? { ...row, news: calls(row) } : isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
-    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
+    const talk = agent && (agent !== app.me()?.name || app.places().some(({ name }) => name === `@${agent}`)) ? [talkWith(agent)] : []; // most write nothing to themselves
+    return { tabs, rows: [...talk, ...rows], note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
@@ -176,7 +181,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
    *
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
-   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, `news` says that there is something new in what a row hides, and `fresh` that a row has the mark of what is new. The first row of each part of the work has its `heading`. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A channel with more inside than what is seen has a row below that shows the `count` of all of them. It gives the list to that channel, which is then the first row, with `back`, and with an
    * `alert` if there is something new in a private conversation, which is not seen there. The rows at the `bottom` do not move with the others, and `isShort` says that grow() has more.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
@@ -231,7 +236,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function near(step, waits) {
     const { items, isOpen } = channels(waits);
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(isChat)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;
@@ -373,7 +378,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const places = app.hosts(id);
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, parts.favorite(id)],
-      [progress?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
+      [...(progress ? says(id) : []), progress?.state === "working" && isAgent(app, progress.agent) && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage && app.can("member") ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [

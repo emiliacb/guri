@@ -52,7 +52,7 @@ const CONTROLS = {
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
   keys: ({ keys }) => [press("keys", keys)],
-  action: ({ label, danger }) => [press("action", label, danger ? "takes" : "")],
+  action: ({ label, danger, copy }) => [...(copy ? [press("copy", "Copy")] : []), press("action", label, danger ? "takes" : "")],
 };
 
 /** @param {Node[]} lead what goes before its title */

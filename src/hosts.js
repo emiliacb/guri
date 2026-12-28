@@ -63,7 +63,7 @@ export function createHosts(guri) {
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
-    if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the accounts of your settings, or choose another place next to where you write`);
+    if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the computers of your settings, or choose another place next to where you write`);
     if (found.missing) throw new Fatal(`${found.title} cannot be used now: ${found.missing}`);
     return name;
   }
@@ -77,7 +77,7 @@ export function createHosts(guri) {
   const forChats = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
 
   const api = {
-    of, find, titleOf, usual, check, hostOf, forChats, keepOut,
+    all, of, find, titleOf, usual, check, hostOf, forChats, keepOut,
     /** Where a turn runs, read now, because a profile can change in the middle. An agent that is not accepted does not get another one to do it either. */
     ofTurn(bot, rows) {
       const host = askedIn(rows)?.host;

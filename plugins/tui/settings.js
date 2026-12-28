@@ -202,6 +202,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const step = { up: -1, down: 1 }[key];
     const enters = key === "enter" || key === "right" || key === " ";
     if (key === "escape" || (key === "left" && settings.focus === "options")) leave();
+    else if (key === "tab" && row?.option?.copy) copy(row.option.copy);
     else if (settings.focus === "sections") {
       if (step && sections.length) Object.assign(settings, { section: sections[(at + step + sections.length) % sections.length].name, key: undefined, index: 0 });
       else if (enters && keys.length) Object.assign(settings, { section: sections[at].name, focus: "options" });
@@ -311,7 +312,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (type === "meters") return "↑ ↓ move · Escape goes back";
     if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
-    return `Enter ${does} · ↑ ↓ move · Escape goes back`;
+    return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""} · ↑ ↓ move · Escape goes back`;
   }
 
   /** The sections, under the name that some of them share. With `wide` they are alone on the screen, with what each one is. */

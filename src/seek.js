@@ -1,5 +1,5 @@
 /** The small field of the place: a channel or a private conversation is found while its name is written, or it is created. The browser loads this file too. */
-import { PARTS } from "./jobs.js";
+import { PARTS, partOf } from "./jobs.js";
 import { isWithin } from "./inside.js";
 import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, textOf } from "./operators.js";
 import { bare, byLevel, whole } from "./places.js";
@@ -37,15 +37,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   /** A page is only read, so nobody writes to it from outside. */
   const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
 
-  const partOf = ({ id, progress }) => progress?.state ?? (app.work(id) ? "working" : undefined);
+  const stateOf = ({ id, progress }) => (progress && partOf(progress, app.me()?.name)) ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);
     const above = place.name.split("/").slice(0, -1).join("/");
-    return { id: place.id, title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: PARTS[partOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "") };
+    return { id: place.id, title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "") };
   }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
-  const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[partOf(place)] ?? 2;
+  const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[stateOf(place)] ?? 2;
 
   /** What is written is looked for everywhere, but not when it starts as a name, or when it only says who the next message goes to. */
   const queryOf = ({ list, stays, over, text, pieces }) => {
