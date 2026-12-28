@@ -35,16 +35,17 @@ async function reads(app, text, where) {
 
 test("a part of a page goes from its heading to the next one that is as high", () => {
   const text = "intro\n# One\na\n## In\n\n```\n# no\n```\n# Two\r\nb\n# one\nc\n";
-  expect([sectionOf(text, "one"), sectionOf(text, "in"), sectionOf(text, "two")]).toEqual([{ at: 0, text: "# One\na\n## In\n\n```\n# no\n```" }, { at: 1, text: "## In\n\n```\n# no\n```" }, { at: 2, text: "# Two\r\nb" }]);
+  expect([sectionOf(text, "one"), sectionOf(text, "in"), sectionOf(text, "two")]).toEqual([{ at: "heading 0", text: "# One\na\n## In\n\n```\n# no\n```" }, { at: "heading 1", text: "## In\n\n```\n# no\n```" }, { at: "heading 2", text: "# Two\r\nb" }]);
   expect(sectionOf(text, "no")).toBeUndefined();
-  expect(sectionOf("# Only", "only")).toEqual({ at: 0, text: "# Only" });
+  expect(sectionOf("# Only", "only")).toEqual({ at: "heading 0", text: "# Only" });
 });
 
 test("a page is shown whole or in part, and one that is not there, or that who reads cannot see, was not found", async () => {
-  const app = wiki({ A: "a ![[B]] ![[B#In]] ![[none]] ![[B#none]] ![[Secret]]", B: "b\n# In\nin" });
+  const app = wiki({ A: "a ![[B]] ![[B#In]] ![[none]] ![[B#none]] ![[Secret]]", B: "b\n# In\nin", C: "- one\n- two ^t2\n  - three ^t3\n\n> said\n\n^q" });
   expect(shown(embedsOf(app), "![[B]]")).toBe("…");
   expect(await reads(app, "![[A]]")).toBe("{A: a {B: b\n# In\nin} {: # In\nin} ? ? ?}");
   expect(app.asked.toSorted()).toEqual([1, 2, 99]); // each one once
+  expect(await reads(app, "![[C#^t2]] ![[C#^q]] ![[C#^no]] ![[C]]")).toBe("{: - two\n  - three} {: > said} ? {C: - one\n- two\n  - three\n\n> said\n\n}");
 });
 
 test("one that is inside of itself is a link, by any of its names and through others", async () => {

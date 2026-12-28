@@ -19,6 +19,7 @@ test("the chats are in their parts, by when they started, and what needs nothing
   expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "To do: ", "Done: ", "Archived: "]);
   expect(seen({ isFolded: (part) => part === "done" }).slice(3)).toEqual(["To do: ", "publish it: After new header", "Done: ", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
+  expect(workOf(places, agents).rows.map(({ heading }) => heading)).toEqual(["Needs attention", undefined, "Working now", undefined, undefined, undefined]);
 });
 
 test("there is a tab for each agent, which leaves only its chats, with a mark if one needs the person", () => {
@@ -26,6 +27,20 @@ test("there is a tab for each agent, which leaves only its chats, with a mark if
   expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
   expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
   expect(seen({ only: "gone" })).toEqual(seen());
+});
+
+test("a person has their tab and their part as an agent does, and only what waits for who looks needs attention", () => {
+  const all = [...places,
+    place(10, "@ana/contract", { state: "todo", agent: "ana", on: "ana", step: "Waiting for ana" }),
+    place(11, "@ana/menu", { state: "todo", agent: "emilia", on: "emilia", step: "ana asked you for this" }),
+    place(12, "@ana/photos", { state: "needs", agent: "emilia", on: "ana", step: "Waiting for ana", needs: { text: "Which ones?" } }),
+    place(13, "@ana/invoice", { state: "needs", agent: "ana", on: "emilia", step: "", needs: { text: "Which account?" } }),
+    place(14, "@ana/keys", { state: "working", agent: "ana", step: "Started" }),
+  ];
+  const { tabs, rows } = workOf(all, agents.toSpliced(1, 0, { name: "ana", model: null }), { me: "emilia", isFolded: () => false });
+  expect(tabs.map(({ title, news = false }) => [title, news])).toEqual([["All", false], ["emilia", true], ["ana", true], ["guri", true], ["claude", true], ["scout", false]]);
+  const people = rows.filter(({ agent }) => ["ana", "emilia"].includes(agent)).map(({ title, part, text, live }) => [title, part, text, live]);
+  expect(people).toEqual([["menu", "needs", "ana asked you for this", false], ["invoice", "needs", "Which account?", false], ["keys", "working", "Started", false], ["contract", "todo", "Waiting for ana", false], ["photos", "waiting", "Waiting for ana", false]]);
 });
 
 test("a conversation says its goal, and a chat where it was asked", () => {
