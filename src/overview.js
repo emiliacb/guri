@@ -100,7 +100,7 @@ export async function overview(guri, { person }, wanted) {
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
     ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),
     ...groups,
-    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One for each agent and conversation. It stops when idle and wakes with the next message", options: asleep.map((one) => ({
+    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One per agent and conversation, woken by a message", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
     })) }] }] }] : []),
   ];
