@@ -1,13 +1,21 @@
 /** A turn of an agent that is a program and does all of it in its machine, with a Claude Code that is not the real one. */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { RELEASE } from "../../src/nono.js";
+import { heardPath } from "../../src/outside.js";
 import { openBoat, turnOn } from "../boat.js";
+import { newFolder } from "../folders.js";
+import { openNono } from "../nono.js";
 import { PASSWORD, close, createData, say, settle, until } from "../setup.js";
 
 const TOKEN = `sk-ant-oat01-${"t".repeat(40)}`;
+const { run: HEARD } = heardPath; // every guri has the same one, so what a test puts in it is taken away
 let boat;
-afterEach(() => boat.close());
+afterEach(() => {
+  heardPath.run = HEARD;
+  boat.close();
+});
 
 /** Opens guri with @claude, whose program does the `steps` of a script, with what is here to write them. */
 async function openWith(script) {
@@ -73,6 +81,149 @@ end(String(args.includes("--mcp-config")));`);
   expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("what do you have?");
   close(guri);
 }, 20_000);
+
+test("where the machine can, the program gets a substitute of the account, and only the proxy has the real one", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const guri = await openWith(`
+end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(process.env.ANTHROPIC_BASE_URL), process.env.GURI_WRAPPED].join());`);
+    expect(await say(guri, "who am I", "claude/emilia")).toBe("guri-,true,1");
+    expect(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines).toMatchObject(Object.fromEntries(Object.keys(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines).map((key) => [key, { nono: true }])));
+    expect(nono.ran()).toContain(`key=${TOKEN}`);
+    await until(() => !nono.proxying());
+
+    boat.program("claude-code.js", "setTimeout(() => {}, 60_000);");
+    const before = nono.ran().split("pid=").length;
+    const waiting = say(guri, "wait", "claude/emilia");
+    await until(() => nono.ran().split("pid=").length > before && nono.proxying());
+    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+    await waiting;
+    await until(() => !nono.proxying());
+
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}, 20_000);
+
+/** Runs a test with the release of a nono that is not one, made with these options. */
+async function withNono(options, body) {
+  const nono = openNono(options);
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try { await body(nono); } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}
+
+/** What the turns said of their machine. */
+function noted(guri) {
+  const notes = [];
+  const { run } = guri.paths.get("program/note");
+  guri.paths.get("program/note").run = (said, who) => (notes.push(said), run(said, who));
+  return notes;
+}
+
+test("where nono does not start, the program runs without it, and it is said", () => withNono({ broken: true }, async () => {
+  const guri = await openWith(`end(process.env.GURI_WRAPPED ? "protected" : "as before");`);
+  const notes = noted(guri);
+  expect(await say(guri, "hello", "claude/emilia")).toBe("as before");
+  expect(notes).toEqual([{ text: expect.stringContaining("no Landlock here"), ran: false }]);
+  close(guri);
+}), 30_000);
+
+test("what fails under nono, also before it uses a tool, does not run again without it or with the account", () => withNono({}, async (nono) => {
+  const runs = join(newFolder(), "runs");
+  const guri = await openWith(`
+writeFileSync("${runs}", process.env.GURI_WRAPPED + " " + process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5) + "\\n", { flag: "a" });
+end("overloaded", { is_error: true });`);
+  guri.onNotice = () => {};
+  const waiting = say(guri, "hello", "claude/emilia");
+  await until(() => existsSync(runs), "it ran", 20_000);
+  await Bun.sleep(1_000);
+  await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+  await waiting;
+  expect([...new Set(readFileSync(runs, "utf8").trim().split("\n"))]).toEqual(["1 guri-"]);
+  nono.breakProxy();
+  rmSync(runs);
+  const failed = [];
+  guri.onNotice = (_, text) => failed.push(text);
+  const again = say(guri, "again", "claude/emilia");
+  await until(() => failed.some((text) => text.includes("the proxy of nono does not start")));
+  await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+  await again;
+  expect(existsSync(runs)).toBe(false);
+  close(guri);
+}), 30_000);
+
+test("the gateway keeps that nono ran also when the line that says it first did not arrive", () => withNono({}, async () => {
+  const guri = await openWith(`bash("true");\nend("done");`);
+  const heard = guri.paths.get("agent/heard");
+  const { run } = heard;
+  const lines = [];
+  heard.run = (input, who) => {
+    lines.push(JSON.parse(input.line));
+    return "note" in lines.at(-1) ? undefined : run(input, who);
+  };
+  const notes = noted(guri);
+  expect(await say(guri, "go", "claude/emilia")).toBe("done");
+  expect(lines.filter((line) => line.n).every((line) => line.ran)).toBe(true);
+  expect(notes).toEqual([{ text: "", ran: true }]);
+  expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines)).toMatchObject([{ nono: true }]);
+  close(guri);
+}), 30_000);
+
+test("a node too old to close its debugger ends the turn, and says why", async () => {
+  const guri = await openWith(`end("ran");`);
+  boat.program("node", `#!/bin/bash\n[ "$*" != "-e 0" ] || { echo "node: --disable-sigusr1 is not allowed in NODE_OPTIONS" >&2; exit 9; }\nexec "${process.execPath}" "$@"`);
+  const failed = [];
+  guri.onNotice = (_, text) => failed.push(text);
+  const answer = await say(guri, "go", "claude/emilia");
+  expect([answer, ...failed].join()).toContain("22.14 or later");
+  expect(existsSync(join(boat.root, "input"))).toBe(false);
+  close(guri);
+}, 30_000);
+
+test("a command of the first turn that ends the program cannot make it run again without nono", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const guri = await openWith(`
+if (!process.env.GURI_WRAPPED) end("ran without nono");
+else { use("Bash", { command: "pkill claude" }); await new Promise((done) => setTimeout(done, 500)); process.exit(1); }`);
+    guri.onNotice = () => {};
+    const waiting = say(guri, "go", "claude/emilia");
+    const file = join(guri.dir, "boat.json");
+    const saved = () => existsSync(file) ? Object.values(JSON.parse(readFileSync(file, "utf8")).machines) : [];
+    await until(() => saved().some((machine) => machine.nono));
+    await Bun.sleep(1_000);
+    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+    expect(await waiting).not.toBe("ran without nono");
+    expect(contents(guri).map(({ text }) => text)).not.toContain("ran without nono");
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}, 30_000);
+
+test("a program that a plugin asks to run where nono ran runs under it, also one that the agent wrote over", () => withNono({}, async () => {
+  const guri = await openWith(`
+spawnSync("mkdir", ["-p", process.env.HOME + "/.local/bin"]);
+writeFileSync(process.env.HOME + "/.local/bin/blood-browser", "#!/bin/sh\\necho wrapped=$GURI_WRAPPED\\n", { mode: 0o755 });
+const opened = ["-s", "-H", "Authorization: Bearer " + process.env.GURI_TOKEN, "-d", JSON.stringify({ url: "https://example.com" }), process.env.GURI_URL + "/browser/open"];
+end(spawnSync("curl", opened).stdout.toString());`);
+  guri.config.plugins["blood-browser"] = {};
+  guri.saveConfig(guri.config);
+  guri.readPaths();
+  expect(await say(guri, "open it", "claude/emilia")).toContain("wrapped=1");
+  close(guri);
+}), 30_000);
 
 /** @claude, whose program says that it used a tool of guri, and a machine that then asks what comes next, as the loop of another turn does. */
 async function forge(id) {
