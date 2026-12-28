@@ -101,7 +101,8 @@ function sections(nodes) {
     if (node.asked || !all.length) all.push([]);
     all.at(-1).push(node);
   }
-  return all.map((inside) => col({ key: `exchange ${inside[0].key}`, wide: true }, inside));
+  // The first one has no question over it while older ones can still come, and keeps its key then, or what is read would not be held.
+  return all.map((inside) => col({ key: `exchange ${inside[0].asked ? inside[0].key : "first"}`, wide: true }, inside));
 }
 
 /**

@@ -10,6 +10,9 @@ use crate::ui::{Ui, say, string};
 /// How near the first or the last that is drawn more is asked for, in points.
 const MORE: f32 = 1200.0;
 
+/// Past the room over the first message, or what is held is the column of all of them, which does not move.
+const OFF_TOP: f32 = 40.0;
+
 pub fn scrolled(made: El, node: &Value) -> El {
     let Some(what) = node.get("scrolled").cloned() else { return made };
     let was = Cell::new(is(node, "far"));
@@ -20,9 +23,9 @@ pub fn scrolled(made: El, node: &Value) -> El {
     made.scroll_anchor().on_scroll_offset_state(move |ui: &mut Ui, at, tx| {
         ui.seen = [at.offset[1], at.viewport[1]];
         let below = at.max[1] - at.offset[1];
-        // At the very top or bottom what comes is shown and what was read goes, so it stays a point away while there is more.
-        if is_early && at.offset[1] < 1.0 && at.max[1] > 1.0 {
-            tx.scroll_to_y(key.clone(), 1.0);
+        // At the very top or bottom what comes is shown and what was read goes, so it stays off them while there is more.
+        if is_early && at.offset[1] < OFF_TOP && at.max[1] > OFF_TOP {
+            tx.scroll_to_y(key.clone(), OFF_TOP);
         } else if is_late && below < 1.0 && at.max[1] > 1.0 {
             tx.scroll_to_y(key.clone(), at.max[1] - 1.0);
         }

@@ -36,6 +36,29 @@ test("going up, the older ones are asked for and drawn, and never more than some
   expect(Math.max(...numbers())).toBeLessThan(N - 1);
 });
 
+/** Where each message that is drawn is, by its number. */
+async function places() {
+  const at = new Map();
+  const walk = ({ key, bounds, name, children = [] }) => {
+    const [, line] = /^line (\d+)\.$/.exec(name ?? "") ?? [];
+    if (line) at.set(Number(line), bounds[1]);
+    children.forEach(walk);
+  };
+  const { tree } = await ask({ tree: true });
+  [tree].flat().forEach(walk);
+  return at;
+}
+
+test("what is read stays where it is when more are drawn above it", async () => {
+  await wheel(1_500); // to the older half of what is drawn, which stays when more are drawn above
+  for (let i = 0; i < 4; i++) await ask({});
+  const before = await places();
+  const [line, y] = [...before].find(([, at]) => at > 100 && at < 300);
+  await desktop.hear({ act: ["before"] });
+  await until(async () => (await ask({}), Math.min(...(await places()).keys()) < Math.min(...before.keys())), "the older ones");
+  expect(Math.round((await places()).get(line))).toBe(Math.round(y));
+});
+
 test("going down, the end comes back, and a new one is seen there", async () => {
   for (let i = 0; i < 600 && !numbers().includes(N - 1); i++) await wheel(-3_000);
   expect(numbers()).toContain(N - 1);
