@@ -278,7 +278,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       state.center = undefined;
       return shown();
     }
-    if (state.center?.path && open && (open.list || open.kind === "pages")) return { path, kind: "places", title: open.title, isBeside: open.isBeside, note: open.isBeside ? CHOOSE : "", failed: false };
+    if (state.center?.path && open && (open.list || open.kind === "pages")) return { path, kind: "places", title: open.title, isBeside: open.isBeside, note: open.isBeside && open.hasRows ? CHOOSE : "", failed: false };
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
     const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;

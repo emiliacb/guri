@@ -312,9 +312,12 @@ test("a list among the links is a row that opens it in the center, with what it 
     expect([seen(), did.at(-1)]).toEqual([[false, false, undefined, "opens it", []], `view ${id}`]);
     app.state.center = { path: id };
     const { rows, current } = sides.sidebar("left");
-    expect([rows[current].of, sides.column(), titles("column")]).toMatchObject([id, { id, isBeside: true }, wanted]);
+    expect([rows[current].of, sides.column(), titles("column")]).toMatchObject([id, { id, isBeside: true, hasRows: true }, wanted]);
     app.state.center = undefined;
   }
+  me.sidebars = { favorites: [], places: { left: [["favorites"]], links: ["favorites"] } };
+  app.state.center = { path: "favorites" };
+  expect(sides.column()).toMatchObject({ id: "favorites", hasRows: false });
 });
 
 test("the column has the places around what is open, and a list of a side has none", () => {

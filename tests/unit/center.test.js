@@ -155,6 +155,14 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
+test("a list with nothing to choose does not ask to choose", () => {
+  for (const [hasRows, note] of [[true, "Choose one at the left."], [false, ""]]) {
+    center = createCenter({ app, column: () => ({ id: "channels", title: "Channels", list: true, isBeside: true, hasRows }), redraw() {} });
+    app.state.center = { path: "channels" };
+    expect(center.shown()).toMatchObject({ kind: "places", note });
+  }
+});
+
 test("a page can be asked for while something else is in the center", async () => {
   center.open("GET /board");
   center.ask();
