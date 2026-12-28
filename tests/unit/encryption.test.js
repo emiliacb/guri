@@ -3,7 +3,7 @@ import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
-import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
+import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle, until } from "../setup.js";
 
 const dir = createData();
 const copy = join(dir, "chat.before.db");
@@ -155,6 +155,18 @@ test("what waits for a chat of two people goes on waiting while that one is clos
   await ana.ask(`POST /channels/${id}/progress`, { is: "done" });
   await settle(guri);
   expect(guri.chats.rowOf(after).waits).toEqual([]);
+});
+
+test("a time that came while the chat of two people was closed is told once one of them logs in", async () => {
+  const id = guri.chats.start("ana/emilia/lamp", "emilia", "the lamp is lit", { text: "light it", from: guri.channelId("terminal"), to: "ana" });
+  guri.chats.move(id, "ana", { is: "waits", until: Date.now() + 200 });
+  const moved = guri.lastId();
+  reopen();
+  await Bun.sleep(210);
+  guri.pump();
+  expect(guri.lastId()).toBe(moved);
+  await emilia.ask("GET /channels");
+  expect(guri.attention.reasonFor("ana", guri.find("m.id = ? AND m.id > ?", guri.lastId(), moved)[0])).toBe("time");
 });
 
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {

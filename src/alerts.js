@@ -54,7 +54,13 @@ const saidIn = (text) => linesOf(parseMarkdown(text)).join(" ");
 
 /** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
-export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
+/** The same for what a message says of how a chat is, whose name is what was asked. */
+const OF_CHATS = { asked: "asks you", done: "says it is done", refused: "cannot do it", question: "needs an answer" };
+export function sayOf({ author, notify, place }) {
+  const chat = place.split("/").at(-1);
+  if (notify === "time") return `It is time: ${chat}`;
+  return OF_CHATS[notify] ? `${author} ${OF_CHATS[notify]}: ${chat}` : `${author} ${REASONS[notify]} ${place}`;
+}
 
 const TOGETHER_MS = 150; // what a screen missed during a cut comes in many events
 const MAX_TEXT = 200; // characters of a message in a notification
