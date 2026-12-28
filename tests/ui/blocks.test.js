@@ -3,11 +3,11 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, say, until } from "../setup.js";
+import { createGateway, listView, say, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, unfold, value } = createBrowser(guri);
 const who = { person: "emilia" };
 const MANY = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join("\n\n");
 const textOf = async (path) => (await guri.call("GET /wiki", { channel: guri.channelId(path) }, who)).page.body.text;
@@ -70,6 +70,7 @@ test("a code that is shown alone is as wide as the ones of the page, with its bu
   await guri.call("POST /wiki/pages", { name: "Steps", text: "```sh\nstir\n```\n\n^stir" }, who);
   await guri.call("POST /wiki/pages", { name: "Guide", text: "![[Steps#^stir]]\n\n```\nserve\n```" }, who);
   await click(".view-link", "Wiki");
+  await unfold("Wiki");
   await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
   const [shown, own, copy, opens] = await value('[".embed .code", ".text > .code", ".embed .copy-code", ".embed > .open"].map((one) => document.querySelector(`.wiki .wiki-text ${one}, .wiki .text ${one}`)).map((node) => (({ left, right, height }) => ({ left, right, height }))(node.getBoundingClientRect()))');
@@ -120,7 +121,7 @@ test("in the terminal", async () => {
   await terminal.click(`Recipes#^${id}`);
   await terminal.sees("• pepper");
   expect(terminal.seen()).not.toContain(`^${id}`);
-  await terminal.click("▾", { after: "Board" });
+  await listView(guri);
   await terminal.sees("Menu");
   await terminal.click("Menu");
   await terminal.sees("Today:");

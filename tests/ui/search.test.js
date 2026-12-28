@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, value, click, login, open, press, has, gone, still, close, errors } = createBrowser(guri);
+const { cdp, unfold, value, click, login, open, press, has, gone, still, close, errors } = createBrowser(guri);
 afterAll(async () => { await close(); guri.close(); });
 
 const pieces = () => value('[...document.querySelectorAll(".places .piece")].map((one) => one.textContent)');
@@ -32,6 +32,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await gone(".places input");
 
   await click("#left .view-link", "Wiki");
+  await unfold("Wiki");
   await click("#left .row .open", "Wiki");
   await still();
   await click("#header .find");
