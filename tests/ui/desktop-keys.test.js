@@ -199,10 +199,17 @@ test.skipIf(!findProgram())("the right sidebar over the conversation leaves the 
   await narrow.write(" two");
   expect(narrow.state.window.field("draft").text).toBe("one two");
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
-  const { tree } = await narrow.ask({ tree: true });
-  const [faces, hides] = ["Whose work", "Hide the right sidebar"].map((name) => all(tree).find((node) => node.name === name).bounds);
-  expect(Math.abs(faces[1] + faces[3] / 2 - hides[1] - hides[3] / 2)).toBeLessThanOrEqual(2);
-  expect(faces[0] + faces[2]).toBeLessThanOrEqual(hides[0]);
+  const isBeside = async (label) => {
+    const { tree } = await narrow.ask({ tree: true });
+    const [one, hides] = [label, "Hide the right sidebar"].map((name) => all(tree).find((node) => node.name === name).bounds);
+    expect(Math.abs(one[1] + one[3] / 2 - hides[1] - hides[3] / 2)).toBeLessThanOrEqual(2);
+    expect(one[0] + one[2]).toBeLessThanOrEqual(hides[0]);
+  };
+  await isBeside("Whose work");
+  await guri.call("PATCH /sidebars", { part: "channels", side: "right", before: null }, { person: "emilia" });
+  await until(() => narrow.nodes().some(({ t, front, bare }) => t === "group" && front === "agents" && !bare));
+  for (const label of ["Activity", "More of Activity"]) await isBeside(label);
+  await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "direct" }, { person: "emilia" });
   await narrow.ask({ do: "click", key: "behind" });
   expect(narrow.nodes().some((node) => node.key === "behind")).toBe(false);
   narrow.stop();

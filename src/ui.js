@@ -12,7 +12,7 @@ import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView } from "./view.js";
 import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
-export { addressOf, pageOf, pickedIn, signedOf, stepped, titleOf } from "./view.js";
+export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf, wayTo } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -263,7 +263,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function refresh(path) {
-    for (const one of [path, `${path}/pages`, app.views().find((view) => view.path === path)?.short]) if (lists.has(one)) lists.get(one).stale = true;
+    for (const one of [path, ...app.views().flatMap((view) => view.path === path ? [view.short, view.paths?.list] : [])]) if (lists.has(one)) lists.get(one).stale = true;
     changed();
   }
 

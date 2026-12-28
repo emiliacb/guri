@@ -12,7 +12,7 @@ const data = {
 let did, app, center;
 beforeEach(() => {
   did = [];
-  const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
+  const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki", paths: { list: "GET /wiki/pages", create: "POST /wiki/pages", save: "PATCH /wiki/pages", verify: "POST /wiki/pages/verify" } }];
   const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
   app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "", master: () => "m", refresh: (path) => did.push(`refresh ${path}`) };
   center = createCenter({ app, column() {}, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
@@ -153,14 +153,20 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("the wiki opens its list, and with no pages there is what makes one", () => {
+test("the wiki opens its start, whose rows go to their pages, and with no pages there is what makes one", () => {
   app.can = () => true;
   center.open("GET /wiki");
   expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "Choose one at the left.", adds: [] });
   expect(did).toEqual([]);
   const { pages } = data["GET /wiki"];
-  data["GET /wiki"].pages = [];
-  expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });
+  data["GET /wiki"].start = [{ title: "Opened lately", rows: [{ channel: 6, title: "Trip", text: "" }] }];
+  expect(center.shown()).toMatchObject({ note: "", start: [{ title: "Opened lately" }], under: "" });
+  expect(center.stops().map(({ id }) => id)).toEqual(["row 0 0"]); // it is no page: there is nothing to edit
+  center.run("row 0 0");
+  expect(did.splice(0)).toEqual(["go 6"]);
+  Object.assign(data["GET /wiki"], { pages: [], start: [] });
+  center.open("GET /wiki");
+  expect(center.shown()).toMatchObject({ kind: "places", note: "There are no pages yet.", failed: false });
   press("enter");
   expect(center.naming().hint).toBe("name of the page");
   data["GET /wiki"].pages = pages;
@@ -279,4 +285,39 @@ test("a link goes to its heading when its page is there, also from a message", a
   center.follow("New one#x");
   expect(did.at(-1)).toBe('POST /wiki/pages {"name":"New one"}');
   data["GET /wiki"] = wiki;
+});
+
+test("a row goes into another one that takes it, with the keys or left there, and back if it cannot", async () => {
+  const drop = (folder) => ({ path: "POST /move", input: { folder }, as: "id" });
+  data["GET /files"] = { rows: [
+    { id: "trips", title: "trips", folds: true, drop: drop("trips"), inside: [{ id: "lisbon", title: "lisbon", folds: true, drop: drop("trips/lisbon") }, { id: 1, title: "map", actions: open(1) }] },
+    { id: "work", title: "work", folds: true, drop: drop("work") }, { id: 2, title: "report", actions: open(2) },
+  ] };
+  const items = readView(data["GET /files"]).items;
+  app.view = () => ({ loaded: true, kind: "list", items });
+  const all = app.views();
+  app.views = () => [...all, { path: "GET /files", title: "Files" }];
+  const marks = () => center.shown().rows.filter(({ held, aimed }) => held || aimed).map(({ id, held }) => `${id} ${held ? "held" : "aimed"}`);
+  const order = () => center.shown().rows.map(({ id, depth }) => `${depth}${id}`).join();
+  center.open("GET /files");
+  press("up");
+  expect([center.chosen(), center.ways().some(({ text }) => text === "m takes it"), center.canTake("trips")]).toEqual([2, true, false]);
+  press("m", "down");
+  expect([marks(), center.seen(), center.holds()]).toEqual([["trips aimed", "2 held"], "trips", true]);
+  press("up");
+  expect(marks()).toEqual(["work aimed", "2 held"]);
+  center.leave();
+  expect([marks(), center.covers(), did]).toEqual([[], true, []]);
+  press("m", "m"); // it is left where it was
+  press("m", "up", "up", "enter");
+  expect([did, order()]).toEqual([['POST /move {"folder":"trips","id":2}'], "0trips,0work"]); // the folder is closed
+  await Bun.sleep(0);
+  expect(did.at(-1)).toBe("refresh GET /files");
+
+  const other = createCenter({ app, column() {}, edit: async () => undefined, redraw() {} });
+  other.open("GET /files");
+  const moved = other.moveInto(2, "work");
+  expect(other.shown().rows.map(({ id }) => id)).toEqual(["trips", "work"]);
+  await moved;
+  expect(other.shown().rows.map(({ id }) => id)).toEqual(["trips", "work", 2]);
 });

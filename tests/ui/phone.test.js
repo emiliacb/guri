@@ -386,7 +386,7 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   const [menu, row] = [await boxOf(".menu"), await boxOf("#nine")];
   expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
   expect(menu.top).toBeGreaterThanOrEqual(0);
-  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(8).fill(true));
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(9).fill(true));
   await tap(".menu .item", "Open");
   await opens("#place-9");
   await gone("#left");
@@ -492,7 +492,8 @@ test("the filters of a board come in a sheet, and beside its columns on a wide p
 test("the buttons of the sidebars and the three dots are big on a phone, and do not touch each other", async () => {
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
-  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,22", "44,44,24", "44,44,24"]);
+  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,24", "44,44,24"]);
+  expect(await sizes("#header .search")).toEqual(["44,44,22"]);
   const [more, side] = [await boxOf("#header .more"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");
@@ -520,6 +521,13 @@ test("nothing is over the end of a long line of a message without a name", async
   for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
   await has("#thread .exchange:last-child .message.again:last-child .text", "middle one");
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
+});
+
+test("the first title of the right sidebar has all the width of a phone, where nothing is over it", async () => {
+  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, with: "agents" }, { person: "emilia" });
+  await openSide("right");
+  await until(() => value('document.querySelectorAll("#right .part-top.first .part-tab").length === 3'), "they are together");
+  expect(await value('[...document.querySelectorAll("#right .part-top.first .part-tab")].filter((one) => !one.querySelector(".name")).length')).toBe(0); // none is only its icon
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

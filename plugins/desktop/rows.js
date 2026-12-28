@@ -1,7 +1,7 @@
 /** The rows of the sidebars: the ones of the channels, the people and the pages, the work of the agents, and what is over them. */
 import { isOver, lasted, plainText } from "guri/ui";
 import { smallField } from "./naming.js";
-import { CORNER, ROW, act, arrow, avatar, badge, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, ROW, act, arrow, avatar, badge, col, dot, icon, pictured, row, text } from "./elements.js";
 
 const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
@@ -39,7 +39,7 @@ function leadOf(app, item) {
   const { icon: own, depth, name } = item;
   if (depth) return undefined;
   if (own !== undefined) return own ? icon(own, { size: 15, color: "faint" }) : col({ w: 5, h: 5, radius: 3, round: true, fill: "faint" });
-  return name.startsWith("@") ? avatar(app, name) : icon(item.private ? "lock" : "hash", { size: 15, color: "faint" });
+  return name.startsWith("@") ? avatar(app, name) : pictured(item.picture, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }), { isPrivate: item.private });
 }
 
 /** A channel, a person, a page, a favorite or a row of a view. */
@@ -52,7 +52,7 @@ function placeRow(app, item, how, side) {
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
   text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, help: title, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
-  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0, pr: 4 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
+  row({ grow: 1, basis: 0, shrink: true, pl: about ? 8 : 0 }, about && text(about, { size: 12, color: "quiet", cut: true, help: about })),
   tail(item, side));
 }
 
