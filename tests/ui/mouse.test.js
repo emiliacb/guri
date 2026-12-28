@@ -52,8 +52,10 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await sees("@guri");
   await press(ESCAPE);
   await click("▾", { after: "emilia" });
-  await click("Settings", { after: "╭" });
-  await sees("Settings");
+  await sees("Log out");
+  await press(ESCAPE);
+  await click("⚙");
+  await sees("How others see you here");
   await press(ESCAPE);
   await until(() => seen().includes("Direct messages"));
 });

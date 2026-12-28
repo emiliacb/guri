@@ -176,3 +176,23 @@ test("the board goes with the mouse without opening a card, and says so only whe
   await gone("#center");
   expect(errors).toEqual([]);
 });
+
+test("nothing of the page scrolls without its fade", async () => {
+  const bare = await value(`(() => {
+    const rulesOf = (rules) => [...rules].flatMap((rule) => [...(rule.style ? [rule] : []), ...(rule.cssRules ? rulesOf(rule.cssRules) : [])]);
+    const scrolls = [...document.styleSheets].flatMap(({ cssRules }) => rulesOf(cssRules)).filter(({ selectorText, style }) => selectorText && [style.overflowX, style.overflowY].some((one) => /auto|scroll/.test(one)));
+    /** An element for what the selector says, with the ones that it is in. */
+    const made = (selector) => selector.trim().split(/ +/).reduce((parent, part) => {
+      const one = document.createElement(part.match(/^[a-z-]+/)?.[0] ?? "div");
+      for (const [, sign, name] of part.matchAll(/([#.])([\\w-]+)/g)) sign === "#" ? one.id = name : one.classList.add(name);
+      return parent.appendChild(one);
+    }, document.body.appendChild(document.createElement("section")));
+    return scrolls.flatMap(({ selectorText }) => selectorText.split(",")).filter((selector) => {
+      const one = made(selector);
+      const has = [undefined, "::before"].some((part) => getComputedStyle(one, part).animationName.includes("fade-"));
+      document.body.lastChild.remove();
+      return !has;
+    });
+  })()`);
+  expect(bare).toEqual([".rubric"]); // each one says where it is: #field
+});

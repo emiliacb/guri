@@ -22,8 +22,7 @@ export const KNOWN = [
   { why: "the buttons of the window are before the name of the left sidebar", at: "#left .top", by: 62 },
   { why: "the buttons of the window are before the title of the settings", at: ".sections .top", by: 70 },
   { why: "what is chosen of a password is as tall as its dots in the page, and as its line in the window", at: "input[type=password]", limit: 1161 },
-  { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, #recent .said, .option small", limit: 93 },
-  { why: "the list of places begins between two device pixels, and each one takes another", at: ".stays ui-command", limit: 420 },
+  { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, .option small", limit: 93 },
   { why: "what is picked of a line goes to the end of its last space in the page, and only to half of it in the window", at: ".body p", limit: 368 },
   { why: "a hint is in a whole device pixel in the window, and between two of them in the page", at: ".tooltip", around: 1, limit: 540 },
 ];

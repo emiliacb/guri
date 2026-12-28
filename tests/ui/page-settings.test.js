@@ -35,9 +35,8 @@ beforeAll(async () => {
 
 afterAll(close);
 
-test("the menu of the person opens the settings, and each section has its address", async () => {
-  await click(".me");
-  await click(".menu .item", "Settings");
+test("a button beside the person opens the settings, and each section has its address", async () => {
+  await click(".go-settings");
   await has("#page h1", "Profile");
   await has("#page .setting", "@emilia");
   await gone("#chat");
