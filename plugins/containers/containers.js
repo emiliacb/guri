@@ -253,7 +253,7 @@ export const missingHere = (_, who) => lacks(settingsOf(who).program);
 export async function status({ load }, who) {
   const { program, image, idle_seconds: idle } = settingsOf(who);
   const missing = await lacks(program);
-  const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
     const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));

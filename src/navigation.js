@@ -74,13 +74,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   /** Where what is written runs, over the button of the computer. */
   const chooseHost = () => {
     release();
-    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, help: "" }));
-    const lines = app.computer().lines.map((title) => ({ id: title, title, help: "", header: true }));
+    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, why: one.title !== one.short && one.title, help: "" }));
     const none = { id: "nothing", title: "Nothing has that name", help: "", header: true };
     seeker.openList((text) => {
       const found = all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
-      return [...lines, ...(found.length ? found : [none])];
-    }, { over: "host", heading: "Where it runs", hint: "Where it runs", chosen: lines.length + all.findIndex(({ checked }) => checked) });
+      return found.length ? found : [none];
+    }, { over: "host", heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ why }) => why), ...app.computer().lines].filter(Boolean).join("\n"), chosen: all.findIndex(({ checked }) => checked) });
     redraw();
   };
   const sides = createSidebars({
@@ -312,7 +311,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => sides.where() && widen(sides.where(), to === sides.where() ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {

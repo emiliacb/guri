@@ -39,6 +39,8 @@ export function createPlaces({ app, navigation, anchor, close }) {
       put(node.lastElementChild, help);
     },
   }, problem);
+  const about = element("p", "explains");
+  command.node.append(about);
   const content = element("ui-popover-content", "popup places", command.node);
   const input = command.node.querySelector("input");
   const { ariaLabel: label, placeholder } = input;
@@ -97,6 +99,8 @@ export function createPlaces({ app, navigation, anchor, close }) {
         close();
       }
       if (!asked) return;
+      about.textContent = asked.about ?? "";
+      about.hidden = !asked.about;
       problem.textContent = app.state.notice ?? "";
       problem.hidden = !app.state.notice;
       command.update(asked);

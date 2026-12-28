@@ -36,7 +36,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
+| GET /health | guest | Nothing. The gateway is running |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
@@ -44,6 +44,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /logins/:way | person | Stops logging in with that service. Their other sessions are closed |
 | POST /logins/<way> | guest, person | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
+| POST /invites/read | guest | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
 | PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
@@ -53,6 +54,11 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
 | DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
+| PUT /messages/:id/offer | person | accept. A message with an `offer` offers a task: `to` who would do it, its `goal`, maybe its deadline in `until`, in milliseconds, and in `offered` the agent that offers it. With accept true it opens the chat and returns it in `join`. With false it is dismissed. Everybody there finds the `answer` in the offer, with `by`, `accepted` and the `channel` of the chat if they can read it. The second one to answer gets a 409, and so does who accepts it when who would do it, or who it is for, is not there anymore. It goes away before anybody answers it if the text of the message changes, or if somebody turns off the plugin that offered it or loses their access |
+| message/offer | plugin, bot | message, to, goal of up to 200 characters, until. Offers a task on a message of the conversation where it is, which only a person there can accept. to is a person or an agent of it, and until a deadline in UTC, like 2027-01-31T18:00. A bot can leave out message: it is then the one that it answers. A plugin only does it on the one that it hears |
+| message/before | plugin | Nothing. The last messages of people before the one that it hears, since the last of them turned it on |
+| message/<name>/heard | code | What a plugin does with each message that a person writes, as skills/make-plugin says |
+| PUT /channels/:channel/hearers/:plugin | person | on, true or false, for themselves. It hears only while everybody who is in the channel has it on, and in the ones inside it is another choice |
 | DELETE /channels/:channel/turn | person | Stops what the bots do there |
 | POST /images | person | data, in base64. Returns the mark that names it in a message |
 | GET /images/:name | person | The image, if a message that they can read names it |

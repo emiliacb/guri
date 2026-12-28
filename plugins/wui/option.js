@@ -43,14 +43,8 @@ function meterNode({ title, value, text }) {
   return element("div", "meter", element("span", "", title), element("span", "value", text), bar);
 }
 
-const loadNode = ({ title, value }) => {
-  const bar = element("i");
-  bar.style.setProperty("--value", value);
-  return element("div", "meter", element("span", "", `${title} ${Math.round(value * 100)}%`), bar);
-};
-
 const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "state", state),
-  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(loadNode))));
+  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(meterNode))));
 
 /** The computers around the one of the gateway. */
 function mapNode({ middle, around }) {
