@@ -1,0 +1,2 @@
+#!/bin/sh
+printf %s "$1" > "$GURI_TEST_OPENED"

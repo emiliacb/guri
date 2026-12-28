@@ -6,6 +6,7 @@ import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 export const ESCAPE = "\x1b";
+const PROGRAMS = join(ROOT, "tests", "programs"); // the same files for every test: macOS checks a new program the first time that it runs, which can take seconds
 export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
 
 export function createTerminal(guri) {
@@ -91,12 +92,8 @@ export function createTerminal(guri) {
   /** Opens the program, with the sessions of the last time. @param {string[]} args the gateway, if it is not the one of the folder */
   async function launch(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-    for (const [name, does] of [["pbcopy", `cat > '${copied}'`], ["open", `printf %s "$1" > '${opened}'`], ["xdg-open", `printf %s "$1" > '${opened}'`]]) {
-      writeFileSync(join(code, name), `#!/bin/sh\n[ "$1" = first ] || ${does}\n`, { mode: 0o755 });
-      await Bun.spawn([join(code, name), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
-    }
     typed = done = 0;
-    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, GURI_TEST_COPIED: copied, GURI_TEST_OPENED: opened, PATH: `${PROGRAMS}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
   }
 
   /** Until it asks who it is, with no session kept. */
