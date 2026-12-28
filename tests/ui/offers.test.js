@@ -68,8 +68,9 @@ test("one that is dismissed goes away for both, and nobody is notified of any", 
 test("the options of the conversation turn it on, say what it does and what the other one chose", async () => {
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
-  await has(".about", "nothing leaves it");
-  await has(".about", "ana has it off.");
+  await has(".explains", "nothing leaves it");
+  await has(".explains", "ana has it off.");
+  expect(await value('(({ scrollWidth, clientWidth, offsetHeight }) => [scrollWidth <= clientWidth, offsetHeight > 40, getComputedStyle(document.querySelector(".explains")).whiteSpace])(document.querySelector(".explains"))')).toEqual([true, true, "pre-line"]); // all of it is read
   await inThemes("page-switch");
   await click(".menu .item", "On");
   await until(() => guri.offers.of(channel)[0].on.includes("emilia"), "it is on");
@@ -86,7 +87,7 @@ test("a phone has the same, large enough for a finger", async () => {
   await inThemes("phone-offer");
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
-  await has(".about", "ana has it on.");
+  await has(".explains", "ana has it on.");
   await inThemes("phone-switch");
   expect(errors).toEqual([]);
 });

@@ -70,7 +70,7 @@ export function drawerRows(items, chosen, room, width, on) {
     lines.at(-1).push(i);
     used += size;
   });
-  const said = on.about ? wrap(clean(on.about), width - 2).map((row) => ` ${paint(90, row)}`) : [];
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${paint(90, row)}`) : [];
   const size = Math.min(lines.length, DRAWER_ROWS, room - 2 - said.length); // without the borders
   if (size < 1 || inner < 10) return [];
 
