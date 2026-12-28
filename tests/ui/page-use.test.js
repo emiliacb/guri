@@ -9,7 +9,7 @@ const person = { person: "emilia" };
 /** Opens a page that says a text. */
 const opens = async (name, text) => {
   await guri.call("POST /wiki/pages", { name, text }, person);
-  const title = name[0].toUpperCase() + name.slice(1);
+  const title = name[0].toUpperCase() + name.slice(1, 20);
   await click("#left .row .open", title);
   await has(".wiki h1", title);
 };
@@ -37,5 +37,11 @@ test("Edit gives the keys to what is written", async () => {
   await edits();
   await cdp("Input.insertText", { text: "zero " });
   await until(() => value('document.querySelector(".writer > .rubric").textContent === "zero one"'), "it is typed");
+  expect(errors).toEqual([]);
+});
+
+test("a long name leaves the one above the page to be read", async () => {
+  await opens(`long ${"name ".repeat(30)}end`, "two");
+  expect(await value('(() => { const up = document.querySelector("#header h1 .up"); return up.scrollWidth <= up.clientWidth && up.clientWidth > 20; })()')).toBe(true);
   expect(errors).toEqual([]);
 });
