@@ -115,8 +115,9 @@ test("a folder is renamed, and deleted with its files only if the person knew ho
 test("the message after one that was deleted has another id, or the screens would not get it", async () => {
   const { ana, share } = await start();
   await share("ana");
+  const [{ id }] = await rows(ana);
   const last = guri.lastId();
-  await ana.ask(`DELETE /files/${(await rows(ana))[0].id}`);
+  await ana.ask(`DELETE /files/${id}`);
   expect(message()).toBeUndefined();
   expect(guri.lastId()).toBe(last);
 });
