@@ -146,7 +146,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.clickOn("#where .place", "terminal");
   await fieldHas("terminal/a new place");
   await browser.write("#terminal/Not this");
-  await until(async () => (await said()).includes("can only have"), said);
+  await until(() => browser.value('document.querySelector(".places .options").innerText === "Nothing has that name"'), "a name that cannot be made is not offered");
   expect(await small()).toBe("#terminal/Not this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
