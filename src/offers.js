@@ -9,6 +9,7 @@
  */
 import { pathFrom, whenOf } from "./chats.js";
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
 import { askedIn, isCommand } from "./turns.js";
 
 const HEARD = /^message\/[^/]+\/heard$/;
@@ -116,7 +117,7 @@ export function createOffers(guri) {
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
       if (message.edited) throw new Fatal("that message was changed, so it gets no offer", 409);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
-      const name = String(to).replace(/^@/, "");
+      const name = nameOf(to);
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name) && !(tool && canAsk(bot, who.starter, message.path, name))) throw new Fatal(`${name} is not in this conversation`, 400);
       if (guri.people.isGuest(name)) throw new Fatal(`${name} is a guest, and nobody asks them for tasks`, 400);
       const wanted = String(goal).replace(/\s+/g, " ").trim();

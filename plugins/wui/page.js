@@ -358,6 +358,8 @@ function openChat(app) {
   const toasts = createToasts(state, navigation);
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
+  const foot = createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
+
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
@@ -367,7 +369,7 @@ function openChat(app) {
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(named(hide, text));
     }
-    nodes.left.append(createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField }));
+    nodes.left.append(foot.node);
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -425,6 +427,7 @@ function openChat(app) {
     quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
+    foot.update();
     words.update();
     stickers.update();
     places.update();

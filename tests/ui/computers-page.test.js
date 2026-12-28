@@ -58,9 +58,9 @@ test("a box is opened in the window with a click, and in the terminal with Enter
   await desktop.login();
   await desktop.hear({ act: ["settings"] });
   await desktop.hear({ act: ["set", "section", "machines"] });
-  await desktop.sees("ana-laptop of @ana");
+  await desktop.sees("ana-laptop of ana");
   expect(disconnects()).toBe(false);
-  await desktop.press("ana-laptop of @ana");
+  await desktop.press("ana-laptop of ana");
   await until(disconnects, "the box is open in the window");
   await desktop.press("Disconnect");
   await desktop.sees("Disconnect it"); // the question says what it does
@@ -73,7 +73,7 @@ test("a box is opened in the window with a click, and in the terminal with Enter
   await terminal.sees("Profile");
   for (let i = 0; i < 8 && !terminal.chosen().includes("Computers"); i++) await terminal.press("\x1b[B");
   await terminal.press("\r");
-  await terminal.sees("ana-laptop of @ana");
+  await terminal.sees("ana-laptop of ana");
   expect(terminal.shown()).not.toContain("Disconnect");
   for (let i = 0; i < 12 && !terminal.chosen().includes("ana-laptop"); i++) await terminal.press("\x1b[B");
   await terminal.press("\r");

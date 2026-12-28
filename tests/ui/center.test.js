@@ -132,6 +132,16 @@ test("a page is written where it is read, and its links go to other pages, or ma
   expect(listed()).not.toContain("#wiki");
 });
 
+test("a link to a page that does not exist is greyer than one to a page that does", async () => {
+  await guri.call("POST /wiki/pages", { name: "greys", text: "[[Lisbon trip]] and [[Nowhere at all]]" }, { person: "emilia" });
+  await press("#wiki/greys\r");
+  await sees("Nowhere at all");
+  const look = (words) => [...terminal.rows.values()].join("\n").match(new RegExp(`\\x1b\\[([\\d;]+)m${words}`))?.[1];
+  await until(() => look("Nowhere at all") === "90", () => `gray, and not ${look("Nowhere at all")}`);
+  expect(terminal.seen()).toContain("Lisbon trip and Nowhere at all");
+  expect([...terminal.rows.values()].join("\n")).toMatch(/\x1b\[1mLisbon trip\x1b\[[\d;]*m and /);
+});
+
 test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
   await click(NOTES);
   await sees("the plan is in Lisbon trip");
@@ -139,7 +149,7 @@ test("what is half written in a page stays on the screen, which says that it is 
   await sees("Writing Notes");
   await press("half ");
   await sees("half");
-  await click("Lisbon trip", { after: "@guri" }); // the row of the left
+  await click("Lisbon trip", { after: "Direct messages" }); // the row of the left
   await reads("Lisbon trip");
   await click(NOTES);
   await sees("Not saved");
@@ -185,7 +195,7 @@ test("[[ completes the name of a page while one is written", async () => {
 });
 
 test("a new page gets its name in the list of the pages", async () => {
-  await click("+", { after: "@guri" }); // of the title of the wiki
+  await click("+", { after: "Direct messages   +" }); // of the title of the wiki
   await press("museums\r");
   await reads("Museums");
   await click("Edit");
@@ -229,7 +239,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await sees("Enter creates it");
   await press("blue\r");
   await until(() => seen().includes("Wiki/Tiles/Blue"));
-  await click("Tiles", { after: "@guri" });
+  await click("Tiles", { after: "Direct messages" });
   await reads("Tiles");
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");

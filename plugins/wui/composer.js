@@ -81,7 +81,7 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
     const { value, says } = now;
     if (!isNew(host, "host", [value, says, now.mark, now.host?.missing])) return;
     host.said.textContent = value;
-    host.lastChild.hidden = !now.host;
+    host.lastChild.hidden = !now.host || Boolean(now.settings);
     aside.payload = { text: says.join("\n") };
     host.setAttribute("aria-label", says.join(". "));
     host.classList.toggle("missing", Boolean(now.host?.missing));
@@ -98,21 +98,21 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const { title, name, icon: own } = signedOf(app, state.channel ?? state.to);
+      const { title, name, face, icon: own } = signedOf(app, state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
-      if (isNew(place, "name", [title, own])) {
+      if (isNew(place, "name", [title, face, own])) {
         place.said.textContent = name || NOWHERE;
-        sign.replaceChildren(own ? icon(own, { size: 14 }) : avatar(app, title));
+        sign.replaceChildren(own ? icon(own, { size: 14 }) : avatar(app, face));
         place.classList.toggle("none", !name);
         place.ariaLabel = title || "Choose a channel, a person or an agent";
       }
       computer();
       field.placeholder = asks || `Message ${title}`;
-      note.hidden = !written || !working || !(title.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
+      note.hidden = !written || !working || !(face || field.value.toLowerCase().includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);
       if (!isNew(send, "act", [stops, waits])) return;
       send.act = stops ? "stop" : "send";

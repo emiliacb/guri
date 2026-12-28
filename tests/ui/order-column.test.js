@@ -80,6 +80,7 @@ describe("with Channels and Favorites among the links", () => {
     await until(async () => !(await titles()).includes("Favorites") && await value('!document.querySelector(".column").checkVisibility()'), titles);
     await carry(["#left .row", "helper"], [title, "Favorites"]);
     await areKept("helper/emilia");
+    await still();
     expect((await titles()).slice(0, 3)).toEqual(["Channels", "Favorites", "Board"]);
     await browser.click(title, "Favorites");
     await has(row, "helper");
@@ -90,8 +91,8 @@ describe("with Channels and Favorites among the links", () => {
   });
 
   test("and in the terminal", async () => {
-    /** Where a text is, from a column of the screen on. */
-    const spot = (words, from = 0) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.indexOf(words, from) >= 0); return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`; };
+    /** Where a text is, from a column of the screen on, and not in the tabs of the agents, which have the same names. */
+    const spot = (words, from = 0) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.indexOf(words, from) >= 0 && !row.includes(" All ")); return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`; };
     const sees = (...what) => until(() => spot(...what), terminal.seen);
     const carry = async (from, to) => terminal.press(PRESS(from), MOVE(to), LEAVE(to));
     /** To Favorites, which is there only while something is carried. */
@@ -113,17 +114,17 @@ describe("with Channels and Favorites among the links", () => {
     await until(() => !spot("#website", wide) && spot("#sales", wide), terminal.seen);
     await carry(spot("#sales", wide), spot("Direct messages"));
     await areKept("");
-    await until(() => !spot("Favorites") && !spot("@", wide), terminal.seen);
-    await favor(spot("@helper"));
+    await until(() => !spot("Favorites"), terminal.seen);
+    await favor(spot("helper"));
     await areKept("helper/emilia");
     await terminal.press(PRESS(spot("Favorites")), LEAVE(spot("Favorites")));
-    await sees("@helper", wide);
-    await carry(spot("@ana"), spot("@helper", wide));
+    await sees("helper", wide);
+    await carry(spot("ana"), spot("helper", wide));
     await areKept("ana/emilia helper/emilia");
-    await until(() => spot("@ana", wide) && spot("@helper", wide), terminal.seen);
-    await carry(spot("@ana", wide), spot("@helper", wide));
+    await until(() => spot("ana", wide) && spot("helper", wide), terminal.seen);
+    await carry(spot("ana", wide), spot("helper", wide));
     await areKept("helper/emilia ana/emilia");
-    await carry(spot("Board"), spot("@helper", wide)); // a part goes nowhere there
+    await carry(spot("Board"), spot("helper", wide)); // a part goes nowhere there
     await Bun.sleep(100);
     expect(guri.config.sidebars.emilia.places.left.flat()).toContain("GET /board");
   });
@@ -169,16 +170,16 @@ describe.skipIf(!findProgram())("in the window", () => {
     await areKept("sales");
     await desktop.press("Favorites");
     await until(async () => !(await spot("#website")).length && (await spot("#sales")).length, desktop.shown);
-    await carry("#sales", inSide("@helper"));
+    await carry("#sales", inSide("helper"));
     await areKept("");
     await until(async () => !(await spot("Favorites")).length, desktop.shown);
-    await carry("@helper", inSide("Favorites"));
+    await carry("helper", inSide("Favorites"));
     await areKept("helper/emilia");
     await desktop.press("Favorites");
-    await until(async () => (await spot("@helper")).length, desktop.shown);
-    await carry("@ana", inColumn("@helper"), -4);
+    await until(async () => (await spot("helper")).length, desktop.shown);
+    await carry("ana", inColumn("helper"), -4);
     await areKept("ana/emilia helper/emilia");
-    await carry("@ana", inColumn("@helper"), 6);
+    await carry("ana", inColumn("helper"), 6);
     await areKept("helper/emilia ana/emilia");
   }, 15_000);
 });

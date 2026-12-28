@@ -157,7 +157,7 @@ test("a channel inside the conversation with an agent asks for its goal", async 
   await press("search");
   await write("@guri/menu");
   await key("enter");
-  await sees("The goal of @guri/menu");
+  await sees("The goal of guri/menu");
   expect(guri.exists("guri/emilia/menu")).toBe(false);
   await write("the menu is chosen");
   await key("enter");
