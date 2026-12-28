@@ -143,13 +143,12 @@ const ending = `${moving}.filter((one) => one.effect.getTiming().iterations !== 
 
 const { setTimeout: realTimeout, clearTimeout: realClear, Date: RealDate } = globalThis;
 
-/** @param {string} chrome the `url` of openChrome() @param {any} first what openWorld() gives @param {{ mode?: "light" | "dark", width?: number, still?: boolean, out?: boolean }} [how] `still` is whether the person asked for less motion, and `out` if nobody is logged in */
-export async function openBoth(chrome, first, { mode = "light", width = 1440, still = false, out = false } = {}) {
-  const page = createBrowser(first, [], { url: first.url, chrome });
+/** @param {string} chrome the `url` of openChrome() @param {any} world what openWorld() gives @param {{ mode?: "light" | "dark", width?: number, still?: boolean, out?: boolean }} [how] `still` is whether the person asked for less motion, and `out` if nobody is logged in */
+export async function openBoth(chrome, world, { mode = "light", width = 1440, still = false, out = false } = {}) {
+  const page = createBrowser(world, [], { url: world.url, chrome });
   let window;
-  let isOut;
   const picture = join(newFolder(), "page.png");
-  freeze(first.now);
+  freeze(world.now);
   hurry();
 
   function closeWindow() {
@@ -166,10 +165,10 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
   const resize = (width) => page.cdp("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 0, mobile: false });
   const paint = (mode) => page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }, ...(still ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [])] });
 
-  /** Both in a world from the beginning, with nothing of what was done before. */
-  async function start(world, out) {
-    isOut = out;
+  /** Both from the beginning, with nothing of what was done before. */
+  async function start() {
     closeWindow();
+    await paint(mode);
     const token = out ? null : world.token; // both are the same session, or each one would be the first of the list
     window = createDesktop(world, { ...createSecrets(), get: async () => token }, [String(width), String(HEIGHT)]);
     async function load() {
@@ -183,19 +182,20 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
     const { clock: isNew } = await window.ask({ do: mode });
     if (isNew === undefined) throw new Error("the window was built from another version: build it again");
     if (still) await window.ask({ do: "still" });
+    const empty = { x: width / 2, y: 2 };
+    await Promise.all([page.mouse("mouseMoved", empty, "none"), window.ask({ do: "move", ...empty })]);
+    await rest();
   }
 
   try {
     await page.open();
     await resize(width);
     await page.cdp("Emulation.setTimezoneOverride", { timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    await paint(mode);
     await page.cdp("Browser.grantPermissions", { browserContextId: page.context, permissions: ["notifications", "clipboardSanitizedWrite"] }); // the window needs nobody to allow them
     await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); // another Chrome can take it away
     await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }); // they are there for a moment after each turn of the wheel
     await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 }); // browser.js has it faster, and UI SDK takes what begins behind that time as something that ended
-    await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${freeze})(${first.now}); (${hurry})(); document.addEventListener("DOMContentLoaded", () => document.body.style.caretAnimation = "manual")` });
-    await start(first, out);
+    await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${freeze})(${world.now}); (${hurry})(); document.addEventListener("DOMContentLoaded", () => document.body.style.caretAnimation = "manual")` });
   } catch (error) { // nobody else can close what opened
     await close();
     throw error;
@@ -251,37 +251,14 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
     await rest();
   }
 
-  /** Back to the start screen, with nothing open or written. */
-  async function leave() {
-    await page.value(`location.hash = ""; document.querySelectorAll(".list").forEach((one) => one.scrollTop = 0)`); // before Escape, which stops the work of a chat
-    await window.hear({ act: ["home"] });
-    for (let i = 0; i < 2; i++) await Promise.all([page.press("Escape"), window.key("escape")]); // a menu, and what it has inside
-    await rest();
-    if (await page.value('(() => { const field = document.querySelector("#field"); field.focus(); field.setSelectionRange(0, field.value.length); return Boolean(field.value); })()')) await page.press("Backspace");
-    const { field, write } = window.window();
-    if (field("draft").text) {
-      write("draft", "");
-      await window.hear({ typed: "draft", ...field("draft") });
-    }
-    const empty = { x: width / 2, y: 2 }; // the last thing that was used was the mouse, and not the keys
-    for (const [type, what] of [["mouseMoved", "move"], ["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, empty, type === "mouseMoved" ? "none" : "left"), window.ask({ do: what, ...empty })]);
-    for (const x of [100, width - 100]) await window.ask({ do: "wheel", x, y: 400, by: 9_000 });
-    await rest();
-  }
-
   return {
-    page, differ, close, start, rest,
+    page, differ, close, rest,
     get window() { return window; },
     /** Light or dark, without going anywhere. */
     async paint(next) {
       mode = next;
       await Promise.all([paint(mode), window.ask({ do: mode })]);
       await rest();
-    },
-    async resize(next) {
-      if (next === width) return;
-      width = next;
-      await Promise.all([resize(width), window.ask({ do: "size", x: width, y: HEIGHT })]);
     },
     /** Stops the time in both: what begins to move stays in its first instant. The page takes away what closes after a while even if it did not end, so what it does later waits too. */
     async hold() {
@@ -310,9 +287,11 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
       await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 });
       await window.ask({ do: "go on" });
     },
-    /** Goes to a state by its steps, from the start screen, whatever there was before. At the door only start() forgets it. */
-    async goTo(...steps) {
-      if (!isOut) await leave();
+    /** Goes to a state by its steps, from the start screen, whatever there was before. @param {{ world?: any, out?: boolean, width?: number, mode?: "light" | "dark" }} [there] when it is another than the last one */
+    async goTo(steps, there = {}) {
+      if (there.width && there.width !== width) await resize(there.width);
+      ({ world, out, width, mode } = { world, out, width, mode, ...there });
+      await start();
       for (const step of steps) {
         await step(page, window);
         await rest();

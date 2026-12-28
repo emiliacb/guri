@@ -4,17 +4,10 @@ import { states } from "./states.js";
 
 const MODES = ["light", "dark"];
 let both;
-let at; // the world where they are, and whether logged in
 
-async function look({ name, world, out, width, over, marks, wrong, steps }, open) {
-  const here = `${world} ${out}`;
-  if (!both) both = await openBoth(process.env.CHROME, open, { width, out });
-  else if (at !== here || out) await both.start(open, out);
-  at = here;
-  await both.resize(width);
-  await both.paint(MODES[0]);
-  await both.goTo(...steps);
-  if (marks) at = undefined;
+async function look({ name, out, width, over, wrong, steps }, world) {
+  both ??= await openBoth(process.env.CHROME, world, { width });
+  await both.goTo(steps, { world, out, width, mode: MODES[0] });
   if (wrong) {
     const [does, undoes, says] = wrong;
     await both.page.value(does);
@@ -37,9 +30,6 @@ self.onmessage = async ({ data: { i, world } }) => {
     return self.postMessage({ closed: true });
   }
   const from = performance.now();
-  const said = await look(states[i], world).catch((error) => {
-    at = undefined;
-    return [`${states[i].name}: ${error.message.split("\n")[0]}`];
-  });
+  const said = await look(states[i], world).catch((error) => [`${states[i].name}: ${error.message.split("\n")[0]}`]);
   self.postMessage({ said, ms: Math.round(performance.now() - from) });
 };
