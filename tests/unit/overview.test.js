@@ -27,7 +27,7 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(asked).toEqual([false]);
   expect(await read("emilia", "machines")).toContain("Processor");
   const hers = await read("ana", "machines");
-  expect(hers).toContain("1 computer");
+  expect(hers).toContain("1 environment");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
   close(guri);
