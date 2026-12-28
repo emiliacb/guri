@@ -2,8 +2,10 @@
 import { LEAST_ROWS, placeBefore } from "guri/ui";
 import { targetOf } from "./titles.js";
 
-/** The place that a card would have in a column, among the others: the one of the card that it is `at`, or the one `after` it. */
-export function placeIn(cards, { id, at = Infinity, after = false }) {
+/** The place that a card would have in a column, among the others: the one of the card that it is `on`, or the one `after` it, `first`, or the last one. Nothing if the one that it is on is not there now. */
+export function placeIn(cards, { id, on, first = false, after = false }) {
+  const at = on !== undefined ? cards.findIndex((one) => one.id === on) : first ? 0 : Infinity;
+  if (at < 0) return undefined;
   const from = cards.findIndex((one) => one.id === id);
   const isAbove = from >= 0 && from <= at; // the ones after it go up when it leaves
   return placeBefore(cards, id, after || isAbove ? at + 1 : at);
@@ -60,7 +62,7 @@ export function createDrag({ navigation }) {
       }
       const isCard = taken.where === "center";
       const over = below?.where !== taken.where ? undefined : isCard ? below.index : moving.canMove(taken.row) ? below.id : undefined;
-      dragged = { ...taken, over, at: below?.at, after: below?.after, places: isCard && over !== undefined && navigation.center.takesPlace(taken.id, over) };
+      dragged = { ...taken, over, on: below?.on, first: below?.first, after: below?.after, places: isCard && over !== undefined && navigation.center.takesPlace(taken.id, over) };
     },
     /** The end of a part goes some rows down, or up. */
     pull({ part: tall, rows, all }, by) {
@@ -103,7 +105,7 @@ export function createDrag({ navigation }) {
       }
       if (!this.cancel()) return false;
       if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });
-      else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);
+      else if (where === "center") (places ? at !== undefined : over !== index) && navigation.center.move(id, over, at);
       return true;
     },
   };
