@@ -121,15 +121,14 @@ if (findProgram()) {
     expect(on("left")).toContain("Favorites");
   });
 
-  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
+  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
     guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
     const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
-    const from = await take("Wiki"); // which can go in it
+    const from = await take("Wiki");
     await carry(from, [660, 400], 20);
-    await until(() => on("left").includes("Favorites"));
     await mouse("move", [660, 400], 10);
     expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
@@ -187,16 +186,22 @@ if (findProgram()) {
     }
   });
 
-  test("Channels among the links unfolds there, one step inside, and the same click folds it", async () => {
+  test("Channels among the links opens in the column, with what is chosen beside it, until the column is hidden", async () => {
     await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
     await until(() => on("left")[1] === "Channels");
     await settle();
     expect(await drawn("#alpha")).toEqual([]);
     await press("Channels");
-    await until(() => nodes().some(({ label, pl }) => label === "#alpha" && pl > 8));
+    await until(() => nodes().some(({ label }) => label === "#alpha"), () => desktop.shown());
     await settle();
-    await press("Channels");
+    const [[link]] = (await drawn("Channels")).toSorted(([one], [other]) => one - other);
+    expect((await drawn("#alpha"))[0][0]).toBeGreaterThan(link + 150);
+    await press("#alpha");
+    await until(() => nodes().some(({ label, fill }) => label === "#alpha" && fill === "selected"));
+    await press("listing");
     await until(() => !nodes().some(({ label }) => label === "#alpha"));
+    await press("listing");
+    await until(() => nodes().some(({ label }) => label === "#alpha"));
   });
 
   test("a slow one does", async () => {

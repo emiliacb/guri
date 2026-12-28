@@ -36,13 +36,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
-.view-link .turn { margin-right: 4px; }
-.view-link .part-more:has(+ .turn:not([hidden])) { margin-right: 0; }
 
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .note.failed { color: var(--bad); }
-.part-content > .note.inside { padding-left: calc(var(--indent) + var(--step)); }
 
 .row { position: relative; display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .open { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--row); border-radius: var(--corner); }
@@ -91,7 +88,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .whose { display: flex; align-items: center; padding: 4px 0 6px; }
 .whose > .agents { flex: 1; min-width: 0; }
 .part-content:has(.whose) { display: flex; flex-direction: column; }
-.part-content:has(.whose) > .note { order: 1; }
+:is(.part-content, .listing):has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
 .chat-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .chat-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 12.5px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
@@ -189,12 +186,12 @@ nav:not(.drawer > nav) .hide { display: none; }
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
+  .drawer #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel .news { position: absolute; right: 0; } /* where its buttons come */
   .row.channel.unseen .acts { min-width: 28px; }
   .row.channel:is(:hover, :focus-within, [data-by="keys"] .chosen) .news { visibility: hidden; }
   .part-more { visibility: hidden; }
-  .view-link:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
   .titled:hover .part-turn { opacity: 1; }
@@ -208,6 +205,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer nav { width: 100%; border: 0; }
 .drawer #left { padding-left: env(safe-area-inset-left); }
 .drawer #right { padding-right: env(safe-area-inset-right); }
+.drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
+.drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
+.drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
+.drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   :is(nav, .fly) { --row: 44px; }
@@ -218,10 +219,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .me { padding: 9px 8px; }
   .go-settings { --icon-button: 44px; }
   nav { font-size: 15px; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
-  .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
-  .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 }
 
 /* ─── On a phone, what is touched is at the bottom, over the list ─── */
@@ -243,7 +240,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
   .view-link .open { gap: 12px; padding-left: 14px; }
-  .view-link .turn { margin-right: 0; }
   .root .back { margin-left: 4px; }
   .root .open { padding-left: 2px; }
   .plain { padding: 0 0 0 12px; }

@@ -60,7 +60,7 @@ test("the agents at the right leave the work of one there, and not in the board"
 });
 
 test("with less motion the filters only come and go", async () => {
-  const moves = () => value('document.querySelector("#filters").getAnimations().flatMap((one) => one.effect.getKeyframes()).map(({ transform, opacity }) => [transform, opacity].join(" ")).join()');
+  const moves = () => value('document.querySelector(".column:has(#filters)").getAnimations().flatMap((one) => one.effect.getKeyframes()).map(({ transform, opacity }) => [transform, opacity].join(" ")).join()');
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await value('document.querySelector(".filter-button").click()');
   await until(async () => await moves() === "none 0,none 1", "it comes");

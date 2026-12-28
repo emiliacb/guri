@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
-test("two clicks on the title of a page that is read rename it, also the first one, which keeps its address", async () => {
+test("two clicks on the title of a page that is read rename it", async () => {
   const guri = createGateway();
   await guri.call("POST /wiki/pages", { name: "handbook", text: "x" }, { person: "emilia" });
   const p = createBrowser(guri);
@@ -11,13 +11,6 @@ test("two clicks on the title of a page that is read rename it, also the first o
   await p.cdp("Input.insertText", { text: "Manual" });
   await p.value('document.activeElement.blur()');
   await until(() => p.value('location.hash === "#/channels/wiki/manual"'), "renamed");
-  await p.value('location.hash = "#/channels/wiki"');
-  await p.has(".wiki h1", "Wiki");
-  await p.value('for (const one of [1, 2]) document.querySelector(".wiki h1").click()');
-  await p.cdp("Input.insertText", { text: "Start" });
-  await p.value('document.activeElement.blur()');
-  await p.has(".wiki h1", "Start");
-  expect(await p.value('location.hash')).toBe("#/channels/wiki");
   await p.close(); await guri.close();
 }, 30000);
 

@@ -19,6 +19,9 @@ export const SAVED = "task";
 /** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. Between people, `to` is the one in charge of it, and `offered` the bot that proposed it. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
+/** Whether a path is the one that is left of a channel that was deleted: no name has a dot. */
+export const isGone = (path) => path.includes("/.");
+
 /** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
 function patched(value, fields) {
   const after = { ...value };
@@ -310,7 +313,7 @@ export class Db {
 
   /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position FROM channels WHERE NOT instr(path, '/.') ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
 
   /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
   wordsOf(id, path, fields, when) {
@@ -323,7 +326,7 @@ export class Db {
     const { goal: kept } = this.sealed ? hideWords(this.locks.keyOf(this.channelPath(id)), id, { goal }) : { goal };
     this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
   }
-  channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
+  channels = () => this.sql("SELECT path FROM channels WHERE NOT instr(path, '/.') ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string }[]} in their order */
   statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 

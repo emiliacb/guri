@@ -10,7 +10,7 @@ export const HELD = "↕";
 
 /**
  * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view or a link. Without any, the end. `link` is over all, where it can be the first link.
- * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with", link?: boolean }} Over
+ * @typedef {{ side: "left" | "right" | "column", ids?: string[], is?: "before" | "after" | "with", link?: boolean }} Over
  */
 
 /** What the part that is carried would do there, and the group that it would be over, in `near`. */

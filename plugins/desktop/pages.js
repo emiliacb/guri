@@ -66,7 +66,7 @@ function textNodes(app, page, { written, chosen }) {
  */
 export function pagesTree(app, { pages, page, ...view }, { written, chosen, previews, bar, isWide, isClosed, retyped, read, was, room }) {
   const { state } = app;
-  const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
+  const here = page ?? pages.find(({ channel }) => channel === state.channel);
   const ring = (id) => id === chosen && { ring: true };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
   const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
@@ -74,7 +74,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
   const key = pageKey(here?.channel);
-  const name = text(page?.title ?? here?.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" });
+  const name = text(here?.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" });
   const top = here && row({ key: "page title", gap: 12, wide: true },
     retyped || (page && !page.archived ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", here.channel] }, name) : name),
     page && row({ w: 122 })); // the buttons of the corner are over it

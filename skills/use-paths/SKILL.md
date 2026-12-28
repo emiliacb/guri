@@ -112,9 +112,10 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | admin | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | admin | summaries, the name of a model, or off |
-| GET /wiki | member | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
+| GET /wiki | member | channel, the one of a page. The tree of the pages, and that one. Of the plugin wiki, like the next four |
 | POST /wiki/pages | member, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
-| PATCH /wiki/pages | member, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| PATCH /wiki/pages | member, bot | channel, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| DELETE /wiki/pages | member | channel. Only a person can: its text and all its versions go, and the pages inside it go one level up |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
 | browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
 | agent/forget, agent/compact | member, bot | Only as /clear and /compact, in the channel, and the tools with those names |
@@ -125,7 +126,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
-| own/read, own/open, own/keep, own/mark, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
+| own/read, own/open, own/delete, own/keep, own/mark, own/verify | plugin | none; name, inside; channel; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; deleting one, with what it says, and what is inside it goes one level up; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |

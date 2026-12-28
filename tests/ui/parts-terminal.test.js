@@ -203,6 +203,45 @@ test("on a narrow terminal the line below is whole while a part is taken", async
   await press(ESCAPE);
 });
 
+test("a list among the links opens in the column, and where there is no room for it, before what is chosen", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(160, 40);
+  await sees("#sales");
+  await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: null, link: true }, { person: "emilia" });
+  await until(() => !seen().includes("#sales"));
+  await click("Channels");
+  await sees("Choose one at the left.");
+  await press(DOWN, DOWN);
+  await chooses("#other1");
+  await press("\r");
+  await sees("◧ #other1");
+  expect(seen()).toContain("#sales");
+  await click("≡ Channels");
+  await until(() => !seen().includes("#sales"));
+  const link = spotOf("Channels");
+  await mouse(0, link);
+  await mouse(0, link, "m");
+  await until(() => seen().includes("#sales") && !seen().includes("Choose one")); // in the center
+  await press(DOWN); // the keys show the column
+  await sees("Choose one at the left.");
+  await click("≡ Channels");
+  await until(() => !seen().includes("Choose one"));
+  await Bun.sleep(100);
+  expect(seen()).not.toContain("Choose one");
+  await click("≡ Channels");
+  await sees("Choose one at the left.");
+  await click("#other1");
+  await sees("◧ #other1");
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(60, 40);
+  await sees(" ‹ #other1");
+  expect(seen()).not.toContain("#sales");
+  await click(" ‹ ");
+  await click("#sales");
+  await sees(" ‹ #sales");
+  terminal.rows.clear();
+});
+
 test("the keys take a part between a closed one and the next one", async () => {
   terminal.screen.terminal.resize(160, 40);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });

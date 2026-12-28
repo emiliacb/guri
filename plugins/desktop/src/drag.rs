@@ -33,6 +33,8 @@ fn is_row(carried: &str) -> bool {
 pub struct Ghost {
     tree: Value,
     wide: f32,
+    /// Whether no sidebar keeps it inside, because it comes from the column beside them.
+    is_free: bool,
     at: Live<[f32; 2]>,
 }
 
@@ -40,7 +42,7 @@ impl Ghost {
     pub fn follow(&self, places: &Places, drag: &ActiveAppDragInfo) {
         if let Some([x, y]) = drag.pointer() {
             let [left, top] = drag.grab_offset();
-            self.at.set([places.kept_in(x, x - left, self.wide), y - top]);
+            self.at.set([if self.is_free { x - left } else { places.kept_in(x, x - left, self.wide) }, y - top]);
         }
     }
 
@@ -93,7 +95,7 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
             made = made.on_payload_drag_start(move |ui: &mut Ui, _, tx| {
                 ui.by_keys = false;
                 if let Some(drag) = tx.active_app_drag() {
-                    let ghost = Ghost { tree: tree.clone(), wide: drag.source_size()[0] - BESIDE, at: Live::new([0.0; 2]) };
+                    let ghost = Ghost { tree: tree.clone(), wide: drag.source_size()[0] - BESIDE, is_free: tells.as_array().and_then(|all| all.get(1)?.as_str()) == Some("column"), at: Live::new([0.0; 2]) };
                     ghost.follow(&ui.places, &drag);
                     ui.ghost = Some(ghost);
                 }

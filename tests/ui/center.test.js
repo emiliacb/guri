@@ -7,7 +7,7 @@ const guri = createGateway();
 const terminal = createTerminal(guri);
 const { chooses, click, listed, press, seen, sees } = terminal;
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card of the board is, for the plugin
-const WIKI = ` Wiki${" ".repeat(15)}`; // the first page, and not the title of the list, which has its buttons there
+const NOTES = ` Notes${" ".repeat(12)}`; // its row, and not its name over the page
 const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
@@ -38,6 +38,8 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await sees("Nothing here yet. Ask an agent for it");
   expect(place()).not.toContain("#sales");
   await addRoutine(guri);
+  await sees("check the mail");
+  await press(DOWN);
   await chooses("check the mail");
   await press("\r");
   await goes("#routines");
@@ -45,12 +47,14 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await press("#sales\r");
   await goes("#sales");
   await opens("Routines");
+  await sees("check the mail");
+  await press(DOWN);
   await chooses("check the mail");
   await press("s");
   await sees("It will not be written again");
   await press(ESCAPE);
-  await sees("check the mail");
-  await click("stop", { after: "check the mail" });
+  await chooses("check the mail");
+  await press("s");
   await click("Stop", { after: "╭" });
   await sees("Nothing here yet");
   await press(ESCAPE);
@@ -94,31 +98,34 @@ test("a card goes to another column with the keys, and with the mouse", async ()
 });
 
 test("a page is written where it is read, and its links go to other pages, or make them", async () => {
-  await click("Wiki"); // one click opens it, with its pages
+  await click("Wiki");
   await sees("Nothing here yet.");
-  await reads("Wiki");
+  await click("+ new page");
+  await press("notes\r");
+  await reads("Notes");
   await press("xyz"); // there is nowhere to write
   expect(seen()).not.toContain("xyz");
   await click("Edit");
-  await sees("Writing Wiki · Enter saves");
+  await sees("Writing Notes · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
   await sees("Edited and verified by emilia, ");
-  await until(() => !seen().includes("Writing Wiki"));
+  await until(() => !seen().includes("Writing Notes"));
   await click("Verify");
   await sees("· Verified by emilia, ");
-  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
-  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  const channel = guri.channelId("wiki/notes");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { channel, from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
   await sees("· Verified by guri, ");
   await press("v");
   await sees("· Verified by emilia, ");
-  await until(() => !seen().includes("Writing Wiki"));
+  await until(() => !seen().includes("Writing Notes"));
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
   await reads("Lisbon trip");
   await listView(guri);
-  await until(() => seen().split("\n").some((row) => row.startsWith(WIKI)), seen);
-  await click(WIKI);
+  await until(() => seen().split("\n").some((row) => row.startsWith(NOTES)), seen);
+  await click(NOTES);
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
@@ -126,23 +133,24 @@ test("a page is written where it is read, and its links go to other pages, or ma
 });
 
 test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
-  await click(WIKI);
+  await click(NOTES);
   await sees("the plan is in Lisbon trip");
   await click("Edit");
-  await sees("Writing Wiki");
+  await sees("Writing Notes");
   await press("half ");
   await sees("half");
   await click("Lisbon trip", { after: "@guri" }); // the row of the left
   await reads("Lisbon trip");
-  await click(WIKI);
+  await click(NOTES);
   await sees("Not saved");
   expect(seen()).toContain("half");
   await click("Edit");
-  await sees("Writing Wiki");
+  await sees("Writing Notes");
   await click("Cancel");
   await until(() => !seen().includes("half"));
-  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
-  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  const channel = guri.channelId("wiki/notes");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { channel, from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
   await sees("· Verified by guri, ");
   await press("v");
   await sees("· Verified by emilia, ");
@@ -152,11 +160,11 @@ test("what is half written in a page stays on the screen, which says that it is 
 
 test("a page that is emptied says that there is nothing", async () => {
   const save = async (text) => {
-    const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+    const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/notes") }, { person: "emilia" });
     await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, { person: "emilia" });
     return page.body.text;
   };
-  await click(WIKI);
+  await click(NOTES);
   await sees("the plan is in Lisbon trip");
   const before = await save("");
   await sees("Nothing here yet");
@@ -169,10 +177,10 @@ test("a page that is emptied says that there is nothing", async () => {
 test("[[ completes the name of a page while one is written", async () => {
   await click("Edit");
   await sees("Writing Lisbon trip");
-  await press("Back to [[wi");
-  await until(() => seen().split("\n").some((row) => row.trim().endsWith("Wiki") && row.includes("›")) || terminal.chosen().includes("Wiki"), () => `the page that fits:\n${seen()}`);
+  await press("Back to [[no");
+  await until(() => seen().split("\n").some((row) => row.trim().endsWith("Notes") && row.includes("›")) || terminal.chosen().includes("Notes"), () => `the page that fits:\n${seen()}`);
   await press("\t", "\r");
-  await sees("Back to Wiki");
+  await sees("Back to Notes");
   await reads("Lisbon trip");
 });
 
@@ -226,14 +234,6 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");
   await press("\r", "museums\r");
-  await reads("Museums");
-  await click(WIKI);
-  await reads("Wiki");
-  await press("\x0f");
-  await sees("New page inside");
-  expect(seen()).toContain("Rename");
-  await press(ESCAPE);
-  await click("Museums", { after: "Board" });
   await reads("Museums");
 });
 
@@ -388,4 +388,19 @@ test("in a narrow terminal a page has all the width, and the columns one below t
   await sees("Which one do people see first?");
   await press(DOWN);
   await sees("Nothing");
+});
+
+test("a page is deleted from its options, once it is asked, and the ones inside it go one level up", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(160, 24);
+  await press("#wiki/museums\r");
+  await reads("Museums");
+  await press("\x0f", UP);
+  await chooses("Delete");
+  await press("\r");
+  await sees("The 2 pages inside it go");
+  await click("Delete", { after: "╭" });
+  await until(() => !guri.exists("wiki/museums") && guri.exists("wiki/blue") && guri.exists("wiki/small"));
+  await press("#wiki/blue\r");
+  await sees("◧ Wiki/Blue");
 });

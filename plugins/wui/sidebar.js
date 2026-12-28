@@ -1,9 +1,11 @@
-/** The two sidebars: the parts that the person has in each one, and what the mouse does with their rows. It only draws what createNavigation() says. Where they are seen is in stage.js. */
+/** The two sidebars, with the parts that the person has in each one, the column of what is in the center, and what the mouse does with their rows. It only draws what createNavigation() says. Where they are seen is in stage.js. */
 import { createBorders } from "./border.js";
-import { element } from "./element.js";
+import { createColumn } from "./column.js";
+import { button, element } from "./element.js";
 import { attend, createNaming } from "./field.js";
 import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
+import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
@@ -24,17 +26,22 @@ function rowAt(node) {
 /**
  * @param {object} options
  * @param {Record<string, HTMLElement>} options.navs
+ * @param {HTMLElement} options.conversation where the column goes
  * @param {any} options.app
  * @param {any} options.navigation
  * @param {any} options.sides what createSides() gives
  * @param {() => boolean} options.byKeys
  * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, still: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
  */
-export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
+export function createSidebars({ navs, conversation, app, navigation, sides, byKeys, on }) {
   const { parts } = navigation;
   const adding = createNaming(on.redraw); // a channel `inside` another one
   const says = Object.assign(element("div", "unseen-text"), { role: "status" });
   const tops = new Map(); // how far the list was when a channel took it, by the channel
+  const column = createColumn({ conversation, name: "Places" });
+  const places = Object.assign(element("nav", "listing"), { ariaLabel: "Places" });
+  const press = button("column", "filter-button listing-button");
+  const lists = { ...navs, column: places };
   const nodesOf = { left: navs.left.querySelector(".top"), right: navs.right.querySelector(".top") };
   let shown = {}; // what navigation.sidebar() said last of each one
   let visible = {};
@@ -51,7 +58,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
-  const shift = createShift({ navigation, stage, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
+  const shift = createShift({ navigation, stage, places, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -85,7 +92,6 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     note.hidden = !group.note;
     note.textContent = group.note;
     note.classList.toggle("failed", group.failed);
-    note.classList.toggle("inside", !group.titled);
     list.classList.toggle("rooted", group.root !== undefined);
     const marked = Object.values(shown).flatMap(({ rows: all, current, chosen, held }) => [{ open: all[current], chosen: all[chosen], held }]);
     keep(list, items, {
@@ -129,10 +135,31 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     return Object.assign(part, { group });
   }
 
-  const groups = () => Object.entries(shown).flatMap(([side, one]) => one.groups.map((group) => ({ ...group, side })));
+  const groups = () => Object.keys(navs).flatMap((side) => shown[side].groups.map((group) => ({ ...group, side })));
+
+  /** The places around what is open, in the column beside it. Without room for it they are in the center, which takes them. */
+  function drawColumn() {
+    const open = navigation.column();
+    const [group = { note: "", rows: [] }] = shown.column.groups;
+    const was = places.of;
+    places.of = open?.id;
+    if (was !== open?.id) column.node.scrollTop = 0;
+    if (open?.isBeside && places.parentElement !== column.node) column.node.append(places);
+    drawRows({ content: places }, group, itemsOf(group), was === open?.id && !isNew(places, "root", group.root), foldedIn(places, group.rows));
+    column.show(Boolean(open?.isBeside), was !== undefined && was === open?.id);
+    const isBack = app.state.isNarrow;
+    press.hidden = !open || (isBack && !navigation.center.goesBack());
+    if (press.hidden) return;
+    press.classList.toggle("back", isBack);
+    if (isBack) press.removeAttribute("aria-expanded");
+    else press.ariaExpanded = String(open.isBeside);
+    press.ariaLabel = isBack ? `Back to ${open.title}` : `${open.isBeside ? "Hide" : "Show"} the list of ${open.title}`;
+    if (isNew(press, "words", [isBack, open.title])) press.replaceChildren(icon(isBack ? "chevron-left" : "list", { size: 16 }), element("span", "", isBack ? "Back" : open.title));
+  }
 
   function drawNow(how) {
-    for (const where of ["left", "right"]) shown[where] = navigation.sidebar(where, visible[where]);
+    for (const where of Object.keys(lists)) shown[where] = navigation.sidebar(where, where === "column" || visible[where]);
+    drawColumn();
     const roots = groups().map(({ root }) => root).filter((root) => root !== undefined);
     const isElsewhere = tops.root !== roots[0];
     const { scroller } = stage.sides[groups().find(({ front }) => front === "channels")?.side ?? "left"];
@@ -149,13 +176,13 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   }
 
   function attendField() {
-    const field = Object.values(navs).map((nav) => nav.querySelector(".naming .small")).find(Boolean);
+    const field = Object.values(lists).map((nav) => nav.querySelector(".naming .small")).find(Boolean);
     if (field && field !== attended) attend(field);
     attended = field;
     if (isNew(navs.left, "height", visualViewport.height)) field?.scrollIntoView({ block: "nearest" }); // the keyboard of a phone came
     for (const [where, { focused, rows: all, chosen, carried }] of Object.entries(shown)) {
       const at = carried ? stage.partOf(carried)?.y.to : undefined;
-      if (isNew(navs[where], "chosen", focused && [all[chosen]?.id, at])) navs[where].querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
+      if (isNew(lists[where], "chosen", focused && [all[chosen]?.id, at])) lists[where].querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -164,7 +191,9 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
       const { room, at } = stage.sides[side];
       return group.isShort && room > 0 && y.to + stage.sizeOf(stage.partOf(group.front)) - at < room + NEAR;
     };
-    if (!stage.parts.some(isNear)) return;
+    const { scrollHeight, scrollTop, clientHeight } = places.parentElement ?? {};
+    const isColumnNear = shown.column.isShort && scrollHeight - scrollTop - clientHeight < NEAR;
+    if (!isColumnNear && !stage.parts.some(isNear)) return;
     navigation.grow();
     on.redraw();
   }
@@ -192,34 +221,43 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     adding.ask({ inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel", save: (name) => on.add(name, row) });
   }
 
-  for (const [where, nav] of Object.entries(navs)) {
-    const scroller = nav.querySelector(".list");
-    scroller.addEventListener("scroll", more, { passive: true });
-    scroller.addEventListener("click", ({ target }) => {
+  column.node.addEventListener("scroll", more, { passive: true });
+  press.addEventListener("click", navigation.turnColumn);
+
+  /** What the mouse does with the rows of a side, which are in `node`. */
+  function attendRows(where, node) {
+    node.addEventListener("click", ({ target }) => {
       const pressed = target.closest("button");
       const act = pressed ? pressed.act : target.closest(".part-top") && "open"; // all of a title is the part
-      const node = rowAt(target);
-      if (!node || !click[act]) return;
+      const { row } = rowAt(target) ?? {};
+      if (!row || !click[act]) return;
       on.taken();
-      click[act](where, node.row, pressed);
+      click[act](where, row, pressed);
       on.redraw();
     });
-    scroller.addEventListener("contextmenu", (event) => {
+    node.addEventListener("contextmenu", (event) => {
       const bare = event.target.closest(".part-in")?.querySelector(":scope > .part-top.bare"); // what has no row of its own has the menu of its part
       const { row } = rowAt(event.target) ?? (bare ? { row: bare.row } : {});
       if (!row || (!row.leads && (row.page || row.naming || row.header || row.apart === "whose" || (row.does && !row.apart)))) return;
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });
-    scroller.addEventListener("pointerdown", ({ button, isPrimary, pointerType, target, clientX, clientY }) => {
-      const node = rowAt(target);
-      if (!button && isPrimary && pointerType !== "touch" && node?.closest(".part-rows") && !node.row.page) shift.press(node, where, clientX, clientY); // a finger moves the list
+    node.addEventListener("pointerdown", ({ button, isPrimary, pointerType, target, clientX, clientY }) => {
+      const pressed = rowAt(target);
+      if (!button && isPrimary && pointerType !== "touch" && pressed?.closest(".part-rows") && !pressed.row.page) shift.press(pressed, where, clientX, clientY); // a finger moves the list
     });
+  }
+  attendRows("column", places);
+
+  for (const [where, nav] of Object.entries(navs)) {
+    const scroller = nav.querySelector(".list");
+    scroller.addEventListener("scroll", more, { passive: true });
+    attendRows(where, scroller);
   }
 
   const sideOf = (where) => ({
     /** The row that the keys chose, with its node. */
-    chosen: () => navs[where].querySelector(".chosen"),
+    chosen: () => lists[where].querySelector(".chosen"),
     row: () => shown[where]?.rows[shown[where].chosen],
     focused: () => Boolean(shown[where]?.focused),
     /** Whether it has a field for a name, and then it has to be seen. */
@@ -230,7 +268,9 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   });
 
   return {
-    left: sideOf("left"), right: sideOf("right"),
+    left: sideOf("left"), right: sideOf("right"), column: sideOf("column"),
+    /** The rows of the column, and the button that hides it or goes back to it. */
+    places, press,
     /** Whether the mouse carries a row, or a part, or left the part and it is still on its way. */
     areMoving: () => !document.hidden && (shift.isCarrying() || [...stage.flies].some(({ isCarried }) => isCarried)),
     /** @param {{ left: boolean, right: boolean }} now the ones that are on the screen */

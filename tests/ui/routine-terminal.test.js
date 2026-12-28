@@ -20,29 +20,33 @@ beforeAll(async () => {
 });
 afterAll(() => terminal.screen.kill());
 
-test("Enter opens it with its data, the arrows reach its actions, and Escape goes back to the list", async () => {
+test("Enter opens it with its data beside the list, which stays, and the keys reach its actions", async () => {
   await press(ESCAPE, LEFT);
   await until(async () => { await press(UP); return terminal.chosen().includes("Routines"); });
   await press("\r");
+  await sees("check the mail");
+  await press(DOWN);
   await chooses("check the mail");
   await press("\r");
   await sees("Last runs");
-  await press("\t", "\t"); // past the left sidebar, to the data
+  await press("\t", "\t", "\t"); // past the left sidebar and the column, to the data
   await sees("p pause");
   await press("p");
   await sees("Paused");
   await sees("Resume");
-  await press(ESCAPE);
-  await until(() => !seen().includes("Last runs"), () => seen());
-  await sees("Paused");
+  await press(ESCAPE); // to the text
+  await sees("Text · ");
+  await sees("▴ Paused");
+  expect(seen()).toContain("water the plants"); // the list stays
 });
 
 test("its fields keep what they had: lines are not lost, how often is said in words, and Enter through them changes nothing", async () => {
   const { first } = routine().content;
+  await press(LEFT);
   await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
   await press("\r");
   await sees("Not all of this channel");
-  await press("\t", "\t", "e");
+  await press("\t", "\t", "\t", "e");
   await sees("What it asks");
   await sees("and feed the cat");
   await press("\r");
@@ -82,7 +86,7 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
 test("who does it is chosen from a list with people and agents, with the arrows or by its name", async () => {
   const names = guri.agents().map(({ name }) => name);
   const choose = async (...keys) => {
-    await press("\t", "\t", "e"); // after a form the keys are in the text again
+    await press("\t", "\t", "\t", "e"); // after a form the keys are in the text again
     for (const field of ["What it asks", "Next time", "How often"]) {
       await sees(field);
       await press("\r");
@@ -107,8 +111,9 @@ test("who does it is chosen from a list with people and agents, with the arrows 
 });
 
 test("where there is no room beside, the data scrolls with the page keys, and the field being written is in sight", async () => {
-  await press(ESCAPE); // from the one that is open to the list
   terminal.screen.terminal.resize(60, 16);
+  await sees(" ‹ ");
+  await press(ESCAPE); // to the list
   await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
   await press("\r");
   await sees("↓ more");
@@ -125,15 +130,15 @@ test("where there is no room beside, the data scrolls with the page keys, and th
 
 test("the whole channel opens with the keys and with the mouse, and the data is gone", async () => {
   terminal.screen.terminal.resize(130, 34);
+  await sees("Routines");
   const openIt = async () => {
-    await press(ESCAPE, ESCAPE);
     await terminal.click("Routines");
-    await sees("Every day at");
+    await sees("Choose one at the left.");
     await terminal.click("water");
     await sees("Show the whole channel");
   };
   await openIt();
-  await press("\t", "\t", DOWN, "\r");
+  await press("\t", "\t", "\t", DOWN, "\r");
   await until(() => !seen().includes("Last runs"), () => seen());
   await openIt();
   await terminal.click("Show the whole channel");

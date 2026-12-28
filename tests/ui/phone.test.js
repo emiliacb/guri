@@ -480,7 +480,7 @@ test("the filters of a board come in a sheet, and beside its columns on a wide p
   await has(".filter-bar .badge", "1");
   await tap(".sheet .choice", "guri");
   await size(1300, 760);
-  await has('#conversation > #filters .choice[aria-checked="false"]', "guri");
+  await has('#conversation > .column > #filters .choice[aria-checked="false"]', "guri");
   await tap(".filter-button");
   await size(390, 760);
   await visit("sales");
@@ -518,17 +518,6 @@ test("nothing is over the end of a long line of a message without a name", async
   for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
   await has("#thread .exchange:last-child .message.again:last-child .text", "middle one");
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
-});
-
-test("a tap on Wiki opens it and takes the drawer away, and nothing is unfolded under it", async () => {
-  for (const path of ["wiki", "wiki/menu"]) guri.create(path, "emilia");
-  await visit("sales");
-  await openSide("left");
-  await tap("#left .view-link .open", "Wiki");
-  await gone("#left");
-  await has(".wiki");
-  await openSide("left");
-  await gone("#left .open", "Menu");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
