@@ -94,9 +94,9 @@ export const longField = (key, { label, value, size = 14, line, problem }, save,
   problemNode(problem),
   row({ gap: 8, wide: true, end: true }, saveButtons(save, cancel)));
 
-/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get. */
-export const noteField = (key, { label, fits, value }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
-  { t: "note", key, label, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
+/** The field of Rubric, or without one for this computer another one with a `value`. `fits` are the pages that complete a link, whose keys it does not get, and `missing` what missingIn() says of its links. */
+export const noteField = (key, { label, fits, value, missing }) => col({ wide: true, minh: 72, ...(value !== undefined && { maxw: 600 }) },
+  { t: "note", key, label, missing, ...(value !== undefined && { t: "field", value, long: true, wide: true, size: 15, line: 24, color: "text", hint: "Write" }), keys: Object.fromEntries(["escape", "cmd+enter", ...(fits.length ? ["up", "down", "enter", "tab"] : [])].map((name) => [name, [key, "press", name]])) });
 
 /** What comes late while a page is written, over its end: what went wrong, or the pages that complete a link. */
 export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.length > 0) && row({ key: `late ${key}`, pin: [null, 0, 0, 0], minh: 42, px: 8, py: 8, gap: 8, flow: !problem, fill: "back" },
@@ -122,6 +122,6 @@ export function avatar(app, name, size = 20, props) {
 export const stickerNode = (name, file, side, props) => ({ t: "image", name: file, maxw: side, maxh: side, label: `Sticker ${name}`, instead: text(name, { cut: true, maxw: side }), ...props });
 
 /** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
-export const choiceNode = (app, { title, help, place, sticker, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: CORNER.small, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
-  sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, icon(place ? "plus" : own ?? "hash", { size: 15 })),
+export const choiceNode = (app, { title, help, place, sticker, checked, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: CORNER.small, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  checked !== undefined ? row({ w: 20, h: 20, center: true }, checked && icon("check", { size: 15 })) : sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, icon(place ? "plus" : own ?? "hash", { size: 15 })),
   text(place || own ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true, ...(own === "message" && { grow: 1, basis: 0 }) }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));

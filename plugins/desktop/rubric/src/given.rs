@@ -1,4 +1,4 @@
-// Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! The pictures that are pasted or dropped. The app keeps them, and says what is written for them.
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,7 @@ pub(crate) fn pasted<S: HasField>(state: &mut S, content: &ClipboardContent, tx:
         return;
     }
     edit(state, tx, |field, tx| {
-        field.note.insert(content.text());
+        field.lined(|field| field.write(content.text()));
         field.changed(tx);
         true
     });
@@ -76,7 +76,7 @@ fn give<S: HasField>(state: &mut S, pictures: Vec<Given>, tx: &mut Tx) -> bool {
 pub fn write_given<S: HasField>(state: &mut S, number: u64, text: Option<&str>, tx: &mut Tx) {
     let field = state.field_mut();
     let changes = field.note.changes;
-    field.note.settle(number, text.unwrap_or_default());
+    field.lined(|field| field.note.settle(number, text.unwrap_or_default()));
     if field.note.changes == changes {
         return;
     }

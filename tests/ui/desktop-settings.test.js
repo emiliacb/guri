@@ -15,8 +15,7 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("they open from the menu of the person, and Escape goes back", async () => {
-  await press("me");
+test("they open from the button beside the person, and Escape goes back", async () => {
   await press("Settings");
   await sees("How others see you here");
   expect(shown()).toContain("This guri");

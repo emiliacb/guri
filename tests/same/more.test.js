@@ -101,7 +101,6 @@ const STATES = {
   "the choices of a setting": [section("Team"), click("#page .setting", "@claude"), click("#page .choose")],
   "the plugins, further down": [section("Plugins"), wheel("#page .page", 200)],
   "a shortcut that waits": [section("Shortcuts"), click("#page .setting button", "⌘K")],
-  "a color that is written": [section("Profile"), click("#page .setting button", "Another")],
   "the place that the mouse was over": [go("ideas"), click("button.place"), mouse(".popup .option", "sales", "move")],
   "the place after the one that the mouse was over": [go("ideas"), click("button.place"), mouse(".popup .option", "sales", "move"), down(1)],
   "the key that the mouse was over": [go("ideas"), press("?"), mouse(".keys .option", "sidebar", "move")],

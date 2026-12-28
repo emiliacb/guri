@@ -9,7 +9,7 @@ import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
@@ -153,12 +153,12 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
       redraw();
-    } else if (changes[act]) change(act, pressed);
+    } else if (changes[act]) void change(act, pressed);
   });
   node.addEventListener("submit", (event) => {
     if (!event.target.matches(".line")) return;
     event.preventDefault();
-    change("line", event.target.querySelector("input"));
+    void change("line", event.target.querySelector("input"));
   });
 
   node.addEventListener("keydown", (event) => {

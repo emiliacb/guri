@@ -1,6 +1,6 @@
 /** The page and the window of guri have to be the same picture. Both are taken in each state, and what differs is said by the text of the page that is there. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { LEFT, RUNS, clear, ofPart, openBoth, section, view } from "./both.js";
+import { LEFT, RUNS, clear, ofPart, openBoth, placeOf, section, view } from "./both.js";
 
 /** Clicks on something of a section. */
 const inside = (name, texts, labels) => async (page, window) => {
@@ -17,8 +17,12 @@ const pageOptions = (text, name) => [async (page) => {
   await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll("#left .channel")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
   await page.click("#left .channel.current [aria-label='What to do with it']");
 }, (window) => window.press(`more ${idOf(window, name)}`)];
-/** The options of a row, with the right button of the mouse. */
-const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
+/** The options of a row, with the right button of the mouse, and one of them. */
+const options = (text, label) => async (page, window) => {
+  const at = await placeOf(page, LEFT, "website");
+  await Promise.all([page.mouse("mousePressed", at, "right").then(() => page.mouse("mouseReleased", at, "right")), window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], ...at })]);
+  if (text) await Promise.all([page.click(".menu .item", text), window.press(label)]);
+};
 
 /** How the person gets to each state from the one before, in the page and in the window, and where the mouse is then, if it is over something. Escape is pressed before. */
 const STATES = {
@@ -34,9 +38,9 @@ const STATES = {
   "a new channel": ofPart("Channels", "New channel"),
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],
   "a line of chats": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
-  "the menu of a row": options,
-  "what a menu has inside": [async (page) => { await options[0](page); await page.click(".menu .item", "Notify"); }, async (window) => { await options[1](window); await window.press("Notify me of"); }],
-  "a name that is changed": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); }, async (window) => { await options[1](window); await window.press("Rename"); }],
+  "the menu of a row": options(),
+  "what a menu has inside": options("Notify", "Notify me of"),
+  "a name that is changed": options("Rename", "Rename"),
   "the menu of the header": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
   "all the keys": [async (page) => { await page.click(LEFT, "website"); await page.press("?"); }, async (window) => { await window.press("#website"); await window.key("?"); }],
   "a key that is found": [async (page) => { await page.press("?"); await page.still(); await type(page, "conv"); }, async (window) => { await window.key("?"); await window.write("conv"); }],
@@ -56,7 +60,11 @@ const STATES = {
   "what a chat asks": [(page) => page.click("#right .job", "prices page"), (window) => go(window, "@claude/prices page")],
   "the menu of a chat": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
   "a message that waits": [(page) => page.click("#right .job", "test on phones"), (window) => go(window, "@helper/test on phones")],
-  "what went wrong": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); await page.still(); await type(page, "WRONG!"); await page.press("Enter", "\r"); }, async (window) => { await options[1](window); await window.press("Rename"); await window.write("WRONG!"); await window.key("enter"); }],
+  "what went wrong": async (page, window) => {
+    await options("Rename", "Rename")(page, window);
+    await page.still();
+    await Promise.all([type(page, "WRONG!").then(() => page.press("Enter", "\r")), window.write("WRONG!").then(() => window.key("enter"))]);
+  },
   "what a routine asked": [(page) => page.click(LEFT, "terminal"), (window) => window.press("#terminal")],
   ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
   "a text of the settings that is written": inside("Profile", ["Edit"], ["Edit: About you"]),
