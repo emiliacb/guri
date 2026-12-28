@@ -61,6 +61,8 @@ test("a file of a direct message is only of the two", async () => {
   await share("ana");
   const [row] = await rows(ana);
   expect([await rows(emilia), await download(emilia, row)]).toEqual([[], 404]);
+  await ana.ask(`PATCH /messages/${row.id}`, { text: "another name" });
+  expect((await rows(ana)).map(({ title }) => title)).toEqual(["secret-plan.txt"]);
 });
 
 test("what is shared in a chat that no person reads is attached where the person asked", async () => {
