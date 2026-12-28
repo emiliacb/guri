@@ -466,6 +466,17 @@ test.each([
   expect(["left", "right"].flatMap((where) => me.sidebars.places[where]).flat()).toContain("favorites");
 });
 
+test("a choice of the menu of Favorites is done also if another screen emptied it meanwhile", async () => {
+  const move = sides.parts.options("favorites").flat().find(({ title }) => title === "To the right sidebar");
+  me = { ...me, sidebars: { ...me.sidebars, favorites: [] } };
+  move.run();
+  await Bun.sleep(0);
+  expect(me.sidebars.places.right.flat()).toContain("favorites");
+  told.at(-1).undo();
+  await Bun.sleep(0);
+  expect(arranged(me.sidebars.places, sidePartsOf(views)).left.flat()).toContain("favorites");
+});
+
 test("a title says that there is something new unless one of its rows says it", () => {
   const isNewAt = (id) => sides.sidebar("left", true).rows.find(({ of }) => of === id).news;
   me = { name: "emilia", sidebars: { favorites: [], places: { left: [["channels"], ["direct"], ["GET /board"]], links: [], folded: { "GET /board": false } } } };

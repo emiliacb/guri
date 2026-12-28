@@ -29,7 +29,7 @@ function groupNode(app, shift, group, list, side, width, over) {
   openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
     t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: titled, joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
-    here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
+    here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side], ...shift.title(head.of, ids),
   }));
   const main = heads.find(({ front: isFront }) => isFront);
   const tail = row({ hovered: true }, act("more", `More of ${main.title}`, ["options", main.id, `more ${front}`, side], { key: `more ${front}`, size: 16 }));

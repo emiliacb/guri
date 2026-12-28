@@ -37,6 +37,11 @@ async function link() {
   await unlink();
   for (const part of ["channels", "favorites"]) await guri.call("PATCH /sidebars", { part, side: "left", before: "GET /board", link: true }, { person: "emilia" });
 }
+/** Favorites, which is empty, as a tab of Channels. */
+async function together() {
+  await unlink();
+  await guri.call("PATCH /sidebars", { part: "favorites", with: "channels" }, { person: "emilia" });
+}
 const channels = () => guri.channelsOf("emilia").map(({ path }) => path).filter((path) => ["sales", "website"].includes(path)).join(" ");
 const kept = () => (guri.config.sidebars.emilia?.favorites ?? []).map((id) => guri.channelPath(id)).join(" ");
 const areKept = (wanted) => until(() => kept() === wanted, () => `${kept()} and not ${wanted}`);
@@ -88,6 +93,17 @@ describe("with Channels and Favorites among the links", () => {
     await areKept("ana/emilia helper/emilia");
     await carry([row, "ana"], [row, "helper"], 6);
     await areKept("helper/emilia ana/emilia");
+
+    await together();
+    const [side, tab] = ["#left .row", "#left .part-tab"];
+    await until(async () => !(await titles()).some((one) => one.includes("Favorites")) && channels(), titles);
+    await has(side, "website");
+    const [over, below] = channels().split(" ");
+    await carry([side, below], [side, over], -4);
+    await until(() => channels() === `${below} ${over}`, channels);
+    expect(kept()).toBe("");
+    await carry([side, "sales"], [tab, "Favorites"]);
+    await areKept("sales");
   });
 
   test("and in the terminal", async () => {
@@ -127,6 +143,19 @@ describe("with Channels and Favorites among the links", () => {
     await carry(spot("Board"), spot("helper", wide)); // a part goes nowhere there
     await Bun.sleep(100);
     expect(guri.config.sidebars.emilia.places.left.flat()).toContain("GET /board");
+
+    await together();
+    await until(() => !spot("Favorites") && spot("#sales") && spot("#website"), terminal.seen);
+    const [over, below] = channels().split(" ");
+    await carry(spot(`#${below}`), spot(`#${over}`));
+    await until(() => channels() === `${below} ${over}`, channels);
+    expect(kept()).toBe("");
+    await terminal.press(PRESS(spot("#sales")), MOVE(spot("Board")));
+    await sees("›"); // both titles do not fit
+    await terminal.press(MOVE(spot("›").replace(/^\d+/, (at) => String(at - 1))));
+    await sees("Favorites");
+    await terminal.press(LEAVE(spot("Favorites")));
+    await areKept("sales");
   });
 });
 
@@ -181,7 +210,16 @@ describe.skipIf(!findProgram())("in the window", () => {
     await areKept("ana/emilia helper/emilia");
     await carry("ana", inColumn("helper"), 6);
     await areKept("helper/emilia ana/emilia");
-  }, 15_000);
+
+    await together();
+    await until(async () => !(await spot("Favorites")).length && (await spot("#sales")).length && (await spot("#website")).length, desktop.shown);
+    const [over, below] = channels().split(" ");
+    await carry(`#${below}`, inSide(`#${over}`), -4);
+    await until(() => channels() === `${below} ${over}`, channels);
+    expect(kept()).toBe("");
+    await carry("#sales", inSide("Favorites"));
+    await areKept("sales");
+  }, 20_000);
 });
 
 test("the sidebar that has only Favorites is not there while it is empty, and comes in the page for a row that is carried", async () => {

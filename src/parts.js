@@ -89,13 +89,13 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   function put(id, spot, seen = places()) {
     if (isSame(spot, spotOf(seen, id))) return;
     const was = kept() && whole();
-    const back = changeTo(places(), id, spotOf(places(), id));
+    const back = changeTo(laid(), id, spotOf(laid(), id)); // another screen can have emptied Favorites while its menu was open
     const text = `${titleOf(id)}: ${saysOf(seen, id, spot, titleOf)}`;
     change(changeTo(seen, id, spot));
     const after = textOf(kept());
     function undo() {
       if (textOf(kept()) === after) replace(was);
-      else if (byId(all(), id) && isSeen(back.with)) change(back); // another screen changed the rest since then, and that stays
+      else if (byId(all(), id) && isSeen(back.with, laid())) change(back); // another screen changed the rest since then, and that stays
     }
     told({ text, undo, part: id });
   }
