@@ -83,7 +83,7 @@ export function check(raw, arrived, { address, authserv }) {
   if (/(^|[^\r])\n|\r(?!\n)|\0/.test(raw)) return { refused: "its lines can be read in two ways" }; // and the server could have checked another From
   if (twice) return { refused: `it has the header ${twice} twice` };
   if (!from) return { refused: "it is not from one address" };
-  if (!isProven(headerOf(headers, "authentication-results") ?? "", from.split("@")[1], [authserv].flat().map((name) => name.toLowerCase()))) return { refused: "the server of the mailbox does not say, with the name in authserv, that it is from who it says" };
+  if (!isProven(headerOf(headers, "authentication-results") ?? "", from.split("@")[1], [authserv].flat().flatMap((one) => one.split(",")).map((name) => name.trim().toLowerCase()).filter(Boolean))) return { refused: "the server of the mailbox does not say, with the name in authserv, that it is from who it says" };
   if (isAutomatic(headers, from) || from === address) return { refused: "a program sent it" };
   // Whoever received a signed email of a person can send it again, as it is. So it counts only here, only once, and only for some time.
   if (!to.includes(address)) return { refused: "it was not sent to this address" };

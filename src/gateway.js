@@ -279,10 +279,10 @@ export async function openGateway(guri, changeKey) {
   guri.keepKey = (key) => keepKey(guri.dir, key);
   guri.dropKey = () => dropKey(guri.dir);
   guri.hasKey = async ({ name, env = "" }) => Boolean(guri.keys[name] || process.env[env] || await Bun.secrets.get({ service: "guri", name }).catch(() => null));
-  guri.setKey = async ({ name }, value) => {
+  guri.setKey = async ({ name, env = "" }, value) => {
     const place = { service: "guri", name };
     try { await (value ? Bun.secrets.set({ ...place, value }) : Bun.secrets.delete(place)); } catch { return false; }
-    guri.keys[name] = value;
+    guri.keys[name] = value || (process.env[env] ?? "");
     return true;
   };
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");

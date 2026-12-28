@@ -36,6 +36,13 @@ test("an off plugin has its page, writes it without turning on, and never shows 
   expect(own()).toEqual({ loft: "north" });
 });
 
+test("forgetting a key that the environment gives says so", async () => {
+  process.env.PIGEON_KEY = "from-outside";
+  try {
+    expect((await emilia.ask("DELETE /plugins/pigeon/keys/test-pigeon-key")).text).toContain("PIGEON_KEY still gives it");
+  } finally { delete process.env.PIGEON_KEY; }
+});
+
 test("only the owner writes it, and only what the plugin declares", async () => {
   await expect(ana.ask("PATCH /plugins/pigeon/config", { field: "loft", value: "x" })).rejects.toThrow();
   await expect(emilia.ask("PATCH /plugins/pigeon/config", { field: "enabled", value: "x" })).rejects.toThrow("no option");
