@@ -14,8 +14,8 @@ afterAll(() => {
   guri.close();
 });
 const optionsOf = async (who) => {
-  const { sections } = await who.ask("GET /settings?section=accounts");
-  return Object.fromEntries((sections[0].groups.find(({ title }) => title === "Gmail and Calendar")?.options ?? []).map((one) => [one.name.replace("google.", ""), one]));
+  const { sections } = await who.ask("GET /settings?section=plugins/google");
+  return Object.fromEntries(sections[0].groups.flatMap(({ options }) => options).map((one) => [one.name.replace("google.", ""), one]));
 };
 const scopes = () => fake.asked.at(-1).scope.split(" ").map((scope) => scope.split("/").at(-1));
 

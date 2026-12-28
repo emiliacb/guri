@@ -16,7 +16,7 @@ afterAll(async () => {
   guri.close();
 });
 const give = (name, secret) => emilia.ask(`PUT /agents/emilia/accounts/${encodeURIComponent(`mcp/${name}`)}`, { secret });
-const options = async () => (await emilia.ask("GET /settings?section=accounts")).sections.flatMap(({ groups }) => groups.flatMap((group) => group.options)).filter(({ name }) => name.startsWith("mcp."));
+const options = async () => (await emilia.ask("GET /settings?section=plugins/mcp")).sections.flatMap(({ groups }) => groups.flatMap((group) => group.options)).filter(({ name }) => name.startsWith("mcp."));
 const asked = async () => (await options()).map(({ title, value }) => [title, value]);
 /** As a screen does it with what an option says. */
 const change = ({ path, input: { name, model, ...input } }, more) => emilia.ask(path.replace(":name", name).replace(":model", encodeURIComponent(model)), { ...input, ...more });
@@ -26,7 +26,7 @@ test("a bot adds a server that needs a key, its person gives it on their screen,
   provider.answers = [[call("POST /mcp/servers", { name: "shop", command, key: "SHOP_TOKEN" })], "done"];
   await say(guri, "@guri add my shop");
   const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
-  expect(content).toContain("Added shop, but the MCP server shop needs a key. emilia has to write it in the settings, in Accounts");
+  expect(content).toContain("Added shop, but the MCP server shop needs a key. emilia has to write it in the settings, in Tools from other services");
   expect(await asked()).toEqual([["The key of shop", false]]);
   await expect(run("shop")).rejects.toThrow("needs a key");
 
@@ -50,7 +50,7 @@ test("the key goes in the header that the server wants, and one that it does not
   await expect(emilia.ask("POST /mcp/servers", { name: "none", url: fake.url })).rejects.toThrow("it needs a key");
   await emilia.ask("POST /mcp/servers", { name: "far", url: fake.url, key: "Authorization" });
   await give("far", "wrong");
-  await expect(run("far")).rejects.toThrow("it does not accept the key. Its person changes it in the settings, in Accounts");
+  await expect(run("far")).rejects.toThrow("it does not accept the key. Its person changes it in the settings, in Tools from other services");
   await give("far", SECRET);
   expect(await run("far")).toContain("you said hi");
 

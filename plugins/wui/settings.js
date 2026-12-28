@@ -1,6 +1,6 @@
 /** The settings, in the place of the chat: the sections at the left, and the options of the one that is open. */
-import { createPanel, when } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { colorOf, createPanel, placeIn, when } from "/ui.js";
+import { avatar, paintAnimal } from "./avatar.js";
 import { createChanges } from "./change.js";
 import { button, element, named } from "./element.js";
 import { arrow, icon } from "./icon.js";
@@ -9,17 +9,17 @@ import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
 
-/** One of a list, which shows its own options when it is open. With only an action, that is seen without opening it. */
-function itemOf({ name, title, help, color, at, options }, list) {
+/** One of a list, which shows its own options when it is open, or goes to the section that has them. With only an action, that is seen without opening it. */
+function itemOf({ name, title, help, color, at, to, options }, list) {
   const about = [help, at && when(at)].filter(Boolean).join(" · ");
   const [only] = options;
-  if (options.length === 1 && only.type === "action") return { ...only, title, help: about, who: title.startsWith("@") };
-  return { name: `${list}/${name}`, item: true, title, help: about, color, options };
+  if (options.length === 1 && only.type === "action") return { ...only, title, help: about };
+  return { name: `${list}/${name}`, item: true, title, help: about, color, to, options };
 }
 
 /** The groups of a section, each one in a box, and each list in one of its own. */
@@ -57,18 +57,19 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     redraw();
   } });
   let attends = false; // it takes the keys once there is something to give them to
-  let above; // the section that the open one is under
+  let above; // where the way back goes, when it is not out of the settings
+  let fromMenu; // the section that was opened there
   let inside = false; // the address has a section. A narrow window shows only it, or only the list of them
 
   menu.ariaLabel = "Settings";
-  node.append(menu, body);
+  node.append(menu, body, changes.files);
 
   function drawSections(sections, current) {
     keep(list, rowsOf(sections), {
       key: ({ name }) => name,
-      make({ name, title, part }) {
+      make({ name, title, part, icon: own }) {
         if (name.startsWith("part/")) return element("div", "row plain", element("h2", "", part));
-        const open = Object.assign(button("section", "open", element("span", "lead", icon(ICONS[name] ?? "sliders", { size: 15 })), element("span", "name", title)), { section: name });
+        const open = Object.assign(button("section", "open", element("span", "lead", icon(ICONS[name] ?? own ?? "sliders", { size: 15 })), element("span", "name", title)), { section: name });
         return element("div", "row channel", open);
       },
       update(row, { name }) {
@@ -79,16 +80,16 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     });
   }
 
-  function itemNode({ title }) {
-    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), arrow(15));
-    return element("div", "item-box", open, element("div", "inside-item"));
+  function itemNode({ title, to }) {
+    const open = button(to ? "go" : "item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), to ? icon("chevron-right", { size: 15 }) : arrow(15));
+    return element("div", "item-box", Object.assign(open, { to }), element("div", "inside-item"));
   }
 
   function updateItem(node, item) {
     const [open, inside] = node.children;
     const isOpen = opened.has(item.name);
     node.item = item;
-    open.ariaExpanded = String(isOpen);
+    open.ariaExpanded = item.to ? null : String(isOpen);
     open.querySelector(".value").textContent = item.help;
     keep(inside, isOpen ? item.options : [], rows);
   }
@@ -96,8 +97,13 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const withSigns = (row) => ({ ...row, keys: signs(shortcuts.textOf(row.value)), pair: row.pair && withSigns(row.pair) });
   const rows = {
     key: ({ name }) => name,
-    make: (row) => row.item ? itemNode(row) : optionNode(...(row.who ? [avatar(app, row.title)] : [])),
-    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row.type === "keys" ? withSigns(row) : row),
+    make: (row) => row.item ? itemNode(row) : optionNode(...(row.type === "color" ? [element("span", "avatar big")] : row.type === "picture" ? [avatar(app, row.who, "big")] : [])),
+    update(node, row) {
+      if (row.item) return updateItem(node, row);
+      const color = row.type === "color" && (row.value ?? colorOf(app, row.who));
+      if (color) paintAnimal(node.firstChild, row.who, color);
+      updateOption(node, row.type === "keys" ? withSigns(row) : color ? { ...row, color } : row);
+    },
   };
 
   function drawSection(page, section) {
@@ -116,7 +122,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
 
   /** What was pressed goes away with its section, so the keys go to the one that opens. */
   function goTo(name) {
-    attends = true;
+    [attends, fromMenu] = [true, undefined];
     on.go(name);
   }
 
@@ -131,7 +137,8 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     row.busy = false;
     if (node.hidden || node.contains(document.activeElement)) return;
     const drawn = box && node.querySelector(`.node[data-box="${CSS.escape(box)}"]`);
-    (pressed.isConnected ? pressed : drawn ? drawn.querySelector(".settings.more button") ?? drawn.querySelector("button") : row.querySelector(".control button"))?.focus();
+    const [first, ...rest] = pressed.isConnected ? [pressed] : drawn ? [drawn.querySelector(".settings.more button") ?? drawn.querySelector("button")] : row.querySelectorAll(".control button"); // the ones there were can be new
+    (rest.find((one) => one.act === act) ?? first)?.focus();
   }
 
   node.addEventListener("click", ({ target }) => {
@@ -140,7 +147,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     if (act === "leave" || act === "up") api.escape();
     else if (act === "section") {
       app.state.notice = "";
-      on.go(pressed.section);
+      on.go(fromMenu = pressed.section);
     } else if (act === "go") goTo(pressed.to);
     else if (act === "item") {
       const { name } = pressed.parentNode.item;
@@ -166,7 +173,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     if (!next) return;
     event.preventDefault();
     next.focus();
-    if (isList && next.act === "section") on.go(next.section);
+    if (isList && next.act === "section") on.go(fromMenu = next.section);
   });
 
   const api = {
@@ -174,20 +181,19 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     update(name) {
       const { sections: all, error } = panel.read(name);
       const sections = phone.matches ? all.filter((one) => one.name !== "shortcuts") : all;
-      const found = sections.find((one) => one.name === name);
-      const section = found ?? sections[0];
+      const { listed, section, isKnown, above: before, lit } = placeIn(sections, name, name === fromMenu);
+      above = before;
       inside = Boolean(name);
       node.classList.toggle("inside", inside);
-      if (name && !found && sections.length) {
+      if (name && !isKnown && sections.length) {
         app.state.notice = `there are no settings called ${name}`;
         on.go(section.name);
       }
       problem.textContent = error;
-      above = sections.find((one) => one.name === section?.under);
       body.classList.toggle("under", Boolean(above));
       named(up, above ? `Back to ${above.title}` : "All the settings");
       up.nextSibling.textContent = above?.title ?? "Settings";
-      drawSections(sections.filter((one) => !one.under), above ?? section);
+      drawSections(listed, lit);
       const isOther = pages.firstChild?.section !== section?.name;
       keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ name, title }) => Object.assign(element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), { section: name }), update: drawSection });
       if (isOther) body.scrollTop = 0;
