@@ -25,3 +25,16 @@ test("when nothing comes of asking, it is not drawn again, which would ask at on
   await Bun.sleep(0);
   expect([asked, redraws]).toEqual([2, 0]);
 });
+
+test("going to the end does not move the channel that the person went to meanwhile", async () => {
+  let arrive;
+  const moved = [];
+  const app = { latest: () => new Promise((done) => { arrive = done; }) };
+  const drawn = createDrawn({ app, redraw: () => moved.push("redraw"), center: { found: () => 0 }, beside: () => undefined, end: () => moved.push("end") });
+  drawn.of(1);
+  const gone = drawn.toEnd();
+  drawn.of(2);
+  arrive();
+  await gone;
+  expect(moved).toEqual([]);
+});

@@ -170,8 +170,9 @@ export function createApp(where, { state, quit }) {
 
   /** Back to the end of a conversation that has something below what is here. */
   function latest(channel) {
-    if (app.link || !threads.get(channel)?.isCut) return; // without a gateway what is here stays
-    threads.delete(channel);
+    const thread = threads.get(channel);
+    if (app.link || !thread?.isCut) return; // without a gateway what is here stays
+    threads.set(channel, { messages: thread.messages, arrived: true, stale: true }); // also when it goes away before app.link says so
     return load(channel);
   }
 

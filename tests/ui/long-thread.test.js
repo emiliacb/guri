@@ -156,6 +156,20 @@ test("going down to the end after a jump nothing jumps, and the answer on its wa
   await value("(window.fetch = window.real, true)");
 });
 
+test("a gateway that goes away while going to the end leaves what there is, and the person stays", async () => {
+  await write("#far");
+  await value('document.querySelector("#latest").click(), true');
+  await click("#scroll .message button.quoted", "row 249");
+  await sees("row 249");
+  await value(`(() => { window.asks = 0; const real = window.real = fetch; window.fetch = (address, ...rest) => /messages\\?channel=\\d+$/.test(String(address)) ? (window.asks++, Promise.reject(new TypeError("no network"))) : real(address, ...rest); return true; })()`);
+  await value('document.querySelector("#latest").click(), true');
+  await Bun.sleep(500);
+  expect(await value("window.asks")).toBeGreaterThan(0);
+  expect(await value('document.querySelector("#scroll").textContent.includes("row ")')).toBe(true);
+  expect(await count()).toBeGreaterThan(0);
+  await value("(window.fetch = window.real, true)");
+});
+
 test("when what is above cannot be asked for, it is not asked for over and over", async () => {
   await write("#mixed");
   await value('document.querySelector("#latest").click(), true');
