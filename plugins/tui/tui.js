@@ -490,8 +490,9 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const close = () => process.exit(0); // the session stays for the next time
 
   if (state.draft) editor.write(state.draft);
+  stdin.setRawMode(true); // before anything is seen, or an Enter that is pressed at once arrives as Shift+Enter
   stdout.write(ENTER);
-  try { draw(); } catch (error) { leave(); editor.close(); throw error; }
+  try { draw(); } catch (error) { stdin.setRawMode(false); leave(); editor.close(); throw error; }
 
   editor.on("line", (line) => {
     const text = line.replaceAll(NEWLINE, navigation.asking()?.heading ? "" : "\n");
@@ -504,7 +505,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   editor.on("close", close); // Ctrl+C and Ctrl+D
   editor.on("SIGTSTP", () => {});
   keys.on("keypress", redraw);
-  stdin.setRawMode(true);
   stdin.on("data", onData);
   stdin.resume();
   stdout.on("resize", onResize);
