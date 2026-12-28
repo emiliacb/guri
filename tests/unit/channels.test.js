@@ -154,7 +154,7 @@ test("a private channel only says its name, and not what is inside or who has it
   guri.config.channels = { ...guri.config.channels, a: { private: true, bots: ["guri"] }, gone: { private: true } };
   guri.editChannel(guri.channelId("a"), { goal: "SECRET" });
   const said = (target, enter = guri.enter) => { try { enter.call(guri, target, "ana"); } catch ({ message, status }) { return [status, message]; } };
-  const how = "is private. Only the owner of guri can open it to others, in config.json";
+  const how = "is private. Who made it, or an admin who is in it, can add people";
   for (const target of ["a", "#a", "a/plan", "#a/nothing"]) for (const enter of [guri.enter, guri.join]) expect(said(target, enter)).toEqual([403, `#a ${how}`]);
   for (const path of ["a", "a/plan"]) expect(said(guri.channelId(path))).toEqual([403, `that channel ${how}`]);
   expect(said("gone")).toEqual([404, "there is no channel #gone"]);
@@ -213,6 +213,15 @@ test("what was left in the settings under a name does not win over the channel t
   guri.rename(guri.channelId("a/pay"), "salaries", "emilia");
   expect(guri.config.channels).toEqual({ "a/salaries": { private: true }, "a/salaries/may": { bots: [] } });
   expect(guri.isIn("ana", "a/salaries")).toBe(false);
+});
+
+test("a channel that takes a name that was already private is private, with the rest of its settings", () => {
+  const guri = createChannels();
+  guri.join("a", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { a: { bots: [] }, pay: { private: true, bots: ["guri"] }, "pay/may": { private: true } } });
+  guri.rename(guri.channelId("a"), "pay", "emilia");
+  expect(guri.config.channels).toEqual({ pay: { private: true, bots: [] }, "pay/may": { private: true } });
+  expect(guri.isPrivate("pay")).toBe(true);
 });
 
 test("a new channel does not get the settings that another one left under its name", async () => {

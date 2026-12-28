@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createRetitle, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createApp, createNavigation, createRetitle, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, roomOf, toggleTitles } from "./center.js";
@@ -25,7 +25,7 @@ import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, safe, short } from "./text.js";
-import { threadRows } from "./thread.js";
+import { createDrawnThread, holdScroll, threadRows } from "./thread.js";
 import { createTitles } from "./titles.js";
 import { createUndo, hintsNow } from "./undo.js";
 
@@ -39,7 +39,6 @@ const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
-const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
@@ -96,7 +95,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   const undo = createUndo(redraw, () => navigation.parts.places());
   const navigation = createNavigation({
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
-    app,
+    app, sends: () => long.toEnd(),
     adds: () => [
       { title: "Image from the clipboard", run: () => paste("") },
       ...(editor.line ? [] : [{ title: "Sticker", run: () => keys.write(":") }]), // only what is alone in the field names a sticker
@@ -128,6 +127,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
+  const long = createDrawnThread({ app, navigation, redraw: refresh });
   const drag = createDrag({ navigation });
   const { previews, titleOf, titleNow } = createTitles(app, refresh);
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
@@ -312,30 +312,23 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const chosenId = view ? undefined : center.chosen();
     const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
-      const said = threadRows(navigation.opened(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
-      thread = { ...said, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
+      const { items: some, above, isCut, isReset } = long.of(Boolean(work));
+      const said = threadRows(some, width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
+      thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
-    const extra = (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
+    const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
-    const fromEnd = ({ start }) => all.length - start - (start > thread.split ? extra.length : 0);
-    const read = thread.written.find(({ id }) => id === thread.read?.id);
-    if (state.scroll && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total; // what is being read stays still, also when something above it changes
-    thread.total = all.length;
-    const followed = following !== thread.followed && [...thread.written, ...thread.codes].find(({ id }) => id === chosenId);
-    if (followed) { // so all of it is seen, under what the top can have over it
-      const by = all.length - (followed.start > thread.split ? extra.length : 0);
-      state.scroll = Math.max(Math.min(state.scroll, by - followed.end), by - room - followed.start + 1 + PINNED);
-    }
-    thread.followed = following;
-    state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
+    const fromEnd = holdScroll(thread, { state, all, under: extra.length, room, chosenId, following });
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
     for (const { addresses, start, end: last } of thread.shown) if (start < end + room && last > top - room) addresses.forEach(previews.ask);
     const pinned = pinnedRows(asked, top, room, width);
+    if (!view && state.channel !== null && top < room && thread.above) long.more(false); // what comes near is made, and asked for
+    else if (!view && state.channel !== null && state.scroll < room && thread.isCut) long.more(true);
     const starts = thread.written.map((one) => ({ id: one.id, fromEnd: fromEnd(one) })).filter((one) => one.fromEnd > state.scroll);
     thread.read = starts.find((one) => all.length - one.fromEnd >= top + pinned.length) ?? starts.at(-1); // or the one that is longer than the screen
     const onScreen = thread.opened.map((one) => {
@@ -353,7 +346,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const focused = lists.find(({ list }) => list.focused);
     const news = navigation.news();
     const status = [
-      ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
+      ...((state.scroll || thread.isCut) && !view ? [{ text: paint(2, "↓ more below"), run: long.toEnd }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");

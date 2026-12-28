@@ -145,8 +145,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   const centerOpen = () => state.center?.path ?? state.beside?.path ?? viewOf(app.views(), app.placeName(state.channel))?.path;
 
-  const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mineNow().flat(), chosen: 0 }] }; } });
-  const mineNow = () => mine().toSpliced(-1, 0, [parts.resets]);
+  const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } });
 
   /** The conversation with an agent, over its chats: the same one that is at the left, with the last thing that the agent said there. */
   function talkWith(agent) {
@@ -362,7 +361,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function rowOptions(shown, id) {
     const where = shown ?? "left";
     const row = shown ? rowIn(where, id) : rowOf(id);
-    if (row?.apart === "me") return mineNow();
+    if (row?.apart === "me") return mine();
     if (row?.apart === "part") return parts.options(row.of);
     if (!row && String(id).startsWith("part ")) return parts.options(id.slice("part ".length)); // a title that is not seen
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
@@ -393,8 +392,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         app.can("member") && canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
         isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
-        changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
         row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", ...(row.private || !app.can("member") ? { inside: [{ title: "Leave: you cannot come back alone", run: leaveIt }] } : { run: leaveIt }) },
+        changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
         !shown && !isPage && adds && app.can("member") && { title: "Add", is: "add", inside: adds() },
       ],
     ];
