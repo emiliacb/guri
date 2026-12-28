@@ -1,5 +1,5 @@
 /** What completes the word that is being typed, the same way in every screen. The browser loads this file too. */
-import { bare, byLevel, startOfPlace, writePlace } from "./places.js";
+import { bare, byLevel, sameIn, startOfPlace, writePlace } from "./places.js";
 import { withPeople } from "./sidebar.js";
 import { fullnameOf, userName } from "./who.js";
 
@@ -32,13 +32,14 @@ export function wordsFor(app, field, { hides = [] } = {}) {
   if (!typed) return { items: [], choosing: false };
   const word = bare(place?.name ?? typed);
   const isCalled = (name) => word.startsWith("@") && bare(` ${fullnameOf(app, name.slice(1))}`).includes(` ${word.slice(1)}`);
-  const written = place?.name.startsWith("@") ? place.name.toLowerCase() : place?.name;
+  const places = withPeople(app);
+  const same = place && (sameIn(places.map(({ name }) => name), place.name) ?? place.name);
   const called = (name) => name.startsWith("@") ? userName(name) : name;
-  const items = withPeople(app)
+  const items = places
     .filter(({ name }) => (bare(name).startsWith(word) || isCalled(name)) && (place || !name.includes("/")))
-    .sort(({ name: a }, { name: b }) => Number(b === written) - Number(a === written) || byLevel(a, b)) // so a whole name goes there, and not to one with other capitals or accents
+    .sort(({ name: a }, { name: b }) => Number(b === same) - Number(a === same) || byLevel(a, b)) // so a whole name goes there, and not to one with other accents
     .map(({ name, picture }) => ({ word: writePlace(called(name)), title: called(name), picture, help: name.startsWith("@") ? fullnameOf(app, name.slice(1)) : "", space: !place }));
-  return { items, typed, whole: place?.open ? typed : called(place ? writePlace(place.name) : typed), choosing: items.length > 0 };
+  return { items, typed, whole: place?.open ? typed : called(place ? writePlace(same) : typed), choosing: items.length > 0 };
 }
 
 const FITS = 5; // the pages that are shown at once

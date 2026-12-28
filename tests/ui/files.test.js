@@ -126,7 +126,7 @@ test("a folder is made with the button of the page and with the menu of another 
   await desktop.press("New folder");
   await desktop.write("Trips");
   await desktop.key("enter");
-  await desktop.sees("trips");
+  await desktop.sees("Trips");
   await desktop.press("What to do with it");
   await desktop.press("New folder inside");
   await desktop.write("lisbon");

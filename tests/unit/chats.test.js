@@ -29,6 +29,17 @@ async function open(guri, chats, { channel = "terminal", author = "emilia" } = {
   await rest(guri);
 }
 
+test("the name that an agent gives to a chat stays as it wrote it, with a number if it is taken", async () => {
+  const guri = create();
+  provider.at = {};
+  await open(guri, [{ name: "Viaje a São Paulo" }, { name: "Поход" }, { name: "viaje a são paulo" }, { goal: "The Page is there" }]);
+  await settle(guri);
+  expect(guri.channels().filter((path) => path.startsWith("helper/emilia/"))).toEqual(expect.arrayContaining(["helper/emilia/Viaje a São Paulo", "helper/emilia/Поход", "helper/emilia/Viaje a São Paulo 2", "helper/emilia/the page is there"]));
+  await open(guri, [{ name: "a\u{200B}b" }]);
+  expect(lastRead()).toContain("characters that are not seen");
+  close(guri);
+});
+
 test("a chat is a private channel of the agent that does it, and only what it sends wakes who asked, once", async () => {
   const guri = create();
   const wait = Promise.withResolvers();

@@ -50,8 +50,8 @@ test("a conversation says its goal, and a chat where it was asked", () => {
   expect(headOf(app(all), 11)).toMatchObject({ parts: [{ title: "Guri Luna" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
   expect([headOf(app(all), 1).goal, headOf(app(all), null).parts]).toEqual(["", []]);
   const pages = [{ id: 1, name: "#wiki" }, { id: 2, name: "#wiki/trip" }, { id: 3, name: "@guri/one", progress: { state: "working", from: 2 } }];
-  const [page, chat] = [2, 3].map((id) => headOf(app(pages, [{ kind: "pages", channel: "wiki" }]), id));
-  expect([page.parts, chat.asked.title]).toEqual([[{ title: "Wiki", id: 1 }, { title: "Trip", id: 2 }], "Asked in Trip"]);
+  const [page, chat] = [2, 3].map((id) => headOf(app(pages, [{ kind: "pages", channel: "wiki", path: "GET /wiki" }]), id));
+  expect([page.parts, chat.asked.title]).toEqual([[{ title: "Wiki", view: "GET /wiki" }, { title: "Trip", id: 2 }], "Asked in Trip"]);
 });
 
 test("a clock has seconds, and then minutes", () => {

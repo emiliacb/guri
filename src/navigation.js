@@ -17,7 +17,7 @@ import { channelText } from "./thread.js";
 import { createUnfolding } from "./unfolding.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen, pagesPath } from "./links.js";
-import { isAgent, shownName, shownPlace, userName } from "./who.js";
+import { isAgent, shownName, shownPlace, storedAs, userName } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -116,7 +116,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const peek = createPeeks(app, redraw);
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
   app.onGoal = (given, stays) => {
-    const [place, who] = given.startsWith("@") ? [given.toLowerCase(), given.slice(1).toLowerCase().split("/")[0]] : [given];
+    const [place, who] = given.startsWith("@") ? [storedAs(given), storedAs(given).slice(1).split("/")[0]] : [given];
     const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${shownName(app, who)}`], ["I do it", true]] : [[`Create ${who ? userName(place) : place}`]];
     seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${shownPlace(app, place)}`, hint: "what has to be true to end it" });
     redraw();
@@ -351,8 +351,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
-  /** Whether there is nothing to choose in the center, and so its keys are for its column. */
-  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places");
+  /** Whether there is nothing to choose in the center, and so its keys are for its column, or nothing more before the one that is below it. */
+  function goesToColumn(key) {
+    const [view, last, column] = [center.shown(), center.stops().at(-1), sides.column()];
+    if (!last) return view && (column?.isBeside || view.kind === "places");
+    return key === "down" && view?.kind === "places" && !view.isBeside && column?.hasRows && center.chosen() === last.id;
+  }
 
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
@@ -390,7 +394,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       removeSticker(word.slice(1, -1));
       return true;
     }
-    if (goesToColumn() && (STEP[key] || key === "enter")) {
+    if (goesToColumn(key) && (STEP[key] || key === "enter")) {
       sides.enter("column");
       return true;
     }
@@ -526,6 +530,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       release();
       go(channel);
     },
+    /** A click on the part of a name that a view keeps. */
+    openView: (path) => { release(); center.open(path); },
     /** A click on what opened() gives: it goes to the channel of one that has it, and opens or closes the others in their place. */
     pressOpened(one) {
       release();

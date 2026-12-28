@@ -39,8 +39,8 @@ import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING, isGone, need, opens } from "./db.js";
+import { DEFAULTS, OF_AGENTS, placedSettings, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
+import { Db, FIELDS, Fatal, isGone, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
@@ -52,7 +52,8 @@ import { createQuotes } from "./quotes.js";
 import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
-import { NAMES, isPath, whole } from "./places.js";
+import { fold, pathAmong, whole, wrongName, wrongPath } from "./places.js";
+import { editStatus, statusNamed } from "./statuses.js";
 import { byActivity, byTime } from "./rows.js";
 import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
@@ -274,7 +275,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
  * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. A board with `filters` lets each person choose which cards they see and in what order: `chosen` is what they chose, as filters.js says it, `path` keeps what they change of it, and each card says its `last` activity and whether it `needs` them. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], lists?: { title: string, folds?: boolean, rows: { channel: number, title: string, text?: string, at?: number }[] }[], last?: number, page?: Page }} View
+ * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], start?: PageList[], lists?: PageList[], last?: number, page?: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
@@ -286,6 +287,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * agents and the browsers of people reach it, and without one only the gateway does. When it is `full`, nothing new is written there.
  * @typedef {{ endpoint?: string, bucket?: string, access_key_id?: string, key?: string, region?: string, url?: string, full?: boolean }} Bucket
  */
+/** @typedef {{ title: string, folds?: boolean, rows: { channel: number, title: string, text?: string, at?: number }[] }} PageList some of the pages. The ones of `start` are in the center while no page is open, and the ones of `lists` below the tree */
 /** @typedef {{ channel: number, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
@@ -464,7 +466,7 @@ export class Guri extends Db {
   saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (name === "system" && !this.agent(name)) throw new Fatal("system is how guri signs what it says itself: choose another name");
-    if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
+    if (!this.agent(name) && this.channels().some((path) => fold(path.split("/")[0]) === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
     this.attention.start(name);
@@ -569,7 +571,7 @@ export class Guri extends Db {
   readConfig() {
     try {
       const config = JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8"));
-      this.config = { ...config, channels: Object.fromEntries(Object.entries(config.channels ?? {}).map(([path, settings]) => [whole(path), settings])) }; // or one written by hand with other characters would not be private
+      this.config = { ...config, channels: placedSettings(config.channels ?? {}, (path) => this.placed(whole(path))) }; // or one written by hand with other characters would not be private
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
     const channels = JSON.stringify(this.config.channels);
     if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
@@ -593,10 +595,11 @@ export class Guri extends Db {
     const { deadline, goal } = clean;
     if (goal === "" && this.pair(path) && path.split("/").length > 2) throw new Fatal("a chat inside a private conversation needs a goal", 400);
     if (goal === "" && !this.pair(path) && path.includes("/") && this.agent(by)?.model) throw new Fatal(`only a person can leave ${path} without a goal`, 400);
-    const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
-    if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
+    if (clean.status) clean.status = statusNamed(this, clean.status);
+    const column = this.chats.has(id) && this.chats.columnOf(clean.status);
+    if (column || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
-    if (isColumn) this.chats.put(id, clean.status, by);
+    if (column) this.chats.put(id, column, by);
     this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
@@ -655,9 +658,11 @@ export class Guri extends Db {
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
-    if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
+    if (to === from) return id;
+    const wrong = wrongName(name, this.isPagePath(from) ? "page" : "channel", !from.includes("/"));
+    if (wrong) throw new Fatal(wrong);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
-    if (this.exists(to) || this.agent(to)) throw new Fatal(this.isPagePath(from) ? `there is already a page called ${name}` : `there is already something called ${to}`, 409);
+    if (this.placed(to) !== from && (this.exists(to) || this.agent(fold(to)))) throw new Fatal(this.isPagePath(from) ? `there is already a page called ${name}` : `there is already something called ${to}`, 409);
     const channels = renamedSettings(this, from, to);
     this.saveConfig({ ...before, channels: { ...settingsFor(this, to), ...channels } }); // with both names until it has the new one, because a private channel that is left without its settings in the middle is open
     try {
@@ -669,21 +674,8 @@ export class Guri extends Db {
     return id;
   }
 
-  /**
-   * Changes a status, or creates it if there is none with that name.
-   * @param {string} name
-   * @param {{ rename?: string, remove?: boolean, before?: string | null }} changes
-   */
-  editStatus(name, { rename, remove, before }) {
-    if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
-    if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
-    if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
-    if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);
-    else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
-    if (before !== undefined) this.place("statuses", name, before);
-    if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
-    this.onChange();
-  }
+  /** @param {string} name @param {{ rename?: string, remove?: boolean, before?: string | null }} changes */
+  editStatus = (name, changes) => editStatus(this, name, changes);
 
   /** What a bot has to know of the channel where it answers and of who is there, if it has something. With `alone`, nothing that others can write. */
   about(bot, channel, person, alone) {
@@ -731,7 +723,9 @@ export class Guri extends Db {
   byItself = (path) => this.botsIn(path).length > 0;
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
-  exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(path);
+  exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(this.placed(path));
+  /** A path as the channel that is there has it, or the one of a view. */
+  placed = (path) => pathAmong([...this.channels(), ...(this.paths ? this.views() : []).flatMap(({ channel }) => channel ?? [])], path); // config.json is read before the paths
 
   /** Whether that person can read and write in the channel. Being in one is being in the ones below. */
   isIn(name, path) {
@@ -753,13 +747,16 @@ export class Guri extends Db {
       if (!known || isGone(known)) throw this.people.missing(author, "that channel is not there anymore");
       return known;
     }
-    const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
-    const pairs = [`${name}/${author}`, `${author}/${name}`];
+    const [name, ...inside] = target.startsWith("@") ? target.slice(1).split("/") : [""];
+    const other = name.toLowerCase();
+    const pairs = [`${other}/${author}`, `${author}/${other}`];
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
-    const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
+    const path = this.placed(whole(name ? [pair, ...inside].join("/") : target.replace(/^#/, "")));
+    const isPage = this.isPagePath(path);
+    const wrong = !this.channels().includes(path) && wrongPath(path, isPage);
 
-    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid ${this.isPagePath(path) ? "page" : "channel"}. A name can only have ${NAMES}`);
-    if (name && !this.agent(name)) throw this.people.missing(author, `there is nobody called ${name}`);
+    if (wrong) throw new Fatal(`"${target}" is not a valid ${isPage ? "page" : "channel"}: ${wrong}`);
+    if (name && !this.agent(other)) throw this.people.missing(author, `there is nobody called ${name}`);
     return path;
   }
 
@@ -803,7 +800,7 @@ export class Guri extends Db {
     const inside = path.includes("/");
 
     if (inside) this.enter(parentOf(path), author);
-    else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
+    else if (this.agent(fold(path))) throw new Fatal(`${path} is the name of an agent`, 409);
     if (this.exists(path)) throw new Fatal(this.isPagePath(path) ? `there is already a page called ${path.slice(path.lastIndexOf("/") + 1)}` : `#${path} already exists`, 409);
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
@@ -969,4 +966,4 @@ export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
 export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, NAMES, computerKey, computerOf, isPath, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };
