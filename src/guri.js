@@ -307,7 +307,9 @@ const headOf = ({ id, author, path, at, content, edited }, named) => [`${content
 /** What a bot reads of the message that another one answers. */
 const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/gm, "> ")}` : "[It answers a message that is not available]";
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}`;
+export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}${answeredIn(message)}`;
+
+const answeredIn = ({ content: { offer } }) => offer?.offered && offer.answer ? `\n[${offer.offered} offered ${offer.to} a task here: ${offer.answer.accepted ? "accepted" : "dismissed"}]` : "";
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
