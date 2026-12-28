@@ -142,6 +142,7 @@ test("another session is closed after a yes, and the ones there are change at on
   await gone("Log out everywhere else");
   await press(ESCAPE);
   await title("Settings › Profile");
+  await chooses("Open sessions");
 });
 
 test("two shortcuts that go together are one row, which asks which one", async () => {
