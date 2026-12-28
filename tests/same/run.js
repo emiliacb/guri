@@ -13,8 +13,8 @@ const LANES = 4; // pages and windows that are open at once: more of them take t
 const ALONE = ["busy"]; // where what a person chooses is kept by the gateway
 
 if (!RUNS) throw new Error("build the window first: plugins/desktop/README.md says how");
+if (!process.env.PICTURES) rmSync(join(ROOT, "dist", "same"), { recursive: true, force: true });
 const PICTURES = process.env.PICTURES ??= join(ROOT, "dist", "same");
-rmSync(PICTURES, { recursive: true, force: true });
 mkdirSync(PICTURES, { recursive: true });
 
 const from = performance.now();
