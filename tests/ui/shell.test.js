@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, clickOn, close, errors, login, mouse, ofPart, open, opens, press, rows, shows, still, value, write } = createBrowser(guri);
+const { cdp, clickOn, close, errors, login, mouse, ofPart, open, opens, press, shows, still, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const has = (selector, text = "") => until(() => value(`[...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility() && one.textContent.includes('${text}'))`), `${selector} with ${text}`);
 const gone = (selector) => until(() => value(`![...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility())`), `no ${selector}`);

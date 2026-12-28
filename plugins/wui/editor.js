@@ -87,10 +87,11 @@ export function createEditor(field, state, on) {
     } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase()) && !(key === "x" && cursor !== field.selectionEnd)) { // that one cuts
       if (!on.control(`ctrl+${key.toLowerCase()}`)) return;
     } else if (metaKey || ctrlKey || (name && (shiftKey || altKey))) return; // of the browser
-    else if (on.press(name ?? key)) {}
-    else if (key === "Enter") submit();
-    else if (key === "ArrowUp" || key === "ArrowDown") look(key === "ArrowUp" ? 1 : -1);
-    else return;
+    else if (!on.press(name ?? key)) {
+      if (key === "Enter") void submit();
+      else if (key === "ArrowUp" || key === "ArrowDown") look(key === "ArrowUp" ? 1 : -1);
+      else return;
+    }
     event.preventDefault();
   });
   field.addEventListener("input", () => {

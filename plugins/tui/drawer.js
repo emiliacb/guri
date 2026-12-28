@@ -5,6 +5,7 @@ import { paint, wrap } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
 
 const DRAWER_ROWS = 10; // commands or channels that it shows at once
+const CHOOSER = 48; // columns of one with its own field
 
 /**
  * What asks for the account that a bot needs. The person writes it where the messages go.
@@ -51,15 +52,19 @@ export function pieceRows(pieces, width, drop) {
   return rows.map((parts) => rowOf(...parts));
 }
 
+const STAYS = { keeps: true, run() {} }; // without them a click there closes the box
+
 /**
  * The items in a box, around the chosen one if there is one. The ones that write an operator are together in one row.
  * @param {{ title: string, help: string, header?: boolean }[]} items
  * @param {number} chosen
  * @param {number} room rows
- * @param {number} width
+ * @param {number} whole columns
  * @param {{ pick: (index: number) => void, move: (step: number) => void }} on
+ * @param {(columns: number) => string} [field] where it is looked for, at the end of the same box, which is then narrower
  */
-export function drawerRows(items, chosen, room, width, on) {
+export function drawerRows(items, chosen, room, whole, on, field) {
+  const width = field ? Math.min(CHOOSER, whole) : whole;
   const inner = width - 4;
   const lines = []; // the items of each row
   let used = inner;
@@ -70,15 +75,23 @@ export function drawerRows(items, chosen, room, width, on) {
     lines.at(-1).push(i);
     used += size;
   });
-  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${paint(90, row.trimStart())}`) : [];
-  const size = Math.min(lines.length, DRAWER_ROWS, room - 2 - said.length); // without the borders
-  if (size < 1 || inner < 10) return [];
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), whole - 2)).map((row) => ` ${paint(90, row.trimStart())}`).slice(0, field ? Math.max(0, room - 5) : undefined) : [];
+  const size = Math.min(lines.length, DRAWER_ROWS, room - (field ? 4 : 2) - said.length); // without the borders
+  if (size < 1 || inner < 10) return field && room > 0 ? [rowOf({ text: field(whole), ...STAYS })] : [];
 
   const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
-  const column = Math.min(Math.max(...items.map(({ title }) => title.length)) + 2, Math.max(20, Math.floor(inner * 0.6)));
-  const line = "─".repeat(width - 2);
+  const hasChecks = items.some(({ checked }) => checked !== undefined);
+  const longest = Math.max(...items.map(({ title }) => title.length)) + (hasChecks ? 4 : 2);
+  const hasHelp = items.some(({ help }) => help);
+  const column = hasHelp ? Math.min(longest, Math.max(20, Math.floor(inner * 0.6))) : inner;
+  /** A border, which says how many there are past it. */
+  const border = (from, to, sign, count) => {
+    const more = count > 0 ? `─ ${sign} ${count} more ` : "";
+    return rowOf({ text: paint(90, `${from}${more}${"─".repeat(Math.max(0, width - 2 - more.length))}${to}`), wheel: on.move, ...STAYS });
+  };
   const rows = lines.slice(first, first + size).map((at) => {
-    const { title, help, header, marks, writes } = items[at[0]];
+    const { title: name, help, header, marks, writes, checked } = items[at[0]];
+    const title = hasChecks && !header ? `${checked ? "✓" : " "} ${name}` : name;
     if (writes) {
       const parts = at.map((i) => ({ text: paint(i === chosen ? 7 : 0, ` ${items[i].title} `), run: () => on.pick(i), wheel: on.move, keeps: true }));
       const rest = " ".repeat(Math.max(0, inner + 2 - parts.reduce((all, { text }) => all + Bun.stringWidth(text), 0)));
@@ -86,11 +99,12 @@ export function drawerRows(items, chosen, room, width, on) {
     }
     /** With the words that were looked for underlined. */
     const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
-    const text = fit(fit(clean(title), column - 2) + "  " + clean(help ?? ""), inner);
+    const text = hasHelp ? fit(fit(clean(title), column - 2) + "  " + clean(help ?? ""), inner) : fit(clean(title), inner);
     const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
-  return [...said, paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
+  const below = lines.length - first - size;
+  return [...said, border("╭", "╮", "↑", first), ...rows, ...(field ? [border("├", "┤", "↓", below), rowOf({ text: `${paint(90, "│")} ${field(inner)} ${paint(90, "│")}`, wheel: on.move, ...STAYS })] : []), border("╰", "╯", "↓", field ? 0 : below)];
 }
 
 /**

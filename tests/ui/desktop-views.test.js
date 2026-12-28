@@ -53,7 +53,7 @@ afterAll(() => desktop.stop());
 test("the links over the channels open a view, and Escape goes back", async () => {
   await press("Routines");
   await sees("check the mail");
-  expect(desktop.nodes().some(({ key: name }) => name === "recent")).toBe(false);
+  expect(desktop.nodes().some(({ key: name }) => name === "start")).toBe(false);
   await key("escape");
   await desktop.isHome();
 });

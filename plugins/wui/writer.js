@@ -24,7 +24,7 @@ export function createWriter(on) {
     const lines = [...mine.root.querySelectorAll(":scope > div > div")];
     const written = mine.editor && !mine.marks ? mine.editor.note.text.split("\n") : [];
     const found = [];
-    for (let at = 0, end = 0; at < written.length; at = end + 1) {
+    for (let at = 0, end; at < written.length; at = end + 1) {
       for (end = at; lines[end]?.classList.contains("rubric-fence"); end++);
       let first = at;
       for (const block of parseMarkdown(written.slice(at, end).join("\n"))) { // two codes can be one after the other
@@ -130,7 +130,7 @@ export function createWriter(on) {
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
       place.replaceChildren(root, mine.copies);
       now = mine;
-      make(now, text);
+      void make(now, text);
     },
     close() {
       now.editor?.close();

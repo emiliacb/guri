@@ -5,7 +5,7 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { glide, rest, slide } from "./motion.js";
-import { ON_ITS_SIDE, phone } from "./phone.js";
+import { ON_ITS_SIDE } from "./phone.js";
 import "./sdk.js";
 
 const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);

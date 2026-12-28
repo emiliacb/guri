@@ -6,7 +6,7 @@ import { PASSWORD, createGateway, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
-const { cdp, close, has, open, press, value, write } = createBrowser(guri);
+const { cdp, close, has, open, value, write } = createBrowser(guri);
 const terminal = createTerminal(guri);
 const desktop = createDesktop(guri);
 const channel = guri.enter("terminal", "emilia");

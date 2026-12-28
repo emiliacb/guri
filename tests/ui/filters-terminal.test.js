@@ -5,7 +5,7 @@ import { DOWN, ESCAPE, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
-const { chooses, click, drag, press, seen, sees } = terminal;
+const { click, drag, press, seen, sees } = terminal;
 const DAY = 86_400_000;
 const kept = async () => (await guri.call("GET /board", {}, { person: "emilia" })).filters.chosen;
 const inOrder = (...names) => until(() => names.every((name, i) => !i || seen().indexOf(name) > seen().indexOf(names[i - 1])), () => `${names} in:\n${seen()}`);
