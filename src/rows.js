@@ -34,9 +34,10 @@ function shownOf(guri, content, reads) {
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 
-/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
+/** Asks the plugins that have the machines of the bots what each one does now, which is kept in `guri.machines`, who can use them and how many there can be. */
 export async function readMachines(guri) {
   try {
+    await guri.hosts.readPeople();
     guri.machines = await guri.call("agent/machines");
     await guri.hosts.readRooms();
     guri.onChange();
