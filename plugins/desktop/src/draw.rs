@@ -16,6 +16,7 @@ use crate::reading;
 use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
+pub mod ends;
 mod sticky;
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
@@ -503,23 +504,7 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
-        if let Some(what) = node.get("scrolled").cloned() {
-            let was = Cell::new(is(node, "far"));
-            let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
-            made = made.scroll_anchor().on_scroll_offset_state(move |ui: &mut Ui, at, tx| {
-                ui.seen = [at.offset[1], at.viewport[1]];
-                if at.offset[1] < 1200.0 {
-                    if let Some(what) = early.take() {
-                        say(json!({ "act": what }));
-                    }
-                }
-                let far = at.max[1] - at.offset[1] > at.viewport[1] / 2.0;
-                if was.replace(far) != far {
-                    say(json!({ "act": what.clone(), "far": far }));
-                }
-                tx.live_only();
-            });
-        }
+        made = ends::scrolled(made, node);
         made = reading::spied(made, node);
         if let Some(what) = node.get("nears").cloned() {
             let was = Cell::new(false);
