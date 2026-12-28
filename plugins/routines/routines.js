@@ -1,7 +1,7 @@
 /**
  * The routines: messages that are written later, once or every so often. Each one is left for later in the channel routines, with its first
  * time in `first`, in UTC, how often in `every`, once or a number of m, h, d or w, `stopped` when it was, and in `to` the conversation
- * where it was asked for. guri writes it again when this plugin says that its time came, and never twice for the same time. One that is `paused` waits.
+ * where it was asked for, or the one with the person that it asks. guri writes it again when this plugin says that its time came, and never twice for the same time. One that is `paused` waits.
  */
 import { Fatal } from "guri";
 
@@ -55,11 +55,15 @@ const wake = ({ dir }) => waits.get(dir)?.(true);
 export async function attend(_, { call }) {
   const now = Date.now();
   const routines = (await call("later/list")).filter(({ content }) => !content.paused);
+  const times = routines.map(({ content }) => timesOf(content, now).next);
   for (const { id, content } of routines) {
     const { last } = timesOf(content, now);
-    if (last) await call("later/again", { id, since: last, name: nameOf(content.text) });
+    if (last) await call("later/again", { id, since: last, name: nameOf(content.text) }).catch((error) => {
+      if (error.status !== 423) throw error;
+      times.push(now + WAIT_MS);
+    });
   }
-  return Math.min(...routines.map(({ content }) => timesOf(content, now).next));
+  return Math.min(...times);
 }
 
 /** service/routines/open */
@@ -90,7 +94,7 @@ function scheduleOf(every, at) {
 const resultOf = ({ end }) => !end ? "not answered yet" : end.failed ? "failed" : "done";
 
 /** A routine as a row of the view, with what is shown beside its conversation when it is open. */
-function rowOf({ id, place, content, runs, agents }) {
+function rowOf({ id, place, content, runs, agents, choices }) {
   const { next } = timesOf(content, Date.now());
   const status = content.paused ? "Paused" : next === Infinity && runs.length ? "Finished" : "Active";
   const what = content.text.replace(/^(@\S+\s+)+/, "");
@@ -107,6 +111,7 @@ function rowOf({ id, place, content, runs, agents }) {
     { name: "text", title: "What it asks", kind: "long", value: content.text },
     { name: "first", title: content.every === "once" ? "When" : "Next time", help: "Year-month-day and hour, like 2027-01-31 09:00, or the hour alone", time: at },
     { name: "every", title: "How often", help: "once, or like every day, every 2 hours or 30m", value: wordsOf(content.every) },
+    { name: "who", title: "Who does it", value: agents[0], choices: choices.map((name) => ({ value: name, title: name })) },
   ];
   return {
     id, title: what, status,
@@ -114,9 +119,9 @@ function rowOf({ id, place, content, runs, agents }) {
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: place } }, stopping],
     beside: {
       channel: place, about: content.text,
-      only: runs.length ? runs.map(({ id: from, end }) => [from, end?.id]) : [[id, id]],
+      only: runs.length ? runs.map(({ id: from, end }) => end?.id ? [from, end.id] : [from]) : [[id, id]],
       groups: [
-        { facts: [["When", when], ...(soon ? [["Next", [{ at: next }]]] : []), ["Agent", agents.join(", ")], ["Status", status]] },
+        { facts: [["When", when], ...(soon ? [["Next", [{ at: next }]]] : []), ["Who", agents.join(", ")], ["Status", status]] },
         { title: "Last runs", facts: runs.slice(-5).reverse().map((run) => [[{ at: run.at }], resultOf(run)]), empty: "It has not run yet" },
       ],
       actions: [
@@ -163,7 +168,7 @@ function checkEvery(every) {
 }
 
 /** PATCH /routines/:id */
-export async function change({ id, text, first, every: written, paused }, who) {
+export async function change({ id, text, first, every: written, paused, who: doer }, who) {
   const { content } = await find(id, who);
   const now = Date.now();
   const every = written === undefined ? undefined : everyOf(written);
@@ -173,7 +178,7 @@ export async function change({ id, text, first, every: written, paused }, who) {
   const moved = often !== content.every || (content.paused && paused === false);
   const { next } = timesOf({ ...content, every: often === "once" ? content.every : often }, now); // once, it does the next one that it had
   const start = first !== undefined ? startOf(first, now, "write a time that has not passed") : moved && next < Infinity ? next : undefined;
-  await who.call("later/change", { id, text, every, paused, first: start === undefined ? undefined : new Date(start).toISOString() });
+  await who.call("later/change", { id, text, every, paused, who: doer, first: start === undefined ? undefined : new Date(start).toISOString() });
   wake(who);
   return {};
 }
@@ -196,15 +201,16 @@ async function end(id, { call, ...who }) {
 export const stop = async ({ id }, who) => ({ text: await end(id, who) });
 
 /** POST /routines */
-export async function write({ first, every: written = "", text = "", stop: id }, who) {
+export async function write({ first, every: written = "", text = "", who: doer, stop: id }, who) {
   if (id !== undefined) return end(id, who);
   if (!first) return textOf(await listOf(who));
   const now = Date.now();
   const at = startOf(first, now);
   const every = everyOf(written);
   checkEvery(every);
-  const routine = await who.call("later/save", { text, first: at, every });
+  const routine = await who.call("later/save", { text, first: at, every, who: doer });
   wake(who);
+  if (routine.asks) return `${describe(routine)}\nIt opens a chat with ${routine.asks} each time, if the one before is done, and whoever is in #${CHANNEL} can read what it asks.${routine.content.paused ? ` It is paused: only a person asks something of another one, so ${who.person} has to resume it in Routines.` : ""}`;
   const { to } = routine.content;
   const where = !to ? `in a channel of its own inside #${CHANNEL}` : to === who.channel ? "in this conversation" : `in the private conversation with ${routine.agent}`;
   const alone = routine.shared ? " There it gets only what it asked and answered before, and not what others write." : "";
