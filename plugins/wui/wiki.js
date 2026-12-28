@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { createWriting, pagesOf } from "/ui.js";
+import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { renameOf, renamesHere } from "/ui.js";
@@ -220,7 +220,7 @@ export function createWiki(app, navigation, on) {
     if (mode !== "preview") top.bar.update();
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link), shownIn(app, content.text)])) {
-      text.replaceChildren(...messageNodes(app, content, previews));
+      text.replaceChildren(...messageNodes(app, content, previews, parsePage));
       for (const link of linkAndEmbed(app, text, previews, { inPage: true })) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
@@ -236,6 +236,11 @@ export function createWiki(app, navigation, on) {
     corner,
     headings,
     mark,
+    /** The line of a block in the field, if that is what is seen. */
+    lineOf(id) {
+      const { page } = center.shown();
+      return field.isReady() && page?.mode !== "preview" ? field.line((blockOf(field.text(), id) ?? blockOf(page.body.text, id))?.at) : undefined;
+    },
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
