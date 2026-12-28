@@ -3,7 +3,7 @@
  *   - t: row, col, text, field, note, which is the field of Rubric, icon, image, table, which has so many `columns`, or part, which is the tree of that name. sides has both sidebars and what is between them, places what one of them has, as `group`s with the `head` of each part, start the button that the header begins with, on the line of a conversation as wide as the `column` of sides, and tools what is at the end of the header: sides.js makes them. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, which is "selection" for where what is selected in the field of Rubric starts, and `scroll`: y, x, or end when it stays at its end.
- *   - its look: fill hover color border edge focused glow sides radius round shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, clips (what goes out of it is not seen), `group` with `hovered` and
+ *   - its look: fill hover color border edge focused glow sides radius round shadow opacity size weight line track mono tabular wrap pretty anywhere mid right cut lines, clips (what goes out of it is not seen), `group` with `hovered` and
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `thick` is how wide the border is, `edge` the one with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner, and its curve is the one of Apple, but in what is `round`: a circle or a capsule. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
  *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, line or card. What leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right, and `lasts` the milliseconds that it, or a line that goes to its place, takes) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
@@ -29,7 +29,7 @@ export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text
 export const linkText = (href, props) => ({ t: "text", runs: [{ s: href, do: ["open", href] }], ...props });
 export const icon = (name, props) => ({ t: "icon", name, size: 16, color: "quiet", ...props });
 export const part = (name, props) => ({ t: "part", name, ...props });
-export const space = (props) => ({ t: "col", grow: 1, ...props });
+export const space = () => ({ t: "col", grow: 1 });
 export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius: 4, round: true, fill: color, ...props });
 
 /** The arrow of what opens in place or a menu: down, and up while that is open. */
@@ -67,13 +67,13 @@ export const act = (name, label, action, props) => iconButton(name, label, actio
 
 const RAISED = "#f4f3f2|#302d29"; // `hover` over `raised`, because the program puts one in the place of the other
 
-/** A button with a text. `lead` goes before it and `after` after it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
-export const button = (label, action, kind = "", { small, lead, after, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
+/** A button with a text. `lead` goes before it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
+export const button = (label, action, kind = "", { small, lead, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
   const color = kind ? "onaccent" : ink;
   return row({
     ...(small ? { h: 26, px: 10, gap: 5, radius: CORNER.small } : { h: 32, px: 13, gap: 7, radius: CORNER.medium }), center: true, sinks: true, role: "button", label, do: action, key: `button ${label}`, shadow: LOW,
     ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
-  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }), after);
+  }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
 };
 
 /** What a message quotes, in a line. A click goes to it, if it is there. */

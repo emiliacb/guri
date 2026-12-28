@@ -81,7 +81,7 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
             Phase::Move => "move",
             Phase::Up => if drag.cancelled() { "back" } else { "up" },
         };
-        say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "down": f64::from(drag.dy), "at": [f64::from(drag.x / drag.w), f64::from(drag.y / drag.h)], "clicks": drag.clicks }));
+        say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "at": [f64::from(drag.x / drag.w), f64::from(drag.y / drag.h)], "clicks": drag.clicks }));
     };
     if let Some(what) = node.get("pull").cloned() {
         made = made.on_drag(follow(what)).cursor(if is(node, "aims") { Cursor::Crosshair } else { Cursor::ResizeEw }).focusable(false).preserve_focus_on_press(true);

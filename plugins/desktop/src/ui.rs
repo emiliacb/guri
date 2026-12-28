@@ -337,7 +337,6 @@ impl Ui {
         say(json!({ "typed": name, "text": text.as_str(), "before": utf16_of(text, field.edit.focus) as i64, "n": field.typed as i64 }));
     }
 
-    /// Does what a line of the plugin says.
     /// One frame of the parts of the sidebars. Says whether the window has to be drawn again.
     pub fn frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         if let (Some(ghost), Some(drag)) = (&self.ghost, tx.active_app_drag()) {
