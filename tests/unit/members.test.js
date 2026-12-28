@@ -78,6 +78,14 @@ test("who made a private channel, an admin in it or the only one left adds peopl
   expect(peopleIn("secret", "leo")).toMatchObject({ leo: true, max: false });
   add("max", "secret", "leo");
   expect(() => add("zoe", "secret", "leo")).toThrow("only who made it");
+
+  leave("max", "secret");
+  guri.people.give("max", "guest", "emilia");
+  guri.addMember("secret", "max"); // a guest is not somebody who is left
+  expect(() => leave("leo", "secret")).toThrow("the last one in #secret who is not a guest");
+  add("zoe", "secret", "leo");
+  leave("leo", "secret");
+  expect(guri.isIn("leo", "secret")).toBe(false);
 });
 
 test("nobody is added inside a private channel that they are not in, nor who has no access anymore", () => {
@@ -173,7 +181,7 @@ test("in a private channel an agent takes nobody out, and its last person stays"
   expect(lastRead()).toContain("only a person can take somebody out");
   expect(guri.isIn("ana", "sales")).toBe(true);
   guri.sessions.remove("ana", "emilia");
-  expect(() => leave("emilia")).toThrow("the last one who can read #sales");
+  expect(() => leave("emilia")).toThrow("the last one in #sales");
   expect(guri.isIn("emilia", "sales")).toBe(true);
 });
 
