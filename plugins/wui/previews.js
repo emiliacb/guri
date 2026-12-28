@@ -4,6 +4,7 @@ import { element } from "./element.js";
 import { createDrawn } from "./embeds.js";
 
 const NEAR = 1_000; // pixels out of the screen
+const KEPT = 30; // previews whose pictures nothing on the page shows
 const VIDEO = /\.(?:mp4|m4v|webm|mov)(?:[?#]|$)/i; // one that looks like a video has its space before, as a picture
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const stills = new Map(); // by the address of a still picture, the one that moves, which takes its place when it is pressed
@@ -21,6 +22,9 @@ addEventListener("click", (event) => {
 
 let rubric; // what draws them
 
+/** The addresses of the images under a node, also the ones in the shadow of a card or of a page inside of another one. */
+const imagesIn = (node) => [...node.querySelectorAll("*")].flatMap((one) => one.shadowRoot ? imagesIn(one.shadowRoot) : one.localName === "img" ? [one.src] : []);
+
 const all = new WeakMap(); // the pages and the messages of an app have the same ones, so nothing is asked twice
 
 export function createPagePreviews(app) {
@@ -30,21 +34,52 @@ export function createPagePreviews(app) {
 
 function create(app) {
   const pictures = new Set(); // the addresses of what arrived, and the only ones that are loaded
+  const arrived = new Map(); // by the address of a preview, the ones of its pictures
+  let cards; // what Rubric draws, which remembers each card
   function keep(type, data) {
     const address = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
     pictures.add(address);
     return address;
   }
+  /** Lets go the pictures that nothing shows since longer ago. Their previews are asked for again when they are seen. */
+  function release() {
+    if (arrived.size <= KEPT) return;
+    const shown = new Set(imagesIn(document));
+    const unseen = [];
+    for (const [address, all] of [...arrived]) {
+      if (!all.some((one) => shown.has(one))) {
+        unseen.push([address, all]);
+        continue;
+      }
+      arrived.delete(address); // the last one that was seen goes last
+      arrived.set(address, all);
+    }
+    for (const [address, all] of unseen.slice(0, -KEPT)) {
+      arrived.delete(address);
+      previews.forget(address);
+      cards = undefined;
+      for (const one of all) {
+        pictures.delete(one);
+        stills.delete(one);
+        URL.revokeObjectURL(one);
+      }
+    }
+  }
+
   const previews = createPreviews(app, {
-    prepare(_, { picture, ...card }) {
+    prepare(of, { picture, ...card }) {
       if (!picture) return card;
       const { type, data, still, width, height } = picture;
       let address = keep(type, data);
+      const all = [address];
       if (still && calm.matches) {
         const moves = address;
         address = keep("image/webp", still);
         stills.set(address, moves);
+        all.push(address);
       }
+      release(); // before this one is among them, as nothing shows it yet
+      arrived.set(of, all);
       return { ...card, picture: address, width, height };
     },
   });
@@ -61,7 +96,6 @@ function create(app) {
     picture: (address) => pictures.has(address) ? address : null,
     drawn: (path) => drawnOf(path),
   };
-  let cards;
 
   function link(node, words) {
     node.classList.remove("rubric");
@@ -92,7 +126,7 @@ function create(app) {
       if (stills.has(card.picture)) Object.assign(image, { className: `${image.className} still`, title: "Press to play" });
       node.replaceChildren(image);
     }
-    else node.replaceChildren(cards.draw(previewPath(address), words, address));
+    else node.replaceChildren((cards ??= new rubric.Cards(null, { ...options, onOther() {} })).draw(previewPath(address), words, address));
   }
 
   const newLink = (address, words) => Object.assign(element("a", "preview", words), { href: address, title: address, target: "_blank", rel: "noreferrer", draggable: false });
@@ -100,7 +134,6 @@ function create(app) {
   /** @param {(change: () => void) => void} [change] does what changes the height of what arrives */
   async function show(node, words, address, change = (does) => does()) {
     if (!rubric) try { rubric = await import("./rubric.js"); } catch { return change(() => link(node, words)); }
-    cards ??= new rubric.Cards(null, { ...options, onOther() {} });
     const isKnown = previews.known(address) !== undefined;
     if (isKnown || !node.classList.contains("frame")) draw(node, words, address);
     if (isKnown) return;
