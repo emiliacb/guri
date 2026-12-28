@@ -1,12 +1,13 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
+import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { CORNER, FLOATING, act, button, col, icon, part, row, text } from "./elements.js";
+import { col, part, row } from "./elements.js";
+import { awayTree, noticeTree } from "./notices.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { FORMAT_KEYS, createFormat } from "./format.js";
@@ -27,6 +28,7 @@ import { createShift } from "./shift.js";
 import { HOME, startTree } from "./start.js";
 import { createStickers } from "./stickers.js";
 import { WIDE, threadTree, workTree } from "./thread.js";
+import { createOwn } from "./workspaces.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -36,18 +38,19 @@ const AROUND = 40; // what it has at its sides
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void, workspaces: any, giveBack: (text: string) => void }} options `giveBack` keeps what comes back to the field once this is closed, when the field is of another workspace
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, saveDownload, address, saved, save }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, giveBack }) {
   const { state } = app;
   const field = {
-    text: () => window.field("draft").text,
+    text: () => closed ? "" : window.field("draft").text,
     before: () => window.field("draft").text.slice(0, window.field("draft").before),
     completes: () => window.hasRubric,
-    set: (words) => window.write("draft", words),
+    set: (words) => closed ? giveBack(words) : window.write("draft", words),
     /** Puts a word where there was the start of one, or where the cursor is. */
     replace(typed, word) {
+      if (closed) return giveBack(word);
       const { text: all, before } = window.field("draft");
       const start = all.slice(0, before - typed.length) + (/^@.*\S$/.test(word) ? `${word} ` : word);
       window.write("draft", start + all.slice(before), start.length);
@@ -69,6 +72,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
+  const own = createOwn({ form, person: () => state.person, workspaces });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier) });
   const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
@@ -125,14 +129,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   function toast() {
     const words = (!app.link && state.notice) || navigation.done();
-    if (!words || navigation.small()?.place) return undefined;
-    return row({ key: "notice", pin: [60, 0, null, 0], center: true, enter: "notice" }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: CORNER.large, middle: false, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: words },
-      !state.notice && row({ pt: 1 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
+    return words && !navigation.small()?.place && noticeTree(words, { isDone: !state.notice });
   }
-
-  /** The line that says that there is no gateway, over everything, so nothing moves. */
-  const awayTree = () => row({ key: "away", pin: [60, 0, null, 0], center: true }, row({ pl: 14, pr: app.link === "lost" ? 6 : 14, h: 36, gap: 12, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: LINK[app.link] },
-    text(LINK[app.link], { size: 13.5, color: "quiet" }), app.link === "lost" && button("Retry", ["retry"], "", { small: true })));
 
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
@@ -151,7 +149,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, small.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */
@@ -166,7 +164,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = navigation.sidebar(where, drawn.asked[where]);
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show }));
     return drawn;
   }
 
@@ -290,7 +288,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     state.notice = "";
     await attaching; // an image that is on its way goes too
     await drawn.toEnd(); // before what follows, which looks at where the person is
-    if (state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
+    if (closed || state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
@@ -374,7 +372,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what === "follow") writing.follow(value, actions.open);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open("", () => [[{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [...own.groups(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => app.computer().host ? navigation.chooseHost() : menu.open(app.computer().lines.join("\n"), () => [], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
@@ -481,6 +479,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
+    else if (name === "shade") settings.shades.pull(more);
     else if (name === "preview") previews.ask(id);
     else if (name === "code") void copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
@@ -538,11 +537,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     hear,
     close() {
       closed = true;
-      places.close();
-      form.close(); // what is written and not saved is of this person
+      for (const one of [places.close, form.close, edits.leave, writing.leave]) one(); // what is written and not saved is of this person
       if (settings.isOpen()) settings.act("leave");
-      edits.leave();
-      writing.leave();
       clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = app.onStartOver = () => {};
       window.send({ menu: [], keys: {} });

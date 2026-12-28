@@ -43,7 +43,7 @@ export const saveKey = ({ call }, agent, secret) => call("secret/save", { name: 
 /** What proves for some minutes that it is the app who asks. */
 export async function signedBy({ call, owner }, agent, { client }) {
   const { text: key } = await call("secret/read", { name: secretOf(agent), owner: true });
-  if (!key) throw new Fatal(`the key of the GitHub App of ${agent} is not here anymore. ${owner} has to disconnect it in the settings, in Agents, and connect it again`);
+  if (!key) throw new Fatal(`the key of the GitHub App of ${agent} is not here anymore. ${owner} has to disconnect it in the settings, in Team, and connect it again`);
   const now = Math.floor(Date.now() / 1_000);
   const text = [{ alg: "RS256", typ: "JWT" }, { iat: now - 60, exp: now + 540, iss: client }].map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).join(".");
   return `${text}.${createSign("RSA-SHA256").update(text).sign(key, "base64url")}`;

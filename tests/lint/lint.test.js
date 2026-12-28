@@ -37,7 +37,7 @@ const screens = files.filter(({ path }) => /^(src|plugins)\/.*\.(js|css|rs)$/.te
 test("the arrow of what opens or closes is the one of src/arrows.js", () => {
   expect(wrong(screens, ({ code }) => /[▸▾▴]|chevron-(down|up)/.test(withoutComments(code)))).toEqual(["plugins/desktop/src/draw/sides.rs"]); // Rune draws the one of a section itself, and frame.rs turns it
   // An arrow to the right goes to another view or to a list at the side.
-  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/calendar.js", "plugins/desktop/chats.js", "plugins/desktop/menu.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js"]);
+  expect(screens.filter(({ code }) => code.includes('"chevron-right"')).map(({ path }) => path).sort()).toEqual(["plugins/desktop/calendar.js", "plugins/desktop/chats.js", "plugins/desktop/menu.js", "plugins/desktop/settings.js", "plugins/wui/chats.js", "plugins/wui/filters.js", "plugins/wui/menu.js", "plugins/wui/settings.js"]);
   expect(wrong(screens.filter(({ path }) => path.startsWith("plugins/wui/") && path !== "plugins/wui/thread.css"), ({ code }) => /\.icon[^{}]*\{[^}]*rotate\(-?90deg/.test(code))).toEqual([]);
 });
 

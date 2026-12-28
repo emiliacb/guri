@@ -67,7 +67,7 @@ test("without a key it says how to get one, and asks Sentry for nothing", async 
 test("a key is tried before it is kept, and no error has it", async () => {
   const give = (key, organization) => emilia.ask("PUT /sentry/account", { key, organization }).catch((error) => error);
   const wrong = await give("sntryu_NOT-A-KEY");
-  expect([wrong.message, wrong.status]).toEqual(["Sentry does not take your key: it is wrong, it expired or somebody took it away. Give another one in Accounts of the settings", 400]);
+  expect([wrong.message, wrong.status]).toEqual(["Sentry does not take your key: it is wrong, it expired or somebody took it away. Give another one in Sentry of the settings", 400]);
   fake.keys.small = ["event:read"];
   expect((await give("small")).message).toContain("That key needs org:read");
   fake.organizations = ["acme", "other"];
@@ -173,7 +173,7 @@ test("a key that can only read says what it lacks, and there is a way back", asy
   await connect(emilia, ["org:read", "event:read"]);
   await emilia.ask("PUT /sentry/shown", { issue: "1", people: true });
   const refused = await emilia.ask("GET /sentry");
-  expect(refused.rows.map(({ text }) => text)).toEqual([undefined, "Your key of Sentry is not allowed to do that. The settings say what it needs, in Accounts"]);
+  expect(refused.rows.map(({ text }) => text)).toEqual([undefined, "Your key of Sentry is not allowed to do that. The settings say what it needs, in Sentry"]);
   await press(emilia, refused.rows[0]);
   expect((await emilia.ask("GET /sentry")).title).toBe("TypeError: 1 is not a function");
   await expect(emilia.ask("PATCH /sentry/issues/1", { status: "resolved" })).rejects.toThrow("not allowed");
