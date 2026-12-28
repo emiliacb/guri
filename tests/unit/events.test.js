@@ -36,13 +36,34 @@ test("a stream starts with who it is for and every row that they see, and then o
   provider.answers = [answer.promise];
   const { id } = await screen.ask("POST /messages", { channel: "terminal", text: "@guri hello" });
   await until(() => screen.of("work").length);
-  expect(screen.of("work")).toEqual([{ id: terminal, waiting: [], bot: "guri", type: "step", busy: true }]);
+  expect(screen.of("work")).toEqual([{ id: terminal, waiting: [], bot: "guri", type: "step", since: expect.any(Number), busy: true }]);
   answer.resolve("hi");
   await until(() => screen.of("work").at(-1).gone);
   const after = screen.events.slice(count);
   expect(after.filter(({ event }) => event === "message").map(({ id: sent, data }) => [sent, data.id, data.author, data.content.text])).toEqual([[id, id, "emilia", "@guri hello"], [id + 1, id + 1, "guri", "hi"]]);
   expect(after.filter(({ event }) => event === "channel").map(({ data }) => [data.path, data.status, data.count])).toEqual([["terminal", "working", 2], ["terminal", undefined, 3]]);
   expect(new Set(after.map(({ event }) => event))).toEqual(new Set(["channel", "work", "message"])); // the agents did not change
+});
+
+test("a row that changes comes with only what changed, and together it is the row that its list gives", async () => {
+  const [screen, other] = [await listen("emilia"), await listen("ana")];
+  for (const one of [screen, other]) one.came.length = 0;
+  const answer = Promise.withResolvers();
+  provider.answers = [answer.promise];
+  await screen.ask("POST /messages", { channel: "terminal", text: "@guri hello again" });
+  await until(() => screen.of("work").some(({ bot }) => bot));
+  answer.resolve("hi again");
+  await until(() => screen.of("work").at(-1).gone);
+  await settle(guri);
+  await until(() => other.of("message").some(({ content }) => content.text === "hi again"));
+  const rows = [screen, other].flatMap(({ came }) => came.filter(({ event }) => event === "channel").map(({ data }) => data));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) for (const field of ["path", "name", "people", "agents", "order"]) expect(row).not.toHaveProperty(field);
+  expect(rows.some(({ without }) => without?.includes("status"))).toBe(true);
+  for (const one of [screen, other]) {
+    const last = new Map(one.of("channel").map((row) => [row.id, row]));
+    expect([...last.values()]).toEqual(await one.ask("GET /channels"));
+  }
 });
 
 test("after a cut a stream gets what it missed, and nothing twice", async () => {
