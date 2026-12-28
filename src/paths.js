@@ -298,7 +298,7 @@ export function createPaths(guri) {
     },
     "PATCH /messages/:id": {
       by: "person bot", params: ["id", "text", "from?"], help: "change a message, also one of somebody else. What it said before is kept, and nobody is told. from is how many versions it had when you read it, 1 if nobody had changed it: if there are more now, yours is not saved",
-      call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody.",
+      call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody. Write it without the two spaces that read puts before each line after the first.",
       run({ id, text, from = 1 }, who) {
         const message = messageOf(id, who);
         if (who.tool) guri.hosts.keepOut(guri.hosts.ofMessage(message), who); // a routine is a message, and what it says is what is done
