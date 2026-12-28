@@ -130,11 +130,11 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-tab:is(.on, .unseen) { color: var(--text) !important; }
 .part-tab .news { flex: none; margin-left: 6px; }
 .part-tab.leaves { position: absolute; top: 0; pointer-events: none; }
-.part-end { position: relative; display: grid; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }
-.part-total { position: absolute; left: 0; font-variant-numeric: tabular-nums; }
-.part-turn { position: absolute; left: 18px; display: grid; opacity: 0; }
+.part-end { position: relative; display: flex; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }
+.part-total { margin-right: 4px; font-variant-numeric: tabular-nums; }
+.part-turn { display: grid; opacity: 0; }
 .together .part-total { display: none; }
-.together .part-turn { left: 2px; }
+.together .part-turn { margin-left: 2px; }
 .full { overflow: hidden; }
 .full .part-tab:has(> .icon) { padding: 0 4px; }
 .full .part-tab.on { flex: 0 1 auto; min-width: 0; }

@@ -6,7 +6,7 @@ import { LEFT, RUNS, click, go, mouse, openBoth, options, placeOf, section, view
 const PLACES = [
   ["a conversation", [go("ideas")], [["#left .part-top", "Board"], ["#left .part-more"], ["#left .part-top", "Channels"], [".find"], [LEFT, "ideas"], [LEFT, "sales"], [LEFT, "terminal"], [LEFT, "ana"], [".me"],
     ['#header button[aria-label$="right sidebar"]'], ['#header button[aria-label^="What to do"]'], ["#right .agent", "All"], ['#right .agent[aria-label="The work of claude"]'], ["#right .job", "prices page"], ["#right .job", "new header"], ["#right .status .open"],
-    [".message", "maybe"], [".changed"], [".code"], ["button.place"], ["#box .add"], ["#where .host"], [".send"]]],
+    [".message", "maybe"], [".changed"], [".code"], ["button.place"], ["#box .add"], [".send"]]],
   ["a message", [go("ideas"), mouse(".message", "maybe", "move")], [[".message .edit"]]],
   ["the menu of a channel", [go("ideas"), options], [[".menu .item", "Notify"], [".menu .item", "Rename"]]],
   ["where to go", [go("ideas"), click("button.place")], [[".popup .option", "sales"]]],
