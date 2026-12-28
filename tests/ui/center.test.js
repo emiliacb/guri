@@ -25,7 +25,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }];
     export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
-    export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+    export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "member", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "member", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   guri.readPaths();
   await terminal.open();
 });
@@ -122,7 +122,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
   expect(listed()).not.toContain("#wiki");
 });
 
-test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
+test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
   await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   await click("Edit");
@@ -132,16 +132,33 @@ test("what is half written in a page waits out of the screen, so v verifies what
   await click("   Lisbon trip"); // the row of the left
   await reads("Lisbon trip");
   await click("   Wiki");
-  await sees("the plan is in Lisbon trip");
-  expect(seen()).not.toContain("half");
+  await sees("Not saved");
+  expect(seen()).toContain("half");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await click("Cancel");
+  await until(() => !seen().includes("half"));
   const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
   await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
   await sees("· Verified by guri, ");
   await press("v");
   await sees("· Verified by emilia, ");
-  await click("Edit");
-  await sees("half");
-  await press(ESCAPE);
+  await click("Lisbon trip", { after: "the plan is in" });
+  await reads("Lisbon trip");
+});
+
+test("a page that is emptied says that there is nothing", async () => {
+  const save = async (text) => {
+    const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+    await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, { person: "emilia" });
+    return page.body.text;
+  };
+  await click("   Wiki");
+  await sees("the plan is in Lisbon trip");
+  const before = await save("");
+  await sees("Nothing here yet");
+  await save(before);
+  await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
 });
@@ -211,7 +228,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await reads("Wiki");
   await press("\x0f");
   await sees("New page inside");
-  expect(seen()).not.toContain("Rename"); // the plugin needs the name of the first one
+  expect(seen()).toContain("Rename");
   await press(ESCAPE);
   await click("Museums", { after: "Board" });
   await reads("Museums");

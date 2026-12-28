@@ -20,9 +20,9 @@ export function createQuotes(guri) {
     return message.id;
   }
 
-  /** Whether everybody who is in a channel can read a message, because a bot can repeat there what it says. */
+  /** Whether everybody who is in a channel can read a message, because a bot can repeat there what it says. A guest only gets into the ones where they are. */
   function isForAll({ path }, where) {
-    return path === where || !guri.isPrivate(path) || guri.agents().every(({ name, model }) => model || !guri.isIn(name, where) || guri.isIn(name, path));
+    return path === where || guri.agents().every(({ name, model }) => model || !(guri.isPrivate(path) || guri.people.isGuest(name)) || !guri.isIn(name, where) || guri.isIn(name, path));
   }
 
   return {
@@ -44,6 +44,7 @@ export function createQuotes(guri) {
     sourceOf: (channel) => sources.get(channel),
     /** Writes in the thread of a message of a channel, which is made with its first answer. In a private conversation it is a chat, and that answer is its goal. @returns {number} its channel */
     thread(text, { channel, author, quote, host }) {
+      if (guri.people.isGuest(author)) throw new Fatal("a guest cannot start a thread: answer in the channel", 403);
       const id = check(quote, channel);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
       const said = text.replace(/^\//, " /"); // it is not a command
@@ -57,8 +58,13 @@ export function createQuotes(guri) {
         return guri.chats.ask(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host, place });
       }
       const path = pathFrom(guri, above, words, "thread");
-      guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } }).channel)();
+      const woken = guri.wakes(said, path, author, id);
+      guri.needAccounts(author, woken);
+      const made = guri.db.transaction(() => {
+        const message = guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } });
+        guri.hosts.explain(message, author, host, woken[0]);
+        return message.channel;
+      })();
       guri.pump();
       return made;
     },

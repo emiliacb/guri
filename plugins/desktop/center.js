@@ -113,7 +113,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.follow(to);
     },
     write() {
-      if (titles.was[2]) writer.beginAt(headingStart(center.shown().page.text.content.text, marked())); // where one was reading
+      if (titles.was[2]) writer.beginAt(headingStart(app.state.half?.[center.shown().page.text.id]?.written ?? center.shown().page.text.content.text, marked())); // where one was reading
       writing.start();
     },
     async done() {

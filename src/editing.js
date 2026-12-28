@@ -2,8 +2,8 @@
  * Changing a message that is already written, in the input. What was written there comes back after. The browser loads this file too.
  */
 
-/** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. */
-export const canEdit = ({ person, edited, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
+/** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. One that is `locked` is of somebody else, for a guest. */
+export const canEdit = ({ person, edited, locked, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !locked && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
 
 /** Whether a message has a sticker that the person does not have. */
 export const canKeep = (app, { content: { sticker } }) => Boolean(sticker) && !app.me().stickers?.some((one) => one.sticker === sticker);
@@ -92,7 +92,7 @@ export function createEditing({ app, field, redraw }) {
       if (mine.sent) return;
       state.notice = "";
       if (text === inField(mine.text)) return this.cancel();
-      if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
+      if (!text.trim() && !mine.save) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
       let problem;
       try {
@@ -116,4 +116,25 @@ export function createEditing({ app, field, redraw }) {
       redraw();
     },
   };
+}
+
+/**
+ * Where the cursor goes when what was written is another text, so it stays in the same words: in its line, if that one is still there.
+ * If not, it keeps its place in what is the same at the start and at the end, which are cut at a space, and in what changed it goes to its
+ * start. So it is never inside an emoji.
+ */
+export function cursorIn(old, next, at) {
+  const [row, column] = ((before) => [before.length - 1, before.at(-1).length])(old.slice(0, at).split("\n"));
+  const [line, lines] = [old.split("\n")[row], next.split("\n")];
+  const [same] = lines.flatMap((one, i) => one === line && line.trim() ? [i] : []).sort((a, b) => Math.abs(a - row) - Math.abs(b - row));
+  if (same !== undefined) return lines.slice(0, same).reduce((sum, one) => sum + one.length + 1, column);
+  let [from, kept] = [0, 0];
+  while (from < old.length && old[from] === next[from]) from++;
+  while (kept < Math.min(old.length, next.length) - from && old.at(-1 - kept) === next.at(-1 - kept)) kept++;
+  if (from < old.length || from < next.length) {
+    while (from && !/\s/.test(old[from - 1])) from--;
+    while (kept && !/\s/.test(old[old.length - kept])) kept--;
+  }
+  if (at <= from) return at;
+  return at >= old.length - kept ? at + next.length - old.length : from;
 }

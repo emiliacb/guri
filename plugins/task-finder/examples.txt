@@ -1,0 +1,1190 @@
+# asks en
+can you send me the contract tomorrow
+could you review my pull request before lunch?
+please book the flights to Rome
+I need you to sign the lease by Friday
+would you mind checking the invoice again?
+hey, can you call the plumber today?
+send me the slides when you get home
+don't forget to pay the electricity bill
+can u print the tickets for tonight
+remember to bring the keys on Monday
+could you please update the budget spreadsheet
+Sam, please water the plants while I'm away
+I need the signed form by 5pm, can you scan it?
+can you take a look at the login bug?
+please forward me the email from the bank
+would you be able to pick up the kids at 4?
+can you ask Laura for the new logo
+make sure you back up the laptop before the trip
+could you drop the package at the post office tomorrow morning
+hey could you fix the typo on the home page
+please don't forget the cake for Saturday
+can you order more paper for the printer?
+let me know the final price by Wednesday please
+could you write the summary of the meeting?
+call me when you land
+can you share the folder with Tom
+please check whether the server is up
+I need you to translate this page into French
+could you confirm the reservation with the hotel?
+can you buy milk on your way back
+when you have a minute, could you test the new build?
+send me your address please
+could you move the meeting to Thursday?
+please return the library books this week
+can you get me the phone number of the dentist
+would you please cancel the gym membership
+text me the code for the front door
+can you prepare the agenda for Monday's call
+please renew the domain before it expires
+hey Kate, can you clean the kitchen before they arrive?
+I'd like you to finish the report by tomorrow
+could you add me to the calendar invite?
+can you upload the photos from the party
+please reply to the client today
+can you help me move the sofa on Sunday
+could you explain the new process to Jim this afternoon
+remind me to call the lawyer tomorrow
+can you please send over the final numbers
+please deploy the fix tonight
+would you mind feeding the cat this weekend
+could you find out how much the repair costs?
+can you check if the shop is open on Sunday
+fill in the form and send it back to me by noon
+please add the logo to the footer
+can you pay the rent today? it is due
+could you look into why the emails are failing
+bring the charger tomorrow please
+can you make a copy of the key for Anna
+please let the team know that the office is closed on Friday
+can you transfer me the money for the dinner
+hi! could you send the measurements of the table?
+need you to approve the expenses before Thursday
+can you put the trash out tonight
+could you give the documents to my brother
+please turn off the heating before you leave
+can you create an account for the new intern?
+could you resend the attachment, it did not open
+please write to the landlord about the leak
+can you proofread my cover letter by tonight
+hey, please grab the parcel from reception
+could you schedule a call with the supplier next week
+can you compare the two quotes and tell me which is better
+please send the invoice to the accountant
+would you pick up my prescription tomorrow?
+can you merge the branch when the tests pass
+could you set up the projector for 10am
+please take the car to the garage on Tuesday
+I need you to call the insurance company
+can you send a reminder to everybody
+could you leave the keys with the neighbour
+ask the bank for the statement, please
+can you record the session for me
+please finish the slides before the demo
+can you reset my password please
+could you get the kids' passports ready for Friday
+just send me the receipt whenever you can
+can you double check the dates of the trip
+please remove my name from the list
+can you draft the reply to the journalist?
+could you bring two chairs tomorrow
+mind checking the oven in ten minutes?
+can you sort out the tickets for the museum
+please measure the window before we buy the curtains
+could you tell Mark to bring the drill
+can you review the draft I sent you
+you need to send the application before midnight
+can you download the statements and send them to me
+hey can you install the update on the tablet
+please answer Julia about the venue
+can you change the password of the wifi today
+could you pass me the notes from class
+please put the meeting in the calendar
+can you check the tyres before the trip
+don't forget to email the school tomorrow
+could you lend me the ladder this weekend
+can you send me a picture of the label
+please close the ticket when it's fixed
+could you go to the bank on Monday
+can you let me have the figures by Tuesday
+can you find the warranty for the fridge
+please sign the permission slip for the school trip
+could you pay the deposit today and tell me when it's done
+can you write down the address for me
+please cancel tomorrow's delivery
+I need you to pick up the cake at 3
+could you check the numbers in the third table
+can you turn on the alarm when you leave
+please book a table for six on Friday
+could you send Mike the login details
+
+# asks es
+me mandás el contrato mañana?
+podés revisar el presupuesto antes del viernes?
+acordate de pagar la luz
+pasame el informe cuando llegues
+che, me pasás el teléfono del plomero?
+necesito que firmes el alquiler hoy
+por favor reservá la mesa para el sábado
+podrías llamar al banco mañana a la mañana?
+no te olvides de traer las llaves
+mandame las fotos del cumple porfa
+fijate si llegó el paquete
+te pido que cierres bien la puerta cuando salgas
+me hacés una transferencia por la cena?
+podés comprar pan cuando vuelvas
+avisale a Lucía que la reunión es a las 5
+hola, podrías enviarme la factura de octubre?
+subí las planillas al drive porfa
+llamá al electricista hoy a la tarde
+podés pasar a buscar a los chicos a las 17?
+me imprimís los pasajes para mañana?
+necesito que me mandes el CV actualizado
+revisá el código del login cuando puedas
+podés corregir el error de la portada?
+dale de comer al gato mientras no estoy
+sacá la basura esta noche
+me confirmás el horario del vuelo?
+podrías traducir este texto al inglés?
+acordate de renovar el seguro antes del lunes
+pedile a Martín la llave del depósito
+me armás un resumen de la reunión?
+che Juan, podés arreglar la impresora?
+mandale el mail al contador hoy
+por favor contestale al cliente
+podés llevar el auto al taller el martes?
+traeme el cargador mañana
+necesito el comprobante, me lo buscás hoy?
+haceme acordar de llamar al médico mañana
+podés cambiar la reunión para el jueves?
+me averiguás cuánto sale el arreglo?
+regá las plantas el fin de semana porfa
+podrías preparar la presentación para el lunes?
+bajá los resúmenes del banco y mandámelos
+fijate por qué no andan los mails
+pagá el alquiler antes del 10
+me prestás la escalera el sábado?
+podés dejarle los papeles a mi hermano?
+hacé una copia de la llave para Ana
+tenés que mandar la solicitud antes de medianoche
+podés sumar a Pedro al grupo?
+porfa cancelá el turno del dentista
+me escribís el texto para la invitación?
+podrías ir al correo mañana?
+probá la versión nueva y contame si anda
+llamame cuando llegues
+pasame tu dirección porfa
+podés ayudarme con la mudanza el domingo?
+decile a Carla que traiga el taladro
+necesito que hables con el proveedor esta semana
+me mandás una foto de la etiqueta?
+podés buscar el remedio en la farmacia?
+mandá la factura al estudio contable
+revisame la carta antes de las 8
+por favor apagá la calefacción antes de salir
+podés comparar los dos presupuestos y decirme cuál conviene?
+comprá los pasajes hoy que mañana aumentan
+me das de alta el usuario del pasante?
+podés poner la reunión en el calendario?
+retirá el pedido por la sucursal mañana
+necesitaría que completes el formulario hoy
+ocupate de la torta para el sábado
+me dejás las llaves con el portero?
+podés preguntar en el colegio por la matrícula?
+mandame el link del documento
+porfa subí el arreglo a producción esta noche
+podrías escribirle al dueño por la humedad?
+cerrá el ticket cuando esté listo
+me reenviás el adjunto? no se abrió
+podés medir la ventana antes de comprar las cortinas
+encargate vos de las bebidas
+anotá los gastos del viaje en la planilla
+me conseguís el número del pintor?
+podés cargar la tarjeta del subte hoy
+devolvé los libros a la biblioteca esta semana
+avisame el precio final antes del miércoles
+necesito que revises las fechas del viaje
+podés mandarle un recordatorio a todos?
+llevá los documentos a la escribanía el lunes
+me sacás turno para la peluquería?
+podrías actualizar la planilla de gastos?
+fijate que quede todo cerrado antes de irte
+me grabás la clase de mañana?
+podés grabar el audio y enviármelo hoy?
+pedí más papel para la impresora
+buscá el pasaporte de los chicos para el viernes
+podés instalar la actualización en la tablet?
+traé dos sillas mañana
+me explicás el proceso nuevo esta tarde?
+hablá con el abogado antes del jueves
+podés borrar mi nombre de la lista?
+necesito que me pases los números finales
+mandame por favor el plano de la casa
+podés limpiar la cocina antes de que lleguen?
+prepará el temario para la reunión del lunes
+me pasás los apuntes de la clase?
+consultá con el gestor lo de la patente
+podés cambiar la clave del wifi?
+armá la lista de invitados y pasámela
+podrías confirmar la reserva del hotel?
+llamá a mamá que te está buscando
+hoy sin falta mandame el recibo firmado
+me depositás la plata del regalo mañana?
+podés chequear las gomas antes del viaje?
+quiero que termines el informe para mañana
+escribile a Julia por el salón
+me contestás el mail de la obra social?
+podés pasar por la ferretería y comprar tornillos?
+no te olvides del regalo de Tomás
+ayudame a mover el sillón el domingo
+te encargo que pases a buscar la ropa de la tintorería
+podés hacer el pedido del súper hoy?
+necesito que entregues el trabajo antes de las 18
+podés firmar la autorización del colegio?
+me mandás los números de la tabla?
+retirame el paquete de la conserjería porfa
+necesito que canceles la entrega de mañana
+poné la alarma cuando te vayas
+reservame un lugar para el jueves
+podés anotar la dirección?
+me guardás el recibo?
+mandale los datos a Miguel hoy
+buscame la garantía de la heladera
+te pido que revises los precios antes del lunes
+encargate de llamar al gasista
+podés pagar la seña hoy y avisarme?
+hacé la reserva para seis personas el viernes
+me firmás la nota del cuaderno?
+acordate de comprar las pilas
+devolveme el libro cuando lo termines
+podrías cerrar la cuenta del banco esta semana?
+escribime el mail para el dueño porfa
+arreglá la canilla del baño antes del sábado
+tenés que llevar la bici a arreglar
+te encargo las entradas para el recital
+avisales a los vecinos del corte de agua
+me pasás en limpio las notas?
+contratá el flete para el domingo
+
+# asks mixed
+me mandás el invoice mañana?
+podés hacer el review del PR antes del lunch?
+che, can you send me el contrato hoy?
+porfa mergeá el branch cuando pasen los tests
+podrías updatear el spreadsheet del budget?
+necesito que hagas el deploy tonight
+me pasás el link del meeting?
+fijate el bug del login please
+can you llamar al plomero tomorrow?
+mandame los slides antes del viernes please
+podés schedulear la call con el cliente?
+subime el logo nuevo al drive asap
+please avisale a Marcos que cambió el meeting
+me hacés un backup del server hoy?
+acordate de mandar el report by Friday
+could you revisar el mail del banco?
+podés testear el build nuevo esta tarde?
+hey, me compartís el folder de fotos?
+necesito el feedback del draft, me lo mandás mañana?
+can you comprar milk cuando vuelvas
+porfa contestá el email del customer today
+agregame al calendar invite del jueves
+podés fixear el typo de la home?
+me armás el deck para el demo del lunes?
+send me la factura de noviembre porfa
+podés chequear los logs del server?
+please traé el charger mañana
+cerrame el ticket cuando esté ready
+could you pasar a buscar a los kids at 5?
+hacé el follow up con el proveedor this week
+me das access al repo?
+podés bookear el hotel para el weekend?
+necesito que firmes el form antes de las 5pm
+pasame el password del wifi please
+can you mandarle el quote a Laura?
+revisá el copy de la landing before Monday
+podrías hacer un quick summary de la call?
+please reservá la mesa for Saturday
+don't forget de pagar el rent
+me resetás el password del mail?
+podés subir el video al channel hoy?
+ask Juan por las llaves del office porfa
+mandale el brief al designer mañana
+can you hacer la transferencia today porfa
+
+# promises en
+I'll send you the report tonight
+I will call the bank tomorrow morning
+I'm going to fix the login bug this afternoon
+don't worry, I'll pay the rent
+I'll take care of the invoice
+I'll bring the drinks on Saturday
+let me check the contract and I'll get back to you tomorrow
+I can pick up the kids at 5
+I'll book the hotel today
+I'm gonna finish the slides before the demo
+sure, I'll review your pull request after lunch
+I'll handle the insurance paperwork
+will send the photos when I get home
+I'll talk to the landlord on Monday
+I promise I'll return the drill this weekend
+ok I'll buy the tickets
+I will prepare the agenda for the call
+I'll drop the package at the post office tomorrow
+yes, I'll clean the kitchen before they arrive
+I'll write the summary of the meeting
+leave the taxes to me, I'll file them this week
+I'll ask Laura about the logo
+I'm on it, will deploy the fix in an hour
+I'll update the spreadsheet by Friday
+I will transfer you the money for the dinner today
+I'll make a copy of the key
+I'll deal with the plumber tomorrow
+got it, I'll order the cake
+I'm going to renew the passport next week
+I'll let the team know about the new date
+I'll have the draft ready by Tuesday
+I'll forward you the email from the school
+okay, I will water the plants while you're away
+I'll cook dinner tonight
+I'll cancel the subscription before it renews
+I'll look into the failing emails this afternoon
+I'll text you the address in five minutes
+I'll get the car fixed on Thursday
+sounds good, I'll set up the call with the supplier
+I'll upload the recording tomorrow
+I will reply to the client today
+I'll take the dog to the vet at 6
+I'm taking care of the visa forms
+I'll print the boarding passes tonight
+sorry for the delay, I'll send the quote first thing tomorrow
+I'll translate the page over the weekend
+I'll put the bins out
+I'll email you the signed form by noon
+I'll try the new build and tell you if it works
+let me book the restaurant for us
+I'll find out how much the repair costs
+I'll drive grandma to the airport on Sunday
+I'll add the logo to the footer now
+alright, I'll speak to the accountant
+I will bring you the charger tomorrow
+I'll merge the branch once the tests pass
+I'll measure the window tonight
+I'll be the one to call the lawyer
+we're out of milk, I'll get some on my way back
+I'll share the folder with Tom
+I'll test the backup on Wednesday
+I'll reset your password in a minute
+I'll finish the translation by the end of the week
+I'll draft the reply to the journalist
+I'll pay you back on Friday
+I'll go to the bank and ask for the statement
+I'll schedule the interview for next week
+I'll wrap the presents tonight
+no problem, I'll pick up the prescription
+I'll proofread your letter before 9
+I'll check the oven in ten minutes
+I'll sort out the museum tickets
+I will remind Julia about the venue
+I'll clean up the test data tomorrow
+I'll leave the keys with the neighbour
+I'll fill in the form and send it back tonight
+I'll sign the lease tomorrow
+I'll install the update on your tablet later today
+I'll read the proposal and send you my comments on Monday
+I'll compare the quotes this evening
+I'll call you tomorrow at 10
+I'll move the meeting to Thursday
+I'll close the ticket when it's deployed
+I'll look for the receipt when I get home
+I'll sign the permission slip tonight
+I'll send Mike the login details now
+I will find the warranty and take a photo of it
+I'll pay the deposit this afternoon
+I'll write down the address for you
+I'm going to cancel the delivery tomorrow
+I'll mow the lawn on Sunday
+I'll fix the tap this weekend
+
+# promises es
+yo me encargo de la factura
+mañana te mando el contrato
+te paso el informe a la noche
+hoy a la tarde llamo al plomero
+me ocupo de la torta para el sábado
+yo llevo las bebidas
+esta noche reviso tu código
+voy a pagar el alquiler mañana
+dale, te transfiero la plata hoy
+quedate tranquilo que yo hablo con el banco
+el lunes te confirmo la reserva
+ahora te mando la dirección
+yo compro los pasajes
+te averiguo el precio y te aviso mañana
+en un rato te paso las fotos
+prometo devolverte el taladro el domingo
+listo, yo saco la basura
+me encargo yo de avisarle a Lucía
+mañana a primera hora te envío el presupuesto
+voy a arreglar el error del login esta tarde
+yo le escribo al dueño por la humedad
+el viernes te llevo los papeles
+perdón la demora, hoy te mando la planilla
+paso a buscar a los chicos a las 5
+bueno, yo reservo el restaurante
+te mando el resumen de la reunión en un rato
+el martes llevo el auto al taller
+yo hago la copia de la llave
+voy a hablar con el proveedor esta semana
+dejame que reviso el contrato y te digo mañana
+mañana te deposito lo del regalo
+sí, yo riego las plantas mientras no estás
+yo cocino esta noche
+le aviso a Pedro que cambió el horario
+a la tarde subo el arreglo a producción
+te llamo mañana a las 10
+me ocupo de renovar el seguro
+voy a preparar la presentación para el lunes
+te consigo el número del pintor
+yo cancelo el turno del dentista
+ahí te reenvío el adjunto
+antes del jueves te entrego el trabajo
+yo me hago cargo de los impuestos
+cuando llegue a casa te busco el comprobante
+el fin de semana traduzco el texto
+hoy imprimo los pasajes
+te corrijo la carta antes de las 9
+yo limpio la cocina antes de que lleguen
+mañana paso por el correo y despacho el paquete
+le pregunto a Laura por el logo y te cuento
+te armo la lista de invitados hoy
+yo hablo con el abogado el lunes
+te hago la transferencia en cinco minutos
+voy a probar la versión nueva a la noche
+no te preocupes, yo pago la luz
+te presto la escalera, te la llevo el sábado
+mañana saco turno en la peluquería
+yo me encargo de comprar el regalo de Tomás
+le mando el mail al contador ahora
+en una hora actualizo la planilla
+te escribo el texto de la invitación esta semana
+yo pongo la reunión en el calendario
+el miércoles firmo el alquiler
+te voy a mandar los números finales mañana
+prometido, el domingo te ayudo con la mudanza
+llevo yo el postre
+voy a la farmacia y te traigo el remedio
+yo le contesto al cliente hoy
+esta tarde mido la ventana
+te cambio la clave del wifi a la noche
+mañana sin falta te paso los apuntes
+me comprometo a terminar el informe el viernes
+yo busco los pasaportes de los chicos
+hoy a última hora cierro el ticket
+yo pido la pizza
+le digo a Carla que traiga las sillas
+dame un rato y te mando el plano
+te confirmo el horario mañana
+yo llevo el perro al veterinario a las 6
+voy a consultar con el gestor lo de la patente
+te grabo la clase del jueves
+mañana les mando el temario a todos
+yo hago el pedido del súper
+termino las diapositivas antes de la demo
+el lunes a la mañana llamo a la obra social
+te dejo las llaves con el portero
+hoy cargo los gastos en la planilla
+me encargo de la reserva del hotel
+después de comer lavo el auto
+te preparo los documentos para el viernes
+mañana devuelvo los libros
+yo reviso los precios y te mando un mail
+voy a pasar por la ferretería mañana
+te mando la foto cuando llegue
+yo firmo la autorización esta noche
+le mando los datos a Miguel ahora
+te guardo el recibo
+voy a buscar la garantía de la heladera hoy
+yo pago la seña esta tarde
+mañana cancelo la entrega
+te reservo un lugar para el jueves
+yo llamo al gasista
+antes del lunes te reviso los precios
+el sábado arreglo la canilla del baño
+me encargo de las entradas para el recital
+yo les aviso a los vecinos
+te paso en limpio las notas mañana
+yo contrato el flete
+el domingo corto el pasto
+me hago cargo de la cuenta de la luz
+antes de las 6 te mando el borrador
+voy a comprar las pilas cuando salga
+te devuelvo el libro la semana que viene
+yo me ocupo de hablar con la inmobiliaria
+en cuanto llegue al trabajo te escaneo el documento
+te completo el formulario y te lo envío hoy
+mañana temprano voy al banco y pido el extracto
+me encargo del asado del domingo
+yo preparo los contratos para la reunión
+
+# promises mixed
+mañana te mando el invoice
+yo me encargo del deploy
+I'll mandarte el contrato tomorrow
+hoy a la noche hago el review de tu PR
+voy a fixear el bug del login this afternoon
+te paso el link en un rato
+don't worry, yo pago el rent
+I'll llamar al plomero mañana
+yo updateo el spreadsheet antes del viernes
+te comparto el folder ahora
+esta tarde mergeo el branch
+sure, te mando los slides tonight
+yo hago el follow up con el cliente
+mañana subo el video al channel
+I'll take care de la factura
+me ocupo del backup del server hoy
+el lunes te doy feedback del draft
+ok yo bookeo el hotel
+te armo el deck para el demo
+en una hora deployo el fix
+I'll pasar a buscar a los kids at 5
+le mando el quote a Laura today
+voy a testear el build nuevo mañana
+yo scheduleo la call con el proveedor
+te reseteo el password en cinco
+tonight te paso el report
+I'll comprar las bebidas para el party
+mañana cierro el ticket del checkout
+yo le escribo al designer por el logo
+te agrego al calendar invite ahora
+hoy termino el draft de la propuesta
+I'm gonna revisar los logs esta noche
+dale, yo me encargo del meeting room
+this week te firmo el form
+te doy access al repo mañana
+yo preparo el agenda de la call del lunes
+let me chequear el budget y te digo mañana
+el viernes te transfiero la plata del dinner
+le aviso al team que cambió el deadline
+voy a hacer el summary de la call today
+
+# no en
+thanks a lot!
+how are you today?
+I already sent you the contract
+did you see the game last night?
+we should have dinner sometime
+let me know if you need anything
+I sent the report yesterday
+she said "can you send me the contract tomorrow"
+do you know where the keys are?
+const send = () => contract.sign(tomorrow);
+if you don't stop singing I'll throw the piano out of the window
+the meeting is tomorrow at 5
+Tom will send the invoice
+have a great weekend
+can you believe it?
+I can't make it tomorrow, sorry
+what time does the shop open?
+happy birthday!!
+I would love to go to Rome
+we are going to the beach on Saturday
+that was really funny
+I paid the bill this morning
+see you tomorrow
+do you want me to call the plumber?
+I'll be late
+the plumber came today and fixed it
+can you hear me?
+it will rain tomorrow
+he asked me to review the contract last week
+no worries, take your time
+npm install && npm run build
+I think the contract is fine
+good luck with the exam tomorrow
+did you pay the electricity bill?
+you can send it whenever you want, no hurry at all
+the server was down for an hour
+who is going to bring the cake?
+maybe we could go hiking on Sunday
+I'll never understand taxes
+sounds good
+thank you for sending the slides
+if I win the lottery I'll buy you a castle
+they will deploy the new version next week
+I finished the slides already
+is the office closed on Friday?
+I used to call her every Sunday
+please, you are too kind
+I'll miss you
+let's have lunch tomorrow
+my flight leaves at 7
+could it be the cable?
+Ana told me that you will send the photos
+what a day!
+the kids are at school until 5
+you should see that movie
+> can you review this before Friday?
+git push origin main
+can I send you the contract tomorrow?
+should I book the hotel?
+I called the bank and they said no
+we could paint the wall blue
+the report is due on Friday
+hope you feel better soon
+will you marry the pizza or just stare at it
+I'm at the dentist, talk later
+I was going to call you but I fell asleep
+you're welcome
+have you signed the lease yet?
+the invoice looks good to me
+would you like some coffee?
+I'll believe it when I see it
+don't worry about it
+please accept my apologies
+he promised to fix the car but never did
+nobody told me that the meeting was cancelled
+if (user.paid) sendInvoice(user);
+the tickets are sold out
+I might go to the gym tonight
+could you sleep last night?
+the bank closes at 3
+I picked up the kids already
+where did you buy that lamp?
+we will see
+my sister is going to paint the house in March
+I wish I could help you move
+call of duty is still the best game
+it was nice to see you today
+the password is in the drawer
+don't send it, I found another copy
+ha, sure, I'll clean the house right after I finish climbing Everest
+I sent you an email about the trip
+when is the deadline?
+we moved the meeting to Thursday
+I could eat a horse
+the new build works great
+can you smell the rain?
+SELECT * FROM invoices WHERE paid = false
+they asked if we can send the documents
+sorry, I can't pick up the kids today
+Laura is taking care of the logo
+I'll think about it
+I'd rather stay home tonight
+you sent me the wrong file yesterday
+how much was the hotel?
+the sign says "please close the door"
+let me know how it goes
+what would you do if I called the police, haha
+good morning, did you sleep well?
+the client replied yesterday
+I'm reading a book about the bank crisis
+TODO: check invoice.total before send()
+I have a call at 4 and another one at 5
+maybe I'll go to the party, not sure
+could be worse
+it looks like the printer is out of paper
+we were planning to visit my parents next week
+if you ever need a ladder I can lend you mine
+keep the change
+I loved the photos from the party
+can you imagine living there?
+he will call you tomorrow
+the contract ends in December
+I'm going to bed, good night
+I'm going to the cinema tonight
+see you at 8 at the station
+that report took me three days
+my boss said "fix the bug by tonight" and left
+which one do you prefer?
+I'll have the soup, thanks
+the dog ate my homework again
+could you ever forgive me, my dear potato
+it's done, I updated the spreadsheet
+are you coming on Saturday?
+we can talk about the budget another day
+don't bother calling them, they are closed
+I would send it if I had it
+take care!
+error: cannot find module "contract"
+I always pay the rent on Mondays
+the package arrived this morning
+I think she will bring the drinks
+nice, thanks for booking the flights
+you have already done enough, thank you
+the song goes "call me maybe"
+do you remember the name of that restaurant?
+I guess I'll survive
+will the shop be open tomorrow?
+she needs to sign the form before Friday
+wait, what?
+can you guess who called me today?
+I need a holiday
+need more coffee
+we need to talk
+ok, I'll wait
+I'll let you know
+the train leaves in ten minutes
+someone has to clean the kitchen, right?
+he can fix anything
+in the film the boy says I will bring you the moon
+last week I had to send twenty invoices
+tomorrow is a holiday
+I'm so tired of this rain
+I hope the plumber comes tomorrow
+yes, I got the email, all good
+all I want is to finish this report and sleep
+the review of the contract went well
+if they call me I'll tell you
+you could call the bank, but it's up to you
+send in the clowns!
+I'll be there at 5
+I'll be back soon
+can you see the sea from there?
+can you feel that?
+can you tell the difference between the two?
+could it be a fever?
+could you hear the music from your house?
+could you believe that ending?
+can I bring you something?
+can we meet tomorrow?
+can I borrow your car?
+will you come to the party?
+will it be ready tomorrow?
+I'll have a coffee
+I'll be fine
+I'll wait for you here
+I'll be home by 8
+I'll never forget that day
+I'll always love that song
+I'll have to see
+I'll be thinking of you
+I'll be at the office all day
+ok I'll stay a bit longer
+I'll have the salad and she will have the fish
+I'll be on holiday next week
+I'm going to the dentist tomorrow
+I'm going to be sick
+I'm going to miss the bus
+I will be 40 next year
+I will survive
+please, not again
+please come in
+please don't worry
+please don't cry
+thanks for calling the bank
+thank you for paying the bill
+have you called the plumber?
+have you finished the report?
+did you book the flights for Friday?
+you could try the other shop, up to you
+you can call me Bob
+they will fix the road next month
+Peter is going to sign the lease tomorrow
+she is going to send the photos
+sorry, I can't review the contract this week
+I won't be able to send the slides today
+maybe I'll buy a new car one day
+I don't think I'll call him
+do you want me to send the slides?
+shall I print the tickets?
+my mother wrote "please buy bread" on the wall
+the email said: please pay the invoice by Friday
+I'll probably stay in tonight
+I'll walk home I think
+I'll have a shower first
+I'll eat something and go to bed
+I'll watch the match at home
+I'll try to sleep a bit
+I'll be busy all morning
+I'll just wear the blue one
+I'll take the train instead
+I'll get used to it
+I'll go for a run later
+I'll tell you the story another day
+I'm making pasta tonight
+I'm going to have a nap
+I'm still at work
+I just woke up
+my phone died again
+this song is great
+we had so much fun yesterday
+her new flat is tiny
+I bought a new jacket
+the food was terrible
+it's too hot to do anything
+what did you think of the film?
+how was your trip?
+my neighbours are so loud
+I can't find my glasses anywhere
+traffic is awful this morning
+oh no, poor thing
+that makes sense
+
+# no es
+gracias, genio!
+cómo andás?
+ya te mandé el contrato
+viste el partido anoche?
+tendríamos que juntarnos un día de estos
+avisame cualquier cosa
+ayer pagué la luz
+me dijo "mandame el contrato mañana" y se fue
+sabés dónde están las llaves?
+if (pago.listo) mandarFactura(pago);
+si seguís cantando te tiro el piano por la ventana
+la reunión es mañana a las 5
+Juan te manda la factura
+buen finde!
+podés creer lo que pasó?
+mañana no puedo, perdón
+a qué hora abre el banco?
+feliz cumple!!
+me encantaría ir a Roma
+el sábado vamos a la playa
+jajaja qué grande
+esta mañana llamé al plomero
+nos vemos mañana
+querés que llame al plomero?
+llego tarde
+vino el plomero y lo arregló
+me escuchás?
+mañana llueve todo el día
+me pidió que revise el contrato la semana pasada
+tranqui, no hay apuro
+el contrato está bien para mí
+suerte en el examen mañana
+pagaste la luz?
+mandalo cuando quieras, no hay drama
+se cayó el servidor una hora
+quién trae la torta?
+capaz vamos a caminar el domingo
+nunca voy a entender los impuestos
+dale, buenísimo
+gracias por mandarme las fotos
+si gano la lotería te compro un castillo
+la semana que viene lanzan la versión nueva
+ya terminé la presentación
+el viernes está cerrada la oficina?
+antes la llamaba todos los domingos
+no hace falta que me pagues
+te voy a extrañar
+almorzamos mañana?
+mi vuelo sale a las 7
+será el cable?
+Ana me dijo que vos mandás las fotos
+qué día!
+los chicos están en el colegio hasta las 5
+tenés que ver esa peli
+> me mandás el informe antes del viernes?
+puedo mandarte el contrato mañana?
+reservo el hotel?
+llamé al banco y me dijeron que no
+podríamos pintar la pared de azul
+el informe se entrega el viernes
+que te mejores pronto
+estoy en el dentista, después hablamos
+te iba a llamar pero me quedé dormido
+de nada
+firmaste el alquiler?
+la factura me parece bien
+querés un café?
+no te preocupes
+perdoname por lo de ayer
+prometió arreglar el auto y nunca lo hizo
+nadie me avisó que se cancelaba la reunión
+se agotaron las entradas
+quizás vaya al gimnasio esta noche
+pudiste dormir anoche?
+el banco cierra a las 3
+ya pasé a buscar a los chicos
+dónde compraste esa lámpara?
+veremos
+mi hermana va a pintar la casa en marzo
+ojalá pudiera ayudarte con la mudanza
+qué lindo verte hoy
+la clave está en el cajón
+no lo mandes, encontré otra copia
+sí claro, y después de limpiar la casa subo el Everest en ojotas
+te mandé un mail por el viaje
+cuándo hay que entregar?
+pasaron la reunión al jueves
+me comería un caballo
+la versión nueva anda bárbaro
+preguntaron si podemos mandar los documentos
+hoy no puedo pasar a buscar a los chicos
+Laura se encarga del logo
+lo voy a pensar
+prefiero quedarme en casa esta noche
+ayer me mandaste el archivo equivocado
+cuánto salió el hotel?
+el cartel dice "por favor cierre la puerta"
+contame cómo te fue
+buen día, dormiste bien?
+el cliente contestó ayer
+tengo una llamada a las 4 y otra a las 5
+capaz voy a la fiesta, no sé
+podría ser peor
+parece que la impresora no tiene papel
+pensábamos visitar a mis viejos la semana que viene
+si necesitás una escalera yo tengo
+quedate con el vuelto
+me encantaron las fotos de la fiesta
+te imaginás vivir ahí?
+él te llama mañana
+el contrato termina en diciembre
+me voy a dormir, buenas noches
+a la noche voy al cine
+nos vemos a las 8 en la estación
+ese informe me llevó tres días
+mi jefe dijo "arreglá el error para hoy" y se fue de vacaciones
+cuál te gusta más?
+yo quiero la sopa
+el perro me comió la tarea
+listo, ya actualicé la planilla
+venís el sábado?
+otro día hablamos del presupuesto
+no los llames que están cerrados
+te lo mandaría si lo tuviera
+cuidate!
+siempre pago el alquiler los lunes
+el paquete llegó esta mañana
+creo que ella trae las bebidas
+qué bueno que reservaste los pasajes
+ya hiciste un montón, gracias
+la canción dice llamame si me necesitás
+te acordás cómo se llamaba ese restaurante?
+mañana abre el negocio?
+ella tiene que firmar el formulario antes del viernes
+pará, qué?
+adiviná quién me llamó hoy
+necesito vacaciones
+necesito un café urgente
+tenemos que hablar
+dale, te espero
+después te cuento
+el tren sale en diez minutos
+alguien tiene que limpiar la cocina, no?
+él arregla cualquier cosa
+la semana pasada mandé veinte facturas
+mañana es feriado
+estoy cansado de esta lluvia
+espero que mañana venga el plomero
+sí, me llegó el mail, todo bien
+lo único que quiero es terminar este informe y dormir
+la revisión del contrato salió bien
+si me llaman te aviso
+podrías llamar al banco, pero como quieras
+andá a cantarle a Gardel
+te mando un abrazo
+mandale saludos a tu vieja
+te mando un beso grande
+fijate vos, qué cosa
+mirá vos!
+no me digas
+a las 5 estoy ahí
+ya vuelvo
+yo también fui a ese colegio
+me encanta cómo cocinás
+ustedes pagan el alquiler los lunes?
+el contador me mandó la planilla ayer
+Pedro va a llevar el auto al taller
+vos me habías pasado el teléfono del pintor
+cuando era chico mi vieja me mandaba a comprar pan
+te paso a contar lo que pasó ayer
+no llegué a comprar los pasajes
+me olvidé de pagar la luz
+si querés te presto la escalera
+yo no pienso pagar esa factura
+hoy me tocó limpiar la cocina
+la planilla de gastos es un desastre
+pasame el mate, dale, que se enfría la historia jaja
+mandame a la luna si querés
+le pregunté a Laura y no sabe nada
+el plomero dijo que viene el martes
+en la película él le dice te voy a buscar el sábado
+SELECT nombre FROM clientes WHERE deuda > 0
+estaba por mandarte el informe y se cortó la luz
+ya está pago el alquiler
+qué paja tener que hacer la mudanza
+me hacés reír
+me hacés mucha falta
+me das risa
+podés venir cuando quieras
+decime si te sirve
+hablamos mañana
+te quiero mucho
+hoy cocinó Martín
+suena bien
+tomá agua que hace calor
+podés ver el mar desde ahí?
+podés sentir eso?
+podés quedarte a dormir si querés
+podés usar mi auto cuando quieras
+podés confiar en mí
+podemos vernos mañana?
+puedo usar tu auto?
+puedo pasar por tu casa mañana?
+podría ser fiebre?
+vas a venir a la fiesta?
+va a estar listo mañana?
+me voy a dormir una siesta
+voy a estar bien
+voy a llegar a casa a las 8
+voy a estar en la oficina todo el día
+voy al dentista mañana
+voy a perder el colectivo
+voy a cumplir 40 el año que viene
+me quedo un rato más
+te espero acá
+te entiendo
+te creo
+te felicito por el trabajo
+te debo una
+te cuento que ayer llovió todo el día
+te queda bien ese color
+me parece bien
+me da igual
+me duele la cabeza
+me encanta la foto que mandaste
+me avisaron que mañana cortan el agua
+me gusta esa canción
+me olvidé de llamar al gasista
+me acordé de comprar las pilas
+gracias por llamar al banco
+gracias por pagar la cuenta
+llamaste al plomero?
+terminaste el informe?
+sacaste los pasajes para el viernes?
+ellos arreglan la calle el mes que viene
+Pedro firma el alquiler mañana
+ella va a mandar las fotos
+perdón, esta semana no llego a revisar el contrato
+hoy no voy a poder mandarte la presentación
+algún día me compro un auto nuevo
+no creo que lo llame
+te mando la presentación o esperás?
+querés que imprima los pasajes?
+mi vieja escribió "comprá pan" en la heladera
+el mail decía: por favor pague la factura antes del viernes
+tenés que probar esa pizza
+tenés que descansar un poco
+tenés razón
+ella tiene que pagar la seña antes del lunes
+hay que ver qué pasa
+andá tranquilo
+dejá, no importa
+quedate en casa si te sentís mal
+fijate que ayer casi pierdo el tren
+imaginate mi cara
+pasala lindo
+disfrutá las vacaciones
+yo creía lo mismo
+yo tampoco fui
+yo opino igual que vos
+yo me quedo en casa hoy
+yo voto por la pizza
+yo trabajo desde casa los viernes
+yo vivo cerca de ahí
+yo no entiendo nada
+yo estaba durmiendo
+me tomo el tren de las 6
+me baño y salgo
+me voy a hacer unos mates
+me compré una campera
+me parece que va a llover
+me quedo a ver el partido
+hoy ceno con mis viejos
+hoy arranqué el gimnasio
+hoy me quedo en casa
+mañana tengo un examen
+mañana trabajo todo el día
+el lunes empiezo las vacaciones
+el finde voy a dormir
+voy a ver una peli
+voy a hacer unos fideos
+voy a mirar el partido
+estoy en el subte
+estoy muerto de sueño
+la comida estaba horrible
+mi vecino pone música a las 3 de la mañana
+la pasamos bárbaro ayer
+cómo te fue en el viaje?
+qué te pareció la peli?
+no encuentro los anteojos
+me contó Sofi que se mudan
+uh, qué bajón
+tiene sentido
+
+# no mixed
+thanks genio!
+ya mandé el invoice
+el meeting es mañana a las 5
+viste el game anoche?
+querés que haga el deploy?
+el PR ya está mergeado
+sorry, mañana no puedo
+el deadline es el viernes
+nice, gracias por el review
+el build está roto desde ayer
+Juan se encarga del deploy
+sabés el password del wifi?
+dale, sounds good
+have a good finde
+capaz vamos al party el sábado
+ya hice el backup del server
+me llegó el mail, all good
+hiciste el review del PR?
+el cliente dijo "send me the invoice" y cortó
+no worries, tranqui
+si gano la lottery te compro un yacht
+let me know cualquier cosa
+estoy en una call, después hablamos
+el team va a hacer el demo el lunes
+qué cool quedó la landing
+fui al gym esta mañana
+te mandé el link ayer
+el feedback del draft fue muy bueno
+do you know dónde es la reunión?
+podemos hacer un brainstorming la semana que viene
+git commit -m "arreglo el login"
+el server se cayó last night
+happy cumple!!
+see you mañana
+me encanta ese software
+cuándo es el release?
+ya updateé el spreadsheet
+we should juntarnos a comer
+el designer me pasó el logo ayer
+hago el deploy ahora o espero?
+no way, qué grande
+el logo nuevo is so cute
+te iba a mandar el report pero se me colgó la laptop
+Laura will mandar las fotos
+el meeting se pasó al jueves
+no hace falta que hagas el backup
+if (deploy.ok) avisar("listo")
+los tests pasan todos los días at 5
+creo que el bug es del browser
+tengo tres meetings mañana, help jaja
+random pero soñé que hacías un deploy en la luna
+can you creer lo que pasó?
+I'll be ahí a las 5
+podés venir al office cuando quieras
+voy a estar en un meeting toda la tarde
+gracias por el update
+hiciste el deploy?
+puedo usar tu laptop?
+el client va a mandar el feedback mañana
+me encanta el logo, great job
+sorry, hoy no llego a hacer el review
+voy a hacer un poco de running
+I'll quedarme en casa hoy
+yo hago home office los viernes
+mañana tengo un workshop todo el día
+me voy al after office
+qué random ese comentario
+I'm muerta de sueño
+estoy super busy hoy

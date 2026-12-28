@@ -195,3 +195,32 @@ test("the settings have it, and what screens get says it, only when there is som
   expect([await option(), channel().host]).toEqual([undefined, undefined]);
   guri.close();
 });
+
+test("Auto goes where it can run, and to the computer of the gateway only when no plugin adds a place", async () => {
+  createFar();
+  expect(guri.hosts.choose("auto", "emilia", { id: guri.channelId("terminal"), path: "/terminal/" })).toBe("far");
+  setFar(undefined);
+  expect(() => guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toThrow("only emilia");
+});
+
+const said = () => guri.find("m.content ->> '$.system' IS NOT NULL").map(({ content }) => content.text);
+
+test("a place of the settings that cannot be used gives way to another one of a plugin, and the conversation says why", async () => {
+  createFar(createGuri, { ...FACTS, "host/shut/run": { ...FACTS["host/far/run"], title: "Shut server", key: { name: "shut-key", title: "key of shut" } } });
+  setHost("shut");
+  provider.answers = ["done"];
+  await post("@guri run it");
+  await settle(guri);
+  expect(guri.find("m.content ->> '$.host' IS NOT NULL").at(-1).content.host).toBe("far");
+  expect(said()).toContain("runs in Far server, as Shut server cannot be used now: the key of shut is missing");
+});
+
+test("with no other one it never goes to the computer of the gateway, and says that nothing runs", async () => {
+  createFar(createGuri, { "host/shut/run": { ...FACTS["host/far/run"], title: "Shut server", key: { name: "shut-key", title: "key of shut" } }, "host/shut/place": FACTS["host/far/place"] });
+  setHost("shut");
+  provider.answers = [[["bash", { command: "echo never" }]], "done"];
+  await post("@guri run it");
+  await settle(guri);
+  expect(guri.find("m.content ->> '$.host' IS NOT NULL").at(-1).content.host).toBe("shut");
+  expect(said()).toContain("cannot run commands, as Shut server cannot be used now: the key of shut is missing, and there is no other place");
+});

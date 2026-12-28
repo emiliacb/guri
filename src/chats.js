@@ -249,13 +249,13 @@ export function createChats(guri) {
     if (guri.attention.isTooLong({ content: { asked } })) throw new Fatal(`${MAX_CHAIN} turns of agents led to this one. Ask the person before you go on`);
   }
 
-  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. */
-  function start(path, author, goal, { text, from, waits = [], to, offered, ...sent }) {
+  /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. With `isLinked` a message there leads to it already. */
+  function start(path, author, goal, { text, from, waits = [], to, offered, isLinked, ...sent }) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
       guri.startGoal(id, goal);
-      guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
+      if (!isLinked) guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits, to, offered } } });
       return id;
     })();
@@ -267,6 +267,7 @@ export function createChats(guri) {
   function ask(path, author, goal, { host, place, mine, ...sent }) {
     const pair = guri.pair(path);
     const { name, model } = pair.find((one) => one.name !== author) ?? pair[0]; // it can be a conversation with oneself
+    if (!model && guri.people.isGuest(name)) throw new Fatal(`${name} is a guest, and does not see private conversations`, 403);
     return start(path, author, goal, { ...sent, ...(model ? { host: guri.hosts.choose(host, author, place) } : { to: mine ? author : name }) });
   }
 
@@ -331,8 +332,8 @@ export function createChats(guri) {
     checkChain(asked);
     const say = (author, said) => guri.dispatch({ channel, author, content: { text: said, sent: true, quiet: true, asked } });
     const row = say(who.bot, text);
-    const only = `${text}\n\n[Added by guri: you are stopped. Answer only this, in words and without using tools. What you were doing goes on later]`;
-    const { text: answer } = await guri.ask(agent, channel, [{ ...row, asks: true, starter: who.starter, host: guri.chats.hostOf(channel), content: { text: only } }], who.signal);
+    const added = "you are stopped. Answer only this, in words and without using tools. What you were doing goes on later";
+    const { text: answer } = await guri.ask(agent, channel, [{ ...row, asks: true, starter: who.starter, host: guri.chats.hostOf(channel), content: { text, added } }], who.signal);
     who.signal?.throwIfAborted();
     if (!answer) throw new Error(`${agent} did not answer in words`);
     say(agent, answer);
@@ -455,8 +456,8 @@ function timeOf(text) {
   return at;
 }
 
-/** The same, from a person. */
-function whenOf(text) {
+/** The same, from a person or a plugin. */
+export function whenOf(text) {
   try { return timeOf(text); } catch ({ message }) { throw new Fatal(message, 400); }
 }
 
@@ -504,7 +505,7 @@ export function chatsPaths(guri) {
       }),
     },
     "POST /channels/:channel/answers": {
-      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent or the person in charge of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
+      by: "member", params: ["channel", "id", "answers", "host?"], help: "answer what the agent or the person in charge of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
       run({ channel: named, id, answers, host }, { person }) {
         const channel = chatOf(named, person);
         const { needs, on, agent } = guri.chats.rowOf(channel);
@@ -521,11 +522,11 @@ export function chatsPaths(guri) {
       },
     },
     "POST /channels/:channel/progress": {
-      by: "person", params: ["channel", "is", "text?", "until?"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
+      by: "member", params: ["channel", "is", "text?", "until?"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
       run: ({ channel, is, text, until }, { person }) => ({ id: guri.chats.move(chatOf(channel, person), person, { is, text: String(text ?? ""), until: is === "waits" ? whenOf(until) : undefined }) }),
     },
     "POST /channels/:channel/archive": {
-      by: "person bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in one with an agent opens it again",
+      by: "member bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in one with an agent opens it again",
       call: "{channel}: cancels chats that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
       run: ({ channel }, who) => who.tool ? guri.chats.archiveOwn([channel].flat(), who) : guri.chats.archive([chatOf(channel, who.person)], who.person) ?? {},
     },
