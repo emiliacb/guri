@@ -22,15 +22,14 @@ export function updateTalk(node, { title, text, fresh }) {
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, part, fresh, agent, progress, progress: { since } = {} }, app) {
-  const isWorking = part === "working";
-  if (!isNew(node, "job", [title, text, part, fresh, agent, agent && app.colorOf(agent), isWorking && since])) return;
+export function updateJob(node, { title, text, live, fresh, agent, progress, progress: { since } = {} }, app) {
+  if (!isNew(node, "job", [title, text, isOver(progress), fresh, agent, agent && app.colorOf(agent), live && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", isOver(progress));
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
-  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : fresh ? newsDot() : "");
+  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since) : fresh ? newsDot() : "");
   acts.replaceChildren(
-    ...(isWorking ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
+    ...(live ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it"),
   );
 }

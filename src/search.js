@@ -1,4 +1,5 @@
 /** What a person finds with some words and operators: what each plugin that finds something has, and the messages. */
+import { partOf } from "./jobs.js";
 import { dayOf, parseQuery } from "./operators.js";
 import { previewOf } from "./quoting.js";
 import { placeName } from "./rows.js";
@@ -52,7 +53,7 @@ function askedBy(pieces, zone) {
  */
 async function placesFor(guri, who, pieces) {
   const views = guri.views();
-  const states = pieces.some(({ name }) => name === "is") ? new Map((await guri.call("GET /channels", {}, who)).map(({ id, progress }) => [id, progress?.state ?? (progress ? "working" : undefined)])) : undefined;
+  const states = pieces.some(({ name }) => name === "is") ? new Map((await guri.call("GET /channels", {}, who)).map(({ id, progress }) => [id, progress && (partOf(progress, who.person) ?? "working")])) : undefined;
   return guri.channelsOf(who.person).filter(({ path }) => guri.isIn(who.person, path)).map(({ id, path }) => ({ id, name: placeName(guri, path, who.person) }))
     .filter(({ id, name }) => viewOf(views, name)?.kind !== "pages" && pieces.every(({ name: operator, value }) => {
       if (operator === "in") return `${plain(name)}/`.startsWith(`${plain(value)}/`);

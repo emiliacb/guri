@@ -79,7 +79,7 @@ function shownIn(messages, opening) {
 }
 
 function tell({ model, jobs }, { id, goal, progress: { state, step, until, needs, result } }, { opening, summary, messages }) {
-  const shown = { last: messages.at(-1)?.at, ...shownIn(messages, opening) };
+  const shown = shownIn(messages, opening);
   if (!model || needs || until || ["todo", "stopped"].includes(state) || messages.at(-1)?.id === opening || (result && result.length <= SHORT)) return shown;
 
   // Without the tool that it uses now, which would make another summary each time.
