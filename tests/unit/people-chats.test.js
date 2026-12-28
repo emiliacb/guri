@@ -99,13 +99,35 @@ test("when its time comes it is to do again", () => {
   setSystemTime(new Date("2030-01-01T08:00Z"));
   ends(start(), "ana", { until: Date.parse("2030-01-01T09:00Z") });
   guri.chats.wake();
-  let shown = 0;
-  const { onChange } = guri;
-  guri.onChange = (...given) => { shown++; return onChange.call(guri, ...given); };
   setSystemTime(new Date("2030-01-01T09:00Z"));
   guri.chats.wake();
   guri.chats.wake();
-  expect([shown, ...stateNow()]).toEqual([1, "todo", "ana", "to do"]);
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  expect(textsIn(PATH).filter((text) => text === "The time that ana waited for came.")).toHaveLength(1);
+});
+
+test("what is asked, done or refused, a question and a time that comes are told only to who they are for", async () => {
+  create();
+  guri.saveAgent({ name: "bea", model: null, password: null });
+  const id = start();
+  const say = (person, is, text, until) => guri.chats.move(id, person, { is, text, until });
+  const told = (person) => guri.find("c.path = ?", PATH).map((message) => guri.attention.reasonFor(person, message) ?? "-").join(" ");
+  say("ana", "started");
+  say("ana", "asks", "which one?");
+  say("ana", "failed", "I have no pen");
+  say("ana", "waits", "", Date.now() + 1);
+  await Bun.sleep(5);
+  guri.chats.wake();
+  expect(guri.attention.tell("ana", guri.lastId())).toBe("time");
+  say("ana", "done", "👍");
+  say("emilia", "reopened");
+  say("emilia", "done");
+  say("ana", "reopened");
+  expect(told("ana")).toBe("asked - - - - time - asked done -");
+  expect(told("emilia")).toBe("- - question refused - - done - - -");
+  expect(told("bea")).toBe("- - - - - - - - - -");
+  guri.attention.setLevel("ana", id, "nothing");
+  expect(told("ana")).not.toMatch(/[a-z]/);
 });
 
 test("the time that a person says comes by itself, and what an agent left waiting for their chat starts when it is done", async () => {
@@ -114,11 +136,8 @@ test("the time that a person says comes by itself, and what an agent left waitin
   const says = (is, more) => guri.paths.get("POST /channels/:channel/progress").run({ channel: id, is, ...more }, { person: "ana" });
   setSystemTime(new Date("2030-01-01T08:59:59.900Z"));
   says("waits", { until: "2030-01-01T09:00" });
-  let shown = 0;
-  const { onChange } = guri;
-  guri.onChange = (...given) => { shown++; return onChange.call(guri, ...given); };
   setSystemTime(new Date("2030-01-01T09:00Z"));
-  await until(() => shown);
+  await until(() => textsIn(PATH).includes("The time that ana waited for came."));
   expect(stateNow()).toEqual(["todo", "ana", "to do"]);
   setSystemTime();
 
@@ -175,7 +194,7 @@ test("asking a person makes a chat of theirs, in their conversation and from a m
   const { emilia, ana } = await enter();
   const { join } = await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" });
   expect(progress("ana")).toMatchObject({ agent: "ana", by: "emilia", state: "todo", on: "ana" });
-  expect(guri.attention.reasonFor("ana", guri.chats.openingOf(join))).toBe("new");
+  expect(guri.attention.reasonFor("ana", guri.chats.openingOf(join))).toBe("asked");
 
   const { id: quote } = await ana.ask("POST /messages", { channel: "@emilia", text: "and the keys?" });
   const thread = await ana.ask("POST /messages", { channel: "@emilia", text: "bring them", quote, thread: true });
