@@ -174,7 +174,11 @@ export function createCenterPage({ node, app, navigation, on }) {
       shown = view;
       if (!isOver) below = view;
       node.className = `page of-${view.kind}`;
-      if (view.kind === "log") drawChanges(log, view);
+      if (view.kind === "log") drawChanges(log, view, { chosen: center.chosen(), open(stop) {
+        center.run(stop);
+        center.forget(); // the mouse opened it, so nothing goes to the next one
+        on.redraw();
+      } });
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
