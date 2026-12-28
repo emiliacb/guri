@@ -234,7 +234,7 @@ async function startAll(account) {
       queue.splice(queue.indexOf(one), 1);
       one.resolve(made);
     } catch (error) {
-      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who).catch(() => false))) continue;
+      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who))) continue;
       if (Object.hasOwn(error, "code") && ["limit_reached", "rate_limited"].includes(error.code)) {
         one.took = false;
         account.refused = { error, until: Date.now() + (error.wait ?? REFUSED_MS) };
