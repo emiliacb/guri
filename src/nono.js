@@ -17,9 +17,30 @@ export const RELEASE = {
   writable: ["/tmp", "/dev/shm"], // what a command can write, besides its home
   files: {
     "linux-x64": ["nono-v0.84.0-x86_64-unknown-linux-musl.tar.gz", "f7266b859dc3c5856788782c4ebbe5d2babd9b81c3acac60568633bae91c196a"],
+    "darwin-x64": ["nono-v0.84.0-x86_64-apple-darwin.tar.gz", "e4f1a453dc85dd5c7778bf495068071498ff108ec7271de4fc7e6336fbd1a586"],
+    "darwin-arm64": ["nono-v0.84.0-aarch64-apple-darwin.tar.gz", "7979b3eeb3d3c13338e55ddeb05a2a9208cd637567c4bc16be28c377cdc5527a"],
     "linux-arm64": ["nono-v0.84.0-aarch64-unknown-linux-gnu.tar.gz", "537361bf7d6d442e393f7879c7dd0867a451141a0f7523857c5da068fe7a5d11"],
   },
 };
+// All that a command can read in macOS besides its home. Its other folders of /private/var have the temporary files of every program of the person.
+const MAC_READ = ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/libexec", "/usr/lib", "/usr/share", "/usr/local/bin", "/usr/local/lib", "/System/Library", "/System/Cryptexes", "/System/Volumes/Preboot/Cryptexes", "/Library/Developer/CommandLineTools", "/opt/homebrew", "/private/etc/ssl", "/dev", "/private/var/db/dyld", "/private/var/db/timezone"];
+const MAC_FILES = ["/private/etc/hosts", "/private/etc/passwd", "/private/etc/group", "/private/etc/protocols", "/private/etc/services", "/private/etc/shells", "/private/etc/profile", "/private/etc/bashrc", "/private/etc/paths"];
+const MAC_GROUPS = ["system_read_macos", "system_write_macos", "user_tools", "homebrew_macos", "dangerous_commands", "dangerous_commands_macos"];
+const DNS = "/private/var/run/mDNSResponder";
+/** What nono leaves open in macOS: the environment of any process of the person, the clipboard, the programs that open others, and the sockets of services like the one of Docker, which run commands outside. */
+const macRules = (home, ports) => [
+  '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
+  '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
+  "(deny process-info* (target others))",
+  "(allow process-info* (target same-sandbox))",
+  '(deny mach-lookup (global-name-prefix "com.apple.pasteboard") (global-name-prefix "com.apple.coreservices") (global-name-prefix "com.apple.lsd"))',
+  `(allow file-read-metadata (literal "/var") (literal "/etc") (literal "/private/var") (literal "/private/var/run") (literal "${DNS}"))`,
+  "(deny network-outbound (remote unix-socket))",
+  `(allow network-outbound (path "${DNS}"))`,
+  `(allow network-outbound (subpath ${JSON.stringify(home)}))`,
+  '(deny network-outbound (remote ip "localhost:*"))',
+  ...ports.map((port) => `(allow network-outbound (remote tcp "localhost:${port}"))`),
+];
 const DOWNLOAD_MS = 60_000;
 const PROXY_MS = 10_000;
 
@@ -87,7 +108,17 @@ async function start(release, folder) {
   // The deny lists of its default are of the home of nono, not of the agent: one inside of a folder that is allowed stops it on Linux.
   // Its list of commands that it refuses, like rm, is not wanted, and a command has to stop what one before started. A socket of a
   // service that is not inside of the sandbox, like the one of systemd, would run a command outside of it.
-  const files = profile("commands", {
+  const mac = process.platform === "darwin";
+  const ports = [];
+  const forMac = () => profile("commands", {
+    extends: undefined, // the default can read and write the temporary files of every program
+    groups: { exclude: MAC_GROUPS },
+    filesystem: { allow: [realpathSync(home), ...release.writable], read: MAC_READ.filter(existsSync), read_file: [node, ...MAC_FILES.filter(existsSync)], write_file: ["/dev/null"] },
+    workdir: { access: "none" },
+    security: { signal_mode: "allow_same_sandbox" },
+    unsafe_macos_seatbelt_rules: macRules(realpathSync(home), ports),
+  });
+  const files = mac ? forMac() : profile("commands", {
     filesystem: { allow: [home, ...release.writable], read: ["/usr", "/etc", "/opt", "/proc", "/sys", "/var/lib"], unix_socket_subtree_bind: [home, ...release.writable] },
     linux: { af_unix_mediation: "pathname" },
     groups: { exclude: ["dangerous_commands", "dangerous_commands_linux"] },
@@ -103,7 +134,13 @@ async function start(release, folder) {
   if (tried.status !== 0) throw new Error(`nono does not start: ${String(tried.stderr ?? tried.error?.message).trim().split("\n").at(-1).slice(0, 200)}`);
 
   const proxies = new Set();
+  /** Lets the commands that start from now reach a port of this computer: in macOS they reach no other. */
+  const reach = (port) => {
+    ports.push(port);
+    if (mac) forMac();
+  };
   return {
+    reach,
     /** The command, and the environment that nono gets with it. */
     wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
     /**
@@ -125,6 +162,7 @@ async function start(release, folder) {
         proxy.stdin.destroy();
         throw new Error("the proxy of nono does not start");
       }
+      reach(port);
       return { url: `http://127.0.0.1:${port}/model`, substitute };
     },
     /** Ends the proxies, which have keys. */

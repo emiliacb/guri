@@ -103,6 +103,7 @@ async function serveApi() {
     reply(answered.status, answered.body);
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  guard?.reach(server.address().port);
   const env = { GURI_URL: `http://127.0.0.1:${server.address().port}`, GURI_TOKEN: token };
   /** Changes the program that is going to run, which loop() reads after it too: what it prints is cleaned of the token. */
   return (program) => {
