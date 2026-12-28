@@ -143,13 +143,17 @@ test("what an agent has is seen when it is opened", async () => {
   await until(() => guri.agent("helper").profile === "It helps");
 });
 
-test("an invitation asks for a yes, and gives a link to copy", async () => {
+test("an invitation says what the role that is chosen can do, and gives a link to copy", async () => {
   await press("section people");
   await press("Invite: Invite somebody");
-  await sees("Whoever can write to an agent");
+  await sees("Invite only who you trust");
+  await press("Their role");
+  await press("Guest");
+  await sees("Only talks in the channels where you add them");
+  expect(shown()).not.toContain("Invite only who you trust");
   await press("save");
   await until(() => shown().includes("/#"), () => shown());
-  expect(shown()).toContain("For somebody new, once and for a day. They");
+  expect(shown()).toContain("For somebody new, as guest, once and for a day. They");
   await press("copy the command");
   expect(said("copy")).toContain("/#");
   const link = desktop.nodes().find(({ runs }) => runs?.[0].do?.[0] === "open").runs[0];

@@ -30,6 +30,10 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(hers).toContain("1 environment");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
+  guri.people.give("ana", "admin", "emilia");
+  expect(await read("ana", "machines")).toContain("for @emilia");
+  guri.people.give("ana", "guest", "emilia");
+  expect(await read("ana", "machines")).toBeUndefined();
   close(guri);
 });
 

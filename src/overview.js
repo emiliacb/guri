@@ -46,11 +46,12 @@ function stops(until) {
   return until && minutes > 0 ? `stops in ${minutes} min if idle` : undefined;
 }
 
-export async function overview(guri, { person }, wanted) {
-  const isOwner = person === guri.owner();
+export async function overview(guri, who, wanted) {
+  const { person } = who;
+  const isAdmin = guri.can(who, "admin");
   const names = new Map(seenBy(guri, person).rows.channel.map(({ id, name }) => [id, name]));
-  const machines = guri.machines.filter((one) => isOwner || one.person === person);
-  const hosts = (isOwner ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
+  const machines = guri.machines.filter((one) => isAdmin || one.person === person);
+  const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
   const channelOf = ({ channel }) => names.get(channel) ?? "a channel that you are not in";
   const isOther = (one) => Boolean(one.person) && one.person !== person;
@@ -65,7 +66,7 @@ export async function overview(guri, { person }, wanted) {
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
     const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
-    return places.filter((place) => isOwner || !place.person || place.person === person).map((place) => {
+    return places.filter((place) => isAdmin || !place.person || place.person === person).map((place) => {
       const title = place.name ? `${place.name}${place.person === person ? "" : ` of @${place.person}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
       for (const one of its) titleOf.set(idOf(one), title);
@@ -78,13 +79,13 @@ export async function overview(guri, { person }, wanted) {
       if (host.name === HERE) map.middle = drawn;
       else (place.here ? inside : map.around).push(drawn);
       return { title, options: [
-        { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
+        { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isAdmin ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
           name: `machines.${idOf(one)}`, type: "meters", title: called(one),
           help: [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),
           meters: metersOf(load.get(keyOf(one))),
         })),
-        ...(place.options ?? []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` })),
+        ...(place.person === person || guri.can(who, "owner") ? place.options ?? [] : []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` })),
       ] };
     });
   }).flat();
@@ -99,13 +100,13 @@ export async function overview(guri, { person }, wanted) {
 
   const asleep = machines.filter(({ state }) => state === "asleep");
   const on = machines.filter(({ state }) => state === "on").length;
-  const limits = isOwner ? hosts.flatMap(({ name, title }) => {
+  const limits = isAdmin ? hosts.flatMap(({ name, title }) => {
     const { turns, starts } = guri.hosts.rooms[name] ?? {};
     return [turns && `${title} takes ${turns} at once`, starts !== undefined && `${Math.max(0, starts)} starts left today in ${title} for agents on their own`].filter(Boolean);
   }) : [];
 
   const alone = hosts.every(({ name }, i) => name === HERE || statuses[i].places?.length === 0); // a computer is still to be added
-  const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
+  const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isAdmin ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
     ...(isDrawn ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),

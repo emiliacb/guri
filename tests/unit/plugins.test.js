@@ -165,7 +165,7 @@ test("a bot can get the list of all the paths", async () => {
   provider.answers = [[["help", { under: "channel" }], ["call", { path: "GET /paths", input: "{}" }]], "done"];
   await say(guri, "@guri what can be done?");
   const [some, all] = provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
-  expect(some).toContain("PATCH /channels/:channel (person bot) {channel?, name?, ");
+  expect(some).toContain("PATCH /channels/:channel (member bot) {channel?, name?, ");
   expect(some).not.toContain("bash/run");
   expect(all.split("\n")).toHaveLength(guri.paths.size);
   expect(all).toContain("model/ask (plugin)");
@@ -287,7 +287,7 @@ test("plugins add to the environment of the commands, and a secret is not in wha
 test("a path with `when` is only there if config.json says so, and gets its settings and its key", async () => {
   const dir = createData();
   const key = { name: "far-key", title: "Far", url: "https://example.com" };
-  addPlugin(dir, "far", "export const show = (_, { settings, key, dir }) => JSON.stringify({ settings, key, dir });", { "far/show": { function: "show", help: "shows it", by: "person", slash: "far", when: "far", key } });
+  addPlugin(dir, "far", "export const show = (_, { settings, key, dir }) => JSON.stringify({ settings, key, dir });", { "far/show": { function: "show", help: "shows it", by: "member", slash: "far", when: "far", key } });
   const guri = createGuri(dir);
   guri.keys["far-key"] = "KEY";
   expect(guri.paths.has("far/show")).toBe(false);
@@ -314,7 +314,7 @@ test("a key with `when` is asked for only if its plugin has that field in config
 
 test("a plugin knows who the owner is and the address of the gateway", async () => {
   const dir = createData();
-  addPlugin(dir, "far", "export const show = (_, { owner, url }) => ({ owner, url });", { "GET /far": { function: "show", help: "shows them", by: "person" } });
+  addPlugin(dir, "far", "export const show = (_, { owner, url }) => ({ owner, url });", { "GET /far": { function: "show", help: "shows them", by: "member" } });
   const guri = createGateway(dir);
   expect(await (await client(guri).login("ana")).ask("GET /far")).toEqual({ owner: "emilia", url: guri.url });
   guri.close();
