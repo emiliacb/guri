@@ -141,7 +141,7 @@ test("in the window only the folders that take the file say so, and it goes wher
   await desktop.login();
   await desktop.press("Files");
   await desktop.sees("report.txt");
-  const taking = () => desktop.nodes().filter(({ takes }) => takes?.[1] === "into").map(({ label }) => label);
+  const taking = () => desktop.nodes().filter(({ takes }) => takes?.[0] === "land into").map(({ label }) => label);
   const { carries, tells } = desktop.nodes().find((node) => node.carries && node.label === "report.txt");
   const says = (step) => desktop.hear({ act: [...tells, step] }); // as the program does
   expect(taking()).toEqual([]);
@@ -152,10 +152,10 @@ test("in the window only the folders that take the file say so, and it goes wher
   expect(await report()).toBe("report.txt");
   await says("start");
   await until(() => taking().length, "they take it");
-  await desktop.hear({ act: [...desktop.nodes().find(({ takes, label }) => takes && label === "work").takes, carries] });
+  await desktop.hear({ act: [...desktop.nodes().find(({ takes, label }) => takes?.[0] === "land into" && label === "work").takes, carries] });
   await says("end");
   await isAt("work/report.txt");
-  await until(() => !desktop.nodes().some(({ carries: one }) => one?.to === "center" && one.id === carries.id), "it is in the closed folder");
+  await until(() => !desktop.nodes().some((node) => node.carries && node.label === "report.txt"), "it is in the closed folder");
 });
 
 test("in the terminal the keys take the file, choose the folder and leave it there", async () => {

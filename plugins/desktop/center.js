@@ -28,8 +28,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
   }
 
   const movesOf = (id) => ({
-    ...(center.canTake(id) && { carries: { to: "center", id }, tells: ["center", "carry", id] }),
-    ...(carried !== undefined && center.takes(carried, id) && { takes: ["center", "into", id] }),
+    ...((center.canTake(id) || shift.canTake(center.rowOf(id) ?? {})) && { carries: { to: "land", id }, tells: ["center", "carry", id] }),
+    ...(carried !== undefined && center.takes(carried, id) && { takes: ["land into", id] }),
   });
 
   async function run(action) {
@@ -86,7 +86,10 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     /** Leaves a row in the one with the id `to`. */
     into: (to, { id }) => void center.moveInto(id, to),
     /** @param {"start" | "end"} step What was left somewhere was said before its end. */
-    carry(id, step) { carried = step === "start" ? id : undefined; },
+    carry(id, step) {
+      carried = step === "start" ? id : undefined;
+      shift.carry(center.rowOf(id) ?? {}, step);
+    },
     day(day) {
       center.forget();
       center.shown().filters.calendar?.pick(day);

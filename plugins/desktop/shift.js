@@ -7,7 +7,7 @@ const landing = (side, front, id, at) => ({ takes: ["land", side, front, id, at]
 
 export function createShift(navigation) {
   const { moving } = navigation;
-  let from; // the part of the row that is carried
+  let from; // the part of the row that is carried, or the center
 
   /** Whether all of a place is for the favorites. Where they are a tab of the part that has the row, only their title is, and the rest puts the row in order. */
   const isAll = (ids) => from === FAVORITES || !ids.includes(from) || moving.isOver();
@@ -21,7 +21,7 @@ export function createShift(navigation) {
     const there = own.findIndex((row) => row.id === on);
     if (there < 0) return moving.leave();
     const next = own[there + (slot > at ? 1 : 0)];
-    if (front === FAVORITES) return moving.leave({ before: next?.channel ?? null });
+    if (front === FAVORITES) return moving.leave({ before: next?.favorite ?? null });
     navigation.click(side, id, { index: next ? rows.indexOf(next) : rows.indexOf(own.at(-1)) + 1 }); // before Favorites goes away, which changes the numbers of the rows
     moving.leave();
   }
@@ -41,8 +41,15 @@ export function createShift(navigation) {
     /** Whether the channel of a part would be a favorite if it is left there. */
     favors: (part) => Boolean(navigation.parts.favors(part)),
     /** The favorite that is in a `slot` of a side, or none for the end. */
-    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.channel ?? null,
+    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.favorite ?? null,
     isCarrying: () => from !== undefined,
+    canTake: moving.canTake,
+    /** The program carries a row of the center, or left it. */
+    carry(row, step) {
+      from = step === "start" ? "center" : undefined;
+      if (from) moving.take(row);
+      else moving.leave();
+    },
     does: {
       land,
       "land in favorites": () => moving.leave({ before: null }),

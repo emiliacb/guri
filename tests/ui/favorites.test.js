@@ -1,9 +1,11 @@
 /** A routine, a file, a folder and a channel in Favorites: they go there with the mouse and with their menu, open from there what they open where they are, and go out. */
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, turnOn } from "../boat.js";
 import { createBrowser } from "../browser.js";
+import { createDesktop } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { serve } from "../../src/server.js";
 import { addRoutine, newPort, until } from "../setup.js";
 
@@ -14,6 +16,7 @@ guri.saveConfig(guri.config = { ...guri.config, server: { listen: `127.0.0.1:${n
 guri.close = serve(guri);
 const browser = createBrowser(guri);
 const { click, gone, has, mouse, still, value } = browser;
+const desktop = createDesktop(guri);
 const who = { ...at(guri), host: "boat" };
 const kept = () => guri.config.sidebars?.emilia?.favorites ?? [];
 
@@ -27,6 +30,7 @@ beforeAll(async () => {
   await browser.login();
 }, 60_000);
 afterAll(async () => {
+  desktop.stop?.();
   await browser.close();
   guri.close();
   boat.close();
@@ -113,4 +117,96 @@ test("they have one order, are there when the page is opened again, and one whos
   await isOrder("report.txt");
   expect(kept()).toHaveLength(2);
   expect(browser.errors).toEqual([]);
+});
+
+async function clear() { for (const favorite of kept()) await guri.call("PATCH /favorites", { favorite, out: true }, { person: "emilia" }); }
+
+/** Where each one is in the window, and what is seen there when it opens. */
+const OTHERS = [
+  { name: "check the mail", link: "Routines", sees: "Last runs" },
+  { name: "report.txt", link: "Files", sees: "Saved in" },
+  { name: "invoices", link: "Files", sees: "Nothing here yet." },
+  { name: "#sales", sees: "sales" },
+];
+const isEmpty = (shown) => until(() => !kept().length, () => `${kept()} in:\n${shown()}`);
+
+describe("in the window", () => {
+  const { hear, nodes, press } = desktop;
+  const isKept = (node) => (node.carries?.column ?? node.do?.[1])?.startsWith?.("favorite") ?? false;
+  const nodeOf = (name, isFavorite) => until(() => nodes().find((node) => node.carries && node.label === name && isKept(node) === isFavorite), () => `${name} in:\n${desktop.shown()}`);
+  /** As the program says it. */
+  async function carry(name, isFavorite, placeOf) {
+    const { carries, tells } = await nodeOf(name, isFavorite);
+    await hear({ act: [...tells, "start"] });
+    await hear({ act: await until(() => placeOf(carries), `where ${name} goes`) });
+    await hear({ act: [...tells, "end"] });
+  }
+  const toFavorites = () => nodes().map(({ under }) => under?.takes).find((takes) => takes?.[0] === "land in favorites");
+  async function choose(name, isFavorite, option) {
+    await hear({ act: (await nodeOf(name, isFavorite)).alt, x: 300, y: 300 });
+    await press(option);
+  }
+
+  beforeAll(async () => {
+    await guri.call("POST /files/folders", { name: "invoices" }, { person: "emilia" });
+    await desktop.open();
+    await desktop.login();
+  });
+  beforeEach(clear);
+
+  test.each(OTHERS)("$name goes to Favorites with the mouse and with its menu, opens from there and goes out", async ({ name, link, sees }) => {
+    const ways = [[() => carry(name, false, toFavorites), () => carry(name, true, () => ["take out"])], [() => choose(name, false, "Add to favorites"), () => choose(name, true, "Remove from favorites")]];
+    for (const [add, takeOut] of ways) {
+      if (link) await press(link);
+      await add();
+      await until(() => kept().length === 1, "it is kept");
+      await press("Board");
+      await hear({ act: (await nodeOf(name, true)).do });
+      await desktop.sees(sees);
+      await takeOut();
+      await isEmpty(desktop.shown);
+    }
+  });
+
+  test("a row goes before the favorite where it is left, whatever that one is", async () => {
+    await press("Files");
+    await choose("report.txt", false, "Add to favorites");
+    const file = kept()[0];
+    const { takes } = await nodeOf("report.txt", true);
+    await carry("invoices", false, (carries) => [...takes, carries, takes[4]]);
+    await until(() => kept().length === 2, "both are kept");
+    expect(kept()[1]).toBe(file);
+    for (const name of ["invoices", "report.txt"]) await choose(name, true, "Remove from favorites");
+    await isEmpty(desktop.shown);
+  });
+});
+
+describe.skipIf(!findProgram())("in the program that draws the window", () => {
+  const drawn = createDesktop(guri, undefined, ["1000", "700"]);
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const spots = async (name) => all((await drawn.ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => ({ x: x + w / 2, y: y + h / 2 }));
+  const isStill = () => until(async () => !(await drawn.ask({ frames: 20 })).moves, "it is still");
+  afterAll(() => {
+    drawn.stop?.();
+    drawn.close();
+  });
+
+  beforeEach(clear);
+
+  test("a file of the center is carried to Favorites", async () => {
+    await drawn.open();
+    await drawn.login();
+    await drawn.press("Files");
+    await drawn.sees("report.txt");
+    await isStill();
+    const { x, y } = (await spots("report.txt")).at(-1);
+    await drawn.ask({ do: "down", x, y });
+    await drawn.ask({ do: "move", x, y: y - 12 });
+    await until(async () => (await spots("Leave it here")).length, "Favorites comes");
+    await isStill();
+    const [there] = await spots("Leave it here");
+    await drawn.ask({ do: "move", ...there });
+    await drawn.ask({ do: "up", ...there });
+    await until(() => kept().length === 1, "it is kept");
+  });
 });
