@@ -207,11 +207,11 @@ test("an agent with a profile that the owner has not accepted says it there, als
   await browser.still();
   await click(".menu .item", "Gateway computer · cannot be used now");
   await until(() => value(`document.body.innerText.includes("${why}")`), "why");
-  await terminal.sees("Gateway computer ▾");
-  await terminal.click("Gateway computer ▾");
-  await terminal.click("cannot be used now");
+  await terminal.sees("Gateway computer cannot be used now ▾");
+  await terminal.click("Gateway computer cannot be used now ▾");
+  await terminal.click("· cannot be used now");
   await terminal.sees("you have not accepted");
   guri.people.accept("guri", "emilia");
   guri.onChange();
-  await until(() => !terminal.seen().includes("computer ▾"), "nothing to choose");
+  await until(() => !terminal.seen().includes("now ▾"), "nothing to choose");
 }, 30_000);
