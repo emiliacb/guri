@@ -582,4 +582,17 @@ test("what is pressed around the field is 44 points, and does not make it taller
   expect(await value('document.querySelector("#box").offsetHeight - document.querySelector("#field").offsetHeight')).toBeLessThanOrEqual(2);
 });
 
+test("what is pressed in a message and in the search is 44 points", async () => {
+  guri.send("```js\n1\n```", { channel: guri.channelId("sales"), author: "emilia" });
+  await visit("sales");
+  await has("#thread .code > .copy-code");
+  const small = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight)).filter((size) => size < 44)`);
+  expect(await small("#thread .copy-code, #thread .message-acts .more")).toEqual([]);
+  await tap('#header [aria-label^="Search"]');
+  await has(".options .operator");
+  expect(await small(".options .option")).toEqual([]);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".places");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
