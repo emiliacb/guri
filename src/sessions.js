@@ -10,21 +10,26 @@ import { seal, unseal } from "./vault.js";
 const SESSION_MS = 30 * 24 * 3_600_000; // without being used
 const INVITE_MS = 24 * 3_600_000;
 const USED_MS = 60_000; // how often a session that is being used says so in the database
-const MAX_WAIT_MS = 30_000; // after many wrong passwords
+const MAX_WAIT_MS = 30_000; // of a session, after many wrong passwords
+const MAX_PAUSE_MS = 4_000; // between two guests, after many wrong passwords of any of them
 const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts short again
-const MAX_IN_LINE = 20; // checks of a password that wait for their turn
+const MAX_IN_LINE = 20; // guests that wait for their turn
+const GUESTS = "guests";
 export const MIN_PASSWORD = 8;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
 /** The key that encrypts what a session keeps. It is not the hash of the token: whoever reads the database must not be able to compute it. */
 const wrapOf = (token) => new Bun.CryptoHasher("sha256", token).update("the key of a session").digest();
 const newSecret = () => randomBytes(32).toString("base64url");
+const anyOf = (list) => list[Math.floor(Math.random() * list.length)];
 
 export class Sessions {
-  /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each name and of each address, and until when they wait */
+  /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each open session and of all the guests, and until when they wait */
   waits = new Map();
   turn = Promise.resolve();
-  inLine = 0;
+  /** @type {{ address: string, run: () => Promise<void>, reject: (error: Error) => void }[]} the guests that wait for their turn */
+  line = [];
+  isServing = false;
   /** @type {(ids: number[]) => void} called with the sessions that were closed */
   onClose = () => {};
 
@@ -37,42 +42,72 @@ export class Sessions {
 
   /** One at a time: hashing a password takes 64 MB, and so does making the key of the accounts. */
   alone(work) {
-    if (this.inLine >= MAX_IN_LINE) throw new Fatal("too many people are logging in. Try again in a moment", 429);
-    this.inLine++;
-    const result = this.turn.then(work).finally(() => { this.inLine--; });
+    const result = this.turn.then(work);
     this.turn = result.catch(() => {});
     return result;
   }
 
+  /** Makes the next try of `key` wait twice as long as the last one, and at most `most`. */
+  fail(key, most) {
+    const times = (this.waits.get(key)?.times ?? 0) + 1;
+    this.waits.set(key, { times, until: Date.now() + Math.min(most, 500 * 2 ** times) });
+  }
+
   /**
-   * Throws if that is not the password of that person, and opens their accounts if it is. Each wrong one makes that name, from
-   * anywhere, and that address, with any name, wait twice as long for the next try. A name waits from before the answer is known,
-   * so many tries at once are one. An address does not: several people can be behind one. Without an address only the name waits.
+   * Throws if that is not the password of that person, and opens their accounts if it is. An open session only waits for its own wrong
+   * ones. A guest is never refused for the ones of somebody else, who can give any name and be behind the same proxy: they wait in line.
    */
-  async verify(name, password, address) {
+  async verify(name, password, { screen, address }) {
     const now = Date.now();
-    const keys = [`name ${name.slice(0, 80)}`, ...(address ? [`address ${address}`] : [])];
-    const fail = (key) => {
-      const times = (this.waits.get(key)?.times ?? 0) + 1;
-      this.waits.set(key, { times, until: Date.now() + Math.min(MAX_WAIT_MS, 500 * 2 ** times) });
-    };
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
-    const until = Math.max(...keys.map((key) => this.waits.get(key)?.until ?? 0));
-    if (until > now) throw new Fatal(`too many tries. Wait ${Math.ceil((until - now) / 1_000)} s and try again`, 429);
-    const checked = this.alone(async () => {
+    const check = () => this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
       const hash = this.guri.agent(name)?.password ?? (this.nobody ??= await Bun.password.hash(newSecret()));
       if (!password || !await Bun.password.verify(String(password), hash)) return false;
       await this.guri.unlock(name, String(password));
       return true;
     });
-    fail(keys[0]); // only once it is in line, or a stranger could fill the memory with names
-    const right = await checked;
-    if (!right) {
-      keys.slice(1).forEach(fail);
-      throw new Fatal("Wrong username or password.", 401);
+    if (!await (screen ? this.checkOpen(`session ${screen.id}`, check) : this.checkInLine(address, check))) throw new Fatal("Wrong username or password.", 401);
+  }
+
+  async checkOpen(key, check) {
+    const left = (this.waits.get(key)?.until ?? 0) - Date.now();
+    if (left > 0) throw new Fatal(`too many tries. Wait ${Math.ceil(left / 1_000)} s and try again`, 429);
+    this.fail(key, MAX_WAIT_MS); // before the answer is known, so many tries at once are one
+    const right = await check();
+    if (right) this.waits.delete(key);
+    return right;
+  }
+
+  /** The guests, one at a time, and slower after each wrong password of any of them. A right one does not end that, or who has an account could guess the others. */
+  checkInLine(address, check) {
+    return new Promise((resolve, reject) => {
+      this.line.push({ address, reject, run: () => check().then((right) => {
+        if (!right) this.fail(GUESTS, MAX_PAUSE_MS);
+        resolve(right);
+      }).catch(reject) });
+      if (this.line.length > MAX_IN_LINE) this.take(this.lanes().reduce((most, lane) => lane.length > most.length ? lane : most)).reject(new Fatal("too many people are logging in. Try again in a moment", 429));
+      if (!this.isServing) this.serveLine();
+    });
+  }
+
+  async serveLine() {
+    this.isServing = true;
+    while (this.line.length) {
+      await Bun.sleep(Math.max(0, (this.waits.get(GUESTS)?.until ?? 0) - Date.now()));
+      await this.take(anyOf(this.lanes())).run();
     }
-    for (const key of keys) this.waits.delete(key);
+    this.isServing = false;
+  }
+
+  /** The line by address, each one with the same chance, so many tries from one address do not leave the others behind. */
+  lanes = () => [...Map.groupBy(this.line, ({ address }) => address).values()];
+
+  /** By chance and not in order: who fills the line again and again would always be first. */
+  take(lane) {
+    const one = anyOf(lane);
+    this.line.splice(this.line.indexOf(one), 1);
+    return one;
   }
 
   /** The key of the accounts of a person, which has to be open, as their session keeps it. */
@@ -85,7 +120,7 @@ export class Sessions {
    * @returns {Promise<{ token: string, person: string }>} the token is what says who they are from now on, and it is not saved
    */
   async open({ name, password, device }, address) {
-    await this.verify(String(name), password, address);
+    await this.verify(String(name), password, { address });
     return this.begin(name, device, true);
   }
 
@@ -128,8 +163,9 @@ export class Sessions {
   }
 
   /** Opens what a person connected, in a session that began without the password. From then on that session opens it, like any other one. */
-  async openAccounts(password, { person, screen, address }) {
-    await this.verify(person, password, address);
+  async openAccounts(password, who) {
+    const { person, screen } = who;
+    await this.verify(person, password, who);
     this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(screen.token, person), screen.id);
   }
 
@@ -181,7 +217,7 @@ export class Sessions {
       guri.unlocked.delete(name);
     } else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
-      await this.verify(name, old, who.address);
+      await this.verify(name, old, who);
     }
     await this.alone(async () => {
       guri.editPassword(name, await Bun.password.hash(String(password)), name);

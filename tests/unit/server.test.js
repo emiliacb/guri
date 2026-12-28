@@ -200,14 +200,12 @@ test("every route answers each one what they can do", async () => {
   await settle(guri);
 });
 
-test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
+test("nothing answers without the password", async () => {
   expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
   await expect(guest.ask("POST /sessions", { name: "emilia", password: "no" })).rejects.toMatchObject({ status: 401, message: "Wrong username or password." });
-  await expect(guest.ask("POST /sessions", { name: "nobody", password: "no" })).rejects.toMatchObject({ status: 429 });
-  await expect(guest.ask("POST /sessions", { name: "emilia", password: PASSWORD })).rejects.toMatchObject({ status: 429 });
   guri.sessions.waits.clear();
   const { token, person, ...more } = await guest.ask("POST /sessions", { name: "emilia", password: PASSWORD });
   expect([person, more, token.length]).toEqual(["emilia", {}, 43]);

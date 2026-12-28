@@ -27,18 +27,19 @@ export const json = (body, status = 200) => Response.json(body, { status });
  * @param {object} where the `unix` file, or the `hostname` and the `port`
  * @param {(request: Request, address: string) => Promise<Response>} answer `address` is where the request comes from
  * @param {() => string[]} [proxies] the addresses of the servers that pass requests on, which say for whom in X-Forwarded-For. Anybody
- *   else could write there the address of another one, to make it wait after wrong passwords. On a file it is this user who asks
+ *   else could write there many addresses, to take the turns of the others to log in. On a file it is this user who asks
  */
 export function listen(where, answer, proxies = () => []) {
   return Bun.serve({
     ...where,
     maxRequestBodySize: 2 * MAX_BODY,
+    idleTimeout: 255, // the most that Bun takes: a login waits for its turn, and nothing is sent meanwhile
     async fetch(request, server) {
       if (Number(request.headers.get("content-length")) > MAX_BODY) return json({ error: "that is too large" }, 413);
       const peer = server.requestIP(request)?.address.replace(/^::ffff:/, "");
       const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1).trim();
       const response = await answer(request, forwarded && (!peer || proxies().includes(peer)) ? forwarded : peer ?? "this computer");
-      if (response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0); // Bun closes a connection that is silent for 10 s
+      if (response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0);
       return response;
     },
   });
