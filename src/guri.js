@@ -54,6 +54,7 @@ import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
 import { byActivity, byTime } from "./rows.js";
+import { EMPTY } from "./pictures.js";
 import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
@@ -315,7 +316,7 @@ export const stateKey = (bot, channel) => `${bot} ${channel}`;
 /** Throws if the input lacks something that a path needs. */
 export function need({ params = [], tool }, input, bot = false) {
   const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
-  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
+  if (missing) throw new Fatal(missing === "data" && input.data === "" ? EMPTY : `"${missing}" is missing`, 400);
 }
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────

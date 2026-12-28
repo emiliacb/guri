@@ -28,7 +28,7 @@ import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
 import { partOf, seenBy } from "./rows.js";
-import { picturesPaths, savePicture } from "./pictures.js";
+import { EMPTY, picturesPaths, savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
@@ -340,6 +340,7 @@ export function createPaths(guri) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
+        if (picture === "") throw new Fatal(EMPTY, 400);
         const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
         const { name, profile } = editAgent({ ...changes, picture: file }, who);
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;

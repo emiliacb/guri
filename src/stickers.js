@@ -9,6 +9,7 @@
 import { deflateSync, inflateSync } from "node:zlib";
 import { Fatal } from "./db.js";
 import { saveImage } from "./gateway.js";
+import { EMPTY } from "./pictures.js";
 
 const SIDE = 512; // pixels. With MAX_BYTES, what the services that have stickers take
 const MAX_BYTES = 100_000;
@@ -155,7 +156,7 @@ export const stickersPaths = (guri, messageOf) => ({
   "POST /stickers": {
     by: "guest", params: ["data?", "name?", "message?"], help: "add a sticker to yours: an image, in base64, with the name that you give it, or the one of a message that you can read, by its id",
     async run({ data, name, message }, who) {
-      if (!data && !message) throw new Fatal('"data" or "message" is missing', 400);
+      if (!data && !message) throw new Fatal(data === "" ? EMPTY : '"data" or "message" is missing', 400);
       if (data) return guri.stickers.add(who.person, name, await guri.stickers.keep(String(data)));
       const { text, sticker } = messageOf(message, who).content;
       if (!sticker) throw new Fatal("that message has no sticker", 400);
