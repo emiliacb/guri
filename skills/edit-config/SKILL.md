@@ -22,6 +22,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 | Field | What it is |
 |---|---|
+| `server.name` | What the screens call this guri, for who has more than one. Without it, its address |
 | `server.listen` | The address and the port of the gateway, `"127.0.0.1:4821"` if it serves the web. `GURI_LISTEN` goes over it |
 | `server.url` | The address that people open, if it is another one, or a list. `GURI_URL` goes over it |
 | `server.proxies` | The addresses of the servers in front that it believes about who asks, `[]` |

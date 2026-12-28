@@ -1,5 +1,5 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
-import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, edge, iconButton, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, dot, edge, iconButton, part, row, text } from "./elements.js";
 import { INSIDE, rowsOf, turn } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
@@ -39,9 +39,9 @@ function groupNode(app, shift, group, list, side, width) {
  * @param {any} app
  * @param {"left" | "right"} side
  * @param {any} list what navigation.sidebar() says
- * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, shift: any }} how `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
+ * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, shift: any, isMenu: boolean, hasNews: boolean }} how `hasNews` says that another workspace has something new, `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
  */
-export function sideTree(app, side, list, { width, moves, over, show, shift, isMenu }) {
+export function sideTree(app, side, list, { width, moves, over, show, shift, isMenu, hasNews }) {
   const { groups, rows, chosen } = list;
   const isLeft = side === "left";
   const made = groups.map((group) => groupNode(app, shift, group, list, side, width));
@@ -51,6 +51,6 @@ export function sideTree(app, side, list, { width, moves, over, show, shift, isM
       pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 10, py: 8, gap: 4, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
-      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
+      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), hasNews && dot("accent", { key: "news of others", label: "Something new in another workspace", role: "status" }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
     !over && edge(side));
 }

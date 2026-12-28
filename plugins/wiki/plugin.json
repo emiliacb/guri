@@ -15,14 +15,14 @@
     "function": "create",
     "by": "member bot",
     "params": ["name", "inside?", "text?"],
-    "help": "create a page of the wiki, or one inside the page with that id, with its text. If it is there already, only its id comes back",
+    "texts": ["name", "text"], "help": "create a page of the wiki, or one inside the page with that id, with its text. If it is there already, only its id comes back",
     "call": "{name, inside?, text?}: makes a page of the wiki with a text in Markdown, or one inside the page whose path you give. Do not write its title again in the text. [[name]] is a link to another page."
   },
   "PATCH /wiki/pages": {
     "function": "save",
     "by": "member bot",
     "params": ["channel?", "text?", "from?"],
-    "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
+    "texts": ["text"], "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
     "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too. A ^id at the end of a block is where links go: leave it there."
   },
   "POST /wiki/pages/mark": { "function": "mark", "by": "member", "params": ["channel", "source", "nth?", "id"], "help": "write the id of a block of a page at its end, so [[page#^id]] goes to it. source is what the block says, and nth which one it is of the ones that say the same. It is no version of the page" },

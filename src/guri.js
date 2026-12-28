@@ -41,10 +41,10 @@ import { createAttention } from "./attention.js";
 import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
+import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
-import { createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -198,7 +198,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
- *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] } }} Whole
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -242,6 +243,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [as] its name as a tool of a bot
  * @property {string} help what it does, in one sentence. One that replaces another keeps the one it had
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional
+ * @property {string[]} [texts] the ones of its input that have to be texts
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
@@ -311,12 +313,6 @@ export { indented, label };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
-
-/** Throws if the input lacks something that a path needs. */
-export function need({ params = [], tool }, input, bot = false) {
-  const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
-  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
-}
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────
 
@@ -732,6 +728,7 @@ export class Guri extends Db {
    * @returns {string} its path
    */
   pathOf(target, author) {
+    if (typeof target !== "string" && typeof target !== "number") throw new Fatal("a channel is its name or its id", 400);
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
       if (!known) throw this.people.missing(author, "that channel is not there anymore");
@@ -965,5 +962,6 @@ export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
-export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, readJson, writeWhole };
+export { both } from "./machines.js";
+export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
+export { Fatal, computerKey, computerOf, need, readJson, writeWhole };
