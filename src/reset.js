@@ -44,7 +44,7 @@ export function resetOption(guri) {
 }
 
 /** Copies the database and the files that are rewritten, takes the folders there, then changes the ones of the core. The database and the folders, all or none. */
-function wipe(guri, owner, copy) {
+function wipe(guri, owner, agents, copy) {
   const { dir } = guri;
   mkdirSync(copy, { mode: 0o700 });
   guri.sql("VACUUM INTO ?", join(copy, "chat.db"));
@@ -70,7 +70,7 @@ function wipe(guri, owner, copy) {
 
     const places = config.sidebars?.[owner]?.places;
     const keys = config.shortcuts?.people?.[owner];
-    Object.assign(config, { channels: {}, agents: undefined, roles: undefined, talks: undefined, sidebars: places && { [owner]: { places } } });
+    Object.assign(config, { channels: {}, agents: config.agents && Object.fromEntries(Object.entries(config.agents).filter(([name]) => agents.includes(name))), roles: undefined, talks: undefined, sidebars: places && { [owner]: { places } } });
     if (config.shortcuts) config.shortcuts.people = keys && { [owner]: keys };
     if (config.defaults?.bots) config.defaults.bots = [BOT]; // the ones of the plugins are added again when it opens
     guri.config = config;
@@ -114,9 +114,9 @@ async function reset(guri, name, person) {
   try {
     await stopped;
     const copy = copyOf(guri.dir);
-    wipe(guri, owner, copy);
-
     const agents = [owner, BOT, ...guri.models.flatMap(({ agent }) => agent ?? [])];
+    wipe(guri, owner, agents, copy);
+
     const failed = [];
     for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
       await guri.call(path, { owner, agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
