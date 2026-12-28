@@ -36,7 +36,7 @@ export async function setup(_, who) {
     ...STEPS.map((one) => step(one)),
     ...sites.map((site, i) => step({ name: `address${i || ""}`, title: i ? "Another address of this guri, for the same place" : "4. Paste this address in the client", help: `In Authorized redirect URIs press Add URI and paste ${site}${CALLBACK}. ${i ? "Only if you open guri there too" : "Then press Create, and keep that page open until step 6: the secret is shown only once. Google can take some hours to know a new address"}` }, "Copy it")),
     { name: "id", type: "write", kind: "line", title: "5. Paste here the client ID", help: "It ends in .apps.googleusercontent.com, and it is not a secret", value: id ?? "", change: { path: "PUT /logins/google/client", field: "id" } },
-    { name: "secret", type: "text", title: "6. Give the client secret to guri", value: hasSecret ? "guri has it" : "Missing", help: "Never here or in a message. Close guri gateway in its terminal with Ctrl+C, open it again, and paste the secret when it asks. Without a keychain, it goes in a variable that the README of this plugin says" },
+    { name: "secret", type: "text", title: "6. Give the client secret to guri", value: hasSecret ? "guri has it" : "Missing", help: "Never in a message. Write it in the field of the client secret, at the top of this page. Without a keychain, it goes in a variable that the README of this plugin says" },
   ];
   return { options };
 }
