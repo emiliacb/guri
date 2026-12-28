@@ -38,6 +38,7 @@ function laneOf(address) {
 }
 
 export class Sessions {
+  #access = new WeakMap();
   /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each open session and of all the guests, and until when they wait */
   waits = new Map();
   /** @type {Map<string, number>} how many times each person lost their access since the gateway opened */
@@ -279,9 +280,15 @@ export class Sessions {
    * @returns {{ removed?: number, since: number }} in milliseconds. `since` is Infinity while nobody has it
    */
   accessOf(name) {
-    const log = name ? this.guri.logOf("agents", name) : [];
-    const lost = log.findLastIndex(({ was }) => was.access);
-    return lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity };
+    const everybody = this.guri.everybody(); // another one after any write to agents
+    const kept = this.#access.get(everybody) ?? new Map();
+    this.#access.set(everybody, kept);
+    if (!kept.has(name)) {
+      const log = name ? this.guri.logOf("agents", name) : [];
+      const lost = log.findLastIndex(({ was }) => was.access);
+      kept.set(name, lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity });
+    }
+    return kept.get(name);
   }
 
   /** When the people of a private conversation got their names, or only `reader`: what is older there is of who had a name before. 0 for any other channel. */
@@ -292,9 +299,10 @@ export class Sessions {
 
   /** Whether a chat inside a private conversation began after `name` got theirs. */
   isTheirs(path, name) {
-    if (path.split("/").length === 2) return true;
-    const [{ at }] = this.guri.sql("SELECT min(m.at) AS at FROM messages m JOIN channels c ON c.id = m.channel WHERE c.path = ?", path);
-    return at === null || at >= this.sinceOf(path, name);
+    const since = path.split("/").length > 2 && this.sinceOf(path, name);
+    if (!since) return true;
+    const [first] = this.guri.sql("SELECT at FROM messages WHERE channel = (SELECT id FROM channels WHERE path = ?) ORDER BY id LIMIT 1", path);
+    return !first || first.at >= since;
   }
 
   /** reduce() of turns.js, without what is of who had a name before, also what a bot already knew when the name changed hands. */

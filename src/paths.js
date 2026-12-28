@@ -105,8 +105,8 @@ export function createPaths(guri) {
     const words = String(wanted).toLowerCase().split(/\s+/).filter(Boolean);
     const isHeard = heardAlone(guri, { bot, channel }, work.rows);
     const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-      .filter((row) => visible.includes(row.path) && row.at >= guri.sessions.sinceOf(row.path) && (!isHeard || isHeard(row)))
-      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
+      .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
+      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)) && row.at >= guri.sessions.sinceOf(row.path));
 
     return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
   }

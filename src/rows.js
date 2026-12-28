@@ -116,7 +116,8 @@ export function seenBy(guri, person) {
   const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
-  const shown = (messages) => messages.filter(({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person))
+  const isSeen = ({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person);
+  const shown = (messages) => messages.filter(isSeen)
     .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
@@ -138,7 +139,7 @@ export function seenBy(guri, person) {
     /** As messages(), but only the last `most` of them, or with `first` the first ones. Only those are read. */
     page: (where, values, most, first) => shown(guri.find(`m.id IN (SELECT m.id FROM messages m WHERE m.content ->> '$.text' IS NOT NULL AND (${where}) ORDER BY m.id ${first ? "" : "DESC"} LIMIT ${most})`, ...values)),
     /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
-    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
+    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], { ...which, test: isSeen })),
   };
 }
 

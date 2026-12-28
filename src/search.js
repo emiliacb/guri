@@ -66,7 +66,7 @@ async function placesFor(guri, who, pieces) {
 
 /** The last messages that have the words, which is what a message needs when there are operators. */
 function messagesWith(guri, person, places, words, test) {
-  const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test }).filter(({ path, at }) => at >= guri.sessions.sinceOf(path, person)).reverse();
+  const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test: (message) => message.at >= guri.sessions.sinceOf(message.path, person) && test(message) }).reverse();
   return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, previewOf(content.text).replace(/\s+/g, " ")), where: author, at }));
 }
 
