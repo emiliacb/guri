@@ -357,6 +357,18 @@ test("only an admin adds a guest and never a bot, a guest leaves alone, and an a
   expect(["emilia", "ana", "bea", "gus"].map((name) => guri.isIn(name, "plans"))).toEqual([true, false, true, false]);
 });
 
+test("nobody leaves something for a guest to do, and what they had to do is not asked once they are one", async () => {
+  const guri = await gateway();
+  const save = (who) => guri.call("POST /routines", { first: "09:00", every: "once", text: "send the hours", who }, { person: "emilia" });
+  await expect((async () => save("gus"))()).rejects.toThrow("emilia cannot ask gus for something");
+  await save("ana");
+  const [{ id, choices }] = guri.later.list("routines", { person: "emilia" });
+  expect([choices.includes("bea"), choices.includes("gus")]).toEqual([true, false]);
+  guri.people.give("ana", "guest", "emilia");
+  guri.later.again("routines", { id, name: "hours", since: 0 });
+  expect(guri.channels().filter((path) => path.startsWith("ana/emilia/"))).toEqual([]);
+});
+
 test("what somebody left for later does not run once they are a guest", async () => {
   const guri = await gateway();
   await guri.call("POST /routines", { first: "09:00", every: "once", text: "@guri call the bank" }, { person: "ana" });
