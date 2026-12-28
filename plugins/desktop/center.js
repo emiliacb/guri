@@ -1,10 +1,10 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, headingStart, placeBefore } from "guri/ui";
+import { addressOf, headingStart, placeBefore, partId } from "guri/ui";
 import { placesRows } from "./column.js";
 import { clearButton, filterBar, filterRows } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
-import { besideTree, boardTree, listTree, logTree, placesTree, profileTree, titled } from "./views.js";
+import { besideTree, boardTree, listTree, changeKey, logTree, placesTree, profileTree, titled } from "./views.js";
 
 const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
@@ -53,8 +53,7 @@ export function createCenter({ app, window, navigation, column, menu, form, form
         save({ titlesClosed: isClosed = !isClosed });
         return redraw();
       }
-      const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title }, i) => ({ title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
     profile: (name) => center.openProfile(name),
@@ -66,6 +65,11 @@ export function createCenter({ app, window, navigation, column, menu, form, form
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
     },
     fold: (id) => center.run(id),
+    /** Shows the lines of a folded part that was pressed. */
+    lines(id, part) {
+      center.run(partId(id, part));
+      center.forget();
+    },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
     day(day) {
@@ -147,7 +151,8 @@ export function createCenter({ app, window, navigation, column, menu, form, form
     seen() {
       const id = center.seen();
       const { columns, rows } = center.shown() ?? {};
-      return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows && !state.center?.log ? `row ${id}` : id;
+      if (state.center?.log) return changeKey(id);
+      return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows ? `row ${id}` : id;
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
@@ -170,7 +175,7 @@ export function createCenter({ app, window, navigation, column, menu, form, form
         return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, room, isClosed, read: at, was: titles.was,
           retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }) });
       }
-      if (view.kind === "log") return logTree(app, view, center.chosen());
+      if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
       if (view.kind === "places") return placesTree(view, () => placesRows(app, navigation.sidebar("column", true), room));
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());

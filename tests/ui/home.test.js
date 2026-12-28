@@ -58,8 +58,8 @@ test("in the page a message without a place is kept, the place says that it is m
   const input = () => value('(({ ariaInvalid, ariaLabel, value }) => [ariaInvalid, ariaLabel, value])(document.activeElement)');
   expect(await input()).toEqual(["true", "A channel is missing", ""]);
   const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width, height }) => ({ top, bottom, left, width, height }))(document.querySelector(one).getBoundingClientRect())))');
-  expect([list.bottom <= seek.top && seek.top - list.bottom < 2, list.width, list.left]).toEqual([true, seek.width, seek.left]); // the list and its field are one box
-  expect(Math.abs(seek.top + seek.height / 2 - at.top - at.height / 2)).toBeLessThan(2); // the name is what is written in
+  expect(list.bottom).toBeLessThan(seek.top); // the list ends over the line of the bar
+  expect(seek).toEqual(at); // the name is what is written in
   await press("Escape");
   await gone(".missing");
   expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "Choose a place"]);
@@ -121,7 +121,7 @@ test("in the window it is the same", async () => {
   await write("from the window");
   await desktop.press("send");
   await until(() => focus() === "find", "the place has the keys");
-  expect(nodes().find((node) => node.key === "find").label).toBe("A channel is missing");
+  expect(nodes().find((node) => node.key === "find")).toMatchObject({ label: "A channel is missing", color: "bad" });
   expect(text("draft")).toBe("from the window");
   await key("escape");
   await until(() => focus() === "draft", "the text has them again");
@@ -229,8 +229,8 @@ test("in the terminal the field stays with a name that nobody has, and with few 
   await terminal.sees("Enter goes");
   await terminal.press("@nobody");
   await terminal.sees("Nothing has that name");
-  expect(terminal.seen()).toContain("│ @nobody");
+  expect(terminal.seen().split("\n").at(-1)).toContain("@nobody ▴");
   terminal.screen.terminal.resize(100, 6);
-  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody") && !row.includes("│ @nobody │")), "only the field");
+  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody ▴")), "the field");
   await terminal.press("\x1b");
 });

@@ -149,6 +149,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       app.state.notice = "";
       on.go(fromMenu = pressed.section);
     } else if (act === "go") goTo(pressed.to);
+    else if (act === "switch" && pressed.closest(".setting").option.opens) goTo(pressed.closest(".setting").option.to);
     else if (act === "item") {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
@@ -198,7 +199,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ name, title }) => Object.assign(element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), { section: name }), update: drawSection });
       if (isOther) body.scrollTop = 0;
       if (attends && section) api.focus();
-      document.title = `${section?.title ?? "Settings"} · guri`;
+      document.title = `${section?.title ?? "Settings"} · ${app.name ?? "guri"}`;
     },
     /** Gives it the keys, on the section that is open. */
     focus() {

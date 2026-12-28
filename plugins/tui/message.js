@@ -68,6 +68,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer?.settings) rows.push(paint(1, short(offer.text, room)));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
   const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
@@ -119,17 +120,24 @@ export function pinnedRows(asked, first, room, width) {
 
 export const TOKEN = fill(idle, "token", paint(36, "token> "));
 
-/** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing. */
-const chooser = (value, style, run, none) => {
+/** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing, or has the field of its name. */
+const chooser = (value, style, run, none, field) => {
+  if (field) return { text: fill(idle, `${field}${arrowOf(true)}`, `${field}${paint(36, arrowOf(true))} `), keeps: true, run() {} };
   const text = `${value || none} ${arrowOf(false)}`;
   return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
 };
 
-/** The place and the computer of the next message, one beside the other. */
-export const choosersOf = (place, computer, width, { seek, chooseHost }) => [
-  chooser(short(clean(place ?? ""), Math.floor(width / 3)), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE),
-  ...(computer ? [chooser(short(clean(computer.value), Math.floor(width / 4)), computer.host.missing && 31, chooseHost)] : []),
-];
+/**
+ * The place and the computer of the next message, one beside the other.
+ * @param {(over: "place" | "host", most: number, sign?: string) => string | undefined} fieldOf what is drawn while the name of one is written, in so many columns at most with the # or @ that goes before it
+ */
+export const choosersOf = (place, computer, width, { seek, chooseHost }, fieldOf) => {
+  const [third, quarter] = [Math.floor(width / 3), Math.floor(width / 4)];
+  return [
+    chooser(short(clean(place ?? ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third, /^[@#]/.exec(place)?.[0])),
+    ...(computer ? [chooser(short(clean(computer.value), quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter))] : []),
+  ];
+};
 
 /** The screen where no conversation is open: a title, whose place is of the `tall` screen, so it does not move when something opens over the input. */
 export const startRows = (greeting, width, height, tall) => Array.from({ length: height }, (_, i) => i === Math.min(Math.floor(tall / 3), height - 1) ? `${" ".repeat(Math.max(0, Math.floor((width - Bun.stringWidth(greeting)) / 2)))}${paint(1, short(greeting, width))}` : "");

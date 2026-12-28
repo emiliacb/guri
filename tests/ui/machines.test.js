@@ -68,6 +68,7 @@ test("the page says it in the same words and places", async () => {
   const marked = (mark) => until(() => value(`document.querySelector("#where .host").dataset.mark === "${mark}"`), `the button has the mark of ${mark}`);
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
   await does("starting");
+  guri.attention.setLevel("guri", guri.channelId("terminal"), "all"); // or its computer is only seen while a message names it
   await open();
   await login();
   await write("#terminal");

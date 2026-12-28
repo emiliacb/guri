@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createSecrets } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { PASSWORD, client, createData, createGateway } from "../setup.js";
-import { nameFor } from "../../src/client.js";
+import { connect, nameFor } from "../../src/client.js";
 import "../../src/plugins.js"; // guri/ui, for the plugin
 import { createWorkspaces } from "../../src/workspaces.js";
 
@@ -28,7 +28,13 @@ function watched(guri) {
   return server;
 }
 const doors = [];
-const add = async (text, person = "emilia", password = PASSWORD) => workspaces.add(await workspaces.find(text), { person, password, device: "a test" });
+async function add(text, person = "emilia", password = PASSWORD) {
+  const { code, ...found } = await workspaces.find(text);
+  const gateway = connect({ url: found.address });
+  if (code) await gateway.call("PUT /agents/:name/password", { name: person, password, code });
+  await workspaces.session(found.address).keep((await gateway.call("POST /sessions", { name: person, password, device: "a test" })).token);
+  workspaces.put({ ...found, person });
+}
 
 beforeAll(() => { doors.push(watched(one), watched(two)); });
 afterAll(() => {
@@ -105,6 +111,34 @@ test("two of this computer without a name have their port too, which is not save
   list.put({ address: "http://127.0.0.1:4821", person: "ana" });
   for (const address of ["/a/guri.sock", "http://localhost:4823"]) await list.leave(address);
   expect(names()).toEqual(["This computer", "Office"]);
+});
+
+test("only the ones with the same name have their host too, or their port on this computer", () => {
+  const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
+  list.put({ name: "Office", address: "https://guri.example.com" });
+  list.put({ name: "Home", address: "https://home.example.com" });
+  const names = () => list.list().map(({ name }) => name);
+  expect(names()).toEqual(["Office", "Home"]);
+  list.put({ name: "Office", address: "https://other.example.com:8443" });
+  list.put({ name: "Office", address: "http://127.0.0.1:4822" });
+  expect(names()).toEqual(["Office guri.example.com", "Home", "Office other.example.com:8443", "Office 4822"]);
+});
+
+test("the name is the one that the gateway says each time, also when it has none, and one that was left does not come back", async () => {
+  const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
+  let name = "Office";
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json({ ok: true, name }) });
+  const address = server.url.origin;
+  list.put(await list.find(address));
+  const said = async () => { await list.reach(address); return list.list().map((one) => one.name); };
+  expect(await said()).toEqual(["Office"]);
+  name = "Har\x1b]0;evil\x07bor\n \u{202e}two ";
+  expect(await said()).toEqual(["Har ]0;evil bor two"]);
+  for (name of [{ evil: true }, "", undefined]) expect(await said()).toEqual(["This computer"]);
+  await list.leave(address);
+  name = "Office";
+  expect(await said()).toEqual([]);
+  server.stop(true);
 });
 
 test("it refuses an address that anybody on the way could read", async () => {

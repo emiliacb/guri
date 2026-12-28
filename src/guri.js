@@ -26,8 +26,7 @@
  * and bridges.js is what lets a person write from another service.
  *
  * Security:
- *   - Whoever can write to a bot can make it run commands as the user who opened the gateway, so with their files, their
- *     keychain and all the messages, unless the programs of the bots run somewhere else. Only the owner can choose the computer of the gateway, and a bot that is not in it cannot.
+ *   - Nothing that a bot decides runs a program on the computer of the gateway: its commands run in an isolated place, which hosts.js finds, or nowhere.
  *   - With a bridge on, whoever controls the linked account of a person in that service can write as them. Whoever is not linked gets no answer.
  *   - Whoever can write in the folder plugins decides which code runs as you, in the gateway and in the page of the browser.
  *   - What each person can do is their role, which people.js checks, also for what a bot does for them, and a guest makes no bot run a command. What each one
@@ -62,6 +61,7 @@ import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
+import { isFor, mentionsOf } from "./named.js";
 
 export const BOT = "guri";
 
@@ -311,9 +311,7 @@ const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("
 /** What tells apart the private conversations that go together: the ones of a person with each agent, or the ones inside the same one. */
 const levelOf = (path, person) => path.split("/").length > 2 ? parentOf(path) : path.split("/").includes(person) ? "" : "/";
 
-/** The names written with an @. */
-export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
-export { indented, label };
+export { indented, label, mentionsOf };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -351,6 +349,9 @@ export class Guri extends Db {
   keepKey = async (_key) => false;
   /** Takes it away from there. */
   dropKey = async () => false;
+  /** The keys that plugins ask for: whether there is one, and to keep or forget it. */
+  hasKey = async ({ name }) => Boolean(this.keys[name]);
+  setKey = async (_key, _value) => false;
   /** Ends this process, so the gateway opens again in another one. */
   restart = () => {};
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
@@ -366,7 +367,6 @@ export class Guri extends Db {
     super(dir, key);
     this.plugins = new Plugins(dir);
     this.programs = createPrograms(this);
-    this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ defaults: SETTINGS, channels: {} });
@@ -676,7 +676,7 @@ export class Guri extends Db {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
-    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name) && this.people.isAccepted(name)).map(({ name, profile }) => [name, profile]));
+    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const abouts = Object.fromEntries((alone ? [] : this.agents()).filter(({ name, password }) => password && name !== person && this.isIn(name, row.path)).map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
@@ -857,8 +857,7 @@ export class Guri extends Db {
     if (content.from) return said.trim() !== ACK && bot === this.chats.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
-    const named = names.some((name) => bots.includes(name)) ? names.includes(bot) : content.quote && this.quotes.authorOf(content.quote) === bot;
-    return Boolean(this.pair(path) || named) || (!aimed && bot !== author && id > this.attention.allSince(bot, path));
+    return Boolean(this.pair(path)) || isFor(bot, { bots, names, quoted: () => content.quote && this.quotes.authorOf(content.quote), all: () => !aimed && bot !== author && id > this.attention.allSince(bot, path) });
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */

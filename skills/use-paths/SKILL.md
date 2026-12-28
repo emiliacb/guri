@@ -36,7 +36,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | anyone, bot | under. Before logging in, and for a guest, only the ones that they can use. /help |
-| GET /health | anyone | Nothing. The gateway is running |
+| GET /health | anyone | Nothing. The gateway is running, and its name if it has one |
 | POST /sessions | anyone | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | guest | Where they are logged in |
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
@@ -128,7 +128,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
-| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
+| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs, which a plugin adds: nothing of a bot runs on the computer of the gateway itself. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |

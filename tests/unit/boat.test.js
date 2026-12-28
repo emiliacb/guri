@@ -107,7 +107,7 @@ test("without machines of their own, only the owner can run programs", async () 
   boat = openBoat();
   const guri = createGuri();
   expect(await runs(guri, "echo hi")).toBe("hi");
-  await expect(runs(guri, "echo hi", "guri", "terminal", "ana")).rejects.toThrow("only emilia can use the agents that run programs here");
+  await expect(runs(guri, "echo hi", "guri", "terminal", "ana")).rejects.toThrow("there is no isolated place that can be used now, so nothing runs");
   close(guri);
 });
 
@@ -215,9 +215,12 @@ test("when boat fails the bot answers all the same", async () => {
   await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
   delete guri.config.defaults.in_machine; // with all of it in its machine
+  guri.config.defaults.host = "boat";
+  guri.paths.delete("host/near/run"); // no other place takes over
   guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "";
-  expect(await say(guri, "@guri hello")).toBe("guri could not finish: Boat cannot be used now: the Boat API key is missing");
+  expect(await say(guri, "@guri hello")).toBe("ok"); // it answers, without a place for its commands
+  expect(provider.requests.at(-1).system).toContain("Boat cannot be used: the Boat API key is missing");
   await expect(wake(guri)).rejects.toThrow("API key is missing");
   guri.keys["boat-api-key"] = "boat_other";
   await expect(wake(guri)).rejects.toThrow("rejected the API key");

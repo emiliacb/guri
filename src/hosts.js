@@ -1,20 +1,14 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `people`, who can use it now, if it is not everybody, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
+ * `people`, who can use it now, if it is not everybody, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
  *
- * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
- * anymore nothing runs: it never goes to another one by itself.
+ * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails nothing runs: it
+ * never goes to another one by itself. One that is not there anymore is as if the message said none.
  */
-import { userInfo } from "node:os";
-import { join } from "node:path";
 import { Fatal, opens } from "./db.js";
-import { runProgram } from "./gateway.js";
 import { heardPath, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
-import { askedIn } from "./turns.js";
 
-const HERE = "here";
-const SHUT = "here shut"; // instead of `here`, for a turn that cannot reach it: no host has this name, so nothing runs
 const NAME = /^host\/([^/]+)\/run$/;
 const ROOM = /^host\/([^/]+)\/room$/;
 const TRIES = 3; // of what is done before a computer stops
@@ -49,46 +43,28 @@ export function createHosts(guri) {
   /** The ones that a person can use. */
   const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
 
-  const last = new Map(); // by person, the host of what they sent last
-  function lastOf(person) {
-    if (!last.has(person)) last.set(person, guri.sql("SELECT content ->> '$.host' AS host FROM messages WHERE author = ? AND content ->> '$.host' IS NOT NULL ORDER BY id DESC LIMIT 1", person)[0]?.host);
-    return last.get(person);
-  }
-
-  /**
-   * What Auto takes: one of a plugin that can be used, before one with no starts left, and for a whole agent one where a whole turn can run. The
-   * computer of the gateway is only for when no plugin adds a place.
-   */
+  /** What Auto takes: one that can be used, before one with no starts left, and for a whole agent one where a whole turn can run. Nothing if there is none. */
   function auto(person, path) {
-    const others = of(person).filter(({ name }) => name !== HERE);
     const whole = guri.setting("in_machine", path) === "agent";
-    const rank = ({ name, missing }) => (missing ? 4 : 0) + (api.rooms[name]?.starts === 0 ? 2 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 1 : 0);
-    return others.toSorted((a, b) => rank(a) - rank(b))[0]?.name ?? HERE;
+    const rank = ({ name }) => (api.rooms[name]?.starts === 0 ? 2 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 1 : 0);
+    return of(person).filter(({ missing }) => !missing).toSorted((a, b) => rank(a) - rank(b))[0]?.name;
   }
 
-  /**
-   * The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. If the last
-   * one that the person used is gone it is still that one, where nothing runs, until they choose: a plugin that is turned off moves nobody.
-   */
+  /** The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. With nothing that can be used it is the one of the settings, which says why. */
   function usual(person, path = "/") {
-    const wanted = guri.setting("host", path);
-    const mine = of(person);
-    if (!wanted && lastOf(person) && !mine.some(({ name }) => name === lastOf(person))) return lastOf(person);
-    if (wanted && !find(wanted)) return wanted;
-    const set = mine.find(({ name }) => name === wanted);
-    if (set && !set.missing) return set.name;
-    const other = auto(person, path);
-    return set && mine.find(({ name }) => name === other)?.missing ? set.name : other; // with nothing that can be used it says why of the one of the settings
+    const set = of(person).find(({ name }) => name === guri.setting("host", path));
+    return set && !set.missing ? set.name : auto(person, path) ?? set?.name;
   }
 
   const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
+  const isUsable = (name, person) => of(person).some((one) => one.name === name && !one.missing);
 
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name);
-    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Team`, 403);
-    if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
+    if (!name) throw new Fatal("there is no isolated place that can be used now, so nothing runs. The computers of the settings say how to have one");
+    if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
     if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the computers of your settings, or choose another place next to where you write`);
@@ -97,28 +73,11 @@ export function createHosts(guri) {
   }
 
   const hostOf = (who) => who.host ?? usual(personOf(who), who.channel ? guri.channelPath(who.channel) : undefined);
-  /** The computer of the gateway has all of guri in it, so a bot that is not there cannot get into it, nor change what is asked for there. */
-  function keepOut(name, who) {
-    if (name === HERE && hostOf(who) !== HERE) throw new Fatal(`you do not run in ${titleOf(HERE)}, so only the person can ask for something there, next to where they write to you`);
-  }
   /** The ones that a bot can give to a chat. */
-  const forChats = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
+  const forChats = (who) => of(personOf(who)).filter(({ missing }) => !missing);
 
   const api = {
-    all, of, find, titleOf, usual, check, hostOf, forChats, keepOut,
-    /** Where a turn runs, read now, because a profile can change in the middle. An agent that is not accepted does not get another one to do it either. */
-    ofTurn(bot, rows) {
-      const host = askedIn(rows)?.host;
-      const authors = () => rows.filter(({ asks }) => asks).flatMap((row) => [row, ...guri.attention.causesOf(row)]).map(({ author }) => author);
-      return host === HERE && ![bot, ...authors()].every(guri.people.isAccepted) ? SHUT : host;
-    },
-    isShut: (who) => who.host === SHUT,
-    /** The place that no agent of a channel can reach until the owner accepts the profiles, if that is for them to know. */
-    shutFor(person, path) {
-      const bots = guri.botsIn(path);
-      return person === guri.owner() && bots.length && !bots.some(guri.people.isAccepted) ? HERE : undefined;
-    },
-
+    all, of, find, titleOf, usual, check, hostOf, forChats, isUsable,
     async readPeople() {
       const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
       [people, absent] = await Promise.all([asked("people"), asked("missing")]);
@@ -129,10 +88,12 @@ export function createHosts(guri) {
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
-    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs, or for a guest. */
-    turnOf(who) {
-      const path = `host/${hostOf(who)}/turn`;
-      return guri.paths.has(path) && guri.can({ person: personOf(who) }, "member") && check(hostOf(who), personOf(who)) ? path : undefined;
+    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs, or for a guest. If it cannot be used now there is none either, but for a turn that `began` there, which goes on nowhere else. */
+    turnOf(who, began) {
+      const host = hostOf(who);
+      const path = `host/${host}/turn`;
+      if (!guri.paths.has(path) || !guri.can({ person: personOf(who) }, "member") || (!began && !isUsable(host, personOf(who)))) return undefined;
+      return check(host, personOf(who)) && path;
     },
 
     /** Whether a machine is of who has the name of its person now, and not of somebody who was removed. */
@@ -154,23 +115,23 @@ export function createHosts(guri) {
       const used = usual(person, path);
       return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used) };
     },
-    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. It returns the message. */
+    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. If it is nowhere it says it once, with the way to where it is solved. It returns the message. */
     explain(message, person, name, bot) {
       const { channel, path, content: { host } } = message;
-      const found = bot && (!name || name === "auto") && api.instead(person, path);
-      if (!found || host !== usual(person, path)) return message;
-      const why = `${found.skipped} cannot be used now: ${found.why}`;
-      const text = found.runs ? `runs in ${found.runs}, as ${why}` : `cannot run commands, as ${why}, and there is no other place`;
-      guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true } });
+      if (!bot || (name && name !== "auto") || host !== usual(person, path) || !guri.can({ person }, "member")) return message;
+      const found = api.instead(person, path);
+      const why = found && `${found.skipped} cannot be used now: ${found.why}`;
+      const say = (text, more) => guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true, ...more } });
+      if (found?.runs) say(`runs in ${found.runs}, as ${why}`);
+      else if ((found || !host) && !guri.sql("SELECT 1 FROM messages WHERE channel = ? AND content ->> '$.nowhere' LIMIT 1", channel).length) say(why ? `cannot run commands, as ${why}, and there is no other place` : "cannot run commands: there is no isolated place for them yet", { nowhere: true });
       return message;
     },
-    /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
+    /** Where what a person writes now runs, or nothing if there is no place. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
+      if (name && name !== "auto") return check(String(name), person);
+      const there = inChannel(person, channel);
       // Auto is what it is with nothing chosen, unless that cannot be used now.
-      const there = name === "auto" && inChannel(person, channel);
-      const host = there ? check(find(there)?.missing ? auto(person, channel.path) : there, person) : name ? check(String(name), person) : inChannel(person, channel);
-      last.set(person, host);
-      return host;
+      return name && !isUsable(there, person) ? auto(person, channel.path) ?? there : there;
     },
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
@@ -179,7 +140,7 @@ export function createHosts(guri) {
     ofMessage(message) {
       const { channel, path, person, content: { host, from } } = message;
       const opening = from && guri.chats.openingOf(from);
-      if (host) return host;
+      if (find(host)) return host;
       const starter = guri.attention.starterOf(message);
       if (from && (opening?.person || opens(opening)?.from !== channel)) return inChannel(starter, { id: channel, path });
       const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
@@ -212,9 +173,7 @@ export function createHosts(guri) {
 
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {
-      if (!name || name === hostOf(who)) return hostOf(who) === SHUT ? HERE : hostOf(who); // its turns are shut too, until the profile is accepted
-      keepOut(name, who);
-      return check(name, personOf(who));
+      return !name || name === hostOf(who) ? hostOf(who) : check(name, personOf(who));
     },
   };
   return api;
@@ -222,8 +181,6 @@ export function createHosts(guri) {
 
 /** The paths of the hosts, which createPaths() adds to the others. */
 export function hostsPaths(guri) {
-  const workspace = join(guri.dir, "workspace");
-  const isGone = (who) => !guri.hosts.find(guri.hosts.hostOf(who));
   const closings = new Map(); // by the computer of a bot, the timer to its stop and how many times what is done before failed
   const closingOf = (who) => {
     const key = computerKey(who);
@@ -263,8 +220,7 @@ export function hostsPaths(guri) {
   async function ask(what, input, who) {
     const name = guri.hosts.hostOf(who);
     const path = guri.paths.get(`host/${name}/${what}`);
-    if (name === HERE && !guri.people.isAccepted(who.bot)) guri.hosts.check(SHUT);
-    if (what === "run" || what === "turn" || (path && what === "wake") || isGone(who)) guri.hosts.check(name, who.starter ?? who.person);
+    if (what === "run" || what === "turn" || (path && what === "wake")) guri.hosts.check(name, who.starter ?? who.person);
     return path?.run(input, who);
   }
 
@@ -320,29 +276,16 @@ export function hostsPaths(guri) {
       /** It must not change during a turn. */
       async run(_, who) {
         if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
-        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Team.`, commands: "nowhere" };
-        if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
+        const host = guri.hosts.hostOf(who);
+        if (!guri.hosts.isUsable(host, who.starter ?? who.person)) {
+          const { title = host, missing } = guri.hosts.find(host) ?? {};
+          const why = !host ? "there is no isolated place that can be used" : missing ? `${title} cannot be used: ${missing}` : `${host} is not there anymore`;
+          return { text: `Your commands do not run now: ${why}. The rest goes on as always: answer and talk. Say it only if what they ask for needs a command: they solve it in the settings, in Computers.`, commands: "nowhere" };
+        }
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);
         return { text: others.length ? `${text}\n\nYou run in the host ${guri.hosts.hostOf(who)}, and a chat that you open runs there too, unless you give it another one: ${others.join(", ")}. If one fails tell the person, and do not go on in another one before they say so.` : text, commands };
       },
-    },
-
-    "host/here/run": {
-      title: "Gateway computer", owner: true, help: "run a program for a bot on the computer of the gateway, as who opened it",
-      run(program, who) {
-        return runProgram(program, { signal: who.signal, folder: workspace, secrets: guri.secrets(() => true) });
-      },
-    },
-    "host/here/place": {
-      help: "what a bot has to know of the computer of the gateway",
-      run: () => ({
-        text: [
-          `You run on ${process.platform}-${process.arch}. ${guri.plugins.packed ? `You are a binary, ${process.execPath}: your code cannot change, your plugins can.` : `Your code is in ${import.meta.dir}, and there is no need to open you again: when it changes, guri tries the new version with a copy of the data and goes on with it after the step you are in. If it fails, the one before goes on, and you see the error with ${process.execPath} ${join(import.meta.dir, "main.js")} check.`} Your data is in ${guri.dir}: the messages in chat.db, with the tables that ${join(guri.plugins.root, "src", "schema.sql")} says, the images they attach in images and the settings in config.json, which is read with each message. Your commands run as the user who opened guri, in ${workspace}: leave your files there. Everything that you do is a path, and a plugin adds its own or replaces one: the interfaces, the providers and the agents are plugins. Make each one in a folder of its own in ${guri.plugins.drafts}, where nothing runs it until ${guri.owner()} says yes in the settings, in Plugins: tell them when it is ready. To change one, copy its whole folder there with the same name, from ${guri.plugins.own} if it is there or from ${guri.plugins.included}, and edit the copy: with the yes it replaces it. Never write in ${guri.plugins.own} yourself, not even to correct one. What you change in an interface applies on its own. No file can have more than 500 lines of code.`,
-          `Before you do something of this list, read its guide with bash:\n${guri.skills}`,
-        ].join("\n\n"),
-        commands: `as ${userInfo().username}, in ${workspace}`,
-      }),
     },
   };
 }

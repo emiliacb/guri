@@ -78,10 +78,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const chooseHost = () => {
     release();
     const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, title: one.short, help: "" }));
+    const start = app.computer().value;
     seeker.openList((text) => {
-      const found = all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
+      const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
       return found.length ? found : [NOBODY];
-    }, { over: "host", heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
+    }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
     redraw();
   };
   const sides = createSidebars({
@@ -112,7 +113,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     center.ask(options);
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, column: () => sides.column(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
+  const center = createCenter({ app, column: () => sides.column(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
@@ -602,6 +603,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     copy,
     seek,
     chooseHost,
+    /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
+    computer() {
+      const now = app.computer();
+      return now && (now.failed || now.moves || small()?.over === "host" || app.wakes(state.channel ?? state.to, field.text(), quoting.now())) ? now : undefined;
+    },
     edit,
     download,
     small,

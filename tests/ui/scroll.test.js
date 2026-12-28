@@ -50,7 +50,7 @@ test("what scrolls fades only at the side where there is more, as much as what i
   await opens("#sales");
   expect(await fades("#scroll")).toEqual([0, 0]); // the message that stays at its top is not faded
   await scrollTo("#scroll", { top: 300 });
-  expect(await fades("#scroll")).toEqual([0, 24]);
+  expect(await fades("#scroll")).toEqual([0, 0]); // and the field cuts the ones that go below it
 });
 
 test("what comes into view in a row that goes to the side is out of the fade", async () => {
@@ -102,6 +102,8 @@ test("the mouse drags a code and a table from where they have no text", async ()
 test("the left sidebar of a phone fades over the person, and at the top when it goes down", async () => {
   const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ["start", "end"].map((side) => getComputedStyle(document.querySelector("#left .list")).getPropertyValue("--fade-" + side)); })()');
   const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");
+  await scrollTo("#left .list", { top: 0 }); // a drawer goes back to where its list was
+  expect(await fades("#left .list")).toEqual([0, 24]);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   await phone(true);

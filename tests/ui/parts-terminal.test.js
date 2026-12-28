@@ -230,6 +230,22 @@ test("a list among the links opens in the column, and where there is no room for
   terminal.rows.clear();
 });
 
+test("the keys take a part between a closed one and the next one", async () => {
+  terminal.screen.terminal.resize(160, 40);
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  for (const input of [{ part: "favorites", folded: true }, { part: "channels", side: "left", before: null }]) await guri.call("PATCH /sidebars", input, { person: "emilia" });
+  await until(() => /^ Favorites .*▾[^]*^ Direct messages[^]*^ Channels/m.test(seen()), seen);
+  await press(LEFT);
+  await until(async () => { if (terminal.chosen().includes("Channels")) return true; await press(DOWN); return false; });
+  await press("m");
+  await sees("Channels is taken");
+  await until(async () => { if (seen().includes("Channels: above Direct messages in the left sidebar")) return true; await press(UP); return false; });
+  await press("\r");
+  await until(() => places().left.flat().slice(-3).join() === "favorites,channels,direct");
+  await press(ESCAPE, UNDO);
+  await until(() => places().left.flat().at(-1) === "channels");
+});
+
 test("a channel gets another name while the left sidebar has nothing", async () => {
   terminal.screen.terminal.resize(160, 40);
   await guri.call("PUT /sidebars", { places: { left: [], links: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });

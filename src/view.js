@@ -68,6 +68,13 @@ export function titleOf(views, name) {
   return last[0].toUpperCase() + last.slice(1);
 }
 
+/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, which is none for who has a face, and its whole `title`. */
+export function signedOf(app, channel) {
+  const title = app.titleOf(channel);
+  const full = app.placeName(channel);
+  return { title, name: title.replace(/^[@#]/, ""), icon: title.startsWith("@") ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash" };
+}
+
 /** The channel that a row opens, which it says in its first action. */
 export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
 

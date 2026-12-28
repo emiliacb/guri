@@ -26,7 +26,8 @@ async function go(name) {
 async function add(address) {
   await menu();
   await press("Add a workspace");
-  for (const [i, text] of [address, "ana", PASSWORD].entries()) await desktop.hear({ typed: `form ${i}`, text, before: text.length, n: 1 });
+  expect(nodes().filter(({ t }) => t === "field").map(({ key }) => key).filter((key) => key.startsWith("form"))).toEqual(["form 0"]);
+  await desktop.hear({ typed: "form 0", text: address, before: address.length, n: 1 });
   await desktop.hear({ act: ["form", "save"] });
 }
 const workspaces = createWorkspaces(one.dir, desktop.secrets, "desktop");
@@ -63,6 +64,8 @@ test("with one the menu only adds another, and with two it goes to each one, as 
   expect(await listed()).toEqual([]);
   await write("half written");
   await add(two.url);
+  await sees("Log in to Office");
+  await desktop.login(PASSWORD, "ana");
   await sees("garden");
   expect(shown()).not.toContain("kitchen");
   expect(desktop.text("draft")).toBe("");
@@ -203,7 +206,7 @@ test("one behind a proxy that has no gateway does not answer, and keeps its sess
   const address = proxy.url.origin;
   workspaces.put({ name: "Proxy", address, person: "emilia" });
   await workspaces.session(address).keep("a token");
-  for (const next of [() => new Response("<h1>Hello</h1>"), (path) => path === "/health" ? Response.json({ ok: true }) : new Response("", { status: 502 })]) {
+  for (const next of [() => new Response("<h1>Hello</h1>"), (path) => path === "/health" ? Response.json({ ok: true, name: "Proxy" }) : new Response("", { status: 502 })]) {
     await go("Proxy");
     await sees("Proxy does not answer");
     expect(buttons()).toEqual(["Retry"]);
@@ -227,7 +230,8 @@ test("one that is left and opened again while it connects is drawn once", async 
     if (pathname === "/health") return Response.json({ ok: true, name: "Slow" });
     if (pathname === "/events") await ready;
     const { status, body, headers } = await fetch(two.url + pathname + search, { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "" }, body: request.method === "GET" ? undefined : await request.text(), signal: request.signal });
-    return new Response(body, { status, headers: { "content-type": headers.get("content-type") } });
+    const named = body?.pipeThrough(new TextDecoderStream()).pipeThrough(new TransformStream({ transform: (part, on) => on.enqueue(part.replaceAll('"name":"Office"', '"name":"Slow"')) })).pipeThrough(new TextEncoderStream()); // it is another workspace, and not the office
+    return new Response(named, { status, headers: { "content-type": headers.get("content-type") } });
   } });
   const address = slow.url.origin;
   workspaces.put({ name: "Slow", address, person: "ana" });
@@ -294,6 +298,79 @@ test("a notification opens nothing if the person went somewhere else meanwhile, 
   await desktop.hear({ act: ["told", ticket] });
   expect(shown()).toContain("kitchen");
   expect(workspaces.list()).toHaveLength(2);
+});
+
+test("a name that changes in its gateway changes here, in front or not, and stays when the person comes back", async () => {
+  await sees("kitchen");
+  const ana = await client(two).login("emilia");
+  await ana.ask("PUT /name", { name: "Harbor" });
+  await until(async () => (await listed())[1] === "Harbor", async () => (await listed()).join());
+  await go("Harbor");
+  await sees("garden");
+  await until(() => said("title").endsWith("Harbor"), () => said("title"));
+  await ana.ask("PUT /name", { name: "Pier" });
+  await until(async () => (await listed())[1] === "Pier in front", async () => (await listed()).join());
+  await until(() => said("title").endsWith("Pier"), () => said("title"));
+  await go("This computer");
+  await sees("kitchen");
+  await go("Pier");
+  await sees("garden");
+  expect((await listed())[1]).toBe("Pier in front");
+  await ana.ask("PUT /name", { name: "" });
+  await until(async () => /^This computer \d+ in front$/.test((await listed())[1]), async () => (await listed()).join());
+  await ana.ask("PUT /name", { name: "Office" });
+  await until(async () => (await listed())[1] === "Office in front", async () => (await listed()).join());
+  await go("This computer");
+  await sees("kitchen");
+});
+
+test("an invitation opens its door, and takes the place of the session that was there only when somebody logs in with it", async () => {
+  const three = createGateway(createData());
+  three.create("attic", "emilia");
+  const emilia = await client(three).login("emilia");
+  await emilia.ask("PUT /name", { name: "Loft" });
+  const invite = async (name) => (await emilia.ask("POST /invites", { name })).link;
+  await add(await invite("bea"));
+  await sees("Welcome to Loft");
+  await desktop.login("a new password", "bea");
+  await sees("What are we working on?");
+  expect(desktop.app.state.person).toBe("bea");
+  await write("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(`${three.url}/#invite=${"x".repeat(43)}`);
+  await sees("that invitation is not valid anymore");
+  await desktop.hear({ act: ["form", "cancel"] });
+  expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
+  const link = await invite("leo");
+  await add(link);
+  await sees("Welcome to Loft");
+  await desktop.hear({ act: said("keys").escape });
+  await sees("What are we working on?");
+  expect(desktop.app.state.person).toBe("bea");
+  expect(desktop.text("draft")).toBe("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(link);
+  await sees("Welcome to Loft");
+  await press("Go to This computer");
+  await sees("kitchen");
+  expect(three.sessions.list("bea")).toHaveLength(1);
+  await go("Loft");
+  await sees("What are we working on?");
+  expect(desktop.text("draft")).toBe("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(link);
+  await sees("Welcome to Loft");
+  await desktop.login("another password", "leo");
+  await until(() => desktop.app?.state.person === "leo", "the new one is in");
+  await until(() => !three.sessions.list("bea").length, "the session of before is closed");
+  expect(desktop.text("draft")).toBe("");
+  expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
+  await choose("Loft", "Leave", "Leave");
+  await sees("kitchen");
+  three.close();
 });
 
 test("a session that ended is forgotten, and its row says that one has to log in, with the username there", async () => {

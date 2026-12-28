@@ -2,14 +2,14 @@
 import { createClassifier, examples, fold } from "./classifier.js";
 import { timeIn } from "./times.js";
 
-const SURE = 1.4; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less. Chosen by cross validation over the examples that it learns, never with the held out ones
+const SURE = 1.2; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less. Chosen by cross validation over the examples that it learns, never with the held out ones
 const LONGEST = 80; // characters of a goal
 const SENTENCE = 400; // characters: what is longer is pasted
 
-const CUE = /\b(?:(?:can|could|would|will) (?:you|u)(?: be able to| please| mind)?|i(?:'d like| need|t would be great if) you to|need you to|make sure (?:to|you)|don'?t forget to|remember to|i(?:'?ll| will|'?m going to|'?m gonna)|let me|(?:podes|podrias|puedes)|(?:necesito|necesitaria|te pido|quiero|te encargo) que|acordate de|no te olvides de|tenes que|(?:yo )?me (?:encargo|ocupo|hago cargo)(?: yo)? del?|encargate (?:vos )?del?|ocupate del?|voy a)(?: |$)/;
+const CUE = /\b(?:(?:can|could|would|will) (?:you|u)(?: be able to| please| mind)?|you(?:'?ll)? (?:need|have) to|i(?:'d like| need|t would be great if) you to|need you to|make sure (?:to|you)|don'?t forget to|remember to|i(?:'?ll| will|'?m going to|'?m gonna)|let me|(?:podes|podrias|puedes)|(?:necesito|necesitaria|te pido|quiero|te encargo) que|acordate de|no te olvides de|(?:tenes|tienes|hay|vas a tener) que|(?:yo )?me (?:encargo|ocupo|hago cargo)(?: yo)? del?|encargate (?:vos )?del?|ocupate del?|voy a)(?: |$)/;
 const POLITE = /^(?:(?:hey|hi|hola|che|dale|ok|okay|sure|yes|si|yo|please|por favor|porfa|and|y|then|so)\b[\s,]*)+|[\s,]*\b(?:please|por favor|porfa|thanks|thank you|gracias)$/g;
 const POINTS = /\b(?:it|that|this|them|lo|los|eso|esto)\b|\w(?:me|te|se)l[oa]s?\b/; // what only the messages before say
-const EMPTY = new Set("a al algo an and che con da dale de del do el en eso esto for from he hey hi him hola i i'll i'm it la las le les lo los me mi mis my nos ok on or para please por porfa que se she si so su sus sure te that the them this to tu tus u un una us vos with y yes yo you your can could would will need let podes podrias puedes voy".split(" "));
+const EMPTY = new Set("a al algo an and che con da dale de del do el en eso esto for from have hay he hey hi him hola i i'll i'm it la las le les lo los me mi mis my nos ok on or para please por porfa que se she si so su sus sure te tenes that the them this tienes to tu tus u un una us vos with y yes yo you your can could would will need let podes podrias puedes voy".split(" "));
 
 /** The code, the lines that are quoted and what is between quotes were not said by who writes. */
 const saidIn = (text) => text.replace(/```[\s\S]*?(?:```|$)/g, "\n").replace(/^ *>.*$/gm, "").replace(/["“«][^"“«”»\n]*["”»]/g, (quote) => quote.includes(" ") ? "…" : quote);
@@ -54,7 +54,7 @@ export const isSure = ({ odds }) => odds > SURE;
 /** Whether two goals are of the same thing, also when one asks for it and the other promises it. The first word is the verb, which changes with who says it. */
 export function isSame(one, other) {
   const [few, many] = [one, other].map((goal) => wordsOf(goal)).map((words) => words.length > 1 ? words.slice(1) : words).sort((a, b) => a.length - b.length);
-  return few.length > 0 && few.filter((word) => many.includes(word)).length * 2 >= few.length;
+  return few.length > 0 && few.every((word) => many.includes(word));
 }
 
 /** @returns {string | undefined} who a message is for: the only other one of the conversation, or the only one that it names */

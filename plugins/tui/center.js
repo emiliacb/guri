@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { ADDS, arrowOf, isFor, isMissing, lasted, lineOf, mapLinks, outlineOf, plainText } from "guri/ui";
+import { ADDS, arrowOf, foldedText, isChange, isFor, isMissing, lasted, lineOf, linesOf, mapLinks, outlineOf, partId, plainText } from "guri/ui";
 import { placeIn } from "./drag.js";
 import { emptyLines, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
@@ -87,12 +87,46 @@ const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{
   "", ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 
+const LOOKS = { added: { sign: "+", color: 32, mark: "1;4" }, removed: { sign: "−", color: 31, line: 9, mark: "1;4;9" }, same: { sign: " " } };
+
+/** A line of a text in the rows that it needs, with its sign and with the words that changed marked. */
+function changedRows(pieces, is, width, isChosen) {
+  const { sign, color, line, mark } = LOOKS[is] ?? LOOKS.same;
+  const said = pieces.map(({ text, isChanged }) => ({ text: clean(text), isChanged }));
+  const look = (isChanged) => [color, isChanged ? mark : line].filter(Boolean).join(";");
+  return wrap(said.map(({ text }) => text).join(""), width).map((row, i) => {
+    let left = row.length;
+    const words = [];
+    while (left > 0 && said.length) {
+      const [{ text, isChanged }] = said;
+      const part = text.slice(0, left);
+      if (part.length === text.length) said.shift();
+      else said[0] = { text: text.slice(part.length), isChanged };
+      left -= part.length;
+      words.push(look(isChanged) ? paint(look(isChanged), part) : part);
+    }
+    const start = i ? " " : sign;
+    return ` ${color ? paint(isChosen ? `${color};7` : color, start) : start} ${words.join("")}`;
+  });
+}
+
+/** What changed in a text. The arrows go to where each change starts and to what is folded. */
+function textLines(id, changes, width, { chosen, run }) {
+  let isChosen = false;
+  return linesOf(changes, changes.opened).map(({ is, count, lines }, part) => {
+    const stop = partId(id, part);
+    isChosen = stop === chosen || (isChosen && isChange({ is }));
+    if (!lines) return { index: stop, rows: [rowOf("   ", { text: paint(isChosen ? 7 : 90, fit(` ${foldedText(count)}`, width - 4)), run: () => run(stop) })] };
+    return { index: stop, rows: lines.flatMap((pieces) => changedRows(pieces, is, width - 4, isChosen)) };
+  });
+}
+
 /** A change, with what there was before it below when it is open. */
-function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
-  const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? arrowOf(open) : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
+function changeLines({ id, title, open, opens, versions, changes, restores }, width, on) {
+  const name = { text: paint(id === on.chosen ? 7 : 1, fit(` ${opens ? arrowOf(open) : " "} ${clean(title)}`, width - 1)), ...(opens && { run: () => on.run(id) }) };
   const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
-  if (restores) had.push(rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => run(id, "r") }), "");
-  return { index: id, rows: [rowOf(name), ...had] };
+  const last = [...(changes ? [""] : []), ...(restores ? [rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => on.run(id, "r") }), ""] : [])];
+  return [{ index: id, rows: [rowOf(name), ...had] }, ...(changes ? textLines(id, changes, width, on) : []), { rows: last }];
 }
 
 function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, dragged }, drag) {
@@ -301,8 +335,8 @@ function titledRows(view, width, height, followed, on) {
     total += rows.length;
   }
   let read = 0;
-  const titleRow = ({ title, depth }, i, size) => ({
-    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${"  ".repeat(depth)}${clean(title)}`, size)),
+  const titleRow = ({ title }, i, size) => ({
+    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${clean(title)}`, size)),
     run() {
       place.titles = undefined;
       on.run(`heading ${i}`);
@@ -343,7 +377,7 @@ export function centerRows(view, width, height, on) {
       const wide = columnsOf(view.rows, width);
       return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, on, wide))];
     },
-    log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
+    log: () => [...said(view, width), ...view.rows.flatMap((row) => changeLines(row, width, on))],
     profile: () => profileLines(view, width, on),
     board: () => [
       ...(filters?.open && !on.hasColumn ? panelLines(filters, on) : []),

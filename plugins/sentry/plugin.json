@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Sentry", "help": "The errors of your programs, which an agent can solve when you ask it", "uses": ["secret/read", "secret/save", "view/refresh", "GET /agents", "GET /channels/:channel", "POST /channels"] },
+  "about": { "options": [{"name": "url", "title": "Sentry address", "help": "Only if it is not sentry.io"}], "title": "Sentry", "help": "The errors of your programs, which an agent can solve when you ask it", "uses": ["secret/read", "secret/save", "view/refresh", "GET /agents", "GET /channels/:channel", "POST /channels"] },
   "GET /sentry": { "function": "view", "when": "sentry", "by": "member", "help": "the open errors of Sentry, or the one that you opened", "view": "Errors", "icon": "bell", "place": "center", "order": 3 },
   "PUT /sentry/shown": { "function": "show", "when": "sentry", "by": "member", "params": ["issue?", "cursor?", "people?"], "help": "choose what your screen shows of Sentry: an error by its id, with people to assign it, or a page of the list. With nothing, the first page" },
   "PATCH /sentry/issues/:issue": { "function": "change", "when": "sentry", "by": "member", "params": ["issue", "status?", "assignedTo?"], "help": "change an error in Sentry: its status, resolved or unresolved, or who it is assigned to, like user:12" },

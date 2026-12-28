@@ -378,7 +378,7 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, work,
     on: { place: (from) => goTo(from), host(from) {
       if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
       places.from(from);
@@ -560,11 +560,12 @@ const loaded = code(); // of what was loaded, and not of what is there after a l
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 app.onStartOver = startOver;
-const workspaces = createWorkspaces({ call: app.call, person: () => app.state.person, copy: (text) => copy(text).then(() => true, () => false), quit: app.quit });
+const workspaces = createWorkspaces({ app, copy: (text) => copy(text).then(() => true, () => false) });
 const back = comeBack(app.call);
 const { person } = saved;
 const known = saved.token && await enter(door, app, saved.token, workspaces.name);
 if (!known) for (const key in saved) delete saved[key]; // who logs in now can be another person
+if (!known) await workspaces.asked;
 const link = known ? back?.finish : await login(door, app, { back, person, nameOf: workspaces.name });
 openChat(app);
 link?.().catch(({ message }) => {

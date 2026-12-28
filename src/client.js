@@ -15,10 +15,16 @@ export function nameFor(address) {
   const { host, hostname } = new URL(whereOf(address).url);
   return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? HERE : host;
 }
-/** The workspaces as a person reads them: two of this computer without a name have their port too. It is not to be saved, because one of them can go. */
+/** What a gateway calls itself, on one line, or nothing. It is text of somebody else, so it cannot have what a terminal obeys or what turns the letters around it. */
+export const ownName = (name) => (typeof name === "string" && name.replace(/[\s\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]+/gu, " ").trim()) || undefined;
+/** The workspaces as a person reads them: the ones with the same name have their host too, or their port on this computer. It is not to be saved, because one of them can go. */
 export function tellApart(list) {
-  if (list.filter(({ name }) => name === HERE).length < 2) return list;
-  return list.map((one) => one.name === HERE ? { ...one, name: `${HERE} ${new URL(whereOf(one.address).url).port}`.trim() } : one);
+  const named = Object.groupBy(list, ({ name }) => name);
+  return list.map((one) => {
+    if (named[one.name].length < 2) return one;
+    const { host, port } = new URL(whereOf(one.address).url);
+    return { ...one, name: `${one.name} ${nameFor(one.address) === HERE ? port : host}`.trim() };
+  });
 }
 /** What a person reads when something failed there. */
 export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;

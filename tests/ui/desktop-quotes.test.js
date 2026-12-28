@@ -47,7 +47,7 @@ test("the keys do the same, and Escape, a Backspace or its button take the quote
     await leave();
     await until(() => !bar());
   }
-  await sees("#sales");
+  await until(() => nodes().some(({ key: name, s }) => name === "value of place" && s === "sales"));
 });
 
 test("one that was taken back says so, and there is nowhere to go", async () => {

@@ -283,10 +283,10 @@ async function bringBack(computer, who) {
 }
 
 /**
- * Whether its files are kept in a bucket. The computer of the gateway is the one of its owner, and is never copied nor written. If the bucket cannot be asked for, it is
+ * Whether its files are kept in a bucket. If the bucket cannot be asked for, it is
  * as one that fails: the command runs, and the person reads why.
  */
-const isCopied = async (who) => Boolean(who.host && who.host !== "here" && await bucketFor(who).catch(() => true));
+const isCopied = async (who) => Boolean(who.host && await bucketFor(who).catch(() => true));
 
 /** One copy, a while after the first command since the one before. */
 async function copyLater(computer, who) {
