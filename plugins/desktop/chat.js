@@ -57,7 +57,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
   const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
-    form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
+    form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
   const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app), embeds: embedsOf(app) }) });

@@ -194,6 +194,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const lists = [
     { shown: sides.question, pick: sides.pick },
     { shown: seeker.drawer, pick: seeker.finish },
+    { shown() { const { choices, chosen } = center.naming() ?? {}; return choices && { items: choices, chosen }; }, pick(index) { center.takeChoice(index); finish(center.naming().choices[index].title); } },
     { shown() { const { items, choosing } = words(); return { items, chosen: choosing ? drawer.chosen : -1 }; }, pick(index) { const word = words().items[index]; if (word) complete(word); } },
   ];
   const openList = () => lists.find(({ shown }) => shown());
@@ -404,7 +405,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), enter: "goes on", escape: "cancels" }) };
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), ...(center.naming().choices && { "up down": "choose" }), enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
@@ -510,7 +511,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },
     /** What is written in the small field now, or a step up or down in what fits. */
-    type: seeker.type,
+    type: (text, step) => center.naming()?.choices ? center.chooseIn(text, step) : seeker.type(text, step),
     /** The mouse is over one of what fits. */
     near: seeker.near,
     /** Takes away an operator of the search, or the last one. */
