@@ -5,7 +5,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, PASSWORD, until } from "../setup.js";
-import { createTerminal } from "../terminal.js";
+import { DOWN, createTerminal } from "../terminal.js";
 
 const PICTURES = process.env.PICTURES;
 const guri = createGateway();
@@ -136,12 +136,49 @@ test("and the terminal, where the options of the chat have them for the keys", a
   await isIn("menu", "waiting");
 });
 
+test("what needs words is chosen with the keys too, in the options of the chat and in the ones of its row", async () => {
+  ask("cake", "Order the cake");
+  ask("music", "Choose the music");
+  ask("chairs", "Bring ten chairs");
+  await browser.write("@ana/cake");
+  await browser.has("#telling", "ana asked you for this");
+  await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
+  await browser.has(".menu .item", "Ask");
+  for (let i = 0; i < 9 && !(await browser.value('document.querySelector(".menu .item[data-highlighted]")?.textContent ?? ""')).includes("Ask"); i++) await browser.press("ArrowDown");
+  await browser.press("Enter");
+  await browser.has("#telling", "What do you need to know?");
+  await browser.write("How many people?");
+  await isIn("cake", "needs");
+
+  await terminal.press("@ana/music\r");
+  await terminal.sees("Goal: Choose the music");
+  await terminal.click("chairs", { button: 2 });
+  await terminal.sees("I can't");
+  while (!terminal.chosen().includes("Ask")) await terminal.press(DOWN);
+  await terminal.press("\r");
+  await terminal.sees("What do you need to know?");
+  await terminal.press("Which ones?\r");
+  await isIn("chairs", "needs");
+  expect(progress("music").state).toBe("todo");
+});
+
 test("the board has them in every interface, and its filter says who does each one", async () => {
   await browser.click("#left .view-link", "Board");
   await browser.has(".goal-card", "contract");
   await browser.click(".filter-button", "Filters");
   await browser.has("#filters h2", "Who");
   await shoot("page-board");
+  if (PICTURES) {
+    await browser.click(".filter-button", "Filters");
+    await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+    await browser.still();
+    await shoot("phone-board");
+    await browser.click('#header [aria-label="Show the right sidebar"]');
+    await browser.has("#right", "Needs attention");
+    await browser.still();
+    await shoot("phone-activity");
+    await browser.cdp("Emulation.clearDeviceMetricsOverride");
+  }
   for (const [theme, one] of Object.entries(windows)) {
     await one.press("Board");
     await one.press("filters");

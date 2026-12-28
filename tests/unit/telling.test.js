@@ -7,7 +7,7 @@ beforeEach(() => {
   [sent, taken, written, warned] = [[], true, "", undefined];
   chat = { agent: "ana", by: "emilia", state: "todo", on: "ana" };
   app = { state: { channel: 31 }, me: () => ({ name: "ana" }), agents: () => [{ name: "ana" }, { name: "emilia" }, { name: "guri", model: "sonnet" }], places: () => [{ id: 31, name: "@emilia/contract", progress: chat }, { id: 1, name: "#sales" }] };
-  telling = createTelling({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (_, input) => { sent.push(input); return taken && {}; }, go(channel) { app.state.channel = channel; }, isAsked: () => false, warn({ message }) { warned = message; } });
+  telling = createTelling({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (_, input) => { sent.push(input); return taken && {}; }, go(channel) { app.state.channel = channel; }, write() {}, isAsked: () => false, warn({ message }) { warned = message; } });
 });
 const titles = () => telling.shown()?.choices.map(({ title }) => title).join();
 const press = (title) => telling.pick(telling.shown().choices.findIndex((one) => one.title === title));

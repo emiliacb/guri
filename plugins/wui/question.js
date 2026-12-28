@@ -38,7 +38,6 @@ export function createQuestionCard({ node, line, app, navigation, redraw }) {
     const pressed = target.closest("button");
     if (!pressed) return;
     navigation.telling.pick(pressed.at);
-    if (navigation.telling.now()) navigation.close(); // the field gets the keys, for the words
     redraw();
   });
   function drawLine() {

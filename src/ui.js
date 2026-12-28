@@ -31,7 +31,7 @@ export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
-export { PARTS, emptyText, headOf, isFor, inTurn, isOver, lasted, lineOf } from "./jobs.js";
+export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";

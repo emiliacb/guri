@@ -95,7 +95,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const quoting = createQuoting({ app });
   const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
-  const telling = createTelling({ app, field, edit, go, warn, isAsked: () => Boolean(question.shown()) });
+  const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */

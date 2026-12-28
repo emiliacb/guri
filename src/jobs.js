@@ -23,6 +23,9 @@ const endOf = (progress) => progress.state === "done" ? "Goal met" : [isMet(prog
 /** Whether a chat waits for who looks: it asks them something, or they are in charge of it and it is to do. */
 export const isFor = ({ state, on }, me) => on === undefined ? state === "needs" : on === me;
 
+/** The part that a chat is in for who looks. What another person has to answer only waits. */
+export const partOf = (progress, me) => isFor(progress, me) ? "needs" : progress.state === "needs" ? "waiting" : progress.state;
+
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
 export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.queued ? queueText(progress.queued) : progress.step || (progress.state === "todo" ? "Not started" : "")) {
   if (isOver(progress)) return endOf(progress);
@@ -84,12 +87,11 @@ const titleIn = ({ name }) => name.split("/").at(-1);
 export function workOf(places, agents, { me, only, isFolded = () => true } = {}) {
   const goals = places.filter(hasGoal);
   const all = goals.filter(hasProgress);
-  const partOf = (progress) => isFor(progress, me) ? "needs" : progress.state === "needs" ? "waiting" : progress.state; // what another person has to answer
   const names = agents.filter(({ name, model }) => model || all.some(({ progress }) => progress.agent === name)).map(({ name }) => name);
   const current = names.includes(only) ? only : undefined;
   const isBot = (name) => agents.some((one) => one.name === name && one.model); // only its turn has a clock, and can be stopped
   const needy = (name) => all.some(({ progress }) => progress.agent === name && isFor(progress, me));
-  const rowsIn = (part) => inTurn(all.filter(({ progress }) => partOf(progress) === part)
+  const rowsIn = (part) => inTurn(all.filter(({ progress }) => partOf(progress, me) === part)
     .sort((a, b) => ["todo", "waiting"].includes(part) ? (a.progress.until ?? 0) - (b.progress.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.progress.since - a.progress.since : a.progress.since - b.progress.since))
     .filter(({ progress }) => !current || progress.agent === current)
     .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, live: part === "working" && isBot(place.progress.agent), news: part === "needs" }));

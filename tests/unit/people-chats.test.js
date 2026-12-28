@@ -190,6 +190,16 @@ test("who promises something is in charge of it", async () => {
   expect([await stepFor(ana), await stepFor(emilia)]).toEqual(["Waiting for you", "Waiting for ana"]);
 });
 
+test("the search finds as needs what waits for who looks, and for the other one it is only waiting or to do", async () => {
+  const { emilia, ana } = await enter();
+  const { join } = await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" });
+  const finds = async (who, is) => JSON.stringify(await who.ask(`GET /search?q=${encodeURIComponent(`contract is:${is}`)}`)).includes(`"channel":${join}`);
+  const statesFor = async (who) => { const all = []; for (const is of ["needs", "todo", "waiting"]) if (await finds(who, is)) all.push(is); return all; };
+  expect([await statesFor(ana), await statesFor(emilia)]).toEqual([["needs"], ["todo"]]);
+  await ana.ask(`POST /channels/${join}/progress`, { is: "asks", text: "which contract?" });
+  expect([await statesFor(ana), await statesFor(emilia)]).toEqual([["waiting"], ["needs"]]);
+});
+
 test("what somebody asks themselves is theirs, also from a message", async () => {
   const { emilia } = await enter();
   const { join } = await emilia.ask("POST /channels", { channel: "@emilia/taxes", goal: "the taxes are paid" });
