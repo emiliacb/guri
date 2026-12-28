@@ -8,7 +8,7 @@ const nameOf = ({ name }) => name.split("/").at(-1);
 
 /** One chat: whose it is, and what it needs or does. */
 function chatRow(app, { id, progress, ...place }, isPicked) {
-  const says = plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined));
+  const says = plainText(lineOf(progress, app.now(), progress.state === "working" ? "Working now" : undefined));
   return row({ key: `chat ${id}`, h: HIGH, px: 8, gap: 9, radius: CORNER.medium, wide: true, hover: "hover", role: "button", label: `${nameOf(place)}: ${says}`, do: ["go", id], ...(isPicked && { ring: true }) },
     avatar(app, progress.agent, 18), text(nameOf(place), { weight: 500, cut: true, maxw: 232 }),
     row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: isFor(progress, app.me()?.name) ? "accent" : "quiet" })));

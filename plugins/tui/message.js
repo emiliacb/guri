@@ -22,7 +22,7 @@ const zsh = (segments) => new Promise((done) => {
 const [name, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment blue black TEXT", "prompt_segment black 244 TEXT"].map(zsh));
 const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
 
-export const loading = (work, ms) => paint(33, loadingText(work, ms));
+export const loading = (work, now) => paint(33, loadingText(work, now));
 
 /** What a message quotes, in one row. */
 export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));

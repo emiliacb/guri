@@ -7,11 +7,11 @@ import { isNew, keep } from "./keep.js";
 
 /** @param {any} place the channel of the chat */
 function lineNode({ id, name, progress }, app) {
-  const says = plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined));
+  const says = plainText(lineOf(progress, app.now(), progress.state === "working" ? "Working now" : undefined));
   return Object.assign(button("run", `stop goal-line ${partOf(progress, app.me()?.name)}`, avatar(app, progress.agent), element("b", "", name.split("/").at(-1)), element("small", "", says)), { stop: `chat ${id}` });
 }
 
-const drawnOf = ({ id, name, progress }, app) => [id, name, progress.state, progress.agent, app.colorOf(progress.agent), lineOf(progress)];
+const drawnOf = ({ id, name, progress }, app) => [id, name, progress.state, progress.agent, app.colorOf(progress.agent), lineOf(progress, app.now())];
 
 /** The ones of a page. Each one is a `stop` of createCenter(). */
 export function drawChats(node, chats, app) {

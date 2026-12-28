@@ -72,6 +72,7 @@ export function createApp(where, { state, quit }) {
   const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.titleOf(channel), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
+  let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
   let commands = [];
   let last; // the id of the last message that arrived
   let lastAt; // and its `at`, which tells it from the one that another copy of the data has with that id
@@ -292,6 +293,7 @@ export function createApp(where, { state, quit }) {
     if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
+      ahead = Date.now() - data.now;
       if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
@@ -511,7 +513,7 @@ export function createApp(where, { state, quit }) {
     /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
     computer() {
       const host = app.host(state.channel ?? state.to);
-      const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
+      const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel), app.now());
       if (!host && !lines.length) return undefined;
       const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
       const value = !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
@@ -549,6 +551,8 @@ export function createApp(where, { state, quit }) {
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
     last: () => last ?? 0,
+    /** The time in the gateway, to compare with the ones that it gives. */
+    now: () => Date.now() - ahead,
     views: () => sorted("view"),
     view: listOf,
     refresh,
