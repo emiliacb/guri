@@ -121,7 +121,7 @@ test("a link to a page that is not there looks the same while it is written", as
   await click("#left .row .open", "Garden");
   await has(".wiki h1", "Garden");
   await has(".page-link.missing", "the plan");
-  const looks = (links) => value(`[...document.querySelectorAll("${links}")].map((one) => [one.textContent, one.title, getComputedStyle(one).color])`);
+  const looks = (links) => value(`[...document.querySelectorAll("${links}")].map((one) => [one.textContent, one.title || one.parentElement.payload?.text, getComputedStyle(one).color])`);
   const read = await looks(".page-link.missing");
   expect(read.map((one) => one.slice(0, 2))).toEqual([["the plan", "There is no page with this name. A click makes it"]]);
   await click(".mode");
