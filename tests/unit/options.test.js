@@ -10,7 +10,6 @@ test("the channel on the screen gets another name there, but not the one that a 
   expect(here("#sales")).toEqual([["create", "rename", "changes"]]);
   expect(here("@guri/prices")).toEqual([["create", "rename", "changes"]]);
   expect(here("@guri")).toEqual([["create", "changes"]]);
-  expect(here("#wiki")).toEqual([["rename", "changes"]]); // the first page, whose title is another one
   expect(optionsHere(groups, { name: "#later", views: [{ kind: "list", channel: "later" }], rename() {} }).flat().map(({ is }) => is)).not.toContain("rename");
   expect(here("#wiki/food")).toEqual([["rename", "changes"]]);
 });

@@ -8,6 +8,7 @@ const SAYS = [
   ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
   ["replace the sentence of a chat", "chat/summary"],
   ["replace the texts in its own channel", "own/keep", "own/mark"],
+  ["delete the channels inside its own", "own/delete"],
   ["write, move and delete messages of its own channel", "own/put", "own/move", "own/drop"],
   ["offer tasks in the conversations that it hears", "message/offer"],
   ["say that a text in its own channel is right, in the name of who asks", "own/verify"],

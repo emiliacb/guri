@@ -40,7 +40,7 @@ import { createAttention } from "./attention.js";
 import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
+import { Db, FIELDS, Fatal, WORKING, isGone, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
 import { computerKey, computerOf, createHosts } from "./hosts.js";
@@ -269,7 +269,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
  * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. A board with `filters` lets each person choose which cards they see and in what order: `chosen` is what they chose, as filters.js says it, `path` keeps what they change of it, and each card says its `last` activity and whether it `needs` them. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
+ * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], lists?: { title: string, folds?: boolean, rows: { channel: number, title: string, text?: string, at?: number }[] }[], last?: number, page?: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
@@ -281,13 +281,13 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * agents and the browsers of people reach it, and without one only the gateway does. When it is `full`, nothing new is written there.
  * @typedef {{ endpoint?: string, bucket?: string, access_key_id?: string, key?: string, region?: string, url?: string, full?: boolean }} Bucket
  */
-/** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
-/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
+/** @typedef {{ channel: number, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
+/** @typedef {{ channel: number, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
  * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
- * With `folds`, a click on the row shows or hides what is `inside`, and all its `actions` are only in its menu.
- * With `beside`, a click on the row opens the conversation of its `channel` with the rest next to it: `about` whole, `groups` of
+ * With `folds`, a click on the row shows only what is `inside`, and all its `actions` are only in its menu.
+ * With `beside`, a click on the row opens the conversation of its `channel` with the rest over it: `about` whole, `groups` of
  * [name, value] and its own `actions`. There the messages are the ones between each two ids of `only`, without the second for the ones
  * that go on, and the ones that come later.
  * One with an `icon`, by its name, is a single line, as in a list of files: at the right it has its `facts`, which are columns, so an empty one
@@ -636,6 +636,9 @@ export class Guri extends Db {
   /** Whether a channel is a page of a view, which its errors call by that. */
   isPagePath = (path) => this.views().some(({ channel, kind }) => kind === "pages" && path.startsWith(`${channel}/`));
 
+  /** Whether a channel is only where a view keeps its pages: nobody writes in it, and no screen shows it. */
+  holdsPages = (path) => this.views().some(({ channel, kind }) => kind === "pages" && channel === path);
+
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
   rename(id, wanted, by) {
     this.readConfig();
@@ -737,7 +740,7 @@ export class Guri extends Db {
     if (typeof target !== "string" && typeof target !== "number") throw new Fatal("a channel is its name or its id", 400);
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
-      if (!known) throw this.people.missing(author, "that channel is not there anymore");
+      if (!known || isGone(known)) throw this.people.missing(author, "that channel is not there anymore");
       return known;
     }
     const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
@@ -913,6 +916,7 @@ export class Guri extends Db {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
+    if (this.holdsPages(path)) throw new Fatal(`there is no channel #${path}`, 404);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     if (quote) quote = this.quotes.check(quote, channel, author);

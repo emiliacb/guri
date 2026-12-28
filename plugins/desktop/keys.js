@@ -32,7 +32,7 @@ export function createKeys({ app, navigation, field, window }) {
 
   /** Which ones are for the navigation now. */
   function wanted() {
-    const side = ["left", "right"].map((where) => navigation.sidebar(where)).find((one) => one.focused);
+    const side = navigation.focused();
     const { chosen } = navigation.drawer();
     if (side) return ["up", "down", "left", "right", "enter", "space", "tab", "escape", "ctrl+o", "ctrl+r", ...(side.rows[side.chosen]?.actions ?? []).map(({ key }) => key)];
     if (chosen >= 0) return ["up", "down", "tab", "enter", "escape", "ctrl+o"];
@@ -49,7 +49,7 @@ export function createKeys({ app, navigation, field, window }) {
      */
     update(others, first, formats, isFree) {
       const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
-      if (!others && !["left", "right"].some((where) => navigation.sidebar(where).focused)) Object.assign(all, first);
+      if (!others && !navigation.focused()) Object.assign(all, first);
       if (isFree) for (const key of allPressed(navigation.shortcuts)) if (navigation.shortcuts.read(key) && (key.length > 1 || others || !field.text())) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
       Object.assign(all, formats);
       if (JSON.stringify(all) === last) return;

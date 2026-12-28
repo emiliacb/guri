@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, ofPart, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, makes, ofPart, open, opens, press, settled, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
   await has("#left .small");
@@ -45,8 +45,7 @@ beforeAll(async () => {
 afterAll(close);
 
 test("a page is written in its place, and is read with its links", async () => {
-  await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await makes("Notes");
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
@@ -60,7 +59,7 @@ test("a page is written in its place, and is read with its links", async () => {
   await opens("Lisbon trip");
   await has(".lists", "Links to this page");
   expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Notes");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 

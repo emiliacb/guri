@@ -140,7 +140,7 @@ export async function completeLink(app, words) {
   const page = name ? pageOf(pages, name) : pages.find(({ channel }) => channel === app.state.channel);
   if (words.includes("|")) return page ? { title: "Text shown", text: page.title } : { options: [] };
   if (words.includes("#")) {
-    if (!page?.channel) return { options: [] };
+    if (!page) return { options: [] };
     const said = await textOf(app, `${path}/pages`, page.channel);
     const id = blockIdIn(heading);
     if (id !== undefined) return { help: "| for the text that is shown", options: linkableBlocks(said).map((block) => ({ ...block, title: cut(withoutLinks(line(block.text)), LONGEST) || block.id })).filter((block) => block.id.startsWith(id) || bare(block.text).includes(bare(id)))

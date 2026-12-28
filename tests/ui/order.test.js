@@ -26,7 +26,7 @@ const isOrder = (wanted) => until(() => order() === wanted, order);
 
 beforeAll(async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  for (const name of ["sales", "website", "wiki"]) guri.create(name, "emilia");
+  for (const name of ["sales", "website"]) guri.create(name, "emilia");
   await reset();
   await terminal.open();
   await browser.open();
@@ -152,20 +152,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   await are("helper/emilia");
   await value('[...document.querySelectorAll("button")].find((one) => one.textContent === "Undo").click()');
   await are("helper/emilia sales");
-  const places = JSON.stringify(guri.config.sidebars.emilia.places);
-  const ends = await carry(async () => ({ ...await at("Wiki"), x: 220 }), () => at("Favorites", "sales"), -10);
-  await shot("web 4 Wiki between them");
-  expect(await value('document.querySelector(".fly-pill").getBoundingClientRect().left')).toBeGreaterThanOrEqual(0);
-  await mouse("mouseReleased", ends);
-  await are("helper/emilia wiki sales");
-  const wikis = () => value('[...document.querySelectorAll(".part-of")].flatMap((part) => [...part.querySelectorAll(".part-top, .row")].filter((one) => one.textContent.includes("Wiki")).map((one) => one.matches(".row") ? "row" : "part")).join()');
-  await until(async () => await wikis() === "row", "Wiki is a favorite and nothing else");
-  await mouse("mouseReleased", await carry(() => at("Favorites", "Wiki"), () => at("Routines")));
-  await are("helper/emilia sales");
-  await still();
-  expect(await wikis()).toBe("part"); // back among the views
-  expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places); // where it was
-  for (const name of ["sales", "helper/emilia", "wiki"]) guri.editChannel(guri.channelId(name), { favorite: false }, "emilia");
+  for (const name of ["sales", "helper/emilia"]) guri.editChannel(guri.channelId(name), { favorite: false }, "emilia");
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   guri.onChange();
 }, 15_000);
@@ -257,11 +244,6 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   await are(helper);
   const [sells, first] = [at("#sales"), at("@helper")];
   await terminal.press(PRESS(sells), MOVE(first), LEAVE(first)); // before it
-  await are(sales, helper);
-  const [wiki, between] = [at("Wiki"), at("@helper")];
-  await terminal.press(PRESS(wiki), MOVE(between), LEAVE(between));
-  await are(sales, guri.channelId("wiki"), helper);
-  guri.editChannel(guri.channelId("wiki"), { favorite: false }, "emilia");
   await are(sales, helper);
   await terminal.press(PRESS(at("#sales")), MOVE("70;12"), LEAVE("70;12")); // the conversation takes nothing
   await Bun.sleep(100);
@@ -403,25 +385,16 @@ describe.skipIf(!findProgram())("in the window", () => {
     await Bun.sleep(100);
     expect(favorites()).toBe("sales helper/emilia"); // the conversation takes nothing, so it goes back
     const places = JSON.stringify(guri.config.sidebars.emilia.places);
-    for (const [name, at] of [["#sales", 0], ["Wiki", 0]]) { // another window takes the keys
-      await until(async () => !(await desktop.ask({})).moves, "it is still");
-      const [from, to] = [(await rows()).filter((one) => one.name === name)[at], (await rows()).find((one) => one.name === "@ana")];
-      await desktop.ask({ do: "down", x: from.x, y: from.y });
-      await desktop.ask({ do: "move", x: from.x, y: from.y + 12 });
-      await desktop.ask({ do: "move", x: to.x, y: to.y });
-      await desktop.ask({ do: "blur" });
-      await desktop.ask({ do: "up", x: to.x, y: to.y });
-      await Bun.sleep(100);
-      expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
-    }
-    await pull("Wiki", "@helper", -10);
-    await are("sales wiki helper/emilia");
-    const isOnce = (check) => until(async () => { const all = (await rows()).map(({ name }) => name); return all.filter((name) => name === "Wiki").length === 1 && check(all.indexOf("Wiki"), all.indexOf("#sales")); }, desktop.shown);
-    await isOnce((wiki, sales) => wiki > sales);
-    await pull("Wiki", "Board", 0);
-    await are("sales helper/emilia");
-    await isOnce((wiki, sales) => wiki < sales);
-    expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places); // where it was
+    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    const all = await rows();
+    const [sales, ana] = ["#sales", "@ana"].map((name) => all.find((one) => one.name === name));
+    await desktop.ask({ do: "down", x: sales.x, y: sales.y });
+    await desktop.ask({ do: "move", x: sales.x, y: sales.y + 12 });
+    await desktop.ask({ do: "move", x: ana.x, y: ana.y });
+    await desktop.ask({ do: "blur" }); // another window takes the keys
+    await desktop.ask({ do: "up", x: ana.x, y: ana.y });
+    await Bun.sleep(100);
+    expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
   }, 15_000);
 });
 

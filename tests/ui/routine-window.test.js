@@ -30,7 +30,7 @@ async function tabTo(name) {
   expect(at).toBe(name);
 }
 
-test.skipIf(!findProgram())("Tab reaches its actions, and Back goes to the list", async () => {
+test.skipIf(!findProgram())("Tab reaches its actions, and the list stays beside it", async () => {
   await desktop.press("Routines");
   await sees("check the mail");
   await key("down");
@@ -39,10 +39,15 @@ test.skipIf(!findProgram())("Tab reaches its actions, and Back goes to the list"
   await tabTo("pause beside");
   await key("enter");
   await sees("Paused");
-  await tabTo("go back");
+  const column = () => JSON.stringify(desktop.nodes().find((node) => node.key === "column"));
+  expect(column()).toInclude("check the mail");
+  expect(desktop.nodes().some((node) => node.key === "back to the list")).toBe(false);
+  await tabTo("listing");
   await key("enter");
-  await until(() => !shown().includes("Last runs"));
-  await sees("Paused");
+  await until(() => !column());
+  await sees("Last runs");
+  await desktop.press("listing");
+  await until(() => column().includes("check the mail"));
 });
 
 test.skipIf(!findProgram())("it says that not all of the channel is there, and opens the whole of it", async () => {
@@ -120,4 +125,14 @@ test.skipIf(!findProgram())("Enter in How often goes on to who does it", async (
   await key("enter");
   await until(async () => focused((await ask({ tree: true })).tree) === "choice 3");
   await key("escape");
+});
+
+test.skipIf(!findProgram())("a narrow window has the name of the view over its list, also after a channel", async () => {
+  await desktop.ask({ do: "size", x: 760, y: 700 });
+  await until(() => desktop.app.state.isNarrow);
+  await desktop.press("Wiki");
+  const header = () => JSON.stringify(desktop.nodes().find((node) => node.key === "header"));
+  await until(() => desktop.app.state.center?.path);
+  await until(() => header().includes('"Wiki"'), header);
+  expect(header()).not.toInclude("Rename");
 });
