@@ -92,7 +92,8 @@ export function createDrag({ navigation }) {
       if (where !== "center" && !tall && over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over }); // before Favorites goes away, which changes the numbers of the rows
       if (!this.cancel()) return false;
       if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });
-      else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);      return true;
+      else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);
+      return true;
     },
   };
 }
