@@ -229,11 +229,11 @@
 .writer { position: relative; }
 .writer .copy-code { --icon-button: 24px; position: absolute; right: 0; }
 @media (hover: hover) and (pointer: fine) { .writer .copy-code:not(.near, :focus-visible) { opacity: 0; } }
-.writer > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
-.compared > .rubric { --rubric-back: var(--back); --rubric-accent: var(--accent); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; margin: 8px 0 4px; overflow: visible; color: var(--read); font-size: 15px; }
-.compared > .rubric [class*="rubric-heading"] { color: var(--text); }
+.writer > .rubric, .preview.rubric { --rubric-quiet: var(--faint); }
+:is(.writer, .compared) > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
+.compared > .rubric { --rubric-back: var(--back); margin: 8px 0 4px; color: var(--read); font-size: 15px; }
 .writer > .rubric { min-height: 3lh; padding: 0; color: var(--read); }
-.writer > .rubric [class*="rubric-heading"] { color: var(--text); }
+:is(.writer, .compared) > .rubric [class*="rubric-heading"] { color: var(--text); }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
 .preview img.still { cursor: pointer; }

@@ -56,6 +56,7 @@ test("the mouse opens what is folded, also in a phone", async () => {
   await click(".rubric-folded", "lines with no changes");
   await gone(".rubric-folded");
   await has(".compared", "Line 5 says the same.");
+  expect(await chosen()).toBe("");
   expect(await value("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,4 @@
-/* Rubric 3308837, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 5309372, MIT (rubric/LICENSE). Made by rubric/build.js */
 var N=0,q=1,B=2,K=3,ot=0,rt=1,X=2,lt=3,ht=4,ct=5,at=6,ft=7,ut=8,dt=new TextEncoder,A=new TextDecoder("utf-8",{ignoreBOM:!0});function C(t){let e=t.length;for(let s=0;s<t.length;s++){let i=t.charCodeAt(s);if(i>127)e+=i>2047&&(i<55296||i>57343)?2:1}return e}function it(t){if(t.some((n)=>typeof n!=="string"))throw TypeError("something that has to be a text is not");let e=t.map((n)=>dt.encode(n)),s=new Uint8Array(e.reduce((n,{length:o})=>n+o+1,0)).fill(255),i=0;for(let n of e)s.set(n,i),i+=n.length+1;return s}function nt({text:t,size:e},s){if(e===t.length)return s;let i=0;while(s>0){let n=String.fromCodePoint(t.codePointAt(i));s-=C(n),i+=n.length}return i}var[pt,mt,bt]=[0,8,13],Ct={10:`
 `,13:"\r",255:`\r
 `};class L{#t;#e;#o;#a;lines=[];anchor=0;head=0;styles=[];hasCells=!1;constructor(t,e){this.#t=t,this.open(e);let s=this.#e.rubric_styles(0,0);this.styles=A.decode(this.#l(s,(i)=>this.#e.rubric_styles(i,s))).split(" ")}get text(){return this.lines.map(({text:t,end:e},s)=>{let i=e===`
