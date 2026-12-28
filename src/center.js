@@ -239,10 +239,10 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     redraw();
   }
 
-  /** What each kind of view has, and how many things there are in it. */
   /** As the same row of a sidebar, whose id has the one of its view. */
   const isUnfolded = (path, id) => Boolean(state.unfolded[`${path} ${id}`]?.open);
 
+  /** What each kind of view has, and how many things there are in it. */
   const READ = {
     list({ items: all, path }) {
       const items = all.reduce((seen, one) => { // each one comes after what it is inside of

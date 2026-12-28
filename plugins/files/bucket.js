@@ -25,8 +25,13 @@ const DOES = {
     const run = (program) => who.call("program/run", program);
     await run({ command: ["true"], seconds: 60 }); // a new computer gets its files first
     await filesOf({ ...found, dir: who.dir, run }).check(); // a bucket with files and without what says which key opens it takes no copies
-    await inMachine(run, "share", { path, put: far.presign(key, { method: "PUT", expiresIn: PUT_S }), limit });
-    return { id, size: (await soon(s3.stat(key))).size };
+    try {
+      await inMachine(run, "share", { path, put: far.presign(key, { method: "PUT", expiresIn: PUT_S }), limit });
+      return { id, size: (await soon(s3.stat(key))).size };
+    } catch (error) { // it can be there already, and nobody would see it to delete it
+      await soon(s3.delete(key)).catch(() => {});
+      throw error;
+    }
   },
   async list(_, who) {
     const shares = await sharesOf(who);
