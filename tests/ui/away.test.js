@@ -46,14 +46,14 @@ test("the terminal keeps the screen while the gateway is away, and starts again 
   await terminal.press("half a message");
   await guri.close();
   await terminal.sees("Connecting again…");
-  const shared = join(terminal.code, "src", "ui.js");
+  const shared = join(terminal.code, "src", "client.js");
   writeFileSync(shared, readFileSync(shared, "utf8").replace("Connecting again…", "Still away…"));
   await Bun.sleep(1_200); // the next try of its own is two seconds after the one that has just failed
   expect(terminal.seen()).not.toContain("Still away…");
   guri.close = serve(guri);
   await terminal.press("\x12");
   await until(() => !terminal.seen().includes("Connecting again"), () => terminal.seen(), 900);
-  await Bun.sleep(1_000); // it loads again once it has a gateway
+  await until(() => terminal.output.split("\x1b[?1049h").length > 2, "it opens the screen again, once it has a gateway");
   await guri.close();
   await terminal.sees("Still away…");
   expect(terminal.seen()).toContain("half a message");

@@ -12,7 +12,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugin" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, gone, has, login, mouse, open, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, press, still, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -39,7 +39,7 @@ afterAll(close);
 test("a button beside the person opens the settings, and each section has its address", async () => {
   await click(".go-settings");
   await has("#page h1", "Profile");
-  await has("#page .setting", "@emilia");
+  await has("#page .setting", "@Emilia");
   await gone("#chat");
   for (const name of ["Accounts", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"]) await go(name);
   expect(await value("location.hash")).toBe("#/settings/advanced");
@@ -95,16 +95,16 @@ test("an address opens with a click, and nothing else is a link", async () => {
 
 test("one of several is chosen", async () => {
   await go("Profile");
-  await click('#page .dot-choice[title="Green"]');
+  await click('#page .dot-choice[aria-label="Green"]');
   await until(() => guri.agent("emilia").color === "#2b7a3d");
-  await has('#page .dot-choice[title="Green"][aria-pressed="true"]');
+  await has('#page .dot-choice[aria-label="Green"][aria-pressed="true"]');
 });
 
 test("an agent and a person have a view of their own under the team, with their picture", async () => {
   await go("Team");
-  await has("#page button.setting", "@ana");
-  await click("#page button.setting", "@guri");
-  await has("#page h1", "@guri");
+  await has("#page button.setting", "ana");
+  await click("#page button.setting", "guri");
+  await has("#page h1", "guri");
   await has(".sections .current", "Team");
   expect(await value("location.hash")).toBe("#/settings/%40guri");
   await click("#page .choose", "medium");
@@ -117,8 +117,8 @@ test("an agent and a person have a view of their own under the team, with their 
   await until(() => !guri.agent("guri").picture);
   await press("Escape");
   await has("#page h1", "Team");
-  await click("#page button.setting", "@emilia");
-  await has("#page h1", "@emilia");
+  await click("#page button.setting", "emilia");
+  await has("#page h1", "emilia");
   await click('#page [aria-label="Back to Team"]');
   await has("#page h1", "Team");
 });
@@ -146,7 +146,7 @@ test("a text is written in its place, and what is wrong is said there", async ()
 
 test("a password has to be written twice, and what the gateway says does not close the dialog", async () => {
   await go("Profile");
-  await click("#page .setting button", "Change");
+  await click("#page section + section .setting button", "Change");
   const fill = async (...texts) => {
     for (const [i, text] of texts.entries()) {
       await value(`document.querySelectorAll(".dialog input")[${i}].select()`);
@@ -171,7 +171,7 @@ test("what is written while a form waits is not lost", async () => {
   guri.sessions.verify = () => new Promise((_, fail) => { answer = () => fail(new Error("that is not it")); });
   try {
     await go("Profile");
-    await click("#page .setting button", "Change");
+    await click("#page section + section .setting button", "Change");
     for (const [i, text] of ["not mine", "a new password", "a new password"].entries()) {
       await value(`document.querySelectorAll(".dialog input")[${i}].focus()`);
       await type(text);
@@ -197,6 +197,7 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   const chosen = () => value('document.querySelector(".shades").ariaValueText');
   await click("#page .setting button", "Another");
   await focused("Color");
+  await still(); // it opens growing
   expect(await chosen()).toBe(shadeAt(placeOf("#2b7a3d")));
   const before = await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage');
   const { x, y, width, height } = await value('(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(".shades").getBoundingClientRect())');
@@ -219,7 +220,7 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   await until(() => guri.agent("emilia").color === next);
   await gone(".shader");
   await focused("Another");
-  await has(`#page .dot-choice[title="${next}"][aria-pressed="true"]`);
+  await has(`#page .dot-choice[aria-label="${next}"][aria-pressed="true"]`);
 });
 
 test("the colors are three, seen in the whole page before they are saved, and there when it opens again", async () => {
@@ -294,8 +295,8 @@ test("an invitation stays until it is closed", async () => {
   await has(".dialog .said-whole", "For bea, as guest, once and for a day. They will");
   await click(".dialog button", "Done");
   await gone(".dialog");
-  await has("#page .setting", "@bea");
-  await click("#page button.setting", "@ana");
+  await has("#page .setting", "bea");
+  await click("#page button.setting", "ana");
   await click("#page .setting button", "Remove");
   await focused("Cancel");
   await click(".dialog button", "Remove");
@@ -385,9 +386,9 @@ test("everything can be done with the keys", async () => {
     await has("#page h1", name);
   }
   await press("ArrowRight");
-  await focused("@guri");
+  await focused("guri");
   await press("Enter", "\r");
-  await has("#page h1", "@guri");
+  await has("#page h1", "guri");
   await press("Escape");
   await has("#page h1", "Team");
   await focused("Team");

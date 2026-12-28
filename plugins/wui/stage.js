@@ -23,9 +23,10 @@ export function createStage({ navs, byKeys, draw, also, still }) {
   const sides = Object.fromEntries(Object.entries(navs).map(([where, nav]) => {
     const scroller = nav.querySelector(".list");
     const end = element("i", "parts-end"); // covers what is below the last part, which can be taller than what is seen of it
-    const list = element("div", "parts", end);
+    const divider = where === "left" ? element("i", "parts-divider") : undefined;
+    const list = element("div", "parts", end, ...(divider ? [divider] : []));
     scroller.append(list);
-    return [where, { where, scroller, list, end, endY: new Spring(), tall: 0, room: 0, top: 0, at: 0, isSeen: false }];
+    return [where, { where, scroller, list, end, endY: new Spring(), divider, dividerY: new Spring(), tall: 0, room: 0, top: 0, at: 0, isSeen: false }];
   }));
   const root = document.documentElement;
   let asked = false; // a frame
@@ -170,6 +171,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
       let y = 0;
       let before;
       let isPast = false;
+      let linksEnd = 0;
       const calm = isCalm();
       for (const [i, part] of stage.inSide(side.where).entries()) {
         part.air = airOver(part.group, before);
@@ -187,8 +189,10 @@ export function createStage({ navs, byKeys, draw, also, still }) {
         }
         y = to + sizeOf(part);
         before = part.group;
+        if (!part.group.titled) linksEnd = y + AIR / 2 - 1;
         isPast ||= part === after;
       }
+      if (side.divider) side.dividerY.go(linksEnd, { now: side.isNow || calm, lasts });
       side.endY.go(y, { now: side.isNow || calm || (after !== undefined && isPast), lasts });
       side.tall = y + BELOW;
     }
@@ -228,16 +232,20 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     wake();
   }
   for (const side of Object.values(sides)) {
-    let kept = 0; // where the list was when its sidebar was last gone: the browser forgets it, and a drawer once more as it opens
+    let kept = 0; // where the list was when its sidebar was last gone, until it is there again: the browser forgets it, and a drawer once more as it opens
     for (const event of ["wheel", "touchmove"]) side.scroller.addEventListener(event, () => { // the person takes it
       side.roll = undefined;
       kept = 0;
     }, { passive: true });
-    side.scroller.addEventListener("scroll", () => { side.at = side.scroller.scrollTop; }, { passive: true });
-    new ResizeObserver(() => {
-      if (!side.scroller.clientHeight) kept = side.at ?? 0;
-      else if (kept) requestAnimationFrame(() => { side.scroller.scrollTop ||= kept; });
-    }).observe(side.scroller);
+    side.scroller.addEventListener("scroll", () => { if (!kept) side.at = side.scroller.scrollTop; }, { passive: true });
+    const sizes = new ResizeObserver(() => {
+      if (!side.scroller.clientHeight) kept = side.at;
+      else if (kept) requestAnimationFrame(() => {
+        side.scroller.scrollTop ||= kept;
+        if (side.scroller.scrollTop) kept = 0;
+      });
+    });
+    for (const node of [side.scroller, side.list]) sizes.observe(node); // the list gets its height some frames after its drawer opens
   }
 
   // ─── The frames ───────────────────────────────────────────────────────────────────────────────
@@ -267,6 +275,10 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     for (const side of Object.values(sides)) {
       isOn = side.endY.step(seconds) || isOn;
       side.end.style.transform = moveOf(0, side.endY.x);
+      if (side.divider) {
+        isOn = side.dividerY.step(seconds) || isOn;
+        side.divider.style.transform = moveOf(0, side.dividerY.x);
+      }
     }
     isOn = also(seconds) || isOn;
     for (const one of stage.fades) isOn = step(one, seconds) || isOn;

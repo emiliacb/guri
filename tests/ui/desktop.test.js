@@ -103,7 +103,7 @@ test("the old messages are drawn when the person gets near them", async () => {
 
 test("the message of a person stays at the top, and what it does when small goes to it", async () => {
   const asked = desktop.nodes().find(({ stays }) => stays);
-  expect(asked.stays.face.label).toBe("emilia: @guri show me the plan");
+  expect(asked.stays.face.label).toBe("emilia: @Guri show me the plan");
   await desktop.hear({ act: asked.stays.do });
   expect(said("center")).toBe(asked.key);
 });
@@ -135,9 +135,9 @@ test("Stop ends the work, with a click and with Escape", async () => {
 
 test("a name is completed, and the arrows are of the field when there is something in it", async () => {
   await write("hello @g");
-  await sees("guri");
+  await sees("@Guri");
   await key("tab");
-  expect(text()).toBe("hello @guri ");
+  expect(text()).toBe("hello @Guri ");
   expect(await key("left")).toBe(false);
   await key("escape");
   desktop.state.window.write("draft", "");
@@ -154,8 +154,7 @@ test("the arrows go to the channels, and Enter opens the chosen one", async () =
 
 test("the field over everything finds a channel, and creates one", async () => {
   await press("search");
-  expect(desktop.focus()).toBe("find");
-  expect(desktop.nodes().find(({ key: name }) => name === "finder").over).toMatchObject({ key: "search", side: "bottom", align: "end" });
+  expect(desktop.focus()).toBe("searched");
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");

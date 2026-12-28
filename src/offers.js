@@ -9,13 +9,14 @@
  */
 import { pathFrom, whenOf } from "./chats.js";
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
 import { askedIn, isCommand } from "./turns.js";
 
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
 const LONGEST = 200; // characters of a goal, which every screen shows whole beside what accepts it
 
-/** @typedef {{ to: string, goal: string, until?: number, plugin?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `plugin` the one that offers it, `offered` the agent that does, if it was not a plugin, and `channel` the chat that was opened */
+/** @typedef {{ to: string, goal: string, until?: number, plugin?: string, offered?: string, at: number, answer?: { by: string, at: number, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `plugin` the one that offers it, `offered` the agent that does, if it was not a plugin, and `channel` the chat that was opened */
 
 const lineOf = ({ id, author, at, content: { text, offer } }) => ({ id, author, at, text, ...(offer && { offer: { to: offer.to, goal: offer.goal } }) });
 
@@ -116,13 +117,13 @@ export function createOffers(guri) {
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
       if (message.edited) throw new Fatal("that message was changed, so it gets no offer", 409);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
-      const name = String(to).replace(/^@/, "");
+      const name = nameOf(to);
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name) && !(tool && canAsk(bot, who.starter, message.path, name))) throw new Fatal(`${name} is not in this conversation`, 400);
       if (guri.people.isGuest(name)) throw new Fatal(`${name} is a guest, and nobody asks them for tasks`, 400);
       const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
-      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
+      guri.alter(message.id, { offer: { to: name, at: Date.now(), goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
     },
@@ -136,7 +137,7 @@ export function createOffers(guri) {
       // Together, so closing in the middle does not leave a chat whose offer can be accepted again.
       const channel = guri.db.transaction(() => {
         const made = accept ? open(message, who) : undefined;
-        guri.alter(message.id, { offer: { answer: { by: who.person, accepted: accept, channel: made } } });
+        guri.alter(message.id, { offer: { answer: { by: who.person, at: Date.now(), accepted: accept, channel: made } } });
         return made;
       })();
       guri.onChange(message);

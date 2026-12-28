@@ -20,6 +20,8 @@ export const RELEASE = {
     "linux-arm64": ["nono-v0.84.0-aarch64-unknown-linux-gnu.tar.gz", "537361bf7d6d442e393f7879c7dd0867a451141a0f7523857c5da068fe7a5d11"],
   },
 };
+/** What a command gets of the environment of who runs it. All the rest has to be given to it by its name. */
+const KEPT = ["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR"];
 const DOWNLOAD_MS = 60_000;
 const PROXY_MS = 10_000;
 
@@ -104,8 +106,8 @@ async function start(release, folder) {
 
   const proxies = new Set();
   return {
-    /** The command, and the environment that nono gets with it. */
-    wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
+    /** The command, and the environment that nono gets with it, which has only what it was given and KEPT. */
+    wrap: (command, given = {}) => ({ command: wrap(command), env: { ...Object.fromEntries(KEPT.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])), ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
     /**
      * Starts the proxy of a model. The key goes to it in its environment, never in its arguments.
      * @param {{ upstream: string, header: string, format: string, paths: string[] }} credential `paths` are all that the key is for

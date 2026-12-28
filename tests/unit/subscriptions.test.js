@@ -20,13 +20,13 @@ test("a new subscription is only of the messages that name the agent, and its le
   const guri = create(["helper"]);
   await say(guri, "@helper hello", "sales");
   expect(requests()).toBe(0);
-  expect(set(guri, "@helper")).toBe("@helper in sales: mentions");
+  expect(set(guri, "@helper")).toBe("@Helper in sales: mentions");
   await say(guri, "hello all", "sales");
   expect(requests()).toBe(0);
   await say(guri, "@helper hello", "sales");
   expect(requests()).toBe(1);
 
-  expect(set(guri, "helper", "all")).toBe("@helper in sales: all");
+  expect(set(guri, "helper", "all")).toBe("@Helper in sales: all");
   await say(guri, "nobody is named", "sales");
   expect(requests()).toBe(2);
   expect(lastRead()).toContain("nobody is named");
@@ -65,7 +65,7 @@ test("in a private channel only a person does it", async () => {
     expect(lastRead()).toContain("only a person can choose what an agent gets");
     expect(guri.attention.agentsIn(channel)).toEqual(before);
   }
-  expect(set(guri, "helper", "all", "secret")).toBe("@helper in secret: all");
+  expect(set(guri, "helper", "all", "secret")).toBe("@Helper in secret: all");
   close(guri);
 });
 

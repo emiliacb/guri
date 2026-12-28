@@ -12,7 +12,7 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-export const SPEAKS = 22; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 24; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
 
 /** Builds the program again, which takes what changed. */
@@ -28,7 +28,6 @@ export async function buildProgram() {
 export function createWindow(send) {
   const parts = new Map(); // what each one shows, to send only the ones that changed
   const fields = new Map(); // what is written in each one
-  let worn; // the colors that it has
   let notes = 0; // how many were opened, because what is said of the one before can come late
   const drawn = new Set(); // the images that were made here and the program has
 
@@ -45,11 +44,6 @@ export function createWindow(send) {
     onEnd: () => {},
     speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
-    /** Paints it with what paletteOf() gives. */
-    wear(theme) {
-      if (theme !== worn) send({ theme });
-      worn = theme;
-    },
     hasRubric: true, // until the program says that there is none for this computer
     send,
     /** Gets what the program says. */

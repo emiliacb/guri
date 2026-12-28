@@ -9,6 +9,7 @@ import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
 const { away, button, col, field, part, row, text } = await import("../../plugins/desktop/elements.js");
+const { boardTree } = await import("../../plugins/desktop/views.js");
 const { markdownNodes } = await import("../../plugins/desktop/markdown.js");
 
 const isBuilt = Boolean(findProgram());
@@ -287,6 +288,19 @@ async function topOf(name) {
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   return all((await act({ tree: true })).at(-1).tree).find((node) => node.name === name).bounds[1];
 }
+
+check("all the columns of a board are seen where they fit, whatever their cards say", async () => {
+  const card = { id: 1, title: "home", text: "a goal that is much longer than what a column of the board can have in one line", actions: [] };
+  const columns = [[card], [card, { ...card, id: 2 }], []].map((cards, i) => ({ title: `Column ${i}`, cards }));
+  const app = { state: {}, now: () => 0 };
+  window.show("root", col({ wide: true, tall: true }, boardTree(app, { columns }, undefined, 600, false)));
+  await act({});
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const shown = all((await act({ tree: true })).at(-1).tree);
+  const [first, second, last] = columns.map(({ title }) => shown.find(({ name }) => name === title).bounds[0]);
+  expect(second - first).toBeCloseTo((600 - 40 + 14) / 3, 0);
+  expect(last - second).toBeCloseTo(second - first, 0);
+});
 
 check("a text says its whole only while it is cut", async () => {
   const says = async (name) => {

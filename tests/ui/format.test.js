@@ -116,8 +116,9 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 });
 
 test("a page has all of them over its title while it is written, and they stay there, but not its title", async () => {
+  await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Trip");
   await has(".mode[aria-label=Edit]");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
@@ -167,14 +168,21 @@ test("the arrows go through the bar of a page, and Escape goes back to what is w
   expect(errors).toEqual([]);
 });
 
-test("on a phone all of them are over the keyboard, and the keys stay in the field", async () => {
+test("on a phone all of them are over the title of the page and stay there, and the keys stay in the field", async () => {
   await click(".turns button", "Cancel");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 500, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await mode("Live preview").catch(() => {});
   await value('document.querySelector(".writer > .rubric").focus()');
   await has(".page-bar");
-  await until(async () => (await boxOf(".page-bar")).bottom === 500, "it is over the keyboard");
+  const page = (top) => value(`document.querySelector(".of-pages").scrollTop = ${top}`);
+  await page(0);
+  await until(async () => (await boxOf(".page-bar")).bottom <= (await boxOf(".wiki h1")).top, "it is over the title");
+  const { top } = await boxOf(".page-bar");
+  expect(top).toBeGreaterThanOrEqual((await boxOf(".turns .mode")).bottom);
+  await page(300);
+  await until(async () => (await boxOf(".wiki h1")).bottom < top, "the page scrolls");
+  expect((await boxOf(".page-bar")).top).toBe(top);
   const reach = async (bar) => {
     for (const name of ["Italic", "Link"]) expect((await boxOf(`${bar} [aria-label=${name}]`)).right).toBeLessThanOrEqual(390);
     await click(`${bar} [aria-label="Preview of a link"]`);
@@ -223,9 +231,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
   await key("cmd+b");
   await sees("Direct messages");
-  const links = () => nodes().filter(({ label, do: does }) => label === "Wiki" && does);
-  await until(() => links().length > 1, "the page is below the title of its part");
-  await push(links().at(-1).key);
+  await push("Trip");
   await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
   await push("channel options");
   await push("Live preview");

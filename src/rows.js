@@ -3,11 +3,11 @@
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { colorsOf, keysOf, sidebarsOf } from "./config.js";
-import { titledViews } from "./titles.js";
 import { SAVED, WORKING, opens } from "./db.js";
+import { viewWith } from "./favorites.js";
 import { sizesIn } from "./gateway.js";
 import { CLOSED } from "./sealed.js";
-import { titleOf } from "./view.js";
+import { shownName, shownPlace } from "./who.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
@@ -23,7 +23,7 @@ export function placeName(guri, path, person) {
 }
 
 /** The same outside of guri, where nobody knows that a page is a channel. */
-export const placeTitle = (guri, path, person) => titleOf(titledViews(guri), placeName(guri, path, person));
+export const placeTitle = (guri, path, person) => shownPlace(guri, placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
@@ -31,7 +31,8 @@ function shownOf(guri, content, reads, isSeen) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   const { answer } = content.offer ?? {};
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
+  const { about, does, path } = content.attached ?? {};
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(path && { attached: { about, does, path } }), ...(opens({ content }) && { opens: true }), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
@@ -77,9 +78,9 @@ function workRows(guri) {
 }
 
 /** What a chat that waits for somebody says to who looks. What it asks them is in its `needs`. */
-function stepOf({ state, on, by }, person) {
-  if (on !== person) return `Waiting for ${on}`;
-  return state === "needs" ? "" : by === person ? "Waiting for you" : `${by} asked you for this`;
+function stepOf(guri, { state, on, by }, person) {
+  if (on !== person) return `Waiting for ${shownName(guri, on)}`;
+  return state === "needs" ? "" : by === person ? "Waiting for you" : `${shownName(guri, by)} asked you for this`;
 }
 
 /**
@@ -97,19 +98,19 @@ export function seenBy(guri, person) {
   const agentsIn = (path) => isGuest ? Object.fromEntries(Object.entries(guri.attention.agentsIn(path) ?? {}).filter(([bot]) => guri.botsIn(path).includes(bot))) : guri.attention.agentsIn(path);
   const membersOf = guri.members.rows(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
-  const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
+  const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path) && !guri.holdsPages(path))
     .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, named: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...membersOf(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);
-    if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
+    if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(guri, progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
   const hearers = guri.offers.inEach(channel, person);
   for (const row of channel) if (hearers.has(row.id)) row.hearers = hearers.get(row.id);
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
+    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
   const host = hosts.length > 1 || !guri.hosts.isUsable(runs, person) ? runs : undefined;
@@ -126,17 +127,18 @@ export function seenBy(guri, person) {
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
 
+  const views = () => guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by));
   const sidebars = () => {
     const { places, favorites } = sidebarsOf(guri.config, person);
-    return { places, favorites: favorites.filter(reads) };
+    return { places, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
   };
 
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
-      view: titledViews(guri, reads).filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
+      view: views().map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
     messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),

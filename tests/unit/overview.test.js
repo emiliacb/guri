@@ -1,11 +1,8 @@
 /** The section of the settings with the computers of the agents. */
 import { expect, test } from "bun:test";
-import { chmodSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { loadOf } from "../../src/load.js";
 import { readMachines } from "../../src/rows.js";
 import { openBoat, runs, turnOn as boatOn } from "../boat.js";
-import { openContainers, turnOn } from "../containers.js";
 import { close, createGuri } from "../setup.js";
 
 test("a load is only asked for while the section is, and each person sees their own computers", async () => {
@@ -31,7 +28,7 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
   guri.people.give("ana", "admin", "emilia");
-  expect(await read("ana", "machines")).toContain("for @emilia");
+  expect(await read("ana", "machines")).toContain("for emilia");
   guri.people.give("ana", "guest", "emilia");
   expect(await read("ana", "machines")).toBeUndefined();
   close(guri);
@@ -44,48 +41,15 @@ test("what could not be read of a load is not there", () => {
 
 test("a host measures its computer that is on where it is, and starts nothing", async () => {
   const boat = openBoat();
-  const there = openContainers();
-  for (const [name, guri] of [["boat", boatOn(boat)], ["containers", turnOn(there)]]) {
-    await runs(guri, "true");
-    const made = name === "boat" ? () => boat.requests.length : () => there.calls("exec").length;
-    const before = made();
-    const { loads } = await guri.call(`host/${name}/status`, { load: true });
-    expect(loads.map(({ bot, person }) => `${bot} ${person}`)).toEqual(["guri emilia"]);
-    expect(made()).toBe(before + 1);
-    close(guri);
-  }
-  expect(there.calls("run")).toHaveLength(1);
+  const guri = boatOn(boat);
+  await runs(guri, "true");
+  const before = boat.requests.length;
+  const { loads } = await guri.call("host/boat/status", { load: true });
+  expect(loads.map(({ bot, person }) => `${bot} ${person}`)).toEqual(["guri emilia"]);
+  expect(boat.requests).toHaveLength(before + 1);
+  close(guri);
   boat.stop?.();
 });
-
-test("the program of the containers is chosen in the settings, and one that is not there is said", async () => {
-  const guri = turnOn(openContainers());
-  const who = { person: "emilia" };
-  await guri.call("PATCH /containers/settings", { program: "nothing-like-this" }, who);
-  expect(guri.config.plugins.containers.program).toBe("nothing-like-this");
-  const read = async (section) => JSON.stringify((await guri.call("GET /settings", { section }, who)).sections);
-  expect(await read("machines")).toContain("nothing-like-this is not installed");
-  expect(await read("plugins/containers")).toContain("PATCH /containers/settings");
-  await guri.call("PATCH /containers/settings", { program: "" }, who);
-  expect(guri.config.plugins.containers.program).toBe("docker");
-  close(guri);
-});
-
-test("a computer that hangs has no load, and the others keep theirs", async () => {
-  const there = openContainers();
-  const guri = turnOn(there);
-  await runs(guri, "true");
-  await runs(guri, "true", { bot: "helper" });
-  const program = join(there.root, "bin", "hangs-once");
-  writeFileSync(program, `#!/bin/bash\n[ "$1" = info ] && exit 0\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
-  chmodSync(program, 0o755);
-  guri.config.plugins.containers.program = program;
-  await readMachines(guri);
-  const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const { middle } = section.groups.flatMap(({ options }) => options).find(({ type }) => type === "map");
-  expect(middle.agents.map(({ load }) => load.length).sort()).toEqual([0, 1]);
-  close(guri);
-}, 10_000);
 
 test("a host that fails or does not answer says so, with why, and is not ready", async () => {
   const guri = createGuri();

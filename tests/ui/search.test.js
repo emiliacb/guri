@@ -12,17 +12,28 @@ const written = () => value('document.querySelector(".places input").value');
 const found = () => value('[...document.querySelectorAll(".places .option")].map((one) => one.textContent)');
 const type = (text) => cdp("Input.insertText", { text });
 
+test("the button and the field say Search, and what is not found says so and can be created", async () => {
+  await open();
+  await login();
+  expect(await value('(({ placeholder, ariaLabel }) => [placeholder, ariaLabel])(document.querySelector("#header .find input"))')).toEqual(["Search…", "Search"]);
+  await click("#header .find");
+  await has(".places input");
+  await type("zzz");
+  await has(".places", "No results");
+  await has(".places .option", "Create #zzz");
+  await press("Escape");
+  await gone(".places input");
+});
+
 test("an operator becomes a piece that can be removed, and the wiki is searched while it is open", async () => {
   guri.create("sales", "emilia");
   guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text: "the museums of Lisbon" } });
   await guri.call("POST /wiki/pages", { name: "museums", text: "where to go" }, { person: "emilia" });
-  await open();
-  await login();
   await click("#header .find");
   await has(".places input");
   await type("@from:@emilia museums");
   await until(async () => (await found()).some((one) => one.includes("the museums of Lisbon")), "it is found");
-  expect([await pieces(), await written()]).toEqual([["from:@emilia"], "museums"]);
+  expect([await pieces(), await written()]).toEqual([["from:@Emilia"], "museums"]);
   expect(await value('[...document.querySelectorAll(".places mark")].map((one) => one.textContent)')).toEqual(["museums"]);
   await click(".places .piece");
   await gone(".places .piece");
@@ -33,7 +44,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
 
   await click("#left .view-link", "Wiki");
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Museums");
   await still();
   await click("#header .find");
   await has(".places .piece");
@@ -45,7 +56,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await until(async () => (await found()).includes("from:who wrote it"), "it is offered");
   await press("Tab");
   await until(async () => await written() === "from:", "Tab completes the name");
-  await has(".places .option", "from:@emilia");
+  await has(".places .option", "from:@Emilia");
   await press("Tab");
   await has(".places .piece", "from:");
   expect(errors).toEqual([]);

@@ -146,7 +146,7 @@ test("in the terminal too", async () => {
   await terminal.press(ESCAPE);
   await until(() => !terminal.shown().includes("A channel is missing"));
   await terminal.press("\r", "sales", "\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("#sales"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-3).includes("#sales"), terminal.shown);
   await terminal.sees("from the terminal");
   expect(times("from the terminal", "sales")).toBe(0);
   await terminal.press("\r");
@@ -188,19 +188,19 @@ test("in the page each conversation has its address, which opens it again, and w
   await goes("0");
   await opens("#sales/why this one");
   await value('location.hash = "/@ana"');
-  await opens("@ana");
+  await opens("ana");
   await goes('location.hash = "/settings"');
   await click("#page .icon-button");
-  await opens("@ana");
+  await opens("ana");
   await goes('location.hash = "/settings"');
   await goes('history.replaceState(null, "", location.pathname)');
   await until(isHome, "the start screen");
   await click("#left .channel .open", "ana");
-  await opens("@ana");
+  await opens("ana");
   await click("#left .start");
   await until(isHome, "the start screen");
   await value("history.back()");
-  await opens("@ana");
+  await opens("ana");
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 4 });
   await until(isHome, "the start screen");
   expect(browser.errors).toEqual([]);
@@ -224,12 +224,28 @@ test("the window and the terminal go to the start screen with the name of guri a
   }
 });
 
+test("in the terminal the field of the start screen has three rows, and grows with what is written, and the one of a conversation has one", async () => {
+  const from = (text) => { const rows = terminal.seen().split("\n"); return rows.length - rows.findIndex((row) => row.includes(text)); };
+  await terminal.sees("Choose a place ▾");
+  expect(from("Choose a place ▾")).toBe(3);
+  await terminal.press("one\x0atwo\x0athree");
+  await terminal.sees("three");
+  expect([from("one"), from("three")]).toEqual([3, 1]);
+  await terminal.press("\x0afour");
+  await terminal.sees("four");
+  expect([from("one"), from("four")]).toEqual([4, 1]);
+  await terminal.press("\x15".repeat(4), "#sales\r");
+  await until(() => from("#sales ▾") === 1, terminal.seen);
+  await terminal.press("\x07");
+  await terminal.sees("Choose a place ▾");
+});
+
 test("in the terminal the field stays with a name that nobody has, and with few rows", async () => {
   await terminal.click("Choose a place ▾");
   await terminal.sees("Enter goes");
   await terminal.press("@nobody");
   await terminal.sees("Nothing has that name");
-  expect(terminal.seen().split("\n").at(-1)).toContain("@nobody ▴");
+  expect(terminal.seen().split("\n").at(-3)).toContain("@nobody ▴");
   terminal.screen.terminal.resize(100, 6);
   await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody ▴")), "the field");
   await terminal.press("\x1b");

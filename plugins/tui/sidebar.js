@@ -12,10 +12,10 @@ const LOCK = "🔒"; // a private channel
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: number }} Line the rows of one thing, and which of the list it is */
 
-/** The @ of who a private conversation is with has their color. */
+/** The first letter of who a private conversation is with has their color. */
 function painted(style, text, color) {
-  const at = color ? text.indexOf("@") : -1;
-  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, "@") + paint(style, text.slice(at + 1));
+  const at = color ? text.search(/[\p{L}\p{N}]/u) : -1;
+  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, text[at]) + paint(style, text.slice(at + 1));
 }
 
 /** The agent of a chat: its letter over its color. */
@@ -28,13 +28,14 @@ export function face(name, color) {
 /** One row of the list, with its marks at the end, which do something of their own. */
 function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
+  const isAlias = Boolean(apart && (row.channel || row.favorite)); // another way to a channel, or to a row of a view
   const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(row.private ? [{ text: LOCK }] : []),
     ...(fresh ? [{ text: NEWS }] : []),
-    ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
-    ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
+    ...((header ? folded && count : shows && !isAlias && count) ? [{ text: String(count) }] : []),
+    ...((!shows || isAlias) && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
@@ -126,7 +127,7 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right" | "column"} where
  * @param {number} height
  * @param {number} width with the line that separates it, which one that `isAlone` in the center leaves out
- * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any, wasPart?: boolean }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
@@ -157,6 +158,9 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     return [itemRow({ ...row, color, depth }, how, width, on)];
   }
 
+  const divides = where === "left" && (carried !== undefined || dragged?.wasPart);
+  const links = groups.filter(({ titled }) => !titled).length;
+  const divider = paint(39, "▔".repeat(inner)); // at the top of its row, because what is left on that row is a list already
   const lines = [];
   let root; // the channel that has all the list of its part, which stays over it, and the rows `from` there `to` its end
   const ends = []; // of the lists that have more to ask for, how many rows there are until there
@@ -186,7 +190,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     next += heads.length + group.rows.length;
     const isLine = isNear(ids) && !taken.spot.join;
     if (isLine && taken.spot.link) underlineLast(lines);
-    if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
+    if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [divides && i === links ? divider : ""] }, { ids, is: "before" }));
     if (isLine && !taken.spot.link) underlineLast(lines);
     const title = heads.length > 0 && titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
@@ -202,6 +206,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (!groups.length) lines.push({ rows: [paint(90, fit(taken ? " Leave it here" : " Nothing here", inner))] });
 
   const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before", link: where === "left" });
+  if (divides && !links) head[1] = { ...head[1], text: paint(39, "▁".repeat(inner)) };
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
   const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index) : []);
   const room = Math.max(0, height - head.length - foot.length);
@@ -215,10 +220,11 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (isOver()) list = list.with(0, root.row);
   if (ends.some((end) => place.top + list.length > end - 3)) grow();
   const filler = Array(Math.max(0, height - head.length - list.length - foot.length)).fill(blank);
+  if (divides && links && links === groups.length && filler.length) filler[0] = divider;
   return [...head, ...list, ...filler, ...foot].slice(0, height).map((row) => {
     const filled = under(row, inner, isSide ? { over: { side: where } } : {});
     if (isAlone) return filled;
-    const line = { text: paint(90, "│"), ...(isSide && { edge: where }) };
+    const line = { text: paint(90, "│"), edge: where };
     return where !== "right" ? rowOf(filled, line) : rowOf(line, filled);
   });
 }

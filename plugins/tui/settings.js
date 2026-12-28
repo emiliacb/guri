@@ -3,7 +3,7 @@
  * that is chosen. It draws each option by its type and never knows what it is for. What is being written lives only here, and not in `state`,
  * because it can be a password.
  */
-import { DEPTHS, colorOf, createPanel, isPalette, paletteOf, placeIn, tryColors, when } from "guri/ui";
+import { DEPTHS, colorOf, createPanel, isPalette, paletteOf, placeIn, shownName, tryColors, when } from "guri/ui";
 import { codeOf } from "./colors.js";
 import { rowOf, textOf, under } from "./hits.js";
 import { areaRows, lineOf, lineRow, moveIn, typeIn } from "./line.js";
@@ -190,7 +190,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       ask(edit({ ...lineOf(clean(value)), ...(long && { selected: false }) }));
     } else if (type === "palette") chooseColors(option);
     else if (type === "choice" || type === "color") {
-      const shade = (cell) => ask({ type: "shade", title, who: option.who, cell, move: shade, done: (color) => save(color) });
+      const shade = (cell) => ask({ type: "shade", title, who: option.who && shownName(app, option.who), cell, move: shade, done: (color) => save(color) });
       const other = type === "color" ? [{ title: "Another one", run: () => shade(cellOf(value ?? colorOf(app, option.who))) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
     } else if (type === "keys") {
@@ -314,7 +314,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
     if (type === "choice" || type === "color") {
       const found = choices.find((one) => one.value === value);
-      return found ? `${who ? `${tint(value, `@${who}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
+      return found ? `${who ? `${tint(value, `${shownName(app, who)}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
     }
     if (type === "palette") return own.isChosen ? own.title : choices.find((one) => isPalette(one.value, value)).title;
     if (type === "text" && to) return `${oneLine(value)} ${paint(36, `[${label ?? "Change"}]`)}`.trim();

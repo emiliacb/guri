@@ -23,7 +23,7 @@ export const SOCKET = "guri.sock"; // in the folder of the data
 const BEAT_MS = 15_000; // a proxy closes a stream that says nothing
 const MAX_PENDING = 10_000; // events that a screen has not read. One that slow connects again
 const MISSED = 1_000; // how many messages a screen that comes back is given. After more it starts from now, and `last` in hello says so
-const TAKEN = 500; // how many messages that changed, and how many that were taken back, it is told of
+const TAKEN = 500; // how many messages that changed, and how many that were deleted, it is told of
 const PORT_MS = 1_000; // between two tries of a port that another program has
 
 /** What changed in a row since what a stream has of it. createJoin() in client.js puts it together. */
@@ -41,7 +41,7 @@ function changesOf(old, text) {
 export function createScreens(guri) {
   const streams = new Set(); // the ones of GET /events, each with its `id`, its `person`, its `session`, the rows it has in `sent`, the `last` message and the channel that it is `looking` at
   const encoder = new TextEncoder();
-  let changes = []; // the messages that changed or were taken back since the last time
+  let changes = []; // the messages that changed or were deleted since the last time
   let queued;
   let opened = 0; // how many streams there were
 
@@ -63,7 +63,7 @@ export function createScreens(guri) {
     try { stream.controller.close(); } catch {}
   }
 
-  /** Sends to each stream the rows that changed since what it has, the messages that changed or were taken back, and the ones after its last one. */
+  /** Sends to each stream the rows that changed since what it has, the messages that changed or were deleted, and the ones after its last one. */
   function flush(some, changed) {
     if (![...some].length) return;
     const old = [...changed, ...guri.quotes.of(changed)];
@@ -98,7 +98,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
+        send(stream, "hello", { person, holder: guri.holderOf(person), names: guri.renamedAt() || undefined, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
@@ -118,7 +118,7 @@ export function createScreens(guri) {
       stream.looking = channel;
       if (channel) guri.attention.see(person, channel, message);
     },
-    /** @type {(old?: { id: number, channel: number }) => void} there is something new to show, with the message that the screens may already have if it changed or was taken back */
+    /** @type {(old?: { id: number, channel: number }) => void} there is something new to show, with the message that the screens may already have if it changed or was deleted */
     onChange(message) {
       if (message) changes.push(message);
       queued ??= setImmediate(() => {

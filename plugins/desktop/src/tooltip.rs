@@ -1,7 +1,7 @@
 //! How the help of what is under the mouse looks.
 use rune::{Color, HelpLook, TextStyle};
 
-use crate::draw::shadows;
+use crate::draw::shadows::shadows;
 use crate::ui::Ui;
 
 pub fn tooltip(ui: &Ui, dark: bool, less: bool) -> HelpLook {

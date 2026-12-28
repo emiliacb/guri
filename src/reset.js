@@ -10,7 +10,7 @@ import { BOT } from "./guri.js";
 import { RESET } from "./programs.js";
 
 const FOLDERS = ["images", "workspace"];
-const ANSWER_MS = 500; // for the answer to leave before the gateway closes
+export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -64,7 +64,7 @@ function wipe(guri, owner, agents, copy) {
     guri.sql("DELETE FROM agents WHERE name NOT IN (?, ?)", owner, BOT);
     guri.sql("UPDATE agents SET status = NULL, position = NULL, keys = '{}', key = json_remove(key, '$.was', '$.held'), told = ? WHERE name = ?", message, owner);
     // The row stays, or the channel below would take its name from it.
-    guri.sql("UPDATE agents SET model = ?, profile = NULL, color = NULL, picture = NULL, creator = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
+    guri.sql("UPDATE agents SET model = ?, fullname = NULL, profile = NULL, color = NULL, picture = NULL, creator = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
     guri.sql("INSERT INTO channels (id, path) VALUES (?, ?)", channel, `${BOT}/${owner}`);
     guri.sql("INSERT INTO seen (agent, channel, message) VALUES (?, 0, ?)", owner, last.message);
 
@@ -120,7 +120,7 @@ async function reset(guri, name, person) {
 
     const failed = [];
     for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
-      await guri.call(path, { owner, agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
+      await guri.call(path, { owner: guri.holderOf(owner), agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };

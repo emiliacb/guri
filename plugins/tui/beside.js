@@ -73,7 +73,7 @@ export function dataRows(center, most, { width, line, redraw, write }) {
   at.room = width - 2;
   const asked = center.naming();
   return inSight(at, besideRows(open, width, {
-    chosen: center.chosen(), line, height: most, write, redraw, asked: asked?.fields ? asked : undefined,
+    chosen: center.chosen(), line, height: most, write, redraw, asked,
     run: (id, key) => { center.run(id, key); redraw(); },
   }), most, width);
 }

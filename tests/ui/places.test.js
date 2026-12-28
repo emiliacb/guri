@@ -23,13 +23,16 @@ afterAll(async () => {
 
 test("while there is no channel, its place over the field is gray", async () => {
   const colors = () => browser.value('(({ color }) => [color, getComputedStyle(document.querySelector("#where")).color].join("|"))(getComputedStyle(document.querySelector("#where .place")))');
+  await browser.still();
   const [text, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
   await shot("label-none");
-  expect(terminal.shown().split("\n").at(-1)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
+  await terminal.sees("Choose a place");
+  expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
+  await browser.still(); // it changes its color little by little
   expect((await colors()).split("|")[0]).not.toBe(text);
 });
 
@@ -83,8 +86,8 @@ test("in the browser a channel gets its name in its row, also with a key", async
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "r", code: "KeyR", windowsVirtualKeyCode: 82, modifiers: 2 });
   await fieldHas("trip");
   await shot("rename");
-  await browser.write("Long");
-  await until(async () => (await said()).includes("a name can only have"), "the error");
+  await browser.write("Lоng");
+  await until(async () => (await said()).includes("cannot mix"), "the error");
   await browser.value("document.activeElement.select()");
   await browser.write("long trip");
   await until(() => guri.exists("terminal/long trip"));
@@ -108,7 +111,7 @@ test("in the terminal a channel gets its name in its row", async () => {
   await terminal.press(ESCAPE);
 });
 
-const drawer = () => browser.value('[...document.querySelectorAll(".option")].map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
+const drawer = () => browser.value('[...document.querySelectorAll(".option")].filter((one) => one.checkVisibility()).map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
 const lists = (text) => until(async () => await drawer() === text, async () => `${text}, and not ${await drawer()}`);
 const erase = () => browser.value('document.activeElement.select()');
 
@@ -134,7 +137,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
   await Bun.sleep(100);
   await isClosed(); // it has no shortcut
-  await browser.clickOn(".find", "Search");
+  await browser.click(".find");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
@@ -145,9 +148,9 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
   await browser.clickOn("#where .place", "terminal");
   await fieldHas("terminal/a new place");
-  await browser.write("#terminal/Not this");
+  await browser.write("#terminal/Not] this");
   await until(() => browser.value('document.querySelector(".places .options").innerText === "Nothing has that name"'), "a name that cannot be made is not offered");
-  expect(await small()).toBe("#terminal/Not this");
+  expect(await small()).toBe("#terminal/Not] this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
   await until(async () => (await drawer()).endsWith(">sales"), drawer);
@@ -228,8 +231,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        Off,People and agents,Search inside,New channel inside,Rename,Leave the channel");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Leave the channel"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Change picture"); // the last ones are below
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Change picture,Leave the channel"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -261,7 +264,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   const progressOf = (path) => guri.chats.rowOf(guri.channelId(path));
   await browser.press("Escape"); // a sidebar had the keys
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await shot("goal");
   await browser.press("Escape");
   await isClosed();
@@ -269,7 +272,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await browser.clickOn("#where .place", "sales");
   await browser.has(".places .option");
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await browser.cdp("Input.insertText", { text: "the plan is written" });
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
@@ -277,11 +280,11 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   expect(progressOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
 
   await terminal.press("@guri/trip\r");
-  await terminal.sees("The goal of @guri/trip");
+  await terminal.sees("The goal of guri/trip");
   await terminal.press("the hotel is booked");
-  await terminal.sees("Create @guri/trip");
+  await terminal.sees("Create @Guri/trip");
   await terminal.press("\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-1).includes("guri/trip"), terminal.shown);
   expect(progressOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
 });
 
@@ -290,7 +293,7 @@ test("in the browser the plus of an agent asks for a name, and then for the goal
   await browser.click(".menu .item", "inside");
   await browser.has("#left .naming .small");
   await browser.write("menu");
-  await browser.has(".dialog", "The goal of @guri/menu");
+  await browser.has(".dialog", "The goal of guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
   expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);
@@ -308,9 +311,9 @@ test("in a narrow page a long name leaves room for where it is, and nothing goes
     await until(() => browser.value(`document.querySelector("#header .last .said")?.textContent === ${JSON.stringify(title)}`), title);
     const [isInside, isWhole, least] = await browser.value(`(() => {
       const all = [...document.querySelectorAll("#header h1 > *")];
-      const [first] = all.filter((one) => one.matches(".up"));
+      const [first] = all;
       const end = document.querySelector("#header .more").getBoundingClientRect().left;
-      return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".up, .last")).map((one) => one.offsetWidth))];
+      return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".part")).map((one) => one.offsetWidth))];
     })()`);
     expect([place, isInside, isWhole]).toEqual([place, true, true]);
     expect(least, place).toBeGreaterThanOrEqual(26);

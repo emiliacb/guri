@@ -1,6 +1,6 @@
 /** The parts of the sidebars in the terminal, which go where the person takes them, with the mouse and with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -12,7 +12,7 @@ const COUNT = 8;
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
-  guri.editChannel(guri.enter("@guri", "emilia"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.enter("@guri", "emilia"));
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);
@@ -27,7 +27,7 @@ const together = () => places().left.concat(places().right).filter((ids) => ids.
 /** Where a title is, as the terminal counts. */
 function spotOf(title, across = 1) {
   const rows = seen().split("\n");
-  const row = rows.findIndex((one) => new RegExp(`(^|│) ${title}\\b`).test(one));
+  const row = rows.findIndex((one) => new RegExp(`(^|│) (\\S )?${title}\\b`).test(one));
   return { x: rows[row].indexOf(` ${title}`) + 1 + across, y: row + 1 };
 }
 const mouse = (button, { x, y }, end = "M") => press(`\x1b[<${button};${x};${y}${end}`);
@@ -65,6 +65,42 @@ test("a link that is left over the first list is a list, and one that is left ov
   await until(() => spotOf("Board").y < spotOf("Files").y && spotOf("Files").y < spotOf("Favorites").y - 1);
 });
 
+/** The row of the divider, as the terminal counts, or 0 without one. */
+const divider = () => seen().split("\n").findIndex((row) => /^[▔▁]{9}/.test(row)) + 1;
+
+test("a divider is between the links and the lists while a part is carried, also without any of them, and what goes over it changes", async () => {
+  const links = () => places()?.links.join();
+  expect(divider()).toBe(0);
+  await take("Files", { x: 5, y: spotOf("Favorites").y }, "Files:");
+  const y = divider();
+  expect([y - spotOf("Files").y, spotOf("Favorites").y - y]).toEqual([1, 1]);
+  await mouse(32, { x: 5, y });
+  await sees("Files: above Favorites");
+  await mouse(0, { x: 5, y }, "m");
+  await until(() => links() === "GET /board,GET /wiki,GET /routines", links);
+  await until(() => divider() === 0);
+  await take("Files", { x: 5, y: spotOf("Routines").y }, "Files: above Routines");
+  expect(divider()).toBe(spotOf("Routines").y + 1);
+  await mouse(0, { x: 5, y: divider() - 1 }, "m");
+  await until(() => links() === "GET /board,GET /wiki,GET /files,GET /routines", links);
+  for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
+  await until(() => !/^ . (Board|Wiki|Routines|Files)/m.test(seen()), seen);
+  const over = { x: 5, y: spotOf("Favorites").y - 1 };
+  await take("Direct messages", over, "Direct messages: the last link of the left sidebar");
+  expect(divider()).toBe(over.y);
+  await mouse(0, over, "m");
+  await until(() => links() === "direct", links);
+  for (const part of ["favorites", "channels"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+  await until(() => !/^ (Favorites|Channels)/m.test(seen()), seen);
+  const under = { x: 5, y: spotOf("Direct messages").y + 1 };
+  await take("Direct messages", under, "Direct messages: in the left sidebar");
+  expect(divider()).toBe(under.y);
+  await mouse(0, under, "m");
+  await until(() => links() === "", links);
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await until(() => /^ . Board[^]*^ Direct messages/m.test(seen()), seen);
+});
+
 test("in a narrow terminal the way to take it back fits whole", async () => {
   await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
   terminal.screen.terminal.resize(60, 20);
@@ -80,7 +116,7 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => together() === "channels+direct");
   await click("›"); // the two do not fit
   await until(() => places().on.includes("direct"));
-  await sees("@guri");
+  await sees(" guri ");
   await drag("Routines", spotOf("Board", 15), "Routines: above Board in the left sidebar");
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");
@@ -214,9 +250,9 @@ test("a list among the links opens in the column, and where there is no room for
   await press(DOWN, DOWN);
   await chooses("#other1");
   await press("\r");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   expect(seen()).toContain("#sales");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("#sales"));
   const link = spotOf("Channels");
   await mouse(0, link);
@@ -224,14 +260,14 @@ test("a list among the links opens in the column, and where there is no room for
   await until(() => seen().includes("#sales") && !seen().includes("Choose one")); // in the center
   await press(DOWN); // the keys show the column
   await sees("Choose one at the left.");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("Choose one"));
   await Bun.sleep(100);
   expect(seen()).not.toContain("Choose one");
-  await click("≡ Channels");
+  await click("◫");
   await sees("Choose one at the left.");
   await click("#other1");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   terminal.rows.clear();
   terminal.screen.terminal.resize(60, 40);
   await sees(" ‹ #other1");

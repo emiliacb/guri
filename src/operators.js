@@ -1,9 +1,10 @@
 /** The operators of a search, like from:@guri. The gateway and the screens read them in the same way, and the browser loads this file too. */
+import { quoted } from "./places.js";
 
-/** What each one is for, in the order that they are offered. Messages only have images attached, so there is no has:file. */
-export const OPERATORS = { from: "who wrote it", in: "where it is", before: "written before a day", after: "written after a day", on: "written on a day", has: "with a link or an image", is: "the state of a chat" };
+/** What each one is for, in the order that they are offered. */
+export const OPERATORS = { from: "who wrote it", in: "where it is", before: "written before a day", after: "written after a day", on: "written on a day", has: "with a link, an image or a file", is: "the state of a chat" };
 /** The values of the ones that have a few. `open` is every state of a chat that did not end. */
-export const VALUES = { has: ["link", "image"], is: ["open", "needs", "working", "stopped", "todo", "waiting", "done", "archived"], before: ["today", "yesterday"], after: ["today", "yesterday"], on: ["today", "yesterday"] };
+export const VALUES = { has: ["link", "image", "file"], is: ["open", "needs", "working", "stopped", "todo", "waiting", "done", "archived"], before: ["today", "yesterday"], after: ["today", "yesterday"], on: ["today", "yesterday"] };
 
 const DAY_MS = 86_400_000;
 /** Words, also one with a part in quotes, like in:#terminal/'new trip'. */
@@ -47,13 +48,13 @@ export function dayOf(value, zone, later = 0, now = Date.now()) {
 /** The operator that a word is, also while its value is not written. */
 export function operatorOf(word) {
   const [, name, rest] = OPERATOR.exec(word) ?? [];
-  return name && { name: name.toLowerCase(), value: rest.replace(/['"]/g, "") };
+  return name && { name: name.toLowerCase(), value: rest.replace(/'([^']*)'?|"([^"]*)"?/g, "$1$2") };
 }
 
 /** Whether a value is one that the operator takes. A person or a place is only known where it is looked for. */
-export const isValue = ({ name, value }) => Boolean(value) && (["before", "after", "on"].includes(name) ? dayOf(value) !== undefined : VALUES[name]?.includes(value.toLowerCase()) ?? true);
+const isValue = ({ name, value }) => Boolean(value) && (["before", "after", "on"].includes(name) ? dayOf(value) !== undefined : VALUES[name]?.includes(value.toLowerCase()) ?? true);
 
-export const textOf = ({ name, value }) => `${name}:${/\s/.test(value) ? `'${value}'` : value}`;
+export const textOf = ({ name, value }) => `${name}:${quoted(value, /[\s'"]/)}`;
 
 const fold = (text) => text.replace(/[À-ɏ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
 

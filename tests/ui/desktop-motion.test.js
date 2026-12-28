@@ -1,0 +1,123 @@
+/** Search opens and closes in the program that draws the window. The clock goes one frame after each thing. */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { createDesktop } from "../desktop.js";
+import { createGateway, until } from "../setup.js";
+
+describe.skipIf(!findProgram())("Search", () => {
+  const guri = createGateway();
+  const desktop = createDesktop(guri, undefined, ["1240", "760"]);
+  const { ask, key, nodes, write } = desktop;
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const find = async (is) => all((await ask({ tree: true })).tree).find(is)?.bounds;
+  /** The box of the field, closed or open. */
+  const box = () => find(({ role, name }) => (role === "dialog" && name === "Search") || (role === "button" && name === "Search…"));
+  const isOpen = () => nodes().some((node) => node.key === "finds");
+  const right = ([x, , w]) => Math.round(x + w);
+  const isBetween = (now, field, panel) => [2, 3].every((i) => now[i] > field[i] + 0.15 * (panel[i] - field[i]) && now[i] < panel[i] - 0.15 * (panel[i] - field[i]));
+  const rest = () => ask({ pass: 1500 });
+  async function open(how = "keys") {
+    if (how === "keys") await key("cmd+k");
+    else {
+      const [x, y, w, h] = await box();
+      for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 });
+    }
+    await until(isOpen);
+    await ask({}); // the program has it too
+  }
+  async function close() {
+    await key("escape");
+    await until(() => !isOpen());
+    await ask({});
+  }
+
+  beforeAll(async () => {
+    guri.create("sales", "emilia");
+    await desktop.open();
+    await desktop.login();
+    await desktop.sees("sales");
+    await ask({ do: "hold" });
+    await ask({ frames: 60 });
+  }, 20_000);
+  afterAll(() => {
+    desktop.stop();
+    desktop.close();
+  });
+
+  test.each(["mouse", "keys"])("its field grows from its place with the %s, and has the letters that are typed at once", async (how) => {
+    const field = await box();
+    const one = () => nodes().filter(({ key: name }) => name === "search").length + nodes().filter(({ key: name }) => name === "searched").length;
+    expect(one()).toBe(2); // the box and its field, in the two states
+    await open(how);
+    expect(one()).toBe(2);
+    expect((await box()).map(Math.round)).toEqual(field.map(Math.round));
+    await ask({ pass: 120 });
+    const half = await box();
+    await rest();
+    const panel = await box();
+    expect([panel[2], isBetween(half, field, panel), right(half), right(panel)]).toEqual([520, true, right(field), right(field)]);
+    await close();
+    await ask({ pass: 80 });
+    expect((await box())[2]).toBeLessThan(half[2]); // it closes faster
+    await rest();
+    expect(await box()).toEqual(field);
+
+    await open(how);
+    await write("sal");
+    await desktop.sees("Create #sal");
+    await close();
+    await rest();
+  });
+
+  test("turns around halfway from where it is", async () => {
+    const field = await box();
+    await open();
+    await ask({ pass: 60 });
+    const opening = await box();
+    await close();
+    expect((await box())[2]).toBeGreaterThan(opening[2] * 0.9);
+    await ask({ pass: 60 });
+    const closing = await box();
+    expect([closing[2] > field[2], closing[2] < opening[2] + 60]).toEqual([true, true]);
+    await open();
+    expect((await box())[2]).toBeLessThan(400);
+    await rest();
+    expect((await box())[2]).toBe(520);
+    await close();
+    await rest();
+  });
+
+  test("a click on its empty space leaves it open, and one outside closes it", async () => {
+    await open();
+    await rest();
+    const [x, y, w, h] = await box();
+    const click = async (at) => { for (const what of ["down", "up"]) await ask({ do: what, ...at }); };
+    await click({ x: x + w / 2, y: y + h - 3 });
+    await write("sal");
+    await desktop.sees("Create #sal");
+    await click({ x: x + w / 2, y: 700 });
+    await until(() => !isOpen());
+    await rest();
+  });
+
+  test("all that it finds fits in a low window", async () => {
+    for (let i = 0; i < 20; i++) guri.create(`place ${i}`, "emilia");
+    await desktop.sees("place 19");
+    await ask({ do: "size", x: 1240, y: 420 });
+    await open();
+    await rest();
+    const [, y, , h] = await box();
+    expect([h > 300, y + h <= 420]).toEqual([true, true]);
+    await close();
+    await ask({ do: "size", x: 1240, y: 760 });
+    await rest();
+  });
+
+  test("only fades with less motion", async () => {
+    await ask({ do: "still" });
+    await open();
+    expect([(await box())[2], (await ask({ frames: 1 })).moves]).toEqual([520, true]);
+    await close();
+    expect((await box())[2]).toBe(200);
+  });
+});

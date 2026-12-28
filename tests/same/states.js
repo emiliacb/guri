@@ -117,7 +117,6 @@ const STATES = {
     "a board without its filters": [view("Board"), click(".filter-button"), click(".choice", "Needs you"), click("#header .filter-bar .link")],
     "the text of a page that the keys chose": [view("Wiki"), above],
     "the modes of a page": [view("Wiki"), click("#header .more")],
-    "the first page, with what was opened and edited below": [view("Wiki")],
     "a page without anything": [lisbon],
     "a page with headings": [go("#wiki/museums")],
     "the last heading of a page": [go("#wiki/museums"), click("#left .channel .open", "Money")],

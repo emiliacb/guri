@@ -1,4 +1,4 @@
-footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px); flex: none; width: var(--column); margin: 0 auto; padding: 0 0 12px; } /* how far from the border of the field its buttons are, and what is drawn of the +, where its corner ends: the name and the computer begin there too */
+footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px - var(--edge)) * var(--curve)); --start: calc(var(--edge) + var(--add) / 2 - 6px); flex: none; width: var(--column); margin: 0 auto; padding: 0 0 12px; } /* how far from the border of the field its buttons are, and what is drawn of the +, where its corner ends: the name and the computer begin there too. Its buttons are as far from it above, at the side and below, and their corners, `--inside`, are the ones of the field less that much, so they are also along the curve */
 
 /* What is chosen for the next message, in a box of its own that goes behind the field, so the field keeps its corners. */
 #where { --tuck: 14px; position: relative; display: flex; align-items: center; gap: 2px; height: calc(32px + var(--tuck)); margin-bottom: calc(-1 * var(--tuck)); padding: 0 calc(var(--edge) - 1px) var(--tuck); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--corner-large) var(--corner-large) 0 0; background: var(--fill); color: var(--quiet); font-size: 13px; white-space: nowrap; }
@@ -20,6 +20,7 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 .host[data-mark="failed"]::before { background: var(--bad); }
 #where [hidden] { display: none; }
 #where ui-tooltip-trigger { flex: none; max-width: 40%; }
+#where .host.missing { flex: none; max-width: 75%; } /* that nothing can run is read whole: the name gets shorter */
 #where small { overflow: hidden; margin-left: auto; padding-left: 8px; font-size: 12px; text-overflow: ellipsis; }
 #where small:has(+ small) { flex: none; } /* why it waits is read whole: the name gets shorter */
 #where small:not([hidden]) + small:not(:empty) { margin-left: 0; }
@@ -81,36 +82,35 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 #field.rubric { overflow: hidden auto; color: var(--read); --markdown-heading-1: 1.13em; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; }
 #field.rubric-empty::before { float: none; position: absolute; right: 6px; left: 0; overflow: hidden; height: auto; text-overflow: ellipsis; white-space: nowrap; }
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
-[data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
+[data-by="keys"]:has(nav .chosen) #field { caret-color: transparent; }
 
-#box .add { grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--icon-button)) / 2) calc(var(--edge) - 1px); }
+#box .add { --icon-button: var(--add); grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--add)) / 2) calc(var(--edge) - 1px); border-radius: var(--inside); }
 #box .send { grid-column: 3; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
 #box #field { grid-row: 2; }
 /* On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it. */
 .home #box #field { grid-column: 1 / -1; width: auto; min-height: 58px; margin: 0 6px 0 calc(var(--start) - 1px); padding: 12px 0 0; }
 .home #box :is(.add, .send) { grid-row: 3; }
-.send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--corner-small); background: var(--accent); color: var(--on); }
+.send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--inside); background: var(--accent); color: var(--on); }
 .send.stops { background: var(--text); color: var(--fill); }
 .send[aria-disabled="true"] { background: var(--selected); color: var(--quiet); }
 .send[aria-disabled="true"]:active { transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .chooser:hover { background: var(--hover); }
   .chooser:not(.none):hover { color: var(--text); }
-  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   footer { --edge: 4px; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 0 0 max(0px, 4px - var(--low)); }
   footer > :not(#question) { flex: none; }
   #where { height: calc(42px + var(--tuck)); }
   .chooser { height: 40px; }
-  .send { width: 40px; height: 40px; border-radius: var(--corner); }
+  .send { width: 40px; height: 40px; }
   #field { padding-block: 11px; font-size: 16px; }}
 
 [data-phone] {
   #where { height: calc(44px + var(--tuck)); }
   .chooser, .send { height: 44px; }
-  .send { width: 44px; }
-  #box .send { margin-bottom: 1px; } /* or the box grows with its margin */
+  #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
   #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
   #quoting .icon-button { --icon-button: 44px; }
 }

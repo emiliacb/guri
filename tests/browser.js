@@ -14,13 +14,21 @@ const PREFERENCES = { credentials_enable_service: false, profile: { password_man
 
 const FASTER = 20; // what moves in the page
 
-export { PORT, URL };
+export { FASTER, PORT, URL };
 
 /** The server apart of a gateway, which serves the page. */
 export const servePage = (guri, port = newPort()) => ({
   url: `http://127.0.0.1:${port}`,
   server: Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } }),
 });
+
+/** Waits for what a program does when it starts, while it runs: a slow computer only makes it wait more, up to the limit of the test. */
+async function starts(program, check, what) {
+  while (!await check()) {
+    if ((program?.exitCode ?? program?.signalCode ?? null) !== null) throw new Error(`it ended before ${what}`);
+    await Bun.sleep(20);
+  }
+}
 
 /** Talks with a Chrome, or with one of its pages. @param {(method: string, params: any) => void} [hear] gets what it says without being asked */
 async function connect(url, hear) {
@@ -129,6 +137,16 @@ export function createBrowser(guri, more = [], there = {}) {
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
   }
 
+  /** The same with a finger, for a phone. */
+  async function tap(selector, text = "") {
+    await has(selector, text);
+    await still();
+    // a drawer that has just opened is in its place before it takes a touch
+    const at = await until(() => value(`((one) => { const { x, y, width, height } = one.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return one.contains(document.elementFromPoint(at.x, at.y)) && at; })(${find(selector, text)})`), `${selector} with ${text} can be touched`);
+    await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
   const headOf = (title) => `[...document.querySelectorAll(".part-top")].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(title)}))`;
   /** Puts a view among the lists, where what it has is seen. */
   async function unfold(title) {
@@ -138,6 +156,15 @@ export function createBrowser(guri, more = [], there = {}) {
     await still();
     if (await value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=false]"))`)) await click(".part-top", title);
     await until(() => value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=true]"))`), `${title} is unfolded`);
+  }
+  /** Makes the first page of an empty wiki, and shows the pages at the left. */
+  async function makes(title) {
+    await click("#left .view-link", "Wiki");
+    await click(".stop.button", "New page");
+    await until(() => value('document.activeElement.matches(".small")'), "the field of its name");
+    await write(title);
+    await has(".wiki h1", title);
+    await unfold("Wiki");
   }
   /** Chooses an option of the menu of a part of the sidebars. */
   async function ofPart(title, option) {
@@ -151,7 +178,7 @@ export function createBrowser(guri, more = [], there = {}) {
 
   async function open() {
     if (!there.url) ({ server } = servePage(guri, PORT));
-    await until(() => fetch(url).then(() => true, () => false), "the page is served");
+    await starts(server, () => fetch(url).then(() => true, () => false), "the page was served");
 
     const hear = (method, params) => {
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
@@ -174,7 +201,7 @@ export function createBrowser(guri, more = [], there = {}) {
     await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `{ ${readFileSync(join(ROOT, "tests", "settled.js"), "utf8")} }` });
     await cdp("Page.navigate", { url });
-    await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
+    await starts(server, () => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
   async function login() {
@@ -182,7 +209,7 @@ export function createBrowser(guri, more = [], there = {}) {
     await cdp("Input.insertText", { text: "emilia" });
     await value('document.querySelector("#door input[type=password]").focus()');
     await write(PASSWORD);
-    await until(isHome, "the chat");
+    await starts(server, isHome, "the chat");
   }
 
   async function close() {
@@ -192,5 +219,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
 }

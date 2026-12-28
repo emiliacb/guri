@@ -1,0 +1,27 @@
+[Unit]
+Description=The place of an agent: all that it runs is in here, and ends with it
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+EnvironmentFile=/run/guri/%i
+ExecStart=/usr/bin/setpriv --reuid ${GURI_UID} --regid ${GURI_UID} --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all /bin/bash -c 'while :; do sleep infinity & wait; done'
+Delegate=yes
+KillMode=control-group
+KillSignal=SIGKILL
+OOMPolicy=continue
+PrivatePIDs=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+BindPaths=/srv/homes/%i:/home/agent
+BindReadOnlyPaths=/etc/guri/resolv.conf:/etc/resolv.conf
+InaccessiblePaths=/srv /root /boot
+TemporaryFileSystem=/home:mode=755 /run:mode=755 /dev/shm:mode=1777
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes

@@ -6,7 +6,7 @@ import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
 import { openServices } from "../../src/gateway.js";
 import { Fatal, Guri } from "../../src/guri.js";
-import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, turnOffMachine, until } from "../setup.js";
 
 const SLOW = `import { appendFileSync, existsSync } from "node:fs";
 import { Fatal } from "guri";
@@ -56,7 +56,7 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   delete process.env.OTHER_KEY;
   expect(answers(guri)).toEqual(["guri could not finish: it is broken"]);
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
-  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "near", wrote: true, dir: guri.dir, owner: "emilia" });
+  expect(who).toEqual({ person: "emilia", starter: "emilia", holder: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "near", wrote: true, dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
 });
 
@@ -159,7 +159,7 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   const unsaid = ': write it in "uses", in the "about" of its plugin.json';
   for (const [path, why] of [["GET /agents", unsaid], ["secret/read", unsaid], ["program/run", unsaid], ["agent/wake", ""], ["POST /invites", ""]]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}${why}` });
   const { signal, ...who } = await peek(ana, "peek/own");
-  expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
+  expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
   // Replacing a path does not give what it did to who could not have it.
   const denied = { status: 403 };
@@ -305,6 +305,7 @@ test("an answer that takes longer than Bun waits arrives", async () => {
 
 test("when the gateway dies in the middle its programs end, and the next one asks again and answers once", async () => {
   const dir = createSlow();
+  turnOffMachine(dir);
   const open = () => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
   const enter = async () => {
     const screen = connect({ unix: join(dir, "guri.sock") });

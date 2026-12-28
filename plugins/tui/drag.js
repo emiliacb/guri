@@ -1,4 +1,4 @@
-/** What the mouse takes: a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
+/** What the mouse takes: a row of a list into one that takes it or to the favorites, a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
 import { LEAST_ROWS, placeBefore } from "guri/ui";
 import { targetOf } from "./titles.js";
 
@@ -16,6 +16,12 @@ export function createDrag({ navigation }) {
   let dragged; // with the one that it is `over`: the id of a row, because others can come before it, the number of a column, or for a part a place of a sidebar
   const { parts, moving } = navigation;
 
+  /** Whether a row that is left there is a favorite. Where Favorites is a tab of the part that has the row, only its title is for that, and the rest puts the row in order. */
+  function isFavoring({ where, id }, below, ids = []) {
+    const own = navigation.sidebar(where).groups.find(({ rows }) => rows.some((row) => row.id === id));
+    return ids.includes("favorites") && (!own?.ids.includes("favorites") || moving.isOver() || below?.row?.of === "favorites");
+  }
+
   /** The part that is taken, with what targetOf() says of where it is now. Its plugin can go off in the middle. */
   function part() {
     const carried = dragged?.part && parts.carried();
@@ -25,7 +31,7 @@ export function createDrag({ navigation }) {
   return {
     /** What a side, or the center, has to draw of it. */
     in(where) {
-      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.id : undefined };
+      if (dragged?.favors) return { id: dragged.id, wasPart: dragged.wasPart, over: dragged.line?.where === where ? dragged.line.id : undefined };
       return dragged?.where === where ? dragged : undefined;
     },
     /** What leaving a row there does to the favorites. */
@@ -36,11 +42,21 @@ export function createDrag({ navigation }) {
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
     move(taken, below, place) {
       if (!dragged && below?.id === taken.id && below.where === taken.where) return;
+      if (taken.into) { // a row of a list
+        if (!dragged) moving.take(taken.row);
+        if (place?.ids?.includes("favorites")) {
+          moving.over();
+          dragged = { ...taken, into: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+          return;
+        }
+        dragged = { ...taken, over: below?.into && navigation.center.takes(taken.id, below.id) ? below.id : undefined };
+        return;
+      }
       if (taken.part && place?.ids?.includes("favorites") && parts.favors(taken.part)) { // it goes there as a row
         if (dragged?.part) parts.leave(true);
         if (!dragged?.favors) moving.take(taken.row);
         moving.over();
-        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        dragged = { ...taken, part: undefined, favors: true, wasPart: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;
       }
       if (taken.part) {
@@ -51,7 +67,7 @@ export function createDrag({ navigation }) {
       }
       if (!dragged && taken.where !== "center") moving.take(taken.row);
       const isFavorite = taken.where !== "center" && taken.row.apart === "favorite";
-      if (taken.where !== "center" && !isFavorite && place?.ids?.includes("favorites")) {
+      if (taken.where !== "center" && !isFavorite && isFavoring(taken, below, place?.ids)) {
         moving.over();
         dragged = { ...taken, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;
@@ -91,10 +107,16 @@ export function createDrag({ navigation }) {
         parts.leave();
         return true;
       }
+      if (dragged?.into) {
+        const { id, over } = dragged;
+        this.cancel();
+        if (over !== undefined) void navigation.center.moveInto(id, over);
+        return true;
+      }
       const { where, id, index, over = index, places, tall, rows, all, favors, line, isOut } = dragged ?? {};
       if (favors || isOut) {
         dragged = undefined;
-        moving.leave(favors ? { before: line?.row.channel ?? null } : { out: true });
+        moving.leave(favors ? { before: line?.row.favorite ?? null } : { out: true });
         return true;
       }
       const at = places ? placeIn(navigation.center.shown().columns[over].cards, dragged) : undefined;

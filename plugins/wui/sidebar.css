@@ -117,7 +117,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-of.leaves { z-index: 0 !important; pointer-events: none; }
 .part-air { position: absolute; right: 0; bottom: 100%; left: 0; height: 14px; transform-origin: 0 100%; background: var(--fill); pointer-events: none; }
 .parts-end { position: absolute; z-index: 80; top: 0; right: 0; left: 0; height: 2400px; background: var(--fill); pointer-events: none; }
-.parts-move :is(.part-of, .parts-end) { will-change: transform; }
+.parts-divider { position: absolute; z-index: 81; top: 0; right: 0; left: 0; height: 2px; border-radius: 1px; background: var(--faint); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.parts-divider.seen { opacity: 1; }
+.parts-move :is(.part-of, .parts-end, .parts-divider) { will-change: transform; }
 .part-in { position: relative; }
 .part-body { margin-top: var(--gap); overflow: hidden; }
 .part-top.bare { display: none; }
@@ -184,6 +186,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
+  .drawer #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel .news { position: absolute; right: 0; } /* where its buttons come */
   .row.channel.unseen .acts { min-width: 28px; }
@@ -202,6 +205,16 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer nav { width: 100%; border: 0; }
 .drawer #left { padding-left: env(safe-area-inset-left); }
 .drawer #right { padding-right: env(safe-area-inset-right); }
+.drawer #right:has(.part-top.bare + .part-body .whose), html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
+  position: relative;
+  .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars, or of the first title */
+}
+html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
+  .list { margin-top: calc(26px - var(--row) / 2); isolation: isolate; } /* or the parts would be over the button */
+  .part-top.first { margin-right: 36px; }
+}
+.drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
+.drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   :is(nav, .fly) { --row: 44px; }
@@ -212,10 +225,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .me { padding: 9px 8px; }
   .go-settings { --icon-button: 44px; }
   nav { font-size: 15px; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
-  .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
-  .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 }
 
 /* ─── On a phone, what is touched is at the bottom, over the list ─── */
@@ -232,7 +241,14 @@ nav:not(.drawer > nav) .hide { display: none; }
   .foot { margin: 0 12px max(6px, var(--low)); }
   .me { padding: 9px 8px; }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
-  :is(.part-tab, .part-end, .fly-pill) { font-size: 14px; }
+  :is(.part-tab, .part-end, .fly-pill, .status, .plain h2) { font-size: 15px; }
+  nav { -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* A finger holds a row or a title for its menu. Its button is only for the keys and who listens to the page, and the name has its room. */
+  #left [aria-label="What to do with it"]:not(:focus-visible, .whose > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+  #left .row .open { padding-right: 10px; }
+  /* The faces reach the edge, over which the button that closes the drawer is, unseen. */
+  .drawer .part-top.bare + .part-body .whose { margin-right: 0; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) .top { pointer-events: none; }
   .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }

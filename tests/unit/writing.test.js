@@ -21,7 +21,7 @@ function open(text, answer = () => {}, kept = (written) => written) {
   const gone = [];
   const { canVerify, follows } = createCenter({ app: { state }, showsHalf: true });
   const center = { canVerify, follows, shown: () => ({ page, pages }), show(mode) { page.mode = mode; }, follow: (name) => gone.push(name) };
-  const writing = createWriting({ app: { state, titleOf: () => "Food", views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages }) }, center, field, redraw() {} });
+  const writing = createWriting({ app: { state, agents: () => [], placeName: () => "#wiki/food", titleOf: () => "Food", views: () => [{ kind: "pages", path: "GET /wiki", paths: { list: "GET /wiki/pages" } }], view: () => ({ pages }) }, center, field, redraw() {} });
   const draw = () => writing.update(message(), page.mode);
   return { draw, field, gone, page, writing, sent, state, change(text) { now = { text, versions: now.versions + 1, author: "ana" }; }, write(text) { field.value = text; writing.wrote(); return draw(); }, press: (key) => writing.press(key), save: () => writing.save(message()), cancel: () => writing.cancel(message()), mode(name) { page.mode = name; return draw(); } };
 }

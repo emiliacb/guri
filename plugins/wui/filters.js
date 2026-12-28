@@ -77,7 +77,7 @@ export function createFilters({ board, app, center, on }) {
 
   function put() {
     if (NARROW.matches) {
-      column.show(false);
+      column.show();
       content.append(panel);
     } else {
       drawer.api.close();
@@ -148,7 +148,7 @@ export function createFilters({ board, app, center, on }) {
           if (is) drawer.api.open();
           else drawer.api.close();
         }
-      } else column.show(is, Boolean(was) && path === was);
+      } else column.show(is ? "beside" : undefined, Boolean(was) && path === was);
       was = filters && path;
     },
   };

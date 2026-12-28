@@ -1,0 +1,21 @@
+#!/usr/sbin/nft -f
+# The machine has no network: what an agent opens goes to out.py, which asks for it outside, and nothing else leaves its place.
+table inet guri
+delete table inet guri
+table inet guri {
+  chain catch {
+    type filter hook prerouting priority mangle; policy accept;
+    iifname "gv*" ip daddr 10.213.255.254 accept
+    iifname "gv*" meta l4proto tcp meta mark set 1 tproxy ip to 127.0.0.1:1025 accept
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+  }
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iifname "lo" accept
+    meta mark 1 meta l4proto tcp accept
+    iifname "gv*" ip daddr 10.213.255.254 meta l4proto { tcp, udp } th dport 53 accept
+    iifname "gv*" reject
+  }
+}

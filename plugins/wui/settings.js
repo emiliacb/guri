@@ -81,7 +81,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   }
 
   function itemNode({ title, to }) {
-    const open = button(to ? "go" : "item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), to ? icon("chevron-right", { size: 15 }) : arrow(15));
+    const open = button(to ? "go" : "item", "setting", ...(to?.startsWith("@") ? [avatar(app, to)] : []), element("div", "", element("b", "", title)), element("span", "value"), to ? icon("chevron-right", { size: 15 }) : arrow(15));
     return element("div", "item-box", Object.assign(open, { to }), element("div", "inside-item"));
   }
 

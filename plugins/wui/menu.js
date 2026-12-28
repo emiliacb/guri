@@ -5,7 +5,26 @@ import { phone } from "./phone.js";
 import { newsDot } from "./news.js";
 import "./sdk.js";
 
-const HOLD_MS = 450; // of a finger, for the options of what is under it
+/** Of a finger that stays: after `ms` it drags what is under it if it moves more than `still` pixels, and after `menu` without that it has its options. */
+export const HOLD = { ms: 280, still: 9, menu: 450 };
+
+/** Keeps to itself the lift of the finger that opened a menu, which would close it. The `node` can be out of the page by then. */
+function keepLift(node) {
+  const over = new AbortController();
+  const quiet = (event) => {
+    event.stopImmediatePropagation();
+    if (!event.type.startsWith("touch")) return;
+    event.preventDefault();
+    setTimeout(() => over.abort());
+  };
+  for (const where of [window, node]) for (const does of ["pointerup", "pointercancel", "touchend", "touchcancel"]) where.addEventListener(does, quiet, { capture: true, passive: false, signal: over.signal });
+}
+
+/** Opens what the other button of the mouse opens on `node`, for a finger that stayed on it. */
+export function openHeld(node, { x, y }) {
+  keepLift(node);
+  node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+}
 
 /** A part that calls `run` with what `event` says. */
 function part(tag, className, children, event, run) {
@@ -14,7 +33,7 @@ function part(tag, className, children, event, run) {
   return node;
 }
 
-const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", hears: "target", away: "at-sign", host: "computer", members: "users", leave: "log-out", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", started: "arrow-right", done: "check", failed: "x", asks: "message", waits: "clock", reopened: "reply", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", hears: "target", away: "at-sign", host: "computer", members: "users", leave: "log-out", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", started: "arrow-right", done: "check", failed: "x", asks: "message", waits: "clock", reopened: "reply", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply", picture: "image", icon: "hash" };
 export const imageFor = ({ is }) => IMAGES[is]; // what an option `is`, in the menus of a phone
 function imageOf({ is, image = phone.matches ? imageFor({ is }) : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
@@ -37,7 +56,7 @@ function marked(tag, option) {
 
 /** The choices of an option, with the one that it has now marked, in a menu of their own or as they are if it is `flat`. Their number is their value, because a status can have any name. */
 function choices(option) {
-  const { title, key, inside, flat, about } = option;
+  const { title, text, key, inside, flat, about } = option;
   const group = !inside.some((one) => one.inside) && part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
@@ -48,7 +67,7 @@ function choices(option) {
   if (flat) return group;
   const content = part("sub-content", "menu", [...(about ? [element("p", "explains", about)] : []), ...(group ? [group] : inside.map(itemNode))]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
-  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
+  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
 }
 
 function itemNode(option) {
@@ -80,16 +99,9 @@ function withMore(option, show) {
   node.addEventListener("contextmenu", open);
   node.addEventListener("keydown", (event) => { if (event.key === "ArrowRight") open(event); });
   node.addEventListener("pointerdown", ({ pointerType }) => { if (pointerType === "touch") holding = setTimeout(() => {
-    const over = new AbortController();
-    const quiet = (event) => {
-      event.stopImmediatePropagation();
-      if (!event.type.startsWith("touch")) return;
-      event.preventDefault();
-      setTimeout(() => over.abort());
-    };
-    for (const where of [window, node]) for (const does of ["pointerup", "pointercancel", "touchend", "touchcancel"]) where.addEventListener(does, quiet, { capture: true, passive: false, signal: over.signal }); // to lift the finger would close the new menu, and the node can be out of the page by then
+    keepLift(node);
     show();
-  }, HOLD_MS); });
+  }, HOLD.menu); });
   for (const does of ["pointerup", "pointercancel", "pointerleave"]) node.addEventListener(does, letGo);
   return node;
 }

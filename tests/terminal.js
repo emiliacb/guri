@@ -7,6 +7,8 @@ import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 export const ESCAPE = "\x1b";
+const PROGRAMS = join(ROOT, "tests", "programs"); // instead of the ones of the computer
+
 /** What paints with one of the colors that a person has there, as in \x1b[…m. */
 export const inkOf = (name, colors) => Bun.color(inksOf(colors)[name], "ansi-16m").slice(2, -1);
 export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
@@ -66,11 +68,12 @@ export function createTerminal(guri) {
     await mouse(button, at);
     await mouse(button, at, "m");
   }
-  /** From a text to another one that is below. */
-  async function drag(from, to) {
-    const [start, end] = [placeOf(from), placeOf(to, from)];
+  /** From a text to another one that is below, or to the one that is `after` some text. `held` is what to see before it is left there. */
+  async function drag(from, to, { after = from, held } = {}) {
+    const [start, end] = [placeOf(from), placeOf(to, after)];
     await mouse(0, start);
     await mouse(32, end);
+    await held?.();
     await mouse(0, end, "m");
   }
   /** One step of the wheel over a text. */
@@ -93,11 +96,9 @@ export function createTerminal(guri) {
   /** Opens the program, with the sessions of the last time. @param {string[]} args the gateway, if it is not the one of the folder */
   async function launch(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-    writeFileSync(join(code, "pbcopy"), `#!/bin/sh\n[ "$1" = first ] || cat > '${copied}'\n`, { mode: 0o755 });
-    await Bun.spawn([join(code, "pbcopy"), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
-    for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
+    for (const name of ["pbcopy", "open"]) await Bun.spawn([join(PROGRAMS, name), "first"]).exited; // macOS checks a new program the first time that it runs, one after the other in all the computer. So they are files of the repository, and not new ones for each terminal
     typed = done = 0;
-    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, GURI_TEST_COPIED: copied, GURI_TEST_OPENED: opened, PATH: `${PROGRAMS}:${process.env.PATH}`, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
   }
 
   /** Until it asks who it is, with no session kept. */
@@ -112,7 +113,7 @@ export function createTerminal(guri) {
     await press("emilia\r");
     await until(() => plain(terminal.output).includes("Password"));
     await press(`${PASSWORD}\r`);
-    await sees("#sales");
+    await until(() => shown().includes("#sales"), () => `#sales in:\n${plain(terminal.output)}`); // without a screen yet, what it said
     await press("\x15"); // it erases nothing, and once it is done the screen has all that it asked for
   }
 

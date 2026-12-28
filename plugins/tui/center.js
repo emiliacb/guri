@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, now: number, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, hasColumn?: boolean, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `hasColumn` says that the filters of a board are beside it, `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, rowOf?: (id: any) => any, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, now: number, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, hasColumn?: boolean, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `rowOf` is a row of the list as the sidebars have it, `hasColumn` says that the filters of a board are beside it, `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -34,14 +34,13 @@ function columnsOf(rows, width) {
   return wide;
 }
 
-/** A thing in one row, with its columns. What else can be done with it is in its menu. */
-function oneLine({ id, title, icon, facts, at, depth }, width, wide, { chosen, run, menu }) {
+/** A thing in one row, with its columns. What else can be done with it is in its menu. The mouse takes it into another one, or to the favorites. */
+function oneLine({ id, title, icon, facts, at, depth, held }, width, wide, { chosen, dragged }, does) {
   const all = [...facts, at];
   const right = wide.map((size, i) => `  ${clean(all[i] ?? "").padStart(size)}`).join("");
-  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}`;
+  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}${held || dragged?.id === id ? " ↔" : ""}`;
   const words = fit(name, width - 1 - Bun.stringWidth(right));
-  const does = { run: () => run(id), menu: () => menu(id) };
-  return rowOf({ text: id === chosen ? paint(7, words + right) : words + paint(90, right), ...does });
+  return rowOf({ text: id === chosen || dragged?.over === id ? paint(7, words + right) : words + paint(90, right), ...does });
 }
 
 /** What a list is, and what makes something new in it. */
@@ -60,23 +59,23 @@ const fieldRows = (indent, width, { asked, small }) => [paint(36, `${indent}${as
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
 function itemLines(row, width, on, wide) {
   const { id, title, text, actions, header, news, depth, icon } = row;
-  const { chosen, run, asked } = on;
-  if (icon) return { index: id, rows: [oneLine(row, width, wide, on), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
+  const { chosen, run, menu, asked, dragged } = on;
+  const does = actions?.length ? { run: () => run(id), menu: () => menu(id), drag: { where: "center", into: true, id, row: on.rowOf(id) } } : {};
+  if (icon) return { index: id, rows: [oneLine(row, width, wide, on, does), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
   if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
   const indent = " ".repeat(1 + 2 * (depth ?? 0));
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
-  const does = actions.length ? { run: () => run(id) } : {};
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : news ? " ●" : ""), ...does }),
     rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
     ...(asked?.row === id ? fieldRows(indent, width, on) : []),
   ] };
 }
 
-const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+const profileLines = ({ name, called, role, about, does, doing, idle }, width, on) => [{ rows: [
   rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
-  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(called), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
   rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
   ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
@@ -268,26 +267,34 @@ function chatLine({ id, name, progress }, width, on) {
   return { index, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(index === on.chosen ? 7 : 1, title)}${paint(isFor(progress, on.me) ? 39 : 90, short(` ${says}`, Math.max(1, width - 5 - Bun.stringWidth(title))))}`, run: () => on.run(index) })] };
 }
 
-function pageLines(view, width, on) {
-  const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
+/** The title of a page with its buttons, which stay while the text scrolls and are in the same place with the titles beside it. */
+function headOf(view, width, on) {
+  const { title } = view.page ?? {};
   const { writing } = on;
+  if (!title) return [];
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
-  const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Done"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
   if (on.button) acts.push(" ", on.button);
   if (view.page?.isUnsaved && !writing) acts.unshift(paint(33, "Not saved"), "  ");
+  return [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts)];
+}
+
+function pageLines(view, width, on) {
+  const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
+  const { writing } = on;
+  const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
-    ...(body?.text && !writing ? [{ rows: [...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
     ...chats.map((chat) => chatLine(chat, width, on)),
     ...(chats.length ? [{ rows: [""] }] : []),
     ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
+    ...(body?.text && !writing ? [{ rows: ["", ...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
   ];
 }
 
@@ -305,7 +312,7 @@ export function toggleTitles(place, { saved, save }, went) {
 }
 
 /** The rows of a page, with its titles at its right, or over its text if there is no room, which its button shows and hides. */
-function titledRows(view, width, height, followed, on) {
+function titledRows(view, width, tall, followed, on) {
   const { writing, place } = on;
   const titles = view.page ? writing ? outlineOf(writing.text) : view.page.outline : [];
   const isWide = titles.length > 0 && width >= TEXT + TITLES;
@@ -321,7 +328,9 @@ function titledRows(view, width, height, followed, on) {
     },
   };
   const isAtSide = isWide && !isClosed;
-  const lines = pageLines(view, isAtSide ? width - TITLES : width, { ...on, button });
+  const head = headOf(view, width, { ...on, button });
+  const height = tall - head.length;
+  const lines = pageLines(view, isAtSide ? width - TITLES : width, on);
   const flat = lines.flatMap(({ rows }) => rows);
   const written = (rows) => rows.reduce((sum, row) => sum + Bun.stripANSI(textOf(row)).replace(/\s/g, "").length, 0);
   if (isWide && place.top && place.wasClosed !== undefined && place.wasClosed !== isClosed) { // the lines are others: it stays at the text that was on top
@@ -353,10 +362,10 @@ function titledRows(view, width, height, followed, on) {
     const passed = Math.max(0, starts.findLastIndex((start) => start <= place.top + 1));
     read = on.reading(passed, titles.length, place.top >= total - (height - over), place.top > 0);
   }
-  if (over) return [...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
-  if (!isAtSide) return rows;
+  if (over) return [...head, ...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
+  if (!isAtSide) return [...head, ...rows];
   const beside = ["", paint(90, " On this page"), ...listed(TITLES - 2, height - 2)];
-  return Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""));
+  return [...head, ...Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""))];
 }
 
 /**
@@ -384,7 +393,7 @@ export function centerRows(view, width, height, on) {
       ...(view.note ? filters?.on ? emptyLines(view.note, width, on) : said(view, width) : boardLines(view, width, on)),
     ],
     pages: () => [],
-    places: () => said(view, width),
+    places: () => [...(view.start ? [{ rows: [paint(1, fit(` ${clean(view.title)}`, width - 1)), ""] }] : []), ...said(view, width), ...view.adds.map(({ title }) => ({ index: ADDS, rows: [rowOf(" ", { text: paint(on.chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => on.run(ADDS) })] })), ...(view.start?.length ? listLines(view.start, width, on) : [])],
   }[view.kind]();
   const rows = view.kind === "pages" ? titledRows(view, width, height, followed, on) : scrolled(lines, height, followed, on.place);
   return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];

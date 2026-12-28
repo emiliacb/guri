@@ -45,12 +45,13 @@ test("a person has their tab and their part as an agent does, and only what wait
 
 test("a conversation says its goal, and a chat where it was asked", () => {
   const all = [...places, { id: 10, name: "@guri/page", goal: "it\nis  out\n", progress: { state: "archived", result: "yes", from: 1 } }, { id: 11, name: "@guri/page/one", goal: "one", progress: { state: "archived", from: 99 } }];
-  expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
-  expect(headOf(all, 11)).toMatchObject({ parts: [{ title: "@guri" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
-  expect([headOf(all, 1).goal, headOf(all, null).parts]).toEqual(["", []]);
+  const app = (places, views = []) => ({ places: () => places, views: () => views, agents: () => agents.with(1, { ...agents[1], fullname: "Guri Luna" }) });
+  expect(headOf(app(all), 10)).toEqual({ parts: [{ title: "Guri Luna" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
+  expect(headOf(app(all), 11)).toMatchObject({ parts: [{ title: "Guri Luna" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
+  expect([headOf(app(all), 1).goal, headOf(app(all), null).parts]).toEqual(["", []]);
   const pages = [{ id: 1, name: "#wiki" }, { id: 2, name: "#wiki/trip" }, { id: 3, name: "@guri/one", progress: { state: "working", from: 2 } }];
-  const [page, chat] = [2, 3].map((id) => headOf(pages, id, [{ kind: "pages", channel: "wiki" }]));
-  expect([page.parts, chat.asked.title]).toEqual([[{ title: "Wiki", id: 1 }, { title: "Trip", id: 2 }], "Asked in Trip"]);
+  const [page, chat] = [2, 3].map((id) => headOf(app(pages, [{ kind: "pages", channel: "wiki", path: "GET /wiki" }]), id));
+  expect([page.parts, chat.asked.title]).toEqual([[{ title: "Wiki", view: "GET /wiki" }, { title: "Trip", id: 2 }], "Asked in Trip"]);
 });
 
 test("a clock has seconds, and then minutes", () => {

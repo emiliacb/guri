@@ -2,12 +2,13 @@
 use rune::rune_json::{Value, json};
 use rune::{Align, Cursor, El, Orientation, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
 
-use super::{Drawing, children, is, shadows};
+use super::shadows::shadows;
+use super::{Drawing, children, is};
 use crate::drag::drag;
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
-use crate::places::{AIR, FRAME, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
+use crate::places::{AIR, FRAME, Group, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
 /// Below the last part, so what goes away from it is not seen.
@@ -69,8 +70,9 @@ impl Drawing<'_> {
         let mine = |part: &&Part| part.group.side == i;
         let parts = places.gone.iter().filter(mine).map(|part| self.group(part, true)).chain(places.parts.iter().filter(mine).map(|part| self.group(part, false)));
         let end = at_once(rune::el()).key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("back")).live_offset(&side.end_at).inert();
+        let divider = (i == 0 && side.shade.x > 0.0).then(|| at_once(rune::el()).key("divider").pin(Some(0.0), Some(0.0), Some(0.0), None).h(2.0).radius(1.0).fill(self.color("faint")).live_offset(&side.divider_at).live_opacity(&side.divider_shade).role("separator").label("Between the links and the lists").inert());
         let borders = places.parts.iter().filter(mine).filter(|part| part.group.open && part.group.titled && !part.is_hole && places.hand.is_none()).map(|part| self.border(part));
-        let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
+        let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(divider).children(borders)
             .on_drag(grabs(i)).focusable(false).preserve_focus_on_press(true).cursor(if places.hand.is_some() { Cursor::Grabbing } else { Cursor::Default });
         let list = at_once(rune::col()).w_full().px(SIDE).child(list);
         at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(24.0)).child(list)
@@ -137,7 +139,7 @@ impl Drawing<'_> {
             if is(front, "ring") && self.ui.by_keys {
                 made = made.border(2.0, self.color("accent"));
             }
-            return self.named(front, made.key(key.to_string())).child(self.tail(&inside, group.tail.clone()));
+            return self.named(front, made.key(key.to_string())).child(self.tail(&inside, group));
         }
         for tab in &part.tabs {
             if let Some(head) = group.heads.iter().find(|head| string(head, "id") == tab.id) {
@@ -149,12 +151,12 @@ impl Drawing<'_> {
             made = made.child(self.name(head, "text").pin(Some(*x + PAD), Some(7.0), None, None).w(w).live_opacity(&part.seen.left).inert());
         }
         let end = part.tabs.last().map_or(0.0, |tab| tab.x + tab.w);
-        made.child(self.end(part, front, end, is_chosen)).child(self.tail(&inside, group.tail.clone()))
+        made.child(self.end(part, front, end, is_chosen)).child(self.tail(&inside, group))
     }
 
-    fn tail(&self, inside: &Drawing<'_>, tail: Value) -> El {
-        let made = at_once(rune::row()).pin(None, Some(0.0), Some(4.0), Some(0.0)).items_center();
-        if tail.is_null() || self.ui.places.hand.is_some() { made } else { made.child(inside.node(&tail)) }
+    fn tail(&self, inside: &Drawing<'_>, group: &Group) -> El {
+        let made = at_once(rune::row()).pin(None, Some(0.0), Some(4.0 + self.ui.places.taken(group)), Some(0.0)).items_center();
+        if group.tail.is_null() || self.ui.places.hand.is_some() { made } else { made.child(inside.node(&group.tail)) }
     }
 
     fn name(&self, head: &Value, color: &str) -> El {
@@ -195,7 +197,8 @@ impl Drawing<'_> {
         } else if is_coming {
             made = made.live_opacity(&part.seen.coming).live_offset(&part.seen.coming_at);
         }
-        self.named(head, made)
+        let side = self.color("side");
+        drag(head, self.named(head, made), self.ui, side, side)
     }
 
     fn icon(&self, head: &Value, size: f32, color: &str) -> El {

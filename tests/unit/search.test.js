@@ -61,9 +61,24 @@ test("is: has the chats in that state, an unknown value finds nothing, and an im
   expect(await titles("is:working")).toEqual(["#guri/emilia/tides".replace("#guri/emilia", "@guri")]);
   expect(await titles("is:done harbour")).toEqual(["the harbour again"]);
   expect((await titles("is:open harbour"))).toEqual(["the harbour"]);
-  expect([await titles("has:file harbour"), await titles("is:foo harbour"), await titles("before:tomorrow harbour")]).toEqual([[], [], []]);
+  expect([await titles("has:foo harbour"), await titles("is:foo harbour"), await titles("before:tomorrow harbour")]).toEqual([[], [], []]);
   says("sales", "[image 0123456789abcdef.jpg]");
   expect((await titles("has:image from:emilia"))[0]).toBe("[image]");
+});
+
+test("has:file has what a plugin attached, only for who can read its conversation and until it is taken back", async () => {
+  addPlugin(guri.dir, "drawer", "export const put = ({ name }, who) => who.call('attached/put', { name, about: '1 KB', does: 'save', path: 'GET /drawer/:id', data: {} }); export const drop = ({ id }, who) => who.call('attached/drop', { id, text: 'gone' }); export const read = () => ({});", {
+    about: { title: "Drawer", help: "drawer", uses: ["attached/put", "attached/drop"] },
+    "POST /drawer": { function: "put", by: "member", params: ["name"], help: "attach" }, "DELETE /drawer/:id": { function: "drop", by: "member", params: ["id"], help: "take back" }, "GET /drawer/:id": { function: "read", by: "member", params: ["id"], help: "read" } });
+  guri.readPaths();
+  guri.create("plans", "emilia");
+  says("plans", "the budget is not here");
+  const { id } = await guri.call("POST /drawer", { name: "budget.pdf" }, { person: "emilia", channel: guri.channelId("plans") });
+  const found = async (q, who = "emilia") => (await kinds(q, who)).Messages?.map(({ message, title }) => [message, title]);
+  for (const q of ["has:file", "HAS:FILE budget", "in:#plans has:file"]) expect(await found(q)).toEqual([[id, "budget.pdf"]]);
+  expect([await found("has:file has:link"), await found("has:file", "ana"), await kinds("in:wiki has:file", "emilia")]).toEqual([undefined, undefined, {}]);
+  await guri.call("DELETE /drawer/:id", { id }, { person: "emilia" });
+  expect(await found("has:file")).toBeUndefined();
 });
 
 test("a day is the one where the person is, also across a change of the clock", () => {
@@ -108,7 +123,7 @@ test("an operator that is written becomes a piece, is completed from what is off
   const asked = [];
   const made = [];
   const went = [];
-  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki" }];
+  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki", paths: { create: "POST /wiki/pages" } }];
   const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
     call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
   const call = app.call;
@@ -119,20 +134,22 @@ test("an operator that is written becomes a piece, is completed from what is off
 
   seeker.open("");
   seeker.type("@from:");
-  expect([chosen(), titles()]).toEqual(["from:@guri", ["Filters", "from:@guri", "from:@ana"]]);
+  expect([chosen(), titles()]).toEqual(["from:@Guri", ["Filters", "from:@Guri", "from:@Ana"]]);
   await seeker.finish();
-  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@guri" }], ""]);
+  expect([seeker.asked().pieces, seeker.asked().text]).toEqual([[{ name: "from", value: "@Guri" }], ""]);
+  seeker.type("has:");
+  expect(titles()).toEqual(["Filters", "has:link", "has:image", "has:file"]);
   seeker.type("hola");
   await settled();
-  expect([asked.at(-1), titles()]).toEqual(["from:@guri hola", ["No results", "Create #hola"]]);
+  expect([asked.at(-1), titles()]).toEqual(["from:@Guri hola", ["No results", "Create #hola"]]);
 
   seeker.open("");
   seeker.type("@from:@guri hola");
   await settled();
-  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@Guri hola", [{ name: "from", value: "@Guri" }], "hola"]);
 
   seeker.open("");
-  seeker.type("has:file hola");
+  seeker.type("has:foo hola");
   await settled();
   expect(titles()).toEqual(["No results", "Create #hola"]);
   seeker.open("");
@@ -171,7 +188,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   const answers = [];
   const visited = [];
   const places = [{ id: 1, name: "#river" }, { id: 2, name: "@guri" }];
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
+  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "#river", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
   const seeker = createSeeker({ app, go: (id) => went.push(id), find: ({ id }) => went.push(`message ${id}`), redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   seeker.open("");
@@ -199,7 +216,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
 
   seeker.open("");
   seeker.type("r");
-  expect(titles()).toEqual(["Channels", "#river", "Agents", "@guri", "Create #r"]);
+  expect(titles()).toEqual(["Channels", "#river", "Agents", "@Guri", "Create #r"]);
   for (let i = 0; i < 2; i++) seeker.type("r", 1);
   answers.shift()(message);
   await until(() => titles().includes("Messages"));
@@ -216,7 +233,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   places.push({ id: 3, name: "@guri/river trip", progress: { state: "working" } });
   seeker.open("");
   seeker.type("river");
-  expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@guri/river trip"]);
+  expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@Guri/river trip"]);
 });
 
 test("over the field there are at most seven names, the best one last, and what ended is there only when it is written", () => {

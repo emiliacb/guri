@@ -1,0 +1,58 @@
+/** The column of the center on a phone, where there is no room for it and what it opens. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
+const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
+const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
+const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+
+async function tap(selector, text = "") {
+  await has(selector, text);
+  await still();
+  const at = await value(`(() => { const one = [...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)})); one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+async function openSide(where) {
+  await tap(`#header [aria-label="Show the ${where} sidebar"]`);
+  await has(`#${where}`);
+  await until(async () => Math.round((await boxOf(`#${where}`))[where]) === (where === "left" ? 0 : 390), "the drawer is in its place");
+}
+async function visit(name) {
+  await openSide("left");
+  await tap("#left .channel .open", name);
+  await opens(`#${name}`);
+  await gone("#left");
+}
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  for (const path of ["sales", "wiki", "wiki/menu"]) guri.create(path, "emilia");
+  await open();
+  await login();
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
+}, 30_000);
+afterAll(close);
+
+test("a tap on Wiki opens the list of its pages and takes the drawer away, and over a page its button opens it again", async () => {
+  await visit("sales");
+  await openSide("left");
+  await tap("#left .view-link .open", "Wiki");
+  await gone("#left");
+  await tap(".listing .open", "Menu");
+  await has(".wiki");
+  await tap(".listing-button");
+  await has(".column.over .current", "Menu");
+  await tap(".column.over .open", "Menu");
+  await gone(".column.over");
+  await has(".wiki");
+  await openSide("left");
+  await gone("#left .open", "Menu");
+});
+
+test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

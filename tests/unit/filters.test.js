@@ -21,7 +21,7 @@ test("each filter leaves its cards, in the days of who looks, and all of them ha
 });
 
 test("the agents have how many cards each one has, also one that was chosen and has none now", () => {
-  const [{ rows }] = groupsOf({ ...FIRST, agents: ["gone"] }, cards);
+  const [{ rows }] = groupsOf({ ...FIRST, agents: ["gone"] }, cards, (name) => name);
   expect(rows.map(({ title, count, checked, changes }) => [title, count, checked, changes])).toEqual([["claude", 1, false, ["gone", "claude"]], ["guri", 3, false, ["gone", "guri"]], ["helper", 1, false, ["gone", "helper"]], ["gone", 0, true, []]]);
 });
 

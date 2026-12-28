@@ -61,11 +61,10 @@ async function protection() {
   }
 }
 
-/** The same as runProgram() in gateway.js. */
+/** Runs a command, and ends it with its children after its time. */
 function run({ command, env, seconds, maxChars }) {
   return new Promise((done, fail) => {
-    const inside = { command, env: { ...process.env, ...env } };
-    const { command: [name, ...args], env: given } = guard?.wrap(command, inside.env) ?? inside;
+    const { command: [name, ...args], env: given } = guard?.wrap(command, env) ?? { command, env: { ...process.env, ...env } };
     const ran = { output: "", errors: "" };
     const program = spawn(name, args, { env: given, stdio: ["ignore", "pipe", "pipe"], detached: true });
     running.add(program);
@@ -112,13 +111,17 @@ async function serveApi() {
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command, env, input, only, hide, maxChars, credential }) {
-  const own = { ...process.env, ...env };
+async function runWhole({ command, env, input, only, hide, maxChars, credential, keys = [] }) {
+  const own = { ...env };
   if (guard && credential) {
     const { url, substitute } = await guard.proxy(credential, own[credential.env]);
     Object.assign(own, { [credential.env]: substitute, [credential.base]: url });
   }
-  const { command: [name, ...args], env: given } = guard?.wrap(command, own) ?? { command, env: own };
+  if (guard && keys.some((key) => Object.values(own).some((value) => value.includes(key)))) {
+    process.stdout.write(`${JSON.stringify({ fatal: `${command[0]} would get its key where the agent can read it: its plugin has to say it in credential` })}\n`);
+    end(1);
+  }
+  const { command: [name, ...args], env: given } = guard?.wrap(command, own) ?? { command, env: { ...process.env, ...own } };
   const program = spawn(name, args, { env: given, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told

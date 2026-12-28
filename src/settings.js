@@ -16,6 +16,7 @@ import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
+import { nameOf } from "./named.js";
 import { overview } from "./overview.js";
 import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
@@ -23,9 +24,10 @@ import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
-import { seenBy } from "./rows.js";
+import { placeTitle, seenBy } from "./rows.js";
 import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
+import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
@@ -89,12 +91,13 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
 
 function profile(guri, { person }) {
-  const { color: value, picture, profile: about } = guri.agent(person);
+  const { fullname, color: value, picture, profile: about } = guri.agent(person);
   const mine = (field) => change("PATCH /agents/:name", { name: person }, field);
   const choices = withNow(colorChoices, value).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
-      text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
+      action("profile.name", "User name", `You are ${userName(person)}, which is what others write to mention you`, { label: "Change", fields: [{ name: "name", title: "Your new user name", help: "Lowercase letters, numbers, - and _", type: "write" }], confirm: "What you wrote, your mentions and your settings go with you. Who takes the name that you leave gets nothing of yours. guri opens again to do it, which takes a moment", change: change("PUT /username") }),
+      write("profile.fullname", "Full name", "What others see as your name. Without one they see your user name", { kind: "line", value: fullname ?? "", change: mine("fullname") }),
       color("profile.color", "Color", colorHelp(Boolean(picture)), { value, choices, who: person, change: mine("color") }),
       write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
@@ -142,7 +145,7 @@ function accounts(guri, { person }) {
   return [
     { title: mine.length ? "Of the agents" : undefined, options: mine.map(([model, all]) => {
       const [{ title, command, connected }] = all;
-      const bots = all.map(({ bot }) => `@${bot}`).join(" and ");
+      const bots = all.map(({ bot }) => shownName(guri, bot)).join(" and ");
       return secret(`account.${model}`, title, `${bots} ${all.length > 1 ? "answer" : "answers"} you with your own account. It is saved encrypted, and only used for you`, {
         value: connected, command, change: change("PUT /agents/:name/accounts/:model", { name: person, model }),
         fields: [{ name: "secret", title: "The token", help: "What the command gives you", type: "secret" }],
@@ -166,7 +169,7 @@ function accounts(guri, { person }) {
         linked.length && text(`link.${bridge}.who`, "Linked", "What arrives from there is written as you", { value: linked.map((link) => `${link.name || link.from} writes in ${guri.bridges.nameOf(link)}`).join(", ") }),
         action(`link.${bridge}.start`, linked.length ? "Link another one" : `Write from ${title}`, "You get a code to send from there, only once. Whoever sends it writes as you", {
           label: "Get a code", change: change("POST /links", { bridge }),
-          fields: [{ name: "channel", title: "Where what you write there goes", type: "choice", value: first?.id, choices: channel.map(({ id, name }) => ({ value: id, title: name })) }],
+          fields: [{ name: "channel", title: "Where what you write there goes", type: "choice", value: first?.id, choices: channel.map(({ id, path }) => ({ value: id, title: placeTitle(guri, path, person) })) }],
         }),
         linked.length && ending(`link.${bridge}.end`, `End the link with ${title}`, "What arrives from there is ignored", "Unlink", `Nothing that you write from ${title} will arrive anymore`, change("DELETE /links/:bridge", { bridge })),
       ] };
@@ -387,9 +390,9 @@ function openOf(guri, who) {
   return guri.unlocked.get(who.person).key;
 }
 
-/** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
-export const settingsPaths = (guri) => ({
-  ...arrangingPaths(guri),
+/** The paths of the settings, which createPaths() adds to the others. Of them a bot only has the one of the favorites. `ways` is what paths.js knows of who asks. */
+export const settingsPaths = (guri, ways) => ({
+  ...arrangingPaths(guri, ways),
   ...pluginSettingsPaths(guri),
   "GET /settings": {
     by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
@@ -405,7 +408,8 @@ export const settingsPaths = (guri) => ({
   },
   "PATCH /agents/:name/config": {
     by: "admin", params: ["name", ...Object.keys(OF_AGENTS).map((name) => `${name}?`)], help: "change how an agent works, where its channel does not say another thing in config.json",
-    run({ name, ...values }) {
+    run({ name: written, ...values }) {
+      const name = nameOf(written);
       if (!guri.agent(name)?.model) throw new Fatal(`there is no agent called ${name}`, 404);
       return setAgent(guri, name, values);
     },
@@ -418,7 +422,7 @@ export const settingsPaths = (guri) => ({
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
   "PUT /colors": {
-    by: "guest", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that all your screens are made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
+    by: "guest", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that your page is made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
     run({ start, end, accent }, { person }) { setColors(guri, person, { start, end, accent }); },
   },
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },

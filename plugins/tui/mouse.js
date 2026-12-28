@@ -1,4 +1,4 @@
-/** What the mouse does: it runs what is under it, selects, takes rows and cards, and moves the edge of a sidebar. */
+/** What the mouse does: it runs what is under it, selects, takes rows and cards, and moves the edge of a sidebar and of the column. */
 import { hitAt } from "./hits.js";
 
 const WHEEL_ROWS = 3;
@@ -6,9 +6,9 @@ const DOUBLE_MS = 500; // between two clicks
 
 /**
  * @param {{ selection: any, drag: any, navigation: any, redraw: () => void, widenTo: (where: string, wanted: number) => void, save: (changes: any) => void, asked: any,
- *   scroll: (rows: number) => void, screen: () => any, width: () => number, inSettings: () => boolean, small: () => any, leave: () => void }} options `screen` is the last one that was drawn, and `asked` the widths of the sidebars
+ *   scroll: (rows: number) => void, screen: () => any, width: () => number, before: (where: string) => number, inSettings: () => boolean, small: () => any, leave: () => void }} options `screen` is the last one that was drawn, `asked` the widths of the sidebars and of the column, and `before` how many columns are at the left of what has that edge
  */
-export function createMouse({ selection, drag, navigation, redraw, widenTo, save, asked, scroll, screen, width, inSettings, small, leave }) {
+export function createMouse({ selection, drag, navigation, redraw, widenTo, save, asked, scroll, screen, width, before, inSettings, small, leave }) {
   let pressed; // what the mouse is on, until it lets it go
   let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
@@ -20,7 +20,7 @@ export function createMouse({ selection, drag, navigation, redraw, widenTo, save
 
   /** The edge of a sidebar goes with the mouse, and two clicks on it give back the first width. */
   function pull(column, released) {
-    if (widenTo(edge, edge === "left" ? column + 1 : width() - column)) still = -Infinity;
+    if (widenTo(edge, edge === "right" ? width() - column : column + 1 - before(edge))) still = -Infinity;
     if (released) {
       if (Date.now() - still < DOUBLE_MS) asked[edge] = undefined;
       still = still < 0 ? 0 : Date.now();

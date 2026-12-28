@@ -6,6 +6,7 @@
  */
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
 import { ROLES, allows, isOver } from "./roles.js";
 import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
@@ -76,7 +77,6 @@ export function createPeople(guri) {
 
 /** The paths that createPaths() adds to the others. */
 export function peoplePaths(guri) {
-  const nameOf = (written) => String(written).replace(/^@/, "");
   function personOf(written) {
     const name = nameOf(written);
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
@@ -84,7 +84,7 @@ export function peoplePaths(guri) {
   }
   async function give(name, role, who) {
     guri.people.give(name, role, who.person);
-    if (role === "guest") await guri.call("person/removed", { name }, who);
+    if (role === "guest") await guri.call("person/removed", { holder: guri.holderOf(name) }, who);
   }
   return {
     "POST /invites": {
@@ -122,7 +122,7 @@ export function peoplePaths(guri) {
         const name = personOf(written);
         if (name !== guri.owner()) guri.people.check(who.person, name);
         guri.sessions.remove(name, who.person);
-        await guri.call("person/removed", { name }, who);
+        await guri.call("person/removed", { holder: guri.holderOf(name) }, who);
         await readMachines(guri);
         return `${name} cannot log in anymore.`;
       },

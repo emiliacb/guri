@@ -1,5 +1,7 @@
 /** Who is in each channel that is not a private conversation: a person gets in alone or is added by another one, and leaves or is taken out. */
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
+import { shownName } from "./who.js";
 
 /** What seen.joined has for who made a channel. */
 export const MADE = -1;
@@ -65,7 +67,7 @@ export function createMembers(guri) {
       if (guri.isIn(name, path)) return `${name} is in ${path} already.`;
       if (guri.isPrivate(path) && !guri.pair(path) && (by !== person || !opens(person, path))) throw new Fatal(by === person ? `#${path} is private: only who made it, or an admin who is in it, adds people` : "in a private channel only a person can add somebody, in its options", 403);
       guri.join(path, name, true);
-      const { id } = say(channel, by, person, `${by} added ${name}.`, { added: name });
+      const { id } = say(channel, by, person, `${shownName(guri, by)} added ${shownName(guri, name)}.`, { added: name });
       guri.sql("UPDATE seen SET joined = ? WHERE agent = ? AND channel = ?", id, name, channel);
       guri.onSettings();
       return `Added ${name} to ${path}.`;
@@ -101,7 +103,7 @@ export function createMembers(guri) {
         for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
         if (guri.sealed) guri.locks.leave(name);
         guri.offers.leave(name, gone.map(({ id }) => id));
-        say(channel, by, person, name === person ? `${name} left.` : `${by} took ${name} out${by === person ? "" : ` for ${person}`}.`);
+        say(channel, by, person, name === person ? `${shownName(guri, name)} left.` : `${shownName(guri, by)} took ${shownName(guri, name)} out${by === person ? "" : ` for ${shownName(guri, person)}`}.`);
       });
       guri.onSettings();
       return name === person ? `You left ${path}.` : `${name} is not in ${path} anymore.`;
@@ -110,7 +112,7 @@ export function createMembers(guri) {
 }
 
 /** The paths of who is in a channel, which createPaths() adds to the others with what it knows of who asks. */
-export const membersPaths = (guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }) => ({
+export const membersPaths = (guri, { channelOf, personOf, actorOf, checkScreen, moving }) => ({
   "PUT /channels/:channel/members/:name": {
     by: "member bot", params: ["channel", "name?"], help: "get into a channel, or add another person to one that you are in. To a private one only who made it or an admin does, and only an admin adds a guest",
     call: "{channel, name?}: gets the person into a channel and moves their screen to it. With name it adds another person to it, only when who asks wants that, and never to a private one.",

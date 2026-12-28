@@ -35,5 +35,5 @@ export function shadeRows({ cell: [x, y], who, move }, room, height) {
     const mark = isChosen ? isWide ? "[]" : "+" : isWide ? "  " : " ";
     return { text: paint(`${codeOf(colorAt(cell), true) ?? 0};1;${first + i < DOWN / 2 ? 30 : 97}`, mark), run: () => move(cell) };
   })));
-  return [` ${tint(colorAt([x, y]), who ? `@${who}` : `● ${colorAt([x, y])}`)}`, "", ...cells];
+  return [` ${tint(colorAt([x, y]), who ?? `● ${colorAt([x, y])}`)}`, "", ...cells];
 }

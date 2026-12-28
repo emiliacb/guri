@@ -206,12 +206,12 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await write("@guri a long one");
   await thread("Thinking");
   await write("@guri another");
-  await thread("@guri another");
+  await thread("@Guri another");
   await press("ArrowUp");
   await until(async () => await value('document.querySelector("#field").value') === "@guri another", "the text is back");
   expect(guri.find("m.content ->> '$.text' = '@guri another'")).toHaveLength(0);
   await write(" more");
-  await thread("@guri another more");
+  await thread("@Guri another more");
   await press("Escape");
   await thread("emilia stopped guri.");
   await thread("after it");
@@ -225,7 +225,7 @@ test("the private conversations have what is inside below them too", async () =>
   await press("ArrowLeft");
   await press("ArrowDown");
   await press(" ", " ");
-  await opens("@guri/plan");
+  await opens("guri/plan");
   await shows("direct", "ana,guri,>·plan,helper");
   await press("Escape");
   await write("#sales");
@@ -498,6 +498,19 @@ test("who was invited chooses their password at the door", async () => {
   await until(isHome, "the chat");
   expect(await value("location.hash + location.search")).toBe("");
   expect((await guri.sessions.open({ name: "carl", password: "the password of carl" })).token).toHaveLength(43);
-});
+
+  for (const [password, isRight] of [["another password", false], ["the password of carl", true]]) { // the page closed before the answer came, and they open the link again
+    await value("sessionStorage.clear()");
+    await cdp("Page.navigate", { url: "about:blank" });
+    await cdp("Page.navigate", { url: link });
+    await until(() => value('document.querySelector("#door button")?.textContent === "Choose my password"'), "the door of who was invited");
+    await value('document.querySelector("#door input").focus()');
+    await cdp("Input.insertText", { text: "carl" });
+    await value('document.querySelector("#door input[type=password]").focus()');
+    await write(password);
+    if (isRight) await until(isHome, "the chat");
+    else await until(() => value('document.querySelector("#door .problem").textContent.includes("not valid anymore")'), "what is wrong");
+  }
+}, 20_000);
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

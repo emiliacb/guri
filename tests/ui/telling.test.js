@@ -57,10 +57,10 @@ test("the page has a button for each thing, and the field takes the words", asyn
   await browser.write("@ana/contract");
   await browser.has("#telling", "ana asked you for this");
   expect(await browser.value('[...document.querySelectorAll("#left .part-turn[style*=opacity]")].some((one) => one.checkVisibility())')).toBe(false);
-  await browser.click('#right .agent[title="ana"]');
+  await browser.click('#right .agent[aria-label="The work of ana"]');
   await browser.gone("#right .row", "contract");
   await shoot("page-activity-ana");
-  await browser.click('#right .agent[title="Everybody"]');
+  await browser.click('#right .agent[aria-label="The work of everybody"]');
   await browser.has("#right .row", "contract");
   await shoot("page-asked");
   await browser.click("#telling button", "Ask");
@@ -242,7 +242,7 @@ test("the profile says what somebody is doing now, a person as an agent, and ope
 
   await terminal.press("\x1b", "#sales\r");
   await terminal.sees("Good morning");
-  await terminal.click("@ana", { after: "Good morning" });
+  await terminal.click("ana", { after: "Good morning" });
   await terminal.sees("Doing now");
   await terminal.sees("invoice  Waiting for ana");
   if (PICTURES) await Bun.write(join(PICTURES, "terminal-profile.txt"), terminal.seen());

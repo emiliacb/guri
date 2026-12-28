@@ -7,6 +7,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodeOf } from "guri";
+import { shownName } from "guri/ui";
 import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
 
 const PART = 16 * 2 ** 20;
@@ -30,7 +31,7 @@ const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "$
 const computers = new Map();
 
 /** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
-const nameOf = ({ bot, channel, starter, person, removed }) => [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+const nameOf = ({ bot, channel, holder, starter, person, removed }) => [bot, channel, holder ?? starter ?? person, removed].filter(Boolean).join("/");
 
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
@@ -232,6 +233,8 @@ async function tell(computer, who, text, pass, same = text) {
   computer.said = same; // before it goes out: two commands can fail at once
   await who.call("plugin/notice", { text: `Files: ${text}`, mine: true }, pass).catch(() => {});
 }
+/** The name that is shown of the agent whose computer it is. */
+const calledOf = (who, pass) => who.call("GET /agents", {}, pass).then((everybody) => shownName({ agents: () => everybody }, who.bot)).catch(() => who.bot);
 const whyOf = ({ message }) => message.replace(/https?:\/\/\S+/g, "…").slice(0, 150);
 
 /** What a return left beside what was new. The names come from the computer, so they are only text. */
@@ -249,7 +252,7 @@ function work(computer, who, what, pass) {
     const run = (program) => who.call("program/run", program, pass);
     const done = await filesOf({ ...bucket, dir: who.dir, run })[what](who);
     if (what === "copy") computer.said = undefined;
-    else if (done.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, who.bot)}`, mine: true }, pass).catch(() => {});
+    else if (done.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, await calledOf(who, pass))}`, mine: true }, pass).catch(() => {});
     return true;
   }).catch((error) => {
     computer.problem = error;
@@ -272,10 +275,10 @@ async function bringBack(computer, who) {
     }
     const why = whyOf(computer.problem);
     if (!existsSync(markOf(who.dir, who))) {
-      await tell(computer, who, `the files of the computer of ${who.bot} were not brought back: ${why}`);
+      await tell(computer, who, `the files of the computer of ${await calledOf(who)} were not brought back: ${why}`);
       return false;
     }
-    await tell(computer, who, `the files of the computer of ${who.bot} are not back yet, so no command runs there, and it is tried again: ${why}. To go on without them, turn off Files in the settings`, undefined, "waits");
+    await tell(computer, who, `the files of the computer of ${await calledOf(who)} are not back yet, so no command runs there, and it is tried again: ${why}. To go on without them, turn off Files in the settings`, undefined, "waits");
     if (Date.now() + pause > end) throw Object.assign(new Error(`the files of your computer are not back yet (${why}), so nothing ran. Try again later. You can go on reading and writing in the channel`), { status: NOT_BACK });
     await Bun.sleep(pause);
     who.signal?.throwIfAborted();
@@ -296,7 +299,7 @@ async function copyLater(computer, who) {
     const { text: pass } = await who.call("pass/keep");
     setTimeout(() => {
       computer.waits = false;
-      void work(computer, who, "copy", pass).then((copied) => copied || tell(computer, who, `the files of the computer of ${who.bot} were not copied: ${whyOf(computer.problem)}`, pass));
+      void work(computer, who, "copy", pass).then(async (copied) => copied || tell(computer, who, `the files of the computer of ${await calledOf(who, pass)} were not copied: ${whyOf(computer.problem)}`, pass));
     }, Math.min(who.settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
   } catch {
     computer.waits = false; // the next command tries again
@@ -307,9 +310,8 @@ async function copyLater(computer, who) {
 export async function closing({ last }, who) {
   if (!await isCopied(who)) return {};
   const computer = computerOf(who);
-  const failed = last ? `the computer of ${who.bot} stops without a copy of its last files` : `the computer of ${who.bot} stays on to try again, because its files could not be copied`;
   const copied = await work(computer, who, "back") && await work(computer, who, "copy");
-  if (!copied) await tell(computer, who, `${failed}: ${whyOf(computer.problem)}`);
+  if (!copied) await tell(computer, who, `the computer of ${await calledOf(who)} ${last ? "stops without a copy of its last files" : "stays on to try again, because its files could not be copied"}: ${whyOf(computer.problem)}`);
   return copied ? { done: true } : { failed: true };
 }
 
@@ -360,7 +362,7 @@ export async function settings(_, who) {
   const bucket = await bucketFor(who);
   const where = bucket?.url
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
-    : { value: "In the data folder of the gateway", help: bucket ? "Only the person that a file was shared with downloads it" : "They work now. A bucket adds copies of the computers" };
+    : { value: "In the data folder of the gateway", help: bucket ? "Who can read the conversation where a file was shared downloads it" : "They work now. A bucket adds copies of the computers" };
   if (bucket) masterOf(who.dir);
   return { options: [
     { name: "where", type: "text", title: "Shared files", ...where },

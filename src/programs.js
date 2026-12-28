@@ -17,12 +17,13 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
 import { isOff, needsKey, ownOf } from "./config.js";
+import { COMBINATION, RESERVED } from "./keys.js";
 import { allows } from "./roles.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
@@ -61,8 +62,12 @@ export function pluginPaths(guri, paths) {
     if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-    const { view, by } = { ...before, ...facts };
-    if (view && !(allows("owner", by) && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs a role in "by", like "member", and a route, like "GET /${plugin}"`);
+    const { view, plus, shortcut, by, kind, paths: asked } = { ...before, ...facts };
+    if ((view || plus) && !(allows("owner", by) && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is ${view ? "a view" : "in the + of the field"}, so it needs a role in "by", like "member", and a route, like "GET /${plugin}"`);
+    if (shortcut && !COMBINATION.test(shortcut)) throw new Fatal(`${path}, of the plugin ${plugin}, has a "shortcut" that is not a letter with the main key, like "main+shift+u"`);
+    if (RESERVED.test(shortcut)) throw new Fatal(`${path}, of the plugin ${plugin}, has the "shortcut" ${shortcut}, which the system or a terminal needs to copy, paste, cut, undo, select all, write or close`);
+    const missing = view && kind === "pages" ? ["list", "create", "save", "delete", "mark", "verify"].filter((one) => !asked?.[one]) : [];
+    if (missing.length) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki: ${missing.join(", ")}`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
@@ -170,9 +175,10 @@ export function createPrograms(guri) {
       };
       more.signal?.addEventListener("abort", stop);
       const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
+      const holder = (starter ?? person) && guri.holderOf(starter ?? person);
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
-      passes.set(pass, { one, who: { ...more, ...who, removed, signal } });
+      passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read
       const through = (body) => {
@@ -194,7 +200,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
-          body: JSON.stringify({ input, who: { ...who, ...facts, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, holder, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);

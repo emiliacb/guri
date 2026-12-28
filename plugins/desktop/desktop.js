@@ -4,6 +4,7 @@ import { createApp, invitationOf, nameFor, problemAt, waysOf, whereOf } from "gu
 import { createChat } from "./chat.js";
 import { wear } from "./colors.js";
 import { CORNER, col, row, text } from "./elements.js";
+import { SEARCH } from "./finder.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
 import { SPEAKS, buildProgram, startWindow } from "./window.js";
@@ -233,7 +234,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     leaveChat();
     const { address: before } = kept;
     putApart(before);
-    window.forget("name", "password", "draft", "find", "naming", "note");
+    window.forget("name", "password", "draft", "find", SEARCH, "naming", "note");
     kept.address = address;
     await comeBack(given);
   }
@@ -357,6 +358,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
+  window.look = undefined; // code that is loaded again can have other names of colors
   wear(window, saved?.colors);
   window.send({ icons: ICONS });
   for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code

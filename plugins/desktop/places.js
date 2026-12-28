@@ -5,7 +5,7 @@ const SAID_MS = 6000;
 const LANDS_MS = 600; // what a part that was left takes to be in its place
 const IMAGES = { create: "plus", up: "up", down: "down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", fit: "chevrons-up-down", reset: "reply" };
 
-/** @param {{ parts: () => any, menu: any, redraw: () => void, seen: (side: string) => void, favoriteAt: (side: string, slot: number) => number | null }} options `parts` is what the navigation has of them, and `seen` shows a sidebar that was hidden */
+/** @param {{ parts: () => any, menu: any, redraw: () => void, seen: (side: string) => void, favoriteAt: (side: string, slot: number) => number | string | null }} options `parts` is what the navigation has of them, and `seen` shows a sidebar that was hidden */
 export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
   let said; // what was done, with its `undo`
   let timer;

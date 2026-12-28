@@ -1,7 +1,7 @@
 /** The links from a text to a page: [[page]], [[page#heading]], [[page#^block]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
 import { blockOf, blockText, blocksIn, linkableBlocks, parsePage, withoutIds } from "./blocks.js";
 import { inField } from "./editing.js";
-import { bare } from "./places.js";
+import { bare, fold } from "./places.js";
 import { line, pageOf, readView } from "./view.js";
 
 const LINK = /!?\[\[([^[\]\n]+)\]\]/;
@@ -89,10 +89,13 @@ export function sectionOf(text, heading) {
 /** The path of the view that has the pages, if a plugin has one. */
 export const pagesPath = (app) => app.views().find(({ kind }) => kind === "pages")?.path;
 
+/** What a view of pages asks for each thing that is done with them, as `paths` of a Path says it. */
+export const pathsOf = (app, path = pagesPath(app)) => app.views().find((view) => view.path === path)?.paths ?? {};
+
 /** The pages that a link can go to, or nothing until they arrive. */
 export function pagesOf(app) {
-  const path = pagesPath(app);
-  return path && app.view(`${path}/pages`, true).pages;
+  const { list } = pathsOf(app);
+  return list && app.view(list, true).pages;
 }
 
 /** Whether a link goes to a page that is not there. Until the `pages` arrive nobody knows. */
@@ -112,7 +115,7 @@ const MARK = `${LINKS.address}/mark?block=`;
 /** Writes the id of a block that was chosen, if the path is what its option had in `post`. @returns {Promise<{}> | undefined} */
 export function markChosen(app, path) {
   if (!path?.startsWith(MARK)) return undefined;
-  return app.call(`${pagesPath(app).replace("GET", "POST")}/pages/mark`, JSON.parse(decodeURIComponent(path.slice(MARK.length)))).then(() => ({}), ({ message }) => {
+  return app.call(pathsOf(app).mark, JSON.parse(decodeURIComponent(path.slice(MARK.length)))).then(() => ({}), ({ message }) => {
     app.state.notice = `The link goes to no block: ${message}`;
     app.onChange();
     return {};
@@ -132,16 +135,16 @@ function textOf(app, path, of) {
  * @returns {Promise<{ options: { title: string, text: string, insert: string, post?: string }[], help?: string } | { title: string, text: string }>} as Rubric takes it
  */
 export async function completeLink(app, words) {
-  const path = pagesPath(app);
+  const { list } = pathsOf(app);
   if (!words.includes("#") || words.includes("|")) known.delete(app);
-  if (!path) return { options: [] };
+  if (!list) return { options: [] };
   const { name, heading } = linkOf(words);
-  const pages = pagesOf(app) ?? readView(await app.call(`${path}/pages`)).pages;
+  const pages = pagesOf(app) ?? readView(await app.call(list)).pages;
   const page = name ? pageOf(pages, name) : pages.find(({ channel }) => channel === app.state.channel);
   if (words.includes("|")) return page ? { title: "Text shown", text: page.title } : { options: [] };
   if (words.includes("#")) {
-    if (!page?.channel) return { options: [] };
-    const said = await textOf(app, `${path}/pages`, page.channel);
+    if (!page) return { options: [] };
+    const said = await textOf(app, list, page.channel);
     const id = blockIdIn(heading);
     if (id !== undefined) return { help: "| for the text that is shown", options: linkableBlocks(said).map((block) => ({ ...block, title: cut(withoutLinks(line(block.text)), LONGEST) || block.id })).filter((block) => block.id.startsWith(id) || bare(block.text).includes(bare(id)))
       .slice(0, MOST).map(({ id: to, title, mark }) => ({ title, text: page.title, insert: `${name}#^${to}`, ...(mark && { post: MARK + encodeURIComponent(JSON.stringify({ channel: page.channel, ...mark })) }) })) };
@@ -150,7 +153,7 @@ export async function completeLink(app, words) {
       .slice(0, MOST).map((title) => ({ title, text: page.title, insert: `${name}#${title}` })) };
   }
   return { help: "# for a heading, #^ for a block, | for the text that is shown", options: pages.filter(({ title, link }) => [title, link].some((one) => bare(one).includes(bare(name)))).slice(0, MOST)
-    .map(({ title, link, where }) => ({ title, text: where, insert: title.toLowerCase() === link ? title : link })) };
+    .map(({ title, link, where }) => ({ title, text: where, insert: fold(title) === fold(link) ? title : link })) };
 }
 
 /** The same for a screen that draws them itself: what it returns gives the last ones that arrived, and draws again with the next. */

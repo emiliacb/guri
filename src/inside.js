@@ -5,6 +5,9 @@ export const SEEN = 5; // of each channel
 /** Whether a name is the one of a channel, or of something inside it. */
 export const isWithin = (name, channel) => `${name}/`.startsWith(`${channel}/`);
 
+/** The one of a list that a channel is inside of. The ones that are inside others go after them. */
+export const aboveOf = (all, { name }) => all.findLast((one) => name.startsWith(`${one.name}/`));
+
 /** What was put away, with all that is inside, but not the ones that `mustSee` says. In the list of a `top` that was put away, what it has inside was not. */
 export function inArchive(places, mustSee, top) {
   const away = places.filter(({ name, progress }) => progress?.state === "archived" && !(top && isWithin(top, name)));

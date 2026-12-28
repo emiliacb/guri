@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, unfold, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, still, unfold, value } = createBrowser(guri);
 const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",
@@ -28,7 +28,6 @@ beforeAll(async () => {
     guri.create(path, "emilia");
     guri.dispatch({ channel: guri.channelId(path), author: "emilia", content: { text } });
   }
-  guri.dispatch({ channel: guri.channelId("wiki"), author: "emilia", content: { text: "The home of the kitchen" } });
   guri.create("sales", "emilia");
   await open();
   await login();
@@ -71,6 +70,9 @@ test("the field of a page shows the same, and what changes in one is seen in the
   await mode("Live preview");
   const drawn = () => value('[...document.querySelectorAll(".writer .rubric-drawn")].map(({ shadowRoot }) => shadowRoot.firstChild.shadowRoot.querySelector(".text").innerText.replace(/\\s+/g, " ").trim())');
   await until(async () => (await drawn()).join() === SEEN.join(), "the field shows them");
+  const hints = () => value('[...document.querySelector(".writer .rubric-drawn").shadowRoot.firstChild.shadowRoot.querySelectorAll(".page-link")].map(({ textContent, title }) => [textContent, title])');
+  await until(async () => (await hints()).length === 2, "its links are drawn");
+  expect(await hints()).toEqual([["Flour", ""], ["#Bread", "recipes#Bread"]]);
   await save("wiki/recipes", TEXTS["wiki/recipes"].replace("Water", "Milk"));
   await until(async () => (await drawn())[0] === BREAD.replace("Water", "Milk"), "the field has the change");
   const [x, y] = await value('(({ x, y, width, height }) => [x + width / 2, y + height / 2])(document.querySelectorAll(".writer .rubric-drawn")[1].shadowRoot.firstChild.shadowRoot.querySelector(".open").getBoundingClientRect())');
@@ -137,27 +139,28 @@ test("the titles of a page that is shown inside another one are not titles of th
   const begins = () => value('document.querySelector(".wiki h1").getBoundingClientRect().x');
   /** How far the drawing of each button of a sidebar is from its end of the bar. */
   const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list beside a text in the middle
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the column of the titles
   await has(".outline-button[aria-pressed=true]");
-  expect(await off()).toBe(0);
+  expect(await off()).toBe(-110); // the text is in the middle of what the column leaves
   const [at, title, name] = [await spot(), await begins(), await named()];
   expect(name).toBeLessThan(24);
   const [left, right] = await ends();
   expect(Math.abs(left - right)).toBeLessThan(1);
   await click(".outline-button[aria-pressed=true]"); // beside Edit
   await has(".outline-button[aria-pressed=false]");
-  expect([await spot(), await begins(), await named(), await off()]).toEqual([at, title, name, 0]);
+  await still();
+  expect([await spot(), await begins(), await named(), await off()]).toEqual([at, title + 110, name, 0]);
   await click(".mode");
   await has(".mode[aria-label=Done]");
   expect(await spot()).toBe(at); // nothing moves them
   await click(".mode");
   await click(".outline-button[aria-pressed=false]");
   await has(".outline-button[aria-pressed=true]");
+  await still();
   expect(await begins()).toBe(title);
   const [rights, starts] = await value('(() => { const edges = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); }; return [[".outline", ".outline-button"].map((one) => document.querySelector(one).getBoundingClientRect().right), [...document.querySelectorAll(".outline-title")].map((one) => edges(one).x)]; })()');
   expect(rights[0]).toBe(rights[1]);
   expect(starts[0]).toBe(starts[1]); // a deeper one, with an emoji, begins where the others do
-  expect(await value('document.querySelector(".outline").offsetWidth')).toBeLessThan(120); // no wider than what it says
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
@@ -166,7 +169,7 @@ test("one click on Wiki opens it once it is a link again, and nothing is unfolde
   await click("#left .open", "sales");
   await gone(".wiki .text");
   await click(".view-link", "Wiki");
-  await has(".wiki .text", "The home of the kitchen");
+  await has("#header h1", "Wiki");
   await gone("#left .open", "Menu");
 });
 
@@ -178,8 +181,9 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
-  await desktop.sees("The home of the kitchen");
+  await desktop.sees("Meals");
   await listView(guri);
+  await until(async () => desktop.nodes().some(({ label }) => label === "Menu") && !(await desktop.ask({})).moves, "it is still");
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");

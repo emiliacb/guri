@@ -108,6 +108,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   let waiting; // the name of the shortcut that waits for a combination
   let at; // the section that is open, or nothing if the settings are not
   let fromMenu = false; // it was opened there
+  let attends = false; // the keys go to the section that is open once it is known
 
   const place = () => placeIn(panel.read().sections, at, fromMenu);
 
@@ -284,7 +285,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, title.startsWith("@") && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, to?.startsWith("@") && avatar(app, to), text(title, { weight: 500, grow: 1, basis: 0, shrink: true, cut: true }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "lying", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }
@@ -304,6 +305,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     isOpen: () => at !== undefined,
     open(name) {
       [at, fromMenu] = [name || "first", false];
+      attends = true;
       focus("");
     },
     act(what, ...given) {
@@ -317,6 +319,8 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     tree() {
       const { error } = panel.read(at);
       const { listed, section, above, lit } = place();
+      if (attends && lit) focus(`section ${lit.name}`);
+      attends &&= !lit;
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false, pad: FRAME, gap: FRAME },
         col({ w: 248, tall: true, radius: CORNER.large, fill: "side", shadow: "panel", role: "navigation", label: "Settings" },

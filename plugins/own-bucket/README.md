@@ -33,7 +33,3 @@ A bucket in the settings of Files goes before this one. The copies do not move f
 - `own-bucket/garage.log` has what Garage said since it started last.
 
 A guri that starts from zero leaves the whole folder in its copy, and makes a new one. Taking the plugin away leaves the folder where it is.
-
-## Trying it for real
-
-`tests/real/own-bucket.sh` does it in a Linux with docker, bun and curl: it downloads a fixed version of Garage, and runs it only if its checksum is the one that `GARAGE_SHA256` says, because its site gives none.

@@ -16,7 +16,7 @@ beforeEach(() => {
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Log out", run: say("quit") }]] });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Log out", run: say("quit") }]] });
 });
 const PARTS = ["part", "whose", "me"];
 /** The rows without the titles of the parts. */
@@ -46,7 +46,7 @@ test("what the other person writes in a chat marks it, and it is the next one th
   expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
 });
 
-test("Favorites is not there while it is empty where it is at first, and comes for what can go there", () => {
+test("Favorites is not there while it is empty, and comes for what can go there", () => {
   const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites");
   expect(favorites()).toBeUndefined();
   sides.moving.take(sides.sidebar("left").rows.find(({ id }) => id === 5));
@@ -57,7 +57,7 @@ test("Favorites is not there while it is empty where it is at first, and comes f
 
 test("the chats are at the right by their part, and not with the conversations", () => {
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
-  expect(titles()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
+  expect(titles()).toEqual(["#sales", "#zoo", "ana", "guri"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -191,7 +191,7 @@ test("over the chats of an agent is its conversation, the same one as at the lef
   expect(did).toEqual([`go ${row().id}`]);
   app.state.channel = row().id;
   expect(sides.sidebar("right").rows[sides.sidebar("right").current]).toMatchObject({ part: "chat" });
-  expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
+  expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("guri");
 });
 
 const inside = (count, above = "#sales", from = 100) => Array.from({ length: count }, (_, i) => ({ id: from + i, name: `${above}/s${i}`, usual: "all" }));
@@ -273,21 +273,31 @@ test("the options of a channel with others inside look for one of them", () => {
   expect(did).toEqual(["seek [object Object]"]);
 });
 
+test("a click on the open row folds what it has inside, and the keys go back to the text", () => {
+  app.state.channel = 1;
+  app.state.unfolded = {};
+  sides.enter("left");
+  sides.click("left", 1);
+  expect([titles().includes("may"), sides.isOpen()]).toEqual([false, false]);
+  sides.enter("left");
+  sides.click("left", 1);
+  expect([titles().includes("may"), sides.isOpen(), did]).toEqual([true, false, []]);
+});
+
 test("the pages of an open wiki are rows with a parent, which the arrows go in and out of", () => {
-  app.known.push({ id: 10, name: "#wiki/trip/food", usual: "all" });
-  const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
+  app.known.push({ id: 9, name: "#wiki/home", usual: "all" }, { id: 10, name: "#wiki/trip/food", usual: "all" });
+  const pages = [{ channel: 9, title: "Home" }, { channel: 4, title: "Trip" }, { channel: 10, title: "Food" }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
   app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
   app.state.channel = 4;
-  let naming;
-  sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });
+  sides = createSidebars({ app, go() {}, view() {}, mine: () => [] });
   sides.enter("left");
   const goes = (key) => { sides.press(key); return chosen(); };
   expect(chosen()).toBe("Trip");
   expect([goes("right"), goes("left"), goes("left"), goes("left")]).toEqual(["Food", "Trip", "Trip", "Wiki"]);
-  expect([goes("down"), goes("down"), goes("right"), goes("right")]).toEqual(["Wiki", "Trip", "Trip", "Food"]);
+  expect([goes("down"), goes("down"), goes("right"), goes("right")]).toEqual(["Home", "Trip", "Trip", "Food"]);
   expect(sides.sidebar("left").asks).toBe(false);
-  naming = { inside: 4 };
+  sides.askPage(4);
   expect(sides.sidebar("left").asks).toBe(true);
 });

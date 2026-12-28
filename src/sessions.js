@@ -137,7 +137,7 @@ export class Sessions {
   }
 
   /** The key of the accounts of a person, which has to be open, as their session keeps it. */
-  sealFor = (token, name) => seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
+  sealFor = (token, name) => seal(wrapOf(token), this.guri.holderOf(name), this.guri.unlocked.get(name).key.toString("base64"));
 
   /**
    * Logs a person in.
@@ -146,8 +146,9 @@ export class Sessions {
    * @returns {Promise<{ token: string, person: string }>} the token is what says who they are from now on, and it is not saved
    */
   async open({ name, password, device }, address) {
-    await this.verify(String(name), password, { address });
-    return this.begin(name, device, true);
+    const person = String(name).toLowerCase();
+    await this.verify(person, password, { address });
+    return this.begin(person, device, true);
   }
 
   /**
@@ -172,7 +173,7 @@ export class Sessions {
     if (!row || now - row.used > SESSION_MS) return undefined;
     if (now - row.used > USED_MS) this.guri.sql("UPDATE sessions SET used = ? WHERE id = ?", now, row.id);
     try {
-      if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), row.person, row.key), "base64"));
+      if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), this.guri.holderOf(row.person), row.key), "base64"));
     } catch {} // the session is good anyway, and its person connects their accounts again
     return { id: row.id, person: row.person, token };
   }
@@ -247,27 +248,39 @@ export class Sessions {
       if (this.removals.get(name) !== removals) throw new Fatal(`${name} lost their access meanwhile. Ask for an invitation`, 403);
     };
     const current = guri.agent(name)?.password; // an invitation that ends while the old one is checked wins
-    if (code) {
+    const checkInvite = () => {
       const invite = this.invited(code, name);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
-      if (!invite.name) guri.saveAgent({ name, model: null, password: null });
-      if (!invite.name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
-      guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
-    } else {
+      return invite;
+    };
+    if (code) checkInvite();
+    else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
       await this.verify(name, old, who);
     }
     const mine = who.person === name ? who.screen : undefined;
     await this.alone(async () => {
+      if (code) checkInvite(); // many at once with one code would each leave a hash that the logins wait for
       const hash = await Bun.password.hash(String(password));
       checkAccess();
+      const invite = code && checkInvite();
       if (!code && guri.agent(name).password !== current) throw new Fatal("your password changed meanwhile. Log in again", 403);
       if (code) { // here and not before the wait, or a request of an old session would open again what the old password did
         this.close(name, { keep: mine?.id });
         if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);
         guri.unlocked.delete(name);
       }
-      guri.editPassword(name, hash, name);
+      guri.db.transaction(() => { // a gateway that closes in the middle leaves the invitation as it was
+        if (code) {
+          if (!invite.name) {
+            guri.saveAgent({ name, model: null, password: null });
+            setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member"); // after the name is taken, or a refused one would keep it for who has it later
+          }
+          guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
+        }
+        if (this.accessOf(name).since === Infinity) guri.editRow("agents", name, { fullname: "" }, name); // it was of who had the name before
+        guri.editPassword(name, hash, name);
+      })();
       await guri.rekey(name, String(password), checkAccess);
     });
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
@@ -289,6 +302,12 @@ export class Sessions {
       kept.set(name, lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity });
     }
     return kept.get(name);
+  }
+
+  /** Since when a name is of who has it now, if it was of somebody else before. */
+  nameSince(name) {
+    const { since } = this.accessOf(name);
+    return since && since < Infinity ? since : undefined;
   }
 
   /** When the people of a private conversation got their names, or only `reader`: what is older there is of who had a name before. 0 for any other channel. */
