@@ -232,16 +232,20 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     wake();
   }
   for (const side of Object.values(sides)) {
-    let kept = 0; // where the list was when its sidebar was last gone: the browser forgets it, and a drawer once more as it opens
+    let kept = 0; // where the list was when its sidebar was last gone, until it is there again: the browser forgets it, and a drawer once more as it opens
     for (const event of ["wheel", "touchmove"]) side.scroller.addEventListener(event, () => { // the person takes it
       side.roll = undefined;
       kept = 0;
     }, { passive: true });
-    side.scroller.addEventListener("scroll", () => { side.at = side.scroller.scrollTop; }, { passive: true });
-    new ResizeObserver(() => {
-      if (!side.scroller.clientHeight) kept = side.at ?? 0;
-      else if (kept) requestAnimationFrame(() => { side.scroller.scrollTop ||= kept; });
-    }).observe(side.scroller);
+    side.scroller.addEventListener("scroll", () => { if (!kept) side.at = side.scroller.scrollTop; }, { passive: true });
+    const sizes = new ResizeObserver(() => {
+      if (!side.scroller.clientHeight) kept = side.at;
+      else if (kept) requestAnimationFrame(() => {
+        side.scroller.scrollTop ||= kept;
+        if (side.scroller.scrollTop) kept = 0;
+      });
+    });
+    for (const node of [side.scroller, side.list]) sizes.observe(node); // the list gets its height some frames after its drawer opens
   }
 
   // ─── The frames ───────────────────────────────────────────────────────────────────────────────

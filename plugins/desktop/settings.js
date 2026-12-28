@@ -89,6 +89,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   let waiting; // the name of the shortcut that waits for a combination
   let at; // the section that is open, or nothing if the settings are not
   let fromMenu = false; // it was opened there
+  let attends = false; // the keys go to the section that is open once it is known
 
   const place = () => placeIn(panel.read().sections, at, fromMenu);
 
@@ -267,6 +268,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     isOpen: () => at !== undefined,
     open(name) {
       [at, fromMenu] = [name || "first", false];
+      attends = true;
       focus("");
     },
     act(what, ...given) {
@@ -280,6 +282,8 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     tree() {
       const { error } = panel.read(at);
       const { listed, section, above, lit } = place();
+      if (attends && lit) focus(`section ${lit.name}`);
+      attends &&= !lit;
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false },
         col({ w: 248, pr: 1, tall: true, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Settings" },
