@@ -37,10 +37,9 @@ export function keptIn(stage, mouse, free, wide) {
  * @param {object} options
  * @param {any} options.navigation
  * @param {any} options.stage
- * @param {(where: string) => any[]} options.rowsOf all the rows of a side, as they were drawn
  * @param {{ draw: () => void, taken: () => void, redraw: () => void }} options.on `draw` draws both sidebars at once
  */
-export function createShift({ navigation, stage, rowsOf, on }) {
+export function createShift({ navigation, stage, on }) {
   const { moving } = navigation;
   let press; // the row that is pressed
   let carried; // with its `copy` under the mouse, and the row that it goes `before` in a `list`, or none for its end
@@ -102,8 +101,9 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     node.classList.remove("dragged");
     document.documentElement.classList.remove("carries");
     if (isLeft && to && !to.isFavorites && !to.isSame && to.all.length) {
-      const rows = rowsOf(where);
-      navigation.click(where, row.id, { index: to.next ? rows.indexOf(to.next.row) : rows.indexOf(to.all.at(-1).row) + 1 }); // before Favorites goes away, which changes the numbers of the rows
+      const { id } = (to.next ?? to.all.at(-1)).row;
+      const at = navigation.sidebar(where).rows.findIndex((one) => one.id === id); // the page draws nothing while a row is carried, and others can have come or gone
+      if (at >= 0) navigation.click(where, row.id, { index: to.next ? at : at + 1 }); // before Favorites goes away, which changes the numbers of the rows
     }
     if (isLeft && to?.isSame) moving.leave();
     else if (isLeft && to?.isFavorites) moving.leave({ before: to.next?.row.channel ?? null });

@@ -51,7 +51,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     },
   });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
-  const shift = createShift({ navigation, stage, rowsOf: (where) => shown[where].rows, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
+  const shift = createShift({ navigation, stage, on: { draw: drawNow, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────

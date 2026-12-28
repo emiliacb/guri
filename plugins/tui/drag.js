@@ -11,7 +11,7 @@ export function placeIn(cards, { id, at = Infinity, after = false }) {
 
 /** @param {{ navigation: any }} options */
 export function createDrag({ navigation }) {
-  let dragged; // with the one that it is `over`, which for a part is a place of a sidebar
+  let dragged; // with the one that it is `over`: the id of a row, because others can come before it, the number of a column, or for a part a place of a sidebar
   const { parts, moving } = navigation;
 
   /** The part that is taken, with what targetOf() says of where it is now. Its plugin can go off in the middle. */
@@ -23,7 +23,7 @@ export function createDrag({ navigation }) {
   return {
     /** What a side, or the center, has to draw of it. */
     in(where) {
-      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.index : undefined };
+      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.id : undefined };
       return dragged?.where === where ? dragged : undefined;
     },
     /** What leaving a row there does to the favorites. */
@@ -58,10 +58,9 @@ export function createDrag({ navigation }) {
         dragged = { ...taken, isOut: Boolean(place) && !place.ids?.includes("favorites") };
         return;
       }
-      const indexOf = (one) => taken.where === "center" ? one.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === one.id); // Favorites can have come over it
-      const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? indexOf(below) : undefined;
-      const index = indexOf(taken);
-      dragged = { ...taken, index, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
+      const isCard = taken.where === "center";
+      const over = below?.where !== taken.where ? undefined : isCard ? below.index : moving.canMove(taken.row) ? below.id : undefined;
+      dragged = { ...taken, over, at: below?.at, after: below?.after, places: isCard && over !== undefined && navigation.center.takesPlace(taken.id, over) };
     },
     /** The end of a part goes some rows down, or up. */
     pull({ part: tall, rows, all }, by) {
@@ -97,7 +96,11 @@ export function createDrag({ navigation }) {
         return true;
       }
       const at = places ? placeIn(navigation.center.shown().columns[over].cards, dragged) : undefined;
-      if (where !== "center" && !tall && over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over }); // before Favorites goes away, which changes the numbers of the rows
+      if (over !== undefined && where !== "center") { // before Favorites goes away, which changes the numbers of the rows
+        const { rows } = navigation.sidebar(where);
+        const [from, to] = [id, over].map((wanted) => rows.findIndex((row) => row.id === wanted));
+        if (to >= 0 && to !== from) navigation.click(where, id, { index: to > from ? to + 1 : to });
+      }
       if (!this.cancel()) return false;
       if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });
       else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);
