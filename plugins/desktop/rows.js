@@ -22,7 +22,7 @@ const optionsOf = ({ id }, where, side) => ["options", id, where, side];
 
 const newsDot = (key, props) => dot("accent", { key, label: "Something new", role: "status", ...props });
 
-/** What folds and unfolds what a row, or the link of a part, has inside. */
+/** What folds and unfolds what a row has inside. */
 export const turn = (id, isOpen) => row({ key: `turn ${id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(isOpen), do: ["unfold", id] }, arrow(isOpen, { size: 15, lit: "text" }));
 
 /** What is at the end of a row: whether there is something new, and with the mouse over it, its options and what shows what it has inside. */
