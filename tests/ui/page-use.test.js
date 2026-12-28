@@ -57,3 +57,8 @@ test("an archived page is only read, also by who opens pages to write them", asy
   expect(await value('Boolean(document.querySelector(".part.writable"))')).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("what says that a page is archived is in the column of its text", async () => {
+  const left = (selector) => value(`document.querySelector("${selector}").getBoundingClientRect().x`);
+  expect(await left(".wiki .archived span")).toBe(await left(".wiki h1"));
+});
