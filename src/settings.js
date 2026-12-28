@@ -181,8 +181,9 @@ function accounts(guri, { person }) {
 /** What is missing before there is a service to choose, with the way to where it is done. */
 function unlinked(guri, person) {
   const value = "Nowhere";
-  if (guri.bridges.read().links.some((link) => link.person === person)) return ["Write something from the service that you linked, and then you can choose it here", { value, to: "accounts", label: "See it" }];
-  if (guri.bridges.names().length) return ["Link a service to be told there", { value, to: "accounts", label: "Link a service" }];
+  const names = guri.bridges.names();
+  if (guri.bridges.read().links.some((link) => link.person === person && names.includes(link.bridge))) return ["Write something from the service that you linked, and then you can choose it here", { value, to: "accounts", label: "See it" }];
+  if (names.length) return ["Link a service to be told there", { value, to: "accounts", label: "Link a service" }];
   return person === guri.owner() ? ["Turn on a service to be told there", { value, to: "plugins", label: "Turn one on" }] : ["There is no service here to be told in", { value }];
 }
 

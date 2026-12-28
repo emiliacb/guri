@@ -185,7 +185,9 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       named(up, above ? `Back to ${above.title}` : "All the settings");
       up.nextSibling.textContent = above?.title ?? "Settings";
       drawSections(sections.filter((one) => !one.under), above ?? section);
-      keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ title }) => element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), update: drawSection });
+      const isOther = pages.firstChild?.section !== section?.name;
+      keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ name, title }) => Object.assign(element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), { section: name }), update: drawSection });
+      if (isOther) body.scrollTop = 0;
       if (attends && section) api.focus();
       document.title = `${section?.title ?? "Settings"} · guri`;
     },
