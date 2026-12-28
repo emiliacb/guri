@@ -68,8 +68,8 @@ async function placesFor(guri, who, pieces) {
 }
 
 /** The last messages that have the words, which is what a message needs when there are operators. */
-function messagesWith(guri, places, words, test) {
-  const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test }).reverse();
+function messagesWith(guri, person, places, words, test) {
+  const found = guri.search(({ text, child }) => !child && hasAll(words, text), places.map(({ id }) => id), { most: MOST, test: (message) => message.at >= guri.sessions.sinceOf(message.path, person) && test(message) }).reverse();
   return found.map(({ id, channel, author, at, content }) => ({ channel, message: id, title: excerptOf(words, previewOf(content.text).replace(/\s+/g, " ")), where: author, at }));
 }
 
@@ -106,6 +106,6 @@ export async function search(guri, q, who, zone) {
   const found = pieces.length ? [] : await Promise.all(finders.map((one) => foundBy(one, written, who)));
   const places = await placesFor(guri, who, pieces);
   const chats = !words.length && pieces.every(({ name }) => name === "is" || name === "in") && pieces.some(({ name }) => name === "is");
-  const last = chats ? { title: "Chats", items: places.map(({ id, name }) => ({ channel: id, title: name })).slice(0, MOST) } : { title: "Messages", items: messagesWith(guri, places, words, testOf(pieces, zone)) };
+  const last = chats ? { title: "Chats", items: places.map(({ id, name }) => ({ channel: id, title: name })).slice(0, MOST) } : { title: "Messages", items: messagesWith(guri, who.person, places, words, testOf(pieces, zone)) };
   return [...found, last].filter(({ items }) => items.length);
 }
