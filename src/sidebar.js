@@ -376,8 +376,10 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** What Enter, Space and a click do with a row. Only Space `stays` there. */
   function open(row, { stays, clicked, action = 0 } = {}) {
     const { id, does, view, header, more, chooses, actions = [] } = row;
-    if (clicked && more && !action && !row.back && (chooses ? row.isHere : id === state.channel && !state.center)) unfold(row, !opened(row)); // a click on the open one
-    else if (chooses && !action) {
+    if (clicked && more && !action && !row.back && (chooses ? row.isHere : id === state.channel && !state.center)) { // a click on the open one
+      side = undefined;
+      unfold(row, !opened(row));
+    } else if (chooses && !action) {
       if (!stays) side = undefined;
       if (state.unfolded[id]?.open === false) delete state.unfolded[id];
       chooses();

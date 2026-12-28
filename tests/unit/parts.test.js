@@ -7,7 +7,7 @@ const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "cent
 const LISTS = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
-  "GET /wiki": { loaded: true, items: [], pages: [{ channel: 7, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
+  "GET /wiki": { loaded: true, items: [], pages: [{ channel: 7, title: "Home" }, { channel: 4, title: "Trip" }] },
 };
 let views, lists, app, sides, did, told, me, asked, answers;
 

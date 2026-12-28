@@ -16,7 +16,7 @@ beforeEach(() => {
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Log out", run: say("quit") }]] });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Log out", run: say("quit") }]] });
 });
 const PARTS = ["part", "whose", "me"];
 /** The rows without the titles of the parts. */
@@ -273,9 +273,20 @@ test("the options of a channel with others inside look for one of them", () => {
   expect(did).toEqual(["seek [object Object]"]);
 });
 
+test("a click on the open row folds what it has inside, and the keys go back to the text", () => {
+  app.state.channel = 1;
+  app.state.unfolded = {};
+  sides.enter("left");
+  sides.click("left", 1);
+  expect([titles().includes("may"), sides.isOpen()]).toEqual([false, false]);
+  sides.enter("left");
+  sides.click("left", 1);
+  expect([titles().includes("may"), sides.isOpen(), did]).toEqual([true, false, []]);
+});
+
 test("the pages of an open wiki are rows with a parent, which the arrows go in and out of", () => {
   app.known.push({ id: 9, name: "#wiki/home", usual: "all" }, { id: 10, name: "#wiki/trip/food", usual: "all" });
-  const pages = [{ channel: 9, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
+  const pages = [{ channel: 9, title: "Home" }, { channel: 4, title: "Trip" }, { channel: 10, title: "Food" }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
   app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
