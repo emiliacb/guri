@@ -28,9 +28,7 @@ afterAll(async () => {
 });
 
 test("the owner follows the steps, and sees what is missing", async () => {
-  await value('location.hash = "#/settings/plugins"');
-  await has("#page button.setting", "The steps, once for everybody");
-  await value('[...document.querySelectorAll("#page button.setting")].find((one) => one.textContent.includes("The steps")).click()');
+  await value('location.hash = "#/settings/plugins%2Fgoogle"');
   await has("#page .setting", "2 things");
   await press("1. Create a project");
   await has(".dialog code", "https://console.cloud.google.com/projectcreate");
@@ -39,18 +37,17 @@ test("the owner follows the steps, and sees what is missing", async () => {
   await has(".dialog code", "/google/callback");
   expect(await shown()).toBe(`${guri.url}/google/callback`);
   await answer("Done");
-  await value('document.querySelector("#page .inside-item .line input").focus()');
+  await value('document.querySelector("#page .line input").focus()');
   await cdp("Input.insertText", { text: CLIENT.id });
-  await value('document.querySelector("#page .inside-item .line").requestSubmit()');
+  await value('document.querySelector("#page .line").requestSubmit()');
   await has("#page .setting", "1 thing");
-  await value('location.hash = "#/settings/accounts"');
-  await has("#page .setting", "Finish its setup first");
+  await has("#page .setting", "Finish the steps below");
 });
 
 test("a person chooses what to give, and goes to Google with the link", async () => {
   fake = useGoogle(guri);
   guri.onRefresh("GET /settings");
-  await has("#page .setting", "You choose what the agents");
+  await has("#page .setting", "You choose what your agents");
   await press("Connect Gmail and Calendar");
   await has(".dialog", "Read my mail");
   expect(await value('[...document.querySelectorAll(".dialog select")].map((one) => one.selectedOptions[0].textContent).join()')).toBe("Yes,No,No,Yes,No");

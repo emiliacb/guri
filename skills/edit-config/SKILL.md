@@ -8,14 +8,15 @@ description: Change config.json by hand, with what each field is, of guri and of
 ```json
 {
   "server": { "listen": "127.0.0.1:4821", "url": "https://guri.example.com" },
-  "defaults": { "bots": ["guri"], "effort": "medium" },
+  "defaults": { "bots": ["guri"], "bash_seconds": 300 },
   "channels": { "terminal": { "effort": "high" }, "trip/hotels": { "private": true } },
+  "agents": { "guri": { "effort": "low", "max_steps": 40 } },
   "plugins": { "boat": { "idle_seconds": 900 }, "telegram": { "enabled": false } },
   "shortcuts": { "move_key": "m", "people": { "ana": { "search": "main+f" } } }
 }
 ```
 
-Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so do the tool `config` and Advanced, in the settings of an admin.
+Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so does the tool `config`.
 
 ## server
 
@@ -37,12 +38,16 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `defaults.host` | Where the agents run their commands when nobody chooses another place: `here`, the computer of the gateway, or one that a plugin adds, like `boat` |
 | `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
-| `defaults.max_steps` | The most that an agent can do for one answer, 25 |
+| `defaults.max_steps` | The most that an agent can do for one answer, 100 |
 | `defaults.max_tokens` | The most that an agent can write in one step, with what it thinks, 16000 |
 | `defaults.history_chars` | How many characters of a private conversation an agent reads again each time, 80000 |
 | `defaults.api_seconds` | How long to wait for the model in one step, 600 |
 | `defaults.bash_seconds` | After them a command of an agent is stopped, 110 |
 | `defaults.bash_chars` | How many characters of what a command prints an agent reads, 25000 |
+
+## agents
+
+`agents` has, by its name, how one works: its own `effort`, `max_steps`, `max_tokens` and `history_chars`. They go over `defaults`, and what a channel has goes over them. Better in the settings, in Team, which checks them.
 
 ## shortcuts
 
@@ -61,7 +66,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## roles
 
-`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in People of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
+`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
 
 ## plugins
 

@@ -11,7 +11,7 @@ const SAYS = [
   ["offer tasks in the conversations that it hears", "message/offer"],
   ["say that a text in its own channel is right, in the name of who asks", "own/verify"],
   ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "DELETE /channels/:channel/members/:name", "own/open"],
-  ["create and change bots and people", "POST /agents", "PATCH /agents/:name"],
+  ["create and change bots and people", "POST /agents", "PATCH /agents/:name", "PATCH /agents/:name/config"],
   ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "POST /channels/:channel/progress", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
   ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],
   ["change what every channel of guri has", "PATCH /config"],

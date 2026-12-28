@@ -62,7 +62,7 @@ export async function settings(_, { call, settings }) {
   return {
     options: [{
       name: "summaries", type: "choice", title: "Summaries of the chats", value: chosen(settings, models), choices: [{ value: OFF, title: "Off" }, ...models.map(({ name }) => ({ value: name, title: name }))],
-      help: "The model that reads the last messages of each chat and writes what its agent is doing. It never gets a chat between people. It spends your key, a little for each chat that has something new while somebody looks at the board. Without a summary, a card says how its chat is",
+      help: "The model that writes what each agent is doing. It spends your key, and never reads a chat between people",
       change: { path: "PATCH /board/settings", field: "summaries" },
     }],
   };

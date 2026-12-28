@@ -11,14 +11,14 @@ const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).lo
 afterAll(() => guri.close());
 const config = () => JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8"));
 const optionsOf = async (who = guri) => {
-  const { sections } = await who.call("GET /settings", { section: "plugins" }, { person: "emilia" });
-  return Object.fromEntries(sections[0].groups.find(({ title }) => title === "Gmail and Calendar").options[0].items[0].options.map((one) => [one.name.split(".").at(-1), one]));
+  const { sections } = await who.call("GET /settings", { section: "plugins/google" }, { person: "emilia" });
+  return Object.fromEntries(sections[0].groups.flatMap(({ options }) => options).map((one) => [one.name.split(".").at(-1), one]));
 };
 const missing = async () => (await optionsOf()).missing.help;
 
 test("the settings say each step, with its link and the exact address", async () => {
   const { missing: first, address, list, ...steps } = await optionsOf();
-  expect(first).toMatchObject({ value: "2 things", help: "The client ID (step 8), and the client secret (step 9). Do the steps in order: guri cannot see what you did in Google" });
+  expect(first).toMatchObject({ value: "2 things", help: "The client ID (step 8), and the client secret (step 9)" });
   expect(address.help).toBe(`${guri.url}/google/callback`);
   expect(await emilia.ask("GET /google/setup/address")).toMatchObject({ copy: `${guri.url}/google/callback` });
   expect(list.title).toBe("The text to paste in step 6");
