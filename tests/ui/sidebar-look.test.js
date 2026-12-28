@@ -124,7 +124,7 @@ test("every list of the sidebars is of one scale, with no lines and no green, an
     const all = seen("#left, #left *, #right .list, #right .list *");
     const painted = (side) => all.filter((one) => { const style = getComputedStyle(one); return parseFloat(style[\`border\${side}Width\`]) && style[\`border\${side}Style\`] !== "none" && !/, 0\\)$|transparent/.test(style[\`border\${side}Color\`]); }).filter((one) => !one.matches("button, input, #left")).map((one) => one.className);
     const green = all.filter((one) => [getComputedStyle(one).backgroundColor, getComputedStyle(one).color].some((color) => { const [r, g, b, a = 1] = (color.match(/[\\d.]+/g) ?? []).map(Number); return color.startsWith("rgb") && a && g > r + 40 && g > b + 20; })).map((one) => one.className);
-    const faces = seen("#right .agents > *").map((one) => one.getBoundingClientRect());
+    const faces = seen("#right .agents .agent").map((one) => one.getBoundingClientRect());
     const whose = document.querySelector("#right .whose").getBoundingClientRect();
     return {
       heights: [...new Set(rows.map((one) => one.offsetHeight))],
@@ -173,6 +173,8 @@ test("the three dots are as heavy in the page as in the window", async () => {
 });
 
 test("that button is in the line of the first title when the agents have one, and what the title has is beside it", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
+  await click('[aria-label="Show the right sidebar"]');
   const boxes = () => value(`[".hide", ".part-top.first .part-tabs", ".part-top.first .part-more"].map((one) => { const { left, right, top, bottom } = document.querySelector("#right " + one).getBoundingClientRect(); return { left, right, middle: (top + bottom) / 2 }; })`);
   const isBeside = async () => {
     await still();
