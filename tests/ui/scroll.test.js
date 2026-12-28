@@ -79,6 +79,7 @@ test("a code fades to the side, and the mouse selects its text", async () => {
 
 test("the mouse drags a code and a table from where they have no text", async () => {
   guri.send(`\`\`\`\nshort\n${"long(); ".repeat(60)}\n\`\`\`\n\n| ${Array.from({ length: 30 }, (_, i) => `column ${i}`).join(" | ")} |\n|${"---|".repeat(30)}`, { channel: guri.channelId("sales"), author: "emilia" });
+  await value('document.querySelector("#scroll").scrollTop = 1e9'); // only what is near is drawn
   await has("#thread table", "column 29");
   const last = (what) => `[...document.querySelectorAll("#thread ${what}")].at(-1).closest(".wide")`;
   const [code, table] = [last("pre"), last("table")];
@@ -175,4 +176,24 @@ test("the board goes with the mouse without opening a card, and says so only whe
   await click(".goal-card");
   await gone("#center");
   expect(errors).toEqual([]);
+});
+
+test("nothing of the page scrolls without its fade", async () => {
+  const bare = await value(`(() => {
+    const rulesOf = (rules) => [...rules].flatMap((rule) => [...(rule.style ? [rule] : []), ...(rule.cssRules ? rulesOf(rule.cssRules) : [])]);
+    const scrolls = [...document.styleSheets].flatMap(({ cssRules }) => rulesOf(cssRules)).filter(({ selectorText, style }) => selectorText && [style.overflowX, style.overflowY].some((one) => /auto|scroll/.test(one)));
+    /** An element for what the selector says, with the ones that it is in. */
+    const made = (selector) => selector.trim().split(/ +/).reduce((parent, part) => {
+      const one = document.createElement(part.match(/^[a-z-]+/)?.[0] ?? "div");
+      for (const [, sign, name] of part.matchAll(/([#.])([\\w-]+)/g)) sign === "#" ? one.id = name : one.classList.add(name);
+      return parent.appendChild(one);
+    }, document.body.appendChild(document.createElement("section")));
+    return scrolls.flatMap(({ selectorText }) => selectorText.split(",")).filter((selector) => {
+      const one = made(selector);
+      const has = [undefined, "::before"].some((part) => getComputedStyle(one, part).animationName.includes("fade-"));
+      document.body.lastChild.remove();
+      return !has;
+    });
+  })()`);
+  expect(bare).toEqual([".rubric"]); // each one says where it is: #field
 });

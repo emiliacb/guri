@@ -1,5 +1,5 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, parsePage, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
+import { MISSING, PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, parsePage, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
 import { CORNER, act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
@@ -20,7 +20,7 @@ function linked(app, run) {
     if (typeof link === "string") return { ...run, s: link };
     const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
-    return { ...run, s: part.words, ...(missing ? { color: "faint", under: "faint", help: "There is no page with this name. A click makes it" } : { color: "link", under: "faint", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
+    return { ...run, s: part.words, ...(missing ? { color: "faint", under: "faint", help: MISSING } : { color: "link", under: "faint", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
   });
 }
 
@@ -102,7 +102,7 @@ function codeNode(app, { language, text: code }, key) {
   return row({ isCode: true, wide: true, middle: false, group: true, fill: "raised", border: "line", radius: CORNER.large, py: 1 },
     col({ grow: 1, basis: 0, shrink: true },
       language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
+      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, color: "read", select: true }))),
     copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", app.state?.copied === button ? "Copied" : "Copy", ["code", button, copy], { size: 14, key: button })));
 }
 

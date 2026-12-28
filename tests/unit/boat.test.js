@@ -3,7 +3,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
-import { readMachines } from "../../src/rows.js";
+import { resetOption } from "../../src/reset.js";
+import { readMachines, seenBy } from "../../src/rows.js";
 import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { close, createGuri, lastRead, provider, say, until } from "../setup.js";
 
@@ -61,11 +62,18 @@ test("who gets the name of a person who was removed gets another machine, and no
 
   change(guri);
   await readMachines(guri);
-  expect(guri.machines).toEqual([]);
+  const seenIn = (person) => seenBy(guri, person).rows.channel.find(({ path }) => path === "terminal").machines;
+  const computers = async (person) => JSON.stringify((await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines"));
+  expect(seenIn("ana")).toBeUndefined();
+  guri.people.give("ana", "admin", "emilia");
+  expect(await computers("ana")).not.toContain("@guri in"); // also an admin
+  guri.people.give("ana", "member", "emilia");
+  expect(await computers("emilia")).toContain("for @ana, who was removed");
+  expect(resetOption(guri).confirm).toContain("1 in Boat");
   expect(await hers("ls -A")).not.toContain("note");
   expect(boat.boxes).toHaveLength(2);
   await readMachines(guri);
-  expect(guri.machines).toHaveLength(1);
+  expect([seenIn("ana").length, guri.machines.length]).toEqual([1, 2]);
   await hers("echo new > note");
   expect(await hers("cat note")).toBe("new");
   const { loads } = await guri.call("host/boat/status", { load: true }, { person: "emilia" });

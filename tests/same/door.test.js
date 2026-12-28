@@ -23,7 +23,7 @@ const hold = () => {
 
 /** Each one goes on from the one before. */
 const STATES = {
-  "the door": [],
+  "the door": [(page) => page.has("#door button", "Log in")],
   "the door with a name": [click("#door input"), write("emilia")],
   "the door, with a wrong password": [...say("emilia", "wrong"), press("Enter")],
   "the door while it checks": [hold, press("Enter")],

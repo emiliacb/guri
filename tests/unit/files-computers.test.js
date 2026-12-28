@@ -1,8 +1,8 @@
 /** The copies of the computers that the agents use, with the computers of tests/boat.js and the S3 of tests/bucket.js. */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "../../plugins/files/files.js";
+import { run, waiting } from "../../plugins/files/files.js";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { close, createGuri, provider, say, until } from "../setup.js";
@@ -26,7 +26,8 @@ function filesOn(guri) {
   return told;
 }
 
-function start() {
+function start(ms = 600) {
+  waiting.ms = ms;
   boat = openBoat();
   boat.program("node", `#!/bin/sh\nBUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec ${process.execPath} "$@"\n`);
   const guri = turnOn(boat);
@@ -95,22 +96,81 @@ test("what an agent runs in its turn is copied", async () => {
   close(guri);
 });
 
-test("without the bucket the commands run all the same, its person reads one line, and nothing is replaced", async () => {
+test("while the bucket does not answer nothing runs in a new computer that has copies, and its person reads one line", async () => {
   const { guri, told, who, runs, records, loseDisk } = start();
   await runs("echo hello > note");
   await until(() => records() === 1);
-  loseDisk();
   bucket.fail = { kind: "500" };
-  expect(await runs("echo still here")).toBe("still here");
-  expect(await runs("ls")).toBe("(no output)");
+  expect(await runs("cat note")).toBe("hello"); // one that is already open goes on
+  await Bun.sleep(300);
+  loseDisk();
+  told.length = 0;
+  for (let tries = 0; tries < 2; tries++) await expect(runs("echo new > note")).rejects.toThrow("the files of your computer are not back yet");
+  expect(existsSync(join(boat.boxes[0].home, "workspace", "note"))).toBe(false);
   expect(told).toHaveLength(1);
   expect(told[0]).toMatchObject({ channel: who.channel, person: "emilia" });
-  expect(told[0].text).toStartWith("Files: the files of the computer of guri were not brought back:");
+  expect(told[0].text).toStartWith("Files: the files of the computer of guri are not back yet, so no command runs there");
   expect(told[0].text).not.toContain("http");
-  await Bun.sleep(300);
   bucket.fail = undefined;
-  expect(records()).toBe(1);
   expect(await runs("cat note")).toBe("hello");
+  expect(told).toHaveLength(1);
+  close(guri);
+});
+
+test.each([["comes back", { kind: "500" }, 1_500], ["is slow", { match: "/packs/", method: "GET", kind: "slow", ms: 1_500 }, 0]])("commands wait for the files of a new computer while the bucket %s", async (_, fail, ms) => {
+  const { guri, told, runs, records, loseDisk } = start(20_000);
+  await runs("echo hello > note");
+  await until(() => records() === 1);
+  loseDisk();
+  bucket.fail = fail;
+  if (ms) setTimeout(() => { bucket.fail = undefined; }, ms);
+  expect(await Promise.all([runs("cat note"), runs("cat note")])).toEqual(["hello", "hello"]);
+  expect(told.map(({ text }) => text.slice(0, 62))).toEqual(ms ? ["Files: the files of the computer of guri are not back yet, so "] : []);
+  close(guri);
+});
+
+test("a computer that has no copies does not wait, nor one whose person turned off the plugin", async () => {
+  const { guri, told, runs, records, loseDisk } = start(20_000);
+  bucket.fail = { kind: "500" };
+  expect(await runs("echo hello > note; cat note")).toBe("hello");
+  expect(await runs("ls")).toBe("note");
+  expect(told).toHaveLength(1);
+  expect(told[0].text).toStartWith("Files: the files of the computer of guri were not brought back:");
+  bucket.fail = undefined;
+  await runs("true");
+  await until(() => records() === 1);
+  loseDisk();
+  bucket.fail = { kind: "500" };
+  guri.config.plugins.files.enabled = false;
+  guri.readPaths();
+  expect(await runs("echo still here")).toBe("still here");
+  close(guri);
+});
+
+test("a new file and the old one with its name both stay, and the notice names them", async () => {
+  const { guri, told, runs, records, loseDisk } = start();
+  await runs("echo old > note.md");
+  await until(() => records() === 1);
+  loseDisk();
+  writeFileSync(join(boat.boxes[0].home, "workspace", "note.md"), "new\n");
+  expect(await runs("cat note.md 'note (old).md'")).toBe("new\nold");
+  expect(told.map(({ text }) => text)).toEqual(["Files: the files of the computer of guri are back, and some had a new one with the same name. Both are there: workspace/note.md, whose old one is now workspace/note (old).md"]);
+  close(guri);
+});
+
+test("a whole turn does not run in a new computer without its files, and is not tried again and again", async () => {
+  const { guri, told, records, loseDisk } = start();
+  provider.answers = [[["bash", { command: "sleep 0.5; echo hello > note" }]], "done"];
+  expect(await say(guri, "@guri run it")).toBe("done");
+  await until(() => records() === 2);
+  await Bun.sleep(300); // the last copy has ended
+  loseDisk();
+  told.length = 0;
+  bucket.fail = { kind: "500" };
+  const { length } = provider.requests;
+  expect(await say(guri, "@guri run it")).toContain("not back yet");
+  expect(provider.requests).toHaveLength(length);
+  expect(told.map(({ text }) => text.slice(0, 62))).toEqual(["Files: the files of the computer of guri are not back yet, so "]);
   close(guri);
 });
 

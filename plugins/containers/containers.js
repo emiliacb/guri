@@ -139,7 +139,7 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
     const name = await up(who);
     end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
     over?.addEventListener("abort", end);
-    if (over?.aborted) end();
+    if (over?.aborted) void end();
     const restore = names.map((each) => `export ${each}="$${OUTSIDE}${each}"; unset ${OUTSIDE}${each}; `).join("");
     // The values are not in the command, which anybody in the computer can read.
     const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...names.flatMap((each) => ["-e", OUTSIDE + each]), name, "/bin/bash", "-c", restore + script];

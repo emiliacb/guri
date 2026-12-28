@@ -11,7 +11,7 @@ const versionsOf = ({ edited }) => edited.versions;
  * What a screen has to write in.
  * @typedef {{
  *   open: (text: string, marks: boolean, label: string) => void, close: () => void, show: (marks: boolean) => void, start: () => void,
- *   isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
+ *   reopen: (text: string) => void, isComposing?: () => boolean, isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
  * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, `completes` says if the field offers the pages of a link itself, and `start` gives it the keys
  */
 
@@ -39,11 +39,20 @@ export function createWriting({ app, center, field, redraw }) {
     field.open(text, mode === "source", message.title);
   }
 
-  /** Somebody saved the page. What is being written stays, over the version that it had. */
+  const has = (message) => inField(field.text()) === inField(message.content.text);
+  const took = (message) => Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message), coming: undefined });
+
+  /**
+   * Somebody saved the page. It shows in the field, which is opened again with it, unless something is written there: that stays, over
+   * the version that it had. The page is of the new one only once the field has it, or saving would go over what nobody saw.
+   */
   function follow(message) {
-    if (versionsOf(message) === now.seen || halfIn(message)) return;
-    if (field.text() === message.content.text) Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message) });
-    else if (!field.hasKeys()) drop();
+    if (versionsOf(message) === now.seen || halfIn(message) || field.isComposing?.()) return;
+    if (!has(message)) {
+      now.coming = message;
+      field.reopen(message.content.text);
+    }
+    if (has(message)) took(message);
   }
 
   center.follows((message) => now?.message.id === message.id && field.isReady() && now.seen !== versionsOf(message));
@@ -93,7 +102,7 @@ export function createWriting({ app, center, field, redraw }) {
     const { items, typed } = found();
     if (!items[i]) return;
     field.complete(typed, items[i].word);
-    markChosen(app, items[i].post);
+    void markChosen(app, items[i].post);
   }
 
   return {
@@ -116,6 +125,10 @@ export function createWriting({ app, center, field, redraw }) {
     /** The person changed what is in the field. */
     wrote() {
       if (!now) return;
+      if (now.coming && has(now.coming)) {
+        took(now.coming);
+        return redraw();
+      }
       const { message, from } = now;
       const text = field.text();
       keepHalf(app, message.id, text === message.content.text ? undefined : { from, written: text });
@@ -126,7 +139,7 @@ export function createWriting({ app, center, field, redraw }) {
     /** What a key does before the field gets it. @returns {boolean} false if it is for the field */
     press(key) {
       const { length } = now ? found().items : [];
-      if (now && /^(cmd|ctrl)\+enter$/.test(key)) save(now.message);
+      if (now && /^(cmd|ctrl)\+enter$/.test(key)) void save(now.message);
       else if (!length) return false;
       else if (key === "enter" || key === "tab") complete(chosen);
       else if (key === "escape") passed = true;
