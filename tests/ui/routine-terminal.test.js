@@ -89,6 +89,7 @@ test("who does it is chosen from a list with people and agents, with the arrows 
     }
     await sees("Who does it");
     for (const name of names) await sees(`│ ${name} `);
+    expect(seen()).not.toContain("undefined");
     await press(...keys, "\r");
     await until(() => !seen().includes("Who does it"), () => seen());
   };
