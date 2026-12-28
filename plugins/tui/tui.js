@@ -230,7 +230,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       seek: navigation.seek,
       grow: () => { navigation.grow(); redraw(); },
       home: navigation.home,
-      does: (row, index) => ({
+      does: (row) => ({
         open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),

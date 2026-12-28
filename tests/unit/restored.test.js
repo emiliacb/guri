@@ -50,5 +50,5 @@ test.each([["shorter", 0], ["longer", 5]])("a screen loads all again when a copy
   expect(texts()).toEqual(["kept", ...Array.from({ length: more }, (_, i) => `new ${i}`)]);
   app.quit();
   guri.close();
-  close(guri);
+  await close(guri);
 });
