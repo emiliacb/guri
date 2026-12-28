@@ -125,8 +125,8 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await value('document.querySelector("#left .list").scrollTop = 0');
   await inside("#left .hide");
   await inside("#left .me");
-  await tap(".me");
-  await tap(".menu .item", "Settings");
+  await inside("#left .go-settings");
+  await tap(".go-settings");
   await has("#page .sections .open");
   await inside("#page .sections .top button");
   await tap("#page .sections .open", "Profile");

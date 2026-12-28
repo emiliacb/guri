@@ -3,7 +3,7 @@ import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
-import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle, until } from "../setup.js";
+import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
 
 const dir = createData();
 const copy = join(dir, "chat.before.db");

@@ -16,7 +16,6 @@ const terminal = createTerminal(guri);
 const { value } = browser;
 const small = discOf(300, 200).toString("base64");
 const pictureOf = (name) => guri.agent(name).picture;
-const change = (name, picture) => guri.call("PATCH /agents/:name", { name, picture }, { person: "emilia" });
 
 setDefaultTimeout(20_000);
 beforeAll(() => {

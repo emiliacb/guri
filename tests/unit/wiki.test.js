@@ -19,12 +19,12 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", isHome: true, channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", version: "", inside: [] },
+    { name: "Home", title: "Wiki", isHome: true, channel: guri.channelId("wiki"), link: "wiki", also: [], version: "", inside: [] },
     { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
@@ -40,7 +40,7 @@ test("a page is one text, which is saved whole over the version that was read", 
   await save(page, "Eat **fish**");
   expect(await bodyOf(page)).toMatchObject({ text: "Eat **fish**", edited: true });
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
-  await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
+  await expect(save(page)).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
 });
 
@@ -320,6 +320,18 @@ test("two that save the first text of a page at once do not both keep theirs", a
   keep("one");
   expect(() => keep("two")).toThrow("somebody changed it");
   expect((await bodyOf(page)).text).toBe("one");
+});
+
+test("a page made only of messages of its channel is emptied, and own/keep needs a text", async () => {
+  const page = await create("loose");
+  await write(page, "one");
+  await write(page, "two");
+  await save(page, "");
+  expect((await bodyOf(page)).text).toBe("");
+  await save(page, "three");
+  expect((await bodyOf(page)).text).toBe("three");
+  const who = { plugin: "wiki", person: "emilia", channel: page };
+  expect(() => guri.call("own/keep", { channel: page, parts: [], versions: 0, upto: 0 }, who)).toThrow("text is missing");
 });
 
 test("who is not in a page does not see it", async () => {

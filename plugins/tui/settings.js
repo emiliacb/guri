@@ -177,7 +177,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       else run({});
     } else if (type === "picture" && change) {
       const write = () => fill({ title }, [{ name: "path", title: "Path of an image", type: "write" }], ({ path }, back) => {
-        try { save(readPicture(path), back); } catch ({ message }) { ask({ ...back, problem: message }); }
+        try { void save(readPicture(path), back); } catch ({ message }) { ask({ ...back, problem: message }); }
       });
       if (!remove) return write();
       ask({ type: "choose", title, at: 0, choices: [{ title: "Change it", run: write }, { title: remove.label, run: () => send(option, remove.change, {}) }] });

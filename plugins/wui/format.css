@@ -12,7 +12,6 @@
 .page-bar { flex: 1 0 100%; min-width: 0; margin-bottom: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--shadow); }
 .page-bar.away { display: none; }
 .page-bar .gap { margin-inline: 3px; } /* all of them fit over the text */
-:root:not([data-phone]) .wiki header > .page-bar { flex-basis: calc(100% + 28px); margin-inline: -14px; } /* its first word and its last icon are where the text starts and ends, not its border */
 .page-bar .formats { justify-content: space-between; }
 .wiki header:has(~ .writable)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 14px; background: linear-gradient(var(--back), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
@@ -24,7 +23,7 @@
 @starting-style { .selected-bar { opacity: 0; transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .selected-bar { transition-property: opacity; } @starting-style { .selected-bar { transform: none; } } }
 
-.phone-bar { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; background: var(--back); }
+.phone-bar { position: absolute; z-index: 1; inset: 0 0 var(--tuck); display: flex; align-items: center; border-radius: inherit; background: var(--side); }
 .phone-bar .formats { min-width: 0; }
 
 @media (max-width: 759.98px), (pointer: coarse) { .kind { height: 40px; } }

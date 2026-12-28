@@ -1,4 +1,4 @@
-// Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! What a style can change of a text, and the colors that all of them share.
 use rune::{Color, Spring};
 use rune::tok::Family;
@@ -91,11 +91,12 @@ pub struct Style {
     pub is_row: bool,
     pub is_gap: bool,
     pub is_picture: bool,
+    pub is_link: bool,
 }
 
 impl Default for Style {
     fn default() -> Self {
-        Self { size: 1.0, weight: 400.0, is_italic: false, is_mono: false, is_struck: false, color: None, fill: None, sign: None, has_bar: false, is_rule: false, is_row: false, is_gap: false, is_picture: false }
+        Self { size: 1.0, weight: 400.0, is_italic: false, is_mono: false, is_struck: false, color: None, fill: None, sign: None, has_bar: false, is_rule: false, is_row: false, is_gap: false, is_picture: false, is_link: false }
     }
 }
 
