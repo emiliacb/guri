@@ -24,7 +24,7 @@ test("a new wiki has no pages, and what keeps them is neither a page nor a chann
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
+    { name: "Lisbon trip", title: "Lisbon trip", channel: trip, link: "Lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["Lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
@@ -41,6 +41,19 @@ test("a new wiki has no pages, and what keeps them is neither a page nor a chann
   }
   for (const input of [{ status: "archived" }, { name: "notes" }, { favorite: true }]) await expect(emilia.ask(`PATCH /channels/${root}`, input)).rejects.toMatchObject({ status: 404 });
   await expect(call("wiki/read", { channel: "wiki" })).rejects.toMatchObject({ status: 404 });
+});
+
+test("a page has the name that somebody wrote, and a link goes to it with other capitals", async () => {
+  const phone = await create("iPhone & Co. v1.2");
+  const other = await create("Tom's list");
+  expect((await read(phone)).page).toMatchObject({ name: "iPhone & Co. v1.2", title: "iPhone & Co. v1.2" });
+  expect(await create("IPHONE & co. V1.2")).toBe(phone);
+  await save(other, "See [[iphone & co. v1.2]]");
+  expect((await read(phone)).page.lists).toMatchObject([{ title: "Links to this page", rows: [{ title: "Tom's list" }] }]);
+  await emilia.ask(`PATCH /channels/${phone}`, { name: "IPhone" });
+  expect((await read(phone)).page.title).toBe("IPhone");
+  await expect(create("C#")).rejects.toThrow("links to it");
+  for (const page of [phone, other]) await emilia.ask("DELETE /wiki/pages", { channel: page });
 });
 
 test("a page is one text, which is saved whole over the version that was read", async () => {

@@ -5,9 +5,11 @@ import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { serve } from "../../plugins/machine/guest/serve.js";
+import { RELEASE } from "../../src/nono.js";
 import { newFolder } from "../folders.js";
 import { PROGRAMS } from "../machine-files.js";
 import { openMachine } from "../machine.js";
+import { REAL } from "../nono.js";
 import { until } from "../setup.js";
 
 const { LINUX, run } = await import("../../plugins/machine/machine.js"); // it imports "guri", which setup.js has to register first
@@ -113,25 +115,29 @@ test("a turn that can only wait for a gateway ends after a while, if none is the
 });
 
 test("the files of the machine come from addresses that do not change, and one that was changed is not used", async () => {
-  const { packages, programs } = downloads(PROGRAMS);
+  const { files } = RELEASE;
+  RELEASE.files = REAL.files;
+  const all = downloads(PROGRAMS);
+  RELEASE.files = files;
+  const { packages, programs } = all;
   expect(packages).toHaveLength(57);
   for (const { url } of packages) expect(url).toMatch(/^https:\/\/snapshot\.debian\.org\/archive\/debian(-security)?\/\d{8}T\d{6}Z\/pool\//);
   expect(programs.map(({ name }) => name)).toEqual(["claude-code-linux-arm64-2.1.358.tgz"]);
-  for (const one of allOf(downloads(PROGRAMS))) expect(one.sha512?.length ?? one.sha256.length).toBe(one.sha512 ? 128 : 64);
+  for (const one of allOf(all)) expect(one.sha512?.length ?? one.sha256.length).toBe(one.sha512 ? 128 : 64);
 
   const folder = newFolder();
   mkdirSync(folder, { recursive: true });
   const [right, wrong] = ["right", "wrong"].map((text) => ({ name: "one", url: "https://example.com/one", size: 5, sha256: new Bun.CryptoHasher("sha256").update(text).digest("hex") }));
-  const all = (one) => ({ image: one, node: { ...one, name: "two" }, nono: { ...one, name: "three" }, packages: [], programs: [] });
+  const same = (one) => ({ image: one, node: { ...one, name: "two" }, nono: { ...one, name: "three" }, packages: [], programs: [] });
   const asked = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("right"));
   try {
     writeFileSync(join(folder, "one"), "wrong");
-    await getAll(all(right), folder);
+    await getAll(same(right), folder);
     expect(readFileSync(join(folder, "one"), "utf8")).toBe("right");
     asked.mockClear();
-    await getAll(all(right), folder);
+    await getAll(same(right), folder);
     expect(asked).not.toHaveBeenCalled();
-    await expect(getAll(all(wrong), newFolder())).rejects.toThrow("is not what was expected");
+    await expect(getAll(same(wrong), newFolder())).rejects.toThrow("is not what was expected");
   } finally { asked.mockRestore(); }
 });
 

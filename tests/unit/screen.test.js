@@ -72,7 +72,7 @@ test("one inside the conversation with an agent is a chat, so its goal is asked 
 test("what cannot be created says why, and nobody is created by writing a name", async () => {
   submit("#terminal");
   await here("#terminal");
-  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden is private", "#Sales": "is not a valid channel" };
+  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden is private", "#Sales]": "is not a valid channel" };
   const before = guri.channels();
   for (const [text, error] of Object.entries(errors)) {
     submit(text);

@@ -168,7 +168,7 @@ test("some names cannot be changed, or used", () => {
   const guri = createChannels();
   const rename = (path, name) => () => guri.rename(guri.channelId(path), name);
   expect(rename("guri/emilia", "other")).toThrow("cannot have another name");
-  for (const name of ["x/y", "With Spaces", ""]) expect(rename("a", name)).toThrow("lowercase");
+  for (const name of ["x/y", " x", ""]) expect(rename("a", name)).toThrow("a name cannot");
   for (const name of ["b", "ana"]) expect(rename("a", name)).toThrow("already");
   expect(guri.channels()).toContain("a");
 });
