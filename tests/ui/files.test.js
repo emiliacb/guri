@@ -42,7 +42,10 @@ test("in the page", async () => {
   await browser.click("#center .stop .open", "report.txt");
   await until(() => existsSync(join(browser.downloads, "report.txt")), "it is downloaded");
   await until(() => readFileSync(join(browser.downloads, "report.txt"), "utf8") === "twelve sales\n", "it is whole");
-  await browser.click("#center .stop .acts button", "Stop sharing it");
+  await browser.click("#center .thin [aria-label='What to do with it']", "");
+  await browser.click(".menu .item", "Stop sharing it");
+  await browser.has(".dialog.question .danger", "Stop sharing it");
+  await browser.has(".dialog.question button:focus", "Cancel");
   await browser.click(".dialog.question button", "Stop sharing it");
   await browser.has("#center .stop", EMPTY);
   expect(browser.errors).toEqual([]);
@@ -62,6 +65,12 @@ test("in the window", async () => {
   await desktop.key("d");
   await desktop.sees("Stop sharing report.txt?");
   await desktop.key("enter");
+  await desktop.sees("report.txt");
+  await desktop.press("What to do with it");
+  await desktop.press("Stop sharing it");
+  await desktop.sees("Stop sharing report.txt?");
+  await desktop.key("right");
+  await desktop.key("enter");
   await desktop.sees(EMPTY);
 });
 
@@ -79,8 +88,23 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
     await terminal.sees(`Saved in ~/Downloads/${name}`);
     expect(readFileSync(join(home, "Downloads", name), "utf8")).toBe("twelve sales\n");
   }
-  await terminal.press("d");
+  await terminal.press("\x0f");
+  await terminal.sees("Move to a folder");
+  await terminal.press("\x1b", "d");
   await terminal.sees("Stop sharing report.txt?");
-  await terminal.press("\r");
+  await terminal.press("\x1b[A", "\r");
   await terminal.sees(EMPTY);
+});
+
+test("a folder is made with the button of the page and with the menu of another one, which opens to show it", async () => {
+  await desktop.press("Files");
+  await desktop.press("New folder");
+  await desktop.write("Trips");
+  await desktop.key("enter");
+  await desktop.sees("trips");
+  await desktop.press("What to do with it");
+  await desktop.press("New folder inside");
+  await desktop.write("lisbon");
+  await desktop.key("enter");
+  await desktop.sees("lisbon");
 });

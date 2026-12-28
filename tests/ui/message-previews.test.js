@@ -142,6 +142,33 @@ test("of a long conversation only what is near the screen is asked for, and what
   expect(moved).toBeLessThan(2);
 });
 
+test("the pictures that nothing shows anymore are let go, and come again with their message", async () => {
+  await value('{ window.made = new Set(); const { createObjectURL: make, revokeObjectURL: leave } = URL; URL.createObjectURL = (one) => { const address = make.call(URL, one); made.add(address); return address; }; URL.revokeObjectURL = (address) => { made.delete(address); leave.call(URL, address); }; }');
+  guri.create("many", "emilia");
+  guri.join("many", "ana");
+  for (let i = 0; i < 100; i++) say(`![one](${at(`/${i % 2 ? "file" : "card"}/16-9.png?many${i}`)})\n\nnumber ${i}.`, "many");
+  await write("#many");
+  await opens("#many");
+  const isIn = (text) => value(`[...document.querySelectorAll(".message")].some((one) => one.textContent.includes(${JSON.stringify(text)}))`);
+  const haveAll = () => until(() => value(`(() => {
+    const { top, bottom } = document.querySelector("#scroll").getBoundingClientRect();
+    const seen = [...document.querySelectorAll(".message .preview")].filter((one) => { const box = one.getBoundingClientRect(); return box.bottom > top && box.top < bottom; });
+    return seen.length > 0 && seen.every((one) => (one.querySelector("img") ?? one.querySelector(".rubric-card")?.shadowRoot.querySelector("img"))?.naturalWidth);
+  })()`), "all that is seen has its picture");
+  const asks = () => asked.filter(({ path }) => path.endsWith("/16-9.png")).length;
+  const before = asks();
+  await haveAll();
+  for (let i = 0; i < 200 && await value('document.querySelector("#scroll").scrollTop') > 0; i++) {
+    await value('document.querySelector("#scroll").scrollTop -= 600, true');
+    await haveAll();
+  }
+  expect(asks() - before).toBeGreaterThan(90);
+  expect(await value("made.size")).toBeLessThan(70);
+  await value('document.querySelector("#latest").click(), true');
+  await until(() => isIn("number 99."), "the end");
+  await haveAll();
+}, 60_000);
+
 test("the terminal has the title of a card with its address, and one that arrives above moves nothing", async () => {
   const terminal = createTerminal(guri);
   await terminal.open();
