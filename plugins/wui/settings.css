@@ -100,7 +100,9 @@ button.setting > .icon { color: var(--quiet); }
 .map .side .node::after { content: ""; position: absolute; top: 50%; width: 32px; border-top: 1px solid var(--line); }
 .map .side:first-child .node::after { left: 100%; }
 .map .side:last-child .node::after { right: 100%; }
-.map .agent { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+.map .state { font-size: 13px; color: var(--quiet); }
+.map .off .state { color: var(--bad); }
+.map .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
 @media (max-width: 700px) {
   .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .map .middle { order: -1; }

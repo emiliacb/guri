@@ -49,8 +49,8 @@ const loadNode = ({ title, value }) => {
   return element("div", "meter", element("span", "", `${title} ${Math.round(value * 100)}%`), bar);
 };
 
-const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "value", state),
-  ...agents.map((agent) => element("div", "agent", element("span", "", agent.title), ...agent.load.map(loadNode))));
+const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "state", state),
+  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(loadNode))));
 
 /** The computers around the one of the gateway. */
 function mapNode({ middle, around }) {
