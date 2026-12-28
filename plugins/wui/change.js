@@ -58,6 +58,11 @@ export function createChanges({ panel, say, copy, shortcuts }) {
       const label = option.value ? "Turn it off" : "Turn it on";
       if (!option.confirm || await sureDialog({ ...option, label, danger: true })) await save(option, option.change, !option.value);
     },
+    async copy(option, pressed) {
+      if (!await copy(option.copy)) return;
+      pressed.replaceChildren("Copied");
+      setTimeout(() => pressed.replaceChildren("Copy"), 2_000);
+    },
     async action(option) {
       if (option.fields?.length) return formDialog(option, { copy, save: (given) => send(option, option.change, given) });
       if (!option.confirm || await sureDialog(option)) await save(option, option.change, {});

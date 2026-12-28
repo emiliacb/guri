@@ -198,8 +198,8 @@ impl Places {
         }
         let now = [0, 1].map(|i| self.sides[i].give.x);
         let will = self.beside();
-        let (start, name) = self.heads(now[0], now[1]);
-        let (start_then, name_then) = self.heads(will[0], will[1]);
+        let (start, name) = self.heads(now[0]);
+        let (start_then, name_then) = self.heads(will[0]);
         let path = name - name_then;
         self.path_at.set([path, 0.0]);
         self.start_at.set([start - start_then - path, 0.0]);

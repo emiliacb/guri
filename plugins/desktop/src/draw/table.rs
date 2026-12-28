@@ -7,7 +7,7 @@ use crate::ui::{number, string};
 
 impl Drawing<'_> {
     /// The rows of a table, with each column as wide as in a browser: its longest word, and a part of the room that is left, as large as what it needs to be in one line.
-    pub(super) fn rows(&self, node: &Value) -> (GridTrack, Vec<El>) {
+    pub(super) fn rows(&self, node: &Value) -> (GridTrack, f32, Vec<El>) {
         let rows = children(node).chunks(number(node.get("columns")).map_or(1, |columns| columns.max(1.0) as usize));
         let mut widths = vec![(0.0_f32, 0.0_f32); rows.clone().next().map_or(0, <[Value]>::len)];
         for cells in rows.clone() {
@@ -18,7 +18,7 @@ impl Drawing<'_> {
         }
         let (least, most) = widths.iter().fold((0.0, 0.0), |(least, most), one| (least + one.0, most + one.1));
         let row = |cells: &[Value]| rune::row().children(cells.iter().zip(&widths).map(|(cell, (least, most))| self.node(cell).grow(most - least).flex_basis(*least).min_w(*least)));
-        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), rows.map(row).collect())
+        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), most, rows.map(row).collect())
     }
 
     /// Of a cell: with its longest word, and in one line or as wide as it can be.

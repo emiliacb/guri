@@ -1,10 +1,10 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { arrowOf, isMissing, lasted, mapLinks, outlineOf } from "guri/ui";
+import { arrowOf, isFor, isMissing, lasted, lineOf, mapLinks, outlineOf, plainText } from "guri/ui";
 import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow } from "./line.js";
-import { codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
+import { blockAt, codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -152,17 +152,19 @@ function headingCounter() {
   };
 }
 
-/** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
+/** The text of a page. When a heading or a block is chosen, all that is below it goes with it, so as much as there is room for is seen. */
 function bodyLines({ body }, width, on) {
   const { text, links } = markLinks(body.text);
   const starts = headingsAt(text, width, on.titleOf);
   const codes = codeRows(text, width, on.titleOf);
   const code = String(on.chosen).startsWith("code page ") ? Number(on.chosen.split(" ")[2]) : undefined;
+  const [, id] = /^block (.+)$/.exec(on.chosen) ?? [];
+  const from = id ? blockAt(text, width, on.titleOf, id) : -1;
   let next = 0;
   return linkRows(markdownRows(text, width, false, on.titleOf, false, code), links, on).map((row, i) => {
     const heading = starts.includes(i) ? next++ : undefined;
     const at = codes.findIndex(({ start, end }) => i >= start && i < end);
-    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code);
+    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code) || (from >= 0 && i >= from);
     return { index: isChosen ? on.chosen : undefined, heading, rows: [rowOf(" ", at < 0 ? row : { text: textOf(row), run: () => on.choose(`code page ${at}`) })] };
   });
 }
@@ -171,10 +173,12 @@ function bodyLines({ body }, width, on) {
 function sourceLines({ body }, width, { chosen }) {
   const headingIn = headingCounter();
   let last = -1;
+  let isBelow = false; // the id of the block that is chosen
   return areaRows({ text: clean(body.text), at: -1 }, width + 1, Infinity).map((row) => {
     const heading = headingIn(row);
     last = heading ?? last;
-    const isChosen = `heading ${last}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}`);
+    isBelow ||= String(chosen).startsWith("block ") && Bun.stripANSI(row).trimEnd().endsWith(`^${chosen.slice("block ".length)}`);
+    const isChosen = `heading ${last}` === chosen || isBelow || row.includes(`[[${String(chosen).slice("link ".length)}`);
     return { index: isChosen ? chosen : undefined, heading, rows: [` ${row}`] };
   });
 }
@@ -184,6 +188,14 @@ function titleName(title, width, { retitle, retitled }) {
   if (retitled) return { text: ` ${retitled}`, keeps: true, run: () => {} };
   const shown = paint(1, fit(` ${title}`, width));
   return retitle ? { text: shown, keeps: true, run: retitle } : shown;
+}
+
+/** A chat that was asked for in the page: whose it is, and what it needs or does. */
+function chatLine({ id, name, progress }, width, on) {
+  const index = `chat ${id}`;
+  const title = short(` ${clean(name.split("/").at(-1))} `, Math.max(1, width - 5));
+  const says = clean(plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined))).replace(/\n/g, " ");
+  return { index, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(index === on.chosen ? 7 : 1, title)}${paint(isFor(progress, on.me) ? 39 : 90, short(` ${says}`, Math.max(1, width - 5 - Bun.stringWidth(title))))}`, run: () => on.run(index) })] };
 }
 
 function pageLines(view, width, on) {
@@ -201,7 +213,7 @@ function pageLines(view, width, on) {
     ...(writing || body?.text ? [{ rows: [""] }] : []),
     ...(body?.text && !writing ? [{ rows: [...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
-    ...chats.map(({ id, name, progress }) => ({ index: `chat ${id}`, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(`chat ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`chat ${id}`) })] })),
+    ...chats.map((chat) => chatLine(chat, width, on)),
     ...(chats.length ? [{ rows: [""] }] : []),
     ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
