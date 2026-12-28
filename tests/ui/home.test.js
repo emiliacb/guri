@@ -115,7 +115,7 @@ test("on a phone all of the list fits, also with the keyboard", async () => {
 });
 
 test("in the window it is the same", async () => {
-  const { focus, key, nodes, state: { app }, text, write } = desktop;
+  const { app, focus, key, nodes, text, write } = desktop;
   await desktop.sees("What are we working on?");
   await desktop.sees("Choose a place");
   await write("from the window");
