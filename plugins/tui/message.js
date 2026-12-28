@@ -1,6 +1,6 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { answeredIn, answersOf, editedBy, loadingText, quotedText, writtenBy } from "guri/ui";
+import { answeredIn, answersOf, arrowOf, editedBy, loadingText, quotedText, writtenBy } from "guri/ui";
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
@@ -76,7 +76,7 @@ export function openedRows({ message, under: isUnder, line, rows }, width, { pic
   for (const one of [line, ...rows]) {
     const { id, channel, title, rest, text = "", asks, waits, open, depth } = one;
     const before = depth === undefined ? lead : " ".repeat(Bun.stringWidth(lead) + 2 * (depth + 1));
-    const mark = open === undefined ? "" : open ? "▴" : "▾";
+    const mark = open === undefined ? "" : arrowOf(open);
     const marks = `${rest ? ` ${rest}` : ""}${waits ? " ●" : ""}${channel === undefined ? "" : " ›"}${mark && ` ${mark}`}`;
     const room = Math.max(1, width - Bun.stringWidth(before + marks) - 2);
     const name = short(clean(title), room);

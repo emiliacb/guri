@@ -4,17 +4,15 @@ import { element } from "./element.js";
 import { attend, createNaming } from "./field.js";
 import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
-import { withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
 import { createStage, newInside } from "./stage.js";
+import { FOLD } from "./spring.js";
 import "./sdk.js";
 
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
 
-/** What is below a row that folds it. */
-const isFolded = ({ part }, _, rows) => rows.some((row) => row.header && row.part === part);
 const keyOf = ({ naming, id, back }) => naming ?? (back ? `all of ${id}` : id); // the title of all that a channel has is not its row
 
 /** The one that has a `row`, from what was pressed. */
@@ -60,10 +58,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
 
   /** The rows of a part, with the ones that only the page has: the titles of the work, and the field for a new channel. */
   function itemsOf({ front, rows: all, root }) {
-    if (front === "agents") {
-      const work = all.filter(({ apart, part }) => !apart && part !== "chat");
-      return [...all.filter((row) => row.apart === "whose" || row.part === "chat"), ...withParts(work.filter((...row) => !isFolded(...row))), ...work.filter(isFolded)];
-    }
+    if (front === "agents") return all.flatMap((row) => row.heading ? [{ id: `page/${row.part}`, page: true, heading: row.heading }, row] : [row]);
     const naming = adding.small();
     if (!naming || !["channels", "direct"].includes(front)) return all;
     const at = all.findIndex(({ id }) => id === naming.inside.id);
@@ -74,7 +69,16 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     return all.toSpliced(place, 0, { id: "page/adding", page: true, naming, depth: depth + 1 });
   }
 
-  function drawRows(part, group, items, moves) {
+  /** How long it takes if the person opened or closed one of its rows. */
+  function foldedIn(part, rows) {
+    const was = part.inOpen;
+    const is = part.inOpen = rows.filter((row) => row.unfolded || (row.header && !row.folded)).map(({ id }) => id);
+    if (!was) return undefined;
+    if (was.some((id) => !is.includes(id))) return FOLD.close;
+    return is.some((id) => !was.includes(id)) ? FOLD.open : undefined;
+  }
+
+  function drawRows(part, group, items, moves, lasts) {
     const { content } = part;
     if (!content.childElementCount) content.append(element("p", "note"), element("div", "part-rows"));
     const [note, list] = content.children;
@@ -84,7 +88,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     list.classList.toggle("rooted", group.root !== undefined);
     const marked = Object.values(shown).flatMap(({ rows: all, current, chosen, held }) => [{ open: all[current], chosen: all[chosen], held }]);
     keep(list, items, {
-      key: keyOf, make: rows.make, moves,
+      key: keyOf, make: rows.make, moves, lasts,
       update: (node, row) => rows.update(node, row, { open: marked.some(({ open }) => open === row), chosen: marked.some(({ chosen }) => chosen === row), held: marked.some(({ chosen, held }) => held && chosen === row) }),
     });
   }
@@ -110,7 +114,9 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     const isSame = part.drawnOf === group.front;
     part.drawnOf = group.front;
     const moves = !isNew(part.content, "list", [group.front, group.root, app.state.only, app.state.channel, group.note, group.rows.length > 0]); // another list, or the way to another channel, is there at once
-    drawRows(part, group, itemsOf(group), isSame && moves && !now);
+    const folding = foldedIn(part, group.rows);
+    part.folding = isSame && moves && !now ? folding : undefined;
+    drawRows(part, group, itemsOf(group), isSame && moves && !now, part.folding);
   }
 
   /** The same part alone, for the hand. */

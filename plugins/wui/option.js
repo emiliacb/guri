@@ -2,7 +2,7 @@
 import { isLink } from "/ui.js";
 import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
-import { icon } from "./icon.js";
+import { arrow } from "./icon.js";
 import { isNew } from "./keep.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
@@ -52,7 +52,7 @@ const CONTROLS = {
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
   keys: ({ keys }) => [press("keys", keys)],
-  action: ({ label, danger }) => [press("action", label, danger ? "takes" : "")],
+  action: ({ label, danger, copy }) => [...(copy ? [press("copy", "Copy")] : []), press("action", label, danger ? "takes" : "")],
 };
 
 /** @param {Node[]} lead what goes before its title */
@@ -87,6 +87,6 @@ export function updateOption(node, option) {
   }
   const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
   control.replaceChildren(...made);
-  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(icon("chevron-down", { size: 13 }));
+  if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(arrow(13));
   if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
 }

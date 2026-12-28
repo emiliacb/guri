@@ -7,7 +7,7 @@ use crate::drag::drag;
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
-use crate::places::{AIR, PAD, Part, ROW, SPACE, Side, Tab, side_name, title_font};
+use crate::places::{AIR, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
 /// Below the last part, so what goes away from it is not seen.
@@ -71,7 +71,7 @@ impl Drawing<'_> {
         let borders = places.parts.iter().filter(mine).filter(|part| part.group.open && part.group.titled && !part.is_hole && places.hand.is_none()).map(|part| self.border(part));
         let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
             .on_drag(grabs(i)).focusable(false).preserve_focus_on_press(true).cursor(if places.hand.is_some() { Cursor::Grabbing } else { Cursor::Default });
-        let list = at_once(rune::col()).w_full().px(PAD).child(list);
+        let list = at_once(rune::col()).w_full().px(SIDE).child(list);
         at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(PAD)).child(list)
             .on_scroll_offset_state(move |ui: &mut Ui, at, tx: &mut Tx| {
                 ui.places.scrolled(i, at.offset[1], at.viewport[1]);
@@ -94,7 +94,7 @@ impl Drawing<'_> {
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body).clip_y();
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y();
             if let Some(tree) = ui.parts.get(&format!("body {}", part.group.front)) {
                 body = body.child(self.node(tree));
             }
@@ -211,6 +211,9 @@ impl Drawing<'_> {
         if let Some(count) = count {
             made = made.child(at_once(rune::text(count)).font(TextStyle::new(12.0, 500.0).lh(18.0).features("'tnum' 1")).color(self.color("quiet")).pin(Some(0.0), Some(7.0), None, None).live_opacity(&part.seen.folded));
         }
+        if front.get("expanded").is_none() {
+            return made; // there is nothing to unfold
+        }
         let shown = if is_chosen { at_once(rune::el()).opacity(1.0) } else { at_once(rune::el()).group_opacity(0.0, 1.0) };
         let at = |made: El| made.pin(Some(wide.max(2.0)), Some(9.5), None, None).size(13.0, 13.0);
         made.child(at(shown).child(sign())).child(at(at_once(rune::el())).live_opacity(&part.seen.folded).child(sign()))
@@ -220,7 +223,7 @@ impl Drawing<'_> {
     fn row(&self, head: &Value, made: El) -> El {
         let here = is(head, "here");
         let name = rune::text(string(head, "label").to_string()).font(TextStyle::new(14.0, if here { 500.0 } else { 400.0 }).lh(21.0)).color(self.color(if here { "text" } else { "quiet" })).group_color(self.color("text")).truncate();
-        let made = made.pl(6.0).pr(PAD).gap(PAD).child(rune::row().w(20.0).center().child(self.icon(head, 16.0, "faint"))).child(name);
+        let made = made.px(PAD).gap(PAD).child(rune::row().w(20.0).center().child(self.icon(head, 16.0, "faint"))).child(name);
         if !is(head, "news") {
             return made;
         }

@@ -19,6 +19,7 @@ test("the chats are in their parts, by when they started, and what needs nothing
   expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "To do: ", "Done: ", "Archived: "]);
   expect(seen({ isFolded: (part) => part === "done" }).slice(3)).toEqual(["To do: ", "publish it: After new header", "Done: ", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
+  expect(workOf(places, agents).rows.map(({ heading }) => heading)).toEqual(["Needs attention", undefined, "Working now", undefined, undefined, undefined]);
 });
 
 test("there is a tab for each agent, which leaves only its chats, with a mark if one needs the person", () => {

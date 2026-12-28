@@ -14,13 +14,13 @@ export function isNew(node, part, value) {
  * Leaves in a node one child for each item, in their order. An item has the same child as long as it has the same key, even if it goes to another place.
  * @param {Element} parent only this puts things in it
  * @param {any[]} items
- * @param {{ key: (item: any) => any, make: (item: any) => Element, update?: (child: any, item: any) => void, moves?: boolean }} how `moves` is whether the children go to their new place, and not when it is another list
+ * @param {{ key: (item: any) => any, make: (item: any) => Element, update?: (child: any, item: any) => void, moves?: boolean, lasts?: number }} how `moves` is whether the children go to their new place, and not when it is another list, and `lasts` how long they take
  */
-export function keep(parent, items, { key, make, update = () => {}, moves = false }) {
+export function keep(parent, items, { key, make, update = () => {}, moves = false, lasts }) {
   const known = parent.kept ?? new Map();
   const kept = new Map(items.map((item) => [key(item), item]));
   const order = [...known.keys()];
-  const go = moves && parent.checkVisibility() && (order.length !== kept.size || [...kept.keys()].some((id, i) => id !== order[i])) ? glide(known) : undefined;
+  const go = moves && parent.checkVisibility() && (order.length !== kept.size || [...kept.keys()].some((id, i) => id !== order[i])) ? glide(known, lasts) : undefined;
   for (const [id, child] of known) if (!kept.has(id)) child.remove();
 
   let at = parent.firstElementChild;

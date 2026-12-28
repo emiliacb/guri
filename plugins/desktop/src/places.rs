@@ -7,7 +7,7 @@ use rune::{Live, TextStyle};
 use crate::draw::is;
 use crate::fly::Fly;
 use crate::hand::{Hand, Pull};
-use crate::spring::{FADE, Spring};
+use crate::spring::{CLOSE, How, OPEN, FADE, Spring};
 use crate::ui::{number, say, string};
 
 pub const ROW: f32 = 32.0;
@@ -15,8 +15,9 @@ pub const SPACE: f32 = 2.0;
 /// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
 const TOP: f32 = 52.0;
 const BARE: f32 = 10.0;
-/// At each side of what a sidebar has, and the line of its edge.
+/// At each side of a title, and of what a sidebar has, and the line of its edge.
 pub const PAD: f32 = 8.0;
+pub const SIDE: f32 = 10.0;
 pub const LINE: f32 = 1.0;
 /// Over a part with a title, or under one.
 pub const AIR: f32 = 14.0;
@@ -27,9 +28,6 @@ const START: f32 = 12.0;
 /// A button, and what is after it in a header.
 const BUTTON: f32 = 28.0;
 const GAP: f32 = 8.0;
-/// At each side of a conversation, at the least, and from its line to its texts. thread.js has the same.
-const EDGE: f32 = 20.0;
-const WORDS: f32 = 46.0;
 const TAIL: f32 = 28.0;
 
 pub fn side_name(side: usize) -> &'static str {
@@ -46,6 +44,8 @@ pub struct Group {
     pub tail: Value,
     pub titled: bool,
     pub open: bool,
+    /// How many of its rows are open, to see them inside.
+    pub opened: f32,
     /// What it takes of what the mouse carries, wherever it is left in it.
     pub under: Value,
     /// How tall all its rows are, and how many of them the person wants to see.
@@ -67,6 +67,7 @@ impl Group {
             tail: node.get("tail").cloned().unwrap_or_default(),
             titled: is(node, "titled"),
             open: is(node, "open"),
+            opened: number(node.get("opened")).unwrap_or(0.0),
             under: node.get("under").cloned().unwrap_or_default(),
             full: rows.iter().map(|high| high + SPACE).sum::<f32>().max(SPACE) - SPACE,
             rows,
@@ -132,7 +133,6 @@ pub struct Seen {
     pub press: Live<f32>,
     pub alpha: Live<f32>,
     pub head: Live<f32>,
-    pub body: Live<f32>,
     pub folded: Live<f32>,
     pub turn: Live<f32>,
     pub cap: Live<[f32; 4]>,
@@ -151,6 +151,10 @@ pub struct Part {
     pub origin: [f32; 2],
     /// 1 when it is folded.
     pub fold: Spring,
+    /// 1 when its arrow points up.
+    pub up: Spring,
+    /// How it moves if the person just opened or closed one of its rows.
+    pub folding: Option<How>,
     pub alpha: Spring,
     pub head: Spring,
     pub air: f32,
@@ -174,9 +178,9 @@ impl Part {
     fn new(key: u64, group: Group) -> Self {
         let fold = f32::from(u8::from(!group.open));
         Self {
-            key, group, y: Spring::new(0.0, 0.1), press: Spring::new(1.0, 0.0005), origin: [0.5; 2], fold: Spring::new(fold, 0.004), alpha: Spring::new(1.0, 0.01), head: Spring::new(1.0, 0.01),
+            key, group, y: Spring::new(0.0, 0.1), press: Spring::new(1.0, 0.0005), origin: [0.5; 2], fold: Spring::new(fold, 0.004), up: Spring::new(1.0 - fold, 0.004), folding: None, alpha: Spring::new(1.0, 0.01), head: Spring::new(1.0, 0.01),
             air: 0.0, live: None, shown: 0.0, roll: 0.0, is_hole: false, tabs: Vec::new(), coming: None, tab: Spring::new(1.0, 0.01), left: None,
-            seen: Seen { at: Live::new([0.0; 2]), press: Live::new(1.0), alpha: Live::new(1.0), head: Live::new(1.0), body: Live::new(1.0), folded: Live::new(0.0), turn: Live::new(0.0), cap: Live::new([0.0; 4]), border: Live::new([0.0; 2]), coming: Live::new(1.0), coming_at: Live::new([0.0; 2]), left: Live::new(0.0) },
+            seen: Seen { at: Live::new([0.0; 2]), press: Live::new(1.0), alpha: Live::new(1.0), head: Live::new(1.0), folded: Live::new(0.0), turn: Live::new(std::f32::consts::PI * (1.0 - fold)), cap: Live::new([0.0; 4]), border: Live::new([0.0; 2]), coming: Live::new(1.0), coming_at: Live::new([0.0; 2]), left: Live::new(0.0) },
         }
     }
 
@@ -233,7 +237,7 @@ impl Side {
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
-        self.wide - 2.0 * PAD - LINE
+        self.wide - 2.0 * SIDE - LINE
     }
     /// Where the scroll will be.
     pub fn goal(&self) -> f32 {
@@ -263,10 +267,6 @@ pub struct Places {
     /// Whether the person asked for less motion.
     pub calm: Cell<bool>,
     pub last: Option<f64>,
-    /// How wide the conversation is, if that is what is open.
-    column: Option<f32>,
-    /// From the line of that column to the name in the header, which by default is where the texts of a conversation are.
-    words: f32,
     pub start_at: Live<[f32; 2]>,
     pub path_at: Live<[f32; 2]>,
     pub tools_at: Live<[f32; 2]>,
@@ -276,7 +276,7 @@ pub struct Places {
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, words: WORDS, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 
@@ -326,8 +326,6 @@ impl Places {
                 None => groups.extend(self.groups.iter().filter(|group| group.side == i).cloned()),
             }
         }
-        self.column = number(node.get("column"));
-        self.words = number(node.get("words")).unwrap_or(WORDS);
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
@@ -356,10 +354,9 @@ impl Places {
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
-    pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
+    pub fn heads(&self, left: f32) -> (f32, f32) {
         let at = (left + START).max(LIGHTS);
-        let name = self.column.map(|column| left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE) + self.words);
-        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP)))
+        (at, at + BUTTON + GAP)
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.
@@ -369,8 +366,8 @@ impl Places {
 
     /// Where the header starts in that tree, and how wide the room of its button is.
     pub fn start(&self) -> (f32, f32) {
-        let [left, right] = self.beside();
-        let (at, name) = self.heads(left, right);
+        let [left, _] = self.beside();
+        let (at, name) = self.heads(left);
         (at - left, name - GAP - at)
     }
 
@@ -389,7 +386,7 @@ impl Places {
 
     /// Where the left of what a side has is, when the side is where it goes.
     pub fn left_of(&self, side: usize, out: f32) -> f32 {
-        if side == 0 { out - self.sides[0].wide + PAD } else { self.size.get()[0] - out + LINE + PAD }
+        if side == 0 { out - self.sides[0].wide + SIDE } else { self.size.get()[0] - out + LINE + SIDE }
     }
 
     /// Puts each part in its place of the plan. The ones that were there are found again, so they go on from where they are.
@@ -446,6 +443,8 @@ impl Places {
             if part.group.front != group.front {
                 part.shown = 0.0;
                 part.roll = 0.0;
+            } else if group.opened != part.group.opened {
+                part.folding = Some(if group.opened < part.group.opened { CLOSE } else { OPEN });
             }
             (part.group, part.tabs, part.coming, part.is_hole) = (group, tabs, coming, is_hole);
             if !is_new && !now && was != (part.group.titled, part.is_full()) {
@@ -460,6 +459,7 @@ impl Places {
             if is_new {
                 part.y.put(part.y.to);
                 part.fold.put(part.fold.to);
+                part.up.put(part.up.to);
                 part.alpha.put(1.0);
                 if !part.is_hole && !now {
                     part.alpha.x = 0.0;

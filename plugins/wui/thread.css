@@ -54,7 +54,7 @@
 .message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
 .message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--back)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
 .message.asked.cut.worded .body::after { content: attr(data-words) " …"; left: 0; width: 100%; overflow: hidden; color: var(--read); white-space: nowrap; text-overflow: ellipsis; }
-.message.asked::before { content: ""; position: absolute; z-index: -1; inset: 100% 0 calc(-1 * var(--stay-over, 0px)); background: var(--back); opacity: 0; pointer-events: none; }
+.message.asked::before { content: ""; position: absolute; z-index: -1; inset: calc(100% - 1px) 0 calc(-1 * var(--stay-over, 0px)); /* from one pixel above, or a line of the text behind is seen */ background: var(--back); opacity: 0; pointer-events: none; }
 .message.again .who { position: absolute; inset: 0 0 auto; visibility: hidden; }
 .side { position: relative; }
 .message.again .side .face { position: absolute; top: 0; left: 0; visibility: hidden; }
@@ -153,16 +153,12 @@
 .opened-go b { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .opened-go .rest { flex: none; color: var(--quiet); }
 .opened-go .rest:empty { display: none; }
-.opened-go .arrow { flex: none; }
+.opened-go .sign { flex: none; }
 .opened small { flex: 1 0 auto; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .opened small:empty { display: none; }
 .opened.asks .opened-go { display: block; }
 .opened.asks small { display: block; color: var(--accent); text-align: left; text-wrap: pretty; white-space: normal; }
-.opened .icon { transition: transform 150ms var(--ease-out); }
-.opened [aria-expanded="true"] .icon { transform: rotate(180deg); }
 [data-by="keys"] .opened.chosen .opened-go { box-shadow: inset 0 0 0 2px var(--accent); }
-[data-by="keys"] .opened .icon { transition: none; }
-@media (prefers-reduced-motion: reduce) { .opened .icon { transition: none; } }
 @media (hover: hover) and (pointer: fine) { .opened-go:hover { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .opened-go { min-height: 44px; } }
 

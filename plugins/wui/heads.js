@@ -1,6 +1,6 @@
 /** The title of a part of the sidebars: the name of a view that opens in the center, the one of a list that folds, or the tabs of the ones that are together. */
 import { button, element, hide, named, say } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
 
@@ -27,7 +27,7 @@ function build(part, { titled, heads: [first] }) {
   if (titled) {
     part.tabsNode = element("div", "part-tabs");
     part.total = element("span", "part-total");
-    part.turn = element("span", "part-turn", icon("chevron-down", { size: 13 }));
+    part.turn = element("span", "part-turn", arrow(13));
     head.replaceChildren(part.tabsNode, element("span", "part-end", part.total, part.turn), moreNode());
   } else {
     part.tabsNode = part.total = part.turn = undefined;
@@ -70,6 +70,8 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
     });
     head.classList.toggle("together", heads.length > 1);
     say(part.total, count || "");
+    part.turn.hidden = front.folded === undefined;
+    part.turn.toggleAttribute("data-open", !folded && (group.rows.length > 0 || Boolean(group.note))); // not on the fold spring, which takes longer than an arrow may
   } else {
     const [open] = head.children;
     open.ariaExpanded = front.folded === undefined ? null : String(!front.folded);

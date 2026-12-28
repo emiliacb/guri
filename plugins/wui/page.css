@@ -72,6 +72,12 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   pointer-events: none;
 }
 
+/* The one rule of the arrows, of src/arrows.js: what is down is up while it is open. */
+.arrow { transition: transform 150ms var(--ease-out); }
+[aria-expanded="true"] > .arrow, [data-open] > .arrow { transform: rotate(180deg); }
+.select:has(> select:open) > .arrow { transform: rotate(180deg); } /* alone, for a browser without :open drops the whole rule */
+[data-by="keys"] .arrow { transition: none; }
+@media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 .icon-button { display: inline-grid; flex: none; place-items: center; width: var(--icon-button); height: var(--icon-button); border-radius: var(--corner-small); color: var(--quiet); }
 
 .button {
@@ -231,16 +237,11 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
-/* The bar begins where the column does, or on a wide screen its name where the texts do, after the button, which is at the end. */
-#chat:not(.home, .paged) :is(#header, #goal) { padding-left: calc((100% - var(--column)) / 2); }
+/* The goal begins where the column does. */
+#chat:not(.home, .paged) #goal { padding-left: calc((100% - var(--column)) / 2); }
 #chat:not(.home, .paged) #header { --gap: 8px; }
 #goal .up:first-child { margin-left: -4px; }
 [data-phone] #chat:not(.home, .paged) #header { --gap: 4px; }
-
-@media (min-width: 760px) {
-  :root:not([data-phone]) #chat:not(.home, .paged) #header { position: relative; padding-left: max((100% - var(--column)) / 2 + var(--words), var(--icon-button) + 20px); }
-  :root:not([data-phone]) #chat:not(.home, .paged) #header > .side:first-child { position: absolute; inset: 0 auto 0 12px; margin: auto 0; }
-}
 
 /* ─── A page in the place of the conversation ─── */
 
