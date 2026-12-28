@@ -13,8 +13,9 @@ import { textForm } from "./text.js";
  * @param {(text: string) => void} options.say what happened
  * @param {(text: string) => Promise<boolean>} options.copy
  * @param {any} options.shortcuts what navigation.shortcuts has
+ * @param {(colors?: any) => void} options.tries shows the whole page in some colors that are not saved yet, or in the ones of the person
  */
-export function createChanges({ panel, say, copy, shortcuts }) {
+export function createChanges({ panel, say, copy, shortcuts, tries }) {
   let answered; // what a change gave to copy, until it is shown
 
   /** @returns {Promise<string | undefined>} what is wrong */
@@ -45,6 +46,13 @@ export function createChanges({ panel, say, copy, shortcuts }) {
   async function save(option, change, given) {
     const wrong = await send(option, change, given);
     if (wrong) say(wrong);
+    return !wrong;
+  }
+
+  /** The colors are seen at once, and until they are saved. */
+  async function paint(option, given) {
+    tries({ ...option.value, ...given });
+    if (!await save(option, option.change, given)) tries();
   }
 
   const shadeFrom = createShades();
@@ -108,7 +116,14 @@ export function createChanges({ panel, say, copy, shortcuts }) {
         if (keys === "escape" || (keys && !problem.textContent)) end();
       };
     }),
-    pick: (option, { value }) => save(option, option.change, value),
+    pick: (option, { value }) => option.type === "palette" ? paint(option, value) : save(option, option.change, value),
+    /** One of the two colors of the page, which is seen in it while it is chosen. */
+    async part(option, pressed) {
+      const { part, color: before } = pressed;
+      const color = await shadeFrom({ color: before, from: pressed, sees: (color) => tries({ ...option.value, [part]: color }) });
+      if (color && color !== before) await paint(option, { [part]: color });
+      else tries();
+    },
     async shade(option, pressed) {
       const color = await shadeFrom({ who: option.who, color: pressed.color, from: pressed });
       if (color && color !== option.value) await save(option, option.change, color);

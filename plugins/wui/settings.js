@@ -1,5 +1,5 @@
 /** The settings, in the place of the chat: the sections at the left, and the options of the one that is open. */
-import { colorOf, createPanel, placeIn, when } from "/ui.js";
+import { colorOf, createPanel, placeIn, tryColors, when } from "/ui.js";
 import { avatar, paintAnimal } from "./avatar.js";
 import { createChanges } from "./change.js";
 import { button, element, named } from "./element.js";
@@ -9,7 +9,7 @@ import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", colors: "drop", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
@@ -52,7 +52,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const body = element("section", "page", element("div", "top", named(up, "All the settings"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
-  const changes = createChanges({ panel, shortcuts, copy: on.copy, say(text) {
+  const changes = createChanges({ panel, shortcuts, copy: on.copy, tries: (colors) => tryColors(app, colors), say(text) {
     app.state.notice = text;
     redraw();
   } });
@@ -169,8 +169,8 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     const all = [...(isList ? list : pages).querySelectorAll("a, button, input, textarea")].filter((one) => one.checkVisibility());
     const at = all.indexOf(target);
     const next = key === "ArrowRight" && isList ? pages.querySelector("button, input")
-      : key === "ArrowLeft" && !isList && !target.matches(".dot-choice") ? list.querySelector(".current button")
-        : key === "ArrowUp" || key === "ArrowDown" || target.matches(".dot-choice") ? all.at((at + (["ArrowUp", "ArrowLeft"].includes(key) ? -1 : 1)) % all.length) : undefined;
+      : key === "ArrowLeft" && !isList && !target.matches(".dot-choice, .look-choice") ? list.querySelector(".current button")
+        : key === "ArrowUp" || key === "ArrowDown" || target.matches(".dot-choice, .look-choice") ? all.at((at + (["ArrowUp", "ArrowLeft"].includes(key) ? -1 : 1)) % all.length) : undefined;
     if (!next) return;
     event.preventDefault();
     next.focus();

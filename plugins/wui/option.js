@@ -4,6 +4,7 @@ import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { dress } from "./palette.js";
 
 const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
 const quiet = (text) => element("span", "value", text);
@@ -75,12 +76,37 @@ function mapNode({ middle, around }) {
   return element("div", "map", side(0), element("div", "middle", nodeBox(middle)), side(1));
 }
 
+/** A small screen in the colors that come out of two. */
+function lookNode(colors) {
+  const node = element("span", "look", element("span", "", element("i"), element("i"), element("i")), element("span", "", element("i"), element("i"), element("i")));
+  node.ariaHidden = "true";
+  dress(node, colors);
+  return node;
+}
+
+/** The pairs to choose, each one with its picture, and the two colors apart to choose others. */
+function looks({ title, value, choices, own }) {
+  const isSame = (one) => one.surfaces === value.surfaces && one.waits === value.waits;
+  const card = ({ title: name, value: colors }) => Object.assign(button("pick", "look-choice", lookNode(colors), element("span", "", name)), { choice: { value: colors }, ariaPressed: String(isSame(colors)) });
+  const parts = own.parts.map(({ name, title: said }) => {
+    const dot = element("i", "dot-of");
+    dot.style.setProperty("--color", value[name]);
+    const one = Object.assign(press("part", said), { part: name, color: value[name], ariaHasPopup: "dialog" });
+    one.prepend(dot);
+    return one;
+  });
+  const mine = element("div", own.isChosen ? "look-own chosen" : "look-own", lookNode(value), element("b", "", own.title), element("span", "", ...parts));
+  mine.ariaCurrent = own.isChosen ? "true" : null;
+  return [Object.assign(element("div", "looks", ...choices.map(card), mine), { role: "group", ariaLabel: title })];
+}
+
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
   text: ({ value, kind, to, label = "Change" }) => [...(kind === "long" ? [] : [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? ""))]), ...(to ? [Object.assign(press("go", label), { to })] : [])],
   map: (option) => [mapNode(option)],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   color: dots,
+  palette: looks,
   choice: (option) => [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now, to }) => [...(to ? [Object.assign(button("go", "icon-button", icon("gear", { size: 16 })), { to, title: "Options", ariaLabel: `Options of ${title}` })] : []), ...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   picture: ({ change, remove }) => [...(remove ? [press("remove", remove.label)] : []), ...(change ? [press("picture", "Change")] : [])],
@@ -103,7 +129,7 @@ export function updateOption(node, option) {
 
   if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
-  node.classList.toggle("mapped", option.type === "map");
+  node.classList.toggle("mapped", ["map", "palette"].includes(option.type));
   title.textContent = option.title;
   help.textContent = option.help ?? "";
   written.textContent = option.kind === "long" ? option.value ?? "" : "";
