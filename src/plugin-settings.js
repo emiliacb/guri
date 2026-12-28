@@ -53,8 +53,9 @@ export const pluginSettingsPaths = (guri) => ({
   "DELETE /plugins/:name/keys/:key": {
     by: "owner", params: ["name", "key"], help: "forget the key of a plugin",
     async run({ name, key }) {
-      await guri.setKey(find(keysIn(guri, name), key, "key"), "");
-      return { text: "Forgotten." };
+      const wanted = find(keysIn(guri, name), key, "key");
+      await guri.setKey(wanted, "");
+      return { text: wanted.env && process.env[wanted.env] ? `Forgotten, but ${wanted.env} still gives it.` : "Forgotten." };
     },
   },
 });
