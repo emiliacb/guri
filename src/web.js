@@ -27,7 +27,9 @@ export const json = (body, status = 200) => Response.json(body, { status });
  * @param {object} where the `unix` file, or the `hostname` and the `port`
  * @param {(request: Request, address: string) => Promise<Response>} answer `address` is where the request comes from
  * @param {() => string[]} [proxies] the addresses of the servers that pass requests on, which say for whom in X-Forwarded-For. Anybody
- *   else could write there many addresses, to take the turns of the others to log in. On a file it is this user who asks
+ *   else could write there many addresses, to take the turns of the others to log in. On a file it is this user who asks.
+ *   GURI_PROXIED says that only a proxy that nobody can name reaches the port: with 1 it says for whom in the last address of
+ *   X-Forwarded-For, and with any other value that is the name of its header that does
  */
 export function listen(where, answer, proxies = () => []) {
   return Bun.serve({
@@ -37,7 +39,9 @@ export function listen(where, answer, proxies = () => []) {
       if (Number(request.headers.get("content-length")) > MAX_BODY) return json({ error: "that is too large" }, 413);
       const peer = server.requestIP(request)?.address.replace(/^::ffff:/, "");
       const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1).trim();
-      const response = await answer(request, forwarded && (!peer || proxies().includes(peer)) ? forwarded : peer ?? "this computer");
+      const proxied = process.env.GURI_PROXIED;
+      const named = !peer || proxies().includes(peer) ? forwarded : proxied && (proxied === "1" ? forwarded : request.headers.get(proxied)?.trim());
+      const response = await answer(request, named || (peer ?? "this computer"));
       if (response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0); // Bun closes a connection that is silent for 10 s
       return response;
     },
