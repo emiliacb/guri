@@ -312,3 +312,14 @@ test("Favorites says that it is empty only where the person took it", () => {
   me = { name: "emilia", sidebars: { favorites: [] } };
   expect(heads("left")).toBe("Board Wiki Notes Channels Direct messages");
 });
+
+test("a part without rows keeps its title, and Left and the hints of a part without one say nothing of a title", async () => {
+  me.sidebars.favorites = [];
+  me.sidebars.places = { left: [["channels"]], right: [["favorites"]], hidden: [["agents"], ["direct"], ...VIEWS.map(({ path }) => [path])] };
+  expect([heads("right"), titles("right")]).toEqual(["Favorites", ["Favorites"]]);
+  expect(sides.options("right", "part favorites").flat().map(({ title }) => title)).toContain("To the left sidebar");
+  const { id } = sides.sidebar("left").rows.find(({ title }) => title === "#sales");
+  sides.enter("left", id);
+  sides.press("left");
+  expect([sides.sidebar("left").groups[0].bare, sides.sidebar("left").rows[sides.sidebar("left").chosen].id]).toEqual([true, id]);
+});
