@@ -6,6 +6,12 @@ import { bare, byLevel, whole } from "./places.js";
 import { when } from "./thread.js";
 import { titleOf, viewOf } from "./view.js";
 
+/** What the place of the next message says while there is none. */
+export const NOWHERE = "Choose a place";
+
+/** The only row of a list where nothing fits, so its box does not close. */
+export const NOBODY = { id: "nothing", title: "Nothing has that name", help: "", header: true };
+
 /** The first choice is not one that only writes an operator, unless there is nothing else. */
 const firstOf = (items) => {
   const at = items.findIndex(({ header, writes }) => !header && !writes);
@@ -136,7 +142,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = whole(nameOf(text));
     const operators = stays ? [] : nameItems(text);
     /** Over the field, so the best one is the last: the one next to it. */
-    const upward = (found, created = []) => [...found.slice(0, MOST - created.length).map(itemOf), ...created].reverse();
+    const upward = (found, created = []) => found.length + created.length ? [...found.slice(0, MOST - created.length).map(itemOf), ...created].reverse() : [NOBODY];
     if (over && (!name || text === start && !seeking.turn && !/[@#/]$/.test(name))) {
       return upward(places.filter((one) => !isEnded(one)).toSorted((a, b) => (b.id === here()) - (a.id === here()) || urgency(a) - urgency(b)));
     }
@@ -156,7 +162,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   }
 
   /** The one that Enter takes before the arrows move. */
-  const best = () => seeking.over ? items().length - 1 : firstOf(items());
+  const best = () => seeking.over && !seeking.list ? items().length - 1 : firstOf(items());
 
   /** Asks again if what is looked for changed, and chooses the best one. */
   function follow() {
@@ -178,11 +184,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   };
 
   /** @param {(text: string) => any[]} list */
-  const openList = (list, { hint, heading, isKeys = false }) => begin({ start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys });
+  const openList = (list, { hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over, about });
 
   return {
     asked: () => seeking,
-    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key. */
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key, and `over` the button that it opens over, if it is not alone, with what there is to know `about` it. */
     openList,
     /** Looks for what a channel has inside by its name, in all its levels and also in what is archived. */
     openInside(id) {
@@ -195,9 +201,9 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
      */
     open(given, { stays, missing, pieces = [] } = {}) {
-      const over = given === undefined; // from the name over the field, which is what is written in
+      const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
       const start = given ?? (app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "");
-      begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }) });
+      begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);
     },
@@ -230,11 +236,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const all = items();
       const isOffered = ({ piece, writes } = {}) => Boolean(piece || writes);
       const at = isOffered(all[seeking.chosen]) ? seeking.chosen : lastWord(seeking.text) ? all.findIndex(isOffered) : -1;
-      if (at >= 0) this.finish(at);
+      if (at >= 0) void this.finish(at);
       return at >= 0;
     },
     near(index) { if (seeking && !items()[index]?.header) seeking.chosen = index; },
-    drawer: () => seeking && { items: items(), chosen: seeking.chosen },
+    drawer: () => seeking && { items: items(), chosen: seeking.chosen, about: seeking.about },
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking?.chosen) {
       const mine = seeking;

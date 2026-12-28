@@ -119,7 +119,7 @@ export function createDialogs(navigation, on) {
       const asking = navigation.asking();
       const { items } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
-      const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list ? "list" : question ? "question" : undefined;
+      const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list && !navigation.small().over ? "list" : question ? "question" : undefined;
       if (wanted === open?.what) return open?.dialog.update?.();
       open?.dialog.api.close();
       if (open && !wanted && !navigation.small()) on.close();

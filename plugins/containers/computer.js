@@ -7,7 +7,7 @@
 import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { Fatal, readJson, writeWhole } from "guri";
+import { Fatal, loadHere, readJson, writeWhole } from "guri";
 import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
 
 const BEAT_MS = 15_000;
@@ -62,7 +62,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       let size = 0;
       const last = events.findIndex((one, i) => (size += JSON.stringify(one).length) > MAX_CHARS && i);
       const now = events.slice(0, last < 0 ? undefined : last); // a copy, because more can be said while it goes
-      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
+      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines(), load: await loadHere() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
       return events.length;
@@ -99,7 +99,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   async function listen() {
     const silent = new AbortController();
     const waiting = new Set([...jobs.keys(), ...events.map(({ job }) => job)]);
-    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines() }, silent.signal);
+    const response = await ask("/computers/stream", { token, open, jobs: [...waiting], machines: machines(), load: await loadHere() }, silent.signal);
     let timer;
     const heard = () => {
       clearTimeout(timer);
@@ -116,7 +116,8 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
         rest = parts.pop();
         for (const part of parts.filter((one) => one.startsWith("data: "))) {
           const order = JSON.parse(part.slice(6));
-          if (order.stop) jobs.get(order.stop)?.stop.abort(new Error("it was stopped"));
+          if (order.load) send();
+          else if (order.stop) jobs.get(order.stop)?.stop.abort(new Error("it was stopped"));
           else {
             const done = work(order).finally(() => working.delete(done));
             working.add(done);
@@ -147,7 +148,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
 
   machines(); // the ones that were on when this closed stop after their time
   const beat = setInterval(send, BEAT_MS);
-  stay().finally(() => clearInterval(beat));
+  void stay().finally(() => clearInterval(beat));
   return () => {
     clearInterval(beat);
     closed.abort();

@@ -199,7 +199,7 @@ export function createHosts(guri) {
     /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, if only its commands run there, so its host says no when it asks for it. */
     holds(waiting, working) {
       const wakes = (turn) => {
-        const mine = guri.machines.filter((one) => one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+        const mine = guri.machines.filter((one) => one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person && api.isTheirs(one));
         const isWhole = guri.paths.has(`host/${turn.host}/turn`) && guri.setting("in_machine", guri.channelPath(turn.channel)) === "agent"; // it starts its machine, also if it has none yet
         return isWhole ? !mine.some(({ state }) => state === "on") : mine.some(({ state }) => state !== "on");
       };
@@ -298,10 +298,10 @@ export function hostsPaths(guri) {
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => isMember(who) && ask("wake", {}, who) },
     "agent/machines": {
-      help: "what the machine of each bot does, in each channel and for each person who was not removed. Machine in rows.js says what each one has",
+      help: "what the machine of each bot does, in each channel and for each person, also one who was removed. Machine in rows.js says what each one has",
       async run() {
         const lists = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/list$/.test(path));
-        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat().filter(guri.hosts.isTheirs);
+        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat();
       },
     },
     "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it. It returns `closing` if the gateway is closing", run: async () => {

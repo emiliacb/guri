@@ -38,8 +38,10 @@ Logins and caches at the top of the home, `node_modules` beside a `package.json`
 
 ## Bringing it back
 
-A copy is made a minute after a command, or after the `seconds` of the settings, 600 at most. Another copy is made before an idle computer stops. If it fails, the computer stays on and it is tried again, three times in all, and then it stops without it. It is not made if the gateway is closed at that moment: the computer keeps its disk, and what was written after the last copy is lost if it is deleted. The programs of the agent stop for a moment while the changes are read, unless `pause` is false. The computer of the gateway is never copied. If a copy or a return fails, the person sees one line and the agent goes on.
+A copy is made a minute after a command, or after the `seconds` of the settings, 600 at most. Another copy is made before an idle computer stops. If it fails, the computer stays on and it is tried again, three times in all, and then it stops without it. It is not made if the gateway is closed at that moment: the computer keeps its disk, and what was written after the last copy is lost if it is deleted. The programs of the agent stop for a moment while the changes are read, unless `pause` is false. The computer of the gateway is never copied. If a copy fails, the person sees one line and the agent goes on.
 
 A turn that runs whole in the computer is copied after it, like a command.
 
-A new computer gets the last whole copy before its first command or turn. What is newer in the computer stays, and nothing is deleted. A copy that stops in the middle leaves the one before.
+A new computer gets the last whole copy before its first command or turn. **While it cannot get it, no command nor whole turn runs there**, or what they write would take the place of the old files. It is tried for a minute, and then the command fails and says it to the agent, which can still read and write in the channel. The person sees one line. To go on without the old files, turn off this plugin. A computer that has no copies does not wait.
+
+If the computer already has a newer file with the name of an old one, both stay: the old one goes beside it, like `notes (old).md`, and the person sees which. Nothing is deleted. A copy that stops in the middle leaves the one before.
