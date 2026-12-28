@@ -97,15 +97,13 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
     const { pathname } = new URL(request.url);
     const { method } = request;
     const origin = request.headers.get("origin");
-    const isName = pathname === "/name" && (method === "GET" || method === "OPTIONS");
+    const isName = pathname === "/name" && method === "GET";
     // Another name that points here, or a page of another site, could use what this browser is allowed to reach. A hosting service asks for the health with a name of its own.
     const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || isName || origins.includes(origin));
     const file = known && page && method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
     const code = pathname === "/" && file ? { etag: codeOf(plugins, page), "content-security-policy": policyFor(request) } : {}; // the page asks for it to know if it has to be loaded again
-    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } })
-      : isName && method === "OPTIONS" ? new Response(null, { status: 204, headers: { "access-control-allow-private-network": "true" } }) // Chrome asks before a page of the internet reaches this network
-        : await api(request, from);
+    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } }) : await api(request, from);
     if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;

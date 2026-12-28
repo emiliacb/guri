@@ -73,11 +73,9 @@ test("a page of any other address reads the name of the gateway, and nothing mor
   const allowed = ({ headers }) => [...headers.keys()].filter((name) => name.startsWith("access-control-"));
   const name = await asked("GET", "/name");
   expect([name.status, await name.json(), name.headers.get("access-control-allow-origin"), allowed(name)]).toEqual([200, { name: "Office" }, "*", ["access-control-allow-origin"]]);
-  const before = await asked("OPTIONS", "/name", { "access-control-request-method": "GET", "access-control-request-private-network": "true" });
-  expect([before.status, before.headers.get("access-control-allow-private-network"), allowed(before).toSorted()]).toEqual([204, "true", ["access-control-allow-origin", "access-control-allow-private-network"]]);
   expect(await status(`${guri.url}/name`, { ...from, host: "evil.com" })).toBe(403);
   const token = { authorization: `Bearer ${emilia.token}` };
-  for (const [method, path] of [["GET", "/"], ["GET", "/ui.js"], ["GET", "/health"], ["GET", "/paths"], ["GET", "/channels"], ["GET", "/settings"], ["GET", "/names"], ["GET", "/name/"], ["GET", "/nothing"], ["PUT", "/name"], ["POST", "/name"], ["POST", "/sessions"], ["OPTIONS", "/channels"], ["OPTIONS", "/health"]]) {
+  for (const [method, path] of [["GET", "/"], ["GET", "/ui.js"], ["GET", "/health"], ["GET", "/paths"], ["GET", "/channels"], ["GET", "/settings"], ["GET", "/names"], ["GET", "/name/"], ["GET", "/nothing"], ["PUT", "/name"], ["POST", "/name"], ["POST", "/sessions"], ["OPTIONS", "/name"], ["OPTIONS", "/channels"]]) {
     const response = await asked(method, path, token);
     expect([method, path, response.status, allowed(response)]).toEqual([method, path, 403, []]);
   }
