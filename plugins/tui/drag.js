@@ -25,14 +25,12 @@ export function createDrag({ navigation }) {
   return {
     /** What a side, or the center, has to draw of it. */
     in(where) {
-      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.id : undefined };
+      if (dragged?.favors) return { id: dragged.id, wasPart: dragged.wasPart, over: dragged.line?.where === where ? dragged.line.id : undefined };
       return dragged?.where === where ? dragged : undefined;
     },
     /** What leaving a row there does to the favorites. */
     says: () => dragged?.favors ? "Leave it to have it in your favorites" : dragged?.isOut ? "Leave it to take it out of your favorites" : "",
     part,
-    /** Whether it is a part, also while it would be a row of the favorites. */
-    hasPart: () => Boolean(dragged?.part || dragged?.wasPart),
     /** How many rows a part has while its end is dragged. */
     rowsOf: (id) => dragged?.tall === id ? dragged.rows : undefined,
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
