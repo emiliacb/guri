@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -21,7 +21,7 @@ const MISSING = /no such container|no container with|not found/i; // as docker, 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const OUTSIDE = "GURI_ENV_"; // before each variable until it is inside, because the program of containers would obey a DOCKER_HOST or a PATH
 const DELETED = "the one before was deleted, with its files";
-export const WARNING = "ran an agent as root before, so it is not trusted: remove its container to get a new one, without its files, where no agent was ever root";
+export const WARNING = "ran an agent as root before, and what that one changed can still read the keys that are used there: remove its container to get a new one, without its files, where no agent was ever root";
 /**
  * What makes a user other than root to run what is of an agent, which as root could read any key of its container: the one of the image if it has
  * `node`, or one that is made. It gets the home of root with all that is there, once, so what a container already had goes on at the same paths.
@@ -110,13 +110,13 @@ function up(who) {
         who.signal?.throwIfAborted();
         if (made.code !== 0) throw new Fatal(`the container of ${bot} did not start: ${cut(made.stopped ? `it took more than ${made.stopped} s` : [...new Set([made.errors, started.errors].map((text) => text.trim()))].join("\n"), MAX_ERRORS)}`);
         container.gone = saved && DELETED;
-        if (saved) save(who.dir, memoryOf(who.dir), key, { ...saved, nono: undefined, root: undefined }); // another one, where it did not run yet
+        save(who.dir, memoryOf(who.dir), key, { ...saved, nono: undefined, root: undefined, made: Date.now() }); // another one, where nothing ran yet
         container.note = undefined;
         container.as = undefined;
       }
       remember(who.dir, key, "on"); // also if what comes next fails, so it is stopped when nobody uses it
       if (container.as === undefined) container.as = await userOf(who, name);
-      await tell(who, container, "on", container.gone ?? container.note);
+      await tell(who, container, "on", both(container.gone, container.note));
       return name;
     } catch (error) {
       if (who.signal?.aborted) {
@@ -163,10 +163,7 @@ function rest(who, key) {
 }
 
 /** Runs a script in the container of a bot. If it has to end before its time `stop` runs there, because the one that waits for it here can end alone. */
-async function runThere(who, { script, stop }, { env = {}, input, seconds, maxChars, heard }) {
-  const names = Object.keys(env);
-  const wrong = names.find((name) => !NAME.test(name)); // they go in the script
-  if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
+async function runThere(who, prepare, { input, seconds, maxChars, heard }) {
   const key = keyOf(who);
   const container = containerOf(who.dir, key);
   container.running++;
@@ -176,6 +173,10 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   const over = heard ? who.signal?.stopped ?? who.signal : who.signal; // a turn goes on in its container while the gateway is closed
   try {
     const name = await up(who);
+    const { script, stop, env = {} } = prepare(memoryOf(who.dir).containers[key]); // once it is up, because it can be another one
+    const names = Object.keys(env);
+    const wrong = names.find((one) => !NAME.test(one)); // they go in the script
+    if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
     const { as } = container;
     const user = as ? ["-u", as.user] : [];
     end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", ...user, name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
@@ -197,23 +198,26 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
 
+/** Whether nono ran in a container, of which the computer of a person is told by its gateway: `told` is when the one where it ran was made. */
+const ranThere = (saved, told) => Boolean(saved?.nono || (told && (told === true || told === saved?.made)));
+
 /** host/containers/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
   const { env, input, seconds, maxChars } = program;
-  // Until nono worked there, a program that gets a key runs from anywhere, as without it. A computer of a person is told by its gateway.
-  const nono = Boolean(program.ran || memoryOf(who.dir).containers[keyOf(who)]?.nono);
-  const { code, began, ...ran } = await runThere(who, scriptOf(program, undefined, true, nono), { env, input, seconds, maxChars });
+  const script = (saved) => ({ ...scriptOf(program, undefined, ranThere(saved, program.ran)), env });
+  const { code, began, ...ran } = await runThere(who, script, { input, seconds, maxChars });
   return ran.stopped ? ran : ranOf(ran, code, began, seconds);
 }
 
 /** host/containers/turn. Runs a program without a limit of time, and gives guri each line that it writes, with agent/heard. */
-export async function turn({ command, listener, heard, ran: before }, who) {
+export async function turn({ command, listener, heard, ran: told }, who) {
   let sent = Promise.resolve();
   heard ??= (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost. A computer of a person brings its own `heard`
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   const script = `${WORKSPACE}; echo $$ > ${pid}; exec ${command.map(quote).join(" ")}`;
-  const nono = before || memoryOf(who.dir).containers[keyOf(who)]?.nono; // then a turn does not go on without it, whatever fails
-  const ran = await runThere(who, { script, stop: `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"` }, { env: { GURI_NONO: nono ? "ran" : "" }, heard, seconds: undefined, maxChars: MAX_ERRORS });
+  const stop = `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"`;
+  // Where nono ran a turn does not go on without it, whatever fails.
+  const ran = await runThere(who, (saved) => ({ script, stop, env: { GURI_NONO: ranThere(saved, told) ? "ran" : "" } }), { heard, seconds: undefined, maxChars: MAX_ERRORS });
   await sent;
   return ran;
 }
@@ -234,7 +238,7 @@ export async function note({ text, ran }, who) {
   const saved = memory.containers[key];
   if (ran && saved && !saved.nono) save(who.dir, memory, key, { ...saved, nono: true });
   container.note = text || container.note; // a turn without nono can leave a program that runs, so it is said until the container stops
-  if (container.now?.state === "on") await tell(who, container, "on", container.gone ?? container.note);
+  if (container.now?.state === "on") await tell(who, container, "on", both(container.gone, container.note));
 }
 
 /** containers/reset. The ones that are on are stopped first, because nobody else does it once they are forgotten. */
@@ -269,7 +273,7 @@ export function list(_, who) {
     const [bot, channel, person] = key.split("/");
     const doing = container.now ?? saved[key];
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
-    return { bot, channel: Number(channel), person, ...doing, until, warning: saved[key]?.root ? WARNING : undefined };
+    return { bot, channel: Number(channel), person, ...doing, until, made: saved[key]?.made, warning: saved[key]?.root ? WARNING : undefined };
   });
 }
 

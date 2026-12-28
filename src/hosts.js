@@ -9,7 +9,7 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
-import { heardPath } from "./outside.js";
+import { heardPath, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const HERE = "here";
@@ -198,9 +198,9 @@ export function hostsPaths(guri) {
 
   return {
     "program/run": {
-      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
-      /** `Program` in gateway.js says what it takes. */
-      run: (program, who) => ask("run", program, who),
+      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?", "own?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
+      /** `Program` in gateway.js says what it takes. The host of a machine where nono ran puts `under` before all that is not `own`. */
+      run: ({ own, under, ...program }, who) => ask("run", own ? program : { ...program, under: underOf(guri) }, who),
     },
     "program/turn": {
       by: "plugin", params: ["command", "listener"], help: "run the program that does a whole turn of a bot, in the host of its turn",

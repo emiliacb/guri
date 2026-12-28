@@ -188,7 +188,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
  *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
- *     credential?: { env: string, base: string, upstream: string, header: string, format: string } } }} Whole
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -961,5 +961,6 @@ export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadOf } from "./load.js";
+export { both } from "./machines.js";
 export { CLEAN, WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, readJson, writeWhole };

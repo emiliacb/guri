@@ -43,6 +43,10 @@ const listens = (port) => new Promise((done) => {
   });
 });
 
+/** One that can pass, like a network that is down: the next try of the turn can go. */
+const passing = (message) => Object.assign(new Error(message), { passing: true });
+const failed = ({ message }) => { throw passing(`nono could not be downloaded: ${message}`); };
+
 /** The program of the release, in `out`, from a file that is kept in `dir` and checked each time. */
 async function take({ url, dir, files }, out) {
   const file = files[`${process.platform}-${process.arch}`];
@@ -52,9 +56,9 @@ async function take({ url, dir, files }, out) {
   chmodSync(dir, 0o700); // it fails if it is of another user
   const archive = join(dir, name);
   if (!existsSync(archive) || sha256(readFileSync(archive)) !== wanted) {
-    const response = await fetch(url + name, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
-    if (!response.ok) throw new Error(`nono could not be downloaded: ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const response = await fetch(url + name, { signal: AbortSignal.timeout(DOWNLOAD_MS) }).catch(failed);
+    if (!response.ok) throw (response.status >= 500 || response.status === 429 ? passing : Error)(`nono could not be downloaded: ${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer().catch(failed));
     if (sha256(bytes) !== wanted) throw new Error("what was downloaded is not the nono that was expected");
     const partial = `${archive}.${process.pid}.new`; // two turns can download it at once
     writeFileSync(partial, bytes);
@@ -104,11 +108,11 @@ async function start(release, folder) {
     wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
     /**
      * Starts the proxy of a model. The key goes to it in its environment, never in its arguments.
-     * @param {{ upstream: string, header: string, format: string }} credential
+     * @param {{ upstream: string, header: string, format: string, paths: string[] }} credential `paths` are all that the key is for
      * @returns {Promise<{ url: string, substitute: string }>}
      */
-    async proxy({ upstream, header, format }, key) {
-      const endpoint_rules = ["/v1/messages", "/v1/messages/**"].map((path) => ({ method: "POST", path })); // nothing of the account of its owner
+    async proxy({ upstream, header, format, paths }, key) {
+      const endpoint_rules = paths.map((path) => ({ method: "POST", path }));
       const path = profile("proxy", { network: { credentials: ["model"], custom_credentials: { model: { upstream, credential_key: "env://GURI_MODEL_KEY", env_var: "GURI_MODEL_TOKEN", inject_header: header, credential_format: format, endpoint_rules } } } });
       const port = await freePort();
       const substitute = `guri-${randomBytes(24).toString("hex")}`;
@@ -132,7 +136,8 @@ async function start(release, folder) {
 
 /**
  * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. What it throws says
- * `broken` if nothing has to run: as root, and where it `ran` before, because something stopped it, maybe the agent itself.
+ * `broken` if nothing has to run: as root, and where it `ran` before, because something stopped it, maybe the agent itself. And `passing`
+ * if to try again can help.
  * @param {typeof RELEASE} release
  * @param {boolean} [ran] as the gateway keeps it, because the machine loses its files of `/var/tmp` when it stops
  */
@@ -143,6 +148,6 @@ export async function protect(release, folder, ran) {
     return await start(release, folder);
   } catch (error) {
     if (!ran) throw error;
-    throw Object.assign(new Error(`nono ran in this machine before and does not now, so nothing runs in it: ${error.message}`), { broken: true });
+    throw Object.assign(new Error(`nono ran in this machine before and does not now, so nothing runs in it: ${error.message}`), { broken: true, passing: error.passing });
   }
 }

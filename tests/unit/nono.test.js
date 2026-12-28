@@ -49,7 +49,7 @@ test("only the release with its hash runs, and what it wraps has its own home", 
 test("the proxy gets the key in its environment, and gives a substitute", async () => {
   const { release, ran } = open();
   const guard = await protect(release, newFolder());
-  const { url, substitute } = await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}" }, "real-key");
+  const { url, substitute } = await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}", paths: ["/v1/messages"] }, "real-key");
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/model$/);
   const line = ran().split("\n").find((one) => one.startsWith("proxy"));
   expect(line).toContain(`updates=1 key=real-key pass=${substitute}`);
@@ -79,6 +79,33 @@ test("where it ran before and does not now, it says that it is broken", async ()
   await expect(protect(release, newFolder())).rejects.not.toMatchObject({ broken: true });
   await expect(protect(release, newFolder(), true)).rejects.toMatchObject({ broken: true, message: expect.stringContaining("no Landlock here") });
 });
+
+test("a download that fails where nono ran before can pass, and nothing runs meanwhile", async () => {
+  const { release } = open();
+  const down = { ...release, dir: newFolder(), url: "http://127.0.0.1:1/" };
+  await expect(protect(down, newFolder(), true)).rejects.toMatchObject({ broken: true, passing: true });
+  nono.break();
+  await expect(protect(release, newFolder(), true)).rejects.toMatchObject({ broken: true, passing: undefined });
+});
+
+test("a turn whose download of nono fails where it ran before is tried again, and then goes on", async () => {
+  nono = openNono();
+  boat = openBoat();
+  Object.assign(RELEASE, nono.release);
+  const guri = turnOn(boat);
+  provider.answers = [[["bash", { command: "true" }]], "done"];
+  await say(guri, "@guri hello");
+  Object.assign(RELEASE, { dir: newFolder(), url: "http://127.0.0.1:1/" });
+  const notices = [];
+  guri.onNotice = (_, text) => notices.push(text);
+  provider.answers = ["done again"];
+  const again = say(guri, "@guri again");
+  await until(() => notices.some((text) => text.includes("could not be downloaded")), "it is said", 20_000);
+  expect(provider.answers).toHaveLength(1); // nothing was asked of the model meanwhile
+  Object.assign(RELEASE, nono.release);
+  expect(await again).toBe("done again");
+  close(guri);
+}, 40_000);
 
 test("the gateway keeps that nono ran in a machine, also when it loses its files and guri is opened again", async () => {
   nono = openNono();
@@ -121,7 +148,7 @@ test("the proxy ends when who started it is killed", async () => {
   const { release, ran, proxying } = open();
   const script = `const { protect } = await import("${join(import.meta.dir, "../../src/nono.js")}");
 const guard = await protect(${JSON.stringify(release)}, "${newFolder()}");
-await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}" }, "real-key");
+await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}", paths: ["/v1/messages"] }, "real-key");
 setInterval(() => {}, 1_000);`;
   const holder = Bun.spawn([process.execPath, "-e", script], { env: process.env });
   await until(() => ran().includes("pid=") && proxying());
@@ -132,7 +159,7 @@ setInterval(() => {}, 1_000);`;
 test("a proxy that does not listen yet ends too", async () => {
   const { release, ran, proxying } = open({ slow: true });
   const guard = await protect(release, newFolder());
-  const starting = guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}" }, "real-key");
+  const starting = guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}", paths: ["/v1/messages"] }, "real-key");
   await until(() => ran().includes("pid="));
   guard.close();
   await expect(starting).rejects.toThrow("does not start");
@@ -149,6 +176,7 @@ test("a turn of a machine where nono stopped working ends once, and says why", a
   nono.break();
   provider.answers = ["not this"];
   expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  expect(JSON.stringify(guri.machines)).not.toContain("The keys are not hidden"); // nothing runs, so it is not said
   close(guri);
 }, 30_000);
 

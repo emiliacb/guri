@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, loadOf, quote, scriptOf } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -318,7 +318,7 @@ async function start(who, machine, ttlSeconds) {
         const until = stopAt();
         remember(who, box.id, until);
         Object.assign(machine, { id: box.id, known: true, until, resumed: undefined });
-        await tell(who, machine, "on", { text: machine.gone ?? machine.note });
+        await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
         return box.id;
       }
       if (!box) doing = "starting";
@@ -326,7 +326,7 @@ async function start(who, machine, ttlSeconds) {
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
       if (state === "archived") machine.note = undefined;
-      await tell(who, machine, doing, { text: machine.gone ?? machine.note });
+      await tell(who, machine, doing, { text: both(machine.gone, machine.note) });
       if (!box) {
         machine.known = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
@@ -378,7 +378,7 @@ async function up(asker, seconds, again) {
   const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle * 0.9) * 1_000; // so each command does not have to ask for more time
     if (!again && machine.known && machine.until > enough) {
-      await tell(who, machine, "on", { text: machine.gone ?? machine.note }); // the last time that it was looked at can have failed
+      await tell(who, machine, "on", { text: both(machine.gone, machine.note) }); // the last time that it was looked at can have failed
       return machine.id;
     }
     try {
@@ -454,7 +454,7 @@ export async function note({ text, ran }, who) {
   const saved = memory.machines[key];
   if (ran && saved && !saved.nono) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
   machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
-  if (machine.now?.state === "on") await tell(who, machine, "on", { text: machine.gone ?? machine.note });
+  if (machine.now?.state === "on") await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
 }
 
 /** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
@@ -488,7 +488,7 @@ export async function status({ load }, who) {
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(`${CLEAN}\n${LOAD}`)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
     const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
     return { bot, channel, person, ...loadOf(ran?.output) };
   }));
@@ -511,7 +511,7 @@ async function runThere(program, who) {
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(program.seconds, MAX_SECONDS);
   const nono = Boolean(memoryOf(who.dir).machines[keyOf(who)]?.nono); // until it worked there, a program that gets a key runs from anywhere, as without nono
-  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, true, nono);
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, nono);
   const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
