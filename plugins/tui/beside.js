@@ -1,4 +1,6 @@
 /** The data of the row of a view that is open, next to its conversation. */
+import { monthOf, pickedIn, stepped } from "guri/ui";
+import { calendarRows } from "./filters.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow, moveIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
@@ -8,6 +10,7 @@ const NAMES = 9; // columns of the name of a fact
 const SPLIT = 72; // columns from which the data of an open row is beside its conversation
 const BESIDE = 32;
 const AREA = 6; // rows of a long field
+const MONTH = 12; // the least rows where a month is seen with its field
 const WHEEL_ROWS = 3;
 
 /** @type {WeakMap<object, { of: string, top: number, most: number, room: number }>} where the data of each center is scrolled to */
@@ -44,8 +47,9 @@ const capital = (word) => word[0].toUpperCase() + word.slice(1);
 /**
  * Where the data goes: beside the conversation, which takes what is left, or over it where there is no room.
  * @param {any} center createCenter() of the navigation
+ * @param {{ left: number, width: number, line: any, redraw: () => void, write: (text: string) => void }} on `write` puts another text in the small field
  */
-export function placeBeside(center, { left, width, line, redraw }) {
+export function placeBeside(center, { left, width, line, redraw, write }) {
   const open = center.beside();
   const isBeside = Boolean(open) && width >= SPLIT;
   const asked = center.naming();
@@ -55,7 +59,7 @@ export function placeBeside(center, { left, width, line, redraw }) {
   const at = scrolls.get(center);
   if (open) at.room = wide - 2;
   const about = (height) => !open || height <= 0 ? [] : inSight(at, besideRows(open, wide, {
-    chosen: center.chosen(), line, height, asked: asked?.fields ? asked : undefined,
+    chosen: center.chosen(), line, height, write, redraw, asked: asked?.fields ? asked : undefined,
     run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.back(); redraw(); },
   }), height, wide);
   return {
@@ -73,12 +77,18 @@ export function placeBeside(center, { left, width, line, redraw }) {
   };
 }
 
+/** The month of the time that is written, where a click chooses another day. */
+function monthRows(written, write, redraw) {
+  const [day, time] = pickedIn(written);
+  return calendarRows({ ...monthOf(day, { from: day }), pick: (one) => write(`${one} ${time}`), turn: (by) => write(stepped(`${day} ${time}`, "Month", by)) }, redraw);
+}
+
 /**
  * @param {any} open what createCenter() has in beside()
- * @param {{ chosen: any, run: (id: string, key?: string) => void, leave: () => void, asked?: { hint: string, long?: boolean }, line: any, height: number }} on `asked` is the small field while it asks for a field of an action, and `line` what is written there
+ * @param {{ chosen: any, run: (id: string, key?: string) => void, leave: () => void, asked?: { hint: string, long?: boolean, time?: boolean }, line: any, height: number, write: (text: string) => void, redraw: () => void }} on `asked` is the small field while it asks for a field of an action, and `line` what is written there
  * @returns the rows, and in `field` the first and the last one of what is being written
  */
-function besideRows({ about, groups, actions, hides }, width, { chosen, run, leave, asked, line, height }) {
+function besideRows({ about, groups, actions, hides }, width, { chosen, run, leave, asked, line, height, write, redraw }) {
   const room = width - 2;
   const acts = [[]];
   for (const { title, key } of actions) {
@@ -93,8 +103,9 @@ function besideRows({ about, groups, actions, hides }, width, { chosen, run, lea
     ...acts.map((row) => rowOf(" ", ...row.flatMap((one, i) => [...(i ? ["  "] : []), one]))),
   ];
   const written = !asked ? [] : asked.long ? areaRows(line, room, Math.max(1, Math.min(AREA, height - 4))) : [lineRow(line, room, "")];
-  const field = asked && [top.length + 1, top.length + 1 + written.length];
-  if (asked) top.push("", paint(36, ` ${asked.hint}`), ...written.map((row) => ` ${row}`));
+  const month = asked?.time ? ["", ...monthRows(line.text, write, redraw)] : [];
+  const field = asked && [top.length + 1, top.length + 1 + written.length + (height > MONTH ? month.length : 0)];
+  if (asked) top.push("", paint(36, ` ${asked.hint}`), ...written.map((row) => ` ${row}`), ...month);
   return { field, rows: [
     ...top,
     ...(hides ? ["", ...wrap("Not all of this channel is shown.", room).map((row) => ` ${paint(90, row)}`), rowOf(" ", { text: paint(chosen === "whole" ? 7 : 4, "Show the whole channel"), run: () => run("whole") })] : []),

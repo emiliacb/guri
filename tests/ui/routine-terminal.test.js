@@ -5,7 +5,7 @@ import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
-const { chooses, press, seen, sees } = terminal;
+const { chooses, click, press, seen, sees } = terminal;
 
 const routine = () => guri.find("c.path = ?", "routines").findLast(({ content }) => content.every);
 const text = "@guri water the plants\nand feed the cat";
@@ -52,6 +52,14 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
   await press(UP);
   await until(() => dayOf() !== day, () => seen());
   await press(DOWN);
+  await until(() => dayOf() === day, () => seen());
+  const month = /Mo Tu We Th Fr Sa Su/;
+  expect(seen()).toMatch(month);
+  const other = day === "15" ? "16" : "15";
+  await click(other, { after: "Mo Tu We" });
+  await until(() => dayOf() === other, () => seen());
+  expect(seen().split(`-${other} `)).toHaveLength(2); // only in its field, and not where a page gets its name
+  await click(String(Number(day)).padStart(2), { after: "Mo Tu We" });
   await until(() => dayOf() === day, () => seen());
   await press("\r");
   await sees("How often");

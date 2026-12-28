@@ -289,7 +289,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       return show();
     }
     const sidebar = taken("left");
-    const data = placeBeside(center, { left: sidebar, width: columns - sidebar - taken("right"), line, redraw });
+    const data = placeBeside(center, { left: sidebar, width: columns - sidebar - taken("right"), line, redraw, write: (text) => { line = { text, at: text.length }; } });
     const { left, width } = data;
     const height = stdout.rows || 24;
     const work = app.work(state.channel);
