@@ -35,17 +35,17 @@ impl Drawing<'_> {
             made = made.child(rune::col().key("centre").pin(room(left), Some(0.0), room(right), Some(0.0)).children(inside));
         }
         if places.sides.iter().any(|side| side.over) {
-            made = made.child(rune::el().key("veil").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(Color::srgb(0).alpha(0.32)).live_opacity(&places.veil).inert());
+            made = made.child(rune::el().key("veil").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(Color::srgb(0).alpha(0.32)).live_opacity(&places.veil).paint_order(2).inert());
         }
         if let Some(behind) = child(node, "behind") {
             made = made.child(self.node(behind));
         }
         for (i, side) in places.sides.iter().enumerate() {
             let Some(tree) = &side.tree else { continue };
-            let made_side = self.node(tree).live_offset(&side.out_at).paint_order(if side.over { 2 } else { 1 });
+            let made_side = self.node(tree).live_offset(&side.out_at).paint_order(if side.over { 3 } else { 1 });
             made = made.child(if i == 0 { made_side.pin(Some(0.0), Some(0.0), None, Some(0.0)) } else { made_side.pin(None, Some(0.0), Some(0.0), Some(0.0)) });
         }
-        made.children(places.flies.iter().map(|fly| self.fly(fly).paint_order(3)))
+        made.children(places.flies.iter().map(|fly| self.fly(fly).paint_order(4)))
     }
 
     /// The button that a header starts with, which is on the line of the conversation, and after the buttons of the window.
