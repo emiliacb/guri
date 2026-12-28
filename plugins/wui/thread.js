@@ -144,12 +144,12 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   }
 
   /** @param {any} [lost] the key to draw around, when the bar was taken to where nothing is drawn */
-  function update(lost) {
+  function update(lost, toEnd) {
     const doing = app.work(state.channel);
     const same = shown === state.channel;
     if (!same) drawn.leave();
     // With something below that is not here yet, its end is not the end of the conversation.
-    const place = same && lost === undefined && (state.scroll > AT_END || app.hasNewer(state.channel)) ? anchor() : undefined;
+    const place = same && !toEnd && lost === undefined && (state.scroll > AT_END || app.hasNewer(state.channel)) ? anchor() : undefined;
     const chosen = navigation.center.chosen();
     const picked = chosen?.startsWith("message ") ? Number(chosen.slice(8)) : undefined;
     const isFound = found !== navigation.center.found();
@@ -265,7 +265,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   latest.addEventListener("click", async () => {
     await app.latest(state.channel);
     state.scroll = 0;
-    update();
+    update(undefined, true); // without a gateway it is the end of what there is
   });
   thread.addEventListener("focusin", ({ target }) => {
     const stuck = target.matches(":focus-visible") && target.closest(".message.stuck");

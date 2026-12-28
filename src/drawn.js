@@ -3,7 +3,7 @@
  * The browser loads this file too.
  */
 
-export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one or the last one
+const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one or the last one
 const MOST = 2 * PAGE; // how many are drawn at once: more at one end take as many from the other
 
 /** From which to which one of the ids, that go up, are drawn: `size` of them up to `until`, or the last ones. */
@@ -45,7 +45,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
   return {
     /** The conversation that is on the screen from now on, at its end. */
     of(id) {
-      [channel, size, until] = [id, PAGE, undefined];
+      [channel, size, until, refused] = [id, PAGE, undefined, undefined];
       return id;
     },
     slice,
@@ -101,7 +101,9 @@ export function createDrawn({ app, redraw, center, beside, end }) {
     },
     /** Shows the end of the conversation. */
     async toEnd() {
-      await app.latest(channel);
+      const here = channel;
+      await app.latest(here);
+      if (channel !== here) return;
       [size, until] = [PAGE, undefined];
       redraw();
       end();
