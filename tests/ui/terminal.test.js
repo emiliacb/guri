@@ -77,9 +77,8 @@ test("the search is over the conversation, and the person is a row of the sideba
   await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
-  await chooses("Settings");
   await sees("Log out");
-  await press("\r");
+  await press(ESCAPE, "\x14");
   await sees("Escape goes to the conversation");
   await press(ESCAPE);
   await sees("#terminal");

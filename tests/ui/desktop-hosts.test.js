@@ -13,7 +13,7 @@ addPlugin(dir, "shut", 'export const run = () => ({ output: "", errors: "", code
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
 const { key, press, sees, shown, write, nodes } = desktop;
-const runsIn = (place) => until(() => nodes().some(({ label }) => label === `Runs in ${place}`), `it runs in ${place}`);
+const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto. ", "") === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
