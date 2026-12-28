@@ -34,7 +34,8 @@
 [data-by="keys"] :is(.menu, .popup, .dialog, .backdrop), .words { transition-duration: 0ms !important; }
 
 .menu { min-width: 200px; max-width: min(300px, 100vw - 16px); max-height: var(--available-height); overflow: hidden auto; padding: 5px; }
-.label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
+:is(.label, .explains) { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
+.explains { max-width: 260px; margin: 0; line-height: 1.4; }
 .item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 9px; border-radius: var(--corner-small); outline: 0; }
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,7 +71,7 @@
 .pieces { display: contents; }
 .piece { display: inline-flex; align-items: center; gap: 4px; height: 24px; max-width: 100%; padding: 0 6px 0 8px; border-radius: var(--corner-small); background: var(--hover); color: var(--text); font-size: 13px; }
 .piece span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.piece:hover { background: var(--selected); }
+@media (hover: hover) and (pointer: fine) { .piece:hover { background: var(--selected); } }
 .piece .icon:last-child { color: var(--quiet); }
 /* The operators are a row of pieces over what is found, and not one more list after it. */
 .with-operators { display: flex; flex-wrap: wrap; align-content: start; column-gap: 4px; }
@@ -218,11 +219,17 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 }
 
 [data-phone] {
+  .select select { height: 44px; }
+  .option, .seek .small, .over .seek { min-height: 44px; }
+  .options .operator { min-width: 44px; justify-content: center; }
+  .toast .icon-button { --icon-button: 44px; }
+  .did, .away { height: 52px; }
+  .did button, .away button { height: 44px; }
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
   .item.marked { padding-left: 42px; }
   .marked ui-menu-item-indicator { left: 14px; }
-  .label { padding: 6px 14px; }
+  :is(.label, .explains) { padding: 6px 14px; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
