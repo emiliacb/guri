@@ -20,6 +20,8 @@ beforeAll(async () => {
   await desktop.open();
   await desktop.login();
   await press("#terminal");
+  for (const path of ["terminal", "sales"]) guri.attention.setLevel("guri", guri.channelId(path), "all"); // the computer is seen with nobody named
+  guri.onChange();
 });
 afterAll(() => desktop.stop());
 
@@ -45,22 +47,32 @@ test("where it runs is next to where they write, only when there is more than on
   await until(() => !shown().includes("Near computer"), "the other one");
 });
 
-test("on the home it is seen with no place picked, and what is chosen there goes with the place", async () => {
+test("each one is written over its own name in the bar", async () => {
+  for (const [which, name] of [["place", "terminal"], ["host", "Far server"]]) {
+    await press(which);
+    const find = (key) => nodes().find((node) => node.key === key);
+    expect([find(which).expanded, find(`value of ${which}`).s.replaceAll("\xa0", " "), find("find").value, find("writing").over.key]).toEqual([true, name, name, `value of ${which}`]);
+    await key("escape");
+    expect(find(which).expanded).toBe(false);
+  }
+});
+
+test("on the home it is seen once an agent is going to work, and what is chosen there goes with the message", async () => {
   guri.create("plans", "emilia");
   await press("home");
   await desktop.isHome();
-  await runsIn("Far server");
-  await press("host");
-  await press("Near computer");
-  await runsIn("Near computer");
+  expect(nodes().some(({ key }) => key === "host")).toBe(false);
   await press("place");
   await write("plans");
   await key("enter");
   await desktop.isHome();
+  await write("@guri from the home");
+  await runsIn("Far server");
+  await press("host");
+  await press("Near computer");
   await runsIn("Near computer");
-  await write("from the home");
   await key("enter");
-  await until(() => guri.find("m.author = 'emilia' AND m.content ->> '$.text' = 'from the home'").at(-1)?.content.host === "near", "it was sent there");
+  await until(() => guri.find("m.author = 'emilia' AND m.content ->> '$.text' = '@guri from the home'").at(-1)?.content.host === "near", "it was sent there");
   await press("#terminal");
 });
 

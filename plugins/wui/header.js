@@ -139,7 +139,7 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
         ...(wants ? [Object.assign(element("span", "", wants), { title: wants })] : []),
         ...(asked ? [Object.assign(button("up", "up", asked.title), { channel: asked.id })] : []),
       );
-      document.title = said ? `${said} · guri` : "guri";
+      document.title = [said, app.name ?? "guri"].filter(Boolean).join(" · ");
     },
   };
 }

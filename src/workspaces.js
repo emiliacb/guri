@@ -5,7 +5,7 @@
  * of the system, by the address of its workspace and by the screen.
  */
 import { join } from "node:path";
-import { UNSAFE, connect, isSafe, nameFor, tellApart, whereOf } from "./client.js";
+import { UNSAFE, connect, isSafe, nameFor, ownName, tellApart, whereOf } from "./client.js";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { invitationOf } from "./secrets.js";
@@ -13,7 +13,7 @@ import { invitationOf } from "./secrets.js";
 const FILE = "workspaces.json";
 const HEALTH_MS = 5_000;
 
-/** @typedef {{ name: string, address: string, person?: string }} Workspace `address` is an origin, or the path of the file of a gateway of this computer */
+/** @typedef {{ name?: string, address: string, person?: string }} Workspace `name` is what its gateway calls itself, and `address` is an origin, or the path of the file of a gateway of this computer */
 
 /** The origin of what a person wrote, which can come without its https. */
 function originOf(text) {
@@ -35,7 +35,7 @@ async function reach(address) {
   if (response.status >= 500) fail(silent); // a proxy whose gateway is not there
   const { ok, name } = await response.json().catch((error) => error instanceof SyntaxError ? {} : fail(silent));
   if (ok !== true) fail(`there is no guri at ${address}`);
-  return { name: name || undefined };
+  return { name: ownName(name) };
 }
 
 /**
@@ -53,9 +53,20 @@ export function createWorkspaces(dir, secrets, screen) {
   const attempt = (what) => what().catch((error) => console.error(`the keychain: ${error.message}`));
 
   const api = {
-    reach,
+    /** As reach(), and keeps the name that it gives. */
+    async reach(address) {
+      const found = await reach(address);
+      api.named(address, found.name);
+      return found;
+    },
+    /** What a gateway calls itself now. One that is not in the list is not put there, because the person can have left it meanwhile. */
+    named(address, name) {
+      const { list } = read();
+      const at = list.findIndex((one) => one.address === address);
+      if (at >= 0 && list[at].name !== name) save({ list: list.with(at, { ...list[at], name }) });
+    },
     /** With the names as they are read. */
-    list: () => tellApart(read().list),
+    list: () => tellApart(read().list.map((one) => ({ ...one, name: one.name ?? nameFor(one.address) }))),
     /** The one that this screen had in front, if it had one. */
     front() {
       const { list, front } = read();
@@ -68,11 +79,11 @@ export function createWorkspaces(dir, secrets, screen) {
       keep: (token) => attempt(() => secrets.set({ ...placeOf(address), value: token })),
       forget: () => attempt(() => secrets.delete(placeOf(address))),
     }),
-    /** Keeps one, in its place if it was there. @param {{ name?: string, address: string, person?: string }} workspace without a name it keeps the one that it had */
+    /** Keeps one, in its place if it was there. @param {Workspace} workspace */
     put({ address, name, ...more }) {
       const { list } = read();
       const at = list.findIndex((one) => one.address === address);
-      const one = { ...list[at], name: name ?? list[at]?.name ?? nameFor(address), address, ...more };
+      const one = { ...list[at], name, address, ...more };
       save({ list: at < 0 ? [...list, one] : list.with(at, one) });
     },
     /** One place before or after. @param {1 | -1} step */
@@ -89,17 +100,9 @@ export function createWorkspaces(dir, secrets, screen) {
     async find(text) {
       const address = originOf(text.match(/https?:\/\/[^\s#]+(?=\/?#invite=)/i)?.[0] ?? text.trim());
       const code = /#invite=/i.test(text) ? invitationOf(text, { url: address }) : undefined;
-      const { name = nameFor(address) } = await reach(address);
+      const { name } = await reach(address);
+      if (code) await connect(whereOf(address)).call("POST /invites/read", { code }); // one that is not valid stops here, before it takes the place of a session
       return { name, address, code };
-    },
-    /** Logs in to one that find() gave, and keeps it with its session. */
-    async add({ name, address, code }, { person, password, device }) {
-      const gateway = connect(whereOf(address));
-      if (code) await gateway.call("PUT /agents/:name/password", { name: person, password, code });
-      const { token } = await gateway.call("POST /sessions", { name: person, password, device });
-      await api.session(address).keep(token);
-      api.put({ name, address, person });
-      return token;
     },
     /** Takes it out of the list and closes its session in this screen. The account stays there. @returns {Promise<{ closed: Promise<boolean> }>} once it is out, with whether its gateway answered: if not, the session is still open there */
     async leave(address) {

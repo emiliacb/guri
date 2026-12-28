@@ -121,7 +121,7 @@ test("in the window it is the same", async () => {
   await write("from the window");
   await desktop.press("send");
   await until(() => focus() === "find", "the place has the keys");
-  expect(nodes().find((node) => node.key === "find").label).toBe("A channel is missing");
+  expect(nodes().find((node) => node.key === "find")).toMatchObject({ label: "A channel is missing", color: "bad" });
   expect(text("draft")).toBe("from the window");
   await key("escape");
   await until(() => focus() === "draft", "the text has them again");
@@ -229,8 +229,8 @@ test("in the terminal the field stays with a name that nobody has, and with few 
   await terminal.sees("Enter goes");
   await terminal.press("@nobody");
   await terminal.sees("Nothing has that name");
-  expect(terminal.seen()).toContain("│ @nobody");
+  expect(terminal.seen().split("\n").at(-1)).toContain("@nobody ▴");
   terminal.screen.terminal.resize(100, 6);
-  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody") && !row.includes("│ @nobody │")), "only the field");
+  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody ▴")), "the field");
   await terminal.press("\x1b");
 });

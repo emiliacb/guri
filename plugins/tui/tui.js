@@ -78,7 +78,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const undo = createUndo(redraw, () => navigation.parts.places());
   const readPicture = (written) => image(imagePath(written));
   const navigation = createNavigation({
-    comparesTexts: true,
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app, sends: () => long.toEnd(),
     adds: () => [
@@ -282,7 +281,12 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const computer = app.computer();
     const field = small?.place && !small.over && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
-    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation);
+    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation, (over, most, sign = "") => {
+      if (small?.over !== over) return undefined;
+      const before = /^([@#]|$)/.test(line.text) ? "" : sign; // one that is written takes its place
+      const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
+      return paint(36, before) + paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint));
+    });
     const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
@@ -295,9 +299,11 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const { items, chosen, about } = navigation.drawer();
     const marked = selection.text();
     const [asks, telling] = view ? [] : [navigation.question.shown(), navigation.telling.shown()];
-    const failure = state.notice && !app.link ? wrap(clean(state.notice).replace(/\n/g, " "), width).slice(0, NOTICE_ROWS).map((row) => paint(31, row)) : [];
+    const again = app.link ? [] : rail.retry(state.notice); // what did not answer is said next to its Retry
+    const failure = state.notice && !app.link ? wrap(clean(state.notice).replace(/\n/g, " "), width - Bun.stringWidth(textOf(rowOf(...again)))).slice(0, NOTICE_ROWS).map((row) => paint(31, row)) : [];
+    if (again.length) failure.push(rowOf(failure.pop(), ...again));
     const free = Math.max(0, height - size - 3 - failure.length - quoted.length - pieces.length);
-    const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { about, pick: navigation.pick, move: (step) => moveChosen(chosen, step) }, small?.over && ((columns) => paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint)))) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { about, pick: navigation.pick, move: (step) => moveChosen(chosen, step) }, Boolean(small?.over)) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
     options.push(...failure, ...quoted, ...pieces);
     moves = computer?.moves;
     // why it did not start is read only here, so all of it is
@@ -351,7 +357,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
-    else if (rail.retry(state.notice).length) status.push(...rail.retry(state.notice).slice(1)); else {
+    else {
       const said = computer && !view && !did ? short(clean([...(computer.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
       if (said) status.push(paint(90, said), "  ");
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
