@@ -16,7 +16,7 @@ function wiki(texts, open = 1) {
   const list = () => Object.keys(texts).map((title, i) => ({ title, channel: i + 1, link: title.toLowerCase(), version: texts[title], also: title === "A" ? ["old"] : [], where: "" }));
   app.change = () => { app.pages = [...list(), { title: "Secret", channel: 99, link: "secret", also: [], where: "" }]; };
   app.change();
-  Object.assign(app, { views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages: app.pages }), async call(_, { of }) {
+  Object.assign(app, { views: () => [{ kind: "pages", path: "GET /wiki", paths: { list: "GET /wiki/pages" } }], view: () => ({ pages: app.pages }), async call(_, { of }) {
     app.asked.push(of);
     if (of === 99 || app.fails) throw Object.assign(new Error("it could not be read"), app.fails ?? { status: 404 });
     return { text: Object.values(texts)[of - 1], images: {} };
