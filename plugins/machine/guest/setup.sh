@@ -12,7 +12,7 @@ while read -r n hash name path; do
   chmod 755 "/usr/local/bin/$name"
 done < "$guest/programs"
 install -d -m 755 /usr/local/lib/guri
-install -m 644 "$guest"/guest.js "$guest"/serve.js "$guest"/nono-*.tar.gz /usr/local/lib/guri/
+install -m 644 "$guest"/guest.js "$guest"/serve.js "$guest"/system "$guest"/nono-*.tar.gz /usr/local/lib/guri/
 install -m 755 "$guest"/agent.sh "$guest"/out.py /usr/local/lib/guri/
 install -d -m 755 /etc/guri
 install -m 644 "$guest"/resolv.conf "$guest"/firewall.nft /etc/guri/

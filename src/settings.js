@@ -325,7 +325,7 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", by: "member", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", by: "member", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
-  { name: "colors", title: "Colors", help: "The same in the page and in the window, by day and by night", part: "You", by: "guest", groups: colors },
+  { name: "colors", title: "Colors", help: "The same in all your screens, by day and by night", part: "You", by: "guest", groups: colors },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", by: "guest", groups: sidebars },
   { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", by: "member", live: 5_000, groups: overview },
   { name: "team", title: "Team", help: "The agents and the people who are here", part: "This guri", by: "member", groups: team },

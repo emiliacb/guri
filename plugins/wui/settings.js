@@ -42,7 +42,7 @@ const boxesOf = ({ title: section, groups }) => groups.flatMap(({ title, options
  * @param {{ go: (section?: string) => void, leave: () => void, copy: (text: string) => Promise<boolean> }} options.on `copy` says whether it could
  */
 export function createSettings({ node, app, redraw, shortcuts, on }) {
-  const panel = createPanel({ app, redraw, colors: true });
+  const panel = createPanel({ app, redraw });
   const back = button("leave", "icon-button", icon("chevron-left", { size: 17 }));
   const list = element("div", "list");
   const menu = element("nav", "sections", element("div", "top", named(back, "Back to the conversation"), element("b", "", "Settings")), list);

@@ -1,7 +1,7 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addPlugin, addRoutine, createGateway, listView, say, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, inkOf } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -137,7 +137,7 @@ test("a link to a page that does not exist is greyer than one to a page that doe
   await press("#wiki/greys\r");
   await sees("Nowhere at all");
   const look = (words) => [...terminal.rows.values()].join("\n").match(new RegExp(`\\x1b\\[([\\d;]+)m${words}`))?.[1];
-  await until(() => look("Nowhere at all") === "90", () => `gray, and not ${look("Nowhere at all")}`);
+  await until(() => look("Nowhere at all") === inkOf("quiet"), () => `gray, and not ${look("Nowhere at all")}`);
   expect(terminal.seen()).toContain("Lisbon trip and Nowhere at all");
   expect([...terminal.rows.values()].join("\n")).toMatch(/\x1b\[1mLisbon trip\x1b\[[\d;]*m and /);
 });

@@ -8,7 +8,6 @@ import { clean, short, tint } from "./text.js";
 const PINNED_ROWS = 3; // of the message that stays at the top
 export const OFFER_ACTS = "Add  Dismiss"; // at the end of the line of a task that is offered
 const PLACE = "TEXT"; // where the text goes in a prompt
-const ACCENT = "#d97757"; // what waits for the person, as in the page
 
 const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
 
@@ -100,9 +99,9 @@ export function openedRows({ message, under: isUnder, line, rows }, width, { pic
     const start = head.length;
     const does = { run: () => press(one) };
     const says = clean(text).replace(/\n/g, " ");
-    head.push(under(rowOf(before, id === picked ? paint(7, ` ${name} `) : name, rest ? paint(90, ` ${rest}`) : "", waits ? tint(ACCENT, " ●") : "", channel === undefined ? "" : paint(90, " ›"),
+    head.push(under(rowOf(before, id === picked ? paint(7, ` ${name} `) : name, rest ? paint(90, ` ${rest}`) : "", waits ? paint(35, " ●") : "", channel === undefined ? "" : paint(90, " ›"),
       mark && { text: paint(90, ` ${mark}`), run: () => channel === undefined ? press(one) : turns(id) }, says && !asks ? paint(90, short(`  ${says}`, Math.max(0, room - Bun.stringWidth(name)))) : ""), width, does));
-    if (asks) head.push(under(tint(ACCENT, short(`${before}  ${says}`, width)), width, does));
+    if (asks) head.push(under(paint(35, short(`${before}  ${says}`, width)), width, does));
     stops.push({ ...one, start, end: head.length });
   }
   return { rows: head, stops };
@@ -123,7 +122,7 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-export const TOKEN = fill(idle, "token", paint(36, "token> "));
+export const tokenLabel = () => fill(idle, "token", paint(36, "token> "));
 
 /** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing, or has the field of its name. */
 const chooser = (value, style, run, none, field, opens = true) => {

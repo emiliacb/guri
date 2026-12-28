@@ -1,6 +1,6 @@
 /** The colors of every screen out of three: whatever they are, all of it can be read and each depth is told from the next one. */
 import { expect, test } from "bun:test";
-import { DEPTHS, PRESETS, colorsIn, contrast, distance, paletteOf, tryColors } from "../../src/palette.js";
+import { DEPTHS, PRESETS, colorsIn, contrast, distance, inksOf, paletteOf, tryColors } from "../../src/palette.js";
 import { shadeAt } from "../../src/shades.js";
 
 const HARD = ["#ffffff", "#000000", "#808080", "#ffff00", "#ff0000", "#00ff00", "#0000ff", "#00ffff", "#ff00ff", "#7f8081", "#fffbe6", "#0a0500", "#8a5a00", "#d9b3ff"];
@@ -26,6 +26,10 @@ test("each depth is told from the next one, and what waits and the accent from a
     ...depths.slice(1).map((depth) => [`s${depth}`, `s${depth - 1}`, 0.028]),
     ...depths.flatMap((depth) => [["wait", `s${depth}`, 0.055], ["accent", `s${depth}`, 0.08], [`line${depth}`, `s${depth}`, 0.03], [`strong${depth}`, `line${depth}`, 0.03], [`hover${depth}`, `s${depth}`, 0.012]]),
   ].filter(([one, other, least]) => distance(made[one], made[other]) < least).map(([one, other]) => `${one} and ${other}: ${distance(made[one], made[other]).toFixed(3)}`))).toEqual([]);
+});
+
+test("what a terminal writes can be read as well over black as over white", () => {
+  expect(all.flatMap(([start, end, accent]) => Object.entries(inksOf({ start, end, accent })).filter(([, ink]) => ["#000000", "#ffffff"].some((back) => contrast(ink, back) < 4.5)).map(([name, ink]) => `${start} ${end} ${accent} ${name} ${ink}`))).toEqual([]);
 });
 
 test("the nearer is the lighter, and a gray gives grays", () => {

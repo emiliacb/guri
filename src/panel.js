@@ -32,9 +32,8 @@ export function placeIn(sections, name, fromMenu) {
  * @param {any} options.app what createApp() gives
  * @param {() => void} options.redraw
  * @param {boolean} [options.terminal] whether it is one, which has options that no other screen can use
- * @param {boolean} [options.colors] whether it is painted with the ones that the person chose. Another one does not offer them
  */
-export function createPanel({ app, redraw, terminal = false, colors = false }) {
+export function createPanel({ app, redraw, terminal = false }) {
   const usable = (options) => options.filter((one) => terminal || !one.terminal).map((one) => one.items ? { ...one, items: one.items.map((item) => ({ ...item, options: usable(item.options) })) } : one);
   let sections = [];
   let error = "";
@@ -46,7 +45,7 @@ export function createPanel({ app, redraw, terminal = false, colors = false }) {
   function load() {
     stale = false;
     return asked = app.call("GET /settings").then((data) => {
-      [sections, error] = [data.sections.filter(({ name }) => colors || name !== "colors").map((one) => one.name === live.name && live.section || { ...one, groups: one.groups.map((group) => ({ ...group, options: usable(group.options) })) }), ""];
+      [sections, error] = [data.sections.map((one) => one.name === live.name && live.section || { ...one, groups: one.groups.map((group) => ({ ...group, options: usable(group.options) })) }), ""];
       live.at = 0;
     }, ({ message }) => { error = message; })
       .then(() => { asked = undefined; redraw(); });

@@ -98,7 +98,7 @@ function optionNode(option, at, first, now, lead) {
  * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void }} options `shortcuts` is what navigation.shortcuts has
  */
 export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
-  const panel = createPanel({ app, redraw, colors: true });
+  const panel = createPanel({ app, redraw });
   const shades = createShades();
   const opened = new Set(); // the ones of a list, by name
   let shown = []; // each option that is drawn, by its number

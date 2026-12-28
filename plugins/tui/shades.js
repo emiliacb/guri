@@ -1,5 +1,6 @@
-/** All the colors to choose one, as cells that the arrows and the mouse go through, with the name that takes it over them. */
+/** All the colors to choose one, as cells that the arrows and the mouse go through, with the name that takes it over them, or the color itself. */
 import { placeOf, shadeAt } from "guri/ui";
+import { codeOf } from "./colors.js";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { tint } from "./text.js";
@@ -7,7 +8,7 @@ import { tint } from "./text.js";
 const [ACROSS, DOWN] = [24, 7]; // cells
 const ARROWS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 
-const colorAt = ([x, y]) => shadeAt([x / ACROSS, y / (DOWN - 1)]);
+export const colorAt = ([x, y]) => shadeAt([x / ACROSS, y / (DOWN - 1)]);
 const inside = (n, size) => Math.max(0, Math.min(size - 1, n));
 
 /** The cell that is closest to a color. */
@@ -32,7 +33,7 @@ export function shadeRows({ cell: [x, y], who, move }, room, height) {
     const cell = [column, first + i];
     const isChosen = column === x && first + i === y;
     const mark = isChosen ? isWide ? "[]" : "+" : isWide ? "  " : " ";
-    return { text: paint(`${Bun.color(colorAt(cell), "ansi-16m").slice(2, -1).replace("38;", "48;")};1;${first + i < DOWN / 2 ? 30 : 97}`, mark), run: () => move(cell) };
+    return { text: paint(`${codeOf(colorAt(cell), true) ?? 0};1;${first + i < DOWN / 2 ? 30 : 97}`, mark), run: () => move(cell) };
   })));
-  return [` ${tint(colorAt([x, y]), who)}`, "", ...cells];
+  return [` ${tint(colorAt([x, y]), who ?? `● ${colorAt([x, y])}`)}`, "", ...cells];
 }

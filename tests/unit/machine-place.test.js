@@ -1,6 +1,6 @@
 /** What the gateway and the machine say to each other, with the machine of tests/machine.js. */
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -13,6 +13,7 @@ import { REAL } from "../nono.js";
 import { until } from "../setup.js";
 
 const { LINUX, list, run, wake } = await import("../../plugins/machine/machine.js"); // it imports "guri", which setup.js has to register first
+const { keep } = await import("../../plugins/machine/linux.js");
 const { allOf, downloads, getAll } = await import("../../plugins/machine/downloads.js");
 const real = { ...LINUX };
 const ID = "0123456789abcdef01234567";
@@ -84,6 +85,45 @@ test("a turn that begins has its Linux made, once and only if it is not, and it 
     await woken;
     expect(list({}, who)).toEqual([]);
   } finally { Object.assign(LINUX, { isMade, open }); }
+});
+
+const [MADE, OTHER] = ["0123456789ab", "ba9876543210"];
+const SYSTEM = `${MADE}-0123456789ab`;
+/** A folder of data with what several starts left, also with the names that they had before. */
+function createDisks(names) {
+  const folder = join(newFolder(), "data");
+  mkdirSync(join(folder, "machine", "making-x"), { recursive: true });
+  for (const name of ["homes.raw", "efi", ...names]) writeFileSync(join(folder, "machine", name), name);
+  return { folder, disks: () => readdirSync(join(folder, "machine")).sort() };
+}
+const LEFT = [`fresh-${SYSTEM}.raw`, `seed-${SYSTEM}.iso`, `fresh-${OTHER}-0123456789ab.raw`, `system-${OTHER}.raw`, "fresh.raw", "seed.iso"];
+
+test("the disk that started is kept, also by two gateways, with the homes and nothing else", () => {
+  const { folder, disks } = createDisks(LEFT);
+  for (const system of [undefined, "../homes", `${OTHER}-ffffffffffff`]) keep(folder, { system });
+  expect(disks()).toHaveLength(LEFT.length + 3);
+  for (let times = 0; times < 2; times++) {
+    keep(folder, { system: SYSTEM });
+    expect(disks()).toEqual(["efi", "homes.raw", `system-${MADE}.raw`]);
+  }
+  expect(["homes.raw", `system-${MADE}.raw`].map((name) => readFileSync(join(folder, "machine", name), "utf8"))).toEqual(["homes.raw", `fresh-${SYSTEM}.raw`]);
+});
+
+test("a command that finds Linux on keeps its disk too", async () => {
+  const { folder, disks } = createDisks(LEFT);
+  const linux = { ...real };
+  const started = openMachine(linux, SYSTEM);
+  const { socketOf } = LINUX;
+  try {
+    await linux.open(folder);
+    LINUX.socketOf = linux.socketOf;
+    expect((await run({ command: ["/bin/echo", "ran"], seconds: 5 }, { ...who, dir: folder })).output).toBe("ran\n");
+    expect(started.opened).toEqual([folder]); // only by this test
+    expect(disks()).toEqual(["efi", "homes.raw", `system-${MADE}.raw`]);
+  } finally {
+    LINUX.socketOf = socketOf;
+    started.close();
+  }
 });
 
 /** A turn whose gateway goes away when it says something. */

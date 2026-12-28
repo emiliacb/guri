@@ -83,7 +83,7 @@ test("a narrow page has its drawers as always, without edges", async () => {
 
 test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the next window has that width", async () => {
   const desktop = createDesktop(guri, undefined, ["1300", "700"]);
-  const seen = () => ["left", "right"].map((key) => desktop.nodes().find((node) => node.key === key).w).join();
+  const seen = () => ["left", "right"].map((key) => desktop.nodes().find((node) => node.key === `panel ${key}`).w).join();
   const pull = async (x, to, y = 300) => {
     await desktop.ask({ do: "down", x, y });
     await desktop.ask({ do: "move", x: to, y });
@@ -96,8 +96,8 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   await desktop.login();
   await desktop.sees("ideas");
   expect(seen()).toBe("248,264");
-  expect(await pull(248, 308)).toBe("308,264");
-  expect(await pull(1300 - 264, 1300 - 324)).toBe("308,324");
+  expect(await pull(256, 316)).toBe("308,264");
+  expect(await pull(1300 - 274, 1300 - 334)).toBe("308,324");
   await desktop.write("the field has the keys");
   expect(desktop.state.window.field("draft").text).toBe("the field has the keys");
   desktop.stop();
@@ -106,10 +106,10 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   await desktop.open();
   await until(() => desktop.nodes().some((node) => node.key === "left"));
   expect(seen()).toBe("308,324");
-  expect(await pull(308, 298, 20)).toBe("298,324"); // where the window is dragged too
-  expect(await pull(298, 10)).toBe("200,324");
+  expect(await pull(316, 306, 20)).toBe("298,324"); // where the window is dragged too
+  expect(await pull(306, 10)).toBe("200,324");
   await desktop.ask({ do: "hold" }); // or half a second goes by after each click
-  for (const tox of [200, 201]) await desktop.ask({ do: "drag", x: 200, y: 300, tox, toy: 300 }); // a hand moves a bit in a click
+  for (const tox of [208, 209]) await desktop.ask({ do: "drag", x: 208, y: 300, tox, toy: 300 }); // a hand moves a bit in a click
   await desktop.ask({ do: "go on" });
   await until(() => seen() === "248,324", seen);
   await desktop.state.window.write("draft", "");

@@ -54,8 +54,8 @@ test("what scrolls fades only at the side where there is more, as much as what i
 });
 
 test("what comes into view in a row that goes to the side is out of the fade", async () => {
-  await value(`${node("#right .agent:nth-child(8)")}.scrollIntoView({ block: "nearest", inline: "nearest" })`);
-  expect(await value(`((row, one) => row.right - one.right)(${node("#right .agents")}.getBoundingClientRect(), ${node("#right .agent:nth-child(8)")}.getBoundingClientRect())`)).toBeGreaterThanOrEqual(16);
+  await value(`${node("#right .agents > :nth-child(8) .agent")}.scrollIntoView({ block: "nearest", inline: "nearest" })`);
+  expect(await value(`((row, one) => row.right - one.right)(${node("#right .agents")}.getBoundingClientRect(), ${node("#right .agents > :nth-child(8) .agent")}.getBoundingClientRect())`)).toBeGreaterThanOrEqual(16);
   await scrollTo("#right .agents", { left: 0 });
 });
 
@@ -136,22 +136,22 @@ test("a box with a border fades what is in it, takes no more room and still goes
 });
 
 test("the mouse drags the agents, and only a click chooses one", async () => {
-  const at = await middle("#right .agent:nth-child(4)");
+  const at = await middle("#right .agents > :nth-child(4) .agent");
   expect(await fades("#right .agents", ["left", "right"])).toEqual([0, 16]);
   await drag(at, -100);
   expect(await left("#right .agents")).toBe(100);
   expect(await fades("#right .agents", ["left", "right"])).toEqual([16, 16]);
   expect(await value('document.querySelector("#right .agent").ariaPressed')).toBe("true");
   expect(await value(`getComputedStyle(${node("#right .agent")}).cursor`)).toBe("grab");
-  await drag(await middle("#right .agent:nth-child(6)"), 4);
-  await until(() => value('document.querySelector("#right .agent:nth-child(6)").ariaPressed === "true"'), "a small move is a click");
+  await drag(await middle("#right .agents > :nth-child(6) .agent"), 4);
+  await until(() => value('document.querySelector("#right .agents > :nth-child(6) .agent").ariaPressed === "true"'), "a small move is a click");
   await click("#right .agent", "All");
 });
 
 test("what is let go while it moves goes on a little, but not with less motion", async () => {
   const from = async () => {
     await scrollTo("#right .agents", { left: 0 });
-    await drag(await middle("#right .agent:nth-child(5)"), -60, { stops: false });
+    await drag(await middle("#right .agents > :nth-child(5) .agent"), -60, { stops: false });
     await Bun.sleep(900);
     return left("#right .agents");
   };

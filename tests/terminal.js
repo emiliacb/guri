@@ -1,12 +1,16 @@
 /** tui in a terminal that is not on any screen, with a person that writes. */
 import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { inksOf } from "../src/palette.js";
 import { newFolder } from "./folders.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 export const ESCAPE = "\x1b";
 const PROGRAMS = join(ROOT, "tests", "programs"); // instead of the ones of the computer
+
+/** What paints with one of the colors that a person has there, as in \x1b[…m. */
+export const inkOf = (name, colors) => Bun.color(inksOf(colors)[name], "ansi-16m").slice(2, -1);
 export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
 
 export function createTerminal(guri) {
@@ -94,7 +98,7 @@ export function createTerminal(guri) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     for (const name of ["pbcopy", "open"]) await Bun.spawn([join(PROGRAMS, name), "first"]).exited; // macOS checks a new program the first time that it runs, one after the other in all the computer. So they are files of the repository, and not new ones for each terminal
     typed = done = 0;
-    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, GURI_TEST_COPIED: copied, GURI_TEST_OPENED: opened, PATH: `${PROGRAMS}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, GURI_TEST_COPIED: copied, GURI_TEST_OPENED: opened, PATH: `${PROGRAMS}:${process.env.PATH}`, TERM: "xterm-256color", COLORTERM: "truecolor", NO_COLOR: "", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
   }
 
   /** Until it asks who it is, with no session kept. */
