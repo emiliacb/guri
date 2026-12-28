@@ -146,6 +146,7 @@ export function runCode({ account, system, messages, effort, commandSeconds }) {
       env: { CLAUDE_CODE_OAUTH_TOKEN: account, BASH_DEFAULT_TIMEOUT_MS: String(commandSeconds * 1_000), BASH_MAX_TIMEOUT_MS: String(commandSeconds * 1_000), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }, // the last one stops what does not go to ANTHROPIC_BASE_URL
       hide: [account],
       only: ["assistant", "user", "result"],
+      temporary: ["CLAUDE_CODE_TMPDIR"],
       // Where the machine can, the program gets a substitute of the account, and this is what puts the real one in its requests.
       credential: { env: "CLAUDE_CODE_OAUTH_TOKEN", base: "ANTHROPIC_BASE_URL", upstream: "https://api.anthropic.com", header: "Authorization", format: "Bearer {}", paths: ["/v1/messages", "/v1/messages/**"] }, // nothing of the account of its owner
     },

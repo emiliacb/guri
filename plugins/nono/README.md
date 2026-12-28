@@ -7,7 +7,7 @@ guri downloads one fixed version of nono when the first agent needs it, checks i
 ## What an agent can do
 
 - Write only in its folder, in `agents-here` of the data. What it leaves running ends when nothing else runs for it.
-- Read only its folder and the programs of the system, like the ones of Homebrew. Not your home, your keychain, your clipboard, the data of guri, or the environment of other programs.
+- Read only its folder and the programs of the system, like the ones of Homebrew without their data and settings. Of your home, only the file of the program that does the whole turn of an agent, if it is there. Not the rest of it, your keychain, your clipboard, the data of guri, or the environment of other programs.
 - Reach the internet, and in this computer only what guri opens for it. The key of a model stays in the proxy of nono, which only lets through what the model needs.
 
 If the gateway closes, or is killed, a turn goes on for a minute. If no gateway opens in that time, it ends.
@@ -18,6 +18,7 @@ If the gateway closes, or is killed, a turn goes on for a minute. If no gateway 
 - **The kernel and the user.** It is not a virtual machine. The agents run as you, and a fault of macOS or of nono would let one out.
 - **The processor, the memory and the disk.** Nothing limits them: an agent can fill the disk or make the computer slow.
 - **What is installed.** An agent sees which programs you have, and the names of the users of the computer.
+- **What a plugin gives to the commands.** A token of `bash/env`, like the one of GitHub that lasts an hour, is for the commands, so an agent can read it.
 - **The program that guides a turn.** It is of guri and runs outside of nono, as the gateway does. The commands and the programs of the agent run inside.
 
 That is why only the owner can use the computer of the gateway.
@@ -35,4 +36,4 @@ guri join https://guri.example.com
 - Whoever has the gateway can run commands there inside those folders, with its network. Do not add a computer where that matters.
 - Disconnect it in the same place. The files of the agents stay in it.
 
-`bun test tests/real/nono.test.js` tries to get out for real, with secrets that it makes up.
+`bun test tests/real` tries to get out for real, with secrets that it makes up.

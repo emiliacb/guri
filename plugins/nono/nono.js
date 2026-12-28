@@ -2,11 +2,11 @@
  * The computer of the gateway as a place for the agents: each one has a folder for each channel and person, which is its home, and nono, with the
  * settings of src/nono.js, closes the rest. There is no way here to run a program of an agent without it.
  */
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { Fatal, RELEASE, WORKSPACE, computerKey, computerOf, getRelease, hasRelease, quote, runProgram } from "guri";
-import { endAll, endLeft, keeperOf, markOf, marked } from "./left.js";
+import { Fatal, RELEASE, computerKey, computerOf, getRelease, hasRelease, quote, runProgram } from "guri";
+import { endAll, endLeft, endMark, isEnding, keeperOf, keyIn, markOf, marked } from "./left.js";
 
 const MAX_ERRORS = 1_000;
 const NAME = /^[A-Za-z_]\w*$/;
@@ -34,6 +34,24 @@ export function nameHere() {
   return said || hostname().replace(/\.local$/, "");
 }
 
+function homeOf(home, key) {
+  if (!homes.has(home)) homes.set(home, { key, running: 0 });
+  return homes.get(home);
+}
+
+/** Ends what an agent left. What runs for it after waits for this. */
+function endHere(home, dir, ended) {
+  const one = homes.get(home);
+  return one.ending ??= endAll(home, realpathSync(dir), ended).finally(() => { one.ending = undefined; });
+}
+
+function endOthers(left, dir) {
+  for (const home of left) {
+    if (homeOf(home, keyIn(home)).running) continue;
+    endHere(home, dir).catch(({ message }) => console.error(`nono: ${message}`));
+  }
+}
+
 /** Ends later what was left by a gateway that closed, if none of its turns goes on in this one. */
 export function takeOver(dir) {
   const all = allOf(dir);
@@ -44,7 +62,8 @@ export function takeOver(dir) {
   writeFileSync(keeperOf(all), id);
   if (!marked(all).length) return;
   watch(dir);
-  setTimeout(() => endLeft(all, realpathSync(dir), (home) => homes.get(home)?.running).catch(({ message }) => console.error(`nono: ${message}`)), ALONE.ms).unref();
+  endOthers(marked(all).filter(isEnding), dir);
+  setTimeout(() => endOthers(marked(all), dir), ALONE.ms).unref();
 }
 
 function watch(dir) {
@@ -73,8 +92,9 @@ async function say(who, home, state, text) {
 
 function folderOf(who) {
   const home = join(allOf(who.dir), new Bun.CryptoHasher("sha256").update(computerKey(who)).digest("hex").slice(0, 24));
-  mkdirSync(join(home, "tmp"), { recursive: true, mode: 0o700 });
-  if (!homes.has(home)) homes.set(home, { key: computerKey(who), running: 0 });
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  if (!lstatSync(home).isDirectory() || realpathSync(home) !== home) throw new Fatal(`nothing ran in ${nameHere()}: the folder of the agent is not where it was`);
+  homeOf(home, computerKey(who));
   return home;
 }
 
@@ -92,9 +112,9 @@ async function runHere(who, words, { env = {}, stop, ...more }) {
   if (why) throw new Fatal(`nothing ran in ${nameHere()}: ${why}`);
   const home = folderOf(who);
   const one = homes.get(home);
-  await one.ending;
+  while (one.ending) await one.ending;
   watch(who.dir);
-  const over = () => rmSync(markOf(home), { force: true });
+  const over = () => endMark(home);
   if (!one.running++) writeFileSync(markOf(home), computerKey(who));
   const { PATH, LANG, USER } = process.env;
   try {
@@ -103,14 +123,14 @@ async function runHere(who, words, { env = {}, stop, ...more }) {
     stop?.addEventListener("abort", over);
     if (stop?.aborted) over();
     // None of the variables of the gateway go in but these.
-    const given = { PATH, LANG, USER, HOME: home, TMPDIR: join(home, "tmp"), ...Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value])), GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
-    return await runProgram({ command: ["/bin/bash", "-c", `${WORKSPACE}; exec ${words.map(quote).join(" ")}`], env: given, ...more }, { folder: home, secrets: Object.keys(process.env), signal: stop ? undefined : who.signal });
+    const given = { PATH, LANG, USER, HOME: home, ...Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value])), GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
+    // It starts outside of what the agent can write, where a link of it could take this. nono goes to its folder from inside.
+    return await runProgram({ command: ["/bin/bash", "-c", `exec ${words.map(quote).join(" ")}`], env: given, ...more }, { folder: "/", secrets: Object.keys(process.env), signal: stop ? undefined : who.signal });
   } finally {
     stop?.removeEventListener("abort", over);
     if (!--one.running) {
-      one.ending = endAll(home, realpathSync(who.dir), true);
       if (one.doing?.state === "on") one.doing = undefined;
-      try { await one.ending; } finally { one.ending = undefined; }
+      await endHere(home, who.dir, true);
       await refresh(who);
     }
   }
@@ -138,7 +158,7 @@ export async function turn({ command, listener }, who) {
 /** host/nono/list. What a gateway that closed left is on, because its turn can go on. */
 export function list(_, { dir }) {
   const all = allOf(dir);
-  const keys = new Map(marked(all).map((home) => [home, readFileSync(markOf(home), "utf8")]));
+  const keys = new Map(marked(all).map((home) => [home, keyIn(home)]));
   for (const [home, { key, doing }] of homes) if (doing?.state === "failed" && home.startsWith(all)) keys.set(home, key);
   return [...keys].map(([home, key]) => ({ ...computerOf(key), state: "on", ...homes.get(home)?.doing }));
 }

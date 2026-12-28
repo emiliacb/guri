@@ -3,7 +3,7 @@
  * leave its sandbox: it is one that can write in the folder of the agent and cannot read the one of the gateway.
  */
 import { FFIType, dlopen, ptr } from "bun:ffi";
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PATH_NO_REPORT = 1 | 0x40000000;
@@ -43,20 +43,29 @@ async function killAll(folder, closed) {
 
 /** The file that says that something of an agent can be running, with whose it is. in-machine.js ends without it. */
 export const markOf = (home) => `${home}.on`;
+const endingOf = (home) => `${home}.ending`; // the same file, from when it has to end until nothing is left
+export const isEnding = (home) => !existsSync(markOf(home)) && existsSync(endingOf(home));
+export const keyIn = (home) => readFileSync(isEnding(home) ? endingOf(home) : markOf(home), "utf8");
+export const endMark = (home) => { if (existsSync(markOf(home))) renameSync(markOf(home), endingOf(home)); };
 const KEEPER = "keeper"; // which gateway has the folder now
 
 /** The agents that something can run for, by their folders in `all`. */
-export const marked = (all) => existsSync(all) ? readdirSync(all).filter((name) => name.endsWith(".on")).map((name) => join(all, name.slice(0, -3))) : [];
+export const marked = (all) => existsSync(all) ? [...new Set(readdirSync(all).filter((name) => /\.(on|ending)$/.test(name)).map((name) => join(all, name.replace(/\.\w+$/, ""))))] : [];
 
-/** Ends all that runs for an agent. `ended` is whether no turn of it is there anymore, so there is nothing to wait for. */
-export async function endAll(home, closed, ended = false) {
-  rmSync(markOf(home), { force: true });
+/**
+ * Ends all that runs for an agent. `ended` is whether no turn of it is there anymore, so there is nothing to wait for. If the wait ends with
+ * another gateway there, that one does the rest before it runs anything for the agent.
+ */
+export async function endAll(home, closed, ended = false, isOther = () => false) {
+  endMark(home);
   if (!ended) await Bun.sleep(ENDING_MS);
+  if (isOther()) return;
   await killAll(home, closed);
+  rmSync(endingOf(home), { force: true });
 }
 
-/** Ends what a gateway that closed left, in the folder of all the agents. `isMine` says which ones go on. */
-export const endLeft = (all, closed, isMine = () => false) => Promise.all(marked(all).filter((home) => !isMine(home)).map((home) => endAll(home, closed)));
+/** Ends what a gateway that closed left, in the folder of all the agents. */
+export const endLeft = (all, closed, isOther) => Promise.all(marked(all).map((home) => endAll(home, closed, false, isOther)));
 
 export const keeperOf = (all) => join(all, KEEPER);
 /** Whether another gateway opened after that one. */

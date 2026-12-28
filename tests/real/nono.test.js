@@ -1,8 +1,9 @@
 /** The place of the agents in this computer with the real nono, against an agent that wants to leave it. All the secrets are made up. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { computerKey } from "../../src/guri.js";
 import { RELEASE, protect } from "../../src/nono.js";
 import { newFolder } from "../folders.js";
 import { REAL } from "../nono.js";
@@ -14,7 +15,7 @@ const included = { ...RELEASE };
 let guri;
 let outside;
 beforeAll(() => {
-  Object.assign(RELEASE, REAL, { dir: join(tmpdir(), "guri-nono-tests"), writable: [] });
+  Object.assign(RELEASE, REAL, { dir: join(tmpdir(), "guri-nono-tests") });
   process.env.MADE_UP = MARK;
   outside = mkdtempSync(join(ROOT, ".try-")); // in the home of the person
   writeFileSync(join(outside, "key"), MARK);
@@ -161,6 +162,55 @@ on("the key of a model stays in the proxy, and a command only gets a substitute"
   }
 }, 60_000);
 
+on("it cannot put a link in the place of its folder, and with one there nothing runs", async () => {
+  const home = (await run("echo $HOME")).output.trim();
+  const target = join(outside, "target");
+  mkdirSync(target);
+  await run(`cd /; rm -rf "$HOME"; rmdir "$HOME"; mv "$HOME" "$HOME.old"; mv "$HOME" '${target}/'; perl -e 'rename $ENV{HOME}, "$ENV{HOME}/../other"'; ln -sfn '${target}' "$HOME"; perl -e 'rmdir $ENV{HOME}; symlink "${target}", $ENV{HOME}'`);
+  expect(lstatSync(home).isDirectory()).toBe(true);
+  expect(readdirSync(join(guri.dir, "agents-here")).filter((name) => /old|other/.test(name))).toEqual([]);
+  expect((await run("echo again > file; cat file")).output).toBe("again\n");
+
+  renameSync(home, `${home}-away`);
+  symlinkSync(target, home);
+  try {
+    await expect(run("touch \"$HOME/ran\"")).rejects.toThrow("the folder of the agent is not where it was");
+    expect(readdirSync(target)).toEqual([]);
+    const { HOME } = process.env;
+    process.env.HOME = home;
+    try { await expect(protect(RELEASE, newFolder(), true)).rejects.toThrow("the folder of the agent is not a folder"); } finally { process.env.HOME = HOME; }
+  } finally {
+    unlinkSync(home);
+    renameSync(`${home}-away`, home);
+  }
+}, 90_000);
+
+on("the links that it leaves inside of its folder take nothing outside", async () => {
+  const target = join(outside, "linked");
+  mkdirSync(target);
+  await run(`cd /; rm -rf "$HOME/workspace" "$HOME/tmp"; ln -s '${target}' "$HOME/workspace"; ln -s '${target}' "$HOME/tmp"`);
+  const { output, code } = await run("pwd; ls; touch here; touch $TMPDIR/there");
+  expect(code).not.toBe(0);
+  expect(output).toBe("");
+  expect(readdirSync(target)).toEqual([]);
+  await guri.call("program/run", { command: ["/bin/sh", "-c", "pwd"], seconds: 30, own: true }, whoOf("guri")).then(({ output }) => expect(output).toBe("/\n"));
+  // Its home is mended for the tests after this one.
+  const all = join(guri.dir, "agents-here");
+  for (const name of readdirSync(all)) for (const link of ["workspace", "tmp"].map((one) => join(all, name, one))) if (existsSync(link) && lstatSync(link).isSymbolicLink()) unlinkSync(link);
+  expect(await tries(`ln '${join(outside, "key")}' hard`)).toBe("closed");
+}, 90_000);
+
+on("of what is installed it reads the programs, not the data of the services", async () => {
+  for (const folder of ["/opt/homebrew/var", "/opt/homebrew/etc", "/usr/local/var", "/usr/local/etc"].filter(existsSync)) expect([folder, await tries(`ls '${folder}'`)]).toEqual([folder, "closed"]);
+  expect(await tries("head -c 1 /dev/tty")).toBe("closed");
+}, 60_000);
+
+on("a command gets of the environment only what it is given", async () => {
+  const { output } = await guri.call("program/run", { command: ["/usr/bin/env"], env: { GIVEN: "yes" }, seconds: 30, maxChars: 10_000 }, whoOf("guri"));
+  const known = ["BROWSER", "GURI_NONO", "RUST_LOG", /* of nono and of guri itself */ "GIVEN", "HOME", "LANG", "LOGNAME", "OLDPWD", "PATH", "PWD", "SHELL", "SHLVL", "TERM", "TMPDIR", "USER", "_", "__CF_USER_TEXT_ENCODING"];
+  expect(output.trim().split("\n").map((line) => line.split("=")[0]).filter((name) => !known.includes(name) && !name.startsWith("NONO_"))).toEqual([]);
+}, 60_000);
+
 /** What a command of a turn starts: a file with the numbers of two processes, one of them with a session of its own. */
 const LEAVES = `perl -e 'use POSIX; if ($p = fork) { print "$p\\n"; exit } POSIX::setsid(); open STDOUT, ">/dev/null"; open STDERR, ">/dev/null"; exec "/bin/sleep", "300"' </dev/null > pids; echo $$ >> pids`;
 const openKilled = (dir, ms, command = "") => Bun.spawn([process.execPath, join(import.meta.dir, "nono-gateway.js"), dir, String(ms), RELEASE.dir, command], { env: process.env, stdout: "inherit", stderr: "inherit" });
@@ -197,6 +247,31 @@ on("a turn goes on when another gateway opens in time, and then nothing is left"
     await until(() => !pids.some(isAlive), "they ended", 10_000);
   } finally { second.kill("SIGKILL"); }
 }, 90_000);
+
+on.each([["on", 500, 1_500], ["ending", 60_000, 0]])("a command that comes while what another gateway left ends waits for it (%s)", async (state, ms, wait) => {
+  const dir = createData();
+  const other = createGuri(dir);
+  other.saveConfig(other.config = { ...other.config, plugins: { nono: {} } });
+  other.readPaths();
+  const who = { bot: "guri", channel: other.channelId("terminal"), person: "emilia", host: "nono" };
+  const key = computerKey(who);
+  const all = join(realpathSync(dir), "agents-here");
+  const mark = join(all, `${new Bun.CryptoHasher("sha256").update(key).digest("hex").slice(0, 24)}.${state}`);
+  mkdirSync(all);
+  writeFileSync(mark, key);
+  const plugin = await other.plugins.load("nono");
+  const before = plugin.ALONE.ms;
+  plugin.ALONE.ms = ms;
+  try {
+    plugin.missing(undefined, { dir });
+    await Bun.sleep(wait);
+    expect(await other.call("program/run", { command: ["/bin/bash", "-c", "sleep 7; echo whole"], seconds: 30, maxChars: 100 }, who)).toMatchObject({ output: "whole\n", code: 0 });
+    expect(existsSync(mark)).toBe(false);
+  } finally {
+    plugin.ALONE.ms = before;
+    close(other);
+  }
+}, 60_000);
 
 on("a gateway cannot run anything outside of nono in a computer that joined", async () => {
   const folder = mkdtempSync(join(ROOT, ".try-"));

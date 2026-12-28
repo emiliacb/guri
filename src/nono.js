@@ -1,11 +1,11 @@
 /**
- * nono, https://github.com/nolabs-ai/nono, inside of the machine of an agent: the commands of a turn and its program can only use the home and
- * /tmp, so they cannot read the processes or the files of the ones that have a key, and sudo does not work in them. Its proxy puts the key of a
+ * nono, https://github.com/nolabs-ai/nono, inside of the machine of an agent: the commands of a turn and its program can only use the home, and
+ * /tmp on Linux, so they cannot read the processes or the files of the ones that have a key, and sudo does not work in them. Its proxy puts the key of a
  * model in the requests, and the program only has a substitute. The network stays as it was. It goes into the machine with in-machine.js.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, connect } from "node:net";
 import { join, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -14,7 +14,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 export const RELEASE = {
   url: "https://github.com/nolabs-ai/nono/releases/download/v0.84.0/",
   dir: "/var/tmp/guri-nono", // outside what a command can write
-  writable: ["/tmp", "/dev/shm"], // what a command can write, besides its home
+  writable: ["/tmp", "/dev/shm"], // what a command can write on Linux, besides its home. A Mac is also of other programs, so there it is only the home
   files: {
     "linux-x64": ["nono-v0.84.0-x86_64-unknown-linux-musl.tar.gz", "f7266b859dc3c5856788782c4ebbe5d2babd9b81c3acac60568633bae91c196a"],
     "darwin-x64": ["nono-v0.84.0-x86_64-apple-darwin.tar.gz", "e4f1a453dc85dd5c7778bf495068071498ff108ec7271de4fc7e6336fbd1a586"],
@@ -23,12 +23,15 @@ export const RELEASE = {
   },
 };
 // All that a command can read in macOS besides its home. Its other folders of /private/var have the temporary files of every program of the person.
-const MAC_READ = ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/libexec", "/usr/lib", "/usr/share", "/usr/local/bin", "/usr/local/lib", "/System/Library", "/System/Cryptexes", "/System/Volumes/Preboot/Cryptexes", "/Library/Developer/CommandLineTools", "/opt/homebrew", "/private/etc/ssl", "/dev", "/private/var/db/dyld", "/private/var/db/timezone"];
-const MAC_FILES = ["/private/etc/hosts", "/private/etc/passwd", "/private/etc/group", "/private/etc/protocols", "/private/etc/services", "/private/etc/shells", "/private/etc/profile", "/private/etc/bashrc", "/private/etc/paths"];
+const INSTALLED = ["/usr/local", "/opt/homebrew"].flatMap((root) => ["bin", "sbin", "lib", "libexec", "opt", "Cellar", "share"].map((name) => join(root, name))); // not var nor etc, which have the data and the settings of services
+const MAC_READ = ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/libexec", "/usr/lib", "/usr/share", ...INSTALLED, "/System/Library", "/System/Cryptexes", "/System/Volumes/Preboot/Cryptexes", "/Library/Developer/CommandLineTools", "/private/etc/ssl", "/dev/fd", "/private/var/db/dyld", "/private/var/db/timezone"];
+const MAC_FILES = ["/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/private/etc/hosts", "/private/etc/passwd", "/private/etc/group", "/private/etc/protocols", "/private/etc/services", "/private/etc/shells", "/private/etc/profile", "/private/etc/bashrc", "/private/etc/paths"];
 const MAC_GROUPS = ["system_read_macos", "system_write_macos", "user_tools", "homebrew_macos", "dangerous_commands", "dangerous_commands_macos"];
 const DNS = "/private/var/run/mDNSResponder";
 /** What nono leaves open in macOS: the environment of any process of the person, the clipboard, the programs that open others, and the sockets of services, which can run commands outside. */
 const macRules = (home, ports) => [
+  `(deny file-write-unlink file-write-create (literal ${JSON.stringify(home)}))`, // or a link in its place would open another folder in the next run
+  '(deny file-read-data file-write-data (regex #"^/dev/tty"))', // what a person writes in their terminals
   '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
   '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
   "(deny process-info*)", // not `(target others)`, which leaves the environment of the others open
@@ -41,10 +44,13 @@ const macRules = (home, ports) => [
   '(deny network-outbound (remote ip "localhost:*"))',
   ...ports.map((port) => `(allow network-outbound (remote tcp "localhost:${port}"))`),
 ];
+/** What a command gets of the environment of who runs it. All the rest has to be given to it by its name. */
+const KEPT = ["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR"];
 const DOWNLOAD_MS = 60_000;
 const PROXY_MS = 10_000;
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const canRun = (path) => { try { accessSync(path, constants.X_OK); return lstatSync(realpathSync(path)).isFile(); } catch { return false; } };
 const isIn = (path, folder) => `${path}${sep}`.startsWith(`${folder}${sep}`);
 // The proxy, which ends also when who started it is killed: what tells it is that its input closes.
 const WATCHED = 'const p=require("child_process").spawn(process.argv[1],process.argv.slice(2),{stdio:"ignore"});p.on("error",()=>process.exit(1)).on("exit",()=>process.exit(1));process.stdin.on("end",()=>p.kill("SIGKILL")).resume()';
@@ -105,8 +111,10 @@ async function take(release, out) {
 /** Throws why this machine cannot be protected. */
 async function start(release, folder) {
   const home = process.env.HOME;
+  const mac = process.platform === "darwin";
+  if (mac && !lstatSync(home).isDirectory()) throw new Error("the folder of the agent is not a folder");
   const node = realpathSync(process.execPath);
-  if ([realpathSync(home), ...release.writable].some((folder) => isIn(node, folder))) throw new Error("node is in a folder that the agent can write");
+  if ([realpathSync(home), ...(mac ? [] : release.writable)].some((folder) => isIn(node, folder))) throw new Error("node is in a folder that the agent can write");
   const nono = await take(release, join(folder, "bin"));
   const own = join(folder, "home"); // nono reads its own settings in its home, which a command cannot write
   mkdirSync(own, { recursive: true });
@@ -119,12 +127,13 @@ async function start(release, folder) {
   // The deny lists of its default are of the home of nono, not of the agent: one inside of a folder that is allowed stops it on Linux.
   // Its list of commands that it refuses, like rm, is not wanted, and a command has to stop what one before started. A socket of a
   // service that is not inside of the sandbox, like the one of systemd, would run a command outside of it.
-  const mac = process.platform === "darwin";
   const ports = [];
+  const programs = [];
+  if (mac) process.chdir("/"); // where this began can be a folder that the agent put there
   const forMac = () => profile("commands", {
     extends: undefined, // the default can read and write the temporary files of every program
     groups: { exclude: MAC_GROUPS },
-    filesystem: { allow: [realpathSync(home), ...release.writable], read: MAC_READ.filter(existsSync), read_file: [node, ...MAC_FILES.filter(existsSync)], write_file: ["/dev/null"] },
+    filesystem: { allow: [realpathSync(home)], read: MAC_READ.filter(existsSync), read_file: [node, ...programs, ...MAC_FILES.filter(existsSync)], write_file: ["/dev/null"] },
     workdir: { access: "none" },
     security: { signal_mode: "allow_same_sandbox" },
     unsafe_macos_seatbelt_rules: macRules(realpathSync(home), ports),
@@ -138,7 +147,8 @@ async function start(release, folder) {
   // The version is pinned, so it has nothing to ask its service of updates.
   const env = { ...process.env, HOME: own, XDG_CONFIG_HOME: join(own, ".config"), NONO_NO_UPDATE_CHECK: "1" };
   // Its `run`, not its `wrap`, which cannot close the sockets. With no settings of the network it opens no proxy and closes nothing of it.
-  const wrap = (command) => [nono, "-s", "run", "--profile", files, "--", "/usr/bin/env", "-u", "XDG_CONFIG_HOME", `HOME=${home}`, ...command];
+  const inside = mac ? ["/bin/bash", "-c", 'mkdir -p "$HOME/workspace" "$HOME/tmp" && cd "$HOME/workspace" || exit 1; exec "$@"', "bash"] : [];
+  const wrap = (command) => [nono, "-s", "run", "--profile", files, "--", "/usr/bin/env", "-u", "XDG_CONFIG_HOME", `HOME=${home}`, ...(mac ? [`TMPDIR=${join(home, "tmp")}`] : []), ...inside, ...command];
 
   const [name, ...args] = wrap(["true"]);
   const tried = spawnSync(name, args, { env, encoding: "utf8", timeout: PROXY_MS * 3 });
@@ -152,8 +162,20 @@ async function start(release, folder) {
   };
   return {
     reach,
-    /** The command, and the environment that nono gets with it. */
-    wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
+    temporary: mac ? join(home, "tmp") : undefined, // there no command can use /tmp
+    /** Where the program of an agent is. In macOS it can be in the home of the person, where many install themselves, and only its file is opened. */
+    find(name) {
+      if (!mac) return name;
+      const found = name.includes("/") ? name : process.env.PATH.split(":").map((folder) => join(folder, name)).find(canRun);
+      if (!found) return name;
+      const path = realpathSync(found);
+      if (isIn(path, realpathSync(home))) throw new Error(`${name} is in a folder that the agent can write`);
+      programs.push(path);
+      forMac();
+      return path;
+    },
+    /** The command, and the environment that nono gets with it, which has only what it was given and KEPT. */
+    wrap: (command, given = {}) => ({ command: wrap(command), env: { ...Object.fromEntries(KEPT.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]])), ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
     /**
      * Starts the proxy of a model. The key goes to it in its environment, never in its arguments.
      * @param {{ upstream: string, header: string, format: string, paths: string[] }} credential `paths` are all that the key is for

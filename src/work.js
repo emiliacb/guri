@@ -297,7 +297,7 @@ export function createWork(guri) {
       const { history, ...asked } = await requestOf(bot, work.channel, work.rows, began, who, true);
       const { program } = await guri.call("model/ask", { ...asked, tools: [], messages: [...history, ...nowOf(work.rows, began)], whole: true, commandSeconds: guri.setting("bash_seconds", guri.channelPath(work.channel)) }, who);
       const hide = [...secrets, ...program.hide];
-      agent = { model: guri.modelOf(bot).name, who, said: [], began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS } };
+      agent = { model: guri.modelOf(bot).name, who, said: [], began, program: { ...program, env: { ...env, ...program.env }, keys: program.hide, hide, maxChars: ERROR_CHARS } };
       return agent.program;
     }
 

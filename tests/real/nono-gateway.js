@@ -6,7 +6,7 @@ import { REAL } from "../nono.js";
 import { addPlugin, createGuri, provider, settle } from "../setup.js";
 
 const [dir, ms, nono, command] = process.argv.slice(2);
-Object.assign(RELEASE, REAL, { dir: nono, writable: [] });
+Object.assign(RELEASE, REAL, { dir: nono });
 addPlugin(dir, "claude", "export const answer = (request, who) => globalThis.answerForTests(request, who);", { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
 const guri = createGuri(dir);
 guri.saveConfig(guri.config = { ...guri.config, plugins: { nono: {} }, defaults: { ...guri.config.defaults, in_machine: "agent", host: "nono" } });

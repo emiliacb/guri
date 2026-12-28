@@ -199,7 +199,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
  *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
- *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] }, temporary?: string[] } }} Whole
+ * Where nono runs, a program with something of `hide` in its `env` needs `credential`, or the turn ends. `temporary` are the variables that say it where its temporary files go.
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */

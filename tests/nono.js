@@ -33,7 +33,7 @@ exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: ({ url }) => (downloads.push(url), new Response(archive)) });
   const file = ["nono.tar.gz", createHash("sha256").update(archive).digest("hex")];
   return {
-    release: { url: `http://127.0.0.1:${server.port}/`, dir: join(folder, "kept"), writable: [] /* on Linux the folders of the tests are in /tmp */, files: { [`${process.platform}-${process.arch}`]: file } },
+    release: { url: `http://127.0.0.1:${server.port}/`, dir: join(folder, "kept"), ...(process.platform === "linux" && { writable: [] }) /* there the folders of the tests are in /tmp */, files: { [`${process.platform}-${process.arch}`]: file } },
     downloads,
     ran: () => readFileSync(log, "utf8"),
     /** Whether a proxy that it started still runs. */
