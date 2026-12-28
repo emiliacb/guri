@@ -14,6 +14,7 @@ import { unknownIn } from "./config.js";
 import { EMPTY, FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
+import { guidesPaths } from "./guides.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { offersPaths } from "./offers.js";
@@ -438,6 +439,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri),
     ...resetPaths(guri),
+    ...guidesPaths(guri),
     ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
