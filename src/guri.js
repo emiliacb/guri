@@ -349,6 +349,9 @@ export class Guri extends Db {
   keepKey = async (_key) => false;
   /** Takes it away from there. */
   dropKey = async () => false;
+  /** The keys that plugins ask for: whether there is one, and to keep or forget it. */
+  hasKey = async ({ name }) => Boolean(this.keys[name]);
+  setKey = async (_key, _value) => false;
   /** Ends this process, so the gateway opens again in another one. */
   restart = () => {};
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
