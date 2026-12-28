@@ -228,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›       Off,Agents,Search inside,New channel inside,Rename");
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,Agents,Search inside,New channel inside,Rename"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -239,7 +239,7 @@ test("in the terminal each option does what it says", async () => {
   await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
   await terminal.sees("New channel inside");
-  await terminal.press(DOWN, DOWN, DOWN, "\r");
+  await terminal.press(DOWN, DOWN, DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));
@@ -248,7 +248,7 @@ test("in the terminal each option does what it says", async () => {
 test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
   await terminal.press("#sales\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
   await terminal.sees("#terminal/old trip");
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);

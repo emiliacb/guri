@@ -38,7 +38,7 @@ function choices(option) {
 
   if (group) group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
   if (flat) return group;
-  const content = part("sub-content", "menu", [...(about ? [element("p", "label explains", about)] : []), ...(group ? [group] : inside.map(itemNode))]);
+  const content = part("sub-content", "menu", [...(about ? [element("p", "explains", about)] : []), ...(group ? [group] : inside.map(itemNode))]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
   return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
 }
