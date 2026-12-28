@@ -86,13 +86,17 @@ async function moving(guri, name, moves, check, first) {
   guri.onSettings();
 }
 
+const busy = new Set(); // the drafts with a yes that is being done
+
 /** The yes of the owner, for the `version` that they saw. */
 export async function useDraft(guri, name, version) {
   const { plugins } = guri;
   if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
   const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
+  if (busy.has(draft)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
   const waited = waitsFor(guri, name);
   const same = (folder) => { if (versionOf(folder) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
+  busy.add(draft);
   await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], (exported) => {
     same(own);
     guri.readPaths();
@@ -105,7 +109,7 @@ export async function useDraft(guri, name, version) {
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
     if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
     if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
-  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`))));
+  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`)))).finally(() => busy.delete(draft));
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");

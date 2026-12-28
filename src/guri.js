@@ -41,7 +41,7 @@ import { createAttention } from "./attention.js";
 import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
+import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
 import { createHosts } from "./hosts.js";
@@ -311,12 +311,6 @@ export { indented, label };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
-
-/** Throws if the input lacks something that a path needs. */
-export function need({ params = [], tool }, input, bot = false) {
-  const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
-  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
-}
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────
 
@@ -588,7 +582,8 @@ export class Guri extends Db {
     if (isColumn) this.chats.put(id, clean.status, by);
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
-    if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
+    if (favorite !== undefined && typeof favorite !== "boolean") throw new Fatal("favorite is true or false", 400);
+    if (favorite !== undefined) setFavorite(this, person, id, favorite);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
     this.refreshViewOf(path);
@@ -732,6 +727,7 @@ export class Guri extends Db {
    * @returns {string} its path
    */
   pathOf(target, author) {
+    if (typeof target !== "string" && typeof target !== "number") throw new Fatal("a channel is its name or its id", 400);
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
       if (!known) throw this.people.missing(author, "that channel is not there anymore");
@@ -966,4 +962,4 @@ export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, readJson, writeWhole };
+export { Fatal, need, readJson, writeWhole };
