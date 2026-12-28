@@ -29,11 +29,12 @@ function originOf(text) {
  */
 async function reach(address) {
   const { url, unix } = whereOf(address);
-  const { ok, name } = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).then((response) => response.json()).catch((error) => {
-    if (error instanceof SyntaxError) return {};
-    throw Object.assign(new Fatal(unix ? "the gateway is not running. Open it in another terminal: guri gateway" : `${address} does not answer`), { away: true });
-  });
-  if (ok !== true) throw new Fatal(`there is no guri at ${address}`);
+  const fail = (message) => { throw Object.assign(new Fatal(message), { away: true }); };
+  const silent = unix ? "the gateway is not running. Open it in another terminal: guri gateway" : `${address} does not answer`;
+  const response = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).catch(() => fail(silent));
+  if (response.status >= 500) fail(silent); // a proxy whose gateway is not there
+  const { ok, name } = await response.json().catch((error) => error instanceof SyntaxError ? {} : fail(silent));
+  if (ok !== true) fail(`there is no guri at ${address}`);
   return { name: name || undefined };
 }
 

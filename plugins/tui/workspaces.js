@@ -59,7 +59,7 @@ export function createRow({ list, front, newsOf, go, missed, add, leave, move, o
     },
     /** What the menu of the person has. */
     mine: () => [{ title: "Add a workspace", run: () => add() }],
-    name: () => all.find(({ address }) => address === front)?.name ?? nameFor(front),
+    name: () => clean(all.find(({ address }) => address === front)?.name ?? nameFor(front)),
     /** What goes after a notice, if it is the one of a workspace that did not answer. */
     retry(notice) {
       const { name, address } = missed() ?? {};

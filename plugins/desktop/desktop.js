@@ -136,7 +136,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       kept.out.delete(found.address);
       before?.app.quit();
       setTimeout(go, 0, found.address); // after the form that asked for it closes
-    } catch (error) { return problemAt("It", error); }
+    } catch ({ message }) { return message; }
   }
 
   kept.told ??= []; // what each notification opens
@@ -191,11 +191,12 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       if (token) await app.login({ token });
       kept.out[token ? "delete" : "add"](address);
     } catch (error) {
-      if (error.away) kept.away.add(address);
-      if (error.status === 401) {
-        await session.forget();
-        kept.out.add(address);
+      if (error.status !== 401) {
+        kept.away.add(address);
+        throw Object.assign(error, { away: true });
       }
+      await session.forget();
+      kept.out.add(address);
       throw error;
     }
   }
@@ -298,14 +299,16 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const { address } = kept;
     let problem;
     trying.abort();
+    const { signal } = trying = new AbortController(); // who goes away and comes back while it connects would get two chats
     if (!here()?.app.state.token) {
       showDoor({ opens: true });
       try { await join(address); } catch (error) {
-        if (error.away) return address === kept.address ? showDoor({ away: true }) : undefined;
-        problem = error.status === 401 ? "Your session was closed. Log in again." : error.message;
+        if (signal.aborted) return;
+        if (error.away) return showDoor({ away: true });
+        problem = "Your session was closed. Log in again.";
       }
     }
-    if (address !== kept.address) return;
+    if (signal.aborted) return;
     const one = here();
     if (!one?.app.state.token) {
       const { person } = find(address) ?? {};
@@ -314,7 +317,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     }
     if (one.createApp !== createApp) one.app = ready(await one.app.replace(createApp));
     one.createApp = createApp;
-    if (address === kept.address) enter();
+    if (!signal.aborted) enter();
   }
 
   window.onEnd = leave;

@@ -6,7 +6,10 @@ import { createSecrets } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { PASSWORD, client, createData, createGateway } from "../setup.js";
 import { nameFor } from "../../src/client.js";
+import "../../src/plugins.js"; // guri/ui, for the plugin
 import { createWorkspaces } from "../../src/workspaces.js";
+
+const { createRow } = await import("../../plugins/tui/workspaces.js"); // plugins.js says first what guri/ui is
 
 const [one, two] = [createGateway(createData()), createGateway(createData())];
 const dir = newFolder();
@@ -70,6 +73,20 @@ test("one that does not answer stays until the person leaves it, and does not st
   expect(await (await workspaces.leave(address)).closed).toBe(false);
   expect(workspaces.front()).toBeUndefined();
   await expect(workspaces.find(address)).rejects.toThrow("http://127.0.0.1:1 does not answer");
+});
+
+test("an answer that is not the one of a guri is of one that does not answer", async () => {
+  const answers = [new Response("<h1>Bad gateway</h1>", { status: 502 }), Response.json({ ok: true }, { status: 503 }), new Response("<h1>Hello</h1>")];
+  const proxy = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => answers.shift() });
+  const said = [];
+  while (answers.length) said.push(await workspaces.reach(proxy.url.origin).catch(({ away, message }) => `${away} ${message.replace(proxy.url.origin, "it")}`));
+  proxy.stop(true);
+  expect(said).toEqual(["true it does not answer", "true it does not answer", "true there is no guri at it"]);
+});
+
+test("the name of a gateway writes no sequence in the terminal", () => {
+  const row = createRow({ list: () => [{ name: "Of\x1b]0;evil\x07fice", address: "/a" }], front: "/a" });
+  expect(row.name()).not.toMatch(/[\x00-\x1f]/);
 });
 
 test("a gateway without a name of its own is this computer, or its address", () => {

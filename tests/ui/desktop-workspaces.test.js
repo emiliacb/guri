@@ -178,6 +178,61 @@ test("one that takes its time says at once that it is being opened, and has nowh
   await sees("garden");
 });
 
+test("one behind a proxy that has no gateway does not answer, and keeps its session", async () => {
+  let answer = () => new Response("<h1>Bad gateway</h1>", { status: 502 });
+  const proxy = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => answer(new URL(request.url).pathname) });
+  const address = proxy.url.origin;
+  workspaces.put({ name: "Proxy", address, person: "emilia" });
+  await workspaces.session(address).keep("a token");
+  for (const next of [() => new Response("<h1>Hello</h1>"), (path) => path === "/health" ? Response.json({ ok: true }) : new Response("", { status: 502 })]) {
+    await go("Proxy");
+    await sees("Proxy does not answer");
+    expect(buttons()).toEqual(["Retry"]);
+    answer = next;
+    await press("Retry");
+    await until(() => buttons().join() === "Retry", () => shown());
+    expect(nodes().some(({ t }) => t === "field")).toBe(false);
+    await desktop.hear({ act: ["nth workspace", 1] });
+    await sees("garden");
+  }
+  expect(await workspaces.session(address).read()).toBe("a token");
+  await choose("Proxy", "Leave", "Leave");
+  await until(() => !workspaces.list().some(({ name }) => name === "Proxy"), "it is not in the list");
+  proxy.stop(true);
+});
+
+test("one that is left and opened again while it connects is drawn once", async () => {
+  const { promise: ready, resolve } = Promise.withResolvers();
+  const slow = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url);
+    if (pathname === "/health") return Response.json({ ok: true, name: "Slow" });
+    if (pathname === "/events") await ready;
+    const { status, body, headers } = await fetch(two.url + pathname + search, { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "" }, body: request.method === "GET" ? undefined : await request.text(), signal: request.signal });
+    return new Response(body, { status, headers: { "content-type": headers.get("content-type") } });
+  } });
+  const address = slow.url.origin;
+  workspaces.put({ name: "Slow", address, person: "ana" });
+  await workspaces.session(address).keep((await two.sessions.open({ name: "ana", password: PASSWORD })).token);
+  const place = workspaces.list().findIndex((one) => one.address === address);
+  desktop.hear({ act: ["nth workspace", place] });
+  await until(() => opened(address), "it connects");
+  let drawn = 0;
+  Object.defineProperty(opened(address), "onGoal", { configurable: true, get() {}, set() { drawn++; } });
+  await desktop.hear({ act: ["nth workspace", 0] });
+  await sees("kitchen");
+  desktop.hear({ act: ["nth workspace", place] });
+  await sees("Opening Slow…");
+  resolve();
+  await sees("garden");
+  await Bun.sleep(100);
+  expect(drawn).toBe(1);
+  await go("Office");
+  await sees("garden");
+  await choose("Slow", "Leave", "Leave");
+  await until(() => !workspaces.list().some(({ name }) => name === "Slow"), "it is not in the list");
+  slow.stop(true);
+});
+
 test("at the start one that never answers does not stop the others", async () => {
   desktop.stop();
   desktop.state = {};
