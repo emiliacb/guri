@@ -11,22 +11,22 @@ const read = (dir) => existsSync(fileOf(dir)) ? JSON.parse(readFileSync(fileOf(d
 const save = (dir, kept) => writeFileSync(fileOf(dir), JSON.stringify(kept));
 
 /** message/task-finder/heard */
-export async function heard({ message, channel, text, author }, { call, dir }) {
+export async function heard({ message: { id, text, author }, people }, { call, dir }) {
   const now = Date.now();
   const task = find(text, now);
   if (!task || !isSure(task, read(dir).learned)) return {};
-  const messages = await call("GET /messages", { channel });
-  const other = heardBy(text, author, messages.filter(({ person }) => person).map((one) => one.author));
+  const other = heardBy(text, author, people);
   if (!other) return {};
+  const before = await call("message/before");
 
   // Nothing waits from here until it is saved, or two messages at once would suggest the same.
   const { offered, learned } = read(dir);
   const to = task.kind === "asks" ? other : author;
-  const isRepeated = messages.some(({ id, at, content }) => offered.some((one) => one.message === id && one.to === to) && isSame(find(content.text, at)?.goal ?? "", task.goal));
-  const isMuch = [author, other].some((name) => offered.filter(({ people, at }) => people.includes(name) && at > now - DAY_MS).length >= MOST);
+  const isRepeated = before.some(({ offer }) => offer?.to === to && isSame(offer.goal, task.goal));
+  const isMuch = [author, other].some((name) => offered.filter((one) => one.people.includes(name) && one.at > now - DAY_MS).length >= MOST);
   if (isRepeated || isMuch) return {};
-  save(dir, { offered: [...offered, { message, to, people: [author, other], at: now, traits: traitsOf(task) }], learned });
-  await call("message/offer", { message, to, goal: task.goal, until: task.until });
+  save(dir, { offered: [...offered, { message: id, to, people: [author, other], at: now, traits: traitsOf(task) }], learned });
+  await call("message/offer", { message: id, to, goal: task.goal, until: task.until && new Date(task.until).toISOString().slice(0, 16) });
   return {};
 }
 

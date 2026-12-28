@@ -5,18 +5,23 @@
  * it on: each one says it with a message without text, which has the plugin in `hears`. While it hears one it reaches nothing else of guri but
  * message/before and message/offer, as programs.js says, so what was said goes to no model and to no other plugin.
  *
+ * When a person answers an offer of a plugin, its path message/<name>/answered, if it has one, gets which one and whether it was accepted.
+ *
  * An offer is a field of a message, and all that it can do is to open a chat when a person of the conversation accepts it.
  */
-import { pathFrom } from "./chats.js";
-import { Fatal, checkDeadline } from "./db.js";
+import { pathFrom, whenOf } from "./chats.js";
+import { Fatal } from "./db.js";
 import { askedIn, isCommand } from "./turns.js";
 
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
 
-/** @typedef {{ to: string, goal: string, until?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline, `offered` the agent that offers it, if it was not a plugin, and `channel` the chat that was opened */
+/** @typedef {{ to: string, goal: string, until?: number, offered?: string, plugin?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `offered` the agent or `plugin` the plugin that offers it, and `channel` the chat that was opened */
 
-const lineOf = ({ id, author, at, content: { text } }) => ({ id, author, at, text });
+const lineOf = ({ id, author, at, content: { text, offer } }) => ({ id, author, at, text, ...(offer && { offer: { to: offer.to, goal: offer.goal } }) });
+
+/** A channel has its deadline in the clock of the gateway, and one at the end of a day has no hour. */
+const deadlineOf = (until) => new Date(until).toLocaleString("sv").slice(0, 16).replace(" 23:59", "");
 
 /** @param {import("./guri.js").Guri} guri */
 export function createOffers(guri) {
@@ -26,13 +31,17 @@ export function createOffers(guri) {
   /** The people of a channel who have a plugin on there. What somebody said before they lost their access does not count: who has their name after is somebody else. */
   function chosenIn(channel, plugin) {
     const said = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel).filter(({ content }) => content.hears === plugin);
+    if (!said.length) return [];
     const isOn = (name) => {
       const last = said.findLast(({ author }) => author === name);
       return Boolean(last?.content.on) && last.at >= guri.sessions.accessOf(name).since;
     };
     return peopleIn(guri.channelPath(channel)).filter(isOn);
   }
-  const hears = (channel, plugin) => chosenIn(channel, plugin).length === peopleIn(guri.channelPath(channel)).length;
+  function hears(channel, plugin) {
+    const { length } = chosenIn(channel, plugin);
+    return length > 0 && length === peopleIn(guri.channelPath(channel)).length;
+  }
 
   function checkHearing({ plugin, channel, heard }) {
     if (!heard || !hears(channel, plugin)) throw new Fatal("only a plugin that hears a message can do that, while it is on in that conversation", 403);
@@ -48,7 +57,7 @@ export function createOffers(guri) {
     guri.needAccounts(person, bots);
     const inside = pathFrom(guri, guri.pathOf(`@${other}`, person), goal);
     const made = guri.chats.ask(inside, person, goal, { text: goal.replace(/^\//, " /"), from: channel, offered: offer.offered, mine, place: { id: channel, path } });
-    if (offer.until) guri.editChannel(made, { deadline: offer.until }, person);
+    if (offer.until) guri.editChannel(made, { deadline: deadlineOf(offer.until) }, person);
     return made;
   }
 
@@ -58,7 +67,7 @@ export function createOffers(guri) {
       if (isCommand(message)) return;
       const { id, author, channel } = message;
       for (const { path, plugin, run } of hearers()) {
-        if (hears(channel, plugin)) run({ message: lineOf(message) }, { person: author, channel, heard: id }).catch(() => console.error(`${path} failed`));
+        if (hears(channel, plugin)) run({ message: lineOf(message), people: peopleIn(guri.channelPath(channel)) }, { person: author, channel, heard: id }).catch(() => console.error(`${path} failed`));
       }
     },
 
@@ -68,7 +77,7 @@ export function createOffers(guri) {
     },
 
     offer({ message: id, to, goal, until }, who) {
-      const { tool, bot, channel, work } = who;
+      const { tool, bot, plugin, channel, work } = who;
       if (!tool) checkHearing(who);
       const [message] = guri.find("m.id = ? AND c.id = ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL", Number(id ?? askedIn(work.rows).id), channel);
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
@@ -77,8 +86,7 @@ export function createOffers(guri) {
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
       const wanted = String(goal).trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
-      if (until) checkDeadline(until);
-      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until || undefined, offered: tool ? bot : undefined } });
+      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
     },
@@ -95,6 +103,9 @@ export function createOffers(guri) {
         return made;
       })();
       guri.onChange(message);
+      const path = `message/${offer.plugin}/answered`;
+      const told = guri.paths.get(path);
+      if (offer.plugin && told?.plugin === offer.plugin) told.run({ message: message.id, accepted: accept }, { person: who.person, channel: message.channel, heard: message.id }).catch(() => console.error(`${path} failed`));
       return { join: channel };
     },
 
@@ -118,7 +129,7 @@ export const offersPaths = (guri, messageOf) => ({
   "message/offer": {
     by: "plugin bot", params: ["message", "to", "goal", "until?"], tool: { params: ["message?", "to", "goal", "until?"] },
     help: "offer a task on a message of the conversation that it hears. It is only a chat that a person there can open",
-    call: "{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel, goal what has to be true to end it, in one sentence, and until its deadline, like 2027-01-31 or 2027-01-31 18:00. message is the id of the one that it comes from, or without it the one that you answer.",
+    call: "{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel, goal what has to be true to end it, in one sentence, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer.",
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {
