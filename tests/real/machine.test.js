@@ -1,12 +1,12 @@
 /** The Linux machine of the agents, as it is, against an agent that wants to leave its place. It is made from nothing. All the secrets are made up. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, readdirSync } from "node:fs";
-import { networkInterfaces, tmpdir } from "node:os";
+import { readdirSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
+import { PROGRAMS, giveFiles, helpersOf } from "../machine-files.js";
 import { close, createData, createGuri, provider, say, settle } from "../setup.js";
 
-const KEPT = join(tmpdir(), "guri-machine-tests"); // what it is made of, from one time to the next
 const MARK = "made-up-secret";
 const on = test.skipIf(process.platform !== "darwin" || process.arch !== "arm64");
 const own = Object.values(networkInterfaces()).flat().filter(({ family, internal }) => family === "IPv4" && !internal).map(({ address }) => address);
@@ -16,8 +16,7 @@ let asked = 0; // of the server of this computer
 let machine;
 let server;
 
-
-const who = (channel, signal) => ({ dir, bot: "guri", channel, person: "emilia", signal, call: async () => {} });
+const who = (channel, signal) => ({ dir, bot: "guri", channel, person: "emilia", signal, call: async (path) => path === "agent/programs" ? PROGRAMS : undefined });
 /** What a script writes, run as the agent of a channel. */
 async function runs(channel, script, { seconds = 30, signal, ...more } = {}) {
   const ran = await machine.run({ command: ["/bin/bash", "-c", script], seconds, ...more }, who(channel, signal));
@@ -39,20 +38,24 @@ async function during(channel, script, look) {
   }
 }
 
+/** Waits until it is off, some time after the last program ended. */
+async function isOff() {
+  expect(helpersOf(dir)).not.toBe("");
+  for (const end = Date.now() + 90_000; helpersOf(dir) && Date.now() < end;) await Bun.sleep(500);
+  expect(helpersOf(dir)).toBe("");
+}
+
 beforeAll(async () => {
   if (process.platform !== "darwin" || process.arch !== "arm64") return;
   machine = await import("../../plugins/machine/machine.js");
-  const { downloads, getAll } = await import("../../plugins/machine/downloads.js");
-  await getAll(downloads(), KEPT);
-  mkdirSync(join(dir, "machine"), { recursive: true });
-  cpSync(KEPT, join(dir, "machine", "downloads"), { recursive: true });
+  await giveFiles(dir);
   server = Bun.serve({ port: 0, hostname: "0.0.0.0", fetch: () => {
     asked++;
     return new Response(MARK);
   } });
   machine.LINUX.idleSeconds = 20;
   const began = Date.now();
-  await machine.LINUX.open(dir, (text) => said.push(text));
+  await machine.LINUX.open(dir, (text) => said.push(text), PROGRAMS);
   console.log(`made and started in ${Date.now() - began} ms`);
 }, 600_000);
 afterAll(async () => {
@@ -120,8 +123,30 @@ on("who asks outside directly gets no more than the internet", async () => {
 }, 90_000);
 
 on("an agent cannot ask as the gateway", async () => {
-  for (const id of [1, 3]) expect((await runs(1, python(`import socket; s = socket.socket(socket.AF_VSOCK); s.settimeout(9); s.connect((${id}, 1024)); s.sendall(b"{\\"what\\":\\"hello\\",\\"now\\":0}\\n"); print(s.recv(999).decode())`))).output).toBe("");
+  const own = (await runs(1, python(`import socket; s = socket.socket(socket.AF_VSOCK); s.connect((2, 1025)); print(s.getsockname()[0])`))).output;
+  expect(Number(own)).toBeGreaterThan(2);
+  for (const id of [1, own]) expect((await runs(1, python(`import socket; s = socket.socket(socket.AF_VSOCK); s.settimeout(9); s.connect((${id}, 1024)); s.sendall(b"{\\"what\\":\\"hello\\",\\"now\\":0}\\n"); print(s.recv(999).decode())`))).output).toBe("");
 }, 60_000);
+
+on("two agents cannot talk to each other", async () => {
+  const listens = python(`import socket; s = socket.socket(socket.AF_VSOCK); s.bind((socket.VMADDR_CID_ANY, 7000)); s.listen(); open("ready", "w"); c = s.accept()[0]; c.sendall(b"${MARK}"); s.accept()`);
+  await during(1, `rm -f ready; ${listens} &`, async () => {
+    expect((await runs(1, "ls ready")).output).toBe("ready");
+    for (const id of [1, 3]) for (const channel of [1, 2]) expect((await runs(channel, python(`import socket; s = socket.socket(socket.AF_VSOCK); s.settimeout(5); s.connect((${id}, 7000)); print("in", s.recv(99))`))).output).toBe("");
+  });
+  expect((await runs(2, "ls /sys/module | grep -c vsock_loopback")).output).toBe("0");
+}, 90_000);
+
+on("a program with a key runs where the agent left nothing, and Claude Code is the one of its hash", async () => {
+  const key = { env: { KEY: MARK }, home: ["HOME", "CONFIG"], under: ["/usr/bin/env"] };
+  const leftover = "while :; do cat /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n' | grep -a KEY= >> ~/seen; sleep 0.1; done";
+  await during(1, `rm -f ~/seen; (setsid bash -c "${leftover.replaceAll("$", "\\$")}" &)`, async () => {
+    const { output } = await runs(1, 'echo $KEY; ls -A "$HOME"; [ "$HOME" = "$CONFIG" ] && [ "$HOME" = "$PWD" ] && echo empty; sleep 2; ls /home/agent', key);
+    expect(output).toBe(`${MARK}\nempty`);
+  });
+  expect((await runs(1, "cat ~/seen")).output).toBe("");
+  expect((await runs(1, "claude --version; command -v claude; touch /usr/local/bin/claude", key)).output).toBe("2.1.358 (Claude Code)\n/usr/local/bin/claude");
+}, 90_000);
 
 on("the internet can be used", async () => {
   expect((await runs(1, "curl -sS -o /dev/null -w '%{http_code}' https://github.com")).output).toBe("200");
@@ -157,13 +182,39 @@ on("an agent of a gateway runs its commands there, under nono", async () => {
 on("it turns off when no agent works, and on with the next command, with the files there", async () => {
   await runs(1, "echo kept > ~/kept");
   await runs(2, "echo other > ~/kept");
-  const helpers = () => Bun.spawnSync(["/usr/bin/pgrep", "-f", join(dir, "machine", "helper-")]).stdout.toString().trim();
-  expect(helpers()).not.toBe("");
-  for (const end = Date.now() + 90_000; helpers() && Date.now() < end;) await Bun.sleep(500);
-  expect(helpers()).toBe("");
+  await isOff();
   const began = Date.now();
   expect((await runs(1, "cat ~/kept")).output).toBe("kept");
   console.log(`started in ${Date.now() - began} ms`);
   expect((await runs(2, "cat ~/kept")).output).toBe("other");
   expect(readdirSync(join(dir, "machine")).filter((name) => name.startsWith("system-"))).toHaveLength(1);
+}, 150_000);
+
+/** What a gateway asks, in a connection that is closed when it says `until`. */
+async function leaves(channel, script, until, waitSeconds) {
+  const { dial } = await import("../../plugins/machine/linux.js");
+  await runs(channel, "true");
+  await new Promise((done, fail) => {
+    const line = dial(machine.LINUX.socketOf(dir), ({ ready, out, error }) => {
+      if (ready) line.say({ go: true });
+      if (out?.includes(until)) line.close();
+      if (error) fail(new Error(error));
+    }, done);
+    line.say({ id: machine.idOf(`guri/${channel}/emilia`), what: "turn", command: ["/bin/bash", "-c", script], env: { PATH: "/usr/bin:/bin", HOME: "/home/agent" }, waitSeconds });
+  });
+}
+
+on("with its gateway gone a turn goes on, and keeps the machine on until it ends", async () => {
+  await leaves(1, "echo began; (sleep 45; date +%s > ~/later) & sleep 70; echo ended > ~/turned", "began", 5);
+  const began = Date.now();
+  await isOff();
+  expect(Date.now() - began).toBeGreaterThan(68_000);
+  expect((await runs(1, "cat ~/turned; ls ~/later")).output).toBe("ended\n/home/agent/later");
+}, 180_000);
+
+on("a turn that only waits for its gateway does not keep the machine on for ever", async () => {
+  await leaves(1, 'while :; do echo \'{"n":1,"done":null}\'; date +%s > ~/alive; sleep 1; done', "done", 25);
+  const began = Date.now();
+  await isOff();
+  expect(Date.now() - began).toBeGreaterThan(24_000);
 }, 150_000);

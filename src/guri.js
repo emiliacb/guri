@@ -957,12 +957,12 @@ export class Guri extends Db {
   take = (id, person, unread) => take(this, id, person, unread);
 }
 
-export { runProgram, sizesIn } from "./gateway.js";
+export { sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
-export { underOf } from "./outside.js";
-export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
+export { programsOf, underOf } from "./outside.js";
+export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, NAMES, computerKey, computerOf, isPath, need, readJson, writeWhole };

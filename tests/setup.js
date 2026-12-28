@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { createJoin } from "../src/client.js";
-import { Guri, runProgram } from "../src/guri.js";
+import { Guri } from "../src/guri.js";
+import { runProgram } from "./programs.js";
 import { servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 

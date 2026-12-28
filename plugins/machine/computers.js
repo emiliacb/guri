@@ -93,7 +93,7 @@ export function addCode(_, { dir, person, url }) {
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
   codes.set(code, { dir, person, until: Date.now() + CODE_MS });
   const command = joinWith(url);
-  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri and macOS: ${command}` };
+  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri and a Mac with an Apple processor: ${command}` };
 }
 
 /** Whether a person can have a computer: they have access, no agent runs for a guest, and it was not given again after `time`: what an older one let them have is over. */

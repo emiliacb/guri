@@ -2,9 +2,10 @@
 
 Runs the agents in this Mac, and in the Macs that people add, inside of one Linux machine that all of them share. The machine keeps the Mac apart: its files, its keychain, its programs and its network are not there. In it each agent has, for each channel and person, a user, a home, processes, temporary files and a network of its own, and [nono](https://github.com/nolabs-ai/nono) around what it runs. It is on by itself. For now it needs a Mac with an Apple processor and the command line tools of Apple. In another computer nothing runs, and guri says it.
 
-The first command downloads 345 MB of fixed files, from Debian, Node and nono, and checks the hash of each one. Nothing is installed in the system: all is in `machine` of the data. If something is missing or is not what was expected, nothing runs, and there is no way to go on without it.
+The first command downloads 515 MB of fixed files, from Debian, Node, nono and what the agents that are programs need, and checks the hash of each one. They are kept, so a new version of guri only downloads what changed. Nothing is installed in the system: all is in `machine` of the data. If something is missing or is not what was expected, nothing runs, and there is no way to go on without it.
 
-- It opens with the first command and turns off a minute after the last one. What an agent left running ends with its turn.
+- It opens with the first command and turns off a minute after the last one. What an agent left running ends with its turn, or with the command where only its commands run here.
+- A turn goes on if the gateway closes, and keeps the machine on. When it can do nothing more without the gateway it waits ten minutes for it, and ends.
 - It can take a quarter of the memory of the Mac, which gets it back when it turns off.
 - The homes are in `homes.raw`, and the system in another file, which a new version of guri makes again.
 

@@ -61,7 +61,7 @@ async function protection() {
   }
 }
 
-/** The same as runProgram() in gateway.js. */
+/** Runs a command, and ends it with its children after its time. */
 function run({ command, env, seconds, maxChars }) {
   return new Promise((done, fail) => {
     const { command: [name, ...args], env: given } = guard?.wrap(command, env) ?? { command, env: { ...process.env, ...env } };

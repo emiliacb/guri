@@ -9,16 +9,18 @@ import PACKAGES from "./packages.json";
 
 const IMAGE = "20261217-2695";
 const NODE = "v24.24.0";
+const DAY = "20261227T000000Z"; // Debian takes the packages of before out of its mirrors, and here they stay
 
 /** @typedef {{ url: string, size: number, sha256?: string, sha512?: string, name: string }} Wanted */
-/** @returns {{ image: Wanted, node: Wanted, nono: Wanted, packages: Wanted[] }} */
-export const downloads = () => ({
+/** @returns {{ image: Wanted, node: Wanted, nono: Wanted, packages: Wanted[], programs: Wanted[] }} `programs` are the ones of programsOf() in guri */
+export const downloads = (programs) => ({
   image: { name: "image.tar.xz", url: `https://cloud.debian.org/images/cloud/trixie/${IMAGE}/debian-13-genericcloud-arm64-${IMAGE}.tar.xz`, size: 215_169_452, sha512: "01c43b2d68fdf077706b2bb8fff92a47937314d2f862cecfd1d7eab9cba7fe40d58c2bcc80cbe04bb77c2d0876b6448cc5ba23384ea2749af40c1b632c1ef094" },
   node: { name: "node.tar.xz", url: `https://nodejs.org/dist/${NODE}/node-${NODE}-linux-arm64.tar.xz`, size: 31_173_808, sha256: "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31" },
   nono: { name: RELEASE.files["linux-arm64"][0], url: RELEASE.url + RELEASE.files["linux-arm64"][0], size: 13_845_672, sha256: RELEASE.files["linux-arm64"][1] },
-  packages: PACKAGES.map(({ path, size, sha256 }) => ({ name: basename(path), url: `https://${path.startsWith("debian-security/") ? "security" : "deb"}.debian.org/${path}`, size, sha256 })),
+  packages: PACKAGES.map(({ path, size, sha256 }) => ({ name: basename(path), url: `https://snapshot.debian.org/archive/${path.replace("/", `/${DAY}/`)}`, size, sha256 })),
+  programs: programs.map(({ url, size, sha512 }) => ({ name: basename(url), url, size, sha512 })),
 });
-export const allOf = ({ image, node, nono, packages }) => [image, node, nono, ...packages];
+export const allOf = ({ image, node, nono, packages, programs }) => [image, node, nono, ...packages, ...programs];
 
 async function hashOf(path, { sha512 }) {
   const hash = createHash(sha512 ? "sha512" : "sha256");

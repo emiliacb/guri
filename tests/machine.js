@@ -22,11 +22,14 @@ export function openMachine(linux) {
       const off = async () => {
         servers.get(dir)?.close();
         servers.delete(dir);
+        return true;
       };
       const place = {
         off,
         async clock() {},
-        async end() {},
+        async leave() {},
+        left() {},
+        isAlone: () => true,
         async enter(id) {
           const home = join(dir, "homes", id);
           mkdirSync(home, { recursive: true });

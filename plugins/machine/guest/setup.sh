@@ -6,6 +6,11 @@ export DEBIAN_FRONTEND=noninteractive PATH=/usr/sbin:/usr/bin:/sbin:/bin
 systemctl disable --now ssh.service ssh.socket 2>/dev/null || true
 dpkg -i "$seed"/packages/*.deb
 tar -xJf "$seed/node.txz" -C /usr/local --strip-components=1 --no-same-owner
+while read -r n hash name path; do
+  tar -xzf "$seed/programs/$n.tgz" --to-stdout "$path" > "/usr/local/bin/$name"
+  echo "$hash  /usr/local/bin/$name" | sha256sum --check --quiet
+  chmod 755 "/usr/local/bin/$name"
+done < "$guest/programs"
 install -d -m 755 /usr/local/lib/guri
 install -m 644 "$guest"/guest.js "$guest"/serve.js "$guest"/nono-*.tar.gz /usr/local/lib/guri/
 install -m 755 "$guest"/agent.sh "$guest"/out.py /usr/local/lib/guri/
@@ -24,6 +29,10 @@ kernel.yama.ptrace_scope = 1
 kernel.panic = 1
 kernel.panic_on_oops = 1
 END
+# With it the agents could talk to each other, and ask as the gateway.
+echo 'install vsock_loopback /bin/false' > /etc/modprobe.d/guri.conf
+rmmod vsock_loopback 2>/dev/null || true
+[ ! -e /sys/module/vsock_loopback ]
 homes=/dev/disk/by-id/virtio-homes
 blkid "$homes" >/dev/null 2>&1 || mkfs.ext4 -q -L homes "$homes"
 install -d -m 711 /srv/homes

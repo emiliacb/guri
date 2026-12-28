@@ -7,7 +7,7 @@
  */
 import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Fatal, loadHere, readJson, underOf, writeWhole } from "guri";
+import { Fatal, loadHere, programsOf, readJson, underOf, writeWhole } from "guri";
 import { lacks, list, nameHere, run } from "./machine.js";
 
 const BEAT_MS = 15_000;
@@ -53,7 +53,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
   }
   const token = readJson(saved).token ?? await enter();
 
-  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, bot, channel, person, removed, signal, call: async () => void send() });
+  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, bot, channel, person, removed, signal, call: async (path) => path === "agent/programs" ? programsOf({ plugins }) : void send() });
   const machines = () => list(undefined, whoOf());
 
   /** Sends what the gateway does not have, one request at a time. It is also what says that this computer is here. */

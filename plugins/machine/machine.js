@@ -16,7 +16,7 @@ const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const TRIES = 3;
 const LOOK_MS = 200;
 
-/** By the key of each agent in a folder of data: how many of its programs run, `ending` while its place closes, and `doing` what is said of it. @type {Map<string, { dir: string, key: string, running: number, ending?: Promise<any>, doing?: { state: string, at: number, text?: string } }>} */
+/** By the key of each agent in a folder of data: how many of its programs run, and `doing` what is said of it. @type {Map<string, { dir: string, key: string, running: number, doing?: { state: string, at: number, text?: string } }>} */
 const places = new Map();
 
 export { LINUX };
@@ -31,7 +31,8 @@ export function nameHere() {
   return said || hostname().replace(/\.local$/, "");
 }
 
-const idOf = (key) => new Bun.CryptoHasher("sha256").update(key).digest("hex").slice(0, 12);
+/** The names are of people, so with fewer characters one could be looked for with the id of another. */
+export const idOf = (...parts) => new Bun.CryptoHasher("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24);
 const refresh = (who) => who.call("agent/machines/refresh").catch(() => {}); // it runs also if the screens cannot be told
 
 function placeFor(who) {
@@ -41,12 +42,15 @@ function placeFor(who) {
   return places.get(name);
 }
 
-/** Asks something to the machine that is open. It throws with `away` if nobody answered there, so nothing began. */
+/** Asks something to the machine that is open. It throws with `away` if nothing began, so it can be asked again. */
 function ask(path, request, { stop, signal, heard } = {}) {
   return new Promise((done, fail) => {
-    let answered = false;
+    let began = false;
     const line = dial(path, (said) => {
-      answered = true;
+      if (said.ready) {
+        began = true;
+        return line.say({ go: true });
+      }
       if (said.error !== undefined) fail(new Error(said.error));
       else if (said.code !== undefined || said.stopped !== undefined) done(said);
       else return heard?.(said);
@@ -54,7 +58,7 @@ function ask(path, request, { stop, signal, heard } = {}) {
     }, () => {
       stop?.removeEventListener("abort", end);
       signal?.removeEventListener("abort", cut);
-      fail(Object.assign(new Error(answered ? "the machine of the agents stopped in the middle" : "the machine of the agents does not answer"), { away: !answered }));
+      fail(Object.assign(new Error(began ? "the machine of the agents stopped in the middle" : "the machine of the agents does not answer"), { away: !began }));
     });
     const end = () => line.say({ stop: true });
     const cut = () => line.close();
@@ -77,7 +81,7 @@ async function askOpen(who, place, request, more) {
   for (let tries = 1; ; tries++) {
     if (!await answers(path)) {
       await say(who, place, "starting");
-      try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text)); } catch ({ message, passing }) {
+      try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
         await say(who, place, "failed", message);
         throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
       }
@@ -90,44 +94,42 @@ async function askOpen(who, place, request, more) {
   }
 }
 
-/** Runs a program for an agent, and closes its place, with all that it left there, when nothing else runs for it. */
-async function runInside(who, { env = {}, ...request }, more) {
+/** Runs a program for an agent. Its place closes, with all that it left there, when nothing else runs for it. One with a key has a place of its own: in the same one, what the agent left could read it. */
+async function runInside(who, { env = {}, isKeyed, ...request }, more) {
   const why = lacks();
   if (why) throw new Fatal(`nothing ran in ${nameHere()}: ${why}`);
   const place = placeFor(who);
-  while (place.ending) await place.ending;
   place.running++;
-  const id = idOf(place.key);
+  const id = idOf(place.key, ...(isKeyed ? ["keyed"] : []));
   const outside = Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value]));
   try {
     return await askOpen(who, place, { id, ...request, env: { PATH, HOME, USER: `a${id}`, LANG: "C.UTF-8", GURI_NONO: "ran", ...outside } }, more);
   } finally {
     if (!--place.running) {
       if (place.doing?.state !== "failed") place.doing = undefined;
-      place.ending = ask(LINUX.socketOf(who.dir), { id, what: "end" }).catch(() => {}); // with the machine gone there is nothing to close
-      await place.ending;
-      place.ending = undefined;
       await refresh(who);
     }
   }
 }
 
+/** With an empty folder in the variables of `names`. */
+const inEmpty = (names, words) => ["/bin/sh", "-c", `empty=$(mktemp -d) && cd "$empty" || exit 1; export ${names.map((name) => `${name}="$empty"`).join(" ")}; exec "$@"`, "sh", ...words];
 const inHome = (words) => ["/bin/sh", "-c", 'mkdir -p "$HOME/workspace" && cd "$HOME/workspace" || exit 1; exec "$@"', "sh", ...words];
 
 /** host/machine/run. Without `under` it is a program of guri itself, which writes the answers of a turn. */
 export async function run({ command, env, input, seconds, maxChars = Infinity, home, under = [] }, who) {
-  if (home) throw new Fatal("a program with a key of its own cannot run in this computer yet");
   const names = Object.keys(env ?? {});
-  const wrong = names.find((name) => !NAME.test(name)); // they go in the script
+  const wrong = [...names, ...(home ?? [])].find((name) => !NAME.test(name)); // they go in the script
   if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
   const restore = names.map((name) => `export ${name}="$${OUTSIDE}${name}"; unset ${OUTSIDE}${name}; `).join("");
-  const words = under.length ? [...under, ...inHome(["/bin/bash", "-c", `${restore}exec "$@"`, "bash", ...command])] : command;
+  const within = home ? (words) => inEmpty(home, words) : inHome;
+  const words = under.length ? [...under, ...within(["/bin/bash", "-c", `${restore}exec "$@"`, "bash", ...command])] : command;
   const ran = { output: "", errors: "" };
   const heard = ({ out = "", err = "" }) => {
     ran.output = (ran.output + out).slice(-maxChars);
     ran.errors = (ran.errors + err).slice(-maxChars);
   };
-  const ended = await runInside(who, { what: "run", command: words, env, input, seconds }, { heard, signal: who.signal });
+  const ended = await runInside(who, { what: "run", command: words, env, input, seconds, isKeyed: Boolean(home) }, { heard, signal: who.signal });
   return { ...ran, ...ended };
 }
 
@@ -140,7 +142,7 @@ export async function turn({ command, listener }, who) {
     rest = lines.pop();
     for (const line of lines) sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); // the program asks again what gets lost
   };
-  const { code } = await runInside(who, { what: "turn", command: inHome(command) }, { heard, stop: who.signal?.stopped ?? who.signal });
+  const { code } = await runInside(who, { what: "turn", command: inHome(command), waitSeconds: LINUX.waitSeconds }, { heard, stop: who.signal?.stopped ?? who.signal });
   await sent;
   return { code, errors };
 }
@@ -153,7 +155,7 @@ export async function reset({ copy }, { dir }) {
   const folder = join(realpathSync(dir), "machine");
   if (!existsSync(folder)) return;
   const path = LINUX.socketOf(dir);
-  await ask(path, { what: "off" }).catch(() => {});
+  await ask(path, { what: "off", now: true }).catch(() => {});
   while (await answers(path)) await Bun.sleep(LOOK_MS);
   renameSync(folder, join(copy, "machine"));
 }
@@ -162,7 +164,7 @@ export async function reset({ copy }, { dir }) {
 export const status = () => ({ places: [{ here: true, missing: lacks(), facts: ["one Linux machine for all the agents, with a place of its own for each one", "it is off when no agent works"] }] });
 
 /** What an agent has to know of a computer, which is `where`. */
-export const describe = (where) => `Your commands run in a Linux machine inside of ${where}, Debian on arm64, in ${HOME}/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what you leave running is ended.`;
+export const describe = (where) => `Your commands run in a Linux machine inside of ${where}, Debian on arm64, in ${HOME}/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`;
 
 /** host/machine/place */
 export const place = () => ({ text: describe(`${nameHere()}, where guri is`), commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });

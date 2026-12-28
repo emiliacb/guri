@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
+import { Plugins } from "../../src/plugins.js";
 import { at, runs } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { openMachine } from "../machine.js";
@@ -47,7 +48,7 @@ async function connect(guri, code, { folder = newFolder(), unix, person } = {}) 
   const { openComputer, LINUX } = await guri.plugins.load("machine");
   machine ??= openMachine(LINUX);
   computer.stop = await openComputer({
-    url: guri.url, unix, plugins: { root: guri.plugins.root, own: join(folder, "plugins") }, print: (text) => computer.said.push(text),
+    url: guri.url, unix, plugins: new Plugins(folder), print: (text) => computer.said.push(text),
     openTerminal: () => ({ ask: async () => { computer.asked++; return code; }, close() {} }),
   });
   await until(async () => await helps(guri, person) === "Connected");

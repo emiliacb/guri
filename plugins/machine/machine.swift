@@ -1,5 +1,5 @@
 // Opens the Linux machine of the agents, and gives each connection to a file of this computer to its service. The machine has no network, and no way to begin one with
-// this computer but asking for one with the internet, and what it cannot reach is decided here, so not even its root can. Nobody has to close it: it stops some time after the last connection ends, also if who opened it is gone.
+// this computer but asking for one with the internet, and what it cannot reach is decided here, so not even its root can. Nobody has to close it: it stops some time after the last connection ends, also if who opened it is gone, once Linux says that nothing runs for an agent.
 import Foundation
 import Virtualization
 
@@ -84,7 +84,9 @@ func find(_ name: String) -> [String] {
   return sequence(first: found, next: { $0?.pointee.ai_next }).compactMap { one in
     guard let address = one?.pointee.ai_addr else { return nil }
     let ip = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
-    return isPublic(ip) ? String(cString: inet_ntoa(ip)) : nil
+    guard isPublic(ip) else { return nil }
+    var from = ip, text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN)) // inet_ntoa has one text for all the threads
+    return inet_ntop(AF_INET, &from, &text, socklen_t(text.count)).map { String(cString: $0) }
   }
 }
 
@@ -120,7 +122,7 @@ func answer(_ from: Int32) {
 final class Machine: NSObject, VZVirtualMachineDelegate, VZVirtioSocketListenerDelegate {
   let settings: Settings, machine: VZVirtualMachine, listener: Int32
   let asked = VZVirtioSocketListener()
-  var open = 0, reaching = 0, used = Date(), isEnding = false
+  var open = 0, reaching = 0, used = Date(), isEnding = false, asking = 0
   var source: DispatchSourceRead?
 
   init(_ settings: Settings, _ listener: Int32) throws {
@@ -155,7 +157,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate, VZVirtioSocketListenerD
       source.resume()
       self.source = source
       Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-        if self.open == 0 && Date().timeIntervalSince(self.used) >= self.settings.idle { self.stop() }
+        if self.open == 0 && Date().timeIntervalSince(self.used) >= self.settings.idle { self.rest() }
       }
     }
   }
@@ -177,6 +179,29 @@ final class Machine: NSObject, VZVirtualMachineDelegate, VZVirtioSocketListenerD
         connection.close()
         self.open -= 1
         self.used = Date()
+      }
+    }
+  }
+
+  /// Turns off if Linux says that nothing is left: a turn goes on without the gateway that began it. One that does not answer is turned off too.
+  func rest() {
+    used = Date()
+    asking += 1
+    let mine = asking
+    guard let device = machine.socketDevices.first as? VZVirtioSocketDevice else { return stop() }
+    device.connect(toPort: port) { result in
+      guard case .success(let connection) = result else { return self.stop() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + ending) { if self.asking == mine { self.stop() } }
+      Thread.detachNewThread {
+        let line = Array("{\"what\":\"off\"}\n".utf8)
+        _ = line.withUnsafeBytes { write(connection.fileDescriptor, $0.baseAddress!, $0.count) }
+        var byte: UInt8 = 0
+        let isBusy = read(connection.fileDescriptor, &byte, 1) == 1 // it only answers to say so
+        DispatchQueue.main.async {
+          connection.close()
+          self.asking += 1
+          if !isBusy { self.stop() }
+        }
       }
     }
   }

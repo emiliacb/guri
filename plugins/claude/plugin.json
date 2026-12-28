@@ -14,7 +14,12 @@
     "params": ["account", "system", "messages", "tools", "effort", "seconds"],
     "help": "the next step of @claude, from Claude Code with the account of who asks",
     "models": ["claude-code"],
-    "color": "#d97757"
+    "color": "#d97757",
+    "program": {
+      "name": "claude", "path": "package/claude", "sha256": "8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.358.tgz", "size": 170289348,
+      "sha512": "620a7a730050aee0e000124c1ae36a53dbf30647b4e936365e74ba4d6afeecb8107e2292070aabad3166282202755411648c35f99f0e4e8c4032abd4abe71a12"
+    }
   },
   "agent/claude/turn": { "function": "runCode", "params": ["account", "system", "messages", "effort"], "help": "a whole turn of @claude, for its machine: Claude Code with its own tools and the ones of guri" },
   "agent/claude/read": { "function": "readCode", "params": ["line", "said"], "help": "what a line of that whole turn says" },
