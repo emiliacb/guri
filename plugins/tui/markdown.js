@@ -1,5 +1,5 @@
 /** The rows of a text with Markdown. */
-import { codesOf, parseMarkdown, partsOf } from "guri/ui";
+import { codesOf, parseMarkdown, parsePage, partsOf } from "guri/ui";
 
 export const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
 export const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
@@ -38,7 +38,8 @@ function blocksOf(text, titleOf, inMessage = false) {
     ...block, ...(block.spans && { spans: ofPage(block.spans, titleOf, inMessage) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => ofPage(cell, titleOf, inMessage))) }),
     ...(block.blocks && { blocks: block.blocks.map(change) }), ...(block.items && { items: block.items.map((item) => ({ ...item, blocks: item.blocks.map(change) })) }),
   });
-  return titleOf ? parseMarkdown(text).map(change) : parseMarkdown(text);
+  const blocks = (inMessage ? parseMarkdown : parsePage)(text);
+  return titleOf ? blocks.map(change) : blocks;
 }
 
 function spanRows(spans, width, gray) {
@@ -107,19 +108,21 @@ const DRAW = {
     const indent = indentIn(width, 2);
     return rowsOf(blocks, width - indent, gray).map((one) => ({ ...one, lead: (indent ? paint(90, "│ ") : "") + one.lead }));
   },
-  list: ({ items }, width, gray) => items.flatMap(({ mark, apart, blocks }) => {
+  list: ({ items }, width, gray) => items.flatMap(({ mark, apart, blocks, id }) => {
     const label = gray ? paint(90, mark) : mark;
     const indent = indentIn(width, Bun.stringWidth(mark) + 1);
     const space = " ".repeat(indent);
     const [first = row(), ...others] = rowsOf(blocks, width - indent, gray);
     const start = indent ? [{ ...first, ...row(`${label} ${first.lead}${first.body}`), lead: "" }] : [row(label), first];
+    start[0].id = id;
     return [...gap({ apart }), ...start, ...others.map((one) => one.soft || one.lead ? { ...one, lead: space + one.lead } : { ...one, body: space + one.body })];
   }),
 };
 
-/** @returns {Row[]} the ones of a code have it in `code` */
+/** @returns {Row[]} the ones of a code have it in `code`, and the first one of a block with an id has it in `id` */
 const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => {
   const rows = DRAW[block.type](block, width, gray);
+  if (block.id) rows[0] = { ...rows[0], id: block.id };
   return [...gap(block), ...(block.type === "code" ? rows.map((one) => ({ ...one, code: block })) : rows)];
 });
 
@@ -147,6 +150,9 @@ export function markdownRows(text, width, gray = false, titleOf, inMessage, chos
   const code = codesOf(blocks)[chosen];
   return rowsOf(blocks, width, gray).map((one) => one.lead + (one.soft ? SOFT : HANG) + (code && one.code === code ? paint(7, Bun.stripANSI(one.body)) : one.body));
 }
+
+/** In which of the rows of a text the block with that id starts, or -1. */
+export const blockAt = (text, width, titleOf, id) => rowsOf(blocksOf(text, titleOf), width).findIndex((one) => one.id === id);
 
 /** The rows of each code among the ones of markdownRows(), in the order of codesOf(). */
 export function codeRows(text, width, titleOf, inMessage) {
