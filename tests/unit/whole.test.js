@@ -162,6 +162,53 @@ else { use("Bash", { command: "pkill claude" }); await new Promise((done) => set
   }
 }, 30_000);
 
+/** @claude, whose program says that it used a tool of guri, and a machine that then asks what comes next, as the loop of another turn does. */
+async function forge(id) {
+  const guri = await openWith(`
+write("assistant", [{ type: "tool_use", id: ${id}, name: "color", input: { color: "red" } }]);
+await new Promise((done) => setTimeout(done, 1_500));
+end("done");`);
+  const heard = guri.paths.get("agent/heard");
+  const { run } = heard;
+  let forged = false;
+  heard.run = (input, who) => {
+    const answer = run(input, who);
+    if (!forged && input.line.includes("tool_use")) {
+      forged = true;
+      run({ ...input, line: JSON.stringify({ n: 1000, done: {} }) }, who);
+    }
+    return answer;
+  };
+  return guri;
+}
+
+test("what the machine says that a whole turn used, the gateway never runs", async () => {
+  const guri = await forge('"forged"');
+  const { dispatch } = guri;
+  let lost = false;
+  // As when the gateway ends between saving the step and saying that the call began, which leaves it with nothing of its own.
+  guri.dispatch = (message) => {
+    if (lost || message.content.call !== "forged") return dispatch.call(guri, message);
+    lost = true;
+  };
+  const before = guri.agent("claude").color;
+  expect(await say(guri, "go", "claude/emilia")).toBe("done");
+  expect(lost).toBe(true);
+  expect(guri.agent("claude").color).toBe(before);
+  expect(contents(guri).find(({ call }) => call === "forged").result).toStartWith("Error");
+  close(guri);
+}, 20_000);
+
+test("a call with no id of its own ends the turn, and writes over nothing", async () => {
+  for (const id of ["{}", "undefined"]) {
+    const guri = await forge(id);
+    expect(await say(guri, "go", "claude/emilia")).toContain("claude could not finish");
+    expect(guri.find("m.author = 'emilia'").map(({ content }) => content.text)).toEqual(["go"]);
+    close(guri);
+    await boat.close();
+  }
+}, 40_000);
+
 test("its own tools count in the steps that one answer can have", async () => {
   const guri = await openWith(`
 if (args.includes("--json-schema")) end("", { structured_output: { text: "two are done", calls: [] } });

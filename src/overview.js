@@ -58,6 +58,7 @@ export async function overview(guri, { person }, wanted) {
     const load = new Map(loads.map((one) => [keyOf(one), one]));
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
+    const warned = all.filter((one) => one.warning);
     const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
     return places.map((place) => {
       for (const one of all) titleOf.set(idOf(one), host.title);
@@ -65,6 +66,7 @@ export async function overview(guri, { person }, wanted) {
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       return { title: host.title, options: [
         { name: `machines.place.${host.name}`, type: "text", title: missing ?? "Ready", help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
+        ...[...new Set(warned.map(({ warning }) => warning))].map((warning) => ({ name: `machines.warning.${host.name}`, type: "text", title: `${warned.map((one) => `@${one.bot} in ${channelOf(one)}`).join(", ")}: ${warning}`, value: "" })),
         ...all.filter(({ state }) => state !== "asleep").map((one) => ({
           name: `machines.${host.name}.${keyOf(one)}`, type: "meters", title: `@${one.bot} in ${channelOf(one)}`,
           help: [one.person !== person && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),

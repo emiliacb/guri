@@ -219,7 +219,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, and in `settings` what config.json has under the name in `when`.
+ * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else, and until then `out` is true.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
@@ -272,7 +272,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
  * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
  * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
- * @typedef {{ title: string, path?: string, open?: string | true, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * With `save: true` the path answers a Response with the bytes of a file and its name in content-disposition, and the screen saves it in the downloads of the person.
+ * @typedef {{ title: string, path?: string, open?: string | true, save?: boolean, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────

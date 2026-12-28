@@ -153,12 +153,12 @@ test("without messages people go before the agents, with the same shape of avata
   await until(async () => await dots() === "console,ana", "the dot of what is inside");
   await write("@ana");
   await until(async () => await dots() === "console", "it was seen");
-  await ofPart("Direct messages", "Write to somebody…");
+  await ofPart("Direct messages", "Write to somebody");
   await has(".places .option", "ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
   await gone(".places .small");
-  await ofPart("Channels", "New channel…");
+  await ofPart("Channels", "New channel");
   await has(".places .option", "sales");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => one.textContent !== "Aana")')).toBe(true);
   await type("from the title");

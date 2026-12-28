@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
+use crate::drag::Ghost;
 use crate::places::Places;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
@@ -71,12 +72,17 @@ pub struct Ui {
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
     pub by_keys: bool,
+    /// The link that the mouse is over, and the one that has the keys, each one by its text and what it does.
+    pub over_link: Option<(String, String)>,
+    pub on_link: Option<(String, String)>,
     /// Whether it said already that the mouse is over what it is over.
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
     /// Which place of a list the mouse is over with a card, as the plugin says it, and between which cards it would go, if it would move.
     pub line: Option<(String, Option<u64>)>,
+    /// The row of a sidebar that the mouse carries.
+    pub ghost: Option<Ghost>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
@@ -180,7 +186,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -328,6 +334,9 @@ impl Ui {
     /// Does what a line of the plugin says.
     /// One frame of the parts of the sidebars. Says whether the window has to be drawn again.
     pub fn frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
+        if let (Some(ghost), Some(drag)) = (&self.ghost, tx.active_app_drag()) {
+            ghost.follow(&self.places, &drag);
+        }
         let changed = self.places.frame(clock, tx);
         changed || (self.is_late.get() && self.places.last.is_none())
     }
@@ -359,8 +368,8 @@ impl Ui {
                     self.light = colors(value.get("light"));
                     self.dark = colors(value.get("dark"));
                     let of = |dark| {
-                        let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
-                        Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
+                        let [back, text, quiet, accent, fill, line, strong] = ["back", "read", "faint", "accent", "code", "line", "text"].map(|name| self.color(name, dark));
+                        Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, strong, fill, line, selection: None, card: None } }
                     };
                     self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, radius: 12.0, light: of(false), dark: of(true), ..Theme::default() };
                     let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
@@ -382,7 +391,7 @@ impl Ui {
                 "set" => self.set(value, tx),
                 "note" if HAS_CORE => {
                     self.note.note = Note::new(string(value, "text"));
-                    self.note.hint = "Write…".into();
+                    self.note.hint = "Write".into();
                     self.note.scroller = value.get("within").and_then(Value::as_str).map(str::to_string);
                     self.note.shows_marks = value.get("marks").and_then(Value::as_bool) == Some(true);
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);

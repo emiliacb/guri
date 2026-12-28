@@ -6,7 +6,7 @@ import { createGateway, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
-const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
 const { ask, hear, key, nodes, press, sees } = desktop;
@@ -181,7 +181,7 @@ if (findProgram()) {
 
   test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
     await press("me");
-    await press("Sidebars…");
+    await press("Sidebars");
     await press("Channels: Right");
     await isThere("right", "Channels");
     await press("Channels: Hidden");

@@ -36,10 +36,10 @@ const AROUND = 40; // what it has at its sides
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, address, saved, save }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -56,7 +56,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -65,8 +65,8 @@ export function createChat({ app, window, image, address, saved, save }) {
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
-  const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen });
   const shift = createShift(navigation);
+  const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
@@ -116,7 +116,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     else state.hidden[where] = false;
   }
 
-  const arranges = { title: "Sidebars…", image: "sliders", run: () => places.act("open") };
+  const arranges = { title: "Sidebars", image: "sliders", run: () => places.act("open") };
 
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
@@ -309,7 +309,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const rename = () => actions.rename(id);
     const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
-    menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
+    menu.open("", groups, place);
   }
 
   /** The ones of the channel on the screen. */
@@ -380,7 +380,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

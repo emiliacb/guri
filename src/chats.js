@@ -340,7 +340,7 @@ export function createChats(guri) {
     clearTimeout(timer);
     const now = Date.now();
     const waiting = [...known.values()].filter((chat) => !isArchived(chat) && !decide(guri.stateOf(chat.agent, chat.channel)))
-      .map((chat) => ({ ...chat, word: lastWord(chat), until: untilOf(chat, lastWord(chat)) })).filter(({ until }) => until);
+      .map((chat) => ({ ...chat, word: lastWord(chat), until: untilOf(chat, lastWord(chat)) })).filter(({ word, until }) => until && word.at >= guri.sessions.accessOf(guri.attention.starterOf(word)).since); // not for who had that name before
     for (const { channel, agent, word, until } of waiting) {
       if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this chat waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
     }

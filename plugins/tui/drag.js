@@ -34,8 +34,16 @@ export function createDrag({ navigation }) {
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
     move(taken, below, place) {
       if (!dragged && below?.id === taken.id && below.where === taken.where) return;
+      if (taken.part && place?.ids?.includes("favorites") && parts.favors(taken.part)) { // it goes there as a row
+        if (dragged?.part) parts.leave(true);
+        if (!dragged?.favors) moving.take(taken.row);
+        moving.over();
+        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        return;
+      }
       if (taken.part) {
-        if (!dragged) parts.take(taken.part);
+        if (dragged?.favors) moving.leave();
+        if (!dragged?.part) parts.take(taken.part);
         dragged = { part: taken.part, over: place };
         return;
       }

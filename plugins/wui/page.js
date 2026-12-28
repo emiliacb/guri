@@ -16,6 +16,7 @@ import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
+import { openTab, saveFile } from "./leave.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
@@ -164,14 +165,8 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
-  function openTab() {
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    return (address) => address ? tab?.location.replace(address) : tab?.close();
-  }
-
   const both = () => [sidebars.left, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -345,7 +340,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
@@ -365,7 +360,7 @@ function openChat(app) {
       },
       search: (from) => goTo(from, ""),
       menu(id, from) {
-        showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
+        showMenu("", id, from, from, { rename: () => top.rename(id) });
       },
       redraw,
     },
@@ -395,7 +390,7 @@ function openChat(app) {
     }
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
-    me.addEventListener("click", () => openMenu(state.person, [
+    me.addEventListener("click", () => openMenu("", [
       [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],

@@ -6,7 +6,7 @@
  * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
  * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts: its `who.signal` ends with either,
  * and its `who.signal.stopped` only with the DELETE, so what has to go on while the gateway is closed can tell them apart. A program opens with the first request, and again with the next one if it died: that is an error
- * that can pass, so the bot asks again.
+ * that can pass, so the bot asks again. An answer that is a stream of events is passed on as it comes, and its request goes on until it ends.
  *
  * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
  * never does. With it the plugin reaches its own paths, the ones that its "uses" names if that person or bot can, and the one that it is
@@ -165,19 +165,39 @@ export function createPrograms(guri) {
         late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
       };
       more.signal?.addEventListener("abort", stop);
+      const { removed, since } = guri.sessions.accessOf(starter ?? person);
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
+      let lasts = false; // an answer that is a stream of events keeps its pass while it is read
+      const through = (body) => {
+        const reader = body.getReader();
+        const over = () => {
+          setTimeout(() => passes.delete(pass), STOP_MS).unref(); // the plugin can still say that it ended
+          ended.abort();
+        };
+        return new ReadableStream({
+          async pull(to) {
+            const { done, value } = await reader.read().catch(() => ({ done: true }));
+            if (!done) return to.enqueue(value);
+            to.close();
+            over();
+          },
+          cancel: over,
+        });
+      };
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
-          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);
         if (response.headers.has(PAGE)) {
           response.headers.delete(PAGE);
-          return new Response(await response.arrayBuffer(), response);
+          if (response.headers.get("content-type") !== "text/event-stream") return new Response(await response.arrayBuffer(), response);
+          lasts = true;
+          return new Response(through(response.body), response);
         }
         const output = await response.json().catch(stopped);
         if (response.ok) return output;
@@ -186,8 +206,10 @@ export function createPrograms(guri) {
       } finally {
         clearTimeout(late);
         more.signal?.removeEventListener("abort", stop);
-        passes.delete(pass);
-        ended.abort();
+        if (!lasts) {
+          passes.delete(pass);
+          ended.abort();
+        }
       }
     },
   };

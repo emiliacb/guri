@@ -15,12 +15,13 @@ const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
 const START_SECONDS = 600; // the first time the image has to come
 const SPARE_SECONDS = 10;
 const STOP_MS = 500;
-const MAX_ERRORS = 1_000;
+export const MAX_ERRORS = 1_000;
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const MISSING = /no such container|no container with|not found/i; // as docker, podman and the one of Apple say it
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const OUTSIDE = "GURI_ENV_"; // before each variable until it is inside, because the program of containers would obey a DOCKER_HOST or a PATH
 const DELETED = "the one before was deleted, with its files";
+export const WARNING = "ran an agent as root before, so it is not trusted: remove its container to get a new one, without its files, where no agent was ever root";
 /**
  * What makes a user other than root to run what is of an agent, which as root could read any key of its container: the one of the image if it has
  * `node`, or one that is made. It gets the home of root with all that is there, once, so what a container already had goes on at the same paths.
@@ -30,11 +31,12 @@ const OWNER = `${CLEAN}; [ "$(id -u)" = 0 ] || exit 0
 user=node
 [ "$(id -u "$user" 2>/dev/null || echo 0)" != 0 ] || { user=guri; id -u "$user" >/dev/null 2>&1 || useradd -M -d "$HOME" -s /bin/bash "$user" >&2 || adduser -D -H -h "$HOME" "$user" >&2 || exit 1; }
 [ -e /var/tmp/guri-owned ] || {
+  was=; [ ! -e "$HOME/workspace" ] || was=root
   mkdir -p "$HOME/workspace" && chown -R "$user:" "$HOME" || exit 1
   for one in /var/tmp/guri-*; do [ ! -e "$one" ] || chown -R "$user:" "$one" || exit 1; done
-  : > /var/tmp/guri-owned
+  echo "$was" > /var/tmp/guri-owned
 }
-printf '%s\\n%s\\n' "$user" "$HOME"`;
+printf '%s\\n%s\\n%s\\n' "$user" "$HOME" "$(cat /var/tmp/guri-owned)"`; // the last one says whether an agent ran there as root
 
 /**
  * What this process knows of each container, by the folder of the data and its place. `last` ends when nothing is starting or stopping it, `running`
@@ -108,7 +110,7 @@ function up(who) {
         who.signal?.throwIfAborted();
         if (made.code !== 0) throw new Fatal(`the container of ${bot} did not start: ${cut(made.stopped ? `it took more than ${made.stopped} s` : [...new Set([made.errors, started.errors].map((text) => text.trim()))].join("\n"), MAX_ERRORS)}`);
         container.gone = saved && DELETED;
-        if (saved) save(who.dir, memoryOf(who.dir), key, { ...saved, nono: undefined }); // another one, where it did not run yet
+        if (saved) save(who.dir, memoryOf(who.dir), key, { ...saved, nono: undefined, root: undefined }); // another one, where it did not run yet
         container.note = undefined;
         container.as = undefined;
       }
@@ -132,7 +134,10 @@ function up(who) {
 async function userOf(who, name) {
   const { code, errors, output } = await ask(who, ["exec", name, "/bin/bash", "-c", OWNER]);
   if (code !== 0) throw new Fatal(`the container could not get a user other than root: ${cut(errors.trim(), MAX_ERRORS)}`);
-  const [user, home] = output.trim().split("\n");
+  const [user, home, was] = output.trim().split("\n");
+  const key = keyOf(who);
+  const memory = memoryOf(who.dir);
+  if (was === "root" && !memory.containers[key]?.root) save(who.dir, memory, key, { ...memory.containers[key], root: true });
   return user ? { user, home } : null;
 }
 
@@ -168,7 +173,7 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   clearTimeout(container.idle);
   let ended = false;
   let end;
-  const over = heard ? who.signal?.stopped : who.signal; // a turn goes on in its container while the gateway is closed
+  const over = heard ? who.signal?.stopped ?? who.signal : who.signal; // a turn goes on in its container while the gateway is closed
   try {
     const name = await up(who);
     const { as } = container;
@@ -195,17 +200,19 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
 /** host/containers/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
   const { env, input, seconds, maxChars } = program;
-  const { code, began, ...ran } = await runThere(who, scriptOf(program, undefined, true), { env, input, seconds, maxChars });
+  // Until nono worked there, a program that gets a key runs from anywhere, as without it. A computer of a person is told by its gateway.
+  const nono = Boolean(program.ran || memoryOf(who.dir).containers[keyOf(who)]?.nono);
+  const { code, began, ...ran } = await runThere(who, scriptOf(program, undefined, true, nono), { env, input, seconds, maxChars });
   return ran.stopped ? ran : ranOf(ran, code, began, seconds);
 }
 
 /** host/containers/turn. Runs a program without a limit of time, and gives guri each line that it writes, with agent/heard. */
-export async function turn({ command, listener }, who) {
+export async function turn({ command, listener, heard, ran: before }, who) {
   let sent = Promise.resolve();
-  const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
+  heard ??= (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost. A computer of a person brings its own `heard`
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   const script = `${WORKSPACE}; echo $$ > ${pid}; exec ${command.map(quote).join(" ")}`;
-  const nono = memoryOf(who.dir).containers[keyOf(who)]?.nono; // then a turn does not go on without it, whatever fails
+  const nono = before || memoryOf(who.dir).containers[keyOf(who)]?.nono; // then a turn does not go on without it, whatever fails
   const ran = await runThere(who, { script, stop: `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"` }, { env: { GURI_NONO: nono ? "ran" : "" }, heard, seconds: undefined, maxChars: MAX_ERRORS });
   await sent;
   return ran;
@@ -242,6 +249,16 @@ export async function reset(_, who) {
   writeWhole(join(who.dir, "containers.json"), JSON.stringify({ ...memory, containers: {} }));
 }
 
+/** Turns off the containers of all the agents. */
+export async function stopAll(who) {
+  for (const key of Object.keys(memoryOf(who.dir).containers)) {
+    const { code, errors = "" } = await ask(who, ["stop", nameOf(who.dir, key)]);
+    if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
+    clearTimeout(containerOf(who.dir, key).idle);
+    remember(who.dir, key, "asleep");
+  }
+}
+
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
 export function list(_, who) {
   const saved = memoryOf(who.dir).containers;
@@ -252,7 +269,7 @@ export function list(_, who) {
     const [bot, channel, person] = key.split("/");
     const doing = container.now ?? saved[key];
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
-    return { bot, channel: Number(channel), person, ...doing, until };
+    return { bot, channel: Number(channel), person, ...doing, until, warning: saved[key]?.root ? WARNING : undefined };
   });
 }
 
@@ -296,11 +313,16 @@ export async function saveSettings({ program, image, idle_seconds: chosen }, who
   return {};
 }
 
-/** host/containers/place */
-export const place = (_, { bot, settings }) => ({
-  text: [
-    `Your commands run in a Linux container of your own, only for this channel and the person who asks, made from the image ${settingsOf({ settings }).image}, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays. You are not root and there is no sudo, so apt does not work: install what you need in your home.`,
+/** What a bot has to know of its container, which is `where`. */
+export function describe(where) {
+  return [
+    `Your commands run in a Linux container of your own, ${where}, only for this channel and the person who asks, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays. You are not root, so apt does not work: install what you need in your home.`,
     "guri itself runs outside of it, where you cannot reach: its code, its data and its settings are not here. Use your other tools for that.",
-  ].join("\n\n"),
-  commands: `in a container of ${bot}`,
-});
+  ].join("\n\n");
+}
+
+/** host/containers/place */
+export const place = (_, { bot, settings }) => ({ text: describe(`made from the image ${settingsOf({ settings }).image}`), commands: `in a container of ${bot}` });
+
+export { openComputer } from "./computer.js";
+export { addCode, joinComputer, listFar, noteFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, stream, turnFar } from "./computers.js";

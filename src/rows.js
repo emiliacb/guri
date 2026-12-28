@@ -11,7 +11,7 @@ import { titleOf } from "./view.js";
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
  * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. One that is on has in `until` when it stops by itself, and then guri asks again what they do. The times are in milliseconds, and `host` is where it is.
- * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number, until?: number, host?: string }} Machine
+ * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number, until?: number, host?: string, warning?: string }} Machine `warning` is what its person has to know of it, however it is now
  */
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
@@ -34,9 +34,10 @@ function shownOf(guri, content, reads) {
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 
-/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
+/** Asks the plugins that have the machines of the bots what each one does now, which is kept in `guri.machines`, who can use them and how many there can be. */
 export async function readMachines(guri) {
   try {
+    await guri.hosts.readPeople();
     guri.machines = await guri.call("agent/machines");
     await guri.hosts.readRooms();
     guri.onChange();
