@@ -341,3 +341,24 @@ test("the check of new code does not open the bridges", async () => {
   expect(pigeon.opened).toEqual([]);
   expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins.pigeon).toEqual({});
 });
+
+test("a message with a place goes there, also a photo or a sticker, and the link stays where it was", async () => {
+  const guri = await linked();
+  pigeon.image = () => "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const { channel } = guri.bridges.read().links[0];
+  const places = () => guri.find("m.content -> '$.via' IS NOT NULL").map(({ path }) => path);
+  await arrive(guri, { text: "@guri hello", place: "terminal" });
+  await arrive(guri, { images: ["x"], place: "terminal" });
+  await arrive(guri, { sticker: { name: "hat", id: "x" }, place: "terminal" });
+  await arrive(guri, { text: "hello", place: "guri" });
+  await arrive(guri, { text: "hello" });
+  expect(places()).toEqual(["terminal", "terminal", "terminal", "guri/emilia", "guri/emilia"]);
+  expect(guri.bridges.read().links[0].channel).toBe(channel);
+
+  pigeon.sent.length = 0;
+  let downloads = 0;
+  pigeon.image = () => { downloads++; };
+  await arrive(guri, { images: ["x"], place: "nothing" });
+  await arrive(guri, { from: "8", text: "hello", place: "terminal" });
+  expect([places().length, downloads, texts()]).toEqual([5, 0, ["Nobody got this message: there is no channel #nothing"]]);
+});

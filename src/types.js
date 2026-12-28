@@ -27,7 +27,7 @@
  *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
  *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
- *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
+ *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes, the place that it was written to if it says one, and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `added`: comes with a `text` that is never saved. What guri says to the bot after it.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
@@ -52,7 +52,7 @@
  * @property {import("./offers.js").Offer} [offer]
  * @property {string} [hears]
  * @property {boolean} [on]
- * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
+ * @property {{ bridge: string, from: string, to: any, place?: string, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {string} [added]
  * @property {number} [began]
@@ -176,7 +176,7 @@
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
- * @property {string} [settings] the section of GET /settings where what it returns goes: "plugin" for the one of its plugin, "machines", or "agent" for each agent, whose name comes in `agent`. It is { title?, options }, for the person who asks: what an admin or the owner has to reach, by its `by`, is for everybody, and the rest of each person. settings.js says what an Option is
+ * @property {string} [settings] the section of GET /settings where what it returns goes: "plugin" for the one of its plugin, "bridge" for the accounts of who linked one with its bridge, "machines", or "agent" for each agent, whose name comes in `agent`. It is { title?, options }, for the person who asks: what an admin or the owner has to reach, by its `by`, is for everybody, and the rest of each person. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`

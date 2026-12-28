@@ -207,13 +207,14 @@ function encodeHeader(text) {
 export const idsOf = (value = "") => value.match(/<[!-;=?-~]{1,250}>/g) ?? [];
 
 /**
- * @param {{ from: string, to: string, id: string, subject: string, references: string[], text: string }} email the references are the ids of the thread, and the last one is the one that it answers
+ * @param {{ from: string, to: string, replyTo?: string, id: string, subject: string, references: string[], text: string }} email the references are the ids of the thread, and the last one is the one that it answers
  * @returns {string} ready to send, all in ASCII and in short lines that never start with a dot
  */
-export function writeEmail({ from, to, id, subject, references, text }) {
+export function writeEmail({ from, to, replyTo, id, subject, references, text }) {
   const headers = {
     From: from,
     To: to,
+    ...(replyTo && { "Reply-To": replyTo }),
     Subject: encodeHeader(decodeHeader(Buffer.from(subject).toString("latin1")).slice(0, MAX_SUBJECT)),
     Date: new Date().toUTCString().replace("GMT", "+0000"),
     "Message-ID": id,

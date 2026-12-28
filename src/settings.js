@@ -137,7 +137,8 @@ function sessions(guri, { person, screen }) {
   ];
 }
 
-function accounts(guri, { person }) {
+async function accounts(guri, who) {
+  const { person } = who;
   const mine = Object.entries(Object.groupBy(guri.accountsFor(person), ({ model }) => model));
   const { channel } = seenBy(guri, person).rows;
   const first = channel.find(({ name }) => name === `@${guri.setting("bots", "/").find((bot) => guri.agent(bot))}`) ?? channel[0];
@@ -162,18 +163,20 @@ function accounts(guri, { person }) {
         mine && ending(`login.${name}.end`, `Stop logging in with ${title}`, "Your password works as always", "Unlink", "That account cannot log in as you anymore, and your other sessions are closed", change("DELETE /logins/:way", { way: name })),
       ] };
     }),
-    ...guri.bridges.names().map((bridge) => {
-      const { title } = guri.plugins.about(guri.paths.get(`bridge/${bridge}/open`).plugin);
+    ...await Promise.all(guri.bridges.names().map(async (bridge) => {
+      const { plugin } = guri.paths.get(`bridge/${bridge}/open`);
+      const { title } = guri.plugins.about(plugin);
       const linked = links.filter((link) => link.bridge === bridge);
       return { title, options: [
         linked.length && text(`link.${bridge}.who`, "Linked", "What arrives from there is written as you", { value: linked.map((link) => `${link.name || link.from} writes in ${guri.bridges.nameOf(link)}`).join(", ") }),
+        ...(linked.length ? await added(guri, who, "bridge", { plugin }) : []).flatMap(({ options }) => options),
         action(`link.${bridge}.start`, linked.length ? "Link another one" : `Write from ${title}`, "You get a code to send from there, only once. Whoever sends it writes as you", {
           label: "Get a code", change: change("POST /links", { bridge }),
           fields: [{ name: "channel", title: "Where what you write there goes", type: "choice", value: first?.id, choices: channel.map(({ id, path }) => ({ value: id, title: placeTitle(guri, path, person) })) }],
         }),
         linked.length && ending(`link.${bridge}.end`, `End the link with ${title}`, "What arrives from there is ignored", "Unlink", `Nothing that you write from ${title} will arrive anymore`, change("DELETE /links/:bridge", { bridge })),
       ] };
-    }),
+    })),
   ];
 }
 
