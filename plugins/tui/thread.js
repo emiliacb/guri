@@ -6,6 +6,29 @@ import { paint } from "./markdown.js";
 import { messageRows, openedRows, opening } from "./message.js";
 import { safe } from "./text.js";
 
+const PINNED = 4; // rows that the last question can have over the conversation
+
+/**
+ * Sets how far from the end the conversation is scrolled: what is being read stays still, also when something above or below it changes, and what was
+ * chosen is seen.
+ * @returns {(one: { start: number }) => number} how many rows are from where one starts to the end, without the `under` rows of the reply on its way
+ */
+export function holdScroll(thread, { state, all, under, room, chosenId, following }) {
+  const fromEnd = ({ start }) => all.length - start - (start > thread.split ? under : 0);
+  const read = thread.written.find(({ id }) => id === thread.read?.id);
+  if ((state.scroll || thread.wasCut) && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total;
+  thread.total = all.length;
+  thread.wasCut = thread.isCut;
+  const followed = following !== thread.followed && [...thread.written, ...thread.codes].find(({ id }) => id === chosenId);
+  if (followed) { // so all of it is seen, under what the top can have over it
+    const by = all.length - (followed.start > thread.split ? under : 0);
+    state.scroll = Math.max(Math.min(state.scroll, by - followed.end), by - room - followed.start + 1 + PINNED);
+  }
+  thread.followed = following;
+  state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
+  return fromEnd;
+}
+
 /** Which part of the conversation on the screen has its rows made: some of its messages, so a long one costs what a short one does. */
 export function createDrawnThread({ app, navigation, redraw }) {
   const drawn = createDrawn({ app, redraw, center: navigation.center, beside: () => navigation.center.beside(), end: () => { app.state.scroll = 0; } });

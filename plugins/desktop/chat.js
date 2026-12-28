@@ -185,8 +185,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const title = shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri";
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
-      [channel, place, far] = [state.channel, shownView?.path, false];
-      drawn.of(channel);
+      [channel, place, far] = [drawn.of(state.channel), shownView?.path, false];
       edits.leave();
       writing.leave();
       naming.leave();
