@@ -109,10 +109,10 @@ export function seenBy(guri, person) {
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    if (hosts.length > 1 || !guri.hosts.find(host)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
+    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
-  const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
+  const host = hosts.length > 1 || !guri.hosts.isUsable(runs, person) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
   const isSeen = ({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person);
