@@ -97,10 +97,12 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const front = byId(all, frontOf(ids, now));
     const isList = hasBody(front);
     const titled = ids.length > 1 || !isLink;
-    const bare = isAlone && titled && isList && ids.length === 1 && parts.carried()?.id !== front.id; // without a title it cannot be folded
-    const isShut = !isList || (!bare && isFolded(front.id, now, !titled) && naming !== front.id);
-    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !isShut)]));
+    const mayBeBare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id;
+    const isKept = !isList || (isFolded(front.id, now, !titled) && naming !== front.id);
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && (mayBeBare ? isList : !isKept))]));
     const body = bodies.get(front.id);
+    const bare = mayBeBare && body.rows.length > 0; // without a title it cannot be folded, and without rows the title is all that there is of it
+    const isShut = !isList || (!bare && isKept);
     const isBare = isList && naming !== front.id && !body.rows.length && !body.note; // there is nothing to unfold
     const can = isList && !isBare;
     const folded = isShut || isBare;
@@ -112,7 +114,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
-        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
+        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded || !body.rows.some(isFresh)), ...(ids.length === 1 && path && { link: path }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part.id, now, false) && { folded: false }) });
           else if (opens && can && folded) parts.change({ part: id, folded: false });

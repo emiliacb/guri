@@ -318,3 +318,10 @@ export function centerRows(view, width, height, on) {
   const panel = scrolled(panelLines(filters, on), height, followed, on.place.panel ??= {});
   return all.map((row, i) => rowOf(filled(panel[i] ?? "", PANEL - 2), paint(90, "│ "), row));
 }
+
+/** The page that is written has what somebody else saves in it, and the cursor stays where it was. */
+export function followPage({ page }, editor, editing) {
+  const [before, after] = [editor.line.slice(0, editor.cursor), editor.line.slice(editor.cursor)];
+  if (page) editing.follow(page.text);
+  if (editor.line !== before + after) editor.cursor = editor.line.startsWith(before) ? before.length : Math.max(0, editor.line.length - after.length);
+}

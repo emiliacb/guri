@@ -181,7 +181,7 @@
 .wiki article > :not(:first-child), .wiki :is(.archived, .about, .late), .writer > :not(.rubric, .copy-code) { margin-inline: var(--side); }
 .wiki .goal-lines { margin-inline: calc(var(--side) - 8px); }
 .wiki .text > :not(.code, .wide) { margin-inline: var(--side); }
-.wiki .text > p > .embed:not(.quiet) { margin-left: min(0px, (600px - 100cqw) / 2); } /* as wide as a code */
+.wiki .text > p > .embed:not(.quiet) { width: 100%; } /* a bar far from its text says nothing, so it does not grow as a code does */
 .wiki .text > .picture { max-width: 600px; }
 .wiki .text > .wide { width: fit-content; min-width: min(600px, 100%); max-width: 100%; margin-inline: auto; }
 .writer { container-type: inline-size; }
@@ -215,8 +215,6 @@
 .preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--corner-large); corner-shape: squircle; background: #000; } /* its size does not change when it is played. The rule for all of the page does not get inside of a card */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; margin-inline: auto; } /* as where it is read */
-.writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
-.writer .rubric-drawn { width: 100cqw; margin-left: min(0px, (600px - 100cqw) / 2); }
 .writer[data-empty]::before { content: "Write"; position: absolute; left: max(0px, (100cqw - 600px) / 2); color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }

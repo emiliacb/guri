@@ -134,6 +134,7 @@ export function createShift({ navigation, stage, rowsOf, on }) {
   addEventListener("pointerup", ({ isPrimary }) => {
     if (!isPrimary) return;
     press = undefined;
+    setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
     if (!carried) return;
     isDropped = true;
     leave(true);

@@ -1,6 +1,6 @@
 /** The filters of a board: what is over it, and the panel beside its columns. What there is to choose is in createCenter(). */
-import { WEEK } from "guri/ui";
-import { CORNER, avatar, button, col, icon, iconButton, row, text } from "./elements.js";
+import { calendarTree } from "./calendar.js";
+import { CORNER, avatar, button, col, icon, row, text } from "./elements.js";
 
 export const PANEL = 248;
 const LEAST = 320; // of the board beside the panel. With less, the panel is over it
@@ -30,19 +30,6 @@ const tick = (many, checked) => many
   ? row({ ...MARK, radius: CORNER.mark, border: checked ? "accent" : "strong", ...(checked && { fill: "accent" }) }, checked && icon("check", { size: 12, color: "onaccent" }))
   : row({ ...MARK, radius: 8, round: true, border: checked ? "accent" : "strong" }, checked && col({ w: 7, h: 7, radius: 3.5, round: true, fill: "accent" }));
 
-function dayNode({ day, n, label, out, today, edge, inside }, i, at) {
-  const side = i % 7;
-  const radius = edge || !inside ? CORNER.medium : side === 0 ? [CORNER.medium, 0, 0, CORNER.medium] : side === 6 ? [0, CORNER.medium, CORNER.medium, 0] : 0;
-  const color = edge ? "onaccent" : out ? "faint" : "text";
-  return row({ key: `day ${day}`, h: 30, grow: 1, basis: 0, center: true, radius, ...(edge ? { fill: "accent" } : inside ? { fill: "selected" } : { hover: "hover" }), role: "button", label, checked: edge, do: ["center", "day", day] },
-    { t: "text", size: 12.5, tabular: true, color, runs: [{ s: String(n), ...(today && { weight: 700, under: color }) }] },
-    day === at && col({ pin: [0, 0, 0, 0], radius: CORNER.medium, border: "text", thick: 2 }));
-}
-
-const calendarTree = ({ title, weeks, at }) => col({ key: "calendar", wide: true, pt: 4, px: 2, pb: 6 },
-  row({ h: 32, pl: 6, wide: true }, text(title, { size: 13, weight: 600, grow: 1, basis: 0, role: "status" }), iconButton("chevron-left", "The month before", ["center", "turn", -1], { key: "month before", size: 15 }), iconButton("chevron-right", "The next month", ["center", "turn", 1], { key: "next month", size: 15 })),
-  col({ wide: true, gap: 2 }, row({ wide: true }, WEEK.map((day) => row({ h: 24, grow: 1, basis: 0, center: true }, text(day[0], { size: 11.5, color: "faint" })))), weeks.map((days) => row({ key: `week ${days[0].day}`, wide: true }, days.map((one, i) => dayNode(one, i, at))))));
-
 function choiceNode(app, { id, title, text: about, agent, count, checked, calendar }, many, chosen) {
   const color = checked ? "text" : "quiet";
   return [
@@ -50,7 +37,7 @@ function choiceNode(app, { id, title, text: about, agent, count, checked, calend
       tick(many, checked), agent && avatar(app, agent),
       col({ grow: 1, basis: 0, shrink: true, ...(about && { pt: 5, pb: 3 }) }, text(title, { color, lit: "text", cut: true }), about && text(about, { size: 12, line: 16, y: -3, color: "quiet", cut: true })),
       count !== undefined && text(count, { size: 12, tabular: true, color: "quiet" })),
-    calendar && calendarTree(calendar),
+    calendar && calendarTree(calendar, "center"),
   ];
 }
 
