@@ -110,8 +110,7 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
   sides.press("enter");
-  expect(sides.question().items.map(({ title }) => title)).toEqual(["Put all as at first", "Log out"]);
-  sides.press("up");
+  expect(sides.question().items.map(({ title }) => title)).toEqual(["Log out"]);
   sides.press("enter");
   expect(did.at(-1)).toBe("quit");
 });
@@ -126,7 +125,7 @@ test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "part GET /board");
   expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
-  sides.pick(1);
+  sides.pick(0);
   expect([did.at(-1), sides.isOpen()]).toEqual(["quit", false]);
   sides.click("left", "me");
   sides.press("escape");

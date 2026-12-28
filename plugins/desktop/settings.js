@@ -5,7 +5,7 @@ import { signs } from "./keys.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });

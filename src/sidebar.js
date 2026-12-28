@@ -146,8 +146,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   const centerOpen = () => state.center?.path ?? state.beside?.path ?? viewOf(app.views(), app.placeName(state.channel))?.path;
 
-  const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mineNow().flat(), chosen: 0 }] }; } });
-  const mineNow = () => mine().toSpliced(-1, 0, [parts.resets]);
+  const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } });
 
   /** The conversation with an agent, over its chats: the same one that is at the left, with the last thing that the agent said there. */
   function talkWith(agent) {
@@ -363,7 +362,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function rowOptions(shown, id) {
     const where = shown ?? "left";
     const row = shown ? rowIn(where, id) : rowOf(id);
-    if (row?.apart === "me") return mineNow();
+    if (row?.apart === "me") return mine();
     if (row?.apart === "part") return parts.options(row.of);
     if (!row && String(id).startsWith("part ")) return parts.options(id.slice("part ".length)); // a title that is not seen
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
