@@ -3,14 +3,19 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
+import { heardPath } from "../../src/outside.js";
 import { openBoat, turnOn } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
 import { PASSWORD, close, createData, say, settle, until } from "../setup.js";
 
 const TOKEN = `sk-ant-oat01-${"t".repeat(40)}`;
+const { run: HEARD } = heardPath; // every guri has the same one, so what a test puts in it is taken away
 let boat;
-afterEach(() => boat.close());
+afterEach(() => {
+  heardPath.run = HEARD;
+  boat.close();
+});
 
 /** Opens guri with @claude, whose program does the `steps` of a script, with what is here to write them. */
 async function openWith(script) {
