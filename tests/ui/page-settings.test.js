@@ -246,6 +246,15 @@ test("the way to link a service is a button, and each half of a pair of shortcut
   await until(() => !config().shortcuts);
 });
 
+test("a view opens from its top, also when the one before was scrolled", async () => {
+  await size(390);
+  await value('location.hash = "#/settings/profile"');
+  await click("#page .setting button", "See all");
+  await has("#page h1", "Open sessions");
+  expect(await value('document.querySelector("#page .page").scrollTop')).toBe(0);
+  await size(1300);
+});
+
 test("on a phone a long value of a row leaves room for its name", async () => {
   await size(390);
   await value('location.hash = "#/settings/plugins"');
