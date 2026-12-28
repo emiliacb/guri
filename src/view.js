@@ -20,7 +20,7 @@ export const line = (value) => String((Array.isArray(value) ? value.map(written)
 /** A time as it is written here. An hour alone is the next one that there is. */
 function timeOf(written) {
   const [, hour, minute] = written.match(/^(\d\d?):(\d\d)$/) ?? [];
-  if (!(hour < 24 && minute < 60)) return Date.parse(written.replace(" ", "T"));
+  if (!(hour < 24 && minute < 60)) return Date.parse(/^\d{4}-\d\d-\d\d$/.test(written) ? `${written}T00:00` : written.replace(" ", "T")); // a day alone would be the one of London
   const at = new Date();
   if (at.setHours(hour, minute, 0, 0) <= Date.now()) at.setDate(at.getDate() + 1);
   return at.getTime();
@@ -28,10 +28,20 @@ function timeOf(written) {
 
 /** A written time with one of its parts moved, like Date or Hours, for the pickers of the terminal and the window. As it is if it is no time. */
 export function stepped(written, part, by) {
-  const at = new Date(timeOf(written.trim()));
+  const text = written.trim();
+  const local = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d$/.test(text) ? text : new Date(timeOf(text)).toLocaleString("sv");
+  const at = new Date(`${local.replace(" ", "T")}Z`); // as if it was in UTC, where no hour is missing
   if (Number.isNaN(at.getTime())) return written;
-  at[`set${part}`](at[`get${part}`]() + by);
-  return at.toLocaleString("sv").slice(0, 16);
+  const day = at.getUTCDate();
+  at[`setUTC${part}`](at[`getUTC${part}`]() + by);
+  if ((part === "Month" || part === "FullYear") && at.getUTCDate() !== day) at.setUTCDate(0); // a month without that day would give the next one
+  return at.toISOString().slice(0, 16).replace("T", " ");
+}
+
+/** The day and the hour that a picker is on: the ones that are written, the day alone while its hour is half written, or now. */
+export function pickedIn(written) {
+  const all = [written, written.trim().slice(0, 10)].map((one) => stepped(one, "Date", 0));
+  return (all.find((one) => /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(one)) ?? new Date().toLocaleString("sv")).slice(0, 16).split(" ");
 }
 
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */

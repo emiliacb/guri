@@ -3,7 +3,7 @@ import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
-import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
+import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle, until } from "../setup.js";
 
 const dir = createData();
 const copy = join(dir, "chat.before.db");
@@ -155,6 +155,37 @@ test("what waits for a chat of two people goes on waiting while that one is clos
   await ana.ask(`POST /channels/${id}/progress`, { is: "done" });
   await settle(guri);
   expect(guri.chats.rowOf(after).waits).toEqual([]);
+});
+
+test("a time that came while the chat of two people was closed is told once one of them logs in", async () => {
+  const id = guri.chats.start("ana/emilia/lamp", "emilia", "the lamp is lit", { text: "light it", from: guri.channelId("terminal"), to: "ana" });
+  guri.chats.move(id, "ana", { is: "waits", until: Date.now() + 200 });
+  const moved = guri.lastId();
+  reopen();
+  await Bun.sleep(210);
+  guri.pump();
+  expect(guri.lastId()).toBe(moved);
+  await emilia.ask("GET /channels");
+  expect(guri.attention.reasonFor("ana", guri.find("m.id = ? AND m.id > ?", guri.lastId(), moved)[0])).toBe("time");
+});
+
+test("the key of a channel changes when a person leaves it, and nobody leaves one that only they can read", async () => {
+  const trips = (await emilia.ask("POST /channels", { channel: "trips" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, trips: { bots: [] } } });
+  const leaving = (one, name) => one.ask(`DELETE /channels/${trips}/members/${name}`);
+  await expect(leaving(emilia, "emilia")).rejects.toThrow("the last one who can read #trips");
+  await emilia.ask(`PUT /channels/${trips}/members/ana`);
+  const had = Buffer.from(guri.locks.open.get(trips));
+  expect(guri.locks.rowOf("ana").keys[trips]).toBeDefined();
+  const { dispatch } = guri;
+  guri.dispatch = () => { throw new Error("the disk is full"); };
+  expect(() => guri.members.remove(trips, "ana", { person: "ana", by: "ana" })).toThrow("the disk is full");
+  guri.dispatch = dispatch;
+  expect([guri.isIn("ana", "trips"), Buffer.from(guri.locks.open.get(trips)), guri.locks.rowOf("ana").keys[trips] !== undefined]).toEqual([true, had, true]);
+  await leaving(ana, "ana");
+  expect(guri.locks.rowOf("ana").keys[trips]).toBeUndefined();
+  expect(guri.locks.open.get(trips)).not.toEqual(had);
+  expect(guri.find("c.path = 'trips'").at(-1).content.text).toBe("ana left.");
 });
 
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {

@@ -25,7 +25,7 @@ export function placeName(guri, path, person) {
 export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "from", "host"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
 function shownOf(guri, content, reads) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
@@ -93,9 +93,10 @@ export function seenBy(guri, person) {
   const counts = guri.attention.countsOf(person);
   /** A guest only knows of who is where they are. */
   const agentsIn = (path) => isGuest ? Object.fromEntries(Object.entries(guri.attention.agentsIn(path) ?? {}).filter(([bot]) => guri.botsIn(path).includes(bot))) : guri.attention.agentsIn(path);
+  const membersOf = guri.members.rows(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...membersOf(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);

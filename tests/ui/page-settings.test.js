@@ -222,6 +222,44 @@ test("a shortcut is pressed to change it, and what is wrong with it is said ther
   await until(() => !mine());
 });
 
+test("the open sessions have a view of their own, and Escape goes back to the profile", async () => {
+  await go("Profile");
+  await click("#page .setting button", "See all");
+  await has("#page h1", "Open sessions");
+  await has(".sections .current", "Profile");
+  await has("#page .setting", "this one");
+  await click('#page [aria-label="Back to Profile"]');
+  await has("#page h1", "Profile");
+  await click("#page .setting button", "See all");
+  await has("#page h1", "Open sessions");
+  await press("Escape");
+  await has("#page h1", "Profile");
+});
+
+test("the way to link a service is a button, and each half of a pair of shortcuts changes alone", async () => {
+  await go("Notifications");
+  await click("#page .setting button", "Link a service");
+  await has("#page h1", "Accounts");
+  await go("Shortcuts");
+  await click("#page .setting button", process.platform === "darwin" ? "⌥↓" : "Alt+↓");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "y", code: "KeyY", modifiers: 1 });
+  await until(() => config().shortcuts?.people.emilia?.below === "alt+y");
+  await gone("#page .waits");
+  await click("#page .setting button", process.platform === "darwin" ? "⌥Y" : "Alt+Y");
+  await press("Backspace");
+  await until(() => !config().shortcuts);
+});
+
+test("a view opens from its top, also when the one before was scrolled", async () => {
+  await size(390);
+  await value('location.hash = "#/settings/profile"');
+  await click("#page .setting button", "See all");
+  await has("#page h1", "Open sessions");
+  expect(await value('document.querySelector("#page .page").scrollTop')).toBe(0);
+  expect(await value('document.querySelector("#page .page > .top").offsetHeight')).toBe(52);
+  await size(1300);
+});
+
 test("on a phone a long value of a row leaves room for its name", async () => {
   await size(390);
   await value('location.hash = "#/settings/plugins"');

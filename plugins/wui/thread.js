@@ -1,5 +1,5 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, emptyText, isAgent, machineLines, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, emptyText, isAgent, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element, hide } from "./element.js";
@@ -31,11 +31,12 @@ function messageNode() {
 }
 
 /** @param {{ again: boolean, asks?: boolean, opened?: any[], picked?: any, takes?: boolean, where?: string }} how `opened` is the line and the rows of the channels that it is the first one of, `picked` the one that the keys chose, `takes` whether it waits and can be taken back, and `where` who it waits for */
-function updateMessage(node, message, { again, asks, opened, picked, takes, where }, app, previews) {
+function updateMessage(node, message, { again: follows, asks, opened, picked, takes, where }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
   const alone = system && !person;
+  const again = follows || alone; // a notice has no name and no face
 
   node.message = message;
   for (const [kind, is] of Object.entries({ person, again, system: alone, waiting: message.waiting, changing: node.querySelector(":scope > .body.writing") })) node.classList.toggle(kind, Boolean(is));
@@ -43,8 +44,8 @@ function updateMessage(node, message, { again, asks, opened, picked, takes, wher
   if (isNew(node, "who", [author, at, color, again, alone, headed])) {
     const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
     const face = () => faceNode(author, avatar(app, author, "big"));
-    side.replaceChildren(...(again ? [timeNode(), ...(headed ? [face()] : [])] : alone ? [] : [face()]));
-    who.replaceChildren(...(headed ? [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
+    side.replaceChildren(...(again ? [timeNode(), ...(headed ? [face()] : [])] : [face()]));
+    who.replaceChildren(...(headed ? [faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
     who.hidden = !headed;
   }
   hide(acts, Boolean(child || (message.waiting && !takes)));
@@ -76,7 +77,6 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   const { state } = app;
   const empty = element("div", "empty");
   const messages = element("div", "messages");
-  const machines = element("div", "machines");
   const line = workNode(on.stop);
   const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
   let shown; // the channel on the screen
@@ -85,7 +85,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
 
   const turns = createTurns(scroll, messages);
 
-  thread.append(empty, messages, machines);
+  thread.append(empty, messages);
 
   /** What to do where there is nothing to read. */
   function drawEmpty(isEmpty) {
@@ -203,8 +203,6 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
 
   function tick() {
     if (working) line.update(working, work.lasts(state.channel));
-    const lines = working ? [] : machineLines(app.machines(state.channel)).map(({ text }) => text);
-    if (isNew(machines, "lines", lines)) machines.replaceChildren(...lines.map((text) => element("p", "", text)));
   }
 
   /** The message that stays at the top, and the way to the end below. */

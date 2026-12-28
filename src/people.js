@@ -34,6 +34,8 @@ export function createPeople(guri) {
     if ((guri.agent(name) && !isOver(mine, givenTo(name))) || (role && !isOver(mine, role))) throw new Fatal("you can only do that with a role below yours", 403);
   }
 
+  const isUnder = (by, name) => allows(roleOf(by), "admin") && isOver(roleOf(by), givenTo(name));
+
   /** What an admin did for others ends when they are not one anymore: nobody knows which invitations were theirs. */
   function leaves(role) { if (role === "admin") guri.sql("DELETE FROM invites"); }
 
@@ -60,7 +62,7 @@ export function createPeople(guri) {
   }
 
   return {
-    roleOf, givenTo, check, leaves, stopFor, checkEdit, isGuest, isAccepted,
+    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
@@ -130,19 +132,6 @@ export function peoplePaths(guri) {
         guri.sessions.remove(name, who.person);
         await guri.call("person/removed", { name }, who);
         return `${name} cannot log in anymore.`;
-      },
-    },
-    "DELETE /channels/:channel/members/:name": {
-      by: "admin", params: ["channel", "name"], help: "take a person with a role below yours out of a channel, and of the ones inside it",
-      run({ channel, name: written }, { person }) {
-        const [name, path] = [personOf(written), guri.channelPath(guri.enter(channel, person))];
-        guri.people.check(person, name);
-        if (guri.isPrivate(path)) throw new Fatal("only the owner says who is in a private channel, in config.json", 403);
-        for (const row of guri.channelRows()) if (`${row.path}/`.startsWith(`${path}/`)) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, row.id);
-        guri.onSettings();
-        guri.onChange();
-        const above = guri.isIn(name, path);
-        return above ? `${name} is still in #${path}, because they are in the one above` : `${name} is not in #${path} anymore`;
       },
     },
   };

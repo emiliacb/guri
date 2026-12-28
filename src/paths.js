@@ -17,6 +17,7 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
+import { membersPaths } from "./members.js";
 import { modelPaths } from "./models.js";
 import { readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
@@ -454,21 +455,7 @@ export function createPaths(guri) {
         return { join: guri.enter(channel, person) };
       },
     },
-    "PUT /channels/:channel/members/:name": {
-      by: "member bot", params: ["channel", "name?"], help: "get into a channel, or with the name of somebody else, add them to one where you are, which only an admin does",
-      call: "{channel}: gets the person into a channel and moves their screen to it.",
-      run({ channel, name }, who) {
-        if (!who.tool && name && name !== who.person) {
-          needAdmin(who, "add others");
-          if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
-          const id = guri.join(guri.enter(channel, who.person), name);
-          guri.onSettings();
-          return `${name} is in ${guri.channelPath(id)}`;
-        }
-        checkScreen(who);
-        return moving(guri.join(channel, own(name ?? who.person, who)));
-      },
-    },
+    ...membersPaths(guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }),
     "POST /channels": {
       by: "member bot", params: ["channel", "goal?", "host?", "mine?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, which the other one there is asked for, or with mine true who creates it does for them if both are people, and from an agent any one inside another does. An agent starts with it, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },

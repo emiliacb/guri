@@ -22,7 +22,7 @@ const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waitin
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
-/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered` */
+/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true } | { came: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered`, and only theirs says that its time `came` */
 /** @typedef {{ channel: number, agent: string, asker?: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `agent` is who is in charge, an agent or a person, `rows` are its messages with a text, and `asker` is the other one between two people */
 /**
  * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
@@ -47,7 +47,6 @@ export function createChats(guri) {
   /** @type {Map<number, Chat>} by channel */
   const known = new Map();
   let timer;
-  let looked = Date.now(); // the last time that wake() did
 
   /** Reads again the messages of a channel, if it is a chat. */
   function read(channel) {
@@ -387,7 +386,10 @@ export function createChats(guri) {
     guri.onChange();
   }
 
-  /** Wakes the agents of the chats whose time came, also while the gateway was closed, and shows the people theirs. The ones that work are looked at when they end. */
+  /** Whether what is written in a chat can be sealed now. */
+  const isOpen = (channel) => !guri.sealed || guri.locks.open.has(guri.locks.rootOf(guri.channelPath(channel)));
+
+  /** Wakes the agents of the chats whose time came, also while the gateway was closed, and tells the people of theirs. The ones that work are looked at when they end. */
   function wake() {
     clearTimeout(timer);
     const now = Date.now();
@@ -396,10 +398,11 @@ export function createChats(guri) {
     for (const { channel, agent, word, until } of waiting) {
       if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this chat waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
     }
-    const theirs = [...known.values()].filter((chat) => chat.asker && !isArchived(chat)).flatMap((chat) => lastMove(chat)?.content.end.until ?? []);
-    if (theirs.some((until) => until > looked && until <= now)) guri.onChange();
-    looked = now;
-    const next = Math.min(...[...waiting.map(({ until }) => until), ...theirs].filter((until) => until > now));
+    const theirs = [...known.values()].filter((chat) => chat.asker && !isArchived(chat)).flatMap((chat) => ({ ...chat, until: lastMove(chat)?.content.end.until })).filter(({ until }) => until);
+    for (const { channel, agent, asker, until } of theirs) {
+      if (until <= now && isOpen(channel)) guri.dispatch({ channel, author: asker, content: { text: `The time that ${agent} waited for came.`, system: true, end: { came: true } } }); // from the other one, or it would not be new for who is in charge
+    }
+    const next = Math.min(...[...waiting, ...theirs].map(({ until }) => until).filter((until) => until > now));
     if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));
   }
 
