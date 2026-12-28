@@ -30,7 +30,7 @@ export function team(guri, who) {
 
 const pictureOf = (prefix, { name, picture: file }, canChange) => picture(`${prefix}.picture`, "Picture", undefined, {
   who: name, value: Boolean(file), ...(canChange && { change: change("PATCH /agents/:name", { name }, "picture") }),
-  remove: canChange && file ? { label: "Use the little animal", change: change("PATCH /agents/:name", { name, picture: "-" }) } : undefined,
+  remove: canChange && file ? { label: "Remove", change: change("PATCH /agents/:name", { name, picture: "-" }) } : undefined,
 });
 const colorOf = (color) => color ? withNow(colorChoices, color).find(({ value }) => value === color).title : "The usual one";
 
@@ -79,8 +79,8 @@ function personGroups(guri, who, { name }) {
       pictureOf(`person.${name}`, person, isMine),
       canChange ? choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: rolesFor(guri, me), change: change("PUT /agents/:name/role", { name }, "role") })
       : text(`person.${name}.role`, "Role", role === "owner" ? "Who opened this guri for the first time. They cannot lose their access" : `Only ${role === "admin" ? "the owner" : "an admin"} can change it`, { value: titleOf(role) }),
-      text(`person.${name}.color`, "Color", "Of their name", { value: colorOf(color), ...inProfile }),
-      text(`person.${name}.about`, "About them", "What they say of themselves", { kind: "long", value: profile ?? "Nothing yet", ...inProfile }),
+      text(`person.${name}.color`, "Color", isMine ? "Of your name" : "Of their name", { value: colorOf(color), ...inProfile }),
+      text(`person.${name}.about`, isMine ? "About you" : "About them", isMine ? "What the agents and the others know of you" : "What they say of themselves", { kind: "long", value: profile ?? "Nothing yet", ...inProfile }),
     ] },
     { title: "Channels", options: [
       free.length && action(`person.${name}.add`, "Add to a channel", "And to the ones inside it. They read all that was written there", { label: "Add", fields: [{ name: "channel", title: "The channel", type: "choice", value: free[0].value, choices: free }], change: change("PUT /channels/:channel/members/:name", { name }) }),

@@ -228,7 +228,7 @@ test("an agent has a view of its own, with its picture and how it works", async 
   await until(() => guri.agent("guri").picture);
   await chooses("its own");
   await press("\r", DOWN);
-  await chooses("Use the little animal");
+  await chooses("Remove");
   await press("\r");
   await until(() => !guri.agent("guri").picture);
   while (!chosen().includes("Steps")) await press(DOWN);

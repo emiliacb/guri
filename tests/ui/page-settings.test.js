@@ -112,7 +112,7 @@ test("an agent and a person have a view of their own under the team, with their 
   await has("#page .choose", "high");
   await value('new Promise((done) => Object.assign(document.createElement("canvas"), { width: 8, height: 8 }).toBlob((blob) => { const files = new DataTransfer(); files.items.add(new File([blob], "face.png", { type: "image/png" })); const input = document.querySelector("#page input[type=file]"); [...document.querySelectorAll("#page .setting button")].find((one) => one.textContent === "Change").click(); input.files = files.files; input.dispatchEvent(new Event("change")); done(); }))');
   await until(() => guri.agent("guri").picture);
-  await click("#page .setting button", "Use the little animal");
+  await click("#page .setting button", "Remove");
   await until(() => !guri.agent("guri").picture);
   await press("Escape");
   await has("#page h1", "Team");

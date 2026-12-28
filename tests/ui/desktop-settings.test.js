@@ -148,8 +148,8 @@ test("an agent has a view of its own under the team, with its picture and how it
   expect(said("pick").do).toEqual(["picture", "helper"]);
   const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
   await (await client(guri).login("emilia")).ask("PATCH /agents/helper", { picture });
-  await sees("Use the little animal");
-  await press("Use the little animal: Picture");
+  await sees("Remove");
+  await press("Remove: Picture");
   await until(() => !guri.agent("helper").picture);
   await key("escape");
   await sees("Invite somebody");
