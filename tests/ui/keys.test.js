@@ -123,8 +123,8 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press(BACK, BACK, "mine", TAB, BACK);
   await goes("#sales", "mine");
   await press("\x05\x15");
-  await click("Wiki");
-  await goes("Wiki");
+  await guri.call("POST /wiki/pages", { name: "notes", text: "one" }, { person: "emilia" });
+  await press("#wiki/notes\r");
   await sees("Enter edits"); // it has no text to go back to
   await press(TAB);
   await chooses("All");

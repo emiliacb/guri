@@ -290,8 +290,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (key) {
       const run = () => act(view, { ...action, confirm: "" }, true);
       if (sure) return void sure({ title: capital(title), confirm: key, run });
-      const items = [{ title: capital(title), key, danger: true, run }, { title: "Cancel", run() {} }];
-      side = { ...(side ?? { clicked: true }), choosing: [...side?.choosing ?? [], { items, chosen: 1, asks: true }] }; // the keys start in what takes nothing away
+      const items = [{ title: capital(title), danger: true, run }, { title: "Cancel", run() {} }];
+      side = { ...(side ?? { clicked: true }), choosing: [...side?.choosing ?? [], { items, about: key, chosen: 1, asks: true }] }; // the keys start in what takes nothing away
       return;
     }
     if (!stays) side = undefined;

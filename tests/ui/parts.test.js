@@ -125,6 +125,7 @@ test("a link goes above or below another one by the half that is nearer, never a
 
 test("in the hand it already is what it will be there: a link among the links, and a list with its pages among the lists", async () => {
   await reset();
+  const { join: channel } = await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   const rows = () => value('document.querySelectorAll(".fly-card .part-rows > *").length');
   const from = await take("Wiki");
   const [board, direct] = [await headOf("Board"), await headOf("Direct messages")];
@@ -134,6 +135,7 @@ test("in the hand it already is what it will be there: a link among the links, a
   await until(async () => await rows() === 0, "it is a link");
   await mouse("mouseReleased", { ...board, y: board.y + 14 });
   await shows(FIRST);
+  await guri.call("DELETE /wiki/pages", { channel }, { person: "emilia" });
 });
 
 test("between the last link and the first list it is one or the other by the nearer, and nothing else changes", async () => {

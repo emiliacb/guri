@@ -29,7 +29,7 @@ beforeAll(async () => {
   await open();
   await login();
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "First");
 }, 30_000);
 afterAll(close);
 

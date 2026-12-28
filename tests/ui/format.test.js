@@ -116,8 +116,9 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 });
 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
+  await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Trip");
   await has(".mode[aria-label=Edit]");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
@@ -222,9 +223,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
   await key("cmd+b");
   await sees("Direct messages");
-  const links = () => nodes().filter(({ label, do: does }) => label === "Wiki" && does);
-  await until(() => links().length > 1, "the page is below the title of its part");
-  await push(links().at(-1).key);
+  await push("Trip");
   await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
   await push("channel options");
   await push("Live preview");

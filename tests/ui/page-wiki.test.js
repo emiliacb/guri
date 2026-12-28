@@ -45,8 +45,12 @@ beforeAll(async () => {
 afterAll(close);
 
 test("a page is written in its place, and is read with its links", async () => {
+  await click("#left .view-link", "Wiki");
+  await click(".stop.button", "New page");
+  await until(() => value('document.activeElement.matches(".small")'), "the field of its name");
+  await write("notes");
+  await title("Notes");
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
@@ -60,7 +64,7 @@ test("a page is written in its place, and is read with its links", async () => {
   await opens("Lisbon trip");
   await has(".lists", "Links to this page");
   expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Notes");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 
@@ -524,5 +528,20 @@ test("a text that nobody changes is the same in every mode, and what is written 
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   const seed = 1 + Math.floor(Math.random() * 1e9);
   expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
+  expect(errors).toEqual([]);
+});
+
+test("a page is deleted from its options, once it is asked, and the one inside it goes one level up", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+  await click("#header [aria-label='What to do with it']");
+  await click(".menu .item", "Delete");
+  await has(".dialog", "Delete Lisbon trip? Its text and all its versions go, and cannot be brought back. The page inside it goes one level up");
+  await click(".dialog button", "Delete");
+  await gone("#left .row .open", "Lisbon trip");
+  await click("#left .row .open", "Where to eat");
+  await title("Where to eat");
+  expect(await value('document.querySelector("#header h1").textContent')).toBe("Wiki/Where to eat");
   expect(errors).toEqual([]);
 });

@@ -121,15 +121,14 @@ if (findProgram()) {
     expect(on("left")).toContain("Favorites");
   });
 
-  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty and only seen in the drag", async () => {
+  test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
     guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
     const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
-    const from = await take("Wiki"); // which can go in it
+    const from = await take("Wiki");
     await carry(from, [660, 400], 20);
-    await until(() => on("left").includes("Favorites"));
     await mouse("move", [660, 400], 10);
     expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
