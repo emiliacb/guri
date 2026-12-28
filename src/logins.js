@@ -64,7 +64,7 @@ export const loginPaths = (guri) => ({
     by: "person", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
     run: ({ way }, who) => ({ text: guri.logins.unlink(who, way) }),
   },
-  "login/check": { by: "plugin", params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, { person, address }) => guri.sessions.verify(person, password, address) },
+  "login/check": { by: "plugin", params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, who) => guri.sessions.verify(who.person, password, who) },
   "login/link": { by: "plugin", params: ["way", "account", "label?"], help: "let an account of another service log in as who asks", run(login, who) {
     needWay(guri, login, who);
     const { person, screen } = who;

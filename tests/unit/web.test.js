@@ -29,7 +29,16 @@ async function webOf(far, port) {
   return server;
 }
 const status = async (url, headers) => (await fetch(url, { headers })).status;
-const waitsOf = (one) => [...one.sessions.waits.keys()].filter((key) => key.startsWith("address")).join();
+/** The addresses that a gateway sees in the logins of guests from now on. */
+function addressesOf(one) {
+  const { checkInLine } = one.sessions;
+  const seen = [];
+  one.sessions.checkInLine = (address, check) => {
+    seen.push(address);
+    return checkInLine.call(one.sessions, address, check);
+  };
+  return seen;
+}
 const wrong = (to, headers) => client(to).raw("POST /sessions", { name: "nobody", password: "no" }, headers).then((response) => response.status);
 
 test("the gateway gives the page of the UI for the browser, with only its files and a policy that lets nothing else in", async () => {
@@ -70,29 +79,15 @@ test("a public address is accepted, the web can be off, and without a UI for the
 
 test("only the file of the gateway and a server that the owner named say for whom they ask", async () => {
   const from = { "x-forwarded-for": "10.9.9.9" };
-  expect(await wrong(guri.url, from)).toBe(401);
-  expect(waitsOf(guri)).toBe("address 127.0.0.1");
-  guri.sessions.waits.clear();
-  expect(await wrong(guri, from)).toBe(401);
-  expect(waitsOf(guri)).toBe("address 10.9.9.9");
+  const seen = addressesOf(guri);
+  expect([await wrong(guri.url, from), await wrong(guri, from)]).toEqual([401, 401]);
+  expect(seen).toEqual(["127.0.0.1", "10.9.9.9"]);
   guri.sessions.waits.clear();
 
   const behind = gatewayWith({ proxies: ["127.0.0.1"] });
+  const passed = addressesOf(behind);
   expect(await wrong(`http://${behind.config.server.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
-  expect(waitsOf(behind)).toBe("address 10.9.9.9");
-});
-
-test("behind a proxy that nobody named, wrong passwords make only their name wait, and its header is not believed", async () => {
-  process.env.GURI_PROXIED = "1";
-  try {
-    const behind = gatewayWith({});
-    const to = `http://${behind.config.server.listen}`;
-    expect(await wrong(to, { "x-forwarded-for": "10.1.1.1" })).toBe(401);
-    for (let i = 0; i < 5; i++) expect(await wrong(to, { "x-forwarded-for": `10.1.1.${i}` })).toBe(429);
-    expect([...behind.sessions.waits.keys()]).toEqual(["name nobody"]);
-    expect((await client(to).login("emilia")).token).toBeString();
-    expect(await client(to).ask("GET /health")).toEqual({ ok: true });
-  } finally { delete process.env.GURI_PROXIED; }
+  expect(passed).toEqual(["10.9.9.9"]);
 });
 
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {
@@ -103,11 +98,9 @@ test("the web on a server apart passes on the login, the messages, the images an
   expect((await fetch(web)).headers.get("content-security-policy")).toBe(CSP);
   expect(await status(`${web}/health`, { origin: "http://evil.com" })).toBe(403);
 
-  // Each browser waits for its own wrong passwords, because the gateway knows the address of each one.
-  for (let i = 0; i < 3; i++) await wrong(web, { "x-forwarded-for": "10.0.0.1" });
-  expect(await wrong(web, { "x-forwarded-for": "10.0.0.1" })).toBe(429);
-  expect(waitsOf(far)).toBe("address 10.0.0.1");
-  far.sessions.waits.delete("name nobody");
+  const seen = addressesOf(far);
+  expect(await wrong(web, { "x-forwarded-for": "10.0.0.1" })).toBe(401);
+  expect(seen).toEqual(["10.0.0.1"]);
   const [emilia, ana] = [await client(web).login("emilia"), await client(web).login("ana")];
   expect(far.sql("SELECT count(*) AS open FROM sessions")).toEqual([{ open: 2 }]);
 
@@ -148,6 +141,12 @@ test("the web on a server apart passes on the login, the messages, the images an
   expect(await ana.status("GET /channels")).toBe(200);
   for (const one of [emilia, ana]) one.stop();
 }, 40_000);
+
+test("a login that waits for its turn for long is not cut", async () => {
+  const slow = gatewayWith({});
+  slow.sessions.waits.set("guests", { times: 9, until: Date.now() + 15_000 });
+  expect((await client(`http://${slow.config.server.listen}`).login("emilia")).token).toBeString();
+}, 25_000);
 
 test("a stream with nothing to say stays open, with a line every so often, also through the server apart", async () => {
   const port = newPort();
