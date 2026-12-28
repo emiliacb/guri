@@ -38,7 +38,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
-import { createMembers } from "./members.js";
+import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
@@ -742,16 +742,17 @@ export class Guri extends Db {
    * @param {string | number} target
    * @param {string} author
    * @param {boolean} [joining] they get in if they are not, unless it is private
+   * @param {boolean} [isAdded] somebody who can adds them, also to a private one
    * @returns {number} the id of a channel that exists and they are in
    */
-  enter(target, author, joining = false) {
+  enter(target, author, joining = false, isAdded = false) {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
     if (!inside && !joining && this.people.isGuest(author)) throw this.people.missing(author);
     if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
-    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
-    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
+    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one) && !(isAdded && one === path)); // the one above, or it would say what is inside
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Who made it, or an admin who is in it, can add people`, 403); // an id does not say its name
     if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw Object.assign(new Fatal(`you are not in #${path}`, 403), { join: path }); // a screen offers it
     if (!inside) this.addMember(path, author);
@@ -759,11 +760,11 @@ export class Guri extends Db {
     return this.channelId(path);
   }
 
-  join = (target, author) => this.enter(target, author, true);
+  join = (target, author, isAdded = false) => this.enter(target, author, true, isAdded);
 
-  addMember(path, name) {
+  addMember(path, name, joined = 1) {
     this.attention.join(name, path);
-    this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?, ?, 1) ON CONFLICT (agent, channel) DO UPDATE SET joined = 1", name, this.channelId(path));
+    this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?1, ?2, ?3) ON CONFLICT (agent, channel) DO UPDATE SET joined = ?3", name, this.channelId(path), joined);
     if (this.sealed) this.locks.settle();
     this.onChange();
   }
@@ -783,7 +784,7 @@ export class Guri extends Db {
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
     if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
-    this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
+    this.addMember(path, author, MADE); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
