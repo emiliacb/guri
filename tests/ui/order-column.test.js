@@ -38,7 +38,7 @@ async function link() {
   for (const part of ["channels", "favorites"]) await guri.call("PATCH /sidebars", { part, side: "left", before: "GET /board", link: true }, { person: "emilia" });
 }
 const channels = () => guri.channelsOf("emilia").map(({ path }) => path).filter((path) => ["sales", "website"].includes(path)).join(" ");
-const kept = () => guri.config.sidebars.emilia.favorites.map((id) => guri.channelPath(id)).join(" ");
+const kept = () => (guri.config.sidebars.emilia?.favorites ?? []).map((id) => guri.channelPath(id)).join(" ");
 const areKept = (wanted) => until(() => kept() === wanted, () => `${kept()} and not ${wanted}`);
 
 describe("with Channels and Favorites among the links", () => {
@@ -62,6 +62,7 @@ describe("with Channels and Favorites among the links", () => {
       await mouse("mouseReleased", { x: there.x, y: there.y + by });
     }
     const [row, title] = [".column .row", "#left .part-top"];
+    const titles = () => value(`[...document.querySelectorAll("#left .part-top")].filter((one) => one.checkVisibility()).toSorted((one, other) => one.getBoundingClientRect().top - other.getBoundingClientRect().top).map((one) => one.textContent.trim())`);
     await browser.click(title, "Channels");
     await has(row, "website");
     const [first, last] = channels().split(" ");
@@ -76,9 +77,12 @@ describe("with Channels and Favorites among the links", () => {
     await value('document.querySelector(".column .listing").style.minHeight = ""');
     await carry([row, "sales"], ["#left .row", "helper"]);
     await areKept("");
-    await has(".column", "Drag here what you use the most");
-    await carry(["#left .row", "helper"], [".column .note", "Leave it here"]);
+    await until(async () => !(await titles()).includes("Favorites") && await value('!document.querySelector(".column").checkVisibility()'), titles);
+    await carry(["#left .row", "helper"], [title, "Favorites"]);
     await areKept("helper/emilia");
+    expect((await titles()).slice(0, 3)).toEqual(["Channels", "Favorites", "Board"]);
+    await browser.click(title, "Favorites");
+    await has(row, "helper");
     await carry(["#left .row", "ana"], [row, "helper"], -4);
     await areKept("ana/emilia helper/emilia");
     await carry([row, "ana"], [row, "helper"], 6);
@@ -90,6 +94,12 @@ describe("with Channels and Favorites among the links", () => {
     const spot = (words, from = 0) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.indexOf(words, from) >= 0); return y < 0 ? undefined : `${rows[y].indexOf(words, from) + 2};${y + 1}`; };
     const sees = (...what) => until(() => spot(...what), terminal.seen);
     const carry = async (from, to) => terminal.press(PRESS(from), MOVE(to), LEAVE(to));
+    /** To Favorites, which is there only while something is carried. */
+    async function favor(from) {
+      await terminal.press(PRESS(from), MOVE(spot("Board")));
+      await sees("Favorites");
+      await terminal.press(MOVE(spot("Favorites")), LEAVE(spot("Favorites")));
+    }
     const wide = terminal.seen().split("\n").find((row) => row.includes("│")).indexOf("│");
     await until(() => { const rows = terminal.listed(); return rows.indexOf("Channels") < rows.indexOf("Board") && !rows.includes("#sales"); }, terminal.seen);
     await terminal.press(PRESS(spot("Channels")), LEAVE(spot("Channels")));
@@ -97,15 +107,16 @@ describe("with Channels and Favorites among the links", () => {
     const [first, last] = channels().split(" ");
     await carry(spot(`#${last}`, wide), spot(`#${first}`, wide));
     await until(() => channels() === `${last} ${first}`, channels);
-    await carry(spot("#sales", wide), spot("Favorites"));
+    await favor(spot("#sales", wide));
     await areKept("sales");
     await terminal.press(PRESS(spot("Favorites")), LEAVE(spot("Favorites")));
     await until(() => !spot("#website", wide) && spot("#sales", wide), terminal.seen);
     await carry(spot("#sales", wide), spot("Direct messages"));
     await areKept("");
-    await sees("Drag here", wide);
-    await carry(spot("@helper"), spot("Drag here", wide));
+    await until(() => !spot("Favorites") && !spot("@", wide), terminal.seen);
+    await favor(spot("@helper"));
     await areKept("helper/emilia");
+    await terminal.press(PRESS(spot("Favorites")), LEAVE(spot("Favorites")));
     await sees("@helper", wide);
     await carry(spot("@ana"), spot("@helper", wide));
     await areKept("ana/emilia helper/emilia");
@@ -160,17 +171,34 @@ describe.skipIf(!findProgram())("in the window", () => {
     await until(async () => !(await spot("#website")).length && (await spot("#sales")).length, desktop.shown);
     await carry("#sales", inSide("@helper"));
     await areKept("");
-    await desktop.sees("Drag here");
-    await carry("@helper", async () => {
-      const { x, y } = (await spot("Leave it here"))[0];
-      return { x, y };
-    });
+    await until(async () => !(await spot("Favorites")).length, desktop.shown);
+    await carry("@helper", inSide("Favorites"));
     await areKept("helper/emilia");
+    await desktop.press("Favorites");
+    await until(async () => (await spot("@helper")).length, desktop.shown);
     await carry("@ana", inColumn("@helper"), -4);
     await areKept("ana/emilia helper/emilia");
     await carry("@ana", inColumn("@helper"), 6);
     await areKept("helper/emilia ana/emilia");
   }, 15_000);
+});
+
+test("the sidebar that has only Favorites is not there while it is empty, and comes in the page for a row that is carried", async () => {
+  await unlink();
+  for (const [part, side] of [["favorites", "right"], ["agents", "left"]]) await guri.call("PATCH /sidebars", { part, side, before: null }, { person: "emilia" });
+  const isRight = () => value('document.querySelector("#right").checkVisibility()');
+  await until(async () => !await isRight(), "the right sidebar goes");
+  await still();
+  const { x, y } = await browser.boxOf("helper");
+  await mouse("mousePressed", { x, y });
+  await mouse("mouseMoved", { x, y: y - 8 });
+  await has("#right", "Leave it here");
+  await still();
+  const there = await value('(({ left, top }) => ({ x: left + 40, y: top + 14 }))(document.querySelector("#right .part-of").getBoundingClientRect())');
+  await mouse("mouseMoved", there);
+  await mouse("mouseReleased", there);
+  await areKept("helper/emilia");
+  await unlink();
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

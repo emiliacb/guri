@@ -26,10 +26,9 @@ const isFolder = (item) => Boolean(item.actions[0]?.folds);
  * @param {any} [options.pages]
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
- * @param {() => boolean} options.isCarrying whether the person has something that can go to Favorites
  * @param {(path: string, item: any) => void} options.open shows a row of a view, or what a folder of it has, beside the column
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver, isCarrying }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
@@ -39,7 +38,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const isWhole = place.name === `#${view?.channel}`;
       return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) }];
     });
-    return { rows, note: rows.length ? "" : isCarrying() ? "Leave it here" : "Drag here what you use the most", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
+    return { rows, note: rows.length ? "" : "Leave it here", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
 
   function conversations(kind) {
@@ -215,9 +214,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    const isUnused = (ids, i) => where === "left" && i === now.links.length && ids.length === 1 && ids[0] === "favorites" && !isCarrying() && !favorites().rows.length; // empty, and where it is at first
-    const seen = now[where].filter((ids, i) => !isUnused(ids, i));
-    return seen.map((ids) => groupOf(ids, now, visible, naming, seen.length === 1));
+    return now[where].map((ids) => groupOf(ids, now, visible, naming, now[where].length === 1));
   }
 
   /** The row that is marked as the open one: the channel itself, or what it is inside of. */

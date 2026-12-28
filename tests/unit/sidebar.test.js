@@ -46,7 +46,7 @@ test("what the other person writes in a chat marks it, and it is the next one th
   expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
 });
 
-test("Favorites is not there while it is empty where it is at first, and comes for what can go there", () => {
+test("Favorites is not there while it is empty, and comes for what can go there", () => {
   const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites");
   expect(favorites()).toBeUndefined();
   sides.moving.take(sides.sidebar("left").rows.find(({ id }) => id === 5));
