@@ -116,5 +116,6 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
   #where .host { --icon-button: 44px; }
   .send { width: 44px; }
   #box .send { margin-bottom: 1px; } /* or the box grows with its margin */
+  #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
   #quoting .icon-button { --icon-button: 44px; }
 }
