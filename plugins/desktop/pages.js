@@ -103,5 +103,5 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   // Where it can be written its bar does not scroll. What it says first starts where the text does, as in the page.
   const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 6 - taken)))), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, middle(top), restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: OUT, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: 6, pr: taken }, row({ middle: false, grow: 1, shrink: true, maxw: WIDE + 12, tall: true }, center), aside, corner);
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: listed ? 20 : 6, pr: taken }, row({ middle: false, grow: 1, shrink: true, maxw: WIDE + 12, tall: true }, center), aside, corner);
 }
