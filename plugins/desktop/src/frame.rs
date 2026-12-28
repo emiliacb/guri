@@ -2,7 +2,7 @@
 use rune::Tx;
 
 use crate::places::{AIR, Group, Places, SIDE, SPACE, side_name};
-use crate::spring::{ARROW, CLOSE, FADE, How, MOVE, OPEN, SLIDE, Spring};
+use crate::spring::{ARROW, CLOSE, DRAWER, EVEN, FADE, How, MOVE, OPEN, SLIDE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
     before.map_or(0.0, |before| if group.titled || before.titled { AIR } else { SPACE })
@@ -49,8 +49,9 @@ impl Places {
         for side in 0..2 {
             let to = self.wants(side);
             let calm = self.calm.get();
-            let how = if self.hand.is_some() || !self.flies.is_empty() { MOVE } else { SLIDE };            let box_ = &mut self.sides[side];
-            box_.out.goes(to, how, now || calm);
+            let box_ = &mut self.sides[side];
+            let how = if self.hand.is_some() || !self.flies.is_empty() { MOVE } else if !box_.over { SLIDE } else if calm { EVEN } else { DRAWER };
+            box_.out.goes(to, how, now || (calm && !box_.over));
             if box_.over {
                 box_.give.put(0.0);
             } else if self.hand.is_none() {
@@ -202,7 +203,11 @@ impl Places {
             seen.left.set(part.left.as_ref().map_or(0.0, |(_, _, fade)| fade.x));
         }
         for (i, side) in self.sides.iter().enumerate() {
-            side.out_at.set([if i == 0 { side.out.x - side.wide } else { side.wide - side.out.x }, 0.0]);
+            let out = side.out.x / side.wide;
+            let fades = side.over && self.calm.get();
+            let away = if fades { 0.0 } else { (1.0 - out) * (side.wide + side.spare()) };
+            side.out_at.set([if i == 0 { -away } else { away }, 0.0]);
+            side.alpha.set(if fades { out } else { 1.0 });
             side.end_at.set([0.0, side.end.x]);
             side.divider_at.set([0.0, side.divider.x]);
             side.divider_shade.set(side.shade.x);
@@ -216,7 +221,10 @@ impl Places {
         self.start_at.set([start - start_then - path, 0.0]);
         self.tools_at.set([-path - now[1] + will[1], 0.0]);
         self.mid_at.set([(now[0] - will[0] - now[1] + will[1]) / 2.0, 0.0]);
-        self.veil.set(self.sides.iter().filter(|side| side.over).map(|side| side.out.x / side.wide).fold(0.0, f32::max));
+        self.veil.set(self.sides.iter().filter(|side| side.over).map(|side| {
+            let out = side.out.x / side.wide;
+            if self.calm.get() { out } else { out - (1.0 - out) * side.spare() / side.wide }
+        }).fold(0.0, f32::max));
         let full: Vec<String> = self.parts.iter().filter(|part| part.is_full()).flat_map(|part| part.group.ids.clone()).collect();
         for fly in &self.flies {
             let floor = self.part_of(&fly.id).map_or(f32::MAX, |part| self.top(part.group.side) + self.sides[part.group.side].seen);

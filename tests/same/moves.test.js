@@ -55,7 +55,7 @@ const AT_ONCE = {
 /** Where the right sidebar goes over the conversation. */
 const NARROW = {
   "the sidebar comes": [[go("#ideas")], 476, click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar goes": [[go("#ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right .part-top", "", "move")], 476, click(".backdrop")],
+  "the sidebar goes": [[go("#ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right h2", "", "move")], 476, click(".backdrop")],
 };
 
 /** The same with less motion, where it does not come from the side. */

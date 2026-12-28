@@ -100,7 +100,7 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
             None => Value::Null,
         };
         let tree = if test.get("tree").is_some() { stepper.runtime().accessibility_json() } else { Value::Null };
-        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree, "differs": differs, "clock": stepper.runtime().clock(), "moves": stepper.runtime().animating() }));
+        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree, "differs": differs, "clock": stepper.runtime().clock(), "moves": stepper.runtime().animating() || stepper.runtime().next_wake().is_some_and(|wake| wake.is_zero()) }));
     }
     Ok(())
 }
