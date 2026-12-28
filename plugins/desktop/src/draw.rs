@@ -413,7 +413,8 @@ impl Drawing<'_> {
             made = if self.chosen { made.color(ink) } else { made.group_color(ink) };
         }
         if let Some(name) = node.get("shadow").and_then(Value::as_str) {
-            made = shadows(name, |name| self.color(name)).into_iter().fold(made, El::box_shadow);
+            let is_ringed = is(node, "ring") && self.ui.by_keys; // the ring is over the light of the edge
+            made = shadows(name, |name| self.color(name)).into_iter().filter(|shadow| !(is_ringed && shadow.inset)).fold(made, El::box_shadow);
         }
         if is(node, "select") {
             made = made.selectable(true).selection_color(self.color("picked"));
