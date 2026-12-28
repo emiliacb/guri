@@ -48,7 +48,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
     await expect(emilia.ask("POST /files/folders", { name: "mine", inside: id })).rejects.toThrow("no folder");
   }
   await expect(emilia.ask(`POST /files/${row.id}/move`, { folder: "" })).rejects.toThrow("no file");
-  await emilia.ask(`DELETE /files/${row.id}`);
+  await expect(emilia.ask(`DELETE /files/${row.id}`)).rejects.toThrow("no file");
   expect(message().content.text).toBe("secret-plan.txt");
   expect(JSON.stringify([await emilia.ask("GET /messages?q=secret-plan"), await emilia.ask("GET /channels")])).not.toMatch(/secret-plan|lisbon/);
   expect((await client(guri).raw("GET /files")).status).toBe(401);
