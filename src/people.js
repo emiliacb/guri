@@ -7,6 +7,7 @@
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
 import { ROLES, allows, isOver } from "./roles.js";
+import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
 
 /** @param {import("./guri.js").Guri} guri */
@@ -61,10 +62,16 @@ export function createPeople(guri) {
     return (last?.by ?? agent.creator ?? guri.owner()) === guri.owner();
   }
 
+  /** When a person last became a guest or stopped being one. */
+  function guestAt(name) {
+    const changes = guri.logOf("agents", name).filter(({ was }) => "role" in was);
+    return changes.findLast(({ was }, i) => [was.role, changes[i + 1]?.was.role ?? givenTo(name)].includes("guest"))?.at ?? 0;
+  }
+
   return {
     /** Why somebody does not get to a channel or a person. A guest gets the same words for what is not there and for what they cannot see. */
     missing: (name, why) => new Fatal(isGuest(name) ? "that is not there, or you are not in it" : why, 404),
-    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, isAccepted,
+    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, guestAt, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
@@ -99,12 +106,12 @@ export function peoplePaths(guri) {
   }
   return {
     "POST /invites": {
-      by: "admin", params: ["name?", "role?"],
+      by: "admin", params: ["name?", "role?"], texts: ["name"],
       help: "invite a person with a role below yours, admin, member or guest, or let the owner give a new password to one who lost theirs: get what lets them choose it, once and for a day. A member can make the bots run commands, and a guest only talks in the channels where an admin adds them",
       /** The code is not saved, and never goes in a channel, where the bots read. */
       async run({ name: written, role }, who) {
         const { person } = who;
-        const name = written === undefined ? undefined : nameOf(written);
+        const name = written ? nameOf(written) : undefined; // or null would be somebody called null
         guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
         // A new password opens what is theirs, like their private conversations.
         if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
@@ -114,7 +121,7 @@ export function peoplePaths(guri) {
         if (role && name && !agent) await give(name, role, who);
         const link = guri.url && `${guri.url}/#invite=${code}`;
         const given = name ? guri.people.givenTo(name) : role ?? "member";
-        const says = given === "guest" ? "They will only see the channels where you add them, in People of the settings" : "They will be able to make the bots run commands";
+        const says = given === "guest" ? "They will only see the channels where you add them, in Team of the settings" : "They will be able to make the bots run commands";
         return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, as ${given}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. ${says}` };
       },
     },
@@ -134,6 +141,7 @@ export function peoplePaths(guri) {
         if (name !== guri.owner()) guri.people.check(who.person, name);
         guri.sessions.remove(name, who.person);
         await guri.call("person/removed", { name }, who);
+        await readMachines(guri);
         return `${name} cannot log in anymore.`;
       },
     },

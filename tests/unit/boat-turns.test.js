@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { RUN, at, openBoat, runs, turnOn, wake } from "../boat.js";
+import { RUN, openBoat, runs, turnOn, wake } from "../boat.js";
 import { close, provider, say, settle, until } from "../setup.js";
 
 let boat;

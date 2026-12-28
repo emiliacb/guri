@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, settle, until, views } from "../setup.js";
+import { addViews, createGateway, listView, provider, settle, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -47,12 +47,12 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press("\x15");
 });
 
-const AROUND = ["guri", "Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "Board", "Wiki", "Routines", "Files", "Channels", "Direct messages", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Files", "Channels", "Direct messages", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -77,9 +77,10 @@ test("the search is over the conversation, and the person is a row of the sideba
   await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
-  await chooses("Settings");
   await sees("Log out");
-  await press("\r");
+  await press(ESCAPE, DOWN, "\r");
+  await sees("Escape goes to the conversation");
+  await press(ESCAPE, "\x14");
   await sees("Escape goes to the conversation");
   await press(ESCAPE);
   await sees("#terminal");
@@ -225,19 +226,17 @@ async function to(row) {
   await until(async () => { if (chosen().includes(row)) return true; await press(UP); return false; }, () => `${row} chosen in:\n${shown()}`);
 }
 
-test("the views of the plugins are parts of the left sidebar, which are only asked for when they are unfolded", async () => {
+test("the views of the plugins are links of the left sidebar, which are only asked for once they are among the lists", async () => {
   terminal.screen.terminal.resize(160, 40);
   await press("#terminal\r");
   addViews(guri);
   await sees("Notes");
   await sees("A title that does");
   await Bun.sleep(1_000); // the screen opens again, because there is another plugin
-  expect(views.asked).toEqual([]);
-
-  await to("Notes");
-  await sees("Notes · Enter unfolds it · Space takes it · Ctrl+O options");
-  await press(RIGHT);
+  for (const { path, title } of guri.views()) if (["Notes", "Empty", "A title that does not fit in any sidebar"].includes(title)) await listView(guri, path);
   await sees("▴ errands");
+  await to("Notes");
+  await sees("Notes · Enter folds it · Space takes it");
   expect(views.asked).toEqual(["emilia"]);
   await press(RIGHT);
   await chooses("▴ doing");
@@ -286,11 +285,9 @@ test("the actions of a row are done with their keys, and one that asks waits for
 
 test("a part that is empty or fails says it, and the keys go on", async () => {
   await to("Empty");
-  await press("\r");
   await sees("Nothing here yet");
   await press(DOWN);
   await chooses("A title that");
-  await press("\r");
   await sees("no notes today");
   await press("hello");
   await sees("hello");
@@ -397,7 +394,7 @@ test("a selection goes once it is copied, and when its text is not seen any more
 test("who was invited chooses their password", async () => {
   const { link } = await guri.call("POST /invites", { name: "bea" }, { person: "emilia" });
   let said = "";
-  const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 160, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
+  const other = Bun.spawn([process.execPath, "--preload", join(import.meta.dir, "..", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 160, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
   for (const [label, line] of [["Username", "bea"], ["Password", ""], ["Invitation", link.split("=")[1]], ["New password", "the password of bea"], ["Again", "the password of bea"]]) {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);

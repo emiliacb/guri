@@ -44,7 +44,7 @@ beforeAll(async () => {
   close(createGuri(dir));
   // Never the port of the real one, or it would take it while that one is opening again.
   gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
-  for (const stream of [gateway.stdout, gateway.stderr]) (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
+  for (const stream of [gateway.stdout, gateway.stderr]) void (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
   await enter();
 });
 afterAll(() => gateway.kill());
@@ -89,7 +89,7 @@ test("closing it closes both processes, and the program of the plugins ends afte
   const alive = (command = "") => Bun.spawnSync(["pgrep", "-f", main + command]).stdout.toString();
   gateway.kill();
   expect(await gateway.exited).toBe(0);
-  expect(connect({ unix }).call("GET /health")).rejects.toThrow("not running");
+  await expect(connect({ unix }).call("GET /health")).rejects.toThrow("not running");
   expect(alive(" (run-)?gateway")).toBe("");
   await until(() => !alive(), "the program of the plugins hears that the gateway is not there"); // nobody waits for it
 });

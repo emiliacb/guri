@@ -103,7 +103,7 @@ export function createCarry(board, { move, takesPlace }) {
 
   function drop(to) {
     clearTimeout(holding);
-    if (ghost) land(to);
+    if (ghost) void land(to);
     hand = undefined;
   }
 

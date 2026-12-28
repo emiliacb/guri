@@ -25,7 +25,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 18;
+pub const SPEAKS: u64 = 19;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -102,7 +102,10 @@ fn main() {
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };
-    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(field::ime::<Ui>);
+    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(|ui: &mut Ui, event, tx| {
+        ui.composing = matches!(event, rune::Ime::Preedit(text, ..) if !text.is_empty());
+        field::ime(ui, event, tx)
+    });
     if args.first().is_some_and(|first| first == "--headless") {
         let side = |at: usize, or: f32| args.get(at).and_then(|side| side.parse().ok()).unwrap_or(or);
         if let Err(error) = headless::run(app, (side(1, 1280.0), side(2, 820.0)), args.iter().any(|arg| arg == "--dark")) {

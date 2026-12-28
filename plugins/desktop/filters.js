@@ -1,6 +1,6 @@
 /** The filters of a board: what is over it, and the panel beside its columns. What there is to choose is in createCenter(). */
 import { calendarTree } from "./calendar.js";
-import { CORNER, avatar, button, col, icon, row, text } from "./elements.js";
+import { CORNER, avatar, button, col, counter, icon, row, text } from "./elements.js";
 
 export const PANEL = 248;
 const LEAST = 320; // of the board beside the panel. With less, the panel is over it
@@ -12,7 +12,6 @@ export const isBeside = (filters, room) => filters.open && room >= PANEL + LEAST
 const picked = (is, props) => is && col({ pin: [0, 0, 0, 0], radius: CORNER.medium, fill: "selected", keyed: true, ...props });
 const MARK = { w: 16, h: 16, center: true, thick: 1.5 };
 
-const badge = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round: true, center: true, fill: "accent" }, text(count, { size: 11.5, line: 18, weight: 600, tabular: true, color: "onaccent" }));
 
 /** How many filters are on, what clears them and what opens the panel. */
 export function filterBar({ open, on, all, seen }, chosen, isShort) {
@@ -22,7 +21,7 @@ export function filterBar({ open, on, all, seen }, chosen, isShort) {
     on > 0 && !isShort && text(`${seen} of ${all}`, { size: 13, tabular: true, color: "quiet", pr: 4, role: "status" }),
     on > 0 && row({ key: "clear", h: 32, px: 8, radius: CORNER.medium, group: true, ...lit("clear"), hover: "hover", role: "button", label: "Clear the filters", do: ["center", "follow", "clear"] }, ring("clear"), text("Clear", { color: "quiet", lit: "text" })),
     row({ key: "filters", h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, ...lit("filters"), hover: open ? "selected" : "hover", ...(open && { fill: "selected" }), role: "button", label: on ? `Filters, ${on} on` : "Filters", expanded: open, do: ["center", "follow", "filters"] }, ring("filters"),
-      icon("filter", { size: 16, color: open ? "text" : "quiet", lit: "text" }), !isShort && text("Filters", { color: open ? "text" : "quiet", lit: "text" }), on > 0 && badge(on)));
+      icon("filter", { size: 16, color: open ? "text" : "quiet", lit: "text" }), !isShort && text("Filters", { color: open ? "text" : "quiet", lit: "text" }), on > 0 && counter(on)));
 }
 
 /** The mark of one that is chosen: with others in a square, and alone in a circle. */

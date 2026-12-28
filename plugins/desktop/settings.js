@@ -1,11 +1,12 @@
 /** The settings, in the place of the conversation: the sections at the left, and the options of the one that is open. */
-import { createPanel, isLink, saidApart, when } from "guri/ui";
-import { CORNER, LOW, arrow, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
+import { colorOf, createPanel, isLink, placeIn, saidApart, when } from "guri/ui";
+import { CORNER, LOW, animal, arrow, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
+import { createShades } from "./shades.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });
@@ -15,49 +16,63 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
-  text: ({ value, to, label = "Change" }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: isLink(String(value)) ? "text" : "quiet", anywhere: true, right: true, maxw: 364 }), to && small(label, ["set", "section", to])],
-  meters: () => [],
+  text: ({ value, kind, to, label = "Change" }) => [value !== "" && kind !== "long" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: isLink(String(value)) ? "text" : "quiet", anywhere: true, right: true, maxw: 364 }), to && small(label, ["set", "section", to])],
   write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
     row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: CORNER.small, border: "strong", focused: "accent", fill: "raised", ...(kind === "number" && { help: `From ${min} to ${max}` }) }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
   ],
-  choice: ({ value, choices, other }, at, isNew, isChoosing) => choices.length && choices.every(({ color }) => color) ? [
+  color: ({ value, choices }, at) => [
     row({ gap: 10 }, choices.map((one, i) => row({ key: `dot ${at} ${i}`, w: 20, h: 20, radius: 10, round: true, fill: one.color, role: "radio", label: one.title, help: one.title, checked: one.value === value, do: ["set", "pick", at, i] }, one.value === value && col({ pin: [-4, -4, -4, -4], radius: 14, round: true, border: "text" })))),
-    other && small("Another", ["set", "other", at]),
-  ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), arrow(isChoosing, { size: 13 }))],
-  switch: ({ title, value, now }, at) => [now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
+    small("Another", ["set", "shade", at]),
+  ],
+  choice: ({ value, choices }, at, _isNew, isChoosing) => [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), arrow(isChoosing, { size: 13 }))],
+  switch: ({ title, value, now, to }, at) => [to && iconButton("gear", "Options", ["set", "section", to], { key: `gear ${to}`, size: 16 }), now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
+  picture: ({ change, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), change && small("Change", ["set", "picture", at])],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys, pair }, at) => [small(keys, ["set", "wait", at]), pair && small(pair.keys, ["set", "wait", pair.at])],
   action: ({ label, danger, copy }, at) => [copy && small("Copy", ["set", "copy", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
-const METER = 148;
-const meterNode = ({ title, value, text: said }) => col({ w: METER, gap: 4, role: "meter", label: `${title}: ${said}` },
-  text(title, { size: 12, color: "quiet" }), text(said, { size: 12 }),
-  row({ w: METER, h: 4, radius: 2, fill: "line" }, col({ w: Math.round(METER * value), h: 4, radius: 2, fill: "accent" })));
+/** It takes its whole box, with what it says in one line. */
+const meterNode = ({ title, value, text: said }) => col({ wide: true, gap: 4, role: "meter", label: `${title}: ${said}` },
+  row({ gap: 8, wide: true }, text(title, { size: 12, color: "quiet", grow: 1 }), text(said, { size: 12 })),
+  row({ wide: true, h: 4, radius: 2, fill: "line" }, col({ grow: value, basis: 0, h: 4, radius: 2, fill: "accent" }), col({ grow: 1 - value, basis: 0 })));
 
-const nodeBox = ({ title, state, off, agents }, fill) => col({ gap: 6, px: 12, py: 10, radius: CORNER.large, border: fill ?? "strong", wide: true },
-  text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }),
-  agents.map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6 }, text(agent.title, { size: 13, wrap: true }), agent.load.map(meterNode))));
+/** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
+function nodeBox({ name, title, state, off, load, about, agents, options }, fill, { opened, nodeOf }) {
+  const isOpen = opened.has(name);
+  const more = (said) => said && text(said, { size: 12, color: "quiet", wrap: true });
+  return col({ radius: CORNER.large, border: fill ?? "strong", wide: true },
+    col({ key: `box ${name}`, gap: 6, px: 12, py: 10, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", name] },
+      text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map(meterNode), isOpen && about.map(more),
+      agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map(meterNode)))),
+    isOpen && options.map((option) => nodeOf(option, option.type === "action")));
+}
 
-/** The computers around the one of the gateway, each with a line to it. */
-function mapNode({ middle, around }) {
+/** The computers around the one of the gateway, each with a line to it. The ones of a side share one that goes from the first to the last. */
+function mapNode({ middle, around }, how) {
   const line = () => row({ w: 20, h: 1, fill: "strong" });
-  const trunk = (part) => around.filter((_, i) => i % 2 === part).length > 1 && { sides: part ? [0, 0, 0, 1] : [0, 1, 0, 0], border: "strong" };
-  const side = (part) => col({ gap: 12, grow: 1, basis: 0, shrink: true, ...trunk(part) }, around.filter((_, i) => i % 2 === part).map((one) => row({ middle: true, wide: true },
-    part === 1 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(one)), part === 0 && line())));
-  return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 12, px: 4 }, side(0),
-    row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "accent")), around.length > 1 && line()), side(1));
+  const half = (is) => col({ w: 1, grow: 1, basis: 0, ...(is && { fill: "strong" }) });
+  const side = (part) => {
+    const boxes = around.filter((_, i) => i % 2 === part);
+    return col({ grow: 1, basis: 0, shrink: true }, boxes.map((one, i) => {
+      const box = col({ grow: 1, basis: 0, shrink: true, py: 6 }, nodeBox(one, undefined, how));
+      const out = col({ w: 20 }, col({ grow: 1, basis: 0 }), line(), col({ grow: 1, basis: 0 }));
+      const trunk = boxes.length > 1 && col({ w: 1, tall: true }, half(i > 0), half(i < boxes.length - 1));
+      return row({ wide: true }, ...(part ? [trunk, out, box] : [box, out, trunk]));
+    }));
+  };
+  return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 6, px: 16 }, side(0),
+    row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "accent", how)), around.length > 1 && line()), side(1));
 }
 
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
-function optionNode(option, at, first, now, who) {
+function optionNode(option, at, first, now, lead) {
   const { title, help, note, type, kind, value } = option;
   const { isNew, isChoosing, isWaiting, problem, form } = now;
-  if (type === "map") return mapNode(option);
-  return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, who && avatar(who.app, title),
-    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }), type === "meters" && option.meters.length > 0 && row({ gap: 24, pt: 8, wide: true }, option.meters.map(meterNode))),
-    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" ? `${node.label}: ${title}` : node.label }))), form);
+  return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, lead,
+    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" })),
+    !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" && title ? `${node.label}: ${title}` : node.label }))), form);
 }
 
 /**
@@ -65,6 +80,7 @@ function optionNode(option, at, first, now, who) {
  */
 export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
   const panel = createPanel({ app, redraw });
+  const shades = createShades();
   const opened = new Set(); // the ones of a list, by name
   let shown = []; // each option that is drawn, by its number
   const starts = new Map(); // what each short field had, by its key
@@ -72,11 +88,9 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   let writing; // the long text that is written, with its option, or nothing
   let waiting; // the name of the shortcut that waits for a combination
   let at; // the section that is open, or nothing if the settings are not
+  let fromMenu = false; // it was opened there
 
-  const sections = () => panel.read().sections;
-  const listed = () => sections().filter(({ under }) => !under);
-  const current = () => sections().find(({ name }) => name === at) ?? sections()[0];
-  const above = () => sections().find(({ name }) => name === current()?.under);
+  const place = () => placeIn(panel.read().sections, at, fromMenu);
 
   /** @returns {Promise<string | undefined>} what is wrong */
   async function send({ title, type }, change, given, signal) {
@@ -136,30 +150,34 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     app.state.notice = "";
   }
 
-  const nodeOf = (option, first, who) => {
+  /** What is `bare` is drawn without its title, and keeps it for what asks before doing it. */
+  const nodeOf = (option, first, bare) => {
+    if (option.type === "map") return mapNode(option, { opened, nodeOf: (one, isBare) => nodeOf(one, undefined, isBare) });
     if (option.type === "write" && option.kind !== "long") follow(option);
     const isHere = writing?.name === option.name;
     const keysOf = (one) => ({ ...one, keys: waiting === one.name ? "Press the keys…" : signs(shortcuts.textOf(one.value)) });
     const at = shown.push(option) - 1;
     const pair = option.pair && { ...keysOf(option.pair), at: shown.push(option.pair) - 1 };
     const isWaiting = Boolean(waiting) && [option.name, pair?.name].includes(waiting);
-    const drawn = option.type === "keys" ? { ...keysOf(option), pair } : option;
-    return optionNode(drawn, at, first, { isChoosing: menu.isAt(`choose ${at}`), isWaiting, isNew: isNew(option), problem: problems.get(option.name) || problems.get(pair?.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, who);
+    const drawn = option.type === "keys" ? { ...keysOf(option), pair } : bare ? { ...option, title: "" } : option;
+    const lead = option.type === "color" ? animal(option.who, option.value ?? colorOf(app, option.who), 34) : option.type === "picture" && avatar(app, option.who, 34);
+    return optionNode(drawn, at, first, { isChoosing: menu.isAt(`choose ${at}`), isWaiting, isNew: isNew(option), problem: problems.get(option.name) || problems.get(pair?.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, lead);
   };
 
   const does = {
-    section(name) {
+    section(name, isMenu = false) {
       clean();
-      at = name;
+      [at, fromMenu] = [name, isMenu];
     },
     leave() {
       clean();
+      shades.act("close");
       at = undefined;
       focus("draft");
     },
     step(by) {
-      const all = listed();
-      does.section(all[(all.indexOf(above() ?? current()) + by + all.length) % all.length]?.name);
+      const { listed: all, lit } = place();
+      does.section(all[(all.indexOf(lit) + by + all.length) % all.length]?.name, true);
     },
     fold(name) { if (!opened.delete(name)) opened.add(name); },
     write(i) {
@@ -187,7 +205,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     choose(i) {
       const option = shown[i];
-      menu.open(option.title, () => [option.choices.map(({ title, value }) => ({ title, checked: value === option.value, run: () => save(option, option.change, value) })), ...(option.other ? [[{ title: "Another one", run: () => does.other(i) }]] : [])], { key: `choose ${i}`, align: "end" });
+      menu.open(option.title, () => [option.choices.map(({ title, value }) => ({ title, checked: value === option.value, run: () => save(option, option.change, value) }))], { key: `choose ${i}`, align: "end" });
     },
     wait(i) { waiting = shown[i].name; },
     async pressed(keys) {
@@ -199,31 +217,36 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
       else stopWaiting();
       redraw();
     },
+    shades: (...what) => shades.act(...what),
     pick: (i, n) => save(shown[i], shown[i].change, shown[i].choices[n].value),
-    other(i) {
-      const { title, other, change, value } = shown[i];
-      form.open({ title, label: "Save", fields: [{ name: "other", title: `Write ${other}`, type: "write", value: "" }], save: ({ other: given = "" }) => send({ title }, change, given) });
+    shade(i) {
+      const { who, value, ...option } = shown[i];
+      shades.open({ who, color: value ?? colorOf(app, who), key: "button Another", save: (color) => save(option, option.change, color) });
     },
     turn(i) {
       const option = shown[i];
       if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
-      else save(option, option.change, !option.value);
+      else void save(option, option.change, !option.value);
     },
     secret: (i) => ask(shown[i]),
-    remove: (i) => ask({ title: shown[i].title, type: "secret", danger: true, ...shown[i].remove }),
+    picture: (i) => window.send({ pick: { title: "Change picture", do: ["picture", shown[i].who] } }),
+    remove(i) {
+      const { title, type, remove } = shown[i];
+      if (remove.confirm) ask({ title, type, danger: true, ...remove });
+      else void save({ title, type }, remove.change, {});
+    },
     copy: (i) => copy(shown[i].copy),
     action: (i) => shown[i].confirm || shown[i].fields?.length ? ask(shown[i]) : save(shown[i], shown[i].change, {}),
   };
 
-  /** One of a list. With only an action, that is seen without opening it. */
-  function itemNodes(list, { name, title, help, at: seen, options }, first) {
+  /** One of a list, which opens in its place or goes to the section that has its options. With only an action, that is seen without opening it. */
+  function itemNodes(list, { name, title, help, at: seen, to, options }, first) {
     const about = [help, seen && when(seen)].filter(Boolean).join(" · ");
-    const who = title.startsWith("@") && { app };
-    if (options.length === 1 && options[0].type === "action") return [nodeOf({ ...options[0], title, help: about }, first, who)];
+    if (options.length === 1 && options[0].type === "action") return [nodeOf({ ...options[0], title, help: about }, first)];
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), arrow(isOpen, { size: 15 }))),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, title.startsWith("@") && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "back", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }
@@ -242,33 +265,32 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   return {
     isOpen: () => at !== undefined,
     open(name) {
-      at = name || "first";
+      [at, fromMenu] = [name || "first", false];
       focus("");
     },
     act(what, ...given) {
       if (waiting && what !== "pressed") stopWaiting();
       return does[what]?.(...given);
     },
+    shades,
     isWaiting: () => Boolean(waiting),
-    isWriting: () => Boolean(writing) || shown.some(isNew),
-    keys: () => waiting ? { any: ["set", "pressed"] } : writing || shown.some(isNew) ? {} : { escape: above() ? ["set", "section", above().name] : ["set", "leave"], up: ["set", "step", -1], down: ["set", "step", 1] },
+    isWriting: () => Boolean(writing) || shades.isOpen() || shown.some(isNew),
+    keys: () => waiting ? { any: ["set", "pressed"] } : shades.isOpen() ? shades.keys() : writing || shown.some(isNew) ? {} : { escape: place().above ? ["set", "section", place().above.name] : ["set", "leave"], up: ["set", "step", -1], down: ["set", "step", 1] },
     tree() {
       const { error } = panel.read(at);
-      const section = current();
-      const over = above();
-      const lit = over ?? section;
+      const { listed, section, above, lit } = place();
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false },
         col({ w: 248, pr: 1, tall: true, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Settings" },
           row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17 }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
-          col({ px: 10, wide: true }, listed().map(({ name, title, part }, i, all) => [
+          col({ px: 10, pb: 10, wide: true, scroll: "y", grow: 1, basis: 0 }, listed.map(({ name, title, part, icon: own }, i, all) => [
             part !== all[i - 1]?.part && col({ h: 44, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
-            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: CORNER.medium, wide: true, group: true, hover: name === lit?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name], ...(name === lit?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === lit?.name ? 500 : 400, color: name === lit?.name ? "text" : "quiet", lit: "text" })),
+            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: CORNER.medium, wide: true, group: true, hover: name === lit?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name, true], ...(name === lit?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? own ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === lit?.name ? 500 : 400, color: name === lit?.name ? "text" : "quiet", lit: "text" })),
           ]))),
         col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, px: 20, pt: 44, pb: 44 },
           col({ maxw: WIDTH, wide: true },
             error && text(error, { size: 13, color: "bad", wrap: true, role: "status" }),
-            over && row({ gap: 6, pb: 12, x: -8 }, iconButton("chevron-left", `Back to ${over.title}`, ["set", "section", over.name], { size: 17 }), text(over.title, { color: "quiet" })),
+            above && row({ gap: 6, pb: 12, x: -8 }, iconButton("chevron-left", `Back to ${above.title}`, ["set", "section", above.name], { size: 17 }), text(above.title, { weight: 700, color: "quiet" })),
             section && [text(section.title, { size: 22, line: 29.7, weight: 600, track: -0.02, role: "heading" }), section.help && text(section.help, { color: "quiet", wrap: true }), section.groups.map((group, i) => groupNodes(section, group, i))])));
     },
   };

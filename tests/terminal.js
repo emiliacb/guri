@@ -10,6 +10,7 @@ export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07
 
 export function createTerminal(guri) {
   const code = newFolder(); // a copy, because a test changes it
+  const keychain = join(code, "keychain.json");
   const copied = join(code, "copied"); // instead of the clipboard of who runs this
   const opened = join(code, "opened"); // the last address, instead of the browser of who runs this
   const rows = new Map(); // what each one shows, by number
@@ -20,7 +21,7 @@ export function createTerminal(guri) {
   const shown = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row)).join("\n");
   const chosen = () => [...rows.values()].flatMap((row) => [...row.matchAll(/\x1b\[7m ((?:[^\x1b]|\x1b\[2?4m)*)/g)].map((match) => plain(match[1]).trim())).join(); // with the words that are underlined
   /** The rows of the left sidebar, without what they have at the end. */
-  const listed = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row.split("\x1b[1G").at(-1)).split("│")[0].replace(/[ …▸▾▴+]+$/, "").trim()).filter(Boolean);
+  const listed = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row.split("\x1b[1G").at(-1)).split("│")[0].replace(/[ …▸▾▴+⚙]+$/, "").trim()).filter(Boolean);
   const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
   const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, and not ${chosen()}, in:\n${shown()}`);
 
@@ -86,15 +87,21 @@ export function createTerminal(guri) {
     }
   }
 
-  /** Until it asks who it is. @param {string[]} args the gateway, if it is not the one of the folder */
-  async function start(...args) {
+  /** Opens the program, with the sessions of the last time. @param {string[]} args the gateway, if it is not the one of the folder */
+  async function launch(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     writeFileSync(join(code, "pbcopy"), `#!/bin/sh\n[ "$1" = first ] || cat > '${copied}'\n`, { mode: 0o755 });
     await Bun.spawn([join(code, "pbcopy"), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
     for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
     typed = done = 0;
-    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
-    await until(() => plain(terminal.output).includes("Username"));
+    terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+  }
+
+  /** Until it asks who it is, with no session kept. */
+  async function start(...args) {
+    writeFileSync(keychain, "[]");
+    await launch(...args);
+    await until(() => plain(terminal.output).includes("Username"), () => `Username in:\n${plain(terminal.output)}`);
   }
 
   async function open() {
@@ -106,6 +113,6 @@ export function createTerminal(guri) {
     await press("\x15"); // it erases nothing, and once it is done the screen has all that it asked for
   }
 
-  const terminal = { output: "", screen: undefined, chooses, chosen, click, code, copied, drag, listed, open, opened, press, rows, seen, sees, shown, start, wheel };
+  const terminal = { output: "", screen: undefined, chooses, chosen, click, code, copied, drag, keychain, launch, listed, open, opened, press, rows, seen, sees, shown, start, wheel };
   return terminal;
 }

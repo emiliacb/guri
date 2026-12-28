@@ -8,8 +8,11 @@ export function createWriter({ window, focus, within }) {
   let isOpen = false;
   let hasKeys = false;
   let hadKeys = false; // since it is open
+  let begins; // where the cursor goes when it first gets the keys
 
   return {
+    /** The next one that is opened gets the cursor at this letter. */
+    beginAt(at) { begins = at; },
     open(text, marks) {
       isOpen = true;
       hadKeys = false;
@@ -24,6 +27,12 @@ export function createWriter({ window, focus, within }) {
     start() {
       hasKeys = hadKeys = true;
       focus(NOTE);
+      if (begins !== undefined && window.hasRubric) window.send({ put: { from: begins, to: begins, text: "", n: 0 } });
+      begins = undefined;
+    },
+    /** The program does it, unless the person wrote more meanwhile. The field without Rubric stays as it is. */
+    reopen(text) {
+      if (window.hasRubric) window.send({ reopen: { text, n: window.field(NOTE).n } });
     },
     /** Gives it the keys where the cursor was, or at the end if there was none. */
     resume() {

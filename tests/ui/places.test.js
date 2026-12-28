@@ -27,7 +27,7 @@ test("while there is no channel, its place over the field is gray", async () => 
   expect(text).toBe(quiet);
   await shot("label-none");
   expect(terminal.shown().split("\n").at(-1)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?#/);
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
   expect((await colors()).split("|")[0]).not.toBe(text);

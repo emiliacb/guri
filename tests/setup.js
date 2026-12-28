@@ -188,7 +188,7 @@ export function client(to, token) {
     me.token = (await me.ask("POST /sessions", { name, password, device: "a test" })).token;
     return me;
   };
-  /** @param {number} [after] the id of the last message that it had, as a screen that comes back says it */
+  /** @param {number | string} [after] the id of the last message that it had, maybe with its `at`, as a screen that comes back says it */
   me.listen = async (after) => {
     const stop = new AbortController();
     const response = await fetch(`${base}/events`, { unix, signal: stop.signal, headers: { authorization: `Bearer ${me.token}`, ...(after !== undefined && { "last-event-id": String(after) }) } });
@@ -263,6 +263,8 @@ export async function codeFor(guri, bridge, channel = "guri/emilia", person = "e
 }
 
 /** What the provider got in its last request. */
+/** Puts a view below the lists of the left sidebar, where what it has is seen. */
+export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars", { part: path, side: "left", before: null }, { person: "emilia" });
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */

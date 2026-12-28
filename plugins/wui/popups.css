@@ -40,9 +40,11 @@
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item small { color: var(--quiet); font-size: 12px; }
+.item .act { margin: -4px -5px -4px 0; visibility: hidden; }
 .item[data-highlighted], .item[data-open] { background: var(--hover); }
-.item.marked { padding-left: 30px; }
-.marked ui-menu-item-indicator { position: absolute; left: 9px; }
+.item.marked { padding-left: 34px; }
+.marked ui-menu-item-indicator { position: absolute; left: 10px; }
+@media (hover: hover) and (pointer: fine) { .item[data-highlighted] .act { visibility: visible; } }
 .separator { display: block; height: 1px; margin: 5px 4px; background: var(--line); }
 
 /* ─── What fits, over the field, and the place to go to ─── */
@@ -79,21 +81,22 @@
 .places .options > .operator { width: auto; }
 .operator :is(.icon, small) { display: none; }
 .options mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
-/* The name over the field is where the next one is written, with what fits over it and the best next to it. Red if a message was sent without one. */
-.popup.over { width: 260px; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
-/* The library would put it under a name that has little over it. It stays over, and the options get shorter. */
-.popup.over { position: fixed !important; inset: auto auto calc(100dvh - var(--name-bottom)) var(--name-left) !important; margin: 0 !important; }
-.over ui-command { display: flex; flex-direction: column-reverse; gap: 6px; }
-.over .seek { width: 240px; height: 24px; border: 0; border-radius: var(--corner-small); background: var(--raised); color: var(--text); }
-.over .seek .icon { display: none; }
+/* What is chosen over the field is where the next one is written, in one box with what fits, which goes over it. Red if a message was sent without a place. */
+.popup.over { --field: 34px; position: fixed !important; inset: auto auto calc(100dvh - (var(--name-top) + var(--name-bottom)) / 2 - var(--field) / 2 - 1px) max(8px, min(var(--name-left), 100vw - 288px)) !important; width: 280px; margin: 0 !important; transition: none; } /* the library would put it under a name that has little over it */
+.over ui-command { display: flex; flex-direction: column-reverse; max-height: calc(var(--name-bottom) - 8px); }
+.over ui-command > :not(.options) { flex: none; }
+.over .explains { max-width: none; padding: 9px 14px 3px; }
+.over .seek { height: var(--field); gap: 4px; border-width: 1px 0 0; border-top: 1px solid var(--line); border-radius: 0 0 calc(var(--corner-large) - 1px) calc(var(--corner-large) - 1px); color: var(--text); }
+.over .seek .icon { color: var(--quiet); }
 .over .seek .small { width: 100%; height: 100%; font-size: 13px; font-weight: 500; }
-.missing .seek { background: color-mix(in srgb, var(--bad) 10%, var(--back)); box-shadow: inset 0 0 0 1px var(--bad), 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
-.missing .small, .missing .small::placeholder { color: var(--bad); caret-color: var(--bad); }
-.over .options { max-height: min(330px, var(--name-top) - 14px); mask: none; } /* it would hide its border and its shadow */
-.over :is(.options, .problem) { border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); }
+.over .options { min-height: 0; max-height: 320px; }
 .over .problem { padding: 8px 14px; }
+.over.missing { border-color: var(--bad); }
+.over .seek .small::placeholder { font-weight: 400; }
+.missing .seek { background: color-mix(in srgb, var(--bad) 10%, var(--back)); }
+.missing .small, .missing .small::placeholder { color: var(--bad); caret-color: var(--bad); }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .over .seek { height: 40px; }
+  .popup.over { --field: 44px; }
   .over .seek .small { font-size: 16px; }
 }
 :root:has(.places[data-open]) .tooltip { display: none; }
@@ -111,6 +114,14 @@
 @media (hover: hover) and (pointer: fine) { .slot:not(:hover, :focus-within) .remove { opacity: 0; } .slot .remove:hover { background: var(--hover); color: var(--text); } }
 .picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
 @media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
+
+/* ─── The colors ─── */
+
+.shader { display: grid; gap: 10px; width: min(260px, 100vw - 16px); padding: 10px; }
+.shades { position: relative; height: 148px; border-radius: var(--corner-small); outline: 0; touch-action: none; cursor: crosshair; }
+.shades i { position: absolute; top: calc(var(--down) * 100%); left: calc(var(--across) * 100%); width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 4px rgb(0 0 0 / 0.3); transform: translate(-50%, -50%); }
+[data-by="keys"] .shades:focus-visible i { outline: 2px solid var(--text); outline-offset: 2px; }
+.shader .buttons { align-items: center; justify-content: space-between; margin: 0; }
 
 /* ─── Dialogs ─── */
 
@@ -211,7 +222,10 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .select select { font-size: 16px; }
   .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
 }
-@media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
+@media (pointer: coarse) {
+  [data-by="pointer"] .item small { display: none; } /* only the keys */
+  .item .act { display: none; } /* a finger that stays does it */
+}
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
   .tile:active { transform: none; }
@@ -227,8 +241,8 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .did button, .away button { height: 44px; }
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
-  .item.marked { padding-left: 42px; }
-  .marked ui-menu-item-indicator { left: 14px; }
+  .item.marked { padding-left: 48px; }
+  .marked ui-menu-item-indicator { left: 17px; }
   :is(.label, .explains) { padding: 6px 14px; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
