@@ -36,7 +36,7 @@ function openSlow() {
   guris.push(guri);
   return guri;
 }
-const logOf = (dir, wanted) => existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(({ what }) => what === wanted) : [];
+const logOf = (dir, wanted) => existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8").split("\n").slice(0, -1).map((line) => JSON.parse(line)).filter(({ what }) => what === wanted) : [];
 const write = (guri, text) => guri.send(text, { channel: "guri/emilia", author: "emilia" });
 const answers = (guri) => guri.find("m.author = 'guri' AND m.content ->> '$.text' IS NOT NULL").map(({ content }) => content.text);
 const isAlive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
