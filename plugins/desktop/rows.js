@@ -29,7 +29,7 @@ export const turn = (id, isOpen) => row({ key: `turn ${id}`, w: 24, h: 24, radiu
 const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
   item.fresh && newsDot(`new in ${item.id}`, { unhovered: true, pin: [8.5, 4, null, null] }),
   row({ pin: [0, 0, 0, null], hovered: true },
-    !item.empty && act("more", "What to do with it", optionsOf(item, `more ${item.id}`, side), { key: `more ${item.id}` }),
+    !(item.empty && item.does) && act("more", "What to do with it", optionsOf(item, `more ${item.id}`, side), { key: `more ${item.id}` }),
     item.more && turn(item.id, item.unfolded)));
 
 /** A field to write a name, in the place of the row that gets it. */
@@ -48,7 +48,7 @@ function placeRow(app, item, how, side) {
   const look = how.current ? "selected" : "glance";
   return row({
     key: `row ${id}`, h: ROW, pl: SIDE + depth * STEP, pr: 4, radius: CORNER.medium, wide: true, group: true, role: "button", label: title, hover: look, ...(how.current && { fill: look }), ...ringed(how),
-    do: ["row", id, side], ...(!item.empty && { alt: optionsOf(item, undefined, side) }), ...(!depth && { enter: "line" }),
+    do: ["row", id, side], ...(!(item.empty && item.does) && { alt: optionsOf(item, undefined, side) }), ...(!depth && { enter: "line" }),
   },
   row({ w: LEAD, center: true }, leadOf(app, item)), col({ w: GAP }),
   text(item.icon !== undefined || depth ? title : title.replace(/^[@#]/, ""), { size: 14, cut: true, shrink: true, color: how.current || fresh ? "text" : "quiet", lit: "text", weight: fresh ? 600 : how.current ? 500 : 400 }),
