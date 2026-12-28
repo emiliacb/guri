@@ -48,10 +48,9 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
 }
 
 /** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function jobRows({ title, text, news, part, agent, progress, color }, { chosen, current }, width, on) {
-  const works = part === "working";
+function jobRows({ title, text, news, live, agent, progress, color }, { chosen, current }, width, on) {
   const style = chosen ? 7 : current ? 1 : news ? 39 : 90;
-  const marks = [...(works ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const marks = [...(live ? [{ text: lasted(Date.now() - progress.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   return [

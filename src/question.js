@@ -4,6 +4,7 @@
  */
 
 import { moves } from "./keys.js";
+import { isAgent } from "./who.js";
 
 /**
  * @param {object} options
@@ -13,6 +14,7 @@ import { moves } from "./keys.js";
  */
 export function createQuestion({ app, field, edit }) {
   const { state } = app;
+  const isOfPerson = (agent) => Boolean(agent) && !isAgent(app, agent);
 
   /** What was answered until now, which is of the questions with that id: `given` has null for a skipped one, and `marked` the options of the one `at` the screen. */
   function progress({ id }) {
@@ -20,11 +22,11 @@ export function createQuestion({ app, field, edit }) {
     return state.answering[id] ??= { at: 0, given: [], marked: [], chosen: 0 };
   }
 
-  /** @returns {any} what is asked in a channel, if something is and it was not answered. One question without options is only what the agent said */
+  /** @returns {any} what is asked in a channel, if something is and it was not answered. One question without options is only what the agent said, but a person does ask it */
   function needsOf(channel) {
     const { needs, state: is, agent } = app.places().find(({ id }) => id === channel)?.progress ?? {};
     if (is !== "needs" || !needs || agent === app.me()?.name || progress(needs).sent) return;
-    return needs.questions.length > 1 || needs.questions[0]?.options?.length ? needs : undefined;
+    return isOfPerson(agent) || needs.questions.length > 1 || needs.questions[0]?.options?.length ? needs : undefined;
   }
 
   /** False if the gateway did not take the answers. */
@@ -61,9 +63,9 @@ export function createQuestion({ app, field, edit }) {
       ...options.map((option, i) => ({ number: i + 1, title: option.title, note: option.note ?? "", picked: many ? marked.includes(option.title) : given[at] === option.title, run: () => pick(needs, option) })),
       ...(many && marked.length ? [{ title: at + 1 < count ? "Next" : "Send", run: () => answer(needs, marked) }] : []),
       ...(at ? [{ title: "Back", run: () => back(needs) }] : []),
-      ...(needs.failed ? [] : [{ title: "Skip", run: () => answer(needs, null) }]),
+      ...(needs.failed || (count === 1 && !options.length) ? [] : [{ title: "Skip", run: () => answer(needs, null) }]),
     ];
-    return { text, why, many, failed: Boolean(needs.failed), step: count > 1 ? `${at + 1} of ${count}` : "", choices, chosen: Math.min(chosen, choices.length - 1) };
+    return { text, why, many, failed: Boolean(needs.failed), step: count > 1 ? `${at + 1} of ${count}` : "", choices, chosen: Math.max(0, Math.min(chosen, choices.length - 1)) };
   }
 
   return {
@@ -72,7 +74,7 @@ export function createQuestion({ app, field, edit }) {
     /** With nothing written. False if the key is not for the question. */
     press(key) {
       const { choices, chosen } = shown() ?? {};
-      if (!choices) return false;
+      if (!choices?.length) return false;
       if (moves(Object.assign(progress(needsOf(state.channel)), { chosen }), key, choices.length)) return true;
       const choice = key === "enter" ? choices[chosen] : choices.find(({ number }) => String(number) === key);
       choice?.run();

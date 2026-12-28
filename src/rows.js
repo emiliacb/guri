@@ -89,7 +89,7 @@ export function seenBy(guri, person) {
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);
-    if (progress) row.progress = { ...progress, from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
+    if (progress) row.progress = { ...progress, ...(progress.state === "todo" && progress.on === person && { step: "Waiting for you" }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {

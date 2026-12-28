@@ -61,9 +61,8 @@ const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, scroll: "x
 }, path ? avatar(app, path, 26) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(4, 4, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 
 /** The work of an agent in a channel, or the conversation with one. */
-function jobRow(app, { id, title, text: said, part, news, agent = title, unseen, progress }, how, side) {
+function jobRow(app, { id, title, text: said, live, news, agent = title, unseen, progress }, how, side) {
   const about = plainText(said ?? "");
-  const live = part === "working";
   return row({ key: `work ${id}`, enter: "line", h: JOB, pl: SIDE, pr: 4, gap: 8, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), hover: how.current ? "selected" : "hover", ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
     avatar(app, agent, 20, progress && isOver(progress) && { opacity: 0.55 }),
     col({ grow: 1, basis: 0, shrink: true },

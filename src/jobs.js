@@ -5,6 +5,7 @@
 import { queueText } from "./machines.js";
 import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
+import { isAgent } from "./who.js";
 
 /** The parts by the state of what is in them, in their order. */
 export const PARTS = { needs: "Needs attention", working: "Working now", stopped: "Stopped", goals: "Goals", todo: "To do", waiting: "Waiting", done: "Done", archived: "Archived" };
@@ -40,6 +41,9 @@ export function headOf(places, channel, views = []) {
   const from = progress && byId(places, progress.from);
   return { parts, goal: goal && [`${progress && isOver(progress) ? endOf(progress) : "Goal"}: ${line(goal)}`, progress?.host && `Runs in ${progress.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
 }
+
+/** What a chat says where nothing is written yet. */
+export const emptyText = (app, { agent }) => isAgent(app, agent) ? `Here you see how ${agent} works on this goal.\nWhat you write below, it reads.` : `${agent} is in charge of this goal.`;
 
 /** How long something takes, as the clock of a chat that works, with two `digits` so it does not move. */
 export function lasted(ms, digits = 2) {
@@ -79,11 +83,12 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   const all = goals.filter(hasProgress);
   const bots = agents.filter(({ name, model }) => model || all.some(({ progress }) => progress.agent === name)).map(({ name }) => name);
   const current = bots.includes(only) ? only : undefined;
+  const isBot = (name) => agents.some((one) => one.name === name && one.model); // only its turn has a clock, and can be stopped
   const needy = (name) => all.some(({ progress }) => progress.agent === name && progress.state === "needs");
   const rowsIn = (part) => inTurn(all.filter(({ progress }) => progress.state === part)
     .sort((a, b) => ["todo", "waiting"].includes(part) ? (a.progress.until ?? 0) - (b.progress.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.progress.since - a.progress.since : a.progress.since - b.progress.since))
     .filter(({ progress }) => !current || progress.agent === current)
-    .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, news: part === "needs" }));
+    .map((place) => ({ ...place, agent: place.progress.agent, title: titleIn(place), text: lineOf(place.progress), part, live: part === "working" && isBot(place.progress.agent), news: part === "needs" }));
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
     .filter(({ agent }) => !current || agent === current || !bots.includes(agent)); // one of no agent has no tab of its own

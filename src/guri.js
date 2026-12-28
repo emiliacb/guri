@@ -767,10 +767,10 @@ export class Guri extends Db {
   }
 
   /**
-   * One inside a private conversation needs a goal, and is a chat: who is in charge of it is the other one there. An agent starts with it.
+   * One inside a private conversation needs a goal, and is a chat: who is in charge of it is the other one there, or between two people the author if it is `mine`. An agent starts with it.
    * @returns {number} the id of a new channel
    */
-  create(target, author, by = author, goal = "", host = undefined) {
+  create(target, author, by = author, goal = "", host = undefined, mine = false) {
     const path = this.pathOf(target, author);
     const inside = path.includes("/");
 
@@ -780,7 +780,7 @@ export class Guri extends Db {
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
-    if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, place: { path } }); // it is not a command
+    if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());

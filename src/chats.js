@@ -260,10 +260,10 @@ export function createChats(guri) {
     return channel;
   }
 
-  /** A person asks the other one of a private conversation, an agent or a person, for something. `place` is where they asked it, which says the host. */
-  function ask(path, author, goal, { host, place, ...sent }) {
+  /** A person asks the other one of a private conversation, an agent or a person, for something. `place` is where they asked it, which says the host. Between people, with `mine` the author does it for the other one. */
+  function ask(path, author, goal, { host, place, mine, ...sent }) {
     const { name, model } = guri.pair(path).find((one) => one.name !== author);
-    return start(path, author, goal, { ...sent, ...(model ? { host: guri.hosts.choose(host, author, place) } : { to: name }) });
+    return start(path, author, goal, { ...sent, ...(model ? { host: guri.hosts.choose(host, author, place) } : { to: mine ? author : name }) });
   }
 
   /** Where a channel that a bot wants goes, and its name. A conversation alone, like @helper, has none: it is made of the goal. */

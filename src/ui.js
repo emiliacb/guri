@@ -31,7 +31,7 @@ export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
-export { PARTS, headOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
+export { PARTS, emptyText, headOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
@@ -284,14 +284,14 @@ export function createApp(where, { state, quit }) {
   }
 
   /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
-  async function visit(place, goal, stays) {
+  async function visit(place, { goal, stays, mine } = {}) {
     try {
       return await gateway.call("GET /channels/:channel", { channel: place });
     } catch (error) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
+      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
@@ -365,7 +365,7 @@ export function createApp(where, { state, quit }) {
     call: gateway.call,
     download: gateway.download,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
-    visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
+    visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,
     /** Whether the row that is beside a conversation leaves some of it out. */
     hides(channel) {

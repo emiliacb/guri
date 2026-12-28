@@ -182,6 +182,14 @@ test("asking a person makes a chat of theirs, in their conversation and from a m
   expect(provider.requests).toEqual([]);
 });
 
+test("who promises something is in charge of it", async () => {
+  const { emilia, ana } = await enter();
+  const { join } = await ana.ask("POST /channels", { channel: "@emilia/contract", goal: "the contract is sent", mine: true });
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", state: "todo", on: "ana" });
+  const stepFor = async (who) => (await who.ask("GET /channels")).find(({ id }) => id === join).progress.step;
+  expect([await stepFor(ana), await stepFor(emilia)]).toEqual(["Waiting for you", "Waiting for ana"]);
+});
+
 test("who is in charge starts, asks, cannot and waits, and any of the two ends it", async () => {
   const { emilia, ana } = await enter();
   const channel = (await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" })).join;

@@ -7,7 +7,7 @@ let sent, works, chat, app, question, written;
 beforeEach(() => {
   [sent, works, written] = [[], true, ""];
   chat = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
-  app = { me: () => ({ name: "emilia" }), state: { channel: 31, hosts: {} }, places: () => [{ id: 31, progress: chat }, { id: 1 }] };
+  app = { me: () => ({ name: "emilia" }), agents: () => [{ name: "helper", model: "mine" }], state: { channel: 31, hosts: {} }, places: () => [{ id: 31, progress: chat }, { id: 1 }] };
   question = createQuestion({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (path, { answers }) => { sent.push([...answers]); return works ? {} : undefined; } });
 });
 const press = (...keys) => keys.map((key) => question.press(key)).at(-1);
@@ -75,4 +75,6 @@ test("who asks it does not answer it", () => {
   expect(question.shown()).toBeUndefined();
   Object.assign(chat, { agent: "ana", on: "emilia" });
   expect(question.shown().text).toBe("Which price?");
+  chat.needs = { id: 78, failed: false, text: "Which one?", questions: [{ text: "Which one?", options: [] }] };
+  expect([question.shown().text, titles(), question.press("enter")]).toEqual(["Which one?", "", false]); // only words answer it
 });
