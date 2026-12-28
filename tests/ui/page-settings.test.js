@@ -95,9 +95,9 @@ test("an address opens with a click, and nothing else is a link", async () => {
 
 test("one of several is chosen", async () => {
   await go("Profile");
-  await click('#page .dot-choice[title="Green"]');
+  await click('#page .dot-choice[aria-label="Green"]');
   await until(() => guri.agent("emilia").color === "#2b7a3d");
-  await has('#page .dot-choice[title="Green"][aria-pressed="true"]');
+  await has('#page .dot-choice[aria-label="Green"][aria-pressed="true"]');
 });
 
 test("an agent and a person have a view of their own under the team, with their picture", async () => {
@@ -219,7 +219,7 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   await until(() => guri.agent("emilia").color === next);
   await gone(".shader");
   await focused("Another");
-  await has(`#page .dot-choice[title="${next}"][aria-pressed="true"]`);
+  await has(`#page .dot-choice[aria-label="${next}"][aria-pressed="true"]`);
 });
 
 test("a gear opens the view of a plugin, which is in the menu while it is on", async () => {
