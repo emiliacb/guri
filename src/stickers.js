@@ -148,12 +148,12 @@ export function createStickers(guri) {
  */
 export const stickersPaths = (guri, messageOf) => ({
   "GET /stickers": {
-    by: "person bot", help: "your stickers. A message that is only the name of one between colons, like :wave:, sends it",
+    by: "guest bot", help: "your stickers. A message that is only the name of one between colons, like :wave:, sends it",
     call: "{}: the stickers that you can send here. To send one, answer only with its name between colons, like :wave:.",
     run: (_, { tool, bot, person, channel }) => tool ? [...guri.stickers.usable(bot, channel).keys()].map((name) => `:${name}:`).join(" ") || "There are none." : guri.stickers.of(person),
   },
   "POST /stickers": {
-    by: "person", params: ["data?", "name?", "message?"], help: "add a sticker to yours: an image, in base64, with the name that you give it, or the one of a message that you can read, by its id",
+    by: "guest", params: ["data?", "name?", "message?"], help: "add a sticker to yours: an image, in base64, with the name that you give it, or the one of a message that you can read, by its id",
     async run({ data, name, message }, who) {
       if (!data && !message) throw new Fatal('"data" or "message" is missing', 400);
       if (data) return guri.stickers.add(who.person, name, await guri.stickers.keep(String(data)));
@@ -163,7 +163,7 @@ export const stickersPaths = (guri, messageOf) => ({
     },
   },
   "DELETE /stickers/:name": {
-    by: "person", params: ["name"], help: "take a sticker away from yours. The messages that have it keep it",
+    by: "guest", params: ["name"], help: "take a sticker away from yours. The messages that have it keep it",
     run({ name }, { person }) {
       guri.stickers.remove(person, name);
       return {};

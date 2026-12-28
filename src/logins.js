@@ -61,11 +61,11 @@ function needWay(guri, { way }, { plugin }) {
 /** The paths that createPaths() adds to the others. The ones of a "plugin" are for the one of a way, and only for its own. */
 export const loginPaths = (guri) => ({
   "POST /invites/read": {
-    by: "guest", params: ["code"], help: "what the code of an invitation is for: first says that the gateway has no owner yet, and who uses it will be",
+    by: "anyone", params: ["code"], help: "what the code of an invitation is for: first says that the gateway has no owner yet, and who uses it will be",
     run: ({ code }) => ({ first: Boolean(guri.sessions.invited(code)) && !guri.owner() }),
   },
   "DELETE /logins/:way": {
-    by: "person", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
+    by: "guest", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
     run: ({ way }, who) => ({ text: guri.logins.unlink(who, way) }),
   },
   "login/check": { by: "plugin", params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, who) => guri.sessions.verify(who.person, password, who) },
@@ -79,9 +79,9 @@ export const loginPaths = (guri) => ({
     needWay(guri, login, who);
     return guri.logins.open(login);
   } },
-  "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, and since when, so what a plugin let them have before that ends", run: ({ name }) => {
+  "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, their role, and since when, so what a plugin let them have before that ends", run: ({ name }) => {
     const access = name === guri.owner() || Boolean(guri.agent(name)?.password);
-    return { access, since: access ? guri.accessSince(name) : 0 };
+    return { access, role: guri.people.roleOf(name), since: access ? guri.accessSince(name) : 0 };
   } },
-  "person/removed": { help: "what ends when a person loses their access or gets a new password. A plugin that replaces it adds its own to what `before` does", run: () => {} },
+  "person/removed": { help: "what ends when a person loses their access, gets a new password or becomes a guest. A plugin that replaces it adds its own to what `before` does", run: () => {} },
 });
