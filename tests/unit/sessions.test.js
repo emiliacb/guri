@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { PASSWORD, close, createGuri, provider, say } from "../setup.js";
+import { PASSWORD, close, createGuri, provider, say, until } from "../setup.js";
 
 const NEW = "another password";
 const statusOf = (work) => Promise.resolve().then(work).then(() => 200, (error) => error.status);
@@ -32,21 +32,66 @@ test("a session is a token, and the database has nothing that works as one", asy
   for (const file of readdirSync(guri.dir).filter((name) => name.includes(".db"))) expect(readFileSync(join(guri.dir, file)).includes(token), file).toBe(false);
 });
 
-test("a wrong password makes its name and its address wait, and nobody else", async () => {
+test("who guesses the password of a person keeps them out neither from the same address nor from another one", async () => {
   const guri = createGuri();
-  expect(await statusOf(() => login(guri, "emilia", "no"))).toBe(401);
-  expect(await statusOf(() => login(guri, "nobody", PASSWORD, "2.2.2.2"))).toBe(401);
-  expect(await statusOf(() => login(guri, "emilia", PASSWORD, "3.3.3.3"))).toBe(429); // the name, from anywhere
-  expect(await statusOf(() => login(guri, "ana", PASSWORD))).toBe(429); // the address, with any name
-  expect(await statusOf(() => login(guri, "ana", PASSWORD, "3.3.3.3"))).toBe(200);
-  await Bun.sleep(1_050);
-  expect(await statusOf(() => login(guri, "emilia", "no", "3.3.3.3"))).toBe(401);
-  await Bun.sleep(1_050);
-  expect(await statusOf(() => login(guri, "emilia", PASSWORD, "3.3.3.3"))).toBe(429); // the second wait is longer
-  await Bun.sleep(1_000);
+  let stopped = false;
+  const guess = async () => { while (!stopped) await statusOf(() => login(guri, "emilia", "no")).then(() => Bun.sleep(5)); };
+  const guessing = [guess(), guess()];
+  await until(() => guri.sessions.waits.size, "a wrong one");
   expect(await statusOf(() => login(guri, "emilia"))).toBe(200);
-  expect(await Promise.all([1, 2, 3].map(() => statusOf(() => login(guri, "ana", "no", "4.4.4.4"))))).toEqual([401, 429, 429]); // at once they are one try
-  expect(guri.sql("SELECT count(*) AS count FROM sessions")[0].count).toBe(2);
+  expect(await statusOf(() => login(guri, "emilia", PASSWORD, "2.2.2.2"))).toBe(200);
+  stopped = true;
+  guri.sessions.waits.clear();
+  await Promise.all(guessing);
+}, 60_000);
+
+test("guests guess slowly, all of them together, whatever name and address they give, also after a right password", async () => {
+  const guri = createGuri();
+  const start = Date.now();
+  await Promise.all([1, 2, 3].map((i) => statusOf(() => login(guri, `nobody-${i}`, "no", `1.1.1.${i}`))));
+  expect(Date.now() - start).toBeGreaterThan(2_950); // 1 s and 2 s
+  const { until: before, times } = guri.sessions.waits.get("guests");
+  expect(await statusOf(() => login(guri, "ana"))).toBe(200);
+  expect([Date.now() >= before, times, guri.sessions.waits.get("guests").times]).toEqual([true, 3, 3]);
+}, 20_000);
+
+test("when the line is full, one of the address that fills it goes out", async () => {
+  const guri = createGuri();
+  guri.sessions.waits.set("guests", { times: 1, until: Date.now() + 500 });
+  const other = statusOf(() => login(guri, "ana", PASSWORD, "2.2.2.2"));
+  const crowd = Array.from({ length: 25 }, () => statusOf(() => login(guri, "emilia")));
+  expect(await other).toBe(200);
+  expect((await Promise.all(crowd)).filter((status) => status === 429)).toHaveLength(6);
+}, 30_000);
+
+test("a full line refuses a guest who tried once, and chance says which one", async () => {
+  const guri = createGuri();
+  guri.sessions.waits.set("guests", { times: 1, until: Date.now() + 200 });
+  const statuses = await Promise.all(Array.from({ length: 60 }, (_, i) => statusOf(() => guri.sessions.checkInLine(`10.0.0.${i}`, async () => true))));
+  expect(statuses.filter((status) => status === 429).length).toBeGreaterThan(0);
+  expect(statuses.slice(-20)).toContain(429); // not only the ones that waited longest
+});
+
+test("the line counts an IPv6 address by its /64, and an IPv4 written as IPv6 as IPv4", () => {
+  const guri = createGuri();
+  const lanes = [["2001:db8::1", "2001:DB8:0:0:ffff::2"], ["2001:db8:0:1::1"], ["::ffff:1.2.3.4", "1.2.3.4", "::ffff:102:304"], ["fe80::1%en0", "fe80::2"], ["this computer"], [undefined]];
+  guri.sessions.line = lanes.flat().map((address) => ({ address }));
+  expect(guri.sessions.lanes().map((lane) => lane.map(({ address }) => address))).toEqual(lanes);
+});
+
+test("an open session waits only for its own wrong passwords", async () => {
+  const guri = createGuri();
+  const [one, other] = [await login(guri, "emilia"), await login(guri, "emilia")].map(({ token }) => ({ person: "emilia", screen: guri.sessions.find(token), address: "1.1.1.1" }));
+  guri.sessions.waits.set("guests", { times: 9, until: Date.now() + 60_000 });
+  const verify = (who, password = PASSWORD) => statusOf(() => guri.sessions.verify("emilia", password, who));
+  expect(await Promise.all([1, 2, 3].map(() => verify(one, "no")))).toEqual([401, 429, 429]); // at once they are one try
+  expect([await verify(one), await verify(other)]).toEqual([429, 200]);
+  await Bun.sleep(1_050);
+  expect(await verify(one, "no")).toBe(401);
+  await Bun.sleep(1_050);
+  expect(await verify(one)).toBe(429); // the second wait is longer
+  await Bun.sleep(1_000);
+  expect(await verify(one)).toBe(200);
 });
 
 test("after the gateway opens again, only the token opens the accounts of its person", async () => {

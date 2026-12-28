@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { canEdit } from "../../src/editing.js";
-import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, ROOT, say, settle, until } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
@@ -429,7 +429,7 @@ test("the ones of before go on, and with the plugin off nobody answers them and 
   expect(provider.requests).toEqual([]);
   expect([...off.paths.keys(), ...off.views().map(({ title }) => title)].join().toLowerCase()).not.toContain("routine");
   await say(off, "@guri hello");
-  expect(JSON.stringify(provider.requests).toLowerCase()).not.toContain("routine");
+  expect(JSON.stringify(provider.requests).replaceAll(ROOT, "").toLowerCase()).not.toContain("routine"); // the folder of guri can have that word
   close(off);
 });
 

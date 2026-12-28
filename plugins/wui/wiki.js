@@ -1,12 +1,13 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
 import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
-import { renameOf, renamesHere } from "/ui.js";
+import { createRetitle, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
+import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 import { markMissing, messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
@@ -165,12 +166,14 @@ export function createWiki(app, navigation, on) {
     return element("div", "", header, archived, body);
   }
 
-  /** The title is changed in its place while the page is written: Enter or leaving it saves, and Escape leaves it as it was. */
+  /** The title is changed in its place while the page is written, and also after two clicks: Enter or leaving it saves, and Escape leaves it as it was. */
   function retitles(heading) {
     let was;
     let channel;
-    heading.addEventListener("dblclick", () => {
-      if (heading.isContentEditable || center.shown().page.archived || !renamesHere(app.placeName(app.state.channel), app.views())) return;
+    const retitle = createRetitle(app);
+    heading.addEventListener("click", () => { // a dblclick does not come from a finger in every phone
+      if (heading.isContentEditable || center.shown().page.archived) return;
+      if (!retitle(app.state.channel, center.shown().page.mode !== "preview")) return on.redraw();
       heading.setAttribute("contenteditable", "plaintext-only");
       heading.focus();
       getSelection().selectAllChildren(heading);
@@ -185,8 +188,7 @@ export function createWiki(app, navigation, on) {
     });
     heading.addEventListener("blur", async () => {
       const name = heading.textContent.trim();
-      if (name === was) return;
-      if (!name || !await renameOf(app, channel, navigation.edit).save(name)) heading.textContent = was;
+      if (name !== was && (!name || !await renameOf(app, channel, navigation.edit).save(name))) heading.textContent = was;
       on.redraw();
     });
   }
