@@ -226,7 +226,7 @@
 .corner { position: relative; z-index: 2; height: 0; }
 .turns { position: absolute; top: 12px; right: 19px; display: flex; gap: 8px; border-radius: var(--corner); background: var(--back); box-shadow: 0 0 8px 6px var(--back); }
 .turns > :has(> [hidden]) { display: none; }
-.outline-button[aria-pressed="true"] { background: var(--selected); }
+.outline-button[aria-pressed="true"] { color: var(--text); }
 .outline { display: none; }
 .corner.beside .outline:not([hidden], .closed) { position: absolute; top: 52px; right: 19px; display: flex; flex-direction: column; width: 190px; max-height: calc(100vh - 160px); }
 .outline h2 { margin: 0 0 6px 12px; color: var(--quiet); font-size: 12px; font-weight: 600; }

@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { embedsOf } from "guri/ui";
-import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { CORNER, around, button, col, dot, iconButton, lateNode, noteField, quietLink, row, text } from "./elements.js";
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
@@ -14,11 +14,11 @@ export const pageKey = (channel) => `page of ${channel}`;
 
 /** Edit goes to write, and Done goes back to reading. */
 const modeButton = (mode) => mode === "preview"
-  ? button("", ["center", "write"], "", { small: true, icon: "edit", key: "mode", label: "Edit", help: "Edit", gap: 0, px: 8 })
+  ? iconButton("edit", "Edit", ["center", "write"], { key: "mode", help: "Edit", color: "quiet" })
   : button("Done", ["center", "done"], "", { small: true, key: "mode", minw: 64 });
 
 /** `isOpen` says whether the list is at the side, and is nothing where the button opens a menu. */
-const titlesButton = (isOpen) => button("", ["center", "titles"], "", { small: true, icon: "list", key: "on this page", label: "On this page", help: "On this page", gap: 0, px: 8, ...(isOpen !== undefined && { checked: isOpen }), ...(isOpen && { fill: "selected" }) });
+const titlesButton = (isOpen) => iconButton("list", "On this page", ["center", "titles"], { key: "on this page", help: "On this page", color: isOpen ? "text" : "quiet", ...(isOpen !== undefined && { checked: isOpen }) });
 
 /** Says which line of the text each node starts, so ui.rs can find it in the field. */
 function markLines(nodes, text) {
@@ -80,11 +80,11 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const retitles = written?.isOpen && renames;
   const top = here && row({ key: "page title", gap: 12, wide: true },
     retyped || (retitles ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", renames] }, name) : name),
-    page && row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"]))); // Cancel and Save have their room from the start, so the title keeps its lines
+    page && row({ w: 122 })); // the buttons of the corner are over it
   const listed = isWide && !isClosed && page?.outline.length > 0;
   const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // nothing goes under the list, and opening it moves nothing
   // Nothing moves them: not the list, and not the writing.
-  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, !page.archived && modeButton(page.mode), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
+  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, !page.archived && written?.isHalf && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
