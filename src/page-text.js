@@ -1,4 +1,5 @@
 /** The text of a page of a wiki, and what is said below it. The browser loads this file too. */
+import { pathsOf } from "./links.js";
 import { when } from "./thread.js";
 import { readView } from "./view.js";
 import { shownName } from "./who.js";
@@ -16,7 +17,7 @@ export function textOf(app, path, { channel, title, body: { text, images, from }
   const input = { channel };
   return {
     id: `page ${channel}`, channel, title, author: changed?.by ?? app.state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
-    save: (now, over) => app.call(`${path.replace("GET", "PATCH")}/pages`, { ...input, text: now, from: over }),
+    save: (now, over) => app.call(pathsOf(app, path).save, { ...input, text: now, from: over }),
     last: async () => textOf(app, path, readView(await app.call(path, input)).page),
   };
 }
