@@ -197,7 +197,7 @@ export function createWork(guri) {
         if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
         guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
-        await Promise.race([Bun.sleep(wait), guri.stopping.promise, cut]);
+        await Promise.race([guri.bridges.pause(wait), cut]);
       }
     }
   }
