@@ -37,7 +37,7 @@ test("at its time it opens a chat of the person in charge, in the name of who ma
   await attend("2030-01-04T09:01");
   expect(chats()).toEqual([`${TALK}/send the hours`]);
   expect(rowOf(chats()[0])).toMatchObject({ agent: "ana", by: "emilia", state: "todo", on: "ana" });
-  expect(guri.attention.reasonFor("ana", guri.chats.openingOf(guri.channelId(chats()[0])))).toBe("new");
+  expect(guri.attention.reasonFor("ana", guri.chats.openingOf(guri.channelId(chats()[0])))).toBe("asked");
 });
 
 test("while one is not done the next time says so there, and after it another one is opened", async () => {
