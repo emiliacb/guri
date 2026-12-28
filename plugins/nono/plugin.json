@@ -1,8 +1,10 @@
 {
-  "about": { "title": "nono", "help": "Runs the agents in this computer, where each one can only use its own folder", "loses": "What the agents were asked there runs in another place, without its files, or nowhere if there is none.", "uses": ["agent/heard"] },
+  "about": { "title": "nono", "help": "Runs the agents in this computer, where each one can only use its own folder", "loses": "What the agents were asked there runs in another place, without its files, or nowhere if there is none.", "uses": ["agent/heard", "agent/machines/refresh"] },
   "host/nono/run": { "function": "run", "title": "This computer", "owner": true, "help": "run a program for a bot in its folder", "when": "nono" },
   "host/nono/turn": { "function": "turn", "help": "run a turn of a bot in its folder", "when": "nono" },
   "host/nono/missing": { "function": "missing", "help": "why nothing can run in this computer", "when": "nono" },
+  "host/nono/list": { "function": "list", "help": "the agents that something runs for in this computer", "when": "nono" },
+  "nono/reset": { "function": "reset", "help": "end what the agents run and move their folders to the copy, when guri starts from zero" },
   "host/nono/place": { "function": "place", "help": "what a bot has to know of its folder", "when": "nono" },
   "host/nono/status": { "function": "status", "help": "whether this computer can be used", "when": "nono" }
 }

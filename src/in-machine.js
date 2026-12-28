@@ -15,6 +15,7 @@ import { protect } from "./nono.js";
 
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
+const HOST_MS = 500;
 const ENDING_MS = 3_000; // less than what the service of a machine can wait before it ends all by force
 const MOST_CHARS = 1_000_000; // of the body of a request to the API
 const folder = process.argv[2];
@@ -139,6 +140,18 @@ async function runWhole({ command, env, input, only, hide, maxChars, credential 
   } finally { running.delete(program); }
 }
 
+/** Ends the turn if the host takes away the file of GURI_WHILE, as one does whose machine is also of other programs, so it does not stop. */
+function watchHost() {
+  const { GURI_WHILE: path } = process.env;
+  delete process.env.GURI_WHILE;
+  if (!path) return;
+  const look = setInterval(() => {
+    if (existsSync(path)) return;
+    clearInterval(look);
+    process.emit("SIGTERM");
+  }, HOST_MS);
+}
+
 /** What the gateway answered and nobody read can have a token of the environment of a command. */
 function end(code) {
   guard?.close();
@@ -152,6 +165,7 @@ process.on("SIGTERM", async () => {
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
+watchHost();
 guard = await protection();
 const withApi = await serveApi();
 await loop(ask, (program) => program.only ? runWhole(withApi(program)) : run(withApi(program)));

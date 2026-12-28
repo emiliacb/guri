@@ -963,5 +963,6 @@ export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
+export { RELEASE, getRelease, hasRelease } from "./nono.js";
 export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, NAMES, computerKey, computerOf, isPath, need, readJson, writeWhole };

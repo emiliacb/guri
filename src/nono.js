@@ -31,7 +31,7 @@ const DNS = "/private/var/run/mDNSResponder";
 const macRules = (home, ports) => [
   '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
   '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
-  "(deny process-info* (target others))",
+  "(deny process-info*)", // not `(target others)`, which leaves the environment of the others open
   "(allow process-info* (target same-sandbox))",
   '(deny mach-lookup (global-name-prefix "com.apple.pasteboard") (global-name-prefix "com.apple.coreservices") (global-name-prefix "com.apple.lsd"))',
   `(allow file-read-metadata (literal "/var") (literal "/etc") (literal "/private/var") (literal "/private/var/run") (literal "${DNS}"))`,
@@ -68,15 +68,20 @@ const listens = (port) => new Promise((done) => {
 const passing = (message) => Object.assign(new Error(message), { passing: true });
 const failed = ({ message }) => { throw passing(`nono could not be downloaded: ${message}`); };
 
-/** The program of the release, in `out`, from a file that is kept in `dir` and checked each time. */
-async function take({ url, dir, files }, out) {
-  const file = files[`${process.platform}-${process.arch}`];
+const fileOf = ({ files }) => files[`${process.platform}-${process.arch}`];
+const isKept = (archive, wanted) => existsSync(archive) && sha256(readFileSync(archive)) === wanted;
+/** Whether the file of the release is here, so nothing is downloaded. */
+export const hasRelease = (release) => Boolean(fileOf(release)) && isKept(join(release.dir, fileOf(release)[0]), fileOf(release)[1]);
+
+/** The file of the release, which is kept in `dir` and checked each time. */
+export async function getRelease({ url, dir, files }) {
+  const file = fileOf({ files });
   if (!file) throw new Error(`there is no nono for ${process.platform} on ${process.arch}`);
   const [name, wanted] = file;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700); // it fails if it is of another user
   const archive = join(dir, name);
-  if (!existsSync(archive) || sha256(readFileSync(archive)) !== wanted) {
+  if (!isKept(archive, wanted)) {
     const response = await fetch(url + name, { signal: AbortSignal.timeout(DOWNLOAD_MS) }).catch(failed);
     if (!response.ok) throw (response.status >= 500 || response.status === 429 ? passing : Error)(`nono could not be downloaded: ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer().catch(failed));
@@ -85,6 +90,12 @@ async function take({ url, dir, files }, out) {
     writeFileSync(partial, bytes);
     renameSync(partial, archive);
   }
+  return archive;
+}
+
+/** The program of the release, in `out`. */
+async function take(release, out) {
+  const archive = await getRelease(release);
   mkdirSync(out, { recursive: true }); // one of each turn: two can run at once
   const { status, stderr } = spawnSync("tar", ["-xzf", archive, "-C", out], { encoding: "utf8" });
   if (status !== 0 || !existsSync(join(out, "nono"))) throw new Error(`nono could not be unpacked: ${String(stderr).trim().slice(0, 200)}`);

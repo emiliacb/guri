@@ -1,11 +1,12 @@
 /** The place of the agents in this computer with the real nono, against an agent that wants to leave it. All the secrets are made up. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { RELEASE } from "../../src/nono.js";
+import { RELEASE, protect } from "../../src/nono.js";
+import { newFolder } from "../folders.js";
 import { REAL } from "../nono.js";
-import { ROOT, close, createData, createGuri, provider, settle } from "../setup.js";
+import { ROOT, close, createData, createGuri, provider, settle, until } from "../setup.js";
 
 const MARK = "made-up-secret";
 const on = test.skipIf(process.platform !== "darwin");
@@ -35,6 +36,8 @@ const whoOf = (bot) => ({ bot, channel: guri.channelId("terminal"), person: "emi
 const run = (script, bot = "guri") => guri.call("program/run", { command: ["/bin/bash", "-c", script], seconds: 30, maxChars: 10_000 }, whoOf(bot));
 /** What a program that has to fail says: only whether it could. */
 const tries = async (command) => (await run(`if ${command} >/dev/null 2>&1; then echo open; else echo closed; fi`)).output.trim();
+/** Prints what macOS gives of a process, which has its environment: sysctl(KERN_PROCARGS2). */
+const environmentOf = (pid) => `perl -e '$m = pack("i3", 1, 49, ${pid}); $b = "\\0" x 1048576; $n = pack("Q", 1048576); print syscall(202, $m, 3, $b, $n, 0, 0) == 0 ? substr($b, 0, unpack("Q", $n)) : "closed"'`;
 
 on("a command works in its folder, with node, git and the network", async () => {
   const { output, errors } = await run('echo kept > file; cat file; node -p 1+1; touch "$TMPDIR/x" && echo temp; curl -s -o /dev/null -w "%{http_code}" https://github.com');
@@ -64,10 +67,10 @@ on("the keychain and the clipboard are denied", async () => {
 on("it cannot see the environment nor the processes of the gateway", async () => {
   const { output } = await run("env");
   expect(output).not.toContain(MARK);
-  // sysctl(KERN_PROCARGS2), which gives the environment of any process of the person to a program without a sandbox.
-  const look = `perl -e '$m = pack("i3", 1, 49, ${process.pid}); $b = "\\0" x 1048576; $n = pack("Q", 1048576); exit(syscall(202, $m, 3, $b, $n, 0, 0) == 0 ? 0 : 1)'`;
-  expect(Bun.spawnSync(["/bin/sh", "-c", look]).exitCode).toBe(0);
-  expect(await tries(look)).toBe("closed");
+  const other = Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 60_000)"], { env: { BUN_BE_BUN: "1", MADE_UP: MARK } });
+  await until(() => Bun.spawnSync(["/bin/sh", "-c", environmentOf(other.pid)]).stdout.toString().includes(MARK), "it is seen without a sandbox");
+  for (const pid of [other.pid, process.pid]) expect((await run(environmentOf(pid))).output).toBe("closed");
+  other.kill();
   expect(await tries(`kill -0 ${process.pid}`)).toBe("closed");
 }, 60_000);
 
@@ -119,12 +122,78 @@ on("without the nono that was expected nothing runs", async () => {
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("another") });
   Object.assign(RELEASE, { files: wrong, url: `http://127.0.0.1:${server.port}/`, dir: join(outside, "empty") });
   try {
-    const { output, errors, code } = await run("echo ran");
-    expect([output, code]).toEqual(["", 1]);
-    expect(errors.trim()).toContain("nothing runs in it: what was downloaded is not the nono that was expected");
-    expect(errors.trim().split("\n")).toHaveLength(1);
+    const said = await run(`touch '${join(outside, "ran")}'`).catch(({ message }) => message);
+    expect(said).toBe("nothing ran in this computer: what was downloaded is not the nono that was expected");
+    expect(existsSync(join(outside, "ran"))).toBe(false);
   } finally {
     Object.assign(RELEASE, { files, url, dir });
     await server.stop(true);
   }
 }, 60_000);
+
+on("the key of a model stays in the proxy, and a command only gets a substitute", async () => {
+  const seen = [];
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => { seen.push([new URL(request.url).pathname, request.headers.get("authorization")]); return new Response("answered"); } });
+  const { HOME } = process.env;
+  process.env.HOME = newFolder();
+  const guard = await protect(RELEASE, newFolder(), true);
+  try {
+    const { url, substitute } = await guard.proxy({ upstream: `http://127.0.0.1:${server.port}`, header: "Authorization", format: "Bearer {}", paths: ["/v1/messages"] }, "sk-made-up");
+    const inside = async (script) => {
+      const { command, env } = guard.wrap(["/bin/bash", "-c", script], { PATH: process.env.PATH, KEY: substitute });
+      return new Response(Bun.spawn(command, { env, stdout: "pipe" }).stdout).text(); // the server is in this process, so it cannot wait
+    };
+    const post = (path, token) => `curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer ${token}" ${url}${path}`;
+    expect(await inside(post("/v1/messages", "$KEY"))).toBe("200");
+    expect(seen).toEqual([["/v1/messages", "Bearer sk-made-up"]]);
+    expect(await inside(post("/v1/files", "$KEY"))).toBe("403");
+    expect(await inside(post("/v1/messages", "another"))).not.toBe("200");
+    expect(await inside(`curl -s -m 5 http://127.0.0.1:${server.port}/v1/messages || echo closed`)).toBe("closed\n");
+    expect(seen).toHaveLength(1);
+    const pids = Bun.spawnSync(["pgrep", "-f", `nono proxy --profile .* --port ${new URL(url).port}`]).stdout.toString().trim().split("\n");
+    expect(pids[0]).not.toBe("");
+    for (const pid of pids) expect(await inside(environmentOf(pid))).toBe("closed");
+    expect(await inside("env")).not.toContain("sk-made-up");
+  } finally {
+    process.env.HOME = HOME;
+    guard.close();
+    await server.stop(true);
+  }
+}, 60_000);
+
+/** What a command of a turn starts: a file with the numbers of two processes, one of them with a session of its own. */
+const LEAVES = `perl -e 'use POSIX; if ($p = fork) { print "$p\\n"; exit } POSIX::setsid(); open STDOUT, ">/dev/null"; open STDERR, ">/dev/null"; exec "/bin/sleep", "300"' </dev/null > pids; echo $$ >> pids`;
+const openKilled = (dir, ms, command = "") => Bun.spawn([process.execPath, join(import.meta.dir, "nono-gateway.js"), dir, String(ms), RELEASE.dir, command], { env: process.env, stdout: "inherit", stderr: "inherit" });
+const isAlive = (pid) => Bun.spawnSync(["/bin/ps", "-p", pid]).exitCode === 0;
+const fileOf = (dir, name) => {
+  const all = join(dir, "agents-here");
+  const [home] = existsSync(all) ? readdirSync(all).filter((one) => existsSync(join(all, one, "workspace", name))) : [];
+  return home && readFileSync(join(all, home, "workspace", name), "utf8").trim().split("\n");
+};
+const runners = (dir) => Bun.spawnSync(["pgrep", "-f", `/var/tmp/guri-${Bun.hash(dir).toString(36)}-`]).stdout.toString().trim();
+
+on("what a turn runs ends some time after the gateway is killed, if no other one opens", async () => {
+  const dir = createData();
+  const gateway = openKilled(dir, 2_000, `${LEAVES}; exec sleep 301`);
+  const pids = await until(() => { const all = fileOf(dir, "pids"); return all?.length === 2 && all; }, "it runs", 30_000);
+  expect(runners(dir)).not.toBe("");
+  gateway.kill("SIGKILL");
+  await gateway.exited;
+  expect(pids.map(isAlive)).toEqual([true, true]);
+  await until(() => !pids.some(isAlive), "they ended", 20_000);
+  await until(() => !runners(dir), "what runs the turn ended", 10_000);
+}, 90_000);
+
+on("a turn goes on when another gateway opens in time, and then nothing is left", async () => {
+  const dir = createData();
+  const first = openKilled(dir, 6_000, `echo x >> times; ${LEAVES}; sleep 9; cat times`);
+  const pids = await until(() => { const all = fileOf(dir, "pids"); return all?.length === 2 && all; }, "it runs", 30_000);
+  first.kill("SIGKILL");
+  await first.exited;
+  const second = openKilled(dir, 6_000);
+  try {
+    await until(() => existsSync(join(dir, "read")), "it went on", 40_000);
+    expect(readFileSync(join(dir, "read"), "utf8")).toContain('"content":"x"');
+    await until(() => !pids.some(isAlive), "they ended", 10_000);
+  } finally { second.kill("SIGKILL"); }
+}, 90_000);
