@@ -89,8 +89,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.shown().filters.calendar?.turn(months);
     },
     run(id, i) {
-      const { title, actions, beside } = find(id);
-      if (!i && beside) return center.run(id);
+      const { title, actions, beside, icon } = find(id);
+      if (icon || (!i && beside)) return center.run(id, i ? actions[i].key : undefined);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */
@@ -149,11 +149,12 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
+      const options = chosen && navigation.options("center", chosen.id).length > 0 && { "ctrl+o": ["press", "ctrl+o"] };
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
       const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
-      if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
+      if (chosen) return { ...pressed, ...found, ...options, enter: ["center", "enter"], ...Object.fromEntries(more) };
       return center.hasKeys() ? { ...pressed, ...found } : {};
     },
     /** The key of what has to be on the screen. */
