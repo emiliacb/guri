@@ -436,7 +436,7 @@ impl Drawing<'_> {
         }
         made = motion::change(node, motion::enter(node, made, self.ui.by_keys, self.less), self.ui, self.less);
         if let Some(help) = node.get("help").and_then(Value::as_str) {
-            made = made.help(help.to_string());
+            made = if string(node, "t") == "text" && (is(node, "cut") || node.get("lines").is_some()) { made.help_when_truncated(help) } else { made.help(help) };
             if let Some(keys) = node.get("helpkeys").and_then(Value::as_array) {
                 made = made.help_keys(keys.iter().filter_map(Value::as_str).map(str::to_string));
             }
