@@ -1,4 +1,4 @@
-#page { display: grid; grid-template-columns: 248px minmax(0, 1fr); overflow: hidden; }
+#page { display: grid; grid-template-columns: 248px minmax(0, 1fr); overflow: clip; overflow-clip-margin: 8px; }
 [data-by="pointer"] #page button:focus-visible { outline: 0; }
 .sections { border-right: 1px solid var(--line); }
 .sections .top { justify-content: start; gap: 6px; padding-left: 10px; }
