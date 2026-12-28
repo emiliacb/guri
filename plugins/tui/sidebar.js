@@ -124,7 +124,7 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any, index: number) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
@@ -141,13 +141,13 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const { depth = 0 } = row;
     if (row.naming) return [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, row.naming.hint)} `];
     if (row.apart === "whose") {
-      const { row: tabs, room } = tabsRow(row.tabs.map((tab) => ({ ...tab, front: tab.current, chosen: tab.current && index === chosen, does: { run: () => only(tab.path), ...(row.leads && { menu: does(row, index).menu }) } })), inner);
-      return [rowOf(tabs, row.leads ? { text: " ".repeat(room), menu: does(row, index).menu } : " ".repeat(room))];
+      const { row: tabs, room } = tabsRow(row.tabs.map((tab) => ({ ...tab, front: tab.current, chosen: tab.current && index === chosen, does: { run: () => only(tab.path), ...(row.leads && { menu: does(row).menu }) } })), inner);
+      return [rowOf(tabs, row.leads ? { text: " ".repeat(room), menu: does(row).menu } : " ".repeat(room))];
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
-    const on = does(row, index);
+    const on = does(row);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
     if (isJob) return jobRows({ ...row, color }, how, width, on);
@@ -162,7 +162,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   /** What a part has below its title. The row after it makes it taller. */
   function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
     const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
-    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0], first).menu })) : says }] : [])];
+    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0]).menu })) : says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
     if (rowsOf(front) || inside.wanted !== wanted) inside.all = false;
@@ -187,7 +187,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     if (isLine && !taken.spot.link) underlineLast(lines);
     const title = titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
-    }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head, first + heads.indexOf(head)); return { run: open, menu, drag }; } });
+    }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head); return { run: open, menu, drag }; } });
     const isHere = followed >= first && followed < first + heads.length;
     if (!group.bare) lines.push(placed({ index: isHere ? followed : first, rows: [title] }, { ids, is: "before" }));
     if (!folded) lines.push(...bodyOf(group, first + heads.length));
