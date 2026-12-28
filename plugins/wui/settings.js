@@ -57,6 +57,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     redraw();
   } });
   let attends = false; // it takes the keys once there is something to give them to
+  let above; // the section that the open one is under
   let inside = false; // the address has a section. A narrow window shows only it, or only the list of them
 
   menu.ariaLabel = "Settings";
@@ -92,10 +93,11 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     keep(inside, isOpen ? item.options : [], rows);
   }
 
+  const withSigns = (row) => ({ ...row, keys: signs(shortcuts.textOf(row.value)), pair: row.pair && withSigns(row.pair) });
   const rows = {
     key: ({ name }) => name,
     make: (row) => row.item ? itemNode(row) : optionNode(...(row.who ? [avatar(app, row.title)] : [])),
-    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row.type === "keys" ? { ...row, keys: signs(shortcuts.textOf(row.value)) } : row),
+    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row.type === "keys" ? withSigns(row) : row),
   };
 
   function drawSection(page, section) {
@@ -112,12 +114,18 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     });
   }
 
+  /** What was pressed goes away with its section, so the keys go to the one that opens. */
+  function goTo(name) {
+    attends = true;
+    on.go(name);
+  }
+
   /** One change of an option at a time. Then the keys go back to where they were. */
   async function change(act, pressed) {
     const row = pressed.closest(".setting");
     if (row.busy) return;
     row.busy = true;
-    await changes[act](row.option, act === "pick" ? pressed.choice : pressed, row);
+    await changes[act](pressed.option ?? row.option, act === "pick" ? pressed.choice : pressed, row);
     await changes.show();
     row.busy = false;
     if (!node.hidden && !node.contains(document.activeElement)) (pressed.isConnected ? pressed : row.querySelector(".control button"))?.focus();
@@ -130,7 +138,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
     else if (act === "section") {
       app.state.notice = "";
       on.go(pressed.section);
-    } else if (act === "go") on.go(pressed.to);
+    } else if (act === "go") goTo(pressed.to);
     else if (act === "item") {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
@@ -172,8 +180,14 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
         on.go(section.name);
       }
       problem.textContent = error;
-      drawSections(sections, section);
-      keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ title }) => element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), update: drawSection });
+      above = sections.find((one) => one.name === section?.under);
+      body.classList.toggle("under", Boolean(above));
+      named(up, above ? `Back to ${above.title}` : "All the settings");
+      up.nextSibling.textContent = above?.title ?? "Settings";
+      drawSections(sections.filter((one) => !one.under), above ?? section);
+      const isOther = pages.firstChild?.section !== section?.name;
+      keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ name, title }) => Object.assign(element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), { section: name }), update: drawSection });
+      if (isOther) body.scrollTop = 0;
       if (attends && section) api.focus();
       document.title = `${section?.title ?? "Settings"} · guri`;
     },
@@ -183,7 +197,7 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
       attends = !current;
       (current ?? back).focus({ preventScroll: true });
     },
-    /** One step back: out of what is open in a list, then to the sections in a narrow window, and then to the conversation. */
+    /** One step back: out of what is open in a list, then to the section that this one is under, then to the sections in a narrow window, and then to the conversation. */
     escape() {
       const box = document.activeElement?.closest(".inside-item")?.parentNode;
       if (box) {
@@ -192,7 +206,8 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
         return;
       }
       app.state.notice = "";
-      if (inside && up.checkVisibility()) on.go();
+      if (above) goTo(above.name);
+      else if (inside && up.checkVisibility()) on.go();
       else on.leave();
     },
   };

@@ -16,7 +16,7 @@ import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
-import { createLinkWords } from "./links.js";
+import { createLinkWords, markChosen } from "./links.js";
 import { isAgent } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
@@ -74,7 +74,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
+    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -185,9 +185,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
     return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
-  function complete({ word, space }) {
+  function complete({ word, space, post }) {
     drawer.chosen = 0;
     field.replace(words().typed, word + (space ? " " : ""));
+    markChosen(app, post);
   }
 
   /** The lists that go in the drawer. The first one that is open is there, and the words are when the others are not. */
