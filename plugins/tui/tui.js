@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createNavigation, createRetitle, linkText, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, createNavigation, createRetitle, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
@@ -42,6 +42,7 @@ const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
+const HOME_ROWS = 3; // of the field while no conversation is open
 const NOTICE_ROWS = 4; // of what failed
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
@@ -83,14 +84,11 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const navigation = createNavigation({
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app, sends: () => long.toEnd(),
-    adds: () => [
-      { title: "Image from the clipboard", run: () => paste("") },
-      ...(editor.line ? [] : [{ title: "Sticker", run: () => keys.write(":") }]), // only what is alone in the field names a sticker
-    ],
+    adds: () => ({ images: () => paste(""), stickers: editor.line ? undefined : () => keys.write(":") }), // only what is alone in the field names a sticker
     field: {
       text: () => closed ? "" : editor.line.replaceAll(NEWLINE, "\n"),
       before: () => editor.line.slice(0, editor.cursor).replaceAll(NEWLINE, "\n"),
-      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word), // backspaces over what was typed
+      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + safe(word).replaceAll("\n", NEWLINE)), // backspaces over what was typed. A control character would be a key for the editor
       set: (text) => closed ? workspaces.giveBack(text) : keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
@@ -282,7 +280,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     if (places.column.of !== column?.id) places.column = { of: column?.id };
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n")), cancel: () => editing.cancel() };
-    const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
+    const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width, !view && !asking && state.channel === null ? HOME_ROWS : 1);
     const quoting = asking || view ? undefined : navigation.quoting.now();
     const quoted = quoting && !navigation.editing.now() ? [rowOf(quoteRow(quoting, width - 2), { text: paint(90, " ✕"), run: () => { navigation.quoting.leave(); redraw(); } })] : [];
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
@@ -311,7 +309,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, app.now()) } };
+    const reply = work && { author: work.bot ?? "guri", called: shownName(app, work.bot ?? "guri"), color: work.color, content: { system: work.type === "command", loading: loading(work, app.now()) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const lines = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -349,12 +347,12 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else {
-      const said = computer && !view && !did ? short(clean([...(computer.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
+      const said = computer && !view && !did ? short(clean([...(navigation.computer()?.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
       if (said) status.push(paint(90, said), "  ");
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
     }
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
-    const header = headerRow(app.places(), state.channel, width, {
+    const header = headerRow(app, state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, column: column && { ...column, isNarrow: state.isNarrow, goesBack: center.goesBack(), turn: () => { navigation.turnColumn(); redraw(); } }, filters: does, views: app.views(), go: navigation.open, rename: app.can("member") ? () => navigation.retitle(state.channel) : undefined, field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });

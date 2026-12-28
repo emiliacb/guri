@@ -68,12 +68,16 @@ export function titleOf(views, name) {
   return last[0].toUpperCase() + last.slice(1);
 }
 
-/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, which is none for who has a face, and its whole `title`. */
+/** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, or the `face` of who a private conversation is with, its whole `title`, and the `picture` that a channel has over its icon. */
 export function signedOf(app, channel) {
   const title = app.titleOf(channel);
   const full = app.placeName(channel);
-  return { title, name: title.replace(/^[@#]/, ""), icon: title.startsWith("@") ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash" };
+  const face = full.startsWith("@") ? full : undefined;
+  return { title, name: title.replace(/^#/, ""), face, icon: face ? undefined : (title !== full && viewOf(app.views(), full)?.icon) || "hash", picture: pictureIn(app, full) };
 }
+
+/** The file of the picture of a channel by its name, or nothing for its icon. */
+export const pictureIn = (app, name) => app.places().find((one) => one.name === name)?.picture;
 
 /** The channel that a row opens, which it says in its first action. */
 export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
@@ -99,9 +103,9 @@ const besideOf = ({ about, groups = [], actions, ...beside }) => ({
 });
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, icon, facts = [], at }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, drop, icon, facts = [], at }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(drop && { drop }), ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({

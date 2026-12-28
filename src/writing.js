@@ -4,6 +4,7 @@ import { withoutIds } from "./blocks.js";
 import { createLinkWords, linkOf, linksIn, markChosen } from "./links.js";
 import { isAddress } from "./markdown.js";
 import { linksFor } from "./words.js";
+import { shownName } from "./who.js";
 
 const versionsOf = ({ edited }) => edited.versions;
 
@@ -86,7 +87,7 @@ export function createWriting({ app, center, field, redraw }) {
         const from = versionsOf(theirs);
         keepHalf(app, id, { from, written: halfIn(message)?.written ?? half.written });
         if (now?.message.id === id) now.from = from;
-        problems[id] = `${theirs.edited.author} changed it while you were writing. Finish again to leave yours. The other one stays in its changes.`;
+        problems[id] = `${shownName(app, theirs.edited.author)} changed it while you were writing. Finish again to leave yours. The other one stays in its changes.`;
       } else isSaved = await settle(message, half.written);
     } catch (error) { problems[id] = error.message; }
     saving.delete(id);

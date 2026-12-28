@@ -112,11 +112,11 @@ test("starting from zero ends the computers of the other people", async () => {
 test("the owner sees the computers of everybody and can disconnect them, and nobody else can", async () => {
   const guri = openGateway();
   const [hers, theirs] = [await fake(guri, "emilia"), await fake(guri, "ana")];
-  expect((await listed(guri, "emilia")).map(({ title }) => title).sort()).toEqual(["fake", "fake of @ana"]);
+  expect((await listed(guri, "emilia")).map(({ title }) => title).sort()).toEqual(["fake", "fake of ana"]);
   expect((await listed(guri, "ana")).map(({ title }) => title)).toEqual(["fake"]);
   const of = async (title) => (await listed(guri, "emilia")).find((one) => one.title === title).name;
   await expect(guri.call("DELETE /computers/:computer", { computer: await of("fake") }, { person: "ana" })).rejects.toThrow("you do not have that computer");
-  await guri.call("DELETE /computers/:computer", { computer: await of("fake of @ana") }, { person: "emilia" });
+  await guri.call("DELETE /computers/:computer", { computer: await of("fake of ana") }, { person: "emilia" });
   expect(await refused(guri, theirs.token)).toEqual([401, 401]);
   expect(await listed(guri, "ana")).toEqual([]);
   await Promise.all([hers.close(), theirs.close()]);
@@ -165,7 +165,7 @@ test("a computer tells its load with what it already sends, only to who sees it,
   await tell(hers, { cpu: 0.25, memory: "all of it" });
   const boxes = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options).find(({ type }) => type === "map").around;
   const loadsOf = async (person) => (await boxes(person)).map(({ title, load }) => [title, load.map((one) => `${one.title} ${one.text}`)]).sort();
-  expect(await loadsOf("emilia")).toEqual([["fake of @ana", []], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
+  expect(await loadsOf("emilia")).toEqual([["fake of ana", []], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
   expect(await loadsOf("ana")).toEqual([["fake", ["Processor 25%"]]]);
   await Promise.all([mine.close(), hers.close()]);
   end(guri);

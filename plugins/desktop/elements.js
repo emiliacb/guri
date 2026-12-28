@@ -87,7 +87,7 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 
 const MOST = 14; // lines that are seen of a long field
 
-export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change" }), button("Save", save, "primary", { small: true, key: "save the change" }));
+const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change" }), button("Save", save, "primary", { small: true, key: "save the change" }));
 
 const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
 
@@ -117,14 +117,21 @@ export function animal(name, color, size, { picture, ...props } = {}) {
 
 /** The picture of somebody, or their little animal. */
 export function avatar(app, name, size = 20, props) {
-  const known = name.replace(/^@/, "").split("/")[0];
+  const known = name.replace(/^@/, "").split("/")[0].toLowerCase();
   return animal(known, colorOf(app, known), size, { ...props, picture: pictureOf(app, known) });
+}
+
+/** The picture of a channel over its icon, which is what is seen if it cannot be read. The one of a private channel has a small lock. */
+export function pictured(file, sign, { size = 20, isPrivate = false } = {}) {
+  if (!file) return sign;
+  const box = { w: size, h: size, radius: size * CORNER.avatar };
+  return row(box, { t: "image", name: file, instead: row({ ...box, center: true }, sign), ...box, maxw: size, maxh: size }, isPrivate && row({ pin: [null, -4, -4, null], w: 13, h: 13, center: true, radius: 7, round: true, fill: "side" }, icon("lock", { size: 9 })));
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */
 export const stickerNode = (name, file, side, props) => ({ t: "image", name: file, maxw: side, maxh: side, label: `Sticker ${name}`, instead: text(name, { cut: true, maxw: side }), ...props });
 
 /** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
-export const choiceNode = (app, { title, help, place, sticker, checked, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: CORNER.small, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
-  checked !== undefined ? row({ w: 20, h: 20, center: true }, checked && icon("check", { size: 15 })) : sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, icon(place ? "plus" : own ?? "hash", { size: 15 })),
-  text(place || own ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true, ...(own === "message" && { grow: 1, basis: 0 }) }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));
+export const choiceNode = (app, { title, help, place, sticker, checked, picture, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: CORNER.small, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  checked !== undefined ? row({ w: 20, h: 20, center: true }, checked && icon("check", { size: 15 })) : sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, pictured(picture, icon(place ? "plus" : own ?? "hash", { size: 15 }))),
+  text(place || own ? title : title.replace(/^#/, ""), { cut: true, shrink: true, ...(own === "message" && { grow: 1, basis: 0 }) }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));

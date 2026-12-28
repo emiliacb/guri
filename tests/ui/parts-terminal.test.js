@@ -27,7 +27,7 @@ const together = () => places().left.concat(places().right).filter((ids) => ids.
 /** Where a title is, as the terminal counts. */
 function spotOf(title, across = 1) {
   const rows = seen().split("\n");
-  const row = rows.findIndex((one) => new RegExp(`(^|│) ${title}\\b`).test(one));
+  const row = rows.findIndex((one) => new RegExp(`(^|│) (\\S )?${title}\\b`).test(one));
   return { x: rows[row].indexOf(` ${title}`) + 1 + across, y: row + 1 };
 }
 const mouse = (button, { x, y }, end = "M") => press(`\x1b[<${button};${x};${y}${end}`);
@@ -80,7 +80,7 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => together() === "channels+direct");
   await click("›"); // the two do not fit
   await until(() => places().on.includes("direct"));
-  await sees("@guri");
+  await sees(" guri ");
   await drag("Routines", spotOf("Board", 15), "Routines: above Board in the left sidebar");
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");

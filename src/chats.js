@@ -13,6 +13,7 @@ import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
 import { AWAY, isPutAway, lastMove, moveOf, peoplesState } from "./people-chats.js";
 import { askedIn, decide, isCommand } from "./turns.js";
+import { shownName } from "./who.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
 const AGAIN = "Try again";
@@ -71,6 +72,7 @@ export function createChats(guri) {
   const isPeoples = (path) => Boolean(guri.pair(path)?.every(({ model }) => !model));
   /** The bot that a chat sends messages to, and that can write in it: the one that opened it, or the one of the channel where a person did. Between people only the one that offered it, or any bot of that channel could write in what is theirs. */
   const openerOf = (message) => !message.person ? message.author : isPeoples(message.path) ? opens(message).offered : guri.botsIn(guri.channelPath(opens(message).from))[0];
+  const called = (name) => shownName(guri, name);
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
@@ -143,17 +145,17 @@ export function createChats(guri) {
     const { archived } = opening.content;
     const { from, offered } = opens(opening);
     if (chat.asker) {
-      const { state, ...more } = peoplesState(chat);
+      const { state, ...more } = peoplesState(chat, called);
       return { agent, by: opening.author, from, offered, state, column: COLUMN[state], waits: [], ...more };
     }
     const asked = lastAsk(chat);
     const host = guri.hosts.label(guri.hosts.ofMessage(asked), guri.attention.starterOf(asked));
     const on = guri.pair(opening.path)?.find(({ model }) => !model)?.name;
     const row = (state, step, since, more) => ({ agent, by: opening.author, ...(state === "needs" && { on }), from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
-    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
+    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${shownName(guri, archived.by)}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
 
     const stop = stopOf(chat);
-    if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
+    if (stop) return row("stopped", `Stopped by ${shownName(guri, stop.content.by)}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
     const key = stateKey(agent, channel);
@@ -220,7 +222,7 @@ export function createChats(guri) {
   function move(channel, person, how) {
     const chat = known.get(channel);
     if (!chat.asker) throw new Fatal(`${chat.agent} says how this chat is. Write to it`, 400);
-    const { id } = guri.dispatch({ channel, author: person, content: moveOf(chat, person, how) });
+    const { id } = guri.dispatch({ channel, author: person, content: moveOf(chat, person, called(person), how) });
     guri.pump(); // for what waits for this chat, and for the time that it waits for
     return id;
   }
@@ -402,7 +404,7 @@ export function createChats(guri) {
     }
     const theirs = [...known.values()].filter((chat) => chat.asker && !isArchived(chat)).flatMap((chat) => ({ ...chat, until: lastMove(chat)?.content.end.until })).filter(({ until }) => until);
     for (const { channel, agent, asker, until } of theirs) {
-      if (until <= now && isOpen(channel)) guri.dispatch({ channel, author: asker, content: { text: `The time that ${agent} waited for came.`, system: true, end: { came: true } } }); // from the other one, or it would not be new for who is in charge
+      if (until <= now && isOpen(channel)) guri.dispatch({ channel, author: asker, content: { text: `The time that ${called(agent)} waited for came.`, system: true, end: { came: true } } }); // from the other one, or it would not be new for who is in charge
     }
     const next = Math.min(...[...waiting, ...theirs].map(({ until }) => until).filter((until) => until > now));
     if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));

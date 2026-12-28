@@ -228,6 +228,7 @@ on("what is asked for while a computer is away waits for it, and it comes back w
   const guri = openGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note")).toBe("(no output)");
+  await until(async () => JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" })).includes("guri in "), "it is under the computer");
   computer.stop();
   await until(async () => await helps(guri) === "Away");
   expect(guri.hosts.usual("emilia")).toBe("computer");

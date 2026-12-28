@@ -1,5 +1,6 @@
 /** What a person sees and changes of their account of Google, in the settings. */
 import { Fatal } from "guri";
+import { shownName } from "guri/ui";
 import { read, revoke, save } from "./account.js";
 import { clientOf } from "./client.js";
 import { GIVES, PLACES } from "./gives.js";
@@ -16,7 +17,8 @@ export async function account(_, who) {
   const about = { name: "account", type: "text", title: "Gmail and Calendar" };
   if (mine === "locked") return { options: [{ ...about, value: "Locked", help: "Log out and log in again with your password to see it" }] };
   if (!mine && !id) return { options: [] };
-  if (!mine && missing.length) return { options: [{ ...about, value: "Not ready", help: person === owner ? "Finish the steps below" : `@${owner} has to finish its setup first` }] };
+  const everybody = await who.call("GET /agents");
+  if (!mine && missing.length) return { options: [{ ...about, value: "Not ready", help: person === owner ? "Finish the steps below" : `${shownName({ agents: () => everybody }, owner)} has to finish its setup first` }] };
 
   const connecting = {
     name: "connect", type: "action", title: mine ? "Change what you give, or the account" : "Connect Gmail and Calendar", label: mine ? "Change" : "Connect",

@@ -52,7 +52,7 @@ export function personOf({ person, starter, tool, asked }, changing = false) {
 }
 
 /** An address of this computer or its network is for the owner, and never for a bot. */
-export function needsThisComputer(who, what) {
+function needsThisComputer(who, what) {
   if (who.person !== who.owner) throw new Fatal(`${what} is on the computer of the gateway, so only ${who.owner} can add it`, 403);
   if (who.tool) throw new Fatal(`${what} is on the computer of the gateway, and you work in another one, so you cannot add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
 }

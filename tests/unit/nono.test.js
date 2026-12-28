@@ -238,7 +238,7 @@ test("the commands of a turn run under it, and the machine says when they cannot
   expect(await ran()).toBe("wrapped=");
   expect(JSON.stringify(seen)).toContain("The keys are not hidden from the agents here");
   // It is in the conversation and in the page of the computers.
-  expect(machineLines(guri.machines, Date.now()).map(({ text }) => text).join()).toMatch(/^The keys are not hidden from the agents in the computer of guri: /);
+  expect(machineLines(guri.machines.map((one) => ({ ...one, called: one.bot })), Date.now()).map(({ text }) => text).join()).toMatch(/^The keys are not hidden from the agents in the computer of guri: /);
   expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain("The keys are not hidden from the agents here");
   Object.assign(RELEASE, nono.release);
   expect(await ran()).toBe("wrapped=1");

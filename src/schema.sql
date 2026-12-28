@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS channels (
   log BLOB,
   -- The order inside its level. NULL until somebody moves one, and those go last, by path.
   position INTEGER,
+  -- The file of the folder of the images with its picture, as pictures.js writes it. NULL for its icon.
+  picture TEXT,
   -- Only in a sealed database. Where a bot reads, and where none of its people holds it yet: the key of this channel, sealed with the
   -- one of the gateway, which is never in this folder, so the bots go on after the gateway opens again with nobody there. Where no bot
   -- reads: only a stamp of that key, made with the one of the gateway, with a ! before if it has to change when one of its people
@@ -80,6 +82,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
   -- the channel, and the start of the ones of the other people there.
   profile TEXT,
+  -- What the screens show instead of the name, like Emilia Rivers, as fullname.js lets it be. Two can have the same. NULL to show the name.
+  fullname TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
   -- The file of the folder of the images with the picture that was chosen, as pictures.js writes it. NULL for the little animal.

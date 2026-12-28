@@ -34,14 +34,15 @@ function columnsOf(rows, width) {
   return wide;
 }
 
-/** A thing in one row, with its columns. What else can be done with it is in its menu. */
-function oneLine({ id, title, icon, facts, at, depth }, width, wide, { chosen, run, menu }) {
+/** A thing in one row, with its columns. What else can be done with it is in its menu. The mouse takes it into another one where some row `takes`. */
+function oneLine({ id, title, icon, facts, at, depth, held }, width, wide, { chosen, run, menu, takes, dragged }) {
+  const carried = dragged?.into ? dragged : undefined;
   const all = [...facts, at];
   const right = wide.map((size, i) => `  ${clean(all[i] ?? "").padStart(size)}`).join("");
-  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}`;
+  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}${held || carried?.id === id ? " ↔" : ""}`;
   const words = fit(name, width - 1 - Bun.stringWidth(right));
-  const does = { run: () => run(id), menu: () => menu(id) };
-  return rowOf({ text: id === chosen ? paint(7, words + right) : words + paint(90, right), ...does });
+  const does = { run: () => run(id), menu: () => menu(id), ...(takes && { drag: { where: "center", into: true, id } }) };
+  return rowOf({ text: id === chosen || carried?.over === id ? paint(7, words + right) : words + paint(90, right), ...does });
 }
 
 /** What a list is, and what makes something new in it. */
@@ -74,9 +75,9 @@ function itemLines(row, width, on, wide) {
   ] };
 }
 
-const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+const profileLines = ({ name, called, role, about, does, doing, idle }, width, on) => [{ rows: [
   rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
-  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(called), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
   rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
   ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
@@ -385,7 +386,8 @@ export function centerRows(view, width, height, on) {
   const lines = {
     list() {
       const wide = columnsOf(view.rows, width);
-      return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, on, wide))];
+      const lined = { ...on, takes: view.rows.some(({ drop }) => drop) };
+      return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, lined, wide))];
     },
     log: () => [...said(view, width), ...view.rows.flatMap((row) => changeLines(row, width, on))],
     profile: () => profileLines(view, width, on),

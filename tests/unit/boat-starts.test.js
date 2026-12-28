@@ -41,7 +41,7 @@ test("a start that is paid apart is never made, and it says until when", async (
   await expect(wake(guri, "helper")).rejects.toThrow("no start left");
   expect(sentTo("/limits")).toHaveLength(1);
   expect(boat.boxes).toHaveLength(0);
-  expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of Boat are used up for now. Write to @guri again in 30 min");
+  expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of Boat are used up for now. Write to @Guri again in 30 min");
   close(guri);
 });
 

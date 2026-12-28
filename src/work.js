@@ -14,6 +14,7 @@ import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
 import { senderFor } from "./remote.js";
 import { askedIn, callsOf, wroteIn } from "./turns.js";
+import { shownName } from "./who.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
@@ -177,12 +178,12 @@ export function createWork(guri) {
     const first = work.rows.find(({ content }) => content.blocks);
     if (!first || at.there === undefined) at.there = ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who, Boolean(first))) || ""; // before its first step its place can stop being one
     if (at.there) return void await turnInside(guri, id, open, who);
-    Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
+    Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${shownName(guri, bot)}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
   }
 
-  const giveUp = (bot, work, { message, reached, resets }) => say(bot, work, { text: reached ? `${bot} reached ${reached}` : `${bot} could not finish: ${message}`, system: true, failed: true, ...(resets && { resets }) });
+  const giveUp = (bot, work, { message, reached, resets }) => say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${message}`, system: true, failed: true, ...(resets && { resets }) });
 
   /** Does something, and again after a while if it fails and that can help. */
   async function trying(at, act) {
@@ -197,7 +198,7 @@ export function createWork(guri) {
         if (guri.stopped) throw error;
         if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
-        guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
+        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
         await Promise.race([guri.bridges.pause(wait), cut]);
       }
     }
@@ -212,9 +213,12 @@ export function createWork(guri) {
     const { bot, look, next, signal } = at;
     let requests = 0; // of its programs to the API
     const openIn = (work) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ row }) => row?.content.result === undefined);
-    const finish = (work, { call, row }, { text, failed, ...more }) => {
+    /** `inMachine` says that it ran in the computer of the bot, and not that it was only asked there. */
+    const finish = (work, { call, row }, { text, failed, inMachine, ...more }) => {
       const after = { ...row?.content.after, ...more }; // also what its requests to the API left
-      say(bot, work, { call: call.id, result: withLater(text, after), failed, after: Object.keys(after).length ? after : undefined }, row);
+      const who = inMachine && whoOf(bot, work, signal);
+      const person = who && (who.starter ?? who.person);
+      say(bot, work, { call: call.id, result: withLater(text, after), failed, ran: person ? { host: guri.hosts.hostOf(who), for: guri.writerOf(person) } : undefined, after: Object.keys(after).length ? after : undefined }, row);
     };
     const isCommand = ({ name }) => guri.usable(whoOf(bot, next(), signal)).some(({ as, path, plugin }) => as === name && path === "bash/run" && !plugin);
 
@@ -247,7 +251,7 @@ export function createWork(guri) {
       if (done?.line) return whole.hear(done.line);
       if (done?.id === WHOLE && whole.isOver(done)) return;
       const ended = done && openIn(next()).find(({ call, row }) => row && call.id === done.id && isCommand(call)); // also while the gateway closes, because it was done
-      if (ended) finish(next(), ended, { text: done.text, failed: done.failed });
+      if (ended) finish(next(), ended, { text: done.text, failed: done.failed, inMachine: !done.failed });
 
       for (;;) {
         const work = look();
@@ -320,7 +324,7 @@ export function createWork(guri) {
         }
         for (const result of results) {
           const one = openIn(look()).find(({ call }) => call.id === result.id);
-          if (one) finish(look(), one, { text: result.text, failed: result.failed });
+          if (one) finish(look(), one, { text: result.text, failed: result.failed, inMachine: !result.failed });
         }
         const work = look();
         if (end !== undefined) conclude(bot, work, end);
@@ -336,7 +340,7 @@ export function createWork(guri) {
     };
   }
 
-  const met = (by) => ({ text: `${by} moved it to Done.`, system: true, end: { done: "" } });
+  const met = (by) => ({ text: `${shownName(guri, by)} moved it to Done.`, system: true, end: { done: "" } });
 
   /** Somebody says that the goal of a chat was met. What was written before that needs no answer. */
   function meet(bot, channel, by) {
@@ -360,7 +364,7 @@ export function createWork(guri) {
   function cutShort(bot, work, by) {
     closeCalls(bot, work, by);
     if (guri.turns.get(stateKey(bot, work.channel))?.met) say(bot, { ...work, read: guri.lastId() }, met(by));
-    else say(bot, work, { text: `${by} stopped ${bot}.`, system: true, failed: true, by });
+    else say(bot, work, { text: `${shownName(guri, by)} stopped ${shownName(guri, bot)}.`, system: true, failed: true, by });
   }
 
   /** Who a turn is for, as a Who has it. */
@@ -411,7 +415,7 @@ export function createWork(guri) {
     signal.throwIfAborted();
     if (stop === "tool_use" && !isCut) return void saveStep(bot, work, content, there, began);
 
-    const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
+    const endings = { end_turn: text, refusal: `${shownName(guri, bot)} cannot answer this request.` };
     conclude(bot, work, isCut ? text : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim(), isCut);
   }
 
@@ -434,12 +438,12 @@ export function createWork(guri) {
     const { stop, text: words } = await ask(bot, channel, [...rows, { ...askedIn(rows), asks: false, edited: undefined, content: { text: "", added } }], signal, began, inside).catch((error) => {
       signal.throwIfAborted();
       const { person, starter } = askers(bot, rows);
-      guri.onNotice(channel, `${bot}: ${error.message}`, starter ?? person);
+      guri.onNotice(channel, `${shownName(guri, bot)}: ${error.message}`, starter ?? person);
       return { stop: "error", text: "" };
     });
     const why = "it did as many steps as one answer can have";
-    if (!isChat) return { text: [`${bot} could not finish: ${why}.`, words].filter(Boolean).join("\n\n") };
-    return { text: [words, (!words || stop !== "end_turn") && `${bot} stopped, because ${why}. Write to it to go on.`].filter(Boolean).join("\n\n") };
+    if (!isChat) return { text: [`${shownName(guri, bot)} could not finish: ${why}.`, words].filter(Boolean).join("\n\n") };
+    return { text: [words, (!words || stop !== "end_turn") && `${shownName(guri, bot)} stopped, because ${why}. Write to it to go on.`].filter(Boolean).join("\n\n") };
   }
 
   /** What a tool or a command gets, by the names of its params. */

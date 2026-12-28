@@ -15,23 +15,25 @@ const DOES = {
 };
 
 const isEmpty = (was) => was === null || was === undefined || was === "";
-const wordsOf = ([field, was]) => DOES[field]?.(was) ?? `${isEmpty(was) ? "set" : "changed"} the ${field}`;
+const NAMES = { fullname: "full name" };
+const wordsOf = ([field, was]) => DOES[field]?.(was) ?? `${isEmpty(was) ? "set" : "changed"} the ${NAMES[field] ?? field}`;
 
 /**
  * One line for each change, the last one first.
  * @param {{ at: number, by: string, was: Record<string, any> }[]} log as the gateway gives it, oldest first
  * @param {string} [text] what a message says now
  * @param {(text: string) => string} [read] what is seen of a text
+ * @param {(name: string, at: number) => string} [called] the name that is shown of who changed it
  * @returns {{ id: number, title: string, before?: string, versions: { title: string, text: string }[], texts?: { before: string, after: string } }[]} what to show when it is opened: in `versions` what each field had, and in `texts` what is seen of a text before and after. `before` is all what it said. Without any, the title says it all
  */
-export const changesOf = (log, text, read = (one) => one) => log.map(({ at, by, was }, id) => {
+export const changesOf = (log, text, read = (one) => one, called = (name) => name) => log.map(({ at, by, was }, id) => {
   const after = "text" in was ? log.slice(id + 1).find((one) => "text" in one.was)?.was.text ?? text : undefined;
   const fields = Object.entries(was).filter(([field]) => !DOES[field] && !(field === "text" && after !== undefined));
   return {
     id,
-    title: `${by} ${Object.entries(was).map(wordsOf).join(" and ")}, ${when(at)}`,
+    title: `${called(by, at)} ${Object.entries(was).map(wordsOf).join(" and ")}, ${when(at)}`,
     before: was.text,
-    versions: fields.map(([field, had]) => ({ title: fields.length > 1 ? `The ${field} before` : "Before", text: isEmpty(had) ? "It had nothing" : String(had) })),
+    versions: fields.map(([field, had]) => ({ title: fields.length > 1 ? `The ${NAMES[field] ?? field} before` : "Before", text: isEmpty(had) ? "It had nothing" : String(had) })),
     ...(after !== undefined && { texts: { before: read(was.text ?? ""), after: read(after ?? "") } }),
   };
 }).reverse();
