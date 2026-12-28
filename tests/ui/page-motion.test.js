@@ -104,7 +104,7 @@ test("what a channel has inside pushes the parts below it, which turn around hal
   })`);
   const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]));
   expect(Math.max(...tops)).toBeLessThan(tops[0] + 60); // it never got to the end
-  expect(Math.max(...steps)).toBeLessThan(25); // and nothing jumped
+  expect(Math.max(...steps)).toBeLessThan(30); // and nothing jumped: the most that --ease-out goes in a frame is 28
   expect(tops.at(-1)).toBeCloseTo(tops[0], 0);
 });
 

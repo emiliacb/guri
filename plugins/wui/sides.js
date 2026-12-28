@@ -55,17 +55,18 @@ export function createSides({ chat, nodes, on }) {
 
   function stop({ node }) {
     rest(node);
-    node.classList.remove("leaving");
+    node.classList.remove("leaving", "coming");
     node.inert = false;
   }
 
-  /** Beside the conversation, which is at once as wide as it will be, one that leaves goes over it. */
+  /** Beside the conversation, which is at once as wide as it will be, one that leaves goes over it, and one that comes goes over its background. */
   function go({ where, node }, comes) {
     slide(node, where, comes, () => { // before the class, which changes what the percentages are of
       node.hidden = !comes;
-      node.classList.remove("leaving");
+      node.classList.remove("leaving", "coming");
     });
     node.classList.toggle("leaving", !comes);
+    node.classList.toggle("coming", comes);
     node.inert = !comes;
   }
 
