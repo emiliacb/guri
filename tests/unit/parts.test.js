@@ -284,13 +284,14 @@ test("a part that is alone in its sidebar has no title and is not folded, and it
   expect([right().map(([bare]) => bare), titles("right")[0]]).toEqual([[false, false], "Channels"]);
 });
 
-test("a part among the links is a link that opens in place, and out of them it is a list, whatever it has", () => {
+test("a part among the links is a link that opens in place, and out of them it is a list, whatever it has", async () => {
   const groupOf = (id) => ["left", "right"].flatMap((where) => sides.sidebar(where, true).groups).find(({ front }) => front === id);
   const put = (places) => { me = { ...me, sidebars: { ...me.sidebars, places: { left: [["GET /board"], ["favorites"], ["GET /notes"], ["channels"], ["direct"]], right: [["agents"], ["GET /wiki"]], hidden: [], on: [], folded: {}, rows: {}, ...places } } }; };
   put({});
   expect([groupOf("favorites"), groupOf("GET /wiki")].map(({ titled, folded }) => [titled, folded])).toEqual([[false, true], [true, false]]);
   expect(groupOf("GET /wiki").rows.map(({ depth }) => depth)).toEqual(groupOf("channels").rows.map(({ depth }) => depth).slice(0, 2));
   sides.click("left", "part favorites");
+  await Bun.sleep(0);
   put({ folded: { favorites: false } });
   expect(did.at(-1)).toBe('PATCH /sidebars {"part":"favorites","folded":false}');
   expect(groupOf("favorites").rows.map(({ depth }) => depth)).toEqual([1, 1]);

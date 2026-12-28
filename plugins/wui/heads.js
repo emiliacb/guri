@@ -30,9 +30,9 @@ function build(part, { titled, heads: [first] }) {
     part.turn = element("span", "part-turn", arrow(13));
     head.replaceChildren(part.tabsNode, element("span", "part-end", part.total, part.turn), moreNode());
   } else {
-    part.tabsNode = part.total = undefined;
-    part.turn = named(button("unfold", "act turn", arrow(15)), "What is inside");
-    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", first.icon ? icon(first.icon, { size: 16 }) : element("span", "dot")), element("span", "name", first.title), newsDot()), { of: first.of }), moreNode(), part.turn);
+    part.tabsNode = part.total = part.turn = undefined;
+    part.unfolds = named(button("unfold", "act turn", arrow(15)), "What is inside");
+    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", first.icon ? icon(first.icon, { size: 16 }) : element("span", "dot")), element("span", "name", first.title), newsDot()), { of: first.of }), moreNode(), part.unfolds);
   }
 }
 
@@ -56,7 +56,6 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
   head.classList.toggle("bare", Boolean(group.bare));
   part.isFull = isFull;
   part.cameWith = coming;
-  part.turn.hidden = front.folded === undefined;
   if (titled) {
     part.tabsNode.classList.toggle("full", isFull);
     keep(part.tabsNode, heads, {
@@ -73,10 +72,12 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
     });
     head.classList.toggle("together", heads.length > 1);
     say(part.total, count || "");
+    part.turn.hidden = front.folded === undefined;
     part.turn.toggleAttribute("data-open", !folded && (group.rows.length > 0 || Boolean(group.note))); // not on the fold spring, which takes longer than an arrow may
   } else {
     const [open] = head.children;
-    part.turn.ariaExpanded = open.ariaExpanded = front.folded === undefined ? null : String(!front.folded);
+    part.unfolds.hidden = front.folded === undefined;
+    part.unfolds.ariaExpanded = open.ariaExpanded = front.folded === undefined ? null : String(!front.folded);
     open.ariaCurrent = front === current ? "page" : null;
     hide(open.lastChild, !front.news);
   }
