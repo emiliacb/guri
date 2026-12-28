@@ -7,6 +7,7 @@
   --selected: light-dark(rgb(60 45 20 / 0.1), rgb(255 245 225 / 0.11));
   --glance: light-dark(rgb(60 45 20 / 0.035), rgb(255 245 225 / 0.035)); /* a row under the mouse, which has to be seen as less than the open one */
   --text: light-dark(#23211d, #ece9e2);
+  --link: light-dark(#000, #fff);
   --read: light-dark(#4d4a43, #c2beb5); /* what is read: greyer than --text, which is what a link has to be told from it */
   --quiet: light-dark(#6b665d, #a59f94);
   --faint: light-dark(#777168, #8f897e);
@@ -100,8 +101,8 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 .small-button { height: 26px; gap: 5px; padding: 0 9px; border-radius: var(--corner-small); font-size: 13px; }
 .button[aria-disabled="true"] { opacity: 0.55; }
 
-.button, .icon-button, .send { transition: transform 160ms var(--ease-out); }
-.button:active, .icon-button:active, .send:active { transform: scale(0.97); }
+.button, .icon-button, .send, .offer-act { transition: transform 160ms var(--ease-out); }
+.button:active, .icon-button:active, .send:active, .offer-act:active { transform: scale(0.97); }
 
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: var(--hover); color: var(--text); }
@@ -112,10 +113,10 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 [data-phone] :is(kbd, .ways, .item small) { display: none; } /* a phone has no keys */
 
-a:is(:not([class]), [class=""]), a.preview:not(.rubric, .frame, .waits), .page-link, :root .rubric .rubric-link { color: var(--text); text-decoration: none; text-underline-offset: 3px; cursor: pointer; }
+a:is(:not([class]), [class=""]), a.preview:not(.rubric, .frame, .waits), .page-link, :root .rubric .rubric-link { color: var(--link); text-decoration: underline 1px var(--faint); text-underline-offset: 3px; cursor: pointer; }
 a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .waits):focus-visible, [data-by="keys"] .page-link.chosen { text-decoration: underline 1px; }
 .page-link:focus-visible { text-decoration: underline 1px; }
-@media (hover: hover) and (pointer: fine) { a:is(:not([class]), [class=""]):hover, a.preview:not(.rubric, .frame, .waits):hover, .page-link:hover, :root .rubric:not(.preview) .rubric-link:hover { text-decoration: underline 1px; } }
+@media (hover: hover) and (pointer: fine) { a:is(:not([class]), [class=""]):hover, a.preview:not(.rubric, .frame, .waits):hover, .page-link:hover, :root .rubric:not(.preview) .rubric-link:hover { text-decoration: underline 1px currentColor; } }
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: var(--corner-small); color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .link:hover { background: var(--hover); color: var(--text); } }
 .unseen-text { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -217,7 +218,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   #header h1 { font-size: 16px; } /* a phone zooms into a field with smaller letters */
 }
 [data-phone] {
-  :is(#header, nav) { --icon-button: 44px; }
+  --icon-button: 44px;
+  .button, .small, #goal, #chat .up, #header h1 .part { height: 44px; }
+  .link { min-height: 44px; }
   #header { padding: 0 8px; }
   @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
@@ -237,20 +240,15 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
-/* The bar begins where the column does, or on a wide screen its name where the texts do, after the button, which is at the end. */
-#chat:not(.home, .paged) :is(#header, #goal) { padding-left: calc((100% - var(--column)) / 2); }
+/* The goal begins where the column does. */
+#chat:not(.home, .paged) #goal { padding-left: calc((100% - var(--column)) / 2); }
 #chat:not(.home, .paged) #header { --gap: 8px; }
 #goal .up:first-child { margin-left: -4px; }
 [data-phone] #chat:not(.home, .paged) #header { --gap: 4px; }
 
-@media (min-width: 760px) {
-  :root:not([data-phone]) #chat:not(.home, .paged) #header { position: relative; padding-left: max((100% - var(--column)) / 2 + var(--words), var(--icon-button) + 20px); }
-  :root:not([data-phone]) #chat:not(.home, .paged) #header > .side:first-child { position: absolute; inset: 0 auto 0 12px; margin: auto 0; }
-}
-
 /* ─── A page in the place of the conversation ─── */
 
-.paged :is(#goal, #view, #question, #where) { display: none; }
+.paged :is(#goal, #view, #question, #telling, #where) { display: none; }
 .reading #view { display: none; }
 .silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
 .page { flex: 1; min-height: 0; overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }
@@ -292,5 +290,5 @@ ui-field input:focus { border-color: var(--accent); outline: 0; box-shadow: 0 0 
 
 @media (prefers-reduced-motion: reduce) {
   .pulse { animation: none; }
-  .button:active, .icon-button:active, .send:active { transform: none; }
+  .button:active, .icon-button:active, .send:active, .offer-act:active { transform: none; }
 }

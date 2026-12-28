@@ -3,7 +3,7 @@
  * Claude Code with the account that the person who asks connected: the token that `claude setup-token` gives them. It never uses the
  * login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
  */
-import { Fatal, cut } from "guri";
+import { Fatal, cut, indented } from "guri";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2026-10-21";
@@ -68,9 +68,9 @@ function toPrompt(messages) {
   const text = (value) => ({ type: "text", text: value });
   return messages.flatMap(({ role, content }) => (typeof content === "string" ? [text(content)] : content).flatMap((block) => {
     if (block.type === "image") return block;
-    if (block.type === "text") return text(role === "assistant" ? `[you] ${block.text}` : block.text);
-    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${JSON.stringify(block.input)}`);
-    if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${block.content}`);
+    if (block.type === "text") return text(role === "assistant" ? `[you] ${indented(block.text)}` : block.text);
+    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${indented(JSON.stringify(block.input))}`);
+    if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${indented(String(block.content))}`);
     return [];
   }));
 }
@@ -78,7 +78,30 @@ function toPrompt(messages) {
 function problemOf(text) {
   const problem = cut(text || "it did not answer", 300);
   if (/ 401 /.test(problem)) return Object.assign(new Fatal("Claude did not accept your account. Write to me again to connect it"), { badAccount: true });
-  return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) });
+  const [, limit] = /hit your ((?:.+? )?limit)/.exec(problem) ?? [];
+  const resets = limit && resetsAt(problem); // without the hour, what Claude says is what there is to read
+  return Object.assign(new Fatal(`Claude Code: ${problem}`), { crowded: / 429 /.test(problem) }, resets && { reached: `its ${limit}`, resets });
+}
+
+/** When a limit that "resets 1am (UTC)", or "resets Dec 29, 1:30pm (Europe/Madrid)", is over. */
+export function resetsAt(text, now = Date.now()) {
+  const [, month, day, hour, minute = 0, half, zone] = /resets (?:([A-Z][a-z]{2}) (\d{1,2}),? (?:at )?)?(\d{1,2})(?::(\d\d))?([ap]m) \(([^)]+)\)/.exec(text) ?? [];
+  if (!zone) return undefined;
+  try {
+    const format = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    const clockThere = (at) => {
+      const there = Object.fromEntries(format.formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+      return Date.UTC(there.year, there.month - 1, there.day, there.hour, there.minute);
+    };
+    const today = new Date(clockThere(now));
+    const after = (later) => {
+      const wall = Date.UTC(today.getUTCFullYear() + (month ? later : 0), month ? "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3 : today.getUTCMonth(), month ? Number(day) : today.getUTCDate() + later, hour % 12 + (half === "pm" ? 12 : 0), Number(minute));
+      return wall * 2 - clockThere(wall);
+    };
+    return after(0) > now ? after(0) : after(1);
+  } catch {
+    return undefined; // a zone that this computer does not know
+  }
 }
 
 const inputOf = (messages) => `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`;

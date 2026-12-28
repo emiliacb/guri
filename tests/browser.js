@@ -92,9 +92,10 @@ export function createBrowser(guri, more = []) {
   }
   /** Chooses an option of the menu of a part of the sidebars. */
   async function ofPart(title, option) {
-    await has(".part-top", title);
+    await has(".part-of", title);
     await still();
-    const at = await value(`(({ x, y, height }) => ({ x: x + 20, y: y + height / 2 }))(${headOf(title)}.getBoundingClientRect())`);
+    const alone = `document.querySelector('.part-top.bare:has([aria-label="${title}"]) + .part-body')`; // without a title, its first line has its menu
+    const at = await value(`(({ x, y }) => ({ x: x + 20, y: y + 12 }))((${alone} ?? ${headOf(title)}).getBoundingClientRect())`);
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at, "right");
     await click(".menu .item", option);
   }

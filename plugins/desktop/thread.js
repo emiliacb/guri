@@ -1,11 +1,11 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, offerOf, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
 
 export const WIDE = 760;
-export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page and WORDS in places.rs
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -42,10 +42,19 @@ function staying(app, { id, author, at, waiting, content: { text: said, images, 
   return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }
 
+/** The task that a message offers, and the way to its chat once somebody added it. */
+function offerNode(message) {
+  const offer = offerOf(message);
+  if (!offer) return undefined;
+  const act = (label, key) => quietLink(label, ["center", "follow", `message ${message.id}`, key], 13, { key: `${label} ${message.id}` });
+  if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["center", "follow", `message ${message.id}`, "o"], 13, { key: `task ${message.id}`, shrink: true }));
+  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && act("Add", "a"), offer.isOpen && act("Dismiss", "d"));
+}
+
 function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {
   const { id, person, author, at, thread, content: { system, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
-  const alone = system && !person;
+  const alone = system && !person; // a notice, which has no name and no face
   const ring = key === chosen && !edits.isOn(message) && around(7, CORNER.medium);
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
@@ -59,13 +68,13 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
   const waits = message.waiting && `Waits, ${author}: ${said}`; // the gray says it only to who sees
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
   const words = edits.formOf(message) ?? [
-    quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
+    quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), offerNode(message), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
   // `asked` puts it apart from what is before, edited or not: else it is mounted again
   const passes = { asked, ...(asked && !edits.isOn(message) && { stays: staying(app, message, again, top) }) };
-  if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") })), ring, words));
-  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, alone ? undefined : faded(faceNode(`face ${id}`, author, avatar(app, author, 34))), ring,
-    faded(row({ gap: 8, baseline: true, middle: false }, alone ? text("guri", { size: 14, line: 18.9, weight: 500, color: "quiet" }) : faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
+  if (again || alone) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") })), ring, words));
+  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(faceNode(`face ${id}`, author, avatar(app, author, 34))), ring,
+    faded(row({ gap: 8, baseline: true, middle: false }, faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
 }
 
 /** What the agent does now, which changes each second, apart from the conversation. */
@@ -76,11 +85,6 @@ export function workTree(work, ms) {
     button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", key: "stop the work" }));
 }
 
-const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));
-
-/** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
-export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: WORDS, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
-
 /** What to do where there is nothing to read. */
 function emptyNode(app) {
   const { state } = app;
@@ -90,7 +94,7 @@ function emptyNode(app) {
   const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), about && text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (app.isOpenRow) return page(undefined, "Nothing was written yet", "");
-  if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`);
+  if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), emptyText(app, progress));
   if (who) return page(avatar(app, who, 34), name.slice(1), "", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
@@ -122,9 +126,8 @@ export function threadTree(app, messages, { wide, picked, chosen, size, far, top
     return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
-  const machines = quietOf(app).length > 0 && part("machines");
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: wide, wide: true, together: true, key: "messages" },
-        sections(nodes), machines))));
+      isEmpty ? emptyNode(app) : col({ maxw: wide, wide: true, together: true, key: "messages" },
+        sections(nodes)))));
 }

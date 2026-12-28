@@ -46,7 +46,7 @@ const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof on
 
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
-  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each container does", 400);
+  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each environment does", 400);
 }
 
 /** Keeps what the containers of a computer do. It is also saved, so a gateway that opens again knows which turns can be running there before the computer is back. */
@@ -65,14 +65,16 @@ async function changed({ call }) {
 
 // ─── Adding one and taking it away ───────────────────────────────────────────────────────────────
 
+const joinWith = (url) => `guri join ${url ?? "<the address of this gateway>"}`;
+
 /** POST /computers/codes */
 export function addCode(_, { dir, person, url }) {
   for (const [code, one] of codes) if ((one.dir === dir && one.person === person) || one.until < Date.now()) codes.delete(code);
   const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
   codes.set(code, { dir, person, until: Date.now() + CODE_MS });
-  const command = `guri join ${url ?? "<the address of this gateway>"}`;
-  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
+  const command = joinWith(url);
+  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the program container of Apple: ${command}` };
 }
 
 /** Whether a person can have a computer: they have access, no agent runs for a guest, and it was not given again after `time`: what an older one let them have is over. */
@@ -85,7 +87,7 @@ async function hasSince({ call }, name, time) {
 export async function joinComputer({ code, name }, who) {
   const given = String(code).trim().toLowerCase();
   const found = codes.get(given);
-  if (found?.dir !== who.dir || found.until <= Date.now() || !await hasSince(who, found.person, found.until - CODE_MS) || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
+  if (found?.dir !== who.dir || found.until <= Date.now() || !await hasSince(who, found.person, found.until - CODE_MS) || codes.get(given) !== found) throw new Fatal("that code is not valid. Get another one in the computers of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
   codes.delete(given);
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), joined: Date.now(), at: Date.now() };
@@ -114,7 +116,7 @@ export async function remove({ computer: id }, who) {
   if (!found) throw new Fatal("you do not have that computer", 404);
   disconnect(who.dir, [found]);
   await changed(who);
-  return { text: `${found.name} is disconnected. The containers of the agents stay in it, with their files: guri join turns them off there as soon as it hears of this, or when it runs there again.` };
+  return { text: `${found.name} is disconnected. The environments of the agents stay in it, with their files: guri join turns them off there as soon as it hears of this, or when it runs there again.` };
 }
 
 /** person/removed */
@@ -135,17 +137,19 @@ export function reset({ owner }, { dir }) {
   save(dir, { computers: memoryOf(dir).computers.map(({ machines, ...one }) => one), places: {} });
 }
 
-/** GET /computers, for the settings. */
-export function options(_, { dir, person, owner }) {
-  const items = memoryOf(dir).computers.filter((one) => person === owner || one.person === person).map(({ id, name, at, person: of }) => ({
-    name: id, title: of === person ? name : `${name}, of ${of}`, help: links.get(id)?.send ? "Connected" : "Away", at: links.get(id)?.send ? undefined : at,
-    options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `${of === person ? "Your agents" : `The agents of ${of}`} will not run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
-  }));
-  return { title: "Computers", options: [
-    ...(items.length ? [{ name: "list", type: "list", title: "Where agents can run", items }] : []),
-    { name: "add", type: "action", title: "Add a computer", help: "Your agents run in it, each one in its container, and they can reach its network. Only your turns run there", label: "Get a code", change: { path: "POST /computers/codes" } },
-  ] };
-}
+/** GET /computers, for the settings: how to add one. The ones that there are come with `host/computer/status`. */
+export const options = (_, { url }) => ({ title: "", options: [
+  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", change: { path: "POST /computers/codes" } },
+] });
+
+/** host/computer/status */
+export const statusFar = (_, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
+  const away = !links.get(id)?.send;
+  return {
+    id, name, person, away, at: away ? at : undefined,
+    options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `No agent will run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
+  };
+}) });
 
 /** host/computer/people */
 export const peopleFar = (_, { dir }) => [...new Set(memoryOf(dir).computers.map(({ person }) => person))];
@@ -278,7 +282,7 @@ async function reach(who) {
     for (const end = Date.now() + AWAY_MS; ;) {
       who.signal?.throwIfAborted();
       const computer = choose(who, key);
-      if (!computer) throw new Fatal("you have no computer connected. Add one in the accounts of your settings, or choose another place next to where you write");
+      if (!computer) throw new Fatal("you have no computer connected. Add one in the computers of your settings, or choose another place next to where you write");
       const link = linkOf(computer.id);
       if (link.send) {
         const { places } = memoryOf(who.dir);
@@ -331,10 +335,10 @@ export async function turnFar({ command, listener }, who) {
 /** host/computer/list */
 export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person, machines = [] }) => machines.filter((one) => one.person === person)
   // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
-  .map((one) => ({ ...one, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined })));
+  .map((one) => ({ ...one, place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined })));
 
 /** host/computer/place */
 export function placeFar(_, who) {
   const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
-  return { text: describe(`in ${name}, a computer of the person`), commands: `in a container of ${who.bot}, in ${name}` };
+  return { text: describe(`in ${name}, a computer of the person`), commands: `in an environment of ${who.bot}, in ${name}` };
 }

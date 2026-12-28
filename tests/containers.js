@@ -21,6 +21,7 @@ export function openContainers() {
     calls: (verb) => readFileSync(join(root, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(([first]) => !verb || first === verb),
     boxes: () => readdirSync(join(root, "boxes")),
     isOn: (name) => existsSync(join(root, "boxes", name, "on")),
+    off: () => writeFileSync(join(root, "off"), ""),
     fail: (text) => writeFileSync(join(root, "fail"), text),
   };
 }

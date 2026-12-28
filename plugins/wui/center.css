@@ -48,6 +48,7 @@
 .board section > p { padding: 0 4px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .goal-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.goal-card .line-one { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .goal-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .goal-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
 .goal-card .goal { color: var(--quiet); }
@@ -58,7 +59,11 @@
 .profile h1 { overflow-wrap: anywhere; }
 .does { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .does:empty { display: none; }
-.of-profile .about { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.of-profile h2 { margin: 6px 0 0; color: var(--quiet); font-size: 13px; font-weight: 600; letter-spacing: normal; }
+.of-profile .goal-lines { max-width: 472px; margin: 2px -8px 0; }
+.idle { margin: 6px 0 0; }
+.idle:empty { display: none; }
+.of-profile .about { margin-top: 18px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 [data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -127,7 +132,7 @@
   .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
   .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
 }
-.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 14px calc(20px + env(safe-area-inset-bottom)); border: 0; background: none; }
+.sheet .filters { position: static; width: 100%; max-height: 100%; padding: 0 max(14px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); border: 0; background: none; }
 .drawer.sheet { flex-direction: column; width: 100%; max-height: min(80dvh, 100dvh - 60px); padding: 0; border-radius: var(--corner-sheet) var(--corner-sheet) 0 0; background: var(--raised); }
 .sheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 6px; border-radius: 2px; background: var(--strong); }
 .sheet [role="radio"][aria-checked="true"] > .tick { box-shadow: inset 0 0 0 3px var(--raised); }
@@ -144,6 +149,7 @@
 }
 [data-phone] .filter-button { width: 44px; height: 44px; border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); }
 [data-phone] .filter-button .icon { --size: 21px !important; }
+[data-phone] .date { height: 44px; }
 
 /* ─── Whose work it is ─── */
 
@@ -169,18 +175,27 @@
 /* ─── A page of the wiki ─── */
 
 .of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); } /* what sticks to a side counts from them */
-.wiki { max-width: 760px; margin-inline: auto; } /* or the lines are too long to read */
+.wiki { --side: max(0px, (100% - 600px) / 2); max-width: 760px; margin-inline: auto; } /* a longer line is hard to read, but a code or a table needs the room, at both sides of the text */
+.wiki header { padding-inline: var(--side); }
+.wiki article > :not(:first-child), .wiki :is(.archived, .about, .late), .writer > :not(.rubric, .copy-code) { margin-inline: var(--side); }
+.wiki .goal-lines { margin-inline: calc(var(--side) - 8px); }
+.wiki .text > :not(.code, .wide) { margin-inline: var(--side); }
+.wiki .text > p > .embed:not(.quiet) { width: 100%; } /* a bar far from its text says nothing, so it does not grow as a code does */
+.wiki .text > .picture { max-width: 600px; }
+.wiki .text > .wide { width: fit-content; min-width: min(600px, 100%); max-width: 100%; margin-inline: auto; }
+.writer { container-type: inline-size; }
+.writer .rubric-table:has(> .rubric-bar.rubric-hidden) { position: relative; left: max(0px, (100cqw - 600px) / 2); }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
+.wiki .text { text-wrap: wrap; } /* the lines break as where they are written, so Edit moves no word */
 @media (pointer: coarse) { .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
-.page-acts { display: flex; gap: 8px; }
-.saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
 .mode[aria-label="Done"] { min-width: 64px; }
-.wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
+.wiki header:has(~ :is(.writable, .writing)) { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
+[data-phone] .wiki header h1 { touch-action: manipulation; } /* or two taps make the page bigger */
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
 .of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 60px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
@@ -197,10 +212,8 @@
 .rubric img { border-radius: var(--corner-large); }
 .preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--corner-large); corner-shape: squircle; background: #000; } /* its size does not change when it is played. The rule for all of the page does not get inside of a card */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
-.writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
-.writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
-.writer .rubric-drawn { width: 100cqw; }
-.writer[data-empty]::before { content: "Write"; position: absolute; color: var(--faint); pointer-events: none; }
+.writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; margin-inline: auto; } /* as where it is read */
+.writer[data-empty]::before { content: "Write"; position: absolute; left: max(0px, (100cqw - 600px) / 2); color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
 .writing > .about { visibility: hidden; }
@@ -219,20 +232,15 @@
 .corner { position: relative; z-index: 2; height: 0; }
 .turns { position: absolute; top: 12px; right: 19px; display: flex; gap: 8px; border-radius: var(--corner); background: var(--back); box-shadow: 0 0 8px 6px var(--back); }
 .turns > :has(> [hidden]) { display: none; }
-.outline-button[aria-pressed="true"] { background: var(--selected); }
+.outline-button[aria-pressed="true"] { color: var(--text); }
 .outline { display: none; }
 .corner.beside .outline:not([hidden], .closed) { position: absolute; top: 52px; right: 19px; display: flex; flex-direction: column; width: 190px; max-height: calc(100vh - 160px); }
 .outline h2 { margin: 0 0 6px 12px; color: var(--quiet); font-size: 12px; font-weight: 600; }
 .outline-list { position: relative; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
-.of-pages[data-listed] { padding-right: 230px; }
+.of-pages[data-outlined] .wiki { max-width: min(760px, 100% - 410px); } /* nothing wide goes under the list, and opening it moves nothing */
 [data-by="keys"] .of-pages[data-listed] .text > .stop.chosen { outline: none; } /* the list has the ring */
 .outline-title { display: block; width: 100%; height: auto; padding: 4px 8px 4px calc(10px + var(--depth, 0) * 12px); border-left: 2px solid var(--line); border-radius: 0 var(--corner-small) var(--corner-small) 0; color: var(--quiet); font-size: 13px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .outline .reading .outline-title { border-left-color: var(--text); color: var(--text); }
-/* The name in the bar begins where the title and the text of a page do, or after the button of the left sidebar. */
-@media (min-width: 760px) {
-  :root:not([data-phone]) #chat:not(.home, .paged):has(.of-pages:not([hidden])) #header { padding-left: max(max(20px, (100% - 760px) / 2), var(--icon-button) + 20px); }
-  :root:not([data-phone]) #chat:not(.home, .paged):has(.of-pages[data-listed]:not([hidden])) #header { padding-left: max(max(20px, (100% - 970px) / 2), var(--icon-button) + 20px); }
-}
 [data-by="keys"] .outline .chosen .outline-title { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .outline-title:hover { color: var(--text); } }
 .wiki .text > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 12px; }
@@ -254,7 +262,6 @@
   .turns { top: 10px; right: 14px; }
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
-  .corner > .saves { position: absolute; top: 10px; left: 14px; border-radius: var(--corner); background: var(--back); box-shadow: 0 0 8px 6px var(--back); }
   .about { min-height: 40px; padding-top: 0; }
   .part .verify { margin-top: -10px; }
   .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */

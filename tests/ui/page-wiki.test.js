@@ -25,8 +25,8 @@ const writes = async (how = "Live preview") => {
   await cmd("moveToEndOfDocument");
 };
 const saves = async () => {
-  await click(".page-acts button", "Save");
-  await until(() => value('!document.querySelector(".saves.needed")'), "it is saved");
+  await click(".turns .mode");
+  await until(() => value('document.querySelector(".turns .mode").ariaLabel === "Edit"'), "it is saved");
 };
 /** Writes the page that is open, after what it says. */
 const adds = async (text) => {
@@ -137,7 +137,7 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await type(" and in winter");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
-  await click(".page-acts button", "Save");
+  await click(".turns .mode");
   await has(".part .problem", "changed it while you were writing");
   await saves();
   await mode("Preview");
@@ -173,7 +173,7 @@ test("the headings of a page go to their place, and below it is who links to it"
 });
 
 test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await click("#left .row .open", "Prices");
   await has(".outline h2", "On this page");
   const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
@@ -192,14 +192,14 @@ test("the titles of a page are at its side, or behind a button, and the read one
   await writes();
   await type("\n\n# Salt");
   await has(".outline-title", "Salt"); // before it is saved
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await gone(".outline-title", "Salt");
   await mode("Preview");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
   await click(".outline-button");
   await has(".menu .item", "Hotel");
   await press("Escape");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
   expect(await value('document.querySelector(".outline").hidden')).toBe(true);
@@ -268,7 +268,7 @@ test("the keys are in the page", async () => {
   expect(await written()).toStartWith("to writem");
   await press("Escape");
   await has(".part.chosen");
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await mode("Preview");
   expect(errors).toEqual([]);
 });
@@ -339,7 +339,7 @@ const seen = () => value(`(() => {
 })()`);
 
 test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
   const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
   const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });
   await click("#left .row .open", String(width));
@@ -362,7 +362,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await type(" More.");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
-  await click(".page-acts button", "Save");
+  await click(".turns .mode");
   await has(".part .problem", "changed it while you were writing");
   expect(await seen()).toEqual(read);
   await type(" [[");
@@ -375,7 +375,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
 });
 
 test("what is read of a page that is scrolled stays where it was when it is written", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "Long", text: Array.from({ length: 60 }, (_, i) => `${i % 9 ? "" : `## Part ${i}\n\n`}The place ${i} is **near** the river.`).join("\n\n") }, { person: "emilia" });
   await click("#left .row .open", "Long");
   await title("Long");
@@ -411,7 +411,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
 });
 
 test("the names that fit do not move a long page", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
   await click("#left .row .open", "Many lines");
   await title("Many lines");
@@ -425,7 +425,7 @@ test("the names that fit do not move a long page", async () => {
   await has(".rubric-options [role=option]");
   expect(await top()).toBe(before);
   await press("Escape");
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await mode("Preview");
 });
 
@@ -459,7 +459,7 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   await press("v"); // what is half written is on the screen
   await Bun.sleep(100);
   expect([await verifiedAt(), (await written()).includes("more")]).toEqual([last, true]);
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await has(".about .verify");
   await click(".verify", "Verify");
   await until(async () => await verifiedAt() !== last, "it is verified");
@@ -480,7 +480,7 @@ test("the text from before is not verified while somebody else saves the page", 
 });
 
 test("a press on a link in live preview goes to its page or opens its address, and never runs it", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "links", text: "[run](javascript:window.ran=1)\n\n[data](data:text/html,hello)\n\n[there](https://there.example/)\n\n[[Prices]]" }, { person: "emilia" });
   await click("#left .row .open", "Links");
   await title("Links");
@@ -519,7 +519,7 @@ async function mix(start) {
 }
 
 test("a text that nobody changes is the same in every mode, and what is written can be undone", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   const seed = 1 + Math.floor(Math.random() * 1e9);
   expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
   expect(errors).toEqual([]);

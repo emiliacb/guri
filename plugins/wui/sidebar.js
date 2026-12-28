@@ -4,7 +4,6 @@ import { element } from "./element.js";
 import { attend, createNaming } from "./field.js";
 import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
-import { withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
@@ -14,8 +13,6 @@ import "./sdk.js";
 
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
 
-/** What is below a row that folds it. */
-const isFolded = ({ part }, _, rows) => rows.some((row) => row.header && row.part === part);
 const keyOf = ({ naming, id, back }) => naming ?? (back ? `all of ${id}` : id); // the title of all that a channel has is not its row
 
 /** The one that has a `row`, from what was pressed. */
@@ -61,10 +58,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
 
   /** The rows of a part, with the ones that only the page has: the titles of the work, and the field for a new channel. */
   function itemsOf({ front, rows: all, root }) {
-    if (front === "agents") {
-      const work = all.filter(({ apart, part }) => !apart && part !== "chat");
-      return [...all.filter((row) => row.apart === "whose" || row.part === "chat"), ...withParts(work.filter((...row) => !isFolded(...row))), ...work.filter(isFolded)];
-    }
+    if (front === "agents") return all.flatMap((row) => row.heading ? [{ id: `page/${row.part}`, page: true, heading: row.heading }, row] : [row]);
     const naming = adding.small();
     if (!naming || !["channels", "direct"].includes(front)) return all;
     const at = all.findIndex(({ id }) => id === naming.inside.id);
@@ -210,8 +204,9 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
       on.redraw();
     });
     scroller.addEventListener("contextmenu", (event) => {
-      const { row } = rowAt(event.target) ?? {};
-      if (!row || row.page || row.naming || row.empty || row.header || row.apart === "whose" || (row.does && !row.apart)) return;
+      const bare = event.target.closest(".part-in")?.querySelector(":scope > .part-top.bare"); // what has no row of its own has the menu of its part
+      const { row } = rowAt(event.target) ?? (bare ? { row: bare.row } : {});
+      if (!row || (!row.leads && (row.page || row.naming || row.header || row.apart === "whose" || (row.does && !row.apart)))) return;
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });

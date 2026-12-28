@@ -1,9 +1,11 @@
 /**
  * What a plugin reads and writes of the channels for who asks. In the channel of its view, the one that its plugin.json has, and in the ones
  * inside it, each one can have one kept text: a message that is saved whole over what was read, with in `upto` the last message that it has.
+ * `marks` has the ids that were written in its blocks since somebody saved it, which who is writing it did not see.
  * Who saves it without a change, or verifies it, says that all of it is right.
  * Of the chats of others, only their last messages, and it keeps in the one that opened each the sentence that says what it does.
  */
+import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
 
@@ -40,8 +42,8 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, verified } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
@@ -52,10 +54,10 @@ export function readingPaths(guri) {
   const authorOf = (who) => who.tool ? who.bot : who.person;
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
-  /** The ones of those channels that who asks can read and are chats, with the message that opened each one. */
+  /** The ones of those channels that who asks can read and are chats, with the message that opened each one. Not the ones between people: what reads them sends their messages to a model. */
   function chatsOf(channels, who) {
     const ids = new Set(readable(who).map((path) => guri.channelId(path)));
-    return channels.map(Number).filter((id) => ids.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ opening }) => opening);
+    return channels.map(Number).filter((id) => ids.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ id, opening }) => opening && guri.botsIn(guri.channelPath(id)).length);
   }
 
   return {
@@ -98,12 +100,35 @@ export function readingPaths(guri) {
         const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
         if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
-        const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
-        if (guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by }) === whole) verify(whole, who); // the same text has no version of its own
+        const [had, marks] = [read.map(({ content }) => content.text).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
+        const now = withIds(String(text), had, marks);
+        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who) }); // so what was in more than one message is in its versions too
+        if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who) }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
-        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto), quiet: true } });
+        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });
         guri.refreshViewOf(path);
         return { id: message.id };
+      },
+    },
+    "own/mark": {
+      by: "plugin", params: ["channel", "parts", "source", "nth", "id"], help: "write the id of a block at its end, for a link to it. It is no version of the text, and nobody says that it is right with it",
+      run({ channel, parts, source, nth, id }, who) {
+        const path = pathOwn(channel, who);
+        if (!isId(id)) throw new Fatal("an id has only letters, numbers and -", 400);
+        const read = textsOf(Number(channel)).filter((one) => parts.includes(one.id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
+        let left = Number(nth);
+        for (const message of read) {
+          const found = markBlock(message.content.text, { source, nth: left, id });
+          left = found.left;
+          if (left !== undefined) continue;
+          if (found.id !== id) break; // another link gave it another one
+          if (found.text !== message.content.text) {
+            guri.alter(message.id, { text: found.text, marks: [...message.content.marks ?? [], id] });
+            guri.refreshViewOf(path);
+          }
+          return {};
+        }
+        throw new Fatal("somebody changed it since you read it", 409);
       },
     },
     "own/verify": {
@@ -125,7 +150,7 @@ export function readingPaths(guri) {
       }),
     },
     "chat/read": {
-      by: "plugin", params: ["channels"], help: "reading the last messages of every chat that who uses it can read",
+      by: "plugin", params: ["channels"], help: "reading the last messages of every chat with an agent that who uses it can read",
       run({ channels }, who) {
         const chats = chatsOf(channels, who);
         // What is not for everybody in a channel has a `child`, so whoever reads a summary can read all that it comes from.

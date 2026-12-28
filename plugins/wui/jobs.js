@@ -1,5 +1,5 @@
 /** The chats of the agents at the right: what each one needs, does or waits for. */
-import { PARTS, isOver, plainText } from "/ui.js";
+import { isOver, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
@@ -7,36 +7,29 @@ import { isNew } from "./keep.js";
 import { newsDot } from "./news.js";
 import { sinceNode } from "./since.js";
 
-/** The rows with the title of each part. */
-export const withParts = (rows) => Object.entries(PARTS).flatMap(([part, title]) => {
-  const inside = rows.filter((row) => row.part === part);
-  return inside.length ? [{ id: `page/${part}`, page: true, heading: title }, ...inside] : [];
-});
-
 export const partNode = ({ heading }) => element("div", "row plain", element("h2", "", heading));
 
 /** The conversation with an agent, in one line. */
 export const talkNode = () => element("div", "row chat-line", button("open", "open", element("b"), element("small"), newsDot()));
 
-export function updateTalk(node, { title, text, unseen }) {
+export function updateTalk(node, { title, text, fresh }) {
   const [name, said, dot] = node.firstChild.children;
   node.firstChild.title = [title, text].filter(Boolean).join(" · ");
   name.textContent = title;
   said.textContent = text;
-  dot.hidden = !unseen;
+  dot.hidden = !fresh;
 }
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, part, news, agent, progress, progress: { since } = {} }, app) {
-  const isWorking = part === "working";
-  if (!isNew(node, "job", [title, text, part, news, agent, agent && app.colorOf(agent), isWorking && since])) return;
+export function updateJob(node, { title, text, live, fresh, agent, progress, progress: { since } = {} }, app) {
+  if (!isNew(node, "job", [title, text, isOver(progress), fresh, agent, agent && app.colorOf(agent), live && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", isOver(progress));
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
-  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : news ? newsDot() : "");
+  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since) : fresh ? newsDot() : "");
   acts.replaceChildren(
-    ...(isWorking ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
+    ...(live ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it"),
   );
 }

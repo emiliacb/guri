@@ -24,7 +24,7 @@ test("an agent has another machine in each channel, also inside another one, and
   expect(boat.boxes).toHaveLength(places.length);
   for (const [i, place] of places.entries()) expect(await runs(guri, "ls", ...place)).toBe(`note${i}`);
   expect(boat.boxes).toHaveLength(places.length);
-  await expect(guri.call("agent/wake", {}, { bot: "guri", person: "emilia" })).rejects.toThrow("it is not known who a machine is for");
+  await expect(guri.call("agent/wake", {}, { bot: "guri", person: "emilia" })).rejects.toThrow("it is not known who a computer is for");
   close(guri);
 });
 

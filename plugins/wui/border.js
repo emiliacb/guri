@@ -64,7 +64,7 @@ export function createBorders({ stage, parts, draw }) {
       const mine = stage.inSide(part.side);
       const below = mine[mine.indexOf(part) + 1];
       const end = below ? below.y.x - below.air : stage.sides[part.side].endY.x; // where it is now, also in the middle of its way
-      stage.pull = { part, had: Math.max(0, end - part.y.x - stage.row - GAP), from: y, y, past: [{ x: 0, y, at: performance.now() }], isHeld: () => node.hasPointerCapture(pointerId) };
+      stage.pull = { part, had: Math.max(0, end - part.y.x - (part.group.bare ? 0 : stage.row + GAP)), from: y, y, past: [{ x: 0, y, at: performance.now() }], isHeld: () => node.hasPointerCapture(pointerId) };
       stage.wake();
     });
     node.addEventListener("pointermove", ({ clientY: y }) => {
