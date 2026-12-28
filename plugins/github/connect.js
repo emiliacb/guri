@@ -43,7 +43,7 @@ export async function connect({ agent, organization }, { dir, url, call }) {
 
 // ─── The browser ─────────────────────────────────────────────────────────────────────────────────
 
-const gone = () => page("This link is over", "<p>It was used already, or too much time passed. Get another one in the settings of guri, in Agents.</p>", { status: 410 });
+const gone = () => page("This link is over", "<p>It was used already, or too much time passed. Get another one in the settings of guri, in Team.</p>", { status: 410 });
 
 /** GET /github/connect/:id. GitHub only takes the app from a form. */
 export function start({ id }, { dir, owner, url }) {
@@ -77,7 +77,7 @@ export async function callback({ state, code }, who) {
     await saveKey(who, agent, pem);
     saveApp(dir, agent, { ...app, user: await userOf(who, app) });
   } catch {
-    return page("It did not work", `<p>@${agent} is not connected. If GitHub already made the app, delete it there, in Settings, Developer settings, GitHub Apps. Then get another link in the settings of guri, in Agents.</p>`, { status: 502 });
+    return page("It did not work", `<p>@${agent} is not connected. If GitHub already made the app, delete it there, in Settings, Developer settings, GitHub Apps. Then get another link in the settings of guri, in Team.</p>`, { status: 502 });
   }
   await call("view/refresh", { path: "GET /settings" });
   return new Response(null, { status: 302, headers: { location: installLink(dir, app) } });

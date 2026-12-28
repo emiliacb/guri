@@ -6,7 +6,7 @@ const WAIT_MS = 1_000; // the settings do not wait long for a plugin
 const nameOf = (server) => `mcp/${server.name}`;
 
 /** Where the person writes the key, or ends a login. */
-export const PLACE = "in the settings, in Accounts";
+export const PLACE = "in the settings, in Tools from other services";
 
 /** An error that says what a server waits for from its person. It is not wrong, so it stays. */
 export const waiting = (message) => Object.assign(new Fatal(message), { waiting: true });

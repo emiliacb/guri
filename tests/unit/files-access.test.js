@@ -71,7 +71,7 @@ test("who gets the name of a person that was removed reads none of their message
 });
 
 test("in an encrypted guri the file has no name in the database, and is listed and moved", async () => {
-  const { emilia, ana, share } = await start();
+  const { emilia, share } = await start();
   const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
   await emilia.ask("PUT /encryption", { code });
   const mine = await client(guri).login("ana");
