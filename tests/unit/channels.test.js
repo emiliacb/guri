@@ -205,6 +205,30 @@ test("a private channel stays private if the gateway dies while it gets another 
   })).toEqual([["a/pay", false], ["a/salaries", false]]);
 });
 
+test("what was left in the settings under a name does not win over the channel that takes it", () => {
+  const guri = createChannels();
+  guri.create("a/pay", "emilia");
+  guri.join("a", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { "a/pay": { private: true }, "a/pay/may": { bots: [] }, "a/salaries": { private: false }, "a/salaries/may": { bots: ["guri"] } } });
+  guri.rename(guri.channelId("a/pay"), "salaries", "emilia");
+  expect(guri.config.channels).toEqual({ "a/salaries": { private: true }, "a/salaries/may": { bots: [] } });
+  expect(guri.isIn("ana", "a/salaries")).toBe(false);
+});
+
+test("a new channel does not get the settings that another one left under its name", async () => {
+  const guri = createChannels();
+  const left = { "a/pay": { private: false, bots: ["guri"] }, "a/pay/may": { private: false }, d: { private: false, bots: ["guri"] }, e: { private: true, bots: ["guri"] }, "guri/emilia/trip": { private: false }, b: { private: true } };
+  const leave = () => guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, private: true, bots: [] }, channels: left });
+  leave();
+  guri.create("a/pay", "emilia");
+  guri.chats.make({ channel: "d" }, { bot: "guri", starter: "emilia" });
+  guri.create("e", "emilia");
+  guri.create("@guri/trip", "emilia", undefined, "the hotel is booked");
+  expect(guri.config.channels).toEqual({ e: { private: true }, b: { private: true } }); // the one of a channel that is there stays, and none is opened
+  expect([guri.isPrivate("d"), guri.botsIn("d")]).toEqual([true, []]);
+  await settle(guri);
+});
+
 test("a bot can rename the channel where it answers, and the answer goes there", async () => {
   const guri = createGuri();
   const id = guri.channelId("guri/emilia/hello");
