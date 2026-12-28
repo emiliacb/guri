@@ -115,7 +115,6 @@ export function createLater(guri) {
      * @returns the message, the `agent` that does it, or the person that it `asks`, and whether it is written where others write too
      */
     save(plugin, { text, first, every, who }, { person, bot, tool, host, work, channel: from }) {
-      if (tool && guri.hosts.isShut({ host })) guri.hosts.check(host, person); // what is left is written later in the name of the person, and then nothing says that an agent wrote it
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       checkText(text);
@@ -148,7 +147,6 @@ export function createLater(guri) {
     change(plugin, id, { text, first, every, paused, who }, asker) {
       const { person } = asker;
       const message = own(plugin, id, person);
-      if (asker.tool) guri.hosts.keepOut(guri.hosts.ofMessage(message), asker);
       const [talk, [doer]] = [talkOf(message), doersOf(message)];
       if (text !== undefined) checkText(text);
       const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;

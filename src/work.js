@@ -174,7 +174,7 @@ export function createWork(guri) {
     const { id } = askedIn(work.rows);
     const open = (until) => following({ ...at, id, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
     const first = work.rows.find(({ content }) => content.blocks);
-    at.there ??= ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who)) || "";
+    at.there ??= ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who, Boolean(first))) || "";
     if (at.there) return void await turnInside(guri, id, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);
@@ -365,7 +365,7 @@ export function createWork(guri) {
   /** Who a turn is for, as a Who has it. */
   function askers(bot, rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked?.starter, host: guri.hosts.ofTurn(bot, rows), wrote: Boolean(wroteIn(rows)) };
+    return { person: asked?.author, starter: asked?.starter, host: asked?.host, wrote: Boolean(wroteIn(rows)) };
   }
 
   const whoOf = (bot, work, signal) => ({ ...askers(bot, work.rows), bot, tool: true, channel: work.channel, work, signal });

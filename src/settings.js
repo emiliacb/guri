@@ -241,13 +241,10 @@ async function agents(guri, who) {
   return [{ options: [guri.can(who, "owner") && defaultOption(guri, "host")] }, { options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
     const to = (field) => change("PATCH /agents/:name", { name }, field);
     const canChange = guri.can(who, "admin");
-    const isAccepted = guri.people.isAccepted(name);
-    const note = isAccepted ? undefined : "It does not run on the computer of the gateway until the owner accepts this profile";
     return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
       !canChange ? text(`agent.${name}.model`, "Model", "Only an admin changes it", { value: model }) : choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }),
       text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: color ?? "the usual one" }),
-      !canChange ? text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { value: about ?? "It has none", note }) : write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", note, change: to("profile") }),
-      !isAccepted && guri.can(who, "owner") && action(`agent.${name}.accept`, "Accept its profile", "Read it first: with it the agent can run commands on the computer of the gateway, as you", { label: "Accept", change: change("PATCH /agents/:name", { name, profile: about ?? "" }) }),
+      !canChange ? text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { value: about ?? "It has none" }) : write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", change: to("profile") }),
       ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
     ] };
   })))] }];
@@ -315,7 +312,7 @@ function defaultOption(guri, name) {
   const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
   const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : titles?.[one] ?? one }));
   const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
-  if (isHost && facts.choices.length < 2) return undefined;
+  if (isHost && (!value || facts.choices.length < 2)) return undefined;
   return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
 }
 
@@ -420,7 +417,6 @@ export const settingsPaths = (guri) => ({
   "PATCH /config": {
     by: "admin", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
     run(values, who) {
-      // An admin writes what the agents of the owner are told, so with this too they would run commands in the computer of the gateway.
       if (values.host !== undefined && !guri.can(who, "owner")) throw new Fatal("only the owner can choose where the agents run", 403);
       return setDefaults(guri, values);
     },
