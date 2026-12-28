@@ -20,7 +20,7 @@ const ALONE = /^(\/|guri-|[@#]\S+$)/i; // a command, a code or a place: guri rea
 
 function settingsOf(settings, key) {
   const missing = ["address", "imap", "smtp", "authserv"].filter((name) => !settings[name]?.length);
-  if (missing.length) throw new Fatal(`"plugins.email" in config.json needs ${missing.join(", ")}`);
+  if (missing.length) throw new Fatal(`Email needs ${missing.join(", ")}: write them in its page of the settings`);
   if (!key) throw new Fatal("the password of the mailbox is missing. Open the gateway again with --key, or with it in EMAIL_PASSWORD");
   const address = settings.address.toLowerCase();
   if (!isAddress(address)) throw new Fatal(`"${address}" is not an address`);

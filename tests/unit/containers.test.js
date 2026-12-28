@@ -15,7 +15,7 @@ test("each agent has a container in each channel, only for the owner, which noth
   const places = [["guri", "terminal", "emilia"], ["helper", "terminal", "emilia"], ["guri", "guri/emilia", "emilia"]];
   for (const [i, place] of places.entries()) expect(await runs(guri, `ls; echo ${i} > note${i}`, ...place)).toBe("(no output)");
   for (const [i, place] of places.entries()) expect(await runs(guri, "ls", ...place)).toBe(`note${i}`);
-  await expect(runs(guri, "true", "guri", "terminal", "ana")).rejects.toThrow("only emilia can use");
+  await expect(runs(guri, "true", "guri", "terminal", "ana")).rejects.toThrow("there is no isolated place");
   expect(guri.hosts.of("ana")).toEqual([]);
   expect(there.boxes()).toHaveLength(places.length);
   const [made] = there.calls("run");

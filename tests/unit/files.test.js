@@ -333,7 +333,7 @@ test("with a full disk only a computer that changed fails, and gets no addresses
 
 test("with another key no computer starts empty as if there were no copies", async () => {
   const { dir, first } = await start();
-  first.put("notes", "here");
+  first.put("notes", "near");
   await first.copy(who);
   rmSync(join(dir, "files.key"));
   await expect(computer(dir).back(who)).rejects.toThrow("does not open");

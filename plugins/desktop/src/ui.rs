@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
+use crate::compared::{self, Compared};
 use crate::drag::Ghost;
 use crate::places::Places;
 use crate::draw::ends;
@@ -57,6 +58,8 @@ pub struct Ui {
     /// Whether an accent or another letter is half written.
     pub composing: bool,
     pub parts: HashMap<String, Value>,
+    /// What changed in the texts of the trees, by the key of its node.
+    pub compared: HashMap<String, Compared>,
     /// What the fields show of other pages, by whether it is the draft and the path.
     embeds: HashMap<(bool, String), Value>,
     pub fields: HashMap<String, Field>,
@@ -189,7 +192,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -238,8 +241,8 @@ fn plain(field: &field::Field) -> String {
     field.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
 }
 
-fn has_field(node: &Value, name: &str) -> bool {
-    (string(node, "t") == "field" && string(node, "key") == name) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has_field(child, name))
+fn has(node: &Value, kind: &str, key: &str) -> bool {
+    (string(node, "t") == kind && string(node, "key") == key) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has(child, kind, key))
 }
 
 impl Ui {
@@ -261,6 +264,9 @@ impl Ui {
     fn find_fields(&mut self, node: &Value) {
         if string(node, "t") == "note" {
             self.note.missing = node.get("missing").and_then(Value::as_object).into_iter().flatten().filter_map(|(to, says)| Some((to.to_string(), says.as_str()?.to_string()))).collect();
+        }
+        if string(node, "t") == "changes" {
+            compared::hear(&mut self.compared, node, &self.note.theme, style_of);
         }
         if string(node, "t") == "field" {
             let name = string(node, "key");
@@ -366,8 +372,9 @@ impl Ui {
                         ends::keep(self.parts.get("said"), &tree, tx);
                     }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
-                    self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
-                    self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
+                    self.show_draft(HAS_CORE && self.parts.values().any(|tree| has(tree, "field", DRAFT)));
+                    self.compared.retain(|key, _| self.parts.values().any(|tree| has(tree, "changes", key)));
+                    self.gone.retain(|name, _| self.parts.values().any(|tree| has(tree, "field", name)));
                 }
                 "embed" => {
                     let key = (value.get("draft").and_then(Value::as_bool) == Some(true), string(value, "path").to_string());
@@ -378,7 +385,7 @@ impl Ui {
                     self.dark = colors(value.get("dark"));
                     let of = |dark| {
                         let [back, text, quiet, accent, fill, line, strong] = ["back", "read", "faint", "accent", "code", "line", "text"].map(|name| self.color(name, dark));
-                        Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, strong, fill, line, selection: None, card: None } }
+                        Colors { back, text, quiet, accent, strong, fill, line, selection: Some(self.color("picked", dark)), ..Colors::new(dark) }
                     };
                     self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, radius: 12.0, light: of(false), dark: of(true), ..Theme::default() };
                     let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };

@@ -43,9 +43,10 @@ const oddsOf = (weights, cues) => [...cues].reduce((sum, cue) => sum + (weights.
 /** @returns {Map<string, number>} the weight of each cue */
 function train(rows, kind) {
   const weights = new Map();
+  const step = rows.length % 367 ? 367 : 373; // primes, so that an epoch sees every row
   for (let epoch = 0; epoch < EPOCHS; epoch++) {
     for (let i = 0; i < rows.length; i++) {
-      const row = rows[(i * 367 + epoch) % rows.length]; // mixed, and the same each time
+      const row = rows[(i * step + epoch) % rows.length]; // mixed, and the same each time
       const wrong = Number(row.kind === kind) - 1 / (1 + Math.exp(-oddsOf(weights, row.cues)));
       for (const cue of row.cues) {
         const weight = weights.get(cue) ?? 0;

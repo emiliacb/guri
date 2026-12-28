@@ -158,7 +158,7 @@ test("a gateway that is far away needs https, and the one of a web on a server a
 });
 
 test("only the accounts of a domain, by what Google signed", async () => {
-  const work = open({ domain: ["Example.com", "example.org"] }, {}, newPort());
+  const work = open({ domain: "Example.com, example.org" }, {}, newPort());
   const emilia = await client(work).login("emilia");
   const link = async () => {
     const { url, ticket } = await emilia.ask(WAY, { at: work.url, password: PASSWORD });

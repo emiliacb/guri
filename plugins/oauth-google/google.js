@@ -17,6 +17,7 @@ const published = new Map();
 
 const hashOf = (text) => createHash("sha256").update(text).digest("base64url");
 const listOf = (value) => [value ?? []].flat();
+const domainsOf = (value) => listOf(value).flatMap((one) => one.split(",")).map((one) => one.trim()).filter(Boolean);
 
 /** It never follows a redirect, and never says what was sent: it can have the secret. */
 async function ask(url, options) {
@@ -49,7 +50,7 @@ async function addresses({ issuer = GOOGLE }) {
 export async function addressFor(settings, { redirect, state, nonce, verifier }) {
   const { authorization_endpoint } = await addresses(settings);
   const url = new URL(authorization_endpoint);
-  const domains = listOf(settings.domain);
+  const domains = domainsOf(settings.domain);
   const params = {
     client_id: settings.client_id, redirect_uri: redirect, response_type: "code", scope: SCOPE, state, nonce,
     code_challenge: hashOf(verifier), code_challenge_method: "S256", prompt: "select_account",
@@ -108,7 +109,7 @@ async function readToken(settings, token, nonce) {
  */
 export async function whoIs(settings, secret, code, login) {
   const { sub, email, hd } = await readToken(settings, await tokenFor(settings, secret, code, login), login.nonce);
-  const domains = listOf(settings.domain).map((domain) => domain.toLowerCase());
+  const domains = domainsOf(settings.domain).map((domain) => domain.toLowerCase());
   if (domains.length && !domains.includes(String(hd ?? "").toLowerCase())) throw new Fatal(`only the accounts of ${domains.join(", ")} can be used here`, 403);
   return { account: sub, label: String(email ?? "an account of Google").replace(/\p{C}/gu, "").slice(0, 100) };
 }

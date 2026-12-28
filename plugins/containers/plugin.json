@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Isolated environments", "help": "An isolated environment of its own for each agent", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "uses": ["agent/heard", "agent/machines/refresh", "person/access", "view/refresh", "config/save"], "fields": ["program", "image", "idle_seconds"] },
+  "about": { "title": "Isolated environments", "help": "An isolated environment of its own for each agent", "loses": "What the agents were asked there runs in another place, without its files, or nowhere if there is none.", "uses": ["agent/heard", "agent/machines/refresh", "person/access", "view/refresh", "config/save"], "fields": ["program", "image", "idle_seconds"] },
   "containers/reset": { "function": "reset", "help": "stop and forget the environments of the agents, when guri starts from zero" },
   "host/containers/missing": { "function": "missingHere", "help": "why there can be no environments in the computer of the gateway", "when": "containers" },
   "host/containers/run": { "function": "run", "title": "This computer, isolated", "owner": true, "help": "run a program for a bot in its environment", "when": "containers" },

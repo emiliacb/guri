@@ -29,10 +29,10 @@ test("the changes of a message are its versions, and each one opens with a click
   await sees("guri changed the text");
   expect(seen()).not.toContain("twelve");
   await press("\r");
-  await sees("After");
-  await sees("twelve");
+  await sees("− twelve");
+  await sees("+ fifteen");
   await click("emilia changed the text");
-  await sees("ten");
+  await sees("− ten");
   await press(ESCAPE);
   await until(() => !seen().includes("Changes of"));
   await press("\x18", "h");

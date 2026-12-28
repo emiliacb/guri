@@ -35,3 +35,12 @@ test("the chats of a page say what each one waits for, brighter if it is for who
   expect(rows(60).map((row) => /\[39m ana asked|\[90m Waiting/.test(row))).toEqual([true, true]);
   for (const row of rows(16)) expect(Bun.stringWidth(row)).toBeLessThanOrEqual(16);
 });
+
+test("the codes for the terminal in a text that changed are cleaned", () => {
+  const bad = "\x1b]0;title\x07\x1b[2J\x9b31m";
+  const parts = [{ is: "removed", count: 1, words: [[[0, 3]]] }, { is: "added", count: 1, words: [[]] }, { is: "same", count: 1 }];
+  const changes = { before: `one ${bad}\n${bad}`, after: `two ${bad}\n${bad}`, parts, opened: [] };
+  const rows = centerRows({ kind: "log", rows: [{ id: 0, title: "ana changed the text", open: true, opens: true, versions: [], changes }] }, 60, 20, { extra: [], place: {}, kept: { saved: {}, save() {} }, run() {} }).map(textOf);
+  expect(rows.some((row) => Bun.stripANSI(row).includes("− one"))).toBe(true);
+  expect(rows.join("").replace(/\x1b\[[\d;]*m/g, "")).not.toMatch(/[\x00-\x1f\x7f-\x9f]/);
+});

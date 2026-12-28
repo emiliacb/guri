@@ -51,17 +51,6 @@ export function createPeople(guri) {
     if (running) throw new Fatal(`an agent does what that message says for ${running.starter}, so nobody else can change it until it is done`, 403);
   }
 
-  /**
-   * Whether the owner wrote or accepted the profile that a bot has now, or nobody did. What it says is in its prompt, so until then it does not
-   * reach the computer of the gateway: who wrote it would run commands there as the owner. A person needs nothing.
-   */
-  function isAccepted(name) {
-    const agent = guri.agent(name);
-    if (!agent?.model) return true;
-    const last = guri.logOf("agents", name).findLast(({ was }) => "profile" in was || "accepted" in was);
-    return (last?.by ?? agent.creator ?? guri.owner()) === guri.owner();
-  }
-
   /** When a person last became a guest or stopped being one. */
   function guestAt(name) {
     const changes = guri.logOf("agents", name).filter(({ was }) => "role" in was);
@@ -71,8 +60,7 @@ export function createPeople(guri) {
   return {
     /** Why somebody does not get to a channel or a person. A guest gets the same words for what is not there and for what they cannot see. */
     missing: (name, why) => new Fatal(isGuest(name) ? "that is not there, or you are not in it" : why, 404),
-    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, guestAt, isAccepted,
-    accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
+    roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest, guestAt,
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
     /** Whether every guest who reads a channel reads another one too: what an agent says in the first can come from the second. */

@@ -111,7 +111,7 @@ test("a page is changed where it is, with its changes", async () => {
   await has(".part .text", "Two places near the river, open on Mondays");
   await click(".part .changed", "Edited and verified by emilia");
   await click(".change .open", "emilia changed the text");
-  await has(".change .version", "Two places near the river");
+  await has(".change .rubric-changes", "Two places near the river");
   await click(".change .button", "Restore what it said before");
   await until(async () => { const text = await value('document.querySelector(".part .text")?.innerText'); return text === "Two places near the river"; }, "the page as it was");
 });
