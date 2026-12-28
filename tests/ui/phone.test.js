@@ -580,6 +580,7 @@ test("what is pressed around the field is 44 points, and does not make it taller
   await visit("sales");
   expect(await value('[...document.querySelectorAll("#where .place, #where .host, #box .add, #box .send")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
   expect(await value('document.querySelector("#box").offsetHeight - document.querySelector("#field").offsetHeight')).toBeLessThanOrEqual(2);
+  expect(await value('(({ right, top }) => Boolean(document.elementFromPoint(right - 1, top + 22).closest(".add")))(document.querySelector("#box .add").getBoundingClientRect())')).toBe(true);
 });
 
 test("what is pressed in a message and in the search is 44 points", async () => {
