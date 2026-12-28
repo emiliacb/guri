@@ -1,6 +1,6 @@
 /** A field with the places, the messages and all that fits below it, for what createNavigation() asks for: Search, and what is chosen over the message. */
 import { marked } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { avatar, pictured } from "./avatar.js";
 import { createCommand } from "./command.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
@@ -18,9 +18,9 @@ export function createFinder(app, navigation) {
   const about = element("p", "explains");
   const command = createCommand(navigation, {
     placeholder: "Search…", label: "Search",
-    make({ title, place, header, checked, icon: own }) {
+    make({ title, place, header, checked, picture, icon: own }) {
       if (header) return element("h2", "", title);
-      const mark = checked !== undefined ? tick(checked) : place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
+      const mark = checked !== undefined ? tick(checked) : place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : pictured(app, picture, icon(own ?? "hash", { size: 15 }));
       return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^#/, "")), element("small"));
     },
     update(node, { title, help, header, marks, id, writes }) {
