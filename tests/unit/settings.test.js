@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createPanel } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
 
 const dir = createData();
@@ -38,7 +39,7 @@ const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).lo
 const read = async (who) => (await who.ask("GET /settings")).sections;
 /** All the options, also the ones of the things of a list. */
 const optionsOf = (sections) => {
-  const inside = (option) => [option, ...(option.items ?? []).flatMap(({ options }) => options.flatMap(inside))];
+  const inside = (option) => [option, ...(option.pair ? [option.pair] : []), ...(option.items ?? []).flatMap(({ options }) => options.flatMap(inside))];
   return sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options.flatMap(inside)));
 };
 const option = async (who, name) => optionsOf(await read(who)).find((one) => one.name === name);
@@ -60,8 +61,8 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents", "people", "plugins", "advanced", "encryption"]);
-  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents"]);
+  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents", "people", "plugins", "advanced", "encryption"]);
+  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents"]);
   expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
   expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
@@ -107,6 +108,26 @@ test("the shortcuts are options, with one that goes back to the usual ones once 
   expect([(await option(ana, "keys.search")).value, (await option(ana, "keys.main")).value]).toEqual(["main+u", "cmd"]);
   await change(ana, await option(ana, "keys.usual"));
   expect(config().shortcuts).toBe(undefined);
+});
+
+test("the shortcuts that are used most are seen, the rest is folded, and only a terminal has its own", async () => {
+  const groups = async (terminal) => {
+    const panel = createPanel({ app: { call: () => ana.ask("GET /settings") }, redraw() {}, terminal });
+    panel.read();
+    await until(() => panel.read().sections.length);
+    return panel.read().sections.find(({ name }) => name === "shortcuts").groups;
+  };
+  const [, most, more] = await groups(false);
+  expect(most.options.map(({ name, pair }) => [name, pair?.name].filter(Boolean).join(" "))).toEqual(["keys.search", "keys.home", "keys.above keys.below", "keys.sidebar", "keys.keys"]);
+  const folded = ([{ items }]) => items[0].options.map(({ name }) => name);
+  expect(folded(more.options)).toEqual(["keys.waits-above", "keys.edge-left"]);
+  expect(folded((await groups(true))[2].options)).toContain("keys.next-part");
+});
+
+test("the sessions are a section under the profile, which says how many are open", async () => {
+  expect(await option(ana, "security.sessions")).toMatchObject({ type: "text", value: String(guri.sessions.list("ana").length), to: "sessions" });
+  expect((await read(ana)).find(({ name }) => name === "sessions").under).toBe("profile");
+  expect((await option(ana, "sessions")).items).toHaveLength(guri.sessions.list("ana").length);
 });
 
 test("no key, token or password is given back, only whether it is there", async () => {
@@ -271,7 +292,7 @@ test("the link with another service, and who loses their access loses it too", a
   expect(copy).toBe(code);
   expect(text).toContain(code);
   expect(JSON.stringify(await read(ana)) + JSON.stringify(await read(emilia))).not.toContain(code);
-  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere", to: "accounts" });
   await receive({ from: "7", name: "Ana", text: code, to: "her loft" });
   expect(await option(ana, "link.pigeon.who")).toMatchObject({ value: "Ana writes in @guri" });
   expect(await option(emilia, "link.pigeon.who")).toBeUndefined();
@@ -288,7 +309,7 @@ test("the link with another service, and who loses their access loses it too", a
   expect(guri.bridges.read().links).toHaveLength(1);
   await ana.ask("DELETE /links/pigeon");
   expect(guri.bridges.read().links).toEqual([]);
-  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere", to: "accounts" });
 
   await receive({ from: "7", to: "her loft", text: (await change(ana, start, { channel: start.fields[0].value })).code });
   const waiting = (await change(ana, start, { channel: start.fields[0].value })).code;

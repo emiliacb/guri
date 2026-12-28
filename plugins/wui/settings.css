@@ -5,6 +5,7 @@
 #page .page { height: 100%; padding-top: 44px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #page h1 { font-size: 22px; }
 #page .page > .top { display: none; }
+#page .page.under > .top { display: flex; align-items: center; gap: 6px; height: auto; margin: 0 0 12px -8px; padding: 0; color: var(--quiet); }
 #page article section { margin-top: 28px; }
 #page article .settings { margin-top: 0; }
 #page h2 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
