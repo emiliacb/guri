@@ -46,6 +46,7 @@ test.skipIf(!isBuilt)("the field asks for the same ones, and gets what is known 
 
 test.skipIf(!isBuilt)("a table that is all selected is deleted", async () => {
   await guri.call("POST /wiki/pages", { name: "seeds", text: "| Seed | Bed |\n| --- | --- |\n| Beans | North |" }, { person: "emilia" });
+  await press("Wiki"); // the list of the pages is not beside one in a window as narrow as this
   await press("Seeds");
   await sees("Beans");
   await mode("Live preview");
