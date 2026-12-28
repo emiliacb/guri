@@ -192,11 +192,11 @@ test("leaving a private channel asks first, and the terminal shows its lock", as
     guri.create(path, "emilia");
     guri.members.add(guri.channelId(path), "ana", { person: "emilia", by: "emilia" });
   }
-  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, ...Object.fromEntries(names.map((path) => [path, { private: true }])) } });
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, ...Object.fromEntries(names.map((path) => [path, { private: true }])) } });
   guri.onChange();
+  await terminal.sees("🔒"); // the screens know of it now
   await browser.has("#left .channel", "safe");
   await browser.clickOn("#left .channel", "safe", "right");
-  await shot("dbg");
   await browser.click(".menu .item", "Leave the channel");
   await browser.has(".menu .item", "Leave: you cannot come back alone");
   await shot("web-private");
