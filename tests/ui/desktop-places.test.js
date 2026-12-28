@@ -220,6 +220,7 @@ if (findProgram()) {
   });
 
   test("Channels among the links opens in the column, with what is chosen beside it, until the column is hidden", async () => {
+    await desktop.ask({ do: "size", x: 1440, y: 760 }); // with room for the column
     await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
     await until(() => on("left")[1] === "Channels");
     await settle();
@@ -235,6 +236,7 @@ if (findProgram()) {
     await until(() => !nodes().some(({ label }) => label === "#alpha"));
     await press("listing");
     await until(() => nodes().some(({ label }) => label === "#alpha"));
+    await desktop.ask({ do: "size", x: 1240, y: 760 });
   });
 
   test("a slow one does", async () => {
