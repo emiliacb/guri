@@ -105,12 +105,12 @@ export function peoplePaths(guri) {
   }
   return {
     "POST /invites": {
-      by: "admin", params: ["name?", "role?"],
+      by: "admin", params: ["name?", "role?"], texts: ["name"],
       help: "invite a person with a role below yours, admin, member or guest, or let the owner give a new password to one who lost theirs: get what lets them choose it, once and for a day. A member can make the bots run commands, and a guest only talks in the channels where an admin adds them",
       /** The code is not saved, and never goes in a channel, where the bots read. */
       async run({ name: written, role }, who) {
         const { person } = who;
-        const name = written === undefined ? undefined : nameOf(written);
+        const name = written ? nameOf(written) : undefined; // or null would be somebody called null
         guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
         // A new password opens what is theirs, like their private conversations.
         if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
