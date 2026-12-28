@@ -70,7 +70,8 @@ export function drawerRows(items, chosen, room, width, on) {
     lines.at(-1).push(i);
     used += size;
   });
-  const size = Math.min(lines.length, DRAWER_ROWS, room - 2); // without the borders
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${paint(90, row.trimStart())}`) : [];
+  const size = Math.min(lines.length, DRAWER_ROWS, room - 2 - said.length); // without the borders
   if (size < 1 || inner < 10) return [];
 
   const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
@@ -89,7 +90,7 @@ export function drawerRows(items, chosen, room, width, on) {
     const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
-  return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
+  return [...said, paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }
 
 /**
