@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addressOf } from "../../plugins/wui/address.js";
 import { findProgram } from "../../plugins/desktop/window.js";
-import { createBrowser } from "../browser.js";
+import { createBrowser, startChrome } from "../browser.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { until } from "../setup.js";
@@ -14,6 +14,9 @@ const MOST_ROUNDS = 50; // of what goes on for ever, like the seconds of an agen
 
 /** They need the window built from the same code. */
 export const RUNS = Boolean(findProgram());
+
+/** The Chrome of the pages, with two pixels for each point as the window. */
+export const openChrome = () => startChrome(["--force-device-scale-factor=2", ...(process.env.FAST ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])]);
 
 /** Opens a gateway of world.js. @returns {Promise<any>} what world.js says of it, with `notice` and `close` */
 export const openWorld = (name) => new Promise((done, fail) => {
@@ -140,9 +143,9 @@ const ending = `${moving}.filter((one) => one.effect.getTiming().iterations !== 
 
 const { setTimeout: realTimeout, clearTimeout: realClear, Date: RealDate } = globalThis;
 
-/** @param {any} first what openWorld() gives @param {{ mode?: "light" | "dark", width?: number, still?: boolean, out?: boolean }} [how] `still` is whether the person asked for less motion, and `out` if nobody is logged in */
-export async function openBoth(first, { mode = "light", width = 1440, still = false, out = false } = {}) {
-  const page = createBrowser(first, ["--force-device-scale-factor=2", "--disable-frame-rate-limit", "--disable-gpu-vsync"], first.url);
+/** @param {string} chrome the `url` of openChrome() @param {any} first what openWorld() gives @param {{ mode?: "light" | "dark", width?: number, still?: boolean, out?: boolean }} [how] `still` is whether the person asked for less motion, and `out` if nobody is logged in */
+export async function openBoth(chrome, first, { mode = "light", width = 1440, still = false, out = false } = {}) {
+  const page = createBrowser(first, [], { url: first.url, chrome });
   let window;
   let isOut;
   const picture = join(newFolder(), "page.png");
@@ -187,7 +190,7 @@ export async function openBoth(first, { mode = "light", width = 1440, still = fa
     await resize(width);
     await page.cdp("Emulation.setTimezoneOverride", { timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone });
     await paint(mode);
-    await page.cdp("Browser.grantPermissions", { permissions: ["notifications", "clipboardSanitizedWrite"] }); // the window needs nobody to allow them
+    await page.cdp("Browser.grantPermissions", { browserContextId: page.context, permissions: ["notifications", "clipboardSanitizedWrite"] }); // the window needs nobody to allow them
     await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); // another Chrome can take it away
     await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }); // they are there for a moment after each turn of the wheel
     await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 }); // browser.js has it faster, and UI SDK takes what begins behind that time as something that ended
