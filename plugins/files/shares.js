@@ -126,9 +126,15 @@ export async function share({ path: given }, who) {
   return { text: `Shared ${name}. The person finds it in the Files tab. ${goesOut ? IN_BUCKET : `Only they can open it, from guri. ${NOT_SHARED}`}.` };
 }
 
+/** The icon of a file, by the end of its name. The rest are a page with lines. */
+const KINDS = new Map(Object.entries({
+  image: "avif bmp gif heic ico jpeg jpg png svg tiff webp", table: "csv numbers ods parquet tsv xls xlsx", film: "avi m4v mkv mov mp4 webm", sound: "aac flac m4a mp3 ogg opus wav",
+  archive: "7z bz2 gz rar tar tgz xz zip", code: "c cpp cs css go h html java js json jsx kt php py rb rs sh sql swift toml ts tsx xml yaml yml",
+}).flatMap(([icon, ends]) => ends.split(" ").map((end) => [end, icon])));
+const kindOf = (name) => KINDS.get(name.toLowerCase().split(".").at(-1)) ?? "file";
 const sizeOf = (size) => size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`;
-const rowOf = ({ id, bot, name, size, inBucket: isThere }, isInside) => ({
-  id, title: name, text: `From @${bot}, ${sizeOf(size)}`,
+const rowOf = ({ id, bot, name, size, at, inBucket: isThere }, isInside) => ({
+  id, title: name, icon: kindOf(name), facts: [`@${bot}`, sizeOf(size)], at,
   actions: [
     { ...(isThere ? { title: "open it", path: "POST /files/:id/open", open: true } : { title: "download it", path: "GET /files/:id/file", save: true }), input: { id } },
     { title: "move to a folder", path: "POST /files/:id/move", input: { id }, key: "f", fields: [{ name: "folder", title: "Folder, like trips/lisbon" }] },
@@ -139,7 +145,7 @@ const rowOf = ({ id, bot, name, size, inBucket: isThere }, isInside) => ({
 
 const countOf = (count) => `${count} ${count === 1 ? "file" : "files"}`;
 const folderRow = ({ id }, title, inside, count) => ({
-  id: `folder ${id}`, title, folds: true, inside, text: count ? countOf(count) : inside.length ? "No files" : "Empty",
+  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", count ? countOf(count) : "Empty"],
   actions: [
     { title: "new folder inside", path: "POST /files/folders", input: { inside: id }, key: "n", fields: [{ name: "name", title: "New folder" }] },
     { title: "rename", path: "PATCH /files/folders/:id", input: { id }, key: "r", fields: [{ name: "name", title: "Folder", value: title }] },
@@ -165,7 +171,7 @@ async function rowsFor(who, goesOut) {
   return above ? treeOf({ channels, files: files.map((one) => ({ ...one, isAway: one.inBucket && !goesOut })) }, above) : [];
 }
 
-const onlyNames = (rows) => rows.map(({ text: _, inside, ...one }) => ({ ...one, ...(inside && { inside: onlyNames(inside) }) }));
+const onlyNames = (rows) => rows.map(({ id, title, folds, inside, actions }) => ({ id, title, folds, actions, ...(inside && { inside: onlyNames(inside) }) }));
 /** GET /files/tree, for the sidebars, which have no room for more than the names. */
 export const tree = async (_, who) => ({ rows: onlyNames(await rowsFor(who, await hasLinks(who))) });
 
@@ -173,11 +179,10 @@ export const tree = async (_, who) => ({ rows: onlyNames(await rowsFor(who, awai
 export async function list(_, who) {
   const goesOut = await hasLinks(who);
   const rows = await rowsFor(who, goesOut);
-  return { rows: [
-    ...(rows.length ? [] : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }]),
-    { id: "new", title: "New folder", text: goesOut ? "Only you see what is here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open what is here", actions: [{ title: "make a folder", path: "POST /files/folders", fields: [{ name: "name", title: "Folder" }] }] },
-    ...rows,
-  ] };
+  return {
+    about: goesOut ? "Only you see what is here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open what is here",
+    rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }],
+  };
 }
 
 /** POST /files/:id/move, to a folder by its path. */

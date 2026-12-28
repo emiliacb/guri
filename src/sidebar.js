@@ -13,7 +13,7 @@ import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
 import { createLists, headOf } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
-import { actionsOf, addressOf, byId, titleOf, viewOf } from "./view.js";
+import { actionsOf, addressOf, byId, capital, titleOf, viewOf } from "./view.js";
 import { isAgent } from "./who.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
@@ -65,9 +65,10 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(path: string, action: any) => void} options.asks does an action of a view whose fields do not fit in a row
+ * @param {(asked: { title: string, confirm: string, run: () => void }) => void} [options.sure] asks before something is taken away, in a UI that has where. Without it that is chosen as the options of a row
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens, asks }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens, asks, sure }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -284,8 +285,10 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const { title, confirm: key, path, input, fields } = action;
     if (fields) return void (fields.length > 1 || fields[0].kind || fields[0].time !== undefined ? asks(view, action) : askField(view, action, at));
     if (key) {
-      const items = [{ title, key, run: () => act(view, { ...action, confirm: "" }, true) }, { title: "Cancel", run() {} }];
-      side = { ...(side ?? { clicked: true }), choosing: [...side?.choosing ?? [], { items, chosen: 0, asks: true }] };
+      const run = () => act(view, { ...action, confirm: "" }, true);
+      if (sure) return void sure({ title: capital(title), confirm: key, run });
+      const items = [{ title: capital(title), key, danger: true, run }, { title: "Cancel", run() {} }];
+      side = { ...(side ?? { clicked: true }), choosing: [...side?.choosing ?? [], { items, chosen: 1, asks: true }] }; // the keys start in what takes nothing away
       return;
     }
     if (!stays) side = undefined;
@@ -423,7 +426,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         !shown && !isPage && adds && { title: "Add", is: "add", inside: adds() },
       ],
     ];
-    const ofView = () => [row.actions.map((action, i) => !action.folds && { title: action.title, key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [inside]];
+    const ofView = () => [row.actions.map((action, i) => !action.folds && { title: capital(action.title), key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [inside]];
     const all = header ? [[{ title: folded ? "Unfold" : "Fold", run: () => click(where, id) }]] : row.view ? ofView() : groups();
     return inGroups(all).map((group) => group.map(drawn));
   }
@@ -539,7 +542,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question() {
       const { items, chosen } = side?.choosing?.at(-1) ?? {};
-      return items && { items: items.map(({ title, key = "", checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key })), chosen };
+      return items && { items: items.map(({ title, key = "", checked, inside, danger }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key, danger })), chosen };
     },
     /** Chooses one of them. */
     pick(index) {
@@ -553,6 +556,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const choosing = choicesOf(where, id, is);
       side = choosing && { where, id, clicked: true, choosing };
     },
+    /** The same with options that are of no row of a side. */
+    offer(items) { if (items.length) side = { clicked: true, choosing: [{ items, chosen: 0 }] }; },
     act,
     enter,
     /** Shows what a row has inside, or not. */

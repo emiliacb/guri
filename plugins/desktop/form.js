@@ -37,6 +37,7 @@ export function createForm({ window, redraw, focus, menu }) {
       focus(keyOf(i));
     },
     picked() { picker = undefined; },
+    turn() { form.isSure = !form.isSure; },
     cancel() {
       const { cancel } = form;
       close();
@@ -74,8 +75,8 @@ export function createForm({ window, redraw, focus, menu }) {
     /** What is open, by the name that who opened it gave. */
     name: () => form?.name,
     isOpen: () => Boolean(form),
-    /** With a field open, it has the keys. */
-    keys: () => picker ? picker.keys : form.fields.some(isWritten) ? {} : { enter: ["form", form.label ? "save" : "cancel"], escape: ["form", "cancel"] },
+    /** With a field open, it has the keys. Without one they start in what takes nothing away. */
+    keys: () => picker ? picker.keys : form.fields.some(isWritten) ? {} : { enter: ["form", form.label && form.isSure ? "save" : "cancel"], escape: ["form", "cancel"], ...(form.label && Object.fromEntries(["left", "right", "tab"].map((key) => [key, ["form", "turn"]]))) },
     /**
      * @param {{ name?: string, title: string, help?: string, folder?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
      * `save` returns what is wrong, and then it stays open. Without a `label` there is nothing to save, only something to read
@@ -84,7 +85,7 @@ export function createForm({ window, redraw, focus, menu }) {
       if (form) window.forget(...form.fields.map((_, i) => keyOf(i)));
       picker = undefined;
       const fields = (asked.fields ?? []).flatMap((one) => one.again ? [one, { ...one, again: "again" }] : [one]);
-      form = { ...asked, fields, chosen: fields.map(({ value }) => value), problem: "" };
+      form = { ...asked, fields, chosen: fields.map(({ value }) => value), problem: "", isSure: !asked.danger };
       fields.forEach((one, i) => { if (isWritten(one)) window.write(keyOf(i), String(one.value ?? "")); });
       focus(fields.some(isWritten) ? keyOf(fields.findIndex(isWritten)) : "");
       redraw();
@@ -99,7 +100,8 @@ export function createForm({ window, redraw, focus, menu }) {
     seen: () => picker?.seen(),
     /** @param {boolean} copied whether the command was just copied */
     tree(copied) {
-      const { title, help, command, fields, confirm, folder, chosen, problem, busy, label, danger } = form;
+      const { title, help, command, fields, confirm, folder, chosen, problem, busy, label, danger, isSure } = form;
+      const ringed = (is) => !fields.some(isWritten) && danger && is;
       const says = (words) => words && text(words, { color: "quiet", wrap: true });
       /** What has a folder after it is read before a yes: it is not quiet, and a line that starts with a bullet is one of a list. */
       const lines = () => col({ gap: 3, wide: true }, help.split("\n").map((line) => !line ? col({ h: 6 })
@@ -113,7 +115,7 @@ export function createForm({ window, redraw, focus, menu }) {
           fields.map((one, i) => inputNode(one, i, fields[i + 1], chosen[i], menu.isAt(`choice ${i}`) || picker?.field === `date ${i}`)),
           says(confirm),
           problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-          row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" })))), picker?.tree()];
+          row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel", ring: ringed(!isSure) }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy, ring: ringed(isSure) })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" })))), picker?.tree()];
     },
   };
 }

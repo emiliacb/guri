@@ -1,4 +1,8 @@
-.of-list h1 { margin-bottom: 20px; }
+.list-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.list-top:has(+ .list-about:not(:empty)) { margin-bottom: 4px; }
+.list-top + .list-about { margin: 0 0 14px; font-size: 13px; }
+.list-top + .list-about:empty { display: none; }
+.list-top .acts { display: flex; flex: none; gap: 6px; border-radius: var(--corner-small); }
 .items h2 { margin: 22px 0 6px; color: var(--quiet); font-size: 13px; font-weight: 600; }
 .entry { display: flex; align-items: center; border: solid var(--line); border-width: 0 1px 1px; background: var(--raised); }
 .entry:first-child, h2 + .entry { border-top-width: 1px; border-radius: var(--corner-large) var(--corner-large) 0 0; }
@@ -9,6 +13,15 @@
 .entry b .arrow { display: inline-block; margin-right: 6px; vertical-align: -2px; }
 .entry small { color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
 .entry .acts { gap: 6px; padding-right: 10px; }
+.entry.thin { gap: 4px; margin-inline: -8px; padding-right: 4px; border: 0; border-radius: var(--corner); background: none; }
+.thin .open { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; min-height: 34px; padding: 4px 4px 4px calc(8px + var(--depth, 0) * 22px); }
+.thin .fold { display: inline-grid; flex: none; place-items: center; width: 14px; color: var(--quiet); }
+.thin .open > .icon { flex: none; color: var(--quiet); }
+.thin b { flex: 1; min-width: 0; }
+.thin .facts { display: flex; flex: none; }
+.thin small { flex: none; overflow: hidden; white-space: nowrap; text-align: right; text-overflow: ellipsis; }
+.thin .facts small { width: 84px; }
+.thin .thin-at { width: 104px; }
 .entry .news { margin-right: 14px; }
 @media (max-width: 759.98px) { /* the buttons go below the text, which would have no room next to more than one */
   .entry:has(.acts > :nth-child(2)) { flex-wrap: wrap; }
@@ -16,7 +29,20 @@
   .entry .acts:has(> :nth-child(2)) { flex: 1 1 100%; flex-wrap: wrap; padding: 0 10px 12px calc(14px + var(--depth, 0) * 18px); }
 }
 [data-by="keys"] .entry.chosen { box-shadow: inset 0 0 0 2px var(--accent); }
-@media (hover: hover) and (pointer: fine) { .entry:hover { background: linear-gradient(var(--hover), var(--hover)) var(--raised); } }
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover { background: linear-gradient(var(--hover), var(--hover)) var(--raised); }
+  .entry.thin:hover, .entry.thin:has([aria-haspopup][aria-expanded="true"]) { background: var(--glance); }
+  .thin:not(:hover, :focus-within, .chosen) .extra:not([aria-expanded="true"]) { visibility: hidden; } /* its room stays, so the columns are at the same place */
+}
+[data-by="pointer"] .thin.chosen:not(:hover, :focus-within) .extra:not([aria-expanded="true"]) { visibility: hidden; }
+[data-by="keys"] .list-top .acts.chosen { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 759.98px) {
+  .thin .open { display: grid; grid-template-columns: auto auto minmax(0, 1fr); row-gap: 1px; min-height: 54px; padding-block: 7px; -webkit-touch-callout: none; user-select: none; }
+  .thin .facts { grid-column: 3; }
+  .thin .facts small { width: auto; }
+  .thin .facts small:not(:empty) ~ small:not(:empty)::before { content: " · "; white-space: pre; }
+  .thin .thin-at { display: none; }
+}
 /* ─── A row that is open, next to its conversation ─── */
 
 #conversation.split { display: grid; grid-template-columns: minmax(220px, min(320px, 40%)) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
