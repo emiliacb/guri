@@ -44,7 +44,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
     items.length ? items.flatMap((item, i) => item.writes || item.id === "filters" ? [] : node(item, i)) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap, ...(over && { fit: true }) }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   // The name over the field is where the next one is written, with what fits over it and the best next to it. It opens at once.
-  if (over) return finder("top", -24, { w: 240, gap: 6, enter: undefined },
+  if (over) return finder("top", -24, { w: 260, gap: 6, enter: undefined },
     col({ ...BOX, wide: true, shrink: true }, list), problem && col({ ...BOX, wide: true }, problem),
     row({}, col({ radius: CORNER.small, ...(missing && { glow: "bad/18" }) }, row({ w: 240, h: 24, px: 8, radius: CORNER.small, ...(missing && { border: "bad" }), fill: missing ? MISSING : "raised" },
       findField(seeking, "#", { label: missing ? heading : hint, size: 13, weight: 500, ...(missing && { color: "bad" }) })))));

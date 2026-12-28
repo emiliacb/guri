@@ -41,7 +41,7 @@
   #field { --fade: 12px; }
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
-  :where(.menu, .dialog, #question, .stays .options)::before, :where(.menu, .dialog, #question, .stays .options)::after {
+  :where(.menu, .dialog, #question, :is(.stays, .over) .options)::before, :where(.menu, .dialog, #question, :is(.stays, .over) .options)::after {
     content: "";
     position: sticky;
     z-index: 1;
@@ -52,12 +52,12 @@
     animation-timeline: scroll(nearest y);
     animation-range: 0px var(--fade);
   }
-  :where(.menu, .dialog, #question, .stays .options)::before { /* the margins leave it without a height of its own */
+  :where(.menu, .dialog, #question, :is(.stays, .over) .options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
     background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
   }
-  :where(.menu, .dialog, #question, .stays .options)::after {
+  :where(.menu, .dialog, #question, :is(.stays, .over) .options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
     background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
@@ -65,7 +65,7 @@
     animation-range: calc(100% - var(--fade)) 100%;
   }
   :where(.menu, .dialog, #question) { scroll-padding-block: var(--fade); }
-  .menu, .stays .options { --above: 5px; --beside: 5px; --below: 5px; }
+  .menu, :is(.stays, .over) .options { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
