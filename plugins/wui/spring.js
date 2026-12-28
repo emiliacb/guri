@@ -4,7 +4,7 @@ export const THROWN = { response: 0.4, damping: 0.86 };
 /** How long what folds takes to close and to open, in milliseconds. */
 export const FOLD = { close: 120, open: 160 };
 
-/** --ease-out of the page, cubic-bezier(0.23, 1, 0.32, 1), as in spring.rs: how much is gone at a part of its time, and how fast it goes then. */
+/** --ease-out of the page, cubic-bezier(0.23, 1, 0.32, 1): how much is gone at a part of its time, and how fast it goes then. */
 function easeOut(time) {
   let [low, high] = [0, 1];
   for (let i = 0; i < 24; i++) {
