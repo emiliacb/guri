@@ -133,6 +133,25 @@ test("a server that falls starts again with what it had, and why one does not st
   expect(readFileSync(kept("garage.log"), "utf8")).toBe("");
 });
 
+test("a server that answers and dies again and again is told once", async () => {
+  const told = start();
+  mkdirSync(kept(), { recursive: true });
+  writeFileSync(kept("fall"), "");
+  const seen = new Set();
+  await until(() => existsSync(kept("pid")) && seen.add(pidOf()).size > 2, "it starts three times", 15_000);
+  expect(told).toEqual([expect.stringContaining("it stopped: ERROR garage: it broke")]);
+});
+
+test("keys that could not be written whole are not left there, and it starts once they can", async () => {
+  const told = start();
+  mkdirSync(kept("keys.json.new"), { recursive: true }); // nothing can be written there
+  await until(() => told.length, "it is told", 10_000);
+  expect(existsSync(kept("keys.json"))).toBe(false);
+  renameSync(kept("keys.json.new"), kept("before"));
+  await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);
+  expect(statSync(kept("keys.json")).mode & 0o777).toBe(0o600);
+});
+
 test("the commands run when the bucket cannot be asked for, and the person reads it", async () => {
   const told = start();
   await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);

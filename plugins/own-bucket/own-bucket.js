@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statfsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeWhole } from "guri";
 
 const FOLDER = "own-bucket";
 const BUCKET = "guri";
@@ -29,8 +30,8 @@ kill $guard; exit $code`; // without that kill it would end, later, whatever has
 
 /**
  * What this process knows of each server, by the folder of the data. `first` ends when the first start went well or wrong, `why` is why it is off,
- * `port` the one that it opened with, `stop` ends it, `opened` that service/own-bucket/open has it, and `over` that it does not start again.
- * @type {Map<string, { first: Promise<void>, tried: () => void, on?: boolean, port?: number, why?: string, told?: string, opened?: boolean, over?: boolean, stop?: () => Promise<any> }>}
+ * `port` the one that it opened with, `stop` ends it, `since` when it answers, `opened` that service/own-bucket/open has it, and `over` that it does not start again.
+ * @type {Map<string, { first: Promise<void>, tried: () => void, on?: boolean, port?: number, why?: string, told?: string, since?: number, opened?: boolean, over?: boolean, stop?: () => Promise<any> }>}
  */
 const servers = new Map();
 function serverOf(dir) {
@@ -50,7 +51,7 @@ function keysOf(dir) {
   if (!existsSync(file)) {
     mkdirSync(folderOf(dir), { recursive: true, mode: 0o700 });
     const hex = (bytes) => randomBytes(bytes).toString("hex");
-    writeFileSync(file, JSON.stringify({ id: `GK${hex(16)}`, secret: hex(32), rpc: hex(32) }), { mode: 0o600, flag: "wx" });
+    writeWhole(file, JSON.stringify({ id: `GK${hex(16)}`, secret: hex(32), rpc: hex(32) }), 0o600);
   }
   return JSON.parse(readFileSync(file, "utf8"));
 }
@@ -136,31 +137,34 @@ async function serve(server, who) {
   let ready = false;
   if (!await wait(START_MS, async () => child.exitCode !== null || (ready = await answers()))) await server.stop();
   if (ready) {
-    Object.assign(server, { on: true, why: undefined, told: undefined });
+    Object.assign(server, { on: true, why: undefined, since: Date.now() });
     server.tried();
   }
   await child.exited;
   signal.removeEventListener("abort", server.stop);
   Object.assign(server, { on: false, stop: undefined });
-  const said = readFileSync(log, "utf8").trim().split("\n").at(-1).replace(/\x1b\[[0-9;]*m/g, "").slice(0, 200);
+  const said = readFileSync(log, "utf8").trim().split("\n").at(-1).replace(/\x1b\[[0-9;]*m/g, "").replace(/^\d{4}-\S+\s+/, "").slice(0, 200); // without its time, or the same reason would be told again
   return `${ready ? "it stopped" : "it did not start"}${said ? `: ${said}` : ""}`;
 }
 
-/** service/own-bucket/open. A server that ends starts again, later each time, and the owner is told why once. */
+/** service/own-bucket/open. A server that ends starts again, later each time, and the owner is told why once, until it has been on for a while. */
 export async function open(_, who) {
   const { dir, signal, call } = who;
   if (servers.get(dir)?.opened) servers.delete(dir);
   const server = serverOf(dir);
   server.opened = true;
   for (let tries = 0; !signal.aborted && !server.over; tries++) {
-    const began = Date.now();
+    server.since = undefined;
     const why = await serve(server, who).catch((error) => error.message);
     if (signal.aborted || server.over) return {};
     server.why = why;
     server.tried();
+    if (Date.now() - server.since > STEADY_MS) {
+      server.told = undefined;
+      tries = 0;
+    }
     if (server.told !== why) await call("plugin/notice", { text: `The bucket of your own is off, and it is tried again: ${why}` }).catch(() => {});
     server.told = why;
-    if (Date.now() - began > STEADY_MS) tries = 0;
     const next = Date.now() + Math.min(1_000 * 2 ** tries, LONGEST_WAIT_MS);
     await wait(LONGEST_WAIT_MS, () => signal.aborted || server.over || Date.now() >= next);
   }
