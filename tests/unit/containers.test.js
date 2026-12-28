@@ -38,7 +38,7 @@ test("why a container does not start is said, and nothing runs in another place"
   const there = openContainers();
   const guri = turnOn(there);
   there.fail("the image is not there");
-  await expect(runs(guri, `touch ${there.root}/wrong`)).rejects.toThrow("the container of guri did not start: Error response from daemon: the image is not there");
+  await expect(runs(guri, `touch ${there.root}/wrong`)).rejects.toThrow("the environment of guri did not start: Error response from daemon: the image is not there");
   expect(existsSync(join(there.root, "wrong"))).toBe(false);
   close(guri);
 });

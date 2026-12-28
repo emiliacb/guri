@@ -1,7 +1,9 @@
 /** The port of the gateway, with the page that it gives, and the web on a server apart, in another process, that passes everything on. */
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isSafe } from "../../src/client.js";
+import { openUi } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
 
@@ -75,6 +77,21 @@ test("a public address is accepted, the web can be off, and without a UI for the
   const closed = gatewayWith({ web: false, listen: undefined });
   expect(closed.url).toBeUndefined();
   expect(await client(closed).status("GET /health")).toBe(200);
+});
+
+test("without https nobody but this computer gets in, and the gateway goes on with its file", async () => {
+  for (const settings of [{ url: "http://guri.example.com" }, { url: ["https://guri.example.com", "http://192.168.1.7:4821"] }]) {
+    const open = gatewayWith(settings);
+    expect(open.url).toBeUndefined();
+    await expect(fetch(`http://${open.config.server.listen}/health`)).rejects.toThrow();
+    expect(await client(open).status("GET /health")).toBe(200);
+  }
+  await expect(openUi("tui", guri.dir, "http://server:4821")).rejects.toThrow("without https");
+  for (const [address, is] of [["http://localhost:1", true], ["http://127.0.0.1", true], ["http://[::1]:1", true], ["https://server", true], ["http://localhost.example.com", false], ["http://127.0.0.1.example.com", false], ["server:4821", false]]) expect([address, isSafe(address)]).toEqual([address, is]);
+});
+
+test("the folder of the data is only of who opened the gateway", () => {
+  expect(statSync(guri.dir).mode & 0o777).toBe(0o700);
 });
 
 test("only the file of the gateway and a server that the owner named say for whom they ask", async () => {

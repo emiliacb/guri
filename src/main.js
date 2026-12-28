@@ -22,7 +22,7 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
                    lets your agents run in this computer, each one in a container, for the gateway at that address
 
   --dir <folder>   where the data lives (~/.guri)
-  --url <address>  with tui, wui or desktop, a gateway on another computer, like http://server:4821
+  --url <address>  with tui, wui or desktop, a gateway on another computer, like https://guri.example.com
   --key            ask again for the API keys, with gateway
 
   guri check       says if the code works, without opening anything`;
