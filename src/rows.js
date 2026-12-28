@@ -53,7 +53,7 @@ export async function readMachines(guri) {
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
 function machinesOf(guri, person, { id, path }) {
   const bots = guri.botsIn(path);
-  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
+  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && guri.hosts.isTheirs(one) && bots.includes(one.bot));
   return mine.length ? { machines: mine.map(({ bot, state, at, text, again, host }) => ({ bot, state, at, text, again, host })) } : {};
 }
 
