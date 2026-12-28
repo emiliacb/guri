@@ -234,7 +234,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   }
 
   function tick() {
-    if (working) line.update(working, work.lasts(state.channel));
+    if (working) line.update(working, app.now());
   }
 
   /** The message that stays at the top, and the way to the end below. What comes near is drawn, and asked for if it is not here. */
