@@ -18,7 +18,7 @@ const pageOptions = (text, name) => [async (page) => {
   await page.click("#left .channel.current [aria-label='What to do with it']");
 }, (window) => window.press(`more ${idOf(window, name)}`)];
 /** The options of a row, with the right button of the mouse. */
-const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
+const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 352 }); }];
 
 /** How the person gets to each state from the one before, in the page and in the window, and where the mouse is then, if it is over something. Escape is pressed before. */
 const STATES = {

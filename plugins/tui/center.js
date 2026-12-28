@@ -37,15 +37,17 @@ function itemLines({ id, title, text, actions, header, news, depth, unfolded }, 
   ] };
 }
 
-const profileLines = ({ name, role, about, does }, width, { colorOf, leave, chosen, run, asked, small }) => [{ rows: [
-  rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
-  ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+  rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
-  rowOf(" ", { text: paint(id === chosen ? 7 : 4, title), run: () => run(id) }),
-  ...(asked && id === "picture" ? [paint(36, ` ${asked.hint}`), ` ${lineRow(small, width - 2, "")}`] : []),
+  rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
+  ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
 ] })), { rows: [
   ...(does.length ? [""] : []),
-  ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
+  paint(36, " Doing now"), ...(idle ? [paint(90, ` ${idle}`)] : []),
+] }, ...doing.map((chat) => chatLine(chat, width, on)), { rows: [
+  "", ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 
 /** A change, with what there was before it below when it is open. */
@@ -185,7 +187,6 @@ function sourceLines({ body }, width, { chosen }) {
   });
 }
 
-/** The title of a page, which while it is written gets another name in its place. */
 function titleName(title, width, { retitle, retitled }) {
   if (retitled) return { text: ` ${retitled}`, keeps: true, run: () => {} };
   const shown = paint(1, fit(` ${title}`, width));
@@ -206,7 +207,7 @@ function pageLines(view, width, on) {
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
-  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
+  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Done"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
   if (on.button) acts.push(" ", on.button);
   return [
     ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),

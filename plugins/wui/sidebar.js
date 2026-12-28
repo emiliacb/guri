@@ -206,7 +206,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     scroller.addEventListener("contextmenu", (event) => {
       const bare = event.target.closest(".part-in")?.querySelector(":scope > .part-top.bare"); // what has no row of its own has the menu of its part
       const { row } = rowAt(event.target) ?? (bare ? { row: bare.row } : {});
-      if (!row || (!row.leads && (row.page || row.naming || row.empty || row.header || row.apart === "whose" || (row.does && !row.apart)))) return;
+      if (!row || (!row.leads && (row.page || row.naming || row.header || row.apart === "whose" || (row.does && !row.apart)))) return;
       event.preventDefault();
       on.menu(where, row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
     });

@@ -3,5 +3,11 @@
 address=${GURI_URL:-${RENDER_EXTERNAL_URL:-${RAILWAY_PUBLIC_DOMAIN:+https://$RAILWAY_PUBLIC_DOMAIN}}}
 if [ "$address" ]; then export GURI_URL="$address"; else unset GURI_URL; fi
 export GURI_LISTEN="0.0.0.0:${PORT:-4821}"
-export GURI_PROXIED=1 # everybody comes from the address of the platform
+# Everybody comes from the address of the platform, and each one says the one of the client in a header of its own. The last
+# address of its X-Forwarded-For can be one of its proxies.
+if [ ! "$GURI_PROXIED" ]; then
+  if [ "$RENDER" ]; then export GURI_PROXIED=cf-connecting-ip
+  elif [ "$RAILWAY_ENVIRONMENT_ID" ]; then export GURI_PROXIED=x-real-ip
+  fi
+fi
 exec guri gateway --dir /data

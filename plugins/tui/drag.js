@@ -55,7 +55,7 @@ export function createDrag({ navigation }) {
         return;
       }
       if (isFavorite && below?.row?.apart !== "favorite") {
-        dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
+        dragged = { ...taken, isOut: Boolean(place) && !place.ids?.includes("favorites") };
         return;
       }
       const indexOf = (one) => taken.where === "center" ? one.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === one.id); // Favorites can have come over it
@@ -100,7 +100,8 @@ export function createDrag({ navigation }) {
       if (where !== "center" && !tall && over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over }); // before Favorites goes away, which changes the numbers of the rows
       if (!this.cancel()) return false;
       if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });
-      else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);      return true;
+      else if (where === "center") (places || over !== index) && navigation.center.move(id, over, at);
+      return true;
     },
   };
 }

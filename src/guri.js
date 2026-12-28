@@ -38,6 +38,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
+import { createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
@@ -90,6 +91,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
  *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done. A person ends no turn, so theirs counts at once, and only it changes a chat between people.
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
+ *   - `added`: comes with a `system` text. The person that somebody added to the channel.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
@@ -131,6 +133,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ from: number, waits: number[], anyway?: number, to?: string, offered?: string }} [task]
  * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
  * @property {import("./chats.js").End} [end]
+ * @property {string} [added]
  * @property {number} [from]
  */
 
@@ -277,10 +280,10 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
- * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
+ * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines. One with `choices` is one of them.
  * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
  * With `save: true` the path answers a Response with the bytes of a file and its name in content-disposition, and the screen saves it in the downloads of the person.
- * @typedef {{ title: string, path?: string, open?: string | true, save?: boolean, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * @typedef {{ title: string, path?: string, open?: string | true, save?: boolean, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long", choices?: { value: string, title: string }[] }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -385,6 +388,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.members = createMembers(this);
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);

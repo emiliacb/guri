@@ -1,5 +1,5 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, placeBefore, renamesHere } from "guri/ui";
+import { addressOf, placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
@@ -113,7 +113,17 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.follow(to);
     },
     write: writing.start,
-    done: () => center.show("preview"),
+    async done() {
+      const { channel } = app.state;
+      if (!await writing.save(center.shown().page.text) || app.state.channel !== channel) return redraw(); // it stays written, or another thing is seen
+      center.show("preview");
+      redraw();
+    },
+    cancel() {
+      writing.cancel(center.shown().page.text);
+      center.show("preview");
+      redraw();
+    },
   };
 
   return {
@@ -168,10 +178,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         titles.isWide = isWide;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
         return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, room, isClosed, read: at, was: titles.was,
-          retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
+          retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }) });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
-      if (view.kind === "profile") return profileTree(app, view);
+      if (view.kind === "profile") return profileTree(app, view, center.chosen());
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
     /** The row of the titles that has to be seen in their list. */

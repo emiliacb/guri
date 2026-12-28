@@ -16,6 +16,17 @@ function wayTo(pages, channel) {
   return way;
 }
 
+/** The pages without the ones in `away`: what is inside one goes to its place. The first one stays. */
+export function pagesOut([first, ...pages], away) {
+  const over = []; // the depths of the ones away that the next page can be inside of
+  return first ? [first, ...pages.flatMap((page) => {
+    while (over.length && page.depth <= over.at(-1)) over.pop();
+    const depth = page.depth - over.length;
+    if (away.includes(page.channel)) over.push(page.depth);
+    return away.includes(page.channel) ? [] : [{ ...page, depth }];
+  })] : [];
+}
+
 /** The page that the field is for: the one that it renames, or after all that is inside the one that gets another. */
 function withField(rows, naming) {
   if (!naming) return rows;
