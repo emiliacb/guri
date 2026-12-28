@@ -331,8 +331,8 @@ export function createChats(guri) {
     checkChain(asked);
     const say = (author, said) => guri.dispatch({ channel, author, content: { text: said, sent: true, quiet: true, asked } });
     const row = say(who.bot, text);
-    const only = `${text}\n\n[Added by guri: you are stopped. Answer only this, in words and without using tools. What you were doing goes on later]`;
-    const { text: answer } = await guri.ask(agent, channel, [{ ...row, asks: true, starter: who.starter, host: guri.chats.hostOf(channel), content: { text: only } }], who.signal);
+    const added = "you are stopped. Answer only this, in words and without using tools. What you were doing goes on later";
+    const { text: answer } = await guri.ask(agent, channel, [{ ...row, asks: true, starter: who.starter, host: guri.chats.hostOf(channel), content: { text, added } }], who.signal);
     who.signal?.throwIfAborted();
     if (!answer) throw new Error(`${agent} did not answer in words`);
     say(agent, answer);
