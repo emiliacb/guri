@@ -29,13 +29,13 @@ export function createOffers(guri) {
   const hearers = () => [...guri.paths.values()].filter(({ path, plugin }) => HEARD.test(path) && guri.plugins.comesWithGuri(plugin));
   const peopleIn = (path) => guri.agents().filter(({ name, model, password }) => !model && password && guri.isIn(name, path)).map(({ name }) => name);
 
-  /** The message with which each person of a channel turned a plugin on, if it is still on. What somebody said before they lost their access does not count: who has their name after is somebody else. */
+  /** The message with which each person of a channel turned a plugin on, if it is still on. What somebody said before they lost their access does not count: who has their name after is somebody else. Nor what they said before they became a guest or stopped being one: leave() cannot write it where it is closed. */
   function yesesIn(channel, plugin, all = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel)) {
     const said = all.filter(({ content }) => content.hears === plugin);
     if (!said.length) return [];
     return peopleIn(guri.channelPath(channel)).flatMap((name) => {
       const last = said.findLast(({ author }) => author === name);
-      return last?.content.on && last.at >= guri.sessions.accessOf(name).since ? [last] : [];
+      return last?.content.on && last.at >= Math.max(guri.sessions.accessOf(name).since, guri.people.guestAt(name)) ? [last] : [];
     });
   }
 
@@ -44,7 +44,7 @@ export function createOffers(guri) {
     const yeses = yesesIn(channel, plugin);
     if (!yeses.length) return undefined;
     const path = guri.channelPath(channel);
-    const isAlone = guri.pair(path)?.some(({ model, password }) => !model && !password); // the other one lost their access
+    const isAlone = guri.pair(path)?.some(({ name, model, password }) => !model && (!password || guri.people.isGuest(name))); // the other one cannot read it anymore
     return !isAlone && yeses.length === peopleIn(path).length ? Math.max(...yeses.map(({ id }) => id)) : undefined;
   }
 
@@ -74,7 +74,8 @@ export function createOffers(guri) {
     const { goal } = offer;
     const { person } = who;
     const mine = offer.to === person;
-    const other = mine ? guri.pair(path)?.find(({ name, model }) => !model && name !== person)?.name ?? (isPerson ? author : person) : offer.to;
+    const asks = guri.pair(path)?.find(({ name, model }) => !model && name !== person)?.name ?? (isPerson ? author : person);
+    const other = !mine ? offer.to : guri.people.isGuest(asks) ? person : asks; // a guest is in no chat with another person
     if (![...peopleIn(path), ...guri.botsIn(path)].includes(other) && !canAsk(offer.offered, person, path, other)) throw new Fatal(`${other} is not in this conversation anymore`, 409);
     const bots = guri.agent(other).model ? [other] : [];
     guri.sessions.needOpen(who, bots);
@@ -164,7 +165,7 @@ export function createOffers(guri) {
 
     /** A person is not in some channels anymore, or in none: what they let plugins hear there is offered to nobody, and in the channels that they left they have to turn it on again if they come back. */
     leave(person, channels) {
-      const theirs = guri.find("m.content ->> '$.hears' IS NOT NULL").filter(({ author, channel }) => author === person && (!channels || channels.includes(channel)));
+      const theirs = guri.find("m.content ->> '$.hears' IS NOT NULL").filter(({ author, channel, content }) => author === person && !content.closed && (!channels || channels.includes(channel)));
       for (const channel of new Set(theirs.map((one) => one.channel))) withdraw(channel);
       if (!channels) return; // yesesIn() does not count what they said before they lost their access
       const last = new Map(theirs.map((one) => [`${one.channel} ${one.content.hears}`, one]));
