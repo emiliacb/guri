@@ -1,5 +1,5 @@
 /**
- * The work of the bots: what the loop of a turn, in loop.js, asks for: the next step from the provider, and each tool. All of it is saved here. guri.js says
+ * The work of the bots: what the loop of a turn, in loop.js, asks for: the next step from the provider, and each tool. All of it is saved here. types.js says
  * what a message, a State and a Work are, and turns.js what comes next.
  */
 import { heardAlone } from "./alone.js";

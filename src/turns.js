@@ -1,5 +1,5 @@
 /**
- * What each bot has read in each channel and what it does next there, computed from the messages. guri.js says what a State, a Seen and a Work are.
+ * What each bot has read in each channel and what it does next there, computed from the messages. types.js says what a State, a Seen and a Work are.
  * Pure functions: they never change what they receive.
  */
 const MAX_TURNS = 200; // finished turns a bot keeps in memory

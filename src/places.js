@@ -34,6 +34,8 @@ export function wrongName(name, of = "channel", isFirst = false) {
 /** The same of each level of a path. */
 export const wrongPath = (path, isPage = false) => path.split("/").map((name, i) => wrongName(name, isPage && i ? "page" : "channel", !i)).find(Boolean);
 export const isPath = (path) => !wrongPath(path);
+/** "/" is above every first level. */
+export const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
 /** An é can be one character or two, and a name is always written with one. */
 export const whole = (name) => name.normalize("NFC");
 const folded = (name) => name.normalize("NFKC").toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, "").replaceAll("ς", "σ").replaceAll("ı", "i").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').normalize("NFC");

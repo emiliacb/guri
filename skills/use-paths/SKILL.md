@@ -151,7 +151,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | chat/read, chat/summary | plugin | channels; opening, last, key, text. The last messages of those chats and the one that opened each, of the ones with an agent that who asks can read, and keeping there the sentence that says what the chat does |
 | model/read | code | model, line, said. What a line that the program of a whole turn wrote says |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
-| agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/guri.js says what they return |
+| agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/types.js says what they return |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as the guide make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
