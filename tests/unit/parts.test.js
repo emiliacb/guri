@@ -268,5 +268,5 @@ test("the options of the conversation on the screen are of no side", () => {
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
   expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Agents", "Put all as at first"]]);
-  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Settings", "Log out"]);
 });

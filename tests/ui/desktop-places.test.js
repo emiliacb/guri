@@ -212,15 +212,20 @@ if (findProgram()) {
     await isThere("right", "Agents");
   });
 
-  test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
+  test("the settings put each part at the left, at the right or hide it", async () => {
+    const where = () => { const { left, right, hidden } = guri.config.sidebars.emilia.places ?? { left: [["channels"]] }; return Object.entries({ left, right, hidden }).find(([, groups]) => groups?.flat().includes("channels"))[0]; };
     await press("me");
+    await press("Settings");
     await press("Sidebars");
-    await press("Channels: Right");
-    await isThere("right", "Channels");
-    await press("Channels: Hidden");
-    await until(() => !sides().flat(2).includes("Channels"));
-    await press("Put all as at first");
-    await isThere("left", "Channels");
+    for (const [title, side] of [["Right", "right"], ["Hidden", "hidden"]]) {
+      await press("Choose: Channels");
+      await press(title);
+      await until(() => where() === side, where);
+    }
+    await press("Put back: Put all as at first");
+    await press("Put back");
+    await until(() => where() === "left", where);
     await key("escape");
+    await isThere("left", "Channels");
   });
 }
