@@ -455,7 +455,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     side.id = row?.id; // it can change place now
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
-      else if (key === "ctrl+r" && row && canRename(row)) retitled(row.id) || askName(where, row.id);
+      else if (key === "ctrl+r" && row) options(where, row.id).flat().find(({ is }) => is === "rename")?.run();
     } else if (key === "tab") enter(where === "left" ? "right" : "left");
     else if (!row) return leave();
     else if (held) {
