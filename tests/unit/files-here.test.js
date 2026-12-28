@@ -2,11 +2,12 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { folderOf } from "../../plugins/files/folder.js";
 import { serve } from "../../src/server.js";
 import { at, openBoat, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { client, close, newPort, openGuri, until } from "../setup.js";
+
+const { folderOf } = await import("../../plugins/files/folder.js"); // only after guri, which says where its own package is
 
 setDefaultTimeout(20_000); // each one starts computers and programs
 let boat;
@@ -38,7 +39,7 @@ async function start() {
 const whoOf = (person) => ({ ...at(guri, "guri", "terminal", person), host: "boat" });
 const runs = (command, person = "emilia") => guri.call("bash/run", { command }, whoOf(person));
 const share = (path, person = "emilia") => guri.call("file/share", { path }, whoOf(person));
-const rows = async (screen) => (await screen.ask("GET /files")).rows.filter(({ actions }) => actions);
+const rows = async (screen) => (await screen.ask("GET /files/tree")).rows;
 const fileOf = (screen, { id }) => screen.raw(`GET /files/${id}/file`);
 /** What is in the folder of the shared files, whoever it is of. */
 const kept = () => existsSync(join(guri.dir, "files")) ? readdirSync(join(guri.dir, "files"), { recursive: true }).filter((name) => name.includes("/")) : [];
@@ -59,7 +60,7 @@ test("without a bucket a shared file is of its person only, and comes as a downl
   expect(await rows(ana)).toEqual([]);
   expect((await fileOf(ana, row)).status).toBe(404);
   expect((await fileOf(client(guri), row)).status).toBe(401);
-  await ana.ask(`DELETE /files/${row.id}`);
+  await expect(ana.ask(`DELETE /files/${row.id}`)).rejects.toThrow("no file");
   await expect(emilia.ask(`POST /files/${row.id}/open`)).rejects.toThrow("no file");
   for (const id of ["..%2F..%2Ffiles.key", "0".repeat(16)]) expect((await fileOf(emilia, { id })).status).toBe(404);
 

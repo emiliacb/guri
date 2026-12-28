@@ -21,7 +21,7 @@ const logins = new Set();
 /** @type {Map<string, Promise<object>>} by the token that each one spends */
 const refreshing = new Map();
 
-const isOf = (login, who, server) => login.dir === who.dir && login.person === who.person && login.server.name === server.name;
+const isOf = (login, who, server) => login.dir === who.dir && login.person === who.person && login.server.removed === server.removed && login.server.name === server.name;
 export const forgetLogin = (who, server) => { for (const login of logins) if (isOf(login, who, server)) logins.delete(login); };
 const waitFor = (login, url) => waiting(`${login.person} has to log in to the MCP server ${login.server.name}, in their browser: ${url}/mcp/login/${login.id} . The link lasts ${LOGIN_MS / 60_000} minutes and is only for ${login.person}`);
 

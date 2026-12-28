@@ -106,7 +106,7 @@ export function createPaths(guri) {
     const isHeard = heardAlone(guri, { bot, channel }, work.rows);
     const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
       .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
-      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
+      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)) && row.at >= guri.sessions.sinceOf(row.path));
 
     return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
   }
@@ -152,7 +152,7 @@ export function createPaths(guri) {
   /** A message that who asks can read. */
   const messageOf = (id, who) => {
     const [message] = guri.find("m.id = ?", Number(id));
-    if (!message?.content.text) throw new Fatal("there is no message with that id", 404);
+    if (!message?.content.text || message.at < guri.sessions.sinceOf(message.path, personOf(who))) throw new Fatal("there is no message with that id", 404);
     channelOf(message.channel, who);
     return message;
   };

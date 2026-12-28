@@ -24,7 +24,7 @@ const whatOf = ({ url, command }) => url ?? command.join(" ");
 
 /** GET /mcp/servers */
 export function list(_, who) {
-  const servers = serversOf(who.dir, personOf(who)).map((server) => ({ name: server.name, what: whatOf(server), open: isOpen(who, server) }));
+  const servers = serversOf(who.dir, personOf(who), who.removed).map((server) => ({ name: server.name, what: whatOf(server), open: isOpen(who, server) }));
   const lines = servers.map(({ name, what, open }) => `${name}: ${what}${open ? " (open)" : ""}`);
   return { servers, text: [lines.join("\n") || "There are no MCP servers.", ...(who.tool ? [HELP] : [])].join("\n\n") };
 }
@@ -34,7 +34,7 @@ export const reset = ({ owner }, { dir }) => keepOnly(dir, owner);
 
 /** GET /mcp/keys, what a person gave to their servers */
 export async function keys(_, who) {
-  const servers = serversOf(who.dir, who.person).filter(({ key, url }) => key || url);
+  const servers = serversOf(who.dir, who.person, who.removed).filter(({ key, url }) => key || url);
   return { options: (await Promise.all(servers.map((server) => optionOf(who, server)))).filter(Boolean) };
 }
 
@@ -61,7 +61,7 @@ export async function add(input, who) {
 
 /** DELETE /mcp/servers/:server */
 export async function remove({ server: name }, who) {
-  const server = find(who.dir, personOf(who, true), name);
+  const server = find(who, personOf(who, true), name);
   await drop(who, server);
   return { text: `Removed ${name}.` };
 }
@@ -73,7 +73,7 @@ const describe = ({ name, description, inputSchema, annotations }, whole) => who
 /** GET /mcp/servers/:server/tools */
 export async function tools({ server: name, tool, words = "" }, asker) {
   const who = { ...asker, person: personOf(asker) };
-  const server = find(who.dir, who.person, name);
+  const server = find(who, who.person, name);
   const wanted = String(words).toLowerCase().split(/\s+/).filter(Boolean);
   const text = await use(who, server, async (client, options) => {
     const { tools: all } = await client.listTools(undefined, { ...options, cacheMode: "refresh" });
@@ -100,7 +100,7 @@ function textOf({ content = [], structuredContent }) {
 /** POST /mcp/servers/:server/tools/:tool */
 export async function run({ server: name, tool, input = {} }, asker) {
   const who = { ...asker, person: personOf(asker) };
-  const server = find(who.dir, who.person, name);
+  const server = find(who, who.person, name);
   const given = typeof input === "string" ? JSON.parse(input) : input;
   let failed;
   const answer = await use(who, server, async (client, options) => {

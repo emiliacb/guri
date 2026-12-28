@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { isIPv6 } from "node:net";
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
+import { emptyState, reduce } from "./turns.js";
 import { seal, unseal } from "./vault.js";
 
 const SESSION_MS = 30 * 24 * 3_600_000; // without being used
@@ -37,6 +38,7 @@ function laneOf(address) {
 }
 
 export class Sessions {
+  #access = new WeakMap();
   /** @type {Map<string, { times: number, until: number }>} the wrong passwords of each open session and of all the guests, and until when they wait */
   waits = new Map();
   /** @type {Map<string, number>} how many times each person lost their access since the gateway opened */
@@ -278,9 +280,37 @@ export class Sessions {
    * @returns {{ removed?: number, since: number }} in milliseconds. `since` is Infinity while nobody has it
    */
   accessOf(name) {
-    const log = name ? this.guri.logOf("agents", name) : [];
-    const lost = log.findLastIndex(({ was }) => was.access);
-    return lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity };
+    const everybody = this.guri.everybody(); // another one after any write to agents
+    const kept = this.#access.get(everybody) ?? new Map();
+    this.#access.set(everybody, kept);
+    if (!kept.has(name)) {
+      const log = name ? this.guri.logOf("agents", name) : [];
+      const lost = log.findLastIndex(({ was }) => was.access);
+      kept.set(name, lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity });
+    }
+    return kept.get(name);
+  }
+
+  /** When the people of a private conversation got their names, or only `reader`: what is older there is of who had a name before. 0 for any other channel. */
+  sinceOf(path, reader) {
+    const people = (this.guri.pair(path) ?? []).filter(({ name, model }) => !model && (!reader || name === reader));
+    return Math.max(0, ...people.map(({ name }) => this.accessOf(name).since));
+  }
+
+  /** Whether a chat inside a private conversation began after `name` got theirs. */
+  isTheirs(path, name) {
+    const since = path.split("/").length > 2 && this.sinceOf(path, name);
+    if (!since) return true;
+    const [first] = this.guri.sql("SELECT at FROM messages WHERE channel = (SELECT id FROM channels WHERE path = ?) ORDER BY id LIMIT 1", path);
+    return !first || first.at >= since;
+  }
+
+  /** reduce() of turns.js, without what is of who had a name before, also what a bot already knew when the name changed hands. */
+  reduced(state, row) {
+    const since = this.sinceOf(row.path);
+    if (since === Infinity) return reduce(state, row); // while nobody has the name, what runs still has to end
+    if (row.at < since) return state;
+    return reduce((state.since ?? 0) === since ? state : { ...emptyState(state.bot, state.channel), since }, row);
   }
 
   /** Takes away the access of a person. What they wrote and the channels they are in stay, and what the bots do for them stops. */
@@ -296,6 +326,7 @@ export class Sessions {
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
+    for (const [path, { only }] of Object.entries(guri.config.channels)) if (only === name) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ?2 AND channel IN (SELECT id FROM channels WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')", path, name);
     guri.offers.leave(name);
     guri.people.stopFor(name, by);
     guri.pump(); // what waited ends now, as attend() in work.js says

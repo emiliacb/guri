@@ -79,9 +79,9 @@ export const loginPaths = (guri) => ({
     needWay(guri, login, who);
     return guri.logins.open(login);
   } },
-  "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, their role, and since when, so what a plugin let them have before that ends", run: ({ name }) => {
+  "person/access": { by: "plugin", params: ["name"], help: "whether a person can log in, their role, since when, and when the name was last taken from somebody, so what a plugin let them have before that ends", run: ({ name }) => {
     const access = name === guri.owner() || Boolean(guri.agent(name)?.password);
-    return { access, role: guri.people.roleOf(name), since: access ? guri.accessSince(name) : 0 };
+    return { access, role: guri.people.roleOf(name), since: access ? guri.accessSince(name) : 0, removed: guri.sessions.accessOf(name).removed };
   } },
   "person/removed": { help: "what ends when a person loses their access, gets a new password or becomes a guest. A plugin that replaces it adds its own to what `before` does", run: () => {} },
 });

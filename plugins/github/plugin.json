@@ -1,5 +1,5 @@
 {
-  "about": { "title": "GitHub", "help": "A GitHub App of its own for each agent", "uses": ["GET /agents", "secret/read", "secret/save", "view/refresh"], "loses": "The agents that you connected to GitHub go back to the login of the computer: what they do there will have your name, and they can reach everything that you can." },
+  "about": { "title": "GitHub", "help": "A GitHub App of its own for each agent", "uses": ["GET /agents", "person/access", "secret/read", "secret/save", "view/refresh"], "loses": "The agents that you connected to GitHub go back to the login of the computer: what they do there will have your name, and they can reach everything that you can." },
   "github/reset": { "function": "reset", "help": "forget the apps of the agents that are gone, when guri starts from zero" },
   "GET /github/apps/:agent": { "function": "options", "by": "owner", "settings": "agent", "params": ["agent"], "help": "what an agent has in GitHub" },
   "POST /github/apps/:agent": { "function": "connect", "by": "owner", "params": ["agent", "organization?"], "help": "connect an agent to GitHub: get the link that makes its app, once and for an hour" },

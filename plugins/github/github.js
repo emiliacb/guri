@@ -4,7 +4,7 @@
  */
 import { Fatal } from "guri";
 import { end } from "./access.js";
-import { appOf, installLink, keepApps, nameOf, saveApp, saveKey } from "./apps.js";
+import { appOf, installLink, keepApps, nameOf, personKey, saveApp, saveKey } from "./apps.js";
 import { NO_ADDRESS } from "./connect.js";
 
 export { choose, environment, status } from "./access.js";
@@ -23,11 +23,12 @@ export async function options({ agent }, { dir, url, call, person: owner }) {
     change: { path: "POST /github/apps/:agent", input: { agent } },
   }] };
   const people = (await call("GET /agents")).filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
+  const keys = await Promise.all(people.map(async (name) => personKey(name, (await call("person/access", { name })).removed)));
   return { options: [
     { name: "app", type: "text", title: "Its app", help: `In the account of ${app.owner.login}`, value: nameOf(app) },
     { name: "repositories", type: "text", title: "Its repositories in GitHub", help: "Open this address to choose them", value: installLink(dir, app) },
-    ...people.map((name) => {
-      const on = Boolean(app.people?.includes(name));
+    ...people.map((name, i) => {
+      const on = Boolean(app.people?.includes(keys[i]));
       const change = { path: "PUT /github/apps/:agent/people/:person", input: { agent, person: name }, field: "on" };
       return { name: `people.${name}`, type: "switch", title: `Let @${name} make it use GitHub`, help: `When @${name} asks @${agent} for something, in any channel`, value: on, change, confirm: on ? undefined : `@${name} will be able to make @${agent} read and change every repository of its app` };
     }),
@@ -48,8 +49,9 @@ export async function share({ agent, person: name, on }, who) {
   const agents = await who.call("GET /agents");
   if (!agents.some((one) => one.name === name && !one.model)) throw new Fatal(`there is no person called ${name}`, 404);
   if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
-  const others = (app.people ?? []).filter((one) => one !== name);
-  saveApp(who.dir, agent, { ...app, people: on ? [...others, name] : others });
+  const { removed } = await who.call("person/access", { name });
+  const others = (app.people ?? []).filter((one) => one.split("/")[0] !== name);
+  saveApp(who.dir, agent, { ...app, people: on ? [...others, personKey(name, removed)] : others });
   if (!on) await end(who, agent, name);
   await who.call("view/refresh", { path: "GET /settings" });
   return { text: `@${name} ${on ? "can" : "cannot"} make @${agent} use GitHub${on ? "" : " anymore"}.` };
