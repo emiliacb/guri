@@ -42,16 +42,18 @@ async function drag(name, to) {
   const start = await boxOf(name);
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y - 8 });
-  await mouse("mouseMoved", { ...start, y: to });
-  await mouse("mouseReleased", { ...start, y: to });
+  await still(); // Favorites comes over them
+  const there = { ...start, y: await to() };
+  await mouse("mouseMoved", there);
+  await mouse("mouseReleased", there);
 }
 const titleAt = () => value(`(({ top, height }) => top + height / 2)(document.querySelector("#left .part-top:has([aria-label='Direct messages'])").getBoundingClientRect())`);
 
 test("in the page the last conversation goes first, and the one that is dragged stays until the next message", async () => {
   await shows("direct", "guri,ana,helper");
-  await drag("helper", (await boxOf("guri")).y - 6);
+  await drag("helper", async () => (await boxOf("guri")).y - 6);
   await shows("direct", "helper,guri,ana");
-  await drag("ana", await titleAt());
+  await drag("ana", titleAt);
   await shows("direct", "ana,helper,guri");
   expect(order()).toBe("ana helper guri");
   say("guri");
@@ -92,9 +94,11 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   })()`);
   async function carry(from, to, by = 0) {
     await still();
-    const [start, end] = [await from(), await to()];
+    const start = await from();
     await mouse("mousePressed", start);
     await mouse("mouseMoved", { x: start.x, y: start.y - 8 });
+    await still();
+    const end = await to();
     await mouse("mouseMoved", { ...end, y: end.y + by });
     await Bun.sleep(300);
     return { ...end, y: end.y + by };
