@@ -5,16 +5,19 @@ import { createDrawn } from "./embeds.js";
 
 const NEAR = 1_000; // pixels out of the screen
 const KEPT = 30; // previews whose pictures nothing on the page shows
+const MORE = 10; // how many arrive before it is looked at again, which goes through the whole page
 const VIDEO = /\.(?:mp4|m4v|webm|mov)(?:[?#]|$)/i; // one that looks like a video has its space before, as a picture
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const stills = new Map(); // by the address of a still picture, the one that moves, which takes its place when it is pressed
+const stills = new Map(); // by the address of a still picture, what gives the one that moves, which takes its place when it is pressed
 
-addEventListener("click", (event) => {
+addEventListener("click", async (event) => {
   const [image] = event.composedPath();
-  const moves = stills.get(image.src);
-  if (!moves) return;
+  const find = stills.get(image.src);
+  if (!find) return;
   event.preventDefault(); // it does not follow its link yet
   event.stopPropagation();
+  const moves = await find();
+  if (!moves) return;
   image.src = moves;
   image.classList.remove("still");
   image.removeAttribute("title");
@@ -35,6 +38,9 @@ export function createPagePreviews(app) {
 function create(app) {
   const pictures = new Set(); // the addresses of what arrived, and the only ones that are loaded
   const arrived = new Map(); // by the address of a preview, the ones of its pictures
+  const moving = new Map(); // by the address of a still picture, the one that moves
+  const written = new Set(); // the previews of the field of a page, which remembers the addresses of their pictures until it is closed
+  let most = KEPT;
   let cards; // what Rubric draws, which remembers each card
   function keep(type, data) {
     const address = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
@@ -43,11 +49,11 @@ function create(app) {
   }
   /** Lets go the pictures that nothing shows since longer ago. Their previews are asked for again when they are seen. */
   function release() {
-    if (arrived.size <= KEPT) return;
+    if (arrived.size <= most) return;
     const shown = new Set(imagesIn(document));
     const unseen = [];
     for (const [address, all] of [...arrived]) {
-      if (!all.some((one) => shown.has(one))) {
+      if (!written.has(address) && !all.some((one) => shown.has(one))) {
         unseen.push([address, all]);
         continue;
       }
@@ -60,10 +66,11 @@ function create(app) {
       cards = undefined;
       for (const one of all) {
         pictures.delete(one);
-        stills.delete(one);
+        moving.delete(one);
         URL.revokeObjectURL(one);
       }
     }
+    most = arrived.size + MORE;
   }
 
   const previews = createPreviews(app, {
@@ -75,7 +82,8 @@ function create(app) {
       if (still && calm.matches) {
         const moves = address;
         address = keep("image/webp", still);
-        stills.set(address, moves);
+        moving.set(address, moves);
+        stills.set(address, async () => moving.get((await previews.ask(of))?.picture)); // a message that is kept out of the page can show a still whose pictures were let go
         all.push(address);
       }
       release(); // before this one is among them, as nothing shows it yet
@@ -85,17 +93,21 @@ function create(app) {
   });
   /** What createEditor() needs to show them, and to complete the links. */
   const options = {
-    request(_, path) {
-      const marked = markChosen(app, path);
-      if (marked) return marked;
-      const [words, embed] = [wordsAsked(path), embedAsked(path)];
-      if (embed !== undefined) return Promise.resolve({ title: embed, isDrawn: true });
-      if (words !== undefined) return completeLink(app, words);
-      return previews.ask(addressIn(path)).then((card) => card?.plays ? { ...card, isDrawn: true } : card); // Rubric has no player
-    },
+    request: (_, path) => ask(path),
     picture: (address) => pictures.has(address) ? address : null,
     drawn: (path) => drawnOf(path),
   };
+
+  function ask(path, isWritten) {
+    const marked = markChosen(app, path);
+    if (marked) return marked;
+    const [words, embed] = [wordsAsked(path), embedAsked(path)];
+    if (embed !== undefined) return Promise.resolve({ title: embed, isDrawn: true });
+    if (words !== undefined) return completeLink(app, words);
+    const address = addressIn(path);
+    if (isWritten) written.add(address);
+    return previews.ask(address).then((card) => card?.plays ? { ...card, isDrawn: true } : card); // Rubric has no player
+  }
 
   function link(node, words) {
     node.classList.remove("rubric");
@@ -144,7 +156,9 @@ function create(app) {
   const all = {
     options,
     /** Of the field of a page. */
-    inPage: { ...options, drawn: (path) => drawnOf(path, { inPage: true }) },
+    inPage: { ...options, request: (_, path) => ask(path, true), drawn: (path) => drawnOf(path, { inPage: true }) },
+    /** That field was closed. */
+    leavePage: () => written.clear(),
     /** Goes to a page, from what is shown of another one. */
     follow: (_link) => {},
     update: () => drawn.update(),

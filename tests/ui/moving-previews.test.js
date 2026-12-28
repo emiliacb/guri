@@ -45,6 +45,26 @@ test("for who asked for less motion it is still until it is pressed, and the pre
   expect((await cdp("Target.getTargets")).targetInfos.filter(({ type }) => type === "page")).toHaveLength(pages);
 });
 
+test("one that comes back after many others is still played by a press, and not each picture walks the page", async () => {
+  say(`![a turtle](${at("/file/moving.gif?turtle")})`);
+  const STILL = 'document.querySelector(".message .preview img.still")';
+  await shows(`${STILL}?.title`, "Press to play");
+  await value(`(() => { window.turtle = ${STILL}; window.walks = 0; const all = document.querySelectorAll; document.querySelectorAll = function (what) { if (what === "*") walks++; return all.call(this, what); }; })()`);
+  const toEnd = () => value('((scroll) => { scroll.scrollTop = scroll.scrollHeight; })(document.querySelector("#scroll"))');
+  for (let i = 0; i < 60; i++) {
+    if (i % 3 === 0) await toEnd();
+    say(`![${i}](${at(`/file/16-9.png?after${i}`)})`);
+    if (i % 3 === 2) await shows('Boolean([...document.querySelectorAll(".message .preview img")].at(-1)?.src.startsWith("blob:")) && !document.querySelector(".message .waits")', true);
+  }
+  await until(() => value("!turtle.isConnected"), "it is out of the page");
+  expect(await value("walks")).toBeLessThan(10);
+  await value('delete document.querySelectorAll, document.querySelector("#scroll").scrollTop = 0, true');
+  await shows("turtle.isConnected", true);
+  await click(".message .preview img.still");
+  await shows('[turtle.title, turtle.className.includes("still"), turtle.complete && turtle.naturalWidth > 0]', ["", false, true]);
+  await value('document.querySelector("#latest").click()');
+});
+
 test("a video has the controls of the browser, and nothing of it is read before it is played", async () => {
   say(`![a clip](${at("/file/clip.webm")})`);
   const VIDEO = 'document.querySelector(".message .preview video")';

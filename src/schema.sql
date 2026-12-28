@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "I will send it", "offer": {"to": "ana", "goal": "The contract is sent"}}
   --                                                             a task that a plugin or an agent offers there. With "answer", who accepted it or
   --                                                             dismissed it, and the chat that was opened
-  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear the channel, or not. The last one counts
+  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear what they write in the channel and in the ones inside, or not. The last one counts, and without any they let it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
@@ -175,7 +175,7 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
--- What people let the plugins hear is asked for each time that something changes.
+-- What people turned on or off is asked for each time that something changes.
 CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
 
 -- Who was told in a channel that nothing can run for them is asked for with each message of a person to a bot.
