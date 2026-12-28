@@ -31,7 +31,7 @@ Write `@guri hello`. For the rest ask it in your own words, press `?` with nothi
 
 ## Before you invite somebody
 
-- **Whoever can write to a bot can make it run commands on the computer of the gateway as you.** Team, in the settings, has the links that invite and takes the access away
+- **Whoever is not a guest can make an agent run commands**, each one in an isolated computer of its own, and never on the one of the gateway. Team, in the settings, has the links that invite and takes the access away
 - It is plain HTTP and only answers on your computer. To open it to others, put TLS in front or keep it in a private network: [plugins/wui](plugins/wui/README.md) says how
 - Without a terminal, the first person is who opens the link that the gateway prints, or the one in `GURI_NAME` and `GURI_PASSWORD`
 

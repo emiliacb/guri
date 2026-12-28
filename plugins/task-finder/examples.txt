@@ -118,6 +118,33 @@ could you check the numbers in the third table
 can you turn on the alarm when you leave
 please book a table for six on Friday
 could you send Mike the login details
+you need to renew the insurance this week
+you need to call the bank about the card
+you need to upload the report before Friday
+you need to fix the broken link today
+you need to book a table for eight
+you need to talk to the accountant about the invoice
+you need to sign the form and send it back
+you need to get the keys from reception
+you need to order more toner for the office
+you need to find a plumber before the weekend
+you'll need to update the password tonight
+you have to submit the taxes by Monday
+you have to pick up the package at the post office
+you have to reply to the supplier today
+you have to get the quote for the new roof
+we need you to check the backup
+hey, you need to water the plants while I'm away
+you have to sign the contract today
+you have to send the designs to the client
+you have to cancel the hotel booking
+you have to print the labels before noon
+you have to update the price list
+you have to ask the bank for a new card
+you have to fix the sink this weekend
+you have to prepare the slides for Monday
+you have to book the venue for the dinner
+you have to order the cake today
 
 # asks es
 me mandás el contrato mañana?
@@ -266,6 +293,62 @@ te encargo las entradas para el recital
 avisales a los vecinos del corte de agua
 me pasás en limpio las notas?
 contratá el flete para el domingo
+tenés que pagar la luz antes del viernes
+tenés que llamar al seguro por el choque
+tenés que subir el informe hoy
+tenés que hablar con el contador por la factura
+tenés que reservar la cancha para el jueves
+tenés que arreglar el link roto de la web
+tenés que averiguar cuánto sale el envío
+tenés que pedir más tinta para la oficina
+che, tenés que buscar el paquete en el correo
+tenés que firmar el formulario y mandarlo
+tienes que renovar el dominio esta semana
+tienes que enviar el contrato al cliente
+tienes que llamar a la inmobiliaria mañana
+tienes que sacar el turno con el dentista
+tienes que comprar los pasajes antes del lunes
+hay que mandar la factura hoy, encargate
+Juan, hay que actualizar la planilla antes de las 5
+hay que llamar al plomero, lo hacés vos?
+hay que renovar el seguro, fijate por favor
+hay que pedir el presupuesto del techo, te ocupás?
+che, hay que sacar la basura
+hay que confirmar la reserva del hotel, podés?
+vas a tener que revisar el contrato
+acordate que hay que pagar el alquiler
+tenés que escribir el acta de la reunión
+tenés que pedir el comprobante al banco
+tenés que traer los papeles del auto mañana
+tenés que hacer la copia de las llaves
+tenés que medir el ambiente para el mueble
+tenés que elegir el proveedor esta semana
+tenés que devolver el taladro al vecino
+tenés que imprimir las entradas
+tenés que averiguar el horario del trámite
+tienes que pedir el comprobante al banco
+tienes que escribir el resumen para el jefe
+tienes que traer la documentación el martes
+tienes que devolver las llaves hoy
+hay que pedir el comprobante, te encargás?
+che, hay que devolver el taladro hoy
+che, hay que comprar lamparitas para el pasillo
+tienes que escanear el pasaporte y mandarlo
+tienes que medir la mesa antes de encargarla
+tienes que avisar al equipo del cambio de horario
+tienes que cargar la nafta antes del viaje
+tienes que revisar la propuesta esta tarde
+tienes que imprimir las etiquetas hoy
+che, hay que cambiar el filtro del aire
+che, hay que regar las plantas
+Sofi, hay que escanear los recibos hoy
+Martín, hay que publicar la nota antes del mediodía
+che, hay que avisar al cliente
+dale, hay que imprimir los carteles
+che, hay que cargar la tarjeta del estacionamiento
+vas a tener que llamar al banco
+che, hay que limpiar la pileta
+che, hay que mandar las medidas
 
 # asks mixed
 me mandás el invoice mañana?
@@ -312,6 +395,14 @@ podés subir el video al channel hoy?
 ask Juan por las llaves del office porfa
 mandale el brief al designer mañana
 can you hacer la transferencia today porfa
+you need to mandar el invoice hoy
+you need to chequear el server
+you have to pagar el hosting antes del lunes
+tenés que hacer el deploy tonight
+tenés que mandar el report al client
+tienes que renovar el subscription
+hay que fixear el bug del checkout, podés?
+tenés que bookear el meeting room
 
 # promises en
 I'll send you the report tonight
@@ -406,6 +497,22 @@ I'll write down the address for you
 I'm going to cancel the delivery tomorrow
 I'll mow the lawn on Sunday
 I'll fix the tap this weekend
+I will renew the insurance this week
+I will call the supplier about the order
+I will upload the report before Friday
+I will fix the broken link today
+I will book a table for eight
+I will get the keys from reception
+I will order more toner tomorrow
+I will get the quote for the new roof
+I will send the minutes after the meeting
+I will check the backup tonight
+I will find a plumber before the weekend
+I'll get the signatures by Wednesday
+I'll find out the delivery date and tell you
+I'm going to renew the domain tonight
+I'm going to talk to the accountant about the invoice
+I'm gonna order the chairs today
 
 # promises es
 yo me encargo de la factura
@@ -527,6 +634,30 @@ te completo el formulario y te lo envío hoy
 mañana temprano voy al banco y pido el extracto
 me encargo del asado del domingo
 yo preparo los contratos para la reunión
+voy a renovar el seguro esta semana
+voy a llamar al contador por la factura
+voy a subir el informe antes del viernes
+voy a arreglar el link roto hoy
+voy a reservar la cancha para el jueves
+voy a averiguar cuánto sale el envío
+voy a pedir el presupuesto del techo
+voy a sacar los pasajes esta noche
+voy a revisar el contrato y te aviso
+voy a enviar la planilla al cliente
+voy a buscar el paquete en el correo
+yo voy a escribirle a la inmobiliaria
+voy a escribir el acta de la reunión
+voy a pedir el comprobante al banco
+voy a traer los papeles del auto mañana
+voy a devolver el taladro al vecino
+voy a imprimir las entradas hoy
+voy a elegir el proveedor esta semana
+voy a medir el ambiente para el mueble
+voy a redactar la propuesta hoy
+voy a grabar el video mañana
+voy a actualizar la lista de precios
+voy a configurar el router esta tarde
+voy a ordenar las facturas del mes
 
 # promises mixed
 mañana te mando el invoice
@@ -569,6 +700,12 @@ let me chequear el budget y te digo mañana
 el viernes te transfiero la plata del dinner
 le aviso al team que cambió el deadline
 voy a hacer el summary de la call today
+I will mandar el report mañana
+I will pagar el hosting hoy
+voy a chequear el server tonight
+voy a mandar el invoice al client
+voy a bookear el meeting room
+I'll averiguar el delivery date
 
 # no en
 thanks a lot!
@@ -822,6 +959,29 @@ I can't find my glasses anywhere
 traffic is awful this morning
 oh no, poor thing
 that makes sense
+you need to watch that series, it's amazing
+you need to try the ramen at that place
+you need to relax a bit
+you need to be patient with him
+you need to understand that it was not my fault
+you need to hear this song
+you don't need to bring anything
+you need to sleep more
+you have to taste this cake
+you have to be kidding me
+you have to see it to believe it
+you have to admit it was funny
+you have to be tired after that trip
+you'll need to get used to the cold
+I will be a bit delayed
+I will never get used to this heat
+I will miss this place
+I will be thinking about you
+I will be at home all afternoon
+I will probably have pizza
+I will see how it goes
+I'm going to be tired tomorrow
+I'm going to take a nap
 
 # no es
 gracias, genio!
@@ -1117,6 +1277,41 @@ no encuentro los anteojos
 me contó Sofi que se mudan
 uh, qué bajón
 tiene sentido
+tenés que estar agotada después del viaje
+tenés que estar contento con la noticia
+tenés que escuchar este disco
+tenés que conocer ese barrio
+tenés que ser paciente con él
+tenés que dormir más
+tenés que entender que no fue mi culpa
+no tenés que traer nada
+tienes que probar ese helado
+tienes que ver esa serie, es buenísima
+tienes que estar muy cansado
+tienes que relajarte un poco
+hay que ser muy valiente para eso
+hay que ver cómo llueve
+hay que tener paciencia
+no hay que preocuparse tanto
+hay que disfrutar mientras se pueda
+hay que reconocer que estuvo gracioso
+en ese país hay que pagar por todo
+voy a tener hambre más tarde
+voy a extrañar este lugar
+voy a ver cómo me siento
+voy a llegar tarde
+voy a comer una pizza
+tenés que sentir ese aroma
+tenés que vivir ahí para entenderlo
+tenés que ser muy ingenuo para creer eso
+tienes que ver cómo quedó, una belleza
+tienes que conocer a mi abuela
+hay que sufrir para entenderlo
+hay que vivir con eso
+che, hay que ver lo que es ese lugar
+tienes que estar harta de escucharlo
+tienes que descansar un poco
+tienes que oír lo que dijo el vecino
 
 # no mixed
 thanks genio!
@@ -1188,3 +1383,10 @@ me voy al after office
 qué random ese comentario
 I'm muerta de sueño
 estoy super busy hoy
+you need to ver esa movie
+tenés que estar re tired
+tenés que probar el cheesecake, it's amazing
+hay que ser brave para eso
+I will be en casa toda la tarde
+voy a estar offline un rato
+you have to escuchar este podcast

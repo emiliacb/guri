@@ -209,7 +209,7 @@ test("the password is never in a file, a message or a log", async () => {
 test("it says what is missing, and does not try again", async () => {
   start(undefined, { authserv: "", smtp: undefined });
   await until(() => logs.length);
-  expect(logs).toEqual(['email is off until the gateway opens again: "plugins.email" in config.json needs smtp, authserv']);
+  expect(logs).toEqual(['email is off until the gateway opens again: Email needs smtp, authserv: write them in its page of the settings']);
   expect(mail.logins).toBe(0);
 });
 

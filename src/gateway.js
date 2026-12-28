@@ -78,7 +78,7 @@ export function toChat(rows, finished, images) {
 }
 
 /**
- * Runs a program for a bot on this machine. It is what the path host/here/run does.
+ * Runs a program of a plugin on this machine, like the one that has the containers. Never one that a bot decides.
  * @param {Program} program
  * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}
@@ -278,6 +278,13 @@ export async function openGateway(guri, changeKey) {
   terminal.close();
   guri.keepKey = (key) => keepKey(guri.dir, key);
   guri.dropKey = () => dropKey(guri.dir);
+  guri.hasKey = async ({ name, env = "" }) => Boolean(guri.keys[name] || process.env[env] || await Bun.secrets.get({ service: "guri", name }).catch(() => null));
+  guri.setKey = async ({ name, env = "" }, value) => {
+    const place = { service: "guri", name };
+    try { await (value ? Bun.secrets.set({ ...place, value }) : Bun.secrets.delete(place)); } catch { return false; }
+    guri.keys[name] = value || (process.env[env] ?? "");
+    return true;
+  };
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   tellCopied(guri);

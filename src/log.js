@@ -8,8 +8,8 @@ import { compared, isChange, placesOf } from "./compare.js";
 /** The stop of a part of a change. */
 export const partId = (id, part) => `part ${id} ${part}`;
 
-/** @param {{ changes: any, choose: (id: any) => void, comparesTexts?: boolean }} options `changes` is what createChanges() has, `choose` takes the keys to a stop, and `comparesTexts` is whether the screen draws what changed in a text line by line */
-export function createLog({ changes, choose, comparesTexts }) {
+/** @param {{ changes: any, choose: (id: any) => void }} options `changes` is what createChanges() has, and `choose` takes the keys to a stop */
+export function createLog({ changes, choose }) {
   const unfolded = new Set(); // the changes that say what there was before
   const opened = new Set(); // the stops of their folded lines that are seen
   const known = new Map(); // by the change, because the screens ask at each key
@@ -29,7 +29,7 @@ export function createLog({ changes, choose, comparesTexts }) {
     /** What the screens draw, of kind `log`. In a row, `opens` is whether it says more, and `changes` what changed in its text while it is `open`: what compared() says, and the numbers of the folded parts that were opened. */
     shown(place, now) {
       const { log, error } = changes.of(place) ?? {};
-      const rows = changesOf(log ?? [], now, place.restore && withoutIds, comparesTexts).map(({ texts, ...one }) => {
+      const rows = changesOf(log ?? [], now, place.restore && withoutIds).map(({ texts, ...one }) => {
         const open = unfolded.has(one.id);
         return { ...one, open, opens: Boolean(texts || one.versions.length), changes: open && texts ? differences(one.id, texts) : undefined, restores: Boolean(open && place.restore && one.before) };
       });
