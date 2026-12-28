@@ -28,7 +28,10 @@ export async function options({ agent }, { dir, url, call, person: owner }) {
     change: { path: "POST /github/apps/:agent", input: { agent } },
   }] };
   const people = everybody.filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
-  const keys = await Promise.all(people.map(async (name) => personKey(name, (await call("person/access", { name })).removed)));
+  const keys = await Promise.all(people.map(async (name) => {
+    const { holder, removed } = await call("person/access", { name });
+    return personKey(holder, removed);
+  }));
   return { options: [
     { name: "app", type: "text", title: "Its app", help: `In the account of ${app.owner.login}`, value: nameOf(app) },
     { name: "repositories", type: "text", title: "Its repositories in GitHub", help: "Open this address to choose them", value: installLink(dir, app) },
@@ -55,9 +58,9 @@ export async function share({ agent, person: name, on }, who) {
   const called = callingOf(agents);
   if (!agents.some((one) => one.name === name && !one.model)) throw new Fatal(`there is no person called ${name}`, 404);
   if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
-  const { removed } = await who.call("person/access", { name });
-  const others = (app.people ?? []).filter((one) => one.split("/")[0] !== name);
-  saveApp(who.dir, agent, { ...app, people: on ? [...others, personKey(name, removed)] : others });
+  const { holder, removed } = await who.call("person/access", { name });
+  const others = (app.people ?? []).filter((one) => one.split("/")[0] !== holder);
+  saveApp(who.dir, agent, { ...app, people: on ? [...others, personKey(holder, removed)] : others });
   if (!on) await end(who, agent, name);
   await who.call("view/refresh", { path: "GET /settings" });
   return { text: `${called(name)} ${on ? "can" : "cannot"} make ${called(agent)} use GitHub${on ? "" : " anymore"}.` };

@@ -39,6 +39,7 @@ import { stickersPaths } from "./stickers.js";
 import { peoplePaths } from "./people.js";
 import { chatsPaths } from "./chats.js";
 import { askedIn } from "./turns.js";
+import { usernamePaths } from "./username.js";
 import { userName } from "./who.js";
 
 const PAGE = 500; // messages in one answer
@@ -225,7 +226,7 @@ export function createPaths(guri) {
       async run({ name: written, ...given }, who) {
         const name = nameOf(written);
         await guri.sessions.setPassword(name, given, who);
-        await guri.call("person/removed", { name }, who);
+        await guri.call("person/removed", { holder: guri.holderOf(name) }, who);
         return "Your password changed, your other sessions were closed and your computers disconnected. If you logged in with an account of another service, link it again.";
       },
     },
@@ -444,6 +445,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri),
     ...resetPaths(guri),
+    ...usernamePaths(guri),
     ...guidesPaths(guri),
     ...draftsPaths(guri),
     ...chatsPaths(guri),

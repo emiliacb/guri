@@ -10,7 +10,7 @@ import { BOT } from "./guri.js";
 import { RESET } from "./programs.js";
 
 const FOLDERS = ["images", "workspace"];
-const ANSWER_MS = 500; // for the answer to leave before the gateway closes
+export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -120,7 +120,7 @@ async function reset(guri, name, person) {
 
     const failed = [];
     for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
-      await guri.call(path, { owner, agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
+      await guri.call(path, { owner: guri.holderOf(owner), agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };

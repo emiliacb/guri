@@ -48,7 +48,7 @@ test("a channel can have single spaces inside its name, and an agent cannot", ()
   guri.saveConfig(guri.config);
   guri.rename(id, "old trip");
   expect([guri.channelPath(id), guri.setting("effort", "terminal/old trip/x")]).toEqual(["terminal/old trip", "high"]);
-  expect(() => guri.saveAgent({ name: "new agent", model: null, password: null })).toThrow("the name of an agent");
+  expect(() => guri.saveAgent({ name: "new agent", model: null, password: null })).toThrow("a user name");
   close(guri);
 });
 
@@ -69,7 +69,7 @@ test("a name can have accents and ñ, always written in the same way", () => {
   const wrong = { "": "empty", "a/b": "/", "аdmin": "mix", "αdmin": "mix", "аα": "mix", "a\u{200B}b": "not seen", "a\u{200D}b": "not seen", "a\u{A0}b": "not seen", "\u{202E}ab": "not seen", "\u{3164}": "not seen", ".": "address", "..": "address", ".12": "deleted", "a]": "who wrote" };
   for (const [name, why] of Object.entries(wrong)) expect(wrongName(name), name).toContain(why);
   expect([isPath("#x"), isPath("@x"), isPath("a/#x"), wrongName("C#", "page"), wrongName("[x]", "status")]).toEqual([false, false, true, expect.stringContaining("links"), undefined]);
-  expect(() => guri.saveAgent({ name: "josé", model: null, password: null })).toThrow("the name of an agent");
+  expect(() => guri.saveAgent({ name: "josé", model: null, password: null })).toThrow("a user name");
   close(guri);
 });
 

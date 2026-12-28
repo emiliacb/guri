@@ -9,8 +9,8 @@ const startFile = (dir) => join(dir, "files.json"); // what is new in the names 
 const startOf = (dir) => existsSync(startFile(dir)) ? JSON.parse(readFileSync(startFile(dir), "utf8")).start : undefined;
 
 /** `removed` is when the person lost their access last: who has that name after is somebody else. */
-export const placeOf = ({ dir, starter, person, removed }) =>
-  createHmac("sha256", masterOf(dir)).update(["shared", starter ?? person, removed && `removed ${removed}`, startOf(dir)].filter(Boolean).join("/")).digest("hex").slice(0, 32);
+export const placeOf = ({ dir, holder, removed }) =>
+  createHmac("sha256", masterOf(dir)).update(["shared", holder, removed && `removed ${removed}`, startOf(dir)].filter(Boolean).join("/")).digest("hex").slice(0, 32);
 
 /** files/reset: what was shared goes to the copy, and what is in the bucket stays there, where nobody reaches it from guri. */
 export function reset({ copy }, { dir }) {

@@ -21,7 +21,11 @@ async function statusOf(guri, name, load) {
   const path = `host/${name}/status`;
   if (!guri.paths.has(path)) return {};
   try {
-    return await Promise.race([guri.call(path, { load }), Bun.sleep(load ? STATUS_MS : 1_000).then(() => { throw new Error("it did not answer"); })]);
+    const answered = async () => {
+      const { places, ...rest } = await guri.call(path, { load });
+      return { ...rest, places: places?.map(guri.hosts.withPerson) };
+    };
+    return await Promise.race([answered(), Bun.sleep(load ? STATUS_MS : 1_000).then(() => { throw new Error("it did not answer"); })]);
   } catch (error) {
     console.error(`${path}: ${error.message}`);
     return { places: [{ error: error.message.split("\n")[0] }] };

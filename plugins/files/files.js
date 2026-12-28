@@ -31,7 +31,7 @@ const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "$
 const computers = new Map();
 
 /** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
-const nameOf = ({ bot, channel, starter, person, removed }) => [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+const nameOf = ({ bot, channel, holder, starter, person, removed }) => [bot, channel, holder ?? starter ?? person, removed].filter(Boolean).join("/");
 
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
