@@ -78,8 +78,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
 
   /** The one that was chosen for this page, or the one in which the person opens them. */
-  function modeOf({ channel, mode }) {
-    const name = state.mode?.channel === channel ? state.mode.name : mode;
+  function modeOf({ channel, mode, archived }) {
+    const name = archived ? "preview" : state.mode?.channel === channel ? state.mode.name : mode;
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
 
