@@ -62,7 +62,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    drag::takes_out(motion::still(rune::col()).key("window")).on_any_press(|ui: &mut Ui, _, _, _| ui.by_keys = false).w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    drag::takes_out(motion::still(rune::col()).key("window")).w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
         .children(ui.ghost.as_ref().map(|ghost| ghost.draw(ui, dark)))
 }
 
