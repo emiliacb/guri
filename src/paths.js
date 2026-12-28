@@ -12,7 +12,7 @@
 import { commandOf } from "./bash.js";
 import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
-import { FIELDS } from "./db.js";
+import { EMPTY, FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -340,6 +340,7 @@ export function createPaths(guri) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
+        if (picture === "") throw new Fatal(EMPTY, 400);
         const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
         const { name, profile } = editAgent({ ...changes, picture: file }, who);
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
