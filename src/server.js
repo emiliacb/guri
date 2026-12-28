@@ -197,8 +197,6 @@ export function serve(guri) {
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, reply);
   const proxies = () => guri.config.server?.proxies ?? [];
-  // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
-  const fromPort = (request, address) => reply(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
@@ -207,7 +205,7 @@ export function serve(guri) {
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: fromPort, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);
