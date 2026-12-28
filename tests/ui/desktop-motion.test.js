@@ -87,6 +87,32 @@ describe.skipIf(!findProgram())("Search", () => {
     await rest();
   });
 
+  test("a click on its empty space leaves it open, and one outside closes it", async () => {
+    await open();
+    await rest();
+    const [x, y, w, h] = await box();
+    const click = async (at) => { for (const what of ["down", "up"]) await ask({ do: what, ...at }); };
+    await click({ x: x + w / 2, y: y + h - 3 });
+    await write("sal");
+    await desktop.sees("Create #sal");
+    await click({ x: x + w / 2, y: 700 });
+    await until(() => !isOpen());
+    await rest();
+  });
+
+  test("all that it finds fits in a low window", async () => {
+    for (let i = 0; i < 20; i++) guri.create(`place ${i}`, "emilia");
+    await desktop.sees("place 19");
+    await ask({ do: "size", x: 1240, y: 420 });
+    await open();
+    await rest();
+    const [, y, , h] = await box();
+    expect([h > 300, y + h <= 420]).toEqual([true, true]);
+    await close();
+    await ask({ do: "size", x: 1240, y: 760 });
+    await rest();
+  });
+
   test("only fades with less motion", async () => {
     await ask({ do: "still" });
     await open();

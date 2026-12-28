@@ -11,8 +11,9 @@ const findField = ({ start }, hint, props) => ({ t: "field", key: "find", value:
 /** An operator of the search that is complete, which a click takes away. */
 const pieceNode = (piece, at) => row({ key: `piece ${at}`, h: 24, pl: 8, pr: 6, gap: 4, radius: CORNER.small, fill: "hover", hover: "selected", role: "button", label: `Remove ${operatorText(piece)}`, do: ["unpiece", at] }, text(operatorText(piece), { size: 13, cut: true, shrink: true }), icon("x", { size: 12 }));
 /** With nothing written, Backspace takes away the last piece. */
+const keysFor = ({ pieces }, written) => pieces?.length && !written ? { ...KEYS, backspace: ["unpiece"] } : KEYS;
 const seekRow = (seeking, hint, written) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }), seeking.pieces?.map(pieceNode),
-  findField(seeking, hint, seeking.pieces?.length && !written ? { keys: { ...KEYS, backspace: ["unpiece"] } } : {}));
+  findField(seeking, hint, { keys: keysFor(seeking, written) }));
 /** A choice where the words that were looked for are seen. */
 function foundNode(app, item, i, isChosen) {
   const node = choiceNode(app, item, i, isChosen);
@@ -54,13 +55,13 @@ const HINT = "Search…";
 export function searchTree(app, drawer, { seeking, notice, written, keys, room }) {
   const isShort = room < 640;
   const [w, h] = isShort ? [28, 28] : [200, 32];
-  const field = findField(seeking ?? { start: "" }, HINT, { key: SEARCH, ...(!seeking ? { idle: true } : seeking.pieces?.length && !written && { keys: { ...KEYS, backspace: ["unpiece"] } }) });
+  const field = findField(seeking ?? { start: "" }, HINT, { key: SEARCH, ...(seeking ? { keys: keysFor(seeking, written) } : { idle: true }) });
   const closed = { w, h, radius: isShort ? CORNER.small : CORNER.medium, shadow: LOW, edge: "strong", role: "button", label: isShort ? "Search" : HINT, expanded: false, do: ["seek", "", "search"] };
   const open = { w: isShort ? Math.min(400, room - 56) : 520, radius: CORNER.large, shadow: FLOATING, raised: true, role: "dialog", label: "Search" };
-  return row({ key: "search room", w, h }, seeking && away("search room", ["leave"]),
+  return row({ key: "search room", w, h },
     col({ key: "search", pin: [0, 0, null, null], clips: true, grows: Boolean(seeking), ...(!isShort || seeking ? { fill: "raised", border: "line" } : { hover: "hover" }), ...(seeking ? open : closed), ...(isShort && !seeking && { shadow: undefined, edge: undefined }) },
       row({ key: "seek", h: seeking ? 43 : h, px: seeking ? 14 : isShort ? 6.5 : 10, gap: seeking ? 9 : 8, wide: true }, icon("search", { size: 15 }), seeking?.pieces?.map(pieceNode), field, !seeking && !isShort && text(keys, { key: "its keys", enter: "found", size: 12, color: "faint" })),
-      seeking && col({ key: "finds", wide: true, sides: [1, 0, 0, 0], enter: "found" }, notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }), { ...foundList(app, drawer, 460), moves: false })));
+      seeking && col({ key: "finds", wide: true, sides: [1, 0, 0, 0], enter: "found" }, notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }), { ...foundList(app, drawer, 460), leaves: 120, moves: false })));
 }
 
 /**

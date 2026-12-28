@@ -290,7 +290,7 @@ impl Drawing<'_> {
                     "minw" => made.min_w(n),
                     "minh" => made.min_h(n),
                     "maxw" => made.max_w(n),
-                    "maxh" => made.max_h(n),
+                    "maxh" => made.max_h(number(node.get("leaves")).map_or(n, |left| n.min((self.ui.places.size.get()[1] - left).max(0.0)))),
                     "pad" => made.padding(n),
                     "gap" => made.gap(n),
                     "basis" => made.flex_basis(n),
@@ -413,7 +413,7 @@ impl Drawing<'_> {
             made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
         }
         if is(node, "raised") {
-            made = made.raise();
+            made = made.raise().on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
             made = made.mount_whole();
