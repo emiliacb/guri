@@ -36,8 +36,8 @@ export const client = (_, { key }) => ({ secret: key });
 export async function clientOf({ url, settings: { client_id: id } = {}, call }) {
   const { secret } = await call("google/client").catch(() => ({})); // it is not there yet
   const missing = [
-    !url && 'An address for the browser, in "server.listen" of config.json',
-    url && !isTaken(url) && `An address that Google takes, in "server.url" of config.json: one with https and a name, or this computer. ${url} is not`,
+    !url && "An address for the browser: the web of guri has to be on",
+    url && !isTaken(url) && `An address that Google takes, in Advanced of the settings: one with https and a name, or this computer. ${url} is not`,
     !id && "The client ID (step 8)",
     !secret && (id ? "The client secret (step 9)" : "the client secret (step 9)"),
   ].filter(Boolean);

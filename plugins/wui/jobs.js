@@ -27,7 +27,7 @@ export function updateJob(node, { title, text, live, fresh, agent, progress, pro
   const [open, acts] = node.children;
   node.classList.toggle("old", isOver(progress));
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
-  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since) : fresh ? newsDot() : "");
+  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since, app) : fresh ? newsDot() : "");
   acts.replaceChildren(
     ...(live ? [named(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it"),

@@ -342,6 +342,11 @@ test("Right opens the view of a plugin, which is also in the menu, and each one 
   await press(LEFT);
   await title("Settings › Wiki");
   await chooses("Wiki");
+  expect(shown()).not.toContain("Sentry"); // it is off, and has options
+  await go("plugins");
+  while (!chosen().includes("Sentry")) await press(DOWN);
+  await press(RIGHT);
+  await title("Settings › Plugins › Sentry");
 });
 
 test("what was written and the conversation are there on the way back, and what arrives does not break anything", async () => {

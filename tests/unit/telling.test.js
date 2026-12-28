@@ -6,7 +6,7 @@ let chat, app, telling, sent, taken, written, warned;
 beforeEach(() => {
   [sent, taken, written, warned] = [[], true, "", undefined];
   chat = { agent: "ana", by: "emilia", state: "todo", on: "ana" };
-  app = { state: { channel: 31 }, me: () => ({ name: "ana" }), agents: () => [{ name: "ana" }, { name: "emilia" }, { name: "guri", model: "sonnet" }], places: () => [{ id: 31, name: "@emilia/contract", progress: chat }, { id: 1, name: "#sales" }] };
+  app = { state: { channel: 31 }, now: () => NOW, me: () => ({ name: "ana" }), agents: () => [{ name: "ana" }, { name: "emilia" }, { name: "guri", model: "sonnet" }], places: () => [{ id: 31, name: "@emilia/contract", progress: chat }, { id: 1, name: "#sales" }] };
   telling = createTelling({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (_, input) => { sent.push(input); return taken && {}; }, go(channel) { app.state.channel = channel; }, write() {}, isAsked: () => false, warn({ message }) { warned = message; } });
 });
 const titles = () => telling.shown()?.choices.map(({ title }) => title).join();
@@ -51,14 +51,20 @@ test("what needs words is written in the field, and it is a message again after 
 });
 
 test("a time is chosen or written, and one that is wrong stays in the field", () => {
-  setSystemTime(new Date(NOW));
+  setSystemTime(new Date(NOW - 2 * 3_600_000)); // the clock of the screen is behind the one of the gateway
   press("Not before");
   expect(titles()).toBe("In an hour,Tomorrow at 9:00,Monday at 9:00,Cancel");
+  press("In an hour");
+  expect(sent.pop().until).toBe(new Date(2027, 0, 6, 13).toISOString().slice(0, 16));
+  press("Not before");
   press("Monday at 9:00");
   expect(sent.pop()).toEqual({ channel: 31, is: "waits", until: new Date(2027, 0, 11, 9).toISOString().slice(0, 16) });
   press("Not before");
   telling.submit("soon");
   expect([sent, written, warned.includes("18:00"), telling.now()?.is]).toEqual([[], "soon", true, "waits"]);
+  telling.submit("11:00"); // it passed there
+  expect(sent.pop().until).toBe(new Date(2027, 0, 7, 11).toISOString().slice(0, 16));
+  press("Not before");
   telling.submit("18:00");
   expect(sent.pop().until).toBe(new Date(2027, 0, 6, 18).toISOString().slice(0, 16));
   setSystemTime();

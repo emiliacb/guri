@@ -42,9 +42,9 @@ export function workNode(stop) {
   end.addEventListener("click", stop);
   return {
     node,
-    update(work, ms) {
-      const [now, long] = workTexts(work, ms);
-      if (text.textContent !== now) text.textContent = now;
+    update(work, now) {
+      const [doing, long] = workTexts(work, now);
+      if (text.textContent !== doing) text.textContent = doing;
       if (time.textContent !== long) time.textContent = long;
     },
   };

@@ -5,8 +5,8 @@
  *
  * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
- * events: first `hello`, then every row that the person sees and `ready`, and from then on a row each time that one changes, by the
- * name of its list (`channel`, `agent`, `work`) and with `gone` when it is not there anymore, the `message` rows with
+ * events: first `hello`, with the time there in `now`, then every row that the person sees and `ready`, and from then on what changed in a row, by the
+ * name of its list (`channel`, `agent`, `work`), with the fields that it lost in `without`, and with `gone` when it is not there anymore, the `message` rows with
  * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, with the `at` of
  * that message after a colon, and gets what it missed before `ready`. If that message is not there, or is another one, the data is not
  * the one that it knew, as when a copy is put back: `other` in `hello` says it, and nothing that the screen has is good. connect() in client.js is the other end.
@@ -25,6 +25,14 @@ const MAX_PENDING = 10_000; // events that a screen has not read. One that slow 
 const MISSED = 1_000; // how many messages a screen that comes back is given. After more it starts from now, and `last` in hello says so
 const TAKEN = 500; // how many messages that changed, and how many that were taken back, it is told of
 const PORT_MS = 1_000; // between two tries of a port that another program has
+
+/** What changed in a row since what a stream has of it. createJoin() in client.js puts it together. */
+function changesOf(old, text) {
+  const [before, now] = [old, text].map((one) => JSON.parse(one));
+  const changed = Object.entries(now).filter(([field, value]) => field === "id" || JSON.stringify(value) !== JSON.stringify(before[field]));
+  const without = Object.keys(before).filter((field) => !(field in now));
+  return { ...Object.fromEntries(changed), ...(without.length && { without }) };
+}
 
 /**
  * The screens that are open, and what they are told. Until a gateway opens there are none.
@@ -66,7 +74,7 @@ export function createScreens(guri) {
         const sent = stream.sent[event] ??= new Map();
         const texts = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
         const news = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
-        for (const { id } of news) send(stream, event, texts.get(id));
+        for (const { id } of news) send(stream, event, sent.has(id) ? changesOf(sent.get(id), texts.get(id)) : texts.get(id));
         if (event === "channel" && sent.size && news.some(({ progress }) => progress)) for (const { path, chats } of guri.paths.values()) if (chats) send(stream, "refresh", { path });
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
@@ -90,7 +98,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined, name: guri.config.server?.name });
+        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
