@@ -1,20 +1,18 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
-import { isLink, stepped, withoutSpaces } from "guri/ui";
-import { CORNER, arrow, button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
+import { isLink, withoutSpaces } from "guri/ui";
+import { createPicker } from "./calendar.js";
+import { CORNER, arrow, button, col, dialog, field, iconButton, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;
 
-const PARTS = [["Date", "Day"], ["Hours", "Hour"], ["Minutes", "Min"]];
-/** The picker of a date and time: what is written in the field, a day, an hour or a minute before or after. */
-const picker = (i) => row({ gap: 5 }, PARTS.map(([part, name]) => row({ gap: 2 }, [-1, 1].map((by) => button(`${by < 0 ? "−" : "+"} ${name}`, ["form", "step", i, part, by], "", { small: true, key: `${part} ${by} ${i}` })))));
-
-function inputNode({ title, help, type, kind, value, choices, again, time }, i, next, chosen, isChoosing) {
+function inputNode({ title, help, type, kind, value, choices, again, time }, i, next, chosen, isOpen) {
   const label = again === "again" ? `${title}, again` : title;
+  const timed = time !== undefined;
   const input = type === "choice"
-    ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), arrow(isChoosing, { size: 14 }))
-    : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: !next ? ["form", "save"] : ["focus", isWritten(next) ? keyOf(i + 1) : `choice ${i + 1}`] }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"] } });
-  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, time !== undefined && picker(i), help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
+    ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), arrow(isOpen, { size: 14 }))
+    : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: !next ? ["form", "save"] : ["focus", isWritten(next) ? keyOf(i + 1) : `choice ${i + 1}`] }), ...(timed && { hint: "2027-01-31 09:00" }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"], ...(timed && { down: ["form", "pick", i] }) } });
+  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), timed ? col({ key: `date ${i}`, wide: true }, input, iconButton("calendar", "Open the calendar", ["form", "pick", i], { key: `pick ${i}`, help: "Open the calendar", helpkeys: ["↓"], size: 16, pin: [5, 6, null, null], expanded: isOpen })) : input, help && !timed && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
 }
 
 /**
@@ -22,8 +20,10 @@ function inputNode({ title, help, type, kind, value, choices, again, time }, i, 
  */
 export function createForm({ window, redraw, focus, menu }) {
   let form;
+  let picker; // the calendar that is open next to a field
 
   function close() {
+    picker = undefined;
     window.forget(...form.fields.map((_, i) => keyOf(i)));
     form = undefined;
     focus("draft");
@@ -31,10 +31,12 @@ export function createForm({ window, redraw, focus, menu }) {
   }
 
   const does = {
-    step(i, part, by) {
-      window.write(keyOf(i), stepped(window.field(keyOf(i)).text, part, by));
-      redraw();
+    pick(i) {
+      if (picker) return does.picked();
+      picker = createPicker({ field: `date ${i}`, read: () => window.field(keyOf(i)).text, write: (text) => window.write(keyOf(i), text), close: does.picked });
+      focus(keyOf(i));
     },
+    picked() { picker = undefined; },
     cancel() {
       const { cancel } = form;
       close();
@@ -73,13 +75,14 @@ export function createForm({ window, redraw, focus, menu }) {
     name: () => form?.name,
     isOpen: () => Boolean(form),
     /** With a field open, it has the keys. */
-    keys: () => form.fields.some(isWritten) ? {} : { enter: ["form", form.label ? "save" : "cancel"], escape: ["form", "cancel"] },
+    keys: () => picker ? picker.keys : form.fields.some(isWritten) ? {} : { enter: ["form", form.label ? "save" : "cancel"], escape: ["form", "cancel"] },
     /**
      * @param {{ name?: string, title: string, help?: string, folder?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
      * `save` returns what is wrong, and then it stays open. Without a `label` there is nothing to save, only something to read
      */
     open(asked) {
       if (form) window.forget(...form.fields.map((_, i) => keyOf(i)));
+      picker = undefined;
       const fields = (asked.fields ?? []).flatMap((one) => one.again ? [one, { ...one, again: "again" }] : [one]);
       form = { ...asked, fields, chosen: fields.map(({ value }) => value), problem: "" };
       fields.forEach((one, i) => { if (isWritten(one)) window.write(keyOf(i), String(one.value ?? "")); });
@@ -92,7 +95,8 @@ export function createForm({ window, redraw, focus, menu }) {
       redraw();
     },
     close() { if (form) close(); },
-    act: (what, ...given) => form && does[what]?.(...given),
+    act: (what, ...given) => form && (does[what] ?? picker?.act.bind(undefined, what))?.(...given),
+    seen: () => picker?.seen(),
     /** @param {boolean} copied whether the command was just copied */
     tree(copied) {
       const { title, help, command, fields, confirm, folder, chosen, problem, busy, label, danger } = form;
@@ -101,15 +105,15 @@ export function createForm({ window, redraw, focus, menu }) {
       const lines = () => col({ gap: 3, wide: true }, help.split("\n").map((line) => !line ? col({ h: 6 })
         : line.startsWith("• ") ? row({ gap: 7, wide: true }, text("•"), text(line.slice(2), { wrap: true, grow: 1, basis: 0, shrink: true }))
           : text(line, { wrap: true })));
-      return dialog({ key: "form", w: 420, pad: 21, label: title, shrink: true }, ["form", "cancel"],
+      return [dialog({ key: "form", w: 420, pad: 21, label: title, shrink: true }, ["form", "cancel"],
         text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
         col({ gap: 14, wide: true, pt: fields.length ? 8 : 6, shrink: true }, folder ? col({ key: "what it asks", gap: 14, wide: true, scroll: "y", shrink: true }, lines(), text(folder, { size: 12.5, color: "quiet", wrap: true })) : says(help),
           command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
           command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: CORNER.large, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
-          fields.map((one, i) => inputNode(one, i, fields[i + 1], chosen[i], menu.isAt(`choice ${i}`))),
+          fields.map((one, i) => inputNode(one, i, fields[i + 1], chosen[i], menu.isAt(`choice ${i}`) || picker?.field === `date ${i}`)),
           says(confirm),
           problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-          row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" }))));
+          row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" })))), picker?.tree()];
     },
   };
 }
