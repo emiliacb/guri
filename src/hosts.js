@@ -43,20 +43,31 @@ export function createHosts(guri) {
   /** The ones that a person can use. */
   const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
 
-  /** What Auto takes: one that can be used, before one with no starts left, and for a whole agent one where a whole turn can run. Nothing if there is none. */
-  function auto(person, path) {
-    const whole = guri.setting("in_machine", path) === "agent";
-    const rank = ({ name }) => (api.rooms[name]?.starts === 0 ? 2 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 1 : 0);
+  /** The place of the computer that the agents of a channel used last for a person, once they did more than talk there: it has their repository and their files. */
+  function workedIn(person, { id }) {
+    const mine = guri.machines.filter((one) => one.channel === id && one.person === person && api.isTheirs(one));
+    if (!mine.length || !guri.sql("SELECT 1 FROM messages WHERE channel = ? AND content ->> '$.call' IS NOT NULL LIMIT 1", id).length) return undefined;
+    return mine.toSorted((a, b) => (b.state === "on") - (a.state === "on") || (b.at ?? 0) - (a.at ?? 0))[0].host;
+  }
+
+  /**
+   * What Auto takes, of the ones that can be used: where the agents of that conversation already worked, and while they only talked one that needs no key of a service, which costs.
+   * Before that, one with starts left, and for a whole agent one where a whole turn can run. Nothing if there is none.
+   */
+  function auto(person, place) {
+    const whole = guri.setting("in_machine", place.path) === "agent";
+    const worked = workedIn(person, place);
+    const rank = ({ name }) => name === worked ? -1 : (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0) + (guri.paths.get(`host/${name}/run`).key ? 1 : 0);
     return of(person).filter(({ missing }) => !missing).toSorted((a, b) => rank(a) - rank(b))[0]?.name;
   }
 
   /** The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. With nothing that can be used it is the one of the settings, which says why. */
-  function usual(person, path = "/") {
-    const set = of(person).find(({ name }) => name === guri.setting("host", path));
-    return set && !set.missing ? set.name : auto(person, path) ?? set?.name;
+  function usual(person, place = { path: "/" }) {
+    const set = of(person).find(({ name }) => name === guri.setting("host", place.path));
+    return set && !set.missing ? set.name : auto(person, place) ?? set?.name;
   }
 
-  const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
+  const inChannel = (person, place) => guri.chats.hostOf(place.id) ?? usual(person, place);
   const isUsable = (name, person) => of(person).some((one) => one.name === name && !one.missing);
 
   /** @returns {string} the name of one that a person can use now */
@@ -72,7 +83,7 @@ export function createHosts(guri) {
     return name;
   }
 
-  const hostOf = (who) => who.host ?? usual(personOf(who), who.channel ? guri.channelPath(who.channel) : undefined);
+  const hostOf = (who) => who.host ?? usual(personOf(who), who.channel ? { id: who.channel, path: guri.channelPath(who.channel) } : undefined);
   /** The ones that a bot can give to a chat. */
   const forChats = (who) => of(personOf(who)).filter(({ missing }) => !missing);
 
@@ -108,18 +119,18 @@ export function createHosts(guri) {
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
     inChannel,
     /** When the one that the settings say cannot be used now: its title, why, and the title of the one that `runs` in its place, if there is one. */
-    instead(person, path = "/") {
-      const wanted = guri.setting("host", path);
+    instead(person, place = { path: "/" }) {
+      const wanted = guri.setting("host", place.path);
       const set = of(person).find(({ name }) => name === wanted);
       if (!set?.missing) return undefined;
-      const used = usual(person, path);
+      const used = usual(person, place);
       return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used) };
     },
     /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. If it is nowhere it says it once to each person, and again when a place that they had since then cannot be used either, with the way to where it is solved. It returns the message. */
     explain(message, person, name, bot) {
       const { channel, path, content: { host } } = message;
-      if (!bot || (name && name !== "auto") || host !== usual(person, path) || !guri.can({ person }, "member")) return message;
-      const found = api.instead(person, path);
+      if (!bot || (name && name !== "auto") || host !== usual(person, { id: channel, path }) || !guri.can({ person }, "member")) return message;
+      const found = api.instead(person, { id: channel, path });
       const why = found && `${found.skipped} cannot be used now: ${found.why}`;
       const say = (text, more) => guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true, ...more } });
       const runs = host && (!found || found.runs);
@@ -135,7 +146,7 @@ export function createHosts(guri) {
       if (name && name !== "auto") return check(String(name), person);
       const there = inChannel(person, channel);
       // Auto is what it is with nothing chosen, unless that cannot be used now.
-      return name && !isUsable(there, person) ? auto(person, channel.path) ?? there : there;
+      return name && !isUsable(there, person) ? auto(person, channel) ?? there : there;
     },
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
@@ -148,7 +159,7 @@ export function createHosts(guri) {
       const starter = guri.attention.starterOf(message);
       if (from && (opening?.person || opens(opening)?.from !== channel)) return inChannel(starter, { id: channel, path });
       const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
-      return before ? api.ofMessage(before) : usual(starter, path);
+      return before ? api.ofMessage(before) : usual(starter, { id: channel, path });
     },
 
     /**

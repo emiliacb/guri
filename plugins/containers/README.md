@@ -1,6 +1,6 @@
 # containers
 
-One Linux container for each agent in each channel, in the computer where the gateway runs. It is only for the owner, the first person: one more place to choose next to where they write, and the one that is used if they do not choose, unless Advanced in the settings says another. For who wants the agents apart from their files and pays for no service.
+One Linux container for each agent in each channel, in the computer where the gateway runs. It is only for the owner, the first person: one more place to choose next to where they write, and the one that is used if they do not choose, unless the agents of that conversation already worked in another one, or Advanced in the settings says another. For who wants the agents apart from their files and pays for no service.
 
 - The first command of an agent makes its container, and the next ones use it. If it is on, the whole turn of the agent runs in it.
 - It stops when nobody used it for `idle_seconds`, and starts again with its files, except the ones in `/tmp`. If the gateway closes it stays on, and the next gateway stops it.

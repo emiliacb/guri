@@ -215,7 +215,7 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   expect(await value('document.querySelector("#field").value')).toBe("three"); // kept, and nothing ran
   expect(last().text).not.toBe("three");
   await press("Enter", "\r");
-  await wrote("three", "shut");
+  await wrote("three", "near"); // the other one needs a key
   globalThis.farGone = false;
   delete guri.keys["shut-key"];
   await readMachines(guri);

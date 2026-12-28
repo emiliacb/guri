@@ -160,6 +160,51 @@ test("Auto goes where it can run, and nowhere without a place", async () => {
   expect(guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toBeUndefined();
 });
 
+/** With a place that needs a key, which costs, before the one that needs none. */
+async function createPaid(machines) {
+  createFar(createGuri, { ...FACTS, "host/far/run": { ...FACTS["host/far/run"], key: { name: "far-key", title: "key of far" } } });
+  guri.keys["far-key"] = "x";
+  guri.machines = machines.map((one) => ({ bot: "guri", channel: guri.channelId("terminal"), person: "emilia", state: "asleep", at: 1, ...one }));
+  provider.answers = ["hello"];
+  await post("@guri hello", "far");
+  await settle(guri);
+}
+const autoIn = (channel, person = "emilia") => guri.hosts.choose("auto", person, { id: guri.channelId(channel), path: channel });
+async function work() {
+  provider.answers = [[["bash", { command: "git clone it" }]], "done"];
+  await post("@guri clone it", "far");
+  await settle(guri);
+}
+
+test("Auto does not wake up a computer that costs while the agents only talked", async () => {
+  await createPaid([{ host: "far" }]);
+  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]); // ana has no other one
+});
+
+test("Auto goes where the agents of that conversation already worked, for that person, while it can be used", async () => {
+  await createPaid([{ host: "far", at: 2 }, { host: "near" }]);
+  await work();
+  guri.create("sales", "emilia");
+  expect([autoIn("terminal"), autoIn("sales")]).toEqual(["far", "near"]);
+  provider.answers = ["done"];
+  await post("@guri go on");
+  await settle(guri);
+  expect(guri.find("m.author = 'emilia'").at(-1).content.host).toBe("far");
+  guri.machines = guri.machines.map((one) => ({ ...one, person: "ana" }));
+  expect(autoIn("terminal")).toBe("near");
+  guri.machines = guri.machines.map((one) => ({ ...one, person: "emilia" }));
+  delete guri.keys["far-key"];
+  expect(autoIn("terminal")).toBe("near");
+});
+
+test("of two computers with work, Auto goes to the one that is on, and then to the last one", async () => {
+  await createPaid([{ host: "far", at: 2 }, { host: "near", at: 1 }]);
+  await work();
+  expect(autoIn("terminal")).toBe("far");
+  guri.machines[1].state = "on";
+  expect(autoIn("terminal")).toBe("near");
+});
+
 const said = () => guri.find("m.content ->> '$.system' IS NOT NULL").map(({ content }) => content.text);
 
 test("a place of the settings that cannot be used gives way to another one of a plugin, and the conversation says why", async () => {
