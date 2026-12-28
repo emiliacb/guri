@@ -52,6 +52,8 @@ export async function overview(guri, { person }, wanted) {
   const hosts = (isOwner ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
   const channelOf = ({ channel }) => names.get(channel) ?? "a channel that you are not in";
+  const isOther = (one) => Boolean(one.person) && one.person !== person;
+  const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
   const titleOf = new Map(); // of each place, by the key of its machine
 
   const groups = hosts.map((host, i) => {
@@ -70,8 +72,8 @@ export async function overview(guri, { person }, wanted) {
       return { title, options: [
         { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
-          name: `machines.${idOf(one)}`, type: "meters", title: `@${one.bot} in ${channelOf(one)}`,
-          help: [one.person !== person && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),
+          name: `machines.${idOf(one)}`, type: "meters", title: called(one),
+          help: [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),
           meters: metersOf(load.get(keyOf(one))),
         })),
         ...(place.options ?? []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` })),
@@ -89,10 +91,10 @@ export async function overview(guri, { person }, wanted) {
   const alone = hosts.every(({ name }, i) => name === HERE || statuses[i].places?.length === 0); // a computer is still to be added
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
-    { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} agent ${on === 1 ? "computer" : "computers"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
+    { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
     ...groups,
-    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "computer" : "computers"}`, help: "they wake up when they have to run something", options: asleep.map((one) => ({
-      name: `machines.asleep.${idOf(one)}`, type: "text", title: `@${one.bot} in ${channelOf(one)}`, value: titleOf.get(idOf(one)) ?? "", help: [one.person !== person && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
+    ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One for each agent and conversation. It stops when idle and wakes with the next message", options: asleep.map((one) => ({
+      name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
     })) }] }] }] : []),
   ];
 }
