@@ -1,6 +1,7 @@
 /** What is found with some words: the messages, and what each plugin finds. */
 import { afterAll, expect, test } from "bun:test";
 import { dayOf } from "../../src/operators.js";
+import { excerptOf } from "../../src/search.js";
 import { createSeeker } from "../../src/seek.js";
 import { addChats, addPlugin, client, createGateway, until } from "../setup.js";
 
@@ -228,4 +229,9 @@ test("over the field there are at most seven names, the best one last, and what 
   expect([titles().length, titles().at(-1), seeker.drawer().chosen, titles().join().includes("old chat")]).toEqual([7, "#c", 6, false]);
   seeker.type("old");
   expect([titles().at(-1).includes("old chat"), seeker.drawer().chosen]).toEqual([true, titles().length - 1]);
+});
+
+test("what is shown around the words never starts or ends with half of an emoji", () => {
+  for (const before of ["", "a"]) expect(excerptOf([], `${before}${"😀".repeat(100)}`).isWellFormed()).toBe(true);
+  expect(excerptOf(["end"], `${"😀".repeat(100)}a end`).isWellFormed()).toBe(true);
 });

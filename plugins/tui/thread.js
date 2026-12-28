@@ -1,9 +1,9 @@
 /** The rows of a conversation, and where there is something to do in them. */
-import { pagesOf, pagesPath } from "guri/ui";
+import { offerOf, pagesOf, pagesPath } from "guri/ui";
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
-import { messageRows, openedRows, opening } from "./message.js";
+import { OFFER_ACTS, messageRows, openedRows, opening } from "./message.js";
 import { safe } from "./text.js";
 
 /**
@@ -30,18 +30,19 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
     } else {
       const { id, content: { quote } } = message;
       const start = rows.length + 1;
+      const offer = offerOf(message);
       const isChosen = `message ${id}` === chosenId;
       const addresses = new Set(); // of its previews, which are asked for when it is near the screen
       const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.content.text ?? "") : {};
       const marked = links?.size ? { ...message, content: { ...message.content, text } } : message;
       const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => follow(link.slice("link ".length)) }) : own;
-      if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
+      if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined, offer: undefined } }, width).slice(1)) }); // always with the name
       const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
       const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleOf(address); }, chosenCode);
       codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
       rows.push(...opening(linked(own), addresses, titleOf));
       if (addresses.size) shown.push({ addresses, start, end: rows.length });
-      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
+      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, rows: own.offered, at: Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1))).split(OFFER_ACTS).slice(0, -1).join(OFFER_ACTS)) }, text: safe(message.content.text) });
     }
   }
   return { rows, asked, opened, written, codes, shown, split };

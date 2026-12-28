@@ -1,5 +1,5 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, emptyText, isAgent, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, emptyText, isAgent, offerOf, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element, hide } from "./element.js";
@@ -18,7 +18,7 @@ const AT_END = 1; // pixels
 
 const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus" }; // the icon of what can be done with a message
+const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus", Add: "plus", Dismiss: "x" }; // the icon of what can be done with a message
 
 /** The picture or the name of who wrote, which opens their profile. */
 const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${name}` });
@@ -27,14 +27,14 @@ const actNode = (act, title, image, more = {}) => Object.assign(button(act, `ico
 
 function messageNode() {
   const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote, { title: "Quote" }), actNode("thread", "Thread", ACTS.Thread, { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Edit" }), actNode("remove", "Remove", "x", { title: "Remove" }));
-  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode(), element("span", "unseen-text", "Waits")));
+  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), element("div", "offer"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
 /** @param {{ again: boolean, asks?: boolean, opened?: any[], picked?: any, takes?: boolean, where?: string }} how `opened` is the line and the rows of the channels that it is the first one of, `picked` the one that the keys chose, `takes` whether it waits and can be taken back, and `where` who it waits for */
 function updateMessage(node, message, { again: follows, asks, opened, picked, takes, where }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
-  const [who, quoted, words, answers, acts] = body.children;
+  const [who, quoted, words, answers, offered, acts] = body.children;
   const alone = system && !person;
   const again = follows || alone; // a notice has no name and no face
 
@@ -54,6 +54,12 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
   drawQuoted(quoted, quote);
   hide(answers, !thread);
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
+  const offer = offerOf(message);
+  hide(offered, !offer);
+  if (offer && isNew(node, "offer", offer)) {
+    const act = (key, title) => Object.assign(button("offer", "offer-act", title), { key });
+    offered.replaceChildren(...(offer.channel ? [Object.assign(button("offer", "offer-go", icon("arrow-right", { size: 13 }), element("span", "", offer.text)), { key: "o" })] : [element("span", "", offer.text), ...(offer.isOpen ? [element("span", "offer-acts", act("a", "Add"), act("d", "Dismiss"))] : [])]));
+  }
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;
   if (opened) drawOpened(words, opened, picked);
@@ -238,7 +244,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
       on.redraw();
     } else if (pressed.act === "take" || pressed.act === "remove") on.takeBack(pressed.closest(".message").message.id, pressed.act === "take");
     else if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
-    else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
+    else if (pressed.act === "offer") {
+      navigation.center.run(`message ${pressed.closest(".message").message.id}`, pressed.key);
+      on.redraw();
+    } else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
     else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
     else if (pressed.act === "opened" || pressed.act === "turn") {
       const { one } = pressed.closest(".opened");
