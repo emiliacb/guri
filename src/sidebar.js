@@ -10,6 +10,7 @@ import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
+import { pathsOf } from "./links.js";
 import { createLists, headOf, isAlias } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
@@ -324,7 +325,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const name = app.placeName(channel);
     const { length: count } = app.places().filter((one) => one.name.startsWith(`${name}/`) && !one.name.slice(name.length + 1).includes("/"));
     const goesUp = count ? `. ${count === 1 ? "The page inside it goes" : `The ${count} pages inside it go`} one level up` : "";
-    act(path, { title: "Delete", confirm: `Delete ${shownPlace(app, name)}? Its text and all its versions go, and cannot be brought back${goesUp}`, path: `${path.replace("GET", "DELETE")}/pages`, input: { channel }, after() {
+    act(path, { title: "Delete", confirm: `Delete ${shownPlace(app, name)}? Its text and all its versions go, and cannot be brought back${goesUp}`, path: pathsOf(app, path).delete, input: { channel }, after() {
       if (state.channel !== channel) return;
       go(null);
       view(path);

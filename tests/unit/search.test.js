@@ -108,7 +108,7 @@ test("an operator that is written becomes a piece, is completed from what is off
   const asked = [];
   const made = [];
   const went = [];
-  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki" }];
+  const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki", paths: { create: "POST /wiki/pages" } }];
   const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
     call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
   const call = app.call;
