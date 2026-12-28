@@ -60,7 +60,7 @@ test("the program of the containers is chosen in the settings, and one that is n
   await guri.call("PATCH /containers/settings", { program: "nothing-like-this" }, who);
   expect(guri.config.plugins.containers.program).toBe("nothing-like-this");
   const read = async (section) => JSON.stringify((await guri.call("GET /settings", { section }, who)).sections);
-  expect(await read("machines")).toContain("nothing-like-this is not installed in the gateway computer");
+  expect(await read("machines")).toContain("nothing-like-this is not installed");
   expect(await read("plugins")).toContain("PATCH /containers/settings");
   await guri.call("PATCH /containers/settings", { program: "" }, who);
   expect(guri.config.plugins.containers.program).toBe("docker");

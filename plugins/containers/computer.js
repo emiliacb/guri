@@ -8,7 +8,7 @@ import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { list, run, stopAll, turn } from "./containers.js";
+import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -22,6 +22,8 @@ const ENDING_MS = 10_000; // for the jobs to end before their containers are tur
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
+  const missing = lacks(settingsOf({ settings }).program);
+  if (missing) throw new Error(missing);
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
   const saved = join(dir, "token.json");
   const closed = new AbortController();
