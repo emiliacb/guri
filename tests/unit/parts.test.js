@@ -42,12 +42,12 @@ const chosen = (where = "left") => { const { rows, chosen: at } = sides.sidebar(
 const run = (where, id, title) => sides.options(where, id).flat().find((one) => one.title === title).run();
 
 test("each part has its title and what it lists, and only what can be seen is asked for", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "@guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "@guri", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "@guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "emilia"]);
   expect(titles("right")).toEqual(["Agents", "Whose work"]);
   expect(asked).toEqual([]);
   sides.click("left", "part GET /notes");
   sides.click("left", "part GET /wiki");
-  expect(titles().slice(0, 7)).toEqual(["Board", "Wiki", "Home", "Trip", "Notes", "a note", "Favorites"]);
+  expect(titles().slice(0, 7)).toEqual(["Board", "Wiki", "Home", "Notes", "a note", "Favorites", "@guri"]); // Trip is a favorite
   expect(asked).toContain("GET /notes");
   sides.click("left", "part GET /board");
   expect(did.at(-1)).toBe("view GET /board");
@@ -60,23 +60,30 @@ test("the first page of a wiki where nobody wrote yet opens its view", () => {
   expect([titles().slice(1, 3), did.at(-1)]).toEqual([["Wiki", "Wiki"], "view GET /wiki"]);
 });
 
-test("a view that opens alone gives its few rows as a tab, and a tab comes to the front unfolded", () => {
-  run("left", "part GET /board", "Move down");
-  run("left", "part GET /board", "Together with Wiki");
-  expect(heads("left")).toBe("Wiki+Board Notes Favorites Channels Direct messages");
-  sides.click("left", "part GET /board");
-  expect(titles().slice(0, 3)).toEqual(["Wiki", "Board", "To do"]);
-  sides.click("left", "part GET /board");
-  expect(titles().slice(0, 3)).toEqual(["Wiki", "Board", "Notes"]);
+test("a view is never a tab, and a tab comes to the front unfolded", () => {
+  const ways = (id) => sides.options("left", id).flat().map(({ title }) => title).filter((title) => title.startsWith("Together"));
+  expect(["part GET /board", "part GET /notes", "part favorites", "part channels"].map(ways)).toEqual([[], [], ["Together with Channels"], ["Together with Favorites"]]);
+  sides.click("left", "part direct");
+  run("left", "part direct", "Together with Channels");
+  sides.click("left", "part direct");
+  expect(titles().slice(-3)).toEqual(["Channels", "Direct messages", "emilia"]);
+  sides.click("left", "part channels");
+  expect(titles().slice(-5)).toEqual(["Channels", "Direct messages", "#sales", "#zoo", "emilia"]);
 });
 
-test("a favorite stays in its part too, and the row that was opened is the one that is marked", () => {
+test("a favorite is only in Favorites, also in the other sidebar, and in its part when it is taken out or Favorites is hidden", async () => {
   const current = () => { const { rows, current: at } = sides.sidebar("left"); return rows[at].id; };
   sides.click("left", "favorite 6");
   expect([did.at(-1), current()]).toEqual(["go 6", "favorite 6"]);
-  sides.click("left", 6);
-  expect(current()).toBe(6);
-  run("left", 6, "Remove from favorites");
+  const where = () => ["left", "right"].flatMap((side) => sides.sidebar(side).rows.filter((row) => [row.id, row.channel].includes(6)).map(({ id }) => [side, id]));
+  expect(where()).toEqual([["left", "favorite 6"]]);
+  run("left", "part favorites", "To the right sidebar");
+  expect(where()).toEqual([["right", "favorite 6"]]);
+  run("right", "part favorites", "Hide");
+  expect(where()).toEqual([["left", 6]]);
+  await Bun.sleep(0);
+  me = { ...me, sidebars: { favorites: [6, 4] } };
+  run("left", "favorite 6", "Remove from favorites");
   run("left", 1, "Add to favorites");
   expect(did.slice(-2)).toEqual(['PATCH /channels/:channel {"channel":6,"favorite":false}', 'PATCH /channels/:channel {"channel":1,"favorite":true}']);
   sides.click("left", "favorite 4", { index: titles().indexOf("Favorites") + 1 });
@@ -85,11 +92,11 @@ test("a favorite stays in its part too, and the row that was opened is the one t
 
 test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
   const { moving, parts } = sides;
+  me = { ...me, sidebars: { favorites: [6] } };
   sides.click("left", "part GET /wiki");
   const { rows } = sides.sidebar("left");
   const row = (id) => rows.find((one) => one.id === id);
   expect([4, 1, "favorite 6", "part GET /wiki", "part GET /board", "me"].map((id) => moving.canTake(row(id)))).toEqual([true, true, true, false, false, false]);
-  me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
   moving.take(row(4));
   expect([moving.over(), moving.over()]).toEqual([true, false]);
   moving.leave({ before: 6 });
@@ -101,20 +108,18 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   parts.leave();
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
   expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Wiki", "Notes", "Favorites"]);
-});
-
-test("only one row is marked, also with the favorites in the other sidebar", () => {
-  const marked = () => ["left", "right"].map((where) => { const { rows, current } = sides.sidebar(where); return rows[current]?.id; });
-  run("left", "part favorites", "To the right sidebar");
-  sides.click("left", 6);
-  expect(marked()).toEqual([6, undefined]);
-  sides.click("right", "favorite 6");
-  expect(marked()).toEqual([undefined, "favorite 6"]);
-  sides.click("left", "part direct");
-  sides.click("left", 5);
-  sides.click("right", "favorite 6");
-  sides.click("left", "part channels");
-  expect(marked()).toEqual([undefined, "favorite 6"]);
+  me = { ...me, sidebars: { ...me.sidebars, favorites: [6, 3] } };
+  expect(heads("left").split(" ").slice(0, 3)).toEqual(["Board", "Notes", "Favorites"]);
+  sides.click("left", "favorite 3");
+  expect([did.at(-1), titles().slice(3, 7)]).toEqual(["go 3", ["@guri", "Wiki", "Channels", "#sales"]]);
+  moving.take(sides.sidebar("left").rows.find(({ id }) => id === "favorite 3"));
+  moving.leave();
+  expect(did.at(-1)).toBe("go 3");
+  moving.take(sides.sidebar("left").rows.find(({ id }) => id === "favorite 3"));
+  moving.leave({ out: true });
+  expect(did.at(-1)).toBe('PATCH /channels/:channel {"channel":3,"favorite":false}');
+  me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
+  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Wiki", "Notes", "Favorites"]);
 });
 
 test("Space takes a part, the arrows go through every spot, and Escape leaves it where it was", () => {
@@ -151,23 +156,25 @@ test("Undo puts all as it was, or only that part if another screen changed the r
 });
 
 test("what another screen or a plugin that goes off changes in the middle neither breaks what is carried nor its Undo", async () => {
-  run("left", "part GET /wiki", "Together with Board");
+  run("left", "part direct", "Together with Channels");
   await Bun.sleep(0);
-  run("left", "part GET /wiki", "To the right sidebar");
+  run("left", "part direct", "To the right sidebar");
   await Bun.sleep(0);
   me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "agents", side: "left", before: null }) } };
-  views = views.filter(({ title }) => title !== "Board");
+  me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "channels", side: "hidden", before: null }) } };
   const before = did.length;
   told[1].undo();
-  expect(did.length).toBe(before); // the Board that it was with is off
-  sides.enter("left", "part GET /notes");
+  expect(did.length).toBe(before); // the one that it was with is hidden
+  run("left", "part GET /board", "Show Channels");
+  await Bun.sleep(0);
+  sides.enter("left", "part agents");
   sides.press(" ");
-  sides.press("down");
+  sides.press("up");
   expect(sides.sidebar("left").says).toBe("together with Favorites");
   me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "favorites", side: "hidden", before: null }) } };
   const sent = did.length;
   sides.press("enter");
-  expect([did.length, heads("left").includes("Notes")]).toEqual([sent, true]); // it stays where it was, and is not hidden with them
+  expect([did.length, heads("left").includes("Agents")]).toEqual([sent, true]); // it stays where it was, and is not hidden with them
   sides.enter("left", "part channels");
   sides.press(" ");
   sides.press("up");
@@ -186,7 +193,7 @@ test("Undo leaves the parts of a plugin that is off where they were", async () =
   run("left", "part direct", "Hide");
   await Bun.sleep(0);
   told[0].undo();
-  expect(JSON.parse(did.at(-1).slice("PUT /sidebars ".length)).places.left).toContainEqual(["GET /off", "channels"]);
+  expect(JSON.parse(did.at(-1).slice("PUT /sidebars ".length)).places.left).toContainEqual(["GET /off"]);
 });
 
 test("what the gateway refuses goes back, and what is new in a part that is folded is a mark in its title", async () => {

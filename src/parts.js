@@ -2,7 +2,7 @@
  * The parts of the sidebars of a person, in every UI: where they are now, also while the keys carry one, and what can be done with each one. How they are kept is
  * in arrangement.js. The browser loads this file too.
  */
-import { arranged, changeTo, changed, frontOf, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
+import { arranged, changeTo, changed, frontOf, joins, moved, saysOf, sidePartsOf, spotOf, spotsFor, withOff, without } from "./arrangement.js";
 import { ACROSS, STEP } from "./keys.js";
 import { inGroups } from "./options.js";
 import { byId } from "./view.js";
@@ -17,9 +17,10 @@ const same = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === B
  * @param {() => void} options.redraw
  * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
  * @param {(id: string) => ((before?: number | null) => void) | undefined} [options.favors] what makes the first page of a part a favorite, if it can be one
+ * @param {(id: string) => number | undefined} [options.firstOf] the channel of the first page of a part
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
-export function createParts({ app, edit, redraw, told = () => {}, favors = () => undefined, adds = () => [] }) {
+export function createParts({ app, edit, redraw, told = () => {}, favors = () => undefined, firstOf = () => undefined, adds = () => [] }) {
   let local; // what the person chose here, until the gateway says it too
   let asked = 0; // how many changes are on their way
   let last; // each change waits for the one before, or the gateway could do them in another order
@@ -27,7 +28,12 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   let carried; // the part that the keys or the mouse have, by its `id`, the spot that it would go `to`, and what there `was` when it was taken: what another screen moves waits until it is left
 
   const saved = () => app.me().sidebars;
-  const all = () => sidePartsOf(app.views());
+  /** The favorites, which are only there: neither in their part nor, for the first page of a wiki, as one. Without Favorites at any side each one is in its part. */
+  function favored() {
+    const { side } = spotOf(arranged(kept(), sidePartsOf(app.views())), "favorites");
+    return side === "hidden" ? [] : saved()?.favorites ?? [];
+  }
+  const all = () => sidePartsOf(app.views()).filter(({ id }) => !favored().includes(firstOf(id)));
   const titleOf = (id) => byId(all(), id).title;
   function kept() {
     if (local && !asked && saved() !== before) local = undefined;
@@ -38,15 +44,16 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   const whole = () => arranged(kept(), withOff(kept(), all()));
   /** Whether a part can still be the tab of another one, or there is none that it goes with. */
   const isSeen = (id) => !id || (byId(all(), id) !== undefined && spotOf(places(), id).side !== "hidden");
+  const spotsOf = (seen, id) => spotsFor(seen, id, Boolean(favors(id)));
   /** What is carried, and what there is without what changed since then. Its plugin can be off now, or the part that it was going with. */
   function carrying() {
     if (carried && !byId(all(), carried.id)) carried = undefined;
     if (!carried) return undefined;
     const seen = arranged(carried.was, all());
-    if (!spotsFor(seen, carried.id).some((one) => same(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
+    if (!spotsOf(seen, carried.id).some((one) => same(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
     return { ...carried, seen };
   }
-  /** A wiki that is carried to Favorites is a favorite, and stays where it is. */
+  /** A wiki that is carried to Favorites is a favorite, and its part is seen where it was until it is left. */
   const favorsAt = (id, spot, seen) => spot.join && without(seen, id)[spot.side][spot.i].includes("favorites") ? favors(id) : undefined;
   /** With the part that is carried where it would go. */
   function now() {
@@ -104,7 +111,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     if (side === "hidden") return [shows("left")];
     const rest = without(now, id)[side];
     const to = (title, is, spot) => ({ title, is, run: () => put(id, spot) });
-    const near = join ? undefined : [i - 1, i].find((at) => rest[at]);
+    const near = join ? undefined : [i - 1, i].find((at) => rest[at] && joins(id, rest[at]));
     const other = OTHER[side];
     return inGroups([
       adds(id),
@@ -128,7 +135,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   }
 
   return {
-    all, now, places, favorite, titleOf, favors, saysAt, put, change, options, resets: resetOption,
+    all, now, places, joins, favored, favorite, titleOf, favors, saysAt, put, change, options, resets: resetOption,
     /** What can go in a sidebar that has nothing. */
     door: (side) => inGroups([shows(side), [resetOption]]),
     carried: carrying,
@@ -148,7 +155,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     /** @returns {string | undefined} where an arrow took it, in words, or nothing if the key is not for that */
     step(key) {
       const { id, seen } = carrying();
-      const spots = spotsFor(seen, id);
+      const spots = spotsOf(seen, id);
       const at = spots.findIndex((one) => same(one, carried.to));
       if (STEP[key]) carried.to = spots[Math.max(0, Math.min(spots.length - 1, at + STEP[key]))];
       else if (!ACROSS[key]) return undefined;

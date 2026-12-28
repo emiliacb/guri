@@ -2,7 +2,7 @@
 import { element } from "./element.js";
 import { isCalm } from "./motion.js";
 import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js";
-import { MOVE, Spring, THROWN, moveOf, project, speedOf, within } from "./spring.js";
+import { MOVE, Spring, THROWN, moveOf, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
 const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
@@ -250,7 +250,7 @@ export function createHand({ stage, parts, sides, on }) {
    * It goes to the nearest place of the ones that there are without it. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
    * the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
    */
-  function spotIn(side, middle, isAlone) {
+  function spotIn(side, middle) {
     const { id } = stage.hand?.fly ?? press;
     const { to } = stage.hand ?? {};
     const { row } = stage;
@@ -263,16 +263,16 @@ export function createHand({ stage, parts, sides, on }) {
       top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
       const size = stage.sizeOf(part);
       const seen = part.y.to;
-      if (isAlone || !part.group.titled) {
-        if (y < top + (size + row) / 2) return { side, i };
-      } else if (part.ids.includes("favorites") && parts.favors(id)) {
+      if (part.ids.includes("favorites") && parts.favors(id)) {
         if (y < seen + row / 2) return { side, i };
         if (y < seen + size + (size > row ? 0 : row / 4)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+      } else if (!parts.joins(id, part.ids)) {
+        if (y < top + (size + row) / 2) return { side, i };
       } else {
-        const isWith = to?.join && !to.favors && to.side === side && to.i === i; // its title went up to where the hand was
-        const [start, end] = isWith ? [top, top + 2.4 * row] : [seen + row * 0.2, seen + row * 1.3];
+        const isWith = to?.join && !to.favors && to.side === side && to.i === i;
+        const [start, end] = isWith ? [top, top + Math.max(2.4 * row, (to.up ?? 0) + 1.3 * row)] : [seen + row * 0.2, seen + row * 1.3];
         if (y < start) return { side, i };
-        if (y < end) return { side, i, join: true };
+        if (y < end) return { side, i, join: true, up: seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes
       }
       top += size;
     }
@@ -286,13 +286,7 @@ export function createHand({ stage, parts, sides, on }) {
     const { fly, from } = hand;
     const speed = speedOf(fly.past);
     const isThrown = isLeft && Math.hypot(speed.x, speed.y) > THROW;
-    let to = isLeft ? hand.to : from;
-    if (isThrown && !to.join) {
-      const x = hand.x + project(speed.x);
-      const near = (side) => sides.isDrawer(side) ? 120 : sides.wideOf(side) + 60;
-      const side = x < near("left") ? "left" : innerWidth - x < near("right") ? "right" : hand.over;
-      if (side && side !== hand.over) to = spotIn(side, fly.y.x + stage.row / 2 + project(speed.y), true);
-    }
+    const to = isLeft ? hand.to : from;
     stage.hand = undefined;
     root.classList.remove("carries");
     unmark();
@@ -303,7 +297,7 @@ export function createHand({ stage, parts, sides, on }) {
     fly.scale.go(1);
     fly.up.go(0);
     fly.tab.go(to.join ? 1 : 0, { response: TOGETHER });
-    if (isCalm() || to.favors) { // a wiki stays where it was too, and what the hand had does not go back to it
+    if (isCalm() || to.favors) { // a wiki is a row there, and not a part where what the hand had can land
       flies.delete(fly);
       fade(fly.node, 1, 0, { gone: true });
     }
