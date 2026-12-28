@@ -39,7 +39,7 @@ const NARROW = 1100; // of the window, below which the right sidebar is over the
  * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, saveDownload, address, saved, save, addWorkspace }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save, addWorkspace, leaveWorkspace }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -385,7 +385,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: state.person },
       { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
     ], save: addWorkspace }),
-    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Add a workspace", image: "plus", run: actions.newWorkspace }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Add a workspace", image: "plus", run: actions.newWorkspace }, ...(leaveWorkspace() ? [{ title: "Leave this workspace", image: "x", run: () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from the column. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(leaveWorkspace()); } }) }] : [])], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

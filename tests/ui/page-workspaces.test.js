@@ -41,14 +41,16 @@ test("with one there is no column, and the menu of the person adds another", asy
 });
 
 test("a square opens the other one, which gets no session and cannot read what the first one keeps", async () => {
-  const token = await value('JSON.parse(sessionStorage.getItem("guri") ?? "{}").token ?? ""');
+  await value('dispatchEvent(new Event("pagehide"))'); // when the page keeps its session
+  const token = await value('JSON.parse(sessionStorage.getItem("guri")).token');
+  expect(token).toMatch(/\S{20}/);
   await value('localStorage.setItem("probe", "of the first one")');
   await click("#workspaces a:not([aria-current])");
   await until(() => value(`location.origin === "${address}" && Boolean(document.querySelector("#door input"))`), "the door of the other one");
   expect(await value('[localStorage.getItem("probe"), localStorage.getItem("guri workspaces"), sessionStorage.getItem("guri")]')).toEqual([null, null, null]);
   expect(heard.length).toBeGreaterThan(0);
   expect(heard.filter(({ authorization }) => authorization)).toEqual([]);
-  if (token) expect(JSON.stringify(heard)).not.toContain(token);
+  expect(JSON.stringify(heard)).not.toContain(token);
   await cdp("Page.navigate", { url: `http://127.0.0.1:${PORT}` });
   await has("#left .row", "sales"); // its session is still there
   expect(errors).toEqual([]);

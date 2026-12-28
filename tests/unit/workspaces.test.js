@@ -62,8 +62,7 @@ test("one that does not answer stays until the person leaves it, and does not st
   const address = "http://127.0.0.1:1";
   workspaces.put({ name: "Gone", address, person: "emilia" });
   await workspaces.session(address).keep("a token");
-  workspaces.move(address, 0);
-  expect(workspaces.list().map(({ name }) => name)).toEqual(["Gone", "Office"]);
+  expect(workspaces.list().map(({ name }) => name)).toEqual(["Office", "Gone"]);
   workspaces.toFront(address);
   expect(workspaces.front().name).toBe("Gone");
   expect(createWorkspaces(dir, secrets, "tui").front()).toBeUndefined(); // each screen has its own in front

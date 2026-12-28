@@ -29,6 +29,7 @@ test("the row on top has both, and Alt with a number or a click goes to one", as
   terminal.output = "";
   terminal.screen.terminal.write("\x1b2");
   await until(() => plain(terminal.output).includes("Username"), "it asks who the person is there");
+  expect(plain(terminal.output)).toContain("Log in to Office");
   await press("emilia\r");
   await until(() => plain(terminal.output).includes("Password"));
   await press(`${PASSWORD}\r`);
@@ -40,4 +41,23 @@ test("the row on top has both, and Alt with a number or a click goes to one", as
   expect(seen()).not.toContain("garden");
   await click("#sales"); // the mouse knows that there is a row more
   await until(() => seen().split("\n")[1].includes("#sales"), () => `#sales open in:\n${seen()}`);
+});
+
+test("a session that ends in the one that is not in front does not close the terminal", async () => {
+  two.sessions.close("emilia", {});
+  await Bun.sleep(1_500); // it tries again after one second
+  expect(terminal.screen.exitCode).toBeNull();
+  await press("still here");
+  await sees("still here");
+});
+
+test("when the one of the last time is away, it opens the one of this computer", async () => {
+  terminal.screen.kill();
+  await terminal.screen.exited;
+  const address = "http://127.0.0.1:1";
+  writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Gone", address }], front: { tui: address } }));
+  terminal.output = "";
+  terminal.rows.clear();
+  await open();
+  await sees("could not reach");
 });

@@ -64,8 +64,28 @@ test("a notification of the other one says its name, and a click on it goes ther
   const id = one.enter("kitchen", "emilia");
   desktop.state.open.get(workspaces.list()[0].address).app.onNotify({ channel: id, title: "ana wrote", text: "look" });
   const notify = said("notify");
+  desktop.state.open.get(workspaces.list()[0].address).app.onNotify({ channel: id, title: "ana wrote", text: "again" });
+  expect(said("notify").id).toBe(notify.id); // it takes the place of the one before
   expect(notify.title).toBe("This computer: ana wrote");
   await desktop.hear({ act: ["told", Number(notify.id)] });
   await until(() => desktop.app.state.channel === id, "the channel of the notification");
   expect(squares()[0]).toBe("This computer in front");
+});
+
+test("the one that is open is not added again, and leaving one closes its session and goes to the other", async () => {
+  await press("Office");
+  await sees("garden");
+  await desktop.hear({ act: ["newWorkspace"] });
+  for (const [i, text] of [two.url, "ana", PASSWORD].entries()) await desktop.hear({ typed: `form ${i}`, text, before: text.length, n: 1 });
+  await desktop.hear({ act: ["form", "save"] });
+  await sees("This is the one that is open");
+  await desktop.hear({ act: ["form", "cancel"] });
+  const { token } = desktop.app.state;
+  await desktop.hear({ act: ["me"] });
+  await press("Leave this workspace");
+  await press("Leave");
+  await sees("kitchen");
+  await until(() => workspaces.list().length === 1, "it is not in the list");
+  await until(async () => await client(two, token).status("GET /settings") === 401, "its session is closed");
+  await until(() => !squares().length, "the column goes away");
 });

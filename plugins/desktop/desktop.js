@@ -16,7 +16,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, and what was half written in it
-  kept.address ??= unix ? (workspaces.front() ?? workspaces.list()[0])?.address ?? unix : url;
+  kept.address ??= unix ? workspaces.front()?.address ?? unix : url;
   const here = () => kept.open.get(kept.address);
   const whereOf = (address) => address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
   let chat;
@@ -63,8 +63,9 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
 
   /** The app calls the `quit` of the last time that this was loaded. */
   async function newApp(address) {
-    const app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.quit(address) }));
-    kept.open.set(address, { app, createApp });
+    const one = { createApp };
+    const app = one.app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.open.get(address) === one && kept.quit(address) })); // not one that another took the place of
+    kept.open.set(address, one);
     const [found, health] = await Promise.all([
       app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []), // without an answer there is only the password
       app.call("GET /health").catch(() => ({})),
@@ -93,13 +94,13 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const { app, draft } = here();
     const known = workspaces.list().find((one) => one.address === address);
     workspaces.put({ name: known?.name ?? (address.startsWith("/") ? "This computer" : new URL(address).host), address, person: app.state.person });
-    workspaces.toFront(address);
+    if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
     app.call("GET /health").then(({ name }) => {
       if (!name || workspaces.list().find((one) => one.address === address)?.name === name) return;
       workspaces.put({ name, address });
       drawRail();
     }, () => {});
-    chat = createChat({ app, window: beside, image, saveDownload, address: whereOf(address), saved, save, addWorkspace });
+    chat = createChat({ app, window: beside, image, saveDownload, address: whereOf(address), saved, save, addWorkspace, leaveWorkspace: () => workspaces.list().length > 1 && leaveWorkspace });
     drawRail();
     if (draft?.text) window.write("draft", draft.text, draft.before);
     delete here().draft;
@@ -109,15 +110,35 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   async function addWorkspace({ text, person, password }) {
     try {
       const found = await workspaces.find(text);
+      if (found.address === kept.address) return "This is the one that is open";
       await workspaces.add(found, { person: person.trim(), password, device: `the app of ${hostname()}` });
+      const before = kept.open.get(found.address);
       kept.open.delete(found.address);
+      before?.app.quit();
       setTimeout(go, 0, found.address); // after the form that asked for it closes
     } catch ({ message }) { return message; }
   }
 
   kept.told ??= []; // what each notification opens
   /** The program only gives back a number, and the one of a channel is in every workspace. These are below zero. */
-  const ticketOf = (address, channel) => String(-kept.told.push({ address, channel }));
+  function ticketOf(address, channel) {
+    const at = kept.told.findIndex((one) => one.address === address && one.channel === channel);
+    return String(-(at < 0 ? kept.told.push({ address, channel }) : at + 1)); // the same one again, so the last notification of a channel takes the place of the one before
+  }
+
+  /** Closes the session of the one in front, and takes it out of the column. */
+  async function leaveWorkspace() {
+    const { address } = kept;
+    const { name } = workspaces.list().find((one) => one.address === address);
+    await go(workspaces.list().find((one) => one.address !== address).address);
+    const { app } = kept.open.get(address);
+    kept.open.delete(address);
+    app.quit();
+    const closed = await workspaces.leave(address);
+    drawRail();
+    if (!closed) here().app.state.notice = `${name} did not answer, so your session there is still open`;
+    here().app.onChange();
+  }
 
   /** A notification of one that is not in front says its name. A click on it opens that one. */
   function tell(address, { channel, title, text }) {

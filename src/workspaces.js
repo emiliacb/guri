@@ -92,16 +92,9 @@ export function createWorkspaces(dir, secrets, screen) {
       const session = api.session(address);
       const gateway = connect(whereOf(address));
       gateway.token = await session.read() ?? undefined;
-      const closed = !gateway.token || await gateway.call("DELETE /sessions/:id", { id: "current" }).then(() => true, ({ status }) => status === 401);
       await session.forget();
       save({ list: read().list.filter((one) => one.address !== address) });
-      return closed;
-    },
-    /** Moves one to a place of the list, from 0. */
-    move(address, to) {
-      const { list } = read();
-      const one = list.find((other) => other.address === address);
-      if (one) save({ list: list.filter((other) => other !== one).toSpliced(to, 0, one) });
+      return !gateway.token || gateway.call("DELETE /sessions/:id", { id: "current" }).then(() => true, ({ status }) => status === 401);
     },
   };
   return api;

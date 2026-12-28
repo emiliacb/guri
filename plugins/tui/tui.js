@@ -35,6 +35,7 @@ const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
+const LEAVE_MS = 1_000; // for the gateways to close their sessions
 const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
@@ -52,9 +53,17 @@ const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 export async function open({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, state, saved, save }) {
   const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
   state.open ??= new Map(); // by address, each workspace that was opened: its `app`, with its session
-  state.address ??= unix ? (workspaces.front() ?? workspaces.list()[0])?.address ?? unix : url;
+  state.address ??= unix ? workspaces.front()?.address ?? unix : url;
   let stop = () => {};
   let closed = false;
+
+  /** A session was closed. With the one in front the terminal closes, and all the others too. */
+  async function ended(address) {
+    if (address !== state.address) return void state.open.delete(address);
+    const others = [...state.open].filter(([other]) => other !== address).map(([, { app }]) => app.quit());
+    await Promise.race([Promise.allSettled(others), Bun.sleep(LEAVE_MS)]);
+    process.exit(0);
+  }
 
   /** Asks who the person is there, unless they are in already. @returns {Promise<any>} nothing if there is no terminal to draw on */
   async function enter(address) {
@@ -65,8 +74,10 @@ export async function open({ url, unix, image, saveDownload, goOut, openTerminal
       return known.app;
     }
     const where = address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
-    const app = ready(createApp(where, { state: {}, quit: () => process.exit(0) }));
+    const app = ready(createApp(where, { state: {}, quit: () => ended(address) }));
     const terminal = openTerminal();
+    const { name: title = address } = workspaces.list().find((one) => one.address === address) ?? {};
+    if (workspaces.list().length > 1) console.log(`Log in to ${clean(title)}`); // so nobody writes the password of another one
     try {
       await login(terminal, app, where);
       if (!process.stdin.isTTY || !process.stdout.isTTY) return void await chat(app, terminal.ask);
@@ -78,7 +89,7 @@ export async function open({ url, unix, image, saveDownload, goOut, openTerminal
   }
 
   async function show(app) {
-    workspaces.toFront(state.address);
+    if (unix) workspaces.toFront(state.address); // with --url the next time opens the one of always
     stop = await openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, address: state.address, workspaces, go });
     if (closed) stop();
   }
@@ -87,13 +98,28 @@ export async function open({ url, unix, image, saveDownload, goOut, openTerminal
   async function go(address) {
     if (address === state.address) return;
     stop();
+    const { app } = state.open.get(state.address);
+    const { name } = workspaces.list().find((one) => one.address === state.address);
+    app.look(false); // or what arrives there would be taken as seen
+    Object.assign(app, { onChange() {}, onStartOver() {}, onNotify: ({ title, ...one }) => process.stdout.write(alertOf({ ...one, title: `${name}: ${title}` })) });
     let next;
     try { next = await enter(address); } catch ({ message }) { state.open.get(state.address).app.state.notice = message; }
     if (next) state.address = address;
     await show(state.open.get(state.address).app);
   }
 
-  const first = await enter(state.address);
+  /** The one that was in front the last time can be away, and then it is the one of this computer. */
+  async function enterFirst() {
+    try { return await enter(state.address); } catch (error) {
+      if (!error.away || !unix || state.address === unix) throw error;
+      state.address = unix;
+      const app = await enter(unix);
+      if (app) app.state.notice = error.message;
+      return app;
+    }
+  }
+
+  const first = await enterFirst();
   if (!first) return () => {};
   await show(first);
   return () => {
