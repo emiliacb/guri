@@ -34,7 +34,7 @@ function isSigned(request, url, id, secret) {
 
 /**
  * `fail` says which requests go wrong: `method` and `match`, a part of the name, pick them, `after` is how many of them work first, and
- * `kind` is "500", "hang" or "damage", which answers with one byte changed.
+ * `kind` is "500", "hang", "slow", which takes `ms` more, or "damage", which answers with one byte changed.
  */
 export function openBucket({ port = 0, objects = new Map(), ...own } = {}) {
   const bucket = { name: "trial", id: "trial-key", secret: "trial-secret", ...own, objects, fail: undefined };
@@ -54,6 +54,7 @@ export function openBucket({ port = 0, objects = new Map(), ...own } = {}) {
     const body = method === "PUT" ? Buffer.from(await request.arrayBuffer()) : undefined;
     const kind = broken(method, key);
     if (kind === "hang") return new Promise(() => {});
+    if (kind === "slow") await Bun.sleep(bucket.fail?.ms ?? 0);
     if (kind === "500") return no(500, "InternalError");
     if (!isSigned(request, url, bucket.id, bucket.secret)) return no(403, "SignatureDoesNotMatch");
     if (name !== bucket.name) return no(404, "NoSuchBucket");
