@@ -12,7 +12,7 @@ const TOGGLES = { left: "◧", right: "◨" };
  * @param {any[]} places
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, rename: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `field` the one of another name while it is written
+ * @param {{ view?: any, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, rename?: () => void, field?: string, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `field` the one of another name while it is written
  */
 export function headerRow(places, channel, width, { view, filters, views, sides, go, rename, field, search, menu, toggle }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
@@ -34,7 +34,7 @@ export function headerRow(places, channel, width, { view, filters, views, sides,
       room -= Bun.stringWidth(sign + field);
       return { text: `${paint(90, sign)}${field}`, keeps: true, run: () => {} };
     }
-    return { text: paint(1, cut(title)), ...(!view && renamesHere(name, views) && { run: rename }) };
+    return { text: paint(1, cut(title)), ...(!view && rename && renamesHere(name, views) && { run: rename }) };
   }
   const names = parts.flatMap(({ title, id }, i) => [
     ...(i ? [paint(90, cut("/"))] : []),

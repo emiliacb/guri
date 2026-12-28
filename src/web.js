@@ -7,6 +7,8 @@
  * whoever has the folder of the plugins, and what people write is never part of it.
  */
 import { extname, join } from "node:path";
+import { UNSAFE, isSafe } from "./client.js";
+import { Fatal } from "./db.js";
 import { SHARED } from "./plugins.js";
 
 export const PORT = 4821;
@@ -66,7 +68,7 @@ function codeOf(plugins, page) {
 /**
  * @param {object} options
  * @param {string} options.listen the address and the port, like 127.0.0.1:4821
- * @param {string | string[]} [options.url] the public addresses, like https://guri.example.com, when a proxy or another name leads here
+ * @param {string | string[]} [options.url] the public addresses, like https://guri.example.com, when a proxy or another name leads here. Without https only this computer can be one
  * @param {import("./plugins.js").Plugins} options.plugins
  * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
  * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
@@ -77,7 +79,10 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
   const at = address.lastIndexOf(":");
   const [hostname, port] = at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
   const local = /^(0\.0\.0\.0|\[::\])$/.test(hostname) ? "127.0.0.1" : hostname; // open to every address of the computer
-  const origins = [`http://${local}:${port}`, ...[url].flat().map((one) => new URL(one).origin)];
+  const [own, given] = [`http://${local}:${port}`, [url].flat().map((one) => new URL(one).origin)];
+  const clear = (given.length ? given : [own]).find((one) => !isSafe(one));
+  if (clear) throw new Fatal(`${clear} ${UNSAFE}, and its address in "url"`);
+  const origins = [own, ...given].filter(isSafe);
   const hosts = origins.map((origin) => new URL(origin).host);
 
   async function answer(request, from) {

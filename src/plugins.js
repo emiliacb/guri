@@ -14,7 +14,7 @@ import * as firstUi from "./ui.js";
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "arrangement.js", "parts.js", "lists.js", "moving.js", "pages.js", "inside.js", "view.js", "filters.js", "filtering.js", "jobs.js", "opened.js", "words.js", "center.js", "question.js", "telling.js", "editing.js", "quoting.js", "writing.js", "links.js", "embeds.js", "blocks.js", "formats.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "operators.js", "options.js", "machines.js", "thread.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js", "arrows.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "arrangement.js", "parts.js", "lists.js", "moving.js", "pages.js", "inside.js", "view.js", "filters.js", "filtering.js", "jobs.js", "opened.js", "words.js", "center.js", "question.js", "telling.js", "editing.js", "quoting.js", "writing.js", "links.js", "embeds.js", "blocks.js", "formats.js", "changes.js", "places.js", "roles.js", "secrets.js", "panel.js", "seek.js", "operators.js", "options.js", "machines.js", "thread.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js", "arrows.js"];
 
 let ui = firstUi;
 
@@ -50,6 +50,8 @@ export class Plugins {
 
   /** Not what is in the folder `included`: another binary may have left more. */
   isIncluded = (name) => PACKED ? Object.hasOwn(PACKED, `plugins/${name}/${name}.js`) : existsSync(join(this.included, name, `${name}.js`));
+
+  comesWithGuri = (name) => this.isIncluded(name) && !this.isOwn(name);
 
   /** Whether it is in the folder of the data. */
   isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && existsSync(join(this.own, name, `${name}.js`));
