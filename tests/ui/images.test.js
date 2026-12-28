@@ -61,3 +61,20 @@ test("one that cannot be read is its name", async () => {
   await value(`import("/plugins/wui/images.js").then(({ pictureNode }) => { const node = pictureNode({ state: {} }, "fedcba9876543210.jpg", [9, 9]); document.querySelector("#thread").append(node); })`);
   await has("#thread p", "[image fedcba9876543210.jpg]");
 });
+
+test("the ones that were seen long ago do not stay in the memory", async () => {
+  const asked = await value(`import("/plugins/wui/images.js").then(async ({ addressOf }) => {
+    const names = [];
+    window.fetch = async (path) => (names.push(path), new Response("a picture"));
+    const alive = new Set();
+    const [create, revoke] = [URL.createObjectURL, URL.revokeObjectURL];
+    URL.createObjectURL = (blob) => { const made = create(blob); alive.add(made); return made; };
+    URL.revokeObjectURL = (address) => { alive.delete(address); revoke(address); };
+    for (let i = 0; i < 300; i++) await addressOf({ state: {} }, "picture" + i);
+    const before = names.length;
+    await addressOf({ state: {} }, "picture299");
+    await addressOf({ state: {} }, "picture0");
+    return [alive.size, names.length - before];
+  })`);
+  expect(asked).toEqual([100, 1]);
+});

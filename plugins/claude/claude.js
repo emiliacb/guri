@@ -3,7 +3,7 @@
  * Claude Code with the account that the person who asks connected: the token that `claude setup-token` gives them. It never uses the
  * login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
  */
-import { Fatal, cut } from "guri";
+import { Fatal, cut, indented } from "guri";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2026-10-21";
@@ -68,9 +68,9 @@ function toPrompt(messages) {
   const text = (value) => ({ type: "text", text: value });
   return messages.flatMap(({ role, content }) => (typeof content === "string" ? [text(content)] : content).flatMap((block) => {
     if (block.type === "image") return block;
-    if (block.type === "text") return text(role === "assistant" ? `[you] ${block.text}` : block.text);
-    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${JSON.stringify(block.input)}`);
-    if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${block.content}`);
+    if (block.type === "text") return text(role === "assistant" ? `[you] ${indented(block.text)}` : block.text);
+    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${indented(JSON.stringify(block.input))}`);
+    if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${indented(String(block.content))}`);
     return [];
   }));
 }
