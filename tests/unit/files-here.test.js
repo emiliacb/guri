@@ -38,7 +38,7 @@ async function start() {
 const whoOf = (person) => ({ ...at(guri, "guri", "terminal", person), host: "boat" });
 const runs = (command, person = "emilia") => guri.call("bash/run", { command }, whoOf(person));
 const share = (path, person = "emilia") => guri.call("file/share", { path }, whoOf(person));
-const rows = async (screen) => (await screen.ask("GET /files")).rows.filter(({ actions }) => actions);
+const rows = async (screen) => (await screen.ask("GET /files/tree")).rows;
 const fileOf = (screen, { id }) => screen.raw(`GET /files/${id}/file`);
 /** What is in the folder of the shared files, whoever it is of. */
 const kept = () => existsSync(join(guri.dir, "files")) ? readdirSync(join(guri.dir, "files"), { recursive: true }).filter((name) => name.includes("/")) : [];

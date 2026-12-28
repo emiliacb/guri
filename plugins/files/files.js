@@ -293,7 +293,7 @@ export async function run(program, who) {
 
 export { bucket } from "./bucket.js";
 export { reset } from "./owners.js";
-export { createFolder, move, download, list, open, share, unshare } from "./shares.js";
+export { createFolder, move, download, list, open, share, tree, unshare } from "./shares.js";
 
 /** GET /files/settings */
 export async function settings(_, who) {
