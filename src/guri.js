@@ -639,14 +639,12 @@ export class Guri extends Db {
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
-    const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
-    this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
+    const channels = Object.fromEntries(Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]));
+    this.saveConfig({ ...before, channels: { ...before.channels, ...channels } }); // with both names until it has the new one, because a private channel that is left without its settings in the middle is open
     try {
       this.change("channels", id, by, { name: from.slice(from.lastIndexOf("/") + 1) }, { name }, () => this.moveChannel(from, to));
-    } catch (error) {
-      this.saveConfig(this.config = before);
-      throw error;
-    }
+      this.config = { ...before, channels };
+    } finally { this.saveConfig(this.config); }
     this.refreshViewOf(from);
     this.onChange();
     return id;
