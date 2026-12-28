@@ -104,3 +104,25 @@ test("a page is changed where it is read, and what was being written comes back 
   await until(() => !seen().includes("Writing Wiki"));
   expect(textOf(inside.part)).toBe("Eat fish and rice");
 });
+
+test("a page that is open has what somebody else saves in it, and what is being written there stays", async () => {
+  const save = async (text) => {
+    const { page } = await guri.call("GET /wiki", { channel: inside.wiki }, { person: "emilia" });
+    await guri.call("PATCH /wiki/pages", { channel: inside.wiki, text, from: page.body.from }, { person: "emilia" });
+  };
+  await save("Eat meat");
+  await sees("Eat meat");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await save("Buy bread\n\nEat meat"); // nothing is written yet
+  await sees("Buy bread");
+  await press(" and rice");
+  await sees("Eat meat and rice");
+  await save("Buy milk");
+  await sees("Eat meat and rice");
+  await press("\r");
+  await sees("changed it before you");
+  expect(textOf(inside.part)).toBe("Buy milk");
+  await press("\r");
+  await until(() => textOf(inside.part) === "Buy bread\n\nEat meat and rice");
+});
