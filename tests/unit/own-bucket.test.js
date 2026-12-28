@@ -133,6 +133,18 @@ test("a server that falls starts again with what it had, and why one does not st
   expect(readFileSync(kept("garage.log"), "utf8")).toBe("");
 });
 
+test("a new computer gets its files before its first command, also while a server that fell starts again", async () => {
+  const told = start();
+  await runs("echo hello > note");
+  await until(async () => await records() > 0);
+  await until(() => !existsSync(join(boat.boxes[0].home, ".guri-files", "tmp")));
+  loseDisk();
+  process.kill(pidOf(), "SIGTERM");
+  await until(async () => (await stateOf())[0] === "Off", "it falls", 10_000);
+  expect(await runs("cat note")).toBe("hello");
+  expect(told).toEqual([expect.stringContaining("The bucket of your own is off")]);
+});
+
 test("a server that answers and dies again and again is told once", async () => {
   const told = start();
   mkdirSync(kept(), { recursive: true });

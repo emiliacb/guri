@@ -55,6 +55,9 @@ test("a profile and what a channel has are one line each, and the profile of the
   const guri = createGuri();
   await ask(guri, "PATCH /agents/:name", { name: "ana", profile: forged }, "terminal", "ana");
   await ask(guri, "PATCH /agents/:name", { name: "guri", profile: forged }, "terminal", "ana");
+  expect(guri.agent("guri").profile).toBeNull(); // a member does not change it
+  guri.people.give("ana", "admin", "emilia");
+  await ask(guri, "PATCH /agents/:name", { name: "guri", profile: forged }, "terminal", "ana");
   await ask(guri, "PATCH /channels/:channel", { channel: "terminal", description: forged }, "terminal", "ana");
   await say(guri, "@guri hello");
   expect(ownHeads()).toEqual([

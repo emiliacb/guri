@@ -40,20 +40,20 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
  *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there, with what `label` says.
- *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
+ *   A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
- *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each one has a `title`, its `state`, whether it is `off`, and `agents`, each with a `title` and its `load`, parts of a whole with what each one is.
+ *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each box has a `name`, a `title`, its `state`, whether it is `off`, its `load`, parts of a whole with what each one is, and `agents`, each with a `title` and its `load`.
+ *     A click opens a box, which then also says `about` it and the `help` of each agent, shows the ones that are `asleep`, and has its `options`.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds.
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
- * @property {{ title: string, value: number, text: string }[]} [meters]
+ * @property {"text" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
  * @property {string} [to]
  * @property {Option} [pair]
  * @property {boolean} [terminal] only a terminal shows it
@@ -391,7 +391,8 @@ async function settingsFor(guri, who, wanted) {
   const canUse = ({ change }) => !change || guri.can(who, guri.paths.get(change.path)?.by);
   const sections = await Promise.all(mine.map(async ({ by: _, last = () => [], ...section }) => {
     const groups = [...await section.groups(guri, who, section.name === wanted), ...await added(guri, who, section.name), ...last(guri, who)];
-    return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter((one) => one && canUse(one)) })).filter(({ options }) => options.length) };
+    const help = [section.help, ...groups.map((one) => one.help)].filter(Boolean).join(" · "); // a group can add to the line under the title
+    return { ...section, help, groups: groups.map(({ title, options }) => ({ title, options: options.filter((one) => one && canUse(one)) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
 }
