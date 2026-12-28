@@ -126,17 +126,21 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     delete here().draft;
   }
 
-  /** @returns {Promise<string | void>} what is wrong */
-  async function addWorkspace({ text, person, password }) {
+  /** Its own door asks who the person is there. @returns {Promise<string | void>} what is wrong */
+  async function addWorkspace({ text }) {
     try {
-      const found = await workspaces.find(text);
-      if (found.address === kept.address) return "This is the one that is open";
-      await workspaces.add(found, { person: person.trim(), password, device: `the app of ${hostname()}` });
-      const before = kept.open.get(found.address);
-      kept.open.delete(found.address);
-      kept.out.delete(found.address);
-      before?.app.quit();
-      setTimeout(go, 0, found.address); // after the form that asked for it closes
+      const { name, address, code: given } = await workspaces.find(text);
+      if (address === kept.address) return "This is the one that is open";
+      workspaces.put({ name, address });
+      if (given) { // an invitation takes the place of the session that was there
+        await kept.joining.get(address)?.catch(() => {});
+        const before = kept.open.get(address);
+        kept.open.delete(address);
+        kept.out.add(address);
+        await workspaces.session(address).forget();
+        before?.app.quit();
+      }
+      setTimeout(go, 0, address, given); // after the form that asked for it closes
     } catch ({ message }) { return message; }
   }
 
@@ -223,8 +227,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     for (const { address } of workspaces.list()) if (address !== kept.address && !kept.out.has(address) && !kept.open.get(address)?.app.state.token) join(address).catch(() => {});
   }
 
-  /** Puts another workspace in front. What was half written stays with the one that it was for. */
-  async function go(address) {
+  /** Puts another workspace in front, at the door of an invitation if it is `given` one. What was half written stays with the one that it was for. */
+  async function go(address, given) {
     if (!address || address === kept.address) return;
     trying.abort();
     if (chat) {
@@ -238,6 +242,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     code = undefined;
     kept.address = address;
     await comeBack();
+    if (given && address === kept.address && !chat && !door.away) invited(given);
   }
 
   /** With an invitation the door asks for a new password. Without one, it is the door of always. */

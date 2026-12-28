@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createSecrets } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { PASSWORD, client, createData, createGateway } from "../setup.js";
-import { nameFor } from "../../src/client.js";
+import { connect, nameFor } from "../../src/client.js";
 import "../../src/plugins.js"; // guri/ui, for the plugin
 import { createWorkspaces } from "../../src/workspaces.js";
 
@@ -28,7 +28,13 @@ function watched(guri) {
   return server;
 }
 const doors = [];
-const add = async (text, person = "emilia", password = PASSWORD) => workspaces.add(await workspaces.find(text), { person, password, device: "a test" });
+async function add(text, person = "emilia", password = PASSWORD) {
+  const { code, ...found } = await workspaces.find(text);
+  const gateway = connect({ url: found.address });
+  if (code) await gateway.call("PUT /agents/:name/password", { name: person, password, code });
+  await workspaces.session(found.address).keep((await gateway.call("POST /sessions", { name: person, password, device: "a test" })).token);
+  workspaces.put({ ...found, person });
+}
 
 beforeAll(() => { doors.push(watched(one), watched(two)); });
 afterAll(() => {

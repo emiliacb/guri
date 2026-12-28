@@ -26,7 +26,8 @@ async function go(name) {
 async function add(address) {
   await menu();
   await press("Add a workspace");
-  for (const [i, text] of [address, "ana", PASSWORD].entries()) await desktop.hear({ typed: `form ${i}`, text, before: text.length, n: 1 });
+  expect(nodes().filter(({ t }) => t === "field").map(({ key }) => key).filter((key) => key.startsWith("form"))).toEqual(["form 0"]);
+  await desktop.hear({ typed: "form 0", text: address, before: address.length, n: 1 });
   await desktop.hear({ act: ["form", "save"] });
 }
 const workspaces = createWorkspaces(one.dir, desktop.secrets, "desktop");
@@ -63,6 +64,8 @@ test("with one the menu only adds another, and with two it goes to each one, as 
   expect(await listed()).toEqual([]);
   await write("half written");
   await add(two.url);
+  await sees("Log in to Office");
+  await desktop.login(PASSWORD, "ana");
   await sees("garden");
   expect(shown()).not.toContain("kitchen");
   expect(desktop.text("draft")).toBe("");
@@ -319,6 +322,33 @@ test("a name that changes in its gateway changes here, in front or not, and stay
   await until(async () => (await listed())[1] === "Office in front", async () => (await listed()).join());
   await go("This computer");
   await sees("kitchen");
+});
+
+test("an invitation opens its door, and takes the place of the session that was there only if it is valid", async () => {
+  const three = createGateway(createData());
+  three.create("attic", "emilia");
+  const emilia = await client(three).login("emilia");
+  await emilia.ask("PUT /name", { name: "Loft" });
+  const invite = async (name) => (await emilia.ask("POST /invites", { name })).link;
+  await add(await invite("bea"));
+  await sees("Welcome to Loft");
+  await desktop.login("a new password", "bea");
+  await sees("What are we working on?");
+  expect(desktop.app.state.person).toBe("bea");
+  await go("This computer");
+  await sees("kitchen");
+  await add(`${three.url}/#invite=${"x".repeat(43)}`);
+  await sees("that invitation is not valid anymore");
+  await desktop.hear({ act: ["form", "cancel"] });
+  expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
+  await add(await invite("leo"));
+  await sees("Welcome to Loft");
+  await until(() => !three.sessions.list("bea").length, "the session of before is closed");
+  await desktop.login("another password", "leo");
+  await until(() => desktop.app?.state.person === "leo", "the new one is in");
+  await choose("Loft", "Leave", "Leave");
+  await sees("kitchen");
+  three.close();
 });
 
 test("a session that ended is forgotten, and its row says that one has to log in, with the username there", async () => {

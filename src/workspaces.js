@@ -101,16 +101,8 @@ export function createWorkspaces(dir, secrets, screen) {
       const address = originOf(text.match(/https?:\/\/[^\s#]+(?=\/?#invite=)/i)?.[0] ?? text.trim());
       const code = /#invite=/i.test(text) ? invitationOf(text, { url: address }) : undefined;
       const { name } = await reach(address);
+      if (code) await connect(whereOf(address)).call("POST /invites/read", { code }); // one that is not valid stops here, before it takes the place of a session
       return { name, address, code };
-    },
-    /** Logs in to one that find() gave, and keeps it with its session. */
-    async add({ name, address, code }, { person, password, device }) {
-      const gateway = connect(whereOf(address));
-      if (code) await gateway.call("PUT /agents/:name/password", { name: person, password, code });
-      const { token } = await gateway.call("POST /sessions", { name: person, password, device });
-      await api.session(address).keep(token);
-      api.put({ name, address, person });
-      return token;
     },
     /** Takes it out of the list and closes its session in this screen. The account stays there. @returns {Promise<{ closed: Promise<boolean> }>} once it is out, with whether its gateway answered: if not, the session is still open there */
     async leave(address) {
