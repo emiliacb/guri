@@ -57,6 +57,20 @@ test("what somebody else saves leaves a letter that is half written, and then it
   expect(errors).toEqual([]);
 });
 
+test("a page that is emptied is saved, and says that there is nothing", async () => {
+  await click(".turns button", "Cancel");
+  await value('location.hash = "#/channels/wiki/beta"');
+  await has(".wiki h1", "Beta");
+  await click(".turns .mode");
+  await has(".part.writable .rubric");
+  await click(".writer > .rubric > div > div");
+  for (const command of ["moveToEndOfDocument", "deleteBackward"]) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: [command] });
+  await click(".turns .mode");
+  await has(".wiki", "Nothing here yet");
+  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/beta") }, person);
+  expect([page.body.text, errors]).toEqual(["", []]);
+});
+
 test("in a narrow window no format is cut", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
   await click(".turns .mode");

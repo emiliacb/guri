@@ -26,6 +26,8 @@ test("what is typed after somebody else saves goes where the cursor was", async 
   await desktop.press("mode");
   await until(async () => (await read()).text.includes("!"), "it is saved");
   expect((await read()).text).toBe("first\n\nalpha\n\nomega!");
+  await guri.call("PATCH /wiki/pages", { channel, text: "", from: (await read()).from }, person);
+  await desktop.sees("Nothing here yet");
   desktop.close();
   await desktop.stop();
   await guri.close();

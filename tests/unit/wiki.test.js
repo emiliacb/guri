@@ -40,7 +40,7 @@ test("a page is one text, which is saved whole over the version that was read", 
   await save(page, "Eat **fish**");
   expect(await bodyOf(page)).toMatchObject({ text: "Eat **fish**", edited: true });
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
-  await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
+  await expect(save(page)).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
 });
 
