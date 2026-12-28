@@ -1,6 +1,6 @@
 /** What systemd runs for each connection of the gateway, as root. The agents run as users of their own, in places that guri-agent@.service closes. */
 import { execFile } from "node:child_process";
-import { createReadStream, createWriteStream, existsSync, readdirSync, renameSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { serve } from "./serve.js";
@@ -40,5 +40,5 @@ const off = (now) => ask(AGENT, ["off", now ? "now" : ""]).then(() => true, ({ c
 if (!/^vsock:2(:|$)/.test(process.env.REMOTE_ADDR)) process.exit(1);
 // process.stdin does not know this kind of socket.
 const [input, output] = [createReadStream("", { fd: 0 }), createWriteStream("", { fd: 1 })];
-await serve(input, output, { enter, left, isAlone, leave, off, clock });
+await serve(input, output, { system: readFileSync("/usr/local/lib/guri/system", "utf8"), enter, left, isAlone, leave, off, clock });
 output.end(() => process.exit(0));
