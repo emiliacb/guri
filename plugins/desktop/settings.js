@@ -225,7 +225,8 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     turn(i) {
       const option = shown[i];
-      if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
+      if (option.opens) does.section(option.to);
+      else if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
       else void save(option, option.change, !option.value);
     },
     secret: (i) => ask(shown[i]),

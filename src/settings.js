@@ -17,6 +17,7 @@ import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { overview } from "./overview.js";
+import { declaredGroups, pluginSettingsPaths } from "./plugin-settings.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -83,7 +84,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, help: string, part?: string, under?: string, icon?: string, groups: Group[] }} Section `part` is the title that it shares in the menu with the ones next to it, and one without it is not there. An option of the one that it is `under` goes to it, and then the way back is that one */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
 
 function profile(guri, { person }) {
   const { color: value, picture, profile: about } = guri.agent(person);
@@ -231,11 +232,11 @@ function plugins(guri, _who, _isWanted, views) {
     ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
     : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, folder: `It is in ${folder}.`, change: change("PUT /drafts/:name", { name, version }) }));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: pluginsOf(guri).map((plugin) => {
-    const { name, title, on, running, missing, whens, loses, help } = plugin;
-    const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
+    const { name, title, on, running, missing, loses, help } = plugin;
+    const needs = !on && missing.length ? `It needs ${missing.join(", ")}` : undefined;
     const now = running === on ? undefined : running;
     const to = views.find((view) => view.name === viewOf(name))?.name;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }) }];
 }
 
@@ -246,13 +247,14 @@ async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
     const given = on ? (await added(guri, who, "plugin", { plugin: name })).filter(({ options }) => options.length) : [];
+    const declared = guri.can(who, "owner") ? (await declaredGroups(guri, name)).filter(({ options }) => options.length) : [];
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => allows("member", by) === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
       guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
     return {
-      name: viewOf(name), title, help, part: given.length ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
-      groups: withOptions(guri, who, [...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
+      name: viewOf(name), title, help, part: given.length || declared.length ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
+      groups: withOptions(guri, who, [...declared, ...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
     };
   }));
   return views.filter(({ groups }) => groups.length);
@@ -371,6 +373,7 @@ function openOf(guri, who) {
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
   ...arrangingPaths(guri),
+  ...pluginSettingsPaths(guri),
   "GET /settings": {
     by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
     /** As a message it comes from where there is no screen for them, like another service. */

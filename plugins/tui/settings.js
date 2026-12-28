@@ -170,7 +170,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       };
       if (option.pair) ask({ type: "choose", title, text: "Which one", at: 0, choices: [option, option.pair].map((one) => ({ title: shortcuts.textOf(one.value), run: () => wait(one) })) });
       else wait(option);
-    } else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
+    } else if (option.opens) clickSection(option.to);
+    else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
     else if (type === "action") {
       const run = (given, back) => sure(option, () => save(given, back));
       if (option.fields?.length) fill(option, option.fields, run);
