@@ -24,7 +24,7 @@ import { recentRows } from "./recent.js";
 import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
-import { clean, fit, short } from "./text.js";
+import { clean, fit, safe, short } from "./text.js";
 import { threadRows } from "./thread.js";
 import { createUndo, hintsNow } from "./undo.js";
 
@@ -476,7 +476,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       followSmall();
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
-        paste(pasted ?? "");
+        paste(safe(pasted ?? "")); // a control character would be a key for the editor
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
       else if (part === "\r" && !sends) continue;
