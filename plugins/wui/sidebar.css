@@ -238,7 +238,14 @@ nav:not(.drawer > nav) .hide { display: none; }
   .foot { margin: 0 12px max(6px, var(--low)); }
   .me { padding: 9px 8px; }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
-  :is(.part-tab, .part-end, .fly-pill) { font-size: 14px; }
+  :is(.part-tab, .part-end, .fly-pill, .status, .plain h2) { font-size: 15px; }
+  nav { -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* A finger holds a row or a title for its menu. Its button is only for the keys and who listens to the page, and the name has its room. */
+  #left [aria-label="What to do with it"]:not(:focus-visible, .whose > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+  #left .row .open { padding-right: 10px; }
+  /* The faces reach the edge, over which the button that closes the drawer is, unseen. */
+  .drawer .part-top.bare + .part-body .whose { margin-right: 0; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) .top { pointer-events: none; }
   .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }

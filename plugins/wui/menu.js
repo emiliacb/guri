@@ -5,7 +5,26 @@ import { phone } from "./phone.js";
 import { newsDot } from "./news.js";
 import "./sdk.js";
 
-const HOLD_MS = 450; // of a finger, for the options of what is under it
+/** Of a finger that stays: after `ms` it drags what is under it if it moves more than `still` pixels, and after `menu` without that it has its options. */
+export const HOLD = { ms: 280, still: 9, menu: 450 };
+
+/** Keeps to itself the lift of the finger that opened a menu, which would close it. The `node` can be out of the page by then. */
+function keepLift(node) {
+  const over = new AbortController();
+  const quiet = (event) => {
+    event.stopImmediatePropagation();
+    if (!event.type.startsWith("touch")) return;
+    event.preventDefault();
+    setTimeout(() => over.abort());
+  };
+  for (const where of [window, node]) for (const does of ["pointerup", "pointercancel", "touchend", "touchcancel"]) where.addEventListener(does, quiet, { capture: true, passive: false, signal: over.signal });
+}
+
+/** Opens what the other button of the mouse opens on `node`, for a finger that stayed on it. */
+export function openHeld(node, { x, y }) {
+  keepLift(node);
+  node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+}
 
 /** A part that calls `run` with what `event` says. */
 function part(tag, className, children, event, run) {
@@ -80,16 +99,9 @@ function withMore(option, show) {
   node.addEventListener("contextmenu", open);
   node.addEventListener("keydown", (event) => { if (event.key === "ArrowRight") open(event); });
   node.addEventListener("pointerdown", ({ pointerType }) => { if (pointerType === "touch") holding = setTimeout(() => {
-    const over = new AbortController();
-    const quiet = (event) => {
-      event.stopImmediatePropagation();
-      if (!event.type.startsWith("touch")) return;
-      event.preventDefault();
-      setTimeout(() => over.abort());
-    };
-    for (const where of [window, node]) for (const does of ["pointerup", "pointercancel", "touchend", "touchcancel"]) where.addEventListener(does, quiet, { capture: true, passive: false, signal: over.signal }); // to lift the finger would close the new menu, and the node can be out of the page by then
+    keepLift(node);
     show();
-  }, HOLD_MS); });
+  }, HOLD.menu); });
   for (const does of ["pointerup", "pointercancel", "pointerleave"]) node.addEventListener(does, letGo);
   return node;
 }
