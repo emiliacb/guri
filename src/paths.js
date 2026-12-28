@@ -12,7 +12,7 @@
 import { commandOf } from "./bash.js";
 import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
-import { FIELDS } from "./db.js";
+import { EMPTY, FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -106,7 +106,7 @@ export function createPaths(guri) {
     const isHeard = heardAlone(guri, { bot, channel }, work.rows);
     const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
       .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
-      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
+      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)) && row.at >= guri.sessions.sinceOf(row.path));
 
     return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
   }
@@ -152,7 +152,7 @@ export function createPaths(guri) {
   /** A message that who asks can read. */
   const messageOf = (id, who) => {
     const [message] = guri.find("m.id = ?", Number(id));
-    if (!message?.content.text) throw new Fatal("there is no message with that id", 404);
+    if (!message?.content.text || message.at < guri.sessions.sinceOf(message.path, personOf(who))) throw new Fatal("there is no message with that id", 404);
     channelOf(message.channel, who);
     return message;
   };
@@ -340,6 +340,7 @@ export function createPaths(guri) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
         if (picture !== undefined) needPicture(changes.name, who);
+        if (picture === "") throw new Fatal(EMPTY, 400);
         const file = picture && picture !== "-" ? await savePicture(guri.images, picture) : picture;
         const { name, profile } = editAgent({ ...changes, picture: file }, who);
         if (picture) return `${name}: ${picture === "-" ? "it has its little animal again" : "it has another picture"}`;
