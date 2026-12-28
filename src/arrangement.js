@@ -3,12 +3,12 @@
  * A part is a view of a plugin, by its path, or one of OWN. The gateway keeps it by person, and the browser loads this file too.
  */
 
-/** The parts that guri has without any plugin. A `list` starts unfolded, and only lists go together: a view is never a tab. */
+/** The parts that guri has without any plugin. A `list` starts below the area of links, and only lists go together: a view is never a tab. */
 const OWN = [
   { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
   { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
   { id: "direct", title: "Direct messages", icon: "users", list: true, side: "left" },
-  { id: "agents", title: "Agents", icon: "bot", list: true, side: "right" },
+  { id: "agents", title: "Activity", icon: "bot", list: true, side: "right" },
 ];
 const isList = (id) => OWN.some((one) => one.id === id);
 export const LEAST_ROWS = 2;
@@ -21,7 +21,7 @@ export const PLACES = ["left", "right", "hidden"];
  */
 
 /** Every part that there is, in the order that they have at first. */
-export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", short }) => ({ id: path, title, icon, kind, view: path, short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
+export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", place, short }) => ({ id: path, title, icon, kind, view: path, opens: place === "center", short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const listOf = (value) => Array.isArray(value) ? value : [];
@@ -53,8 +53,27 @@ const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().f
 /** The parts that there are, with the ones that something saved has of a plugin that is off, which keep their place. */
 export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
+/**
+ * How many groups, from the top of the left, are the area of links, where any part is a link with its icon. It is the cut that leaves the least on the wrong side: views below it, or lists over it, where one that starts further below weighs more, so a view that goes under Channels does not make a link of Channels.
+ * @param {string[][]} groups the ones of the left
+ * @param {{ id: string, list: boolean }[]} parts
+ */
+export function linksOf(groups, parts) {
+  const lists = parts.filter(({ list }) => list).map(({ id }) => id);
+  const isView = (ids) => ids.length === 1 && !lists.includes(ids[0]);
+  const weightOf = (ids) => Math.max(1, ...ids.map((id) => lists.indexOf(id) + 1));
+  let wrong = groups.filter(isView).length;
+  let best = { count: 0, wrong };
+  for (const [i, ids] of groups.entries()) {
+    wrong += isView(ids) ? -1 : weightOf(ids);
+    if (wrong < best.wrong || (wrong === best.wrong && isView(ids))) best = { count: i + 1, wrong };
+  }
+  return best.count;
+}
+
 export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
-export const isFolded = ({ id, list }, { folded }) => folded[id] ?? !list;
+/** Until the person says it, a link is folded and a list is not. */
+export const isFolded = (id, { folded }, isLink) => folded[id] ?? isLink;
 
 /** @returns {Spot} */
 export function spotOf(places, id) {

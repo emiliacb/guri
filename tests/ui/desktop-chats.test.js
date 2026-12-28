@@ -36,7 +36,7 @@ test("each chat is in its part, and not at the left", async () => {
   put("@guri/texts", { state: "working", step: "Reading the notes" });
   put("@guri/photos", { state: "archived", result: "six" });
   await sees("Reading the notes");
-  for (const title of ["Agents", "Which price?", "Archived"]) expect(shown()).toContain(title);
+  for (const title of ["Which price?", "Archived"]) expect(shown()).toContain(title);
   expect(shown()).not.toContain("photos");
   await press("work archived");
   await sees("Goal met, archived");

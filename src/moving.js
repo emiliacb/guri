@@ -85,6 +85,8 @@ export function createMoving({ app, parts, edit, told, channels }) {
       return carried.over = true;
     },
     isOver: () => Boolean(carried?.over),
+    /** Whether the mouse has a row that can be a favorite. */
+    isCarrying: () => carried?.channel !== undefined,
     /** It is left in the favorites, `before` another one or null for the end, or `out` of them, which takes it back to its part, or as it was. */
     leave({ before, out } = {}) {
       const { channel } = carried ?? {};

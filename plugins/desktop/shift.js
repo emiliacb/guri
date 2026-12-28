@@ -15,8 +15,8 @@ export function createShift(navigation) {
     const own = groups.find((one) => one.front === front)?.rows ?? [];
     if (slot === undefined) return moving.leave({ out: front !== column });
     if (front === FAVORITES) return moving.leave({ before: own[slot]?.channel ?? null });
+    navigation.click(side, id, { index: own[slot] ? rows.indexOf(own[slot]) : rows.indexOf(own.at(-1)) + 1 }); // before Favorites goes away, which changes the numbers of the rows
     moving.leave();
-    navigation.click(side, id, { index: own[slot] ? rows.indexOf(own[slot]) : rows.indexOf(own.at(-1)) + 1 });
   }
 
   return {

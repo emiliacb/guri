@@ -174,7 +174,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       redraw();
     } },
   ] });
-  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), centerOpen });
+  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), isCarrying: () => moving.isCarrying() || Boolean(parts.carried()), centerOpen });
 
   /**
    * What a side shows, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
@@ -197,7 +197,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const at = group.rows.findIndex(isNamed);
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
-    const rows = [...groups.flatMap((group) => [...group.heads, ...group.rows]), ...(where === "left" ? [person()] : [])];
+    const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person()] : [])];
     const current = rows.indexOf(openIn(groups));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
@@ -293,8 +293,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   const opened = ({ unfolded, folded }) => unfolded || folded === false;
-  function unfold({ id, header, back }, open) {
-    if (back) goBack(id);
+  function unfold({ id, header, back, apart, of }, open) {
+    if (apart === "part") parts.change({ part: of, folded: !open });
+    else if (back) goBack(id);
     else if (header) state.folded[id.slice(1)] = !open;
     else state.unfolded[id] = { open, channel: state.channel };
   }
@@ -356,7 +357,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
-    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id)];
+    const lead = shown && rowIn(shown, id)?.leads; // the first line of a part without a title has its menu too
+    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : [])];
   }
 
   function rowOptions(shown, id) {
@@ -364,8 +366,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const row = shown ? rowIn(where, id) : rowOf(id);
     if (row?.apart === "me") return mineNow();
     if (row?.apart === "part") return parts.options(row.of);
+    if (!row && String(id).startsWith("part ")) return parts.options(id.slice("part ".length)); // a title that is not seen
     if (row?.apart === "favorite") return rowOptions(undefined, row.channel);
-    if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
+    if (!row || row.naming || row.does || row.empty || row.apart === "whose") return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;
     const keeper = keeperOf(row);
     const isPage = keeper?.kind === "pages";
