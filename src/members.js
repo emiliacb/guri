@@ -16,9 +16,9 @@ export function createMembers(guri) {
 
   /** Whether nobody else is left in a channel. In a private one a guest does not count, because they add nobody. */
   const isAlone = (name, path) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && !(guri.isPrivate(path) && guri.people.isGuest(other.name)) && guri.isIn(other.name, path));
-  /** Whether a person can add others to a private channel. The only one who is left there can: nobody else could get into it again. */
   /** Whose a channel is that is only of one person, so nobody adds others to it. */
   const onlyOf = (path) => Object.entries(guri.config.channels).find(([top, { only }]) => only && `${path}/`.startsWith(`${top}/`))?.[1].only;
+  /** Whether a person can add others to a private channel. The only one who is left there can: nobody else could get into it again. */
   const opens = (person, path) => !onlyOf(path) && guri.isIn(person, path) && (guri.can({ person }, "admin") || isAlone(person, path)
     || guri.sql("SELECT 1 FROM seen WHERE agent = ? AND channel = ? AND joined = ?", person, guri.channelId(path), MADE).length > 0);
 
