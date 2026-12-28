@@ -25,11 +25,11 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "sales,terminal");
   await open("terminal");
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder Off,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder On,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
   expect(await value('document.querySelector(".menu .label")')).toBeNull();
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder Off,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder On,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
   for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Notify me of");
   await press("ArrowRight");
@@ -96,9 +96,13 @@ test("each thing of the menu does what it says", async () => {
   await shows("left", "sales,terminal,·from the menu,·trip");
   await write("#sales");
   await opens("#sales");
+  await shows("left", "sales,terminal"); // only the way to what is open is unfolded
+  await still();
   await mouse("mouseMoved", await boxOf("terminal"), "none"); // the arrow is seen when the mouse is there
-  await clickOn("#left .channel:hover .turn", "");
-  await shows("left", "sales,terminal");
+  for (const seen of ["sales,terminal,·from the menu,·trip", "sales,terminal"]) {
+    await clickOn("#left .channel:hover .turn", "");
+    await shows("left", seen);
+  }
   await until(() => value('document.activeElement.id === "field"'), "the text has the keys");
 
   await rightClick("terminal");
