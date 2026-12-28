@@ -1,5 +1,4 @@
 /** The states where the page and the window have to be the same picture, each one with how to get to it from the start screen, so that none needs another. */
-import { PASSWORD } from "../setup.js";
 import { LEFT, all, click, drag, go, invite, menuOf, mouse, ofPart, options, press, section, view, wheel, write } from "./both.js";
 
 const down = (times) => press(...Array(times).fill("ArrowDown")), up = (times) => press(...Array(times).fill("ArrowUp"));
