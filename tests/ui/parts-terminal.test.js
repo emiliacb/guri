@@ -84,7 +84,7 @@ test("a divider is between the links and the lists while a part is carried, also
   await mouse(0, { x: 5, y: divider() - 1 }, "m");
   await until(() => links() === "GET /board,GET /wiki,GET /files,GET /routines", links);
   for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
-  await until(() => !/^ (Board|Wiki|Routines|Files)/m.test(seen()), seen);
+  await until(() => !/^ . (Board|Wiki|Routines|Files)/m.test(seen()), seen);
   const over = { x: 5, y: spotOf("Favorites").y - 1 };
   await take("Direct messages", over, "Direct messages: the last link of the left sidebar");
   expect(divider()).toBe(over.y);
@@ -98,7 +98,7 @@ test("a divider is between the links and the lists while a part is carried, also
   await mouse(0, under, "m");
   await until(() => links() === "", links);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  await until(() => /^ Board[^]*^ Direct messages/m.test(seen()), seen);
+  await until(() => /^ . Board[^]*^ Direct messages/m.test(seen()), seen);
 });
 
 test("in a narrow terminal the way to take it back fits whole", async () => {
