@@ -44,7 +44,7 @@
   *, ::before, ::after { corner-shape: squircle; }
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
-.pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
+.pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
 [data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
