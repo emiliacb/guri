@@ -27,25 +27,25 @@ test("the keys quote a message, and Escape or a Backspace takes the quote away",
   await press(PICK, UP);
   await sees("q quotes it");
   await press("q");
-  await sees("▏ @ana line 28 ✕");
+  await sees("▏ ana line 28 ✕");
   await press(ESCAPE);
-  await gone("▏ @ana");
+  await gone("▏ ana");
   await press(PICK, "q");
-  await sees("▏ @ana line 29 ✕");
+  await sees("▏ ana line 29 ✕");
   await press("\x7f");
-  await gone("▏ @ana");
+  await gone("▏ ana");
   await sees("#sales");
 });
 
 test("what is sent has the quote over it, and a click on it goes to the message", async () => {
   await press(PICK, ...Array(29).fill(UP), UP, "q");
-  await sees("▏ @ana the plan is ready ✕");
+  await sees("▏ ana the plan is ready ✕");
   await press("when?\r");
   await gone("✕");
   await until(() => quoteOf("when?") === plan);
-  await sees("▏ @ana the plan is ready");
+  await sees("▏ ana the plan is ready");
   expect(seen()).not.toContain("line 1\n");
-  await click("▏ @ana the plan is ready");
+  await click("▏ ana the plan is ready");
   await sees("line 1");
   await sees("Edit · Copy · Quote");
 });
@@ -53,19 +53,19 @@ test("what is sent has the quote over it, and a click on it goes to the message"
 test("the mouse does the same", async () => {
   await click("line 2");
   await click("Quote");
-  await sees("▏ @ana line 2 ✕");
+  await sees("▏ ana line 2 ✕");
   await click("✕");
   await gone("✕");
 });
 
 test("a thread is opened with its first answer, and then from the message", async () => {
   await press(PICK, "t");
-  await sees("▏ Thread · @emilia when? ✕");
+  await sees("▏ Thread · emilia when? ✕");
   await press("tomorrow\r");
   await sees("◧ #sales/tomorrow");
-  await sees("▏ @emilia when?");
+  await sees("▏ emilia when?");
   expect(quoteOf("tomorrow")).toBe(guri.find("m.content ->> '$.text' = 'when?'")[0].id);
-  await click("▏ @emilia when?");
+  await click("▏ emilia when?");
   await sees("↳ 1 answer");
   await click("↳ 1 answer");
   await sees("◧ #sales/tomorrow");

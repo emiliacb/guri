@@ -58,7 +58,7 @@ test("one inside the conversation with an agent is a chat, so its goal is asked 
   submit("@guri/'my trip'");
   await until(goal);
   navigation.type("the hotel is booked");
-  expect(navigation.drawer().items).toMatchObject([{ title: "Create @guri/my trip", help: "the hotel is booked" }]);
+  expect(navigation.drawer().items).toMatchObject([{ title: "Create @Guri/my trip", help: "the hotel is booked" }]);
   navigation.press("enter");
   navigation.finish();
   await here("@guri/my trip");

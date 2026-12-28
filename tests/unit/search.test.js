@@ -129,7 +129,7 @@ test("an operator that is written becomes a piece, is completed from what is off
   seeker.open("");
   seeker.type("@from:@guri hola");
   await settled();
-  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@guri hola", [{ name: "from", value: "@guri" }], "hola"]);
+  expect([asked.at(-1), seeker.asked().pieces, seeker.asked().text]).toEqual(["from:@Guri hola", [{ name: "from", value: "@Guri" }], "hola"]);
 
   seeker.open("");
   seeker.type("has:file hola");

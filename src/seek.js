@@ -152,7 +152,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (pieces.length || !stays && parseQuery(text).operators) return narrowed();
     const places = placesFor(stays);
     const isEnded = endedOf(places);
-    const name = whole(nameOf(text));
+    const near = app.placeName(here());
+    const [first, ...rest] = whole(nameOf(text)).split("/");
+    const user = near.startsWith("@") && near.slice(1).split("/")[0];
+    const isInside = over && user && rest.length > 0 && [user, bare(shownName(app, user))].includes(bare(first)); // the field has the name of a chat as it is shown, with no @
+    const name = [isInside ? user : first, ...rest].join("/");
     const operators = stays ? [] : nameItems(text);
     /** Over the field, so the best one is the last: the one next to it. */
     const upward = (found, created = []) => found.length + created.length ? [...found.slice(0, MOST - created.length).map(itemOf), ...created].reverse() : [NOBODY];
@@ -162,8 +166,6 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
 
     const word = bare(name);
-    const near = app.placeName(here());
-    const isInside = over && near.startsWith("@") && name.includes("/") && name.split("/")[0].toLowerCase() === near.slice(1).split("/")[0]; // the field has the name of a chat without its @
     const full = isInside ? storedAs(`@${name}`) : /^[@#]/.test(name) ? storedAs(name) : `#${name}`;
     const rank = (title) => title === full || title === `@${name.toLowerCase()}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => bare(one.name).includes(word) || saysFullname(one.name, word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
@@ -187,7 +189,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   /** Changes what is written, which the field has to take: `turn` says that it is another one. */
   function write(text, pieces = []) {
     const has = new Set(seeking.pieces.map(textOf));
-    seeking.pieces = [...seeking.pieces, ...pieces.filter((piece) => !has.has(textOf(piece)))]; // a field that did not take what was written in it brings them again
+    seeking.pieces = [...seeking.pieces, ...pieces.map(({ name, value }) => ({ name, value: foundAs(value) })).filter((piece) => !has.has(textOf(piece)))]; // a field that did not take what was written in it brings them again
     seeking.text = seeking.start = text;
     seeking.turn++;
     follow();
@@ -217,7 +219,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
      */
     open(given, { stays, missing, pieces = [] } = {}) {
       const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
-      const start = given ?? foundAs(titleOf(app.views(), app.placeName(here()))).replace(/^[@#]/, "");
+      const start = given ?? app.titleOf(here()).replace(/^#/, "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);

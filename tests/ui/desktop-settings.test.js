@@ -173,7 +173,7 @@ test("what is written while a form waits is not lost, and its answer does not to
 test("an agent has a view of its own under the team, with its picture and how it works", async () => {
   await press("section team");
   await sees("People");
-  await press("@helper");
+  await press("helper");
   await sees("How it works");
   await press("Edit: Profile");
   await write("It helps");

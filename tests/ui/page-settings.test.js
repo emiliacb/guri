@@ -39,7 +39,7 @@ afterAll(close);
 test("a button beside the person opens the settings, and each section has its address", async () => {
   await click(".go-settings");
   await has("#page h1", "Profile");
-  await has("#page .setting", "@emilia");
+  await has("#page .setting", "@Emilia");
   await gone("#chat");
   for (const name of ["Accounts", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"]) await go(name);
   expect(await value("location.hash")).toBe("#/settings/advanced");
@@ -102,9 +102,9 @@ test("one of several is chosen", async () => {
 
 test("an agent and a person have a view of their own under the team, with their picture", async () => {
   await go("Team");
-  await has("#page button.setting", "@ana");
-  await click("#page button.setting", "@guri");
-  await has("#page h1", "@guri");
+  await has("#page button.setting", "ana");
+  await click("#page button.setting", "guri");
+  await has("#page h1", "guri");
   await has(".sections .current", "Team");
   expect(await value("location.hash")).toBe("#/settings/%40guri");
   await click("#page .choose", "medium");
@@ -117,8 +117,8 @@ test("an agent and a person have a view of their own under the team, with their 
   await until(() => !guri.agent("guri").picture);
   await press("Escape");
   await has("#page h1", "Team");
-  await click("#page button.setting", "@emilia");
-  await has("#page h1", "@emilia");
+  await click("#page button.setting", "emilia");
+  await has("#page h1", "emilia");
   await click('#page [aria-label="Back to Team"]');
   await has("#page h1", "Team");
 });
@@ -256,8 +256,8 @@ test("an invitation stays until it is closed", async () => {
   await has(".dialog .said-whole", "For bea, as guest, once and for a day. They will");
   await click(".dialog button", "Done");
   await gone(".dialog");
-  await has("#page .setting", "@bea");
-  await click("#page button.setting", "@ana");
+  await has("#page .setting", "bea");
+  await click("#page button.setting", "ana");
   await click("#page .setting button", "Remove");
   await focused("Cancel");
   await click(".dialog button", "Remove");
@@ -347,9 +347,9 @@ test("everything can be done with the keys", async () => {
     await has("#page h1", name);
   }
   await press("ArrowRight");
-  await focused("@guri");
+  await focused("guri");
   await press("Enter", "\r");
-  await has("#page h1", "@guri");
+  await has("#page h1", "guri");
   await press("Escape");
   await has("#page h1", "Team");
   await focused("Team");
