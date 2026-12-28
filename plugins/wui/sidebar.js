@@ -289,6 +289,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     left: sideOf("left"), right: sideOf("right"), column: sideOf("column"),
     /** The rows of the column. */
     places,
+    favorites: shift.favorites,
     /** Whether the mouse carries a row, or a part, or left the part and it is still on its way. */
     areMoving: () => !document.hidden && (shift.isCarrying() || [...stage.flies].some(({ isCarried }) => isCarried)),
     /** @param {{ left: boolean, right: boolean }} now the ones that are on the screen */

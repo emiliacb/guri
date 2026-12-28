@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { pixelsOf } from "../corners.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
@@ -43,7 +43,7 @@ async function carry([x, y], [toX, toY], frames) {
 if (findProgram()) {
   beforeAll(async () => {
     for (const path of ["alpha", "beta", "sales", "wiki"]) guri.create(path, "emilia");
-    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+    putFavorite(guri, guri.channelId("beta"));
     await desktop.open();
     await desktop.login();
     await sees("Favorites");
@@ -140,7 +140,7 @@ if (findProgram()) {
   });
 
   test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
-    guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
+    putFavorite(guri, guri.channelId("beta"), false);
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
@@ -154,7 +154,7 @@ if (findProgram()) {
     await settle();
     expect(sides()).toEqual(before);
     expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
-    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+    putFavorite(guri, guri.channelId("beta"));
   });
 
   test("one that is still when it is left over the conversation goes back", async () => {

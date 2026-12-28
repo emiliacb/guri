@@ -19,8 +19,8 @@ test("its text and its versions go, what is inside goes one level up, and its li
   const hotels = await create("hotels", trip, "by the sea");
   const rome = await create("rome", hotels, "in the center");
   const plan = await create("plan", undefined, "[[trip]] and [[trip/hotels]]");
-  await emilia.ask(`PATCH /channels/${trip}`, { favorite: true });
-  await emilia.ask(`PATCH /channels/${hotels}`, { favorite: true });
+  await emilia.ask("PATCH /favorites", { favorite: trip });
+  await emilia.ask("PATCH /favorites", { favorite: hotels });
   await remove(trip);
   expect(await names()).toEqual(expect.arrayContaining(["#wiki/hotels", "#wiki/hotels/rome", "#wiki/plan"]));
   expect((await names()).filter((name) => /trip|\./.test(name))).toEqual([]);

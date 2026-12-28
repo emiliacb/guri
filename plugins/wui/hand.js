@@ -61,7 +61,7 @@ export function createGrip({ find, isCarrying, lift, move, drop, pressed = () =>
 
   addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
     isDropped = false;
-    const found = !button && isPrimary && !isCarrying() && find(target);
+    const found = !button && isPrimary && !isCarrying() && find(target, pointerType !== "mouse");
     if (!found) return;
     const mine = press = { ...found, x, y, isTouch: pointerType !== "mouse" };
     pressed(mine);
@@ -388,7 +388,7 @@ export function createHand({ stage, parts, sides, on }) {
       const half = top + (size + row) / 2;
       if (part.ids.includes("favorites") && parts.favors(id)) {
         if (y < seen + row / 2) return over;
-        if (y < seen + size + (size > row ? 0 : row / 4)) return { ...over, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+        if (y < seen + size + (size > row ? 0 : row / 4)) return { ...over, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.favorite ?? null };
       } else if (over.link || !parts.joins(id, part.ids)) {
         if (y < half) return over;
       } else {

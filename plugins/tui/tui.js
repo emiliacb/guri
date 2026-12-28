@@ -332,7 +332,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const isInCenter = view?.kind === "places" && !view.isBeside;
     const drawn = view && (!isInCenter || view.start) ? centerRows(view, width, isInCenter ? Math.floor(room / 2) : room, {
-      ...does, hasColumn, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, hasColumn, menu: (id) => { navigation.menu("center", id); redraw(); }, rowOf: center.rowOf, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
     }) : [];

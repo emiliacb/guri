@@ -106,9 +106,9 @@ test("a favorite is only in Favorites, also in the other sidebar, and in its par
   me = { ...me, sidebars: { favorites: [6, 4] } };
   run("left", "favorite 6", "Remove from favorites");
   run("left", 1, "Add to favorites");
-  expect(did.slice(-2)).toEqual(['PATCH /channels/:channel {"channel":6,"favorite":false}', 'PATCH /channels/:channel {"channel":1,"favorite":true}']);
+  expect(did.slice(-2)).toEqual(['PATCH /favorites {"favorite":6,"out":true}', 'PATCH /favorites {"favorite":1,"out":false}']);
   sides.click("left", "favorite 4", { index: titles().indexOf("Favorites") + 1 });
-  expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":4,"before":"6"}');
+  expect(did.at(-1)).toBe('PATCH /favorites {"favorite":4,"before":6}');
 });
 
 test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
@@ -120,13 +120,13 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   moving.take(row(4));
   expect([moving.over(), moving.over()]).toEqual([true, false]);
   moving.leave({ before: 6 });
-  expect([did.at(-1), told.at(-1).text]).toEqual(['PATCH /sidebars {"favorite":4,"before":"6"}', "Trip is in your favorites"]);
+  expect([did.at(-1), told.at(-1).text]).toEqual(['PATCH /favorites {"favorite":4,"before":6}', "Trip is in your favorites"]);
   parts.take("GET /wiki");
   const { seen } = parts.carried();
   const rest = seen.left.filter((ids) => !ids.includes("GET /wiki"));
   parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
   parts.leave();
-  expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
+  expect(did.at(-1)).toBe('PATCH /favorites {"favorite":3,"before":null}');
   expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Direct messages");
   me = { ...me, sidebars: { ...me.sidebars, favorites: [6, 3] } };
   expect(heads("left").split(" ").slice(0, 3)).toEqual(["Board", "Notes", "Favorites"]);
@@ -137,7 +137,7 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   expect(did.at(-1)).toBe("go 3");
   moving.take(sides.sidebar("left").rows.find(({ id }) => id === "favorite 3"));
   moving.leave({ out: true });
-  expect(did.at(-1)).toBe('PATCH /channels/:channel {"channel":3,"favorite":false}');
+  expect(did.at(-1)).toBe('PATCH /favorites {"favorite":3,"out":true}');
   me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
   expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Direct messages");
 });
@@ -499,4 +499,29 @@ test("a part without rows keeps its title, and Left and the hints of a part with
   sides.enter("left", id);
   sides.press("left");
   expect([sides.sidebar("left").groups[0].bare, sides.sidebar("left").rows[sides.sidebar("left").chosen].id]).toEqual([true, id]);
+});
+
+test("a row of any view is a favorite as a channel is: it is asked for, opens the same as where it is, and is not seen when it is gone", () => {
+  const FOLDER = { id: "folder 2", title: "invoices", name: "invoices", icon: "folder", actions: [{ title: "show what is inside", folds: true }, { title: "rename", key: "r", path: "PATCH /folders" }] };
+  const NOTE = LISTS["GET /notes"].items[0];
+  const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites")?.rows.map(({ title }) => title);
+  me = { name: "emilia", sidebars: { favorites: [6, "GET /notes 1"], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /notes", side: "left", before: "channels" }) } };
+  views = VIEWS.map((one) => one.path === "GET /notes" ? { ...one, short: "GET /notes/short" } : one);
+  lists["GET /notes/short"] = lists["GET /notes"] = { loaded: true, items: [NOTE, FOLDER, { id: "none", title: "nothing to open", actions: [] }] };
+  expect(favorites()).toEqual(["guri", "a note"]);
+  const own = (id) => sides.sidebar("left", true).rows.find((row) => row.id === `GET /notes ${id}`);
+  expect([1, "folder 2"].map((id) => sides.moving.canTake(own(id)))).toEqual([true, true]);
+  expect(sides.options("left", "GET /notes 1").flat().map(({ title }) => title)).toContain("Remove from favorites");
+  run("left", "GET /notes folder 2", "Add to favorites");
+  expect(did.at(-1)).toBe('PATCH /favorites {"favorite":"GET /notes folder 2","out":false}');
+  sides.moving.take(own("folder 2"));
+  sides.moving.leave({ before: "GET /notes 1" });
+  expect([did.at(-1), told.at(-1).text]).toEqual(['PATCH /favorites {"favorite":"GET /notes folder 2","before":"GET /notes 1"}', "invoices is in your favorites"]);
+  sides.click("left", "favorite GET /notes 1");
+  expect(did.at(-1)).toBe('GET /channels/:channel {"channel":1}');
+  me = { name: "emilia", sidebars: { favorites: ["GET /notes 1"] } };
+  asked.length = 0;
+  expect([favorites(), asked.includes("GET /notes")]).toEqual([["a note"], true]);
+  lists["GET /notes"] = { loaded: true, items: [] };
+  expect(favorites()).toBeUndefined();
 });

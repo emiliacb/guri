@@ -139,7 +139,7 @@ test("a row of a view has its actions in the menu, and one that asks still asks"
   await until(() => value('[...document.querySelectorAll("#left .channel")].some((one) => one.textContent.startsWith("milk"))'), "the view");
   await value('[...document.querySelectorAll("#left .channel .open")].find((one) => one.textContent.startsWith("milk")).scrollIntoView({ block: "center" })');
   await clickOn("#left .channel .open", "milk", "right");
-  await until(() => value('[...document.querySelectorAll(".menu .item")].map((one) => one.innerText.replace(/\\s+/g, " ")).join() === "Taste,Throw away x,Fail 3"'), "its menu");
+  await until(() => value('[...document.querySelectorAll(".menu .item")].map((one) => one.innerText.replace(/\\s+/g, " ")).join() === "Taste,Throw away x,Fail 3,Add to favorites"'), "its menu");
   await Bun.sleep(200);
   await clickOn(".menu .item", "Throw away");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");

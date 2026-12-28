@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { discOf } from "../stickers.js";
 import { DOWN, createTerminal } from "../terminal.js";
 
@@ -21,7 +21,7 @@ let channel;
 setDefaultTimeout(20_000);
 beforeAll(() => {
   channel = guri.create("sales", "emilia");
-  guri.editChannel(channel, { favorite: true }, "emilia");
+  putFavorite(guri, channel);
   guri.create("secret", "emilia");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
   guri.dispatch({ channel, author: "emilia", content: { text: "the first price", quiet: true } });
