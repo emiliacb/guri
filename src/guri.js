@@ -606,7 +606,7 @@ export class Guri extends Db {
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
-    else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
+    else if (before !== undefined) this.place("channels", id, before, (this.isPagePath(path) ? this.channelRows() : this.channelsOf(person)).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
     this.refreshViewOf(path);
     this.onChange();
   }

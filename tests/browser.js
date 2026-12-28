@@ -137,6 +137,16 @@ export function createBrowser(guri, more = [], there = {}) {
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
   }
 
+  /** The same with a finger, for a phone. */
+  async function tap(selector, text = "") {
+    await has(selector, text);
+    await still();
+    // a drawer that has just opened is in its place before it takes a touch
+    const at = await until(() => value(`((one) => { const { x, y, width, height } = one.getBoundingClientRect(); const at = { x: x + width / 2, y: y + height / 2 }; return one.contains(document.elementFromPoint(at.x, at.y)) && at; })(${find(selector, text)})`), `${selector} with ${text} can be touched`);
+    await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
   const headOf = (title) => `[...document.querySelectorAll(".part-top")].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(title)}))`;
   /** Puts a view among the lists, where what it has is seen. */
   async function unfold(title) {
@@ -209,5 +219,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
 }
