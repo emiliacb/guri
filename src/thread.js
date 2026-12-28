@@ -39,14 +39,17 @@ function untilText(until) {
   return hour === "23:59" ? day : `${day} ${hour}`;
 }
 
+/** What accepting the offer of an agent does. */
+const offeredText = ({ to, offered }, author) => to === offered || to === author ? `${offered} suggests this for ${to}` : `${offered} suggests asking ${to}`;
+
 /**
  * The line of the task that a message offers, below its text, until somebody dismisses it.
  * @returns {{ text: string, isOpen: boolean, channel?: number } | undefined} it `isOpen` until somebody answers it, and then `channel` is its chat, for who can read it
  */
-export function offerOf({ content: { offer } }) {
+export function offerOf({ author, content: { offer } }) {
   if (!offer || offer.answer?.accepted === false) return undefined;
   const { to, goal, until, answer } = offer;
-  return { text: [`${to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
+  return { text: [`${offer.offered && !answer ? offeredText(offer, author) : to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
 }
 
 /** What a bot is doing, with a mark that moves. */

@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, say, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, value } = createBrowser(guri);
 const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",
@@ -102,7 +102,7 @@ test("what is shown stays in the column of the text, and its own code is copied,
   await has(".wiki .embed", "stir");
   const sides = (node) => `(({ left, right }) => [Math.round(left), Math.round(right)])(${node}.getBoundingClientRect())`;
   const [shown, own, code, words] = await value(`[${['.wiki .embed', '.wiki .embed .code', '.wiki .text > p ~ .code', '.wiki .text > p'].map((one) => sides(`document.querySelector("${one}")`))}]`);
-  expect([shown, own[1], code[1] - words[1] > 50]).toEqual([words, words[1], true]);
+  expect([shown, own[1], code]).toEqual([words, words[1], words]);
   await mode("Live preview");
   const inside = (selector) => `document.querySelector(".writer .rubric-drawn")?.shadowRoot.firstChild.shadowRoot.querySelector("${selector}")`;
   await until(() => value(`Boolean(${inside(".copy-code")})`), "the field shows it");
@@ -183,7 +183,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   const buttons = (node) => [...(node.label === "Open Flour" ? [node] : []), ...(node.in ?? []).flatMap(buttons)];
   const { key } = buttons(trees().findLast(({ path }) => path.endsWith("=Flour")).tree)[0];
   await until(() => desktop.ask({ do: "click", key }).then(() => true, () => false), "the program draws its button");
-  await until(() => desktop.nodes().some(({ key: name, in: [first] = [] }) => name === "page title" && first.s === "Flour"), "the page is open");
+  await until(() => desktop.nodes().some(({ key: name, in: [first] = [] }) => name === "page name" && first.s === "Flour"), "the page is open");
   await desktop.press(`row ${guri.channelId("sales")}`);
   await desktop.sees("Very ");
   desktop.close();

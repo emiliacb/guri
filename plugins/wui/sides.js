@@ -104,7 +104,7 @@ export function createSides({ chat, nodes, on }) {
   for (const end of ["touchend", "touchcancel"]) conversation.addEventListener(end, () => { finger = undefined; });
 
   let seen = {}; // the ones beside the conversation
-  const between = () => [...[...chat.querySelectorAll(BETWEEN)].flatMap(boxesIn), ...chat.querySelectorAll("#thread, #latest, #recent")].filter((node) => node.checkVisibility());
+  const between = () => [...[...chat.querySelectorAll(BETWEEN)].flatMap(boxesIn), ...chat.querySelectorAll("#thread, #latest")].filter((node) => node.checkVisibility());
 
   let drawn; // the sidebars of the last update()
 

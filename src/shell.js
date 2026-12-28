@@ -33,12 +33,12 @@ export function scriptOf({ command, input, seconds, maxChars, home, under }, pla
   const before = (ran && under) || [];
   // What runs outside of nono is of the system. A program of guri sets its own flags of node, if that node has them.
   const clean = !under ? `${CLEAN}; unset NODE_OPTIONS; ` : before.length ? `${CLEAN}; ` : "";
-  const flagged = guarded && before.length > 0; // under.js drops NODE_OPTIONS, and the program that gets a key needs the flag if its node takes it
-  const pid = `/tmp/guri-${crypto.randomUUID()}`;
+    const pid = `/tmp/guri-${crypto.randomUUID()}`;
   // In the machine of an agent its commands can write /tmp, so this home, with the settings of a program that gets a key, is not there.
-  const own = home && `${guarded ? `${CLEAN}; ` : ""}${checked ? `${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}${flagged ? "; flag=$(node --disable-sigusr1 -e 0 2>/dev/null && echo NODE_OPTIONS=--disable-sigusr1)" : ""}`;
+  // A program that gets a key has the flag only if its node takes it, because an older one does not start with it. Under nono, under.js drops NODE_OPTIONS.
+  const own = home && `${guarded ? `${CLEAN}; unset NODE_OPTIONS; ` : ""}${checked ? `${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}${guarded ? "; flag=$(node --disable-sigusr1 -e 0 2>/dev/null && echo NODE_OPTIONS=--disable-sigusr1)" : ""}`;
   // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
-  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${[...before.map(quote), ...(flagged ? ["/usr/bin/env $flag"] : []), ...command.map((word, at) => checked && !at ? '"$bin"' : quote(word))].join(" ")}${input === undefined ? " < /dev/null" : ""}`;
+  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${[...before.map(quote), ...(guarded ? ["/usr/bin/env $flag"] : []), ...command.map((word, at) => checked && !at ? '"$bin"' : quote(word))].join(" ")}${input === undefined ? " < /dev/null" : ""}`;
   return {
     script: `${own ?? `${clean}${place}`}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=\${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
     stop: `${clean}[ ! -e ${pid} ] || kill -KILL -- "-$(cat ${pid})"`,

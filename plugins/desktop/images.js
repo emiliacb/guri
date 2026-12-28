@@ -27,7 +27,7 @@ export function createImages(app, window, { url, unix }, reduce) {
   return {
     /** The image of a file, in base64. */
     read: reduce,
-    want: (names) => { for (const name of names) if (!asked.has(name)) ask(name); },
+    want: (names) => { for (const name of names) if (!asked.has(name)) void ask(name); },
     /** @param {string[]} paths @returns {Promise<string>} the marks that name them in a message */
     async attach(paths) {
       const marks = [];

@@ -212,6 +212,12 @@ test("a program of guri itself runs what is of the system, also where nono ran",
   for (const ran of [false, true]) expect(inShell({ command: ["id", "-u"] }, ran, {})).toMatch(/^\d+$/);
 });
 
+test("a program that gets a key where nono never ran starts also with a node that does not take the flag", () => {
+  const program = { command: ["sh", "-c", 'echo "flag=$NODE_OPTIONS"'], home: ["HOME"], under: [] };
+  expect(inShell(program, false, { node: "exit 0" })).toBe("flag=--disable-sigusr1");
+  expect(inShell(program, false, { node: "exit 9" })).toBe("flag=");
+});
+
 test("a program that gets a key under nono does not listen for a debugger, if its node takes the flag", () => {
   const under = ["/usr/bin/env", "-u", "NODE_OPTIONS"]; // as under.js, which drops it
   const program = { command: ["sh", "-c", 'echo "flag=$NODE_OPTIONS"'], home: ["HOME"], under };

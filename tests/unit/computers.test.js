@@ -25,7 +25,7 @@ function end(guri) {
 }
 
 const codeOf = async (guri, person = "emilia") => (await guri.call("POST /computers/codes", {}, { person })).code;
-const mine = async (guri, person = "emilia") => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
+const mine = async (guri, person = "emilia") => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ options }) => options).find(({ type }) => type === "map")?.around.flatMap(({ title, state, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: state.split(" · ")[0].split(" since ")[0] }))) ?? [];
 const helps = async (guri) => (await mine(guri)).map(({ help }) => help).join();
 
 /** What `guri join` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */

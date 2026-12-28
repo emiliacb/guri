@@ -9,9 +9,9 @@
  *
  * If boat fails, the bot gets the error, and nothing runs in another place.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, loadOf, quote, scriptOf } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, loadOf, quote, scriptOf, writeWhole } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -74,7 +74,7 @@ function accountOf(who) {
 /** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, the starts of the last day with why each one was, and the limit of the `day` with how many `others` made with the same account. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
-  if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
+  if (!existsSync(path)) writeWhole(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
@@ -83,7 +83,7 @@ function remember(who, id, until) {
   const key = keyOf(who);
   const before = memory.machines[key];
   const now = id && { ...(before?.id === id && before), id, until: until ?? (before?.id === id ? before.until : undefined) };
-  if (before?.id !== now?.id || before?.until !== now?.until) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
+  if (before?.id !== now?.id || before?.until !== now?.until) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
 }
 
 /** Says what a machine does now to the screens of its person. */
@@ -186,7 +186,7 @@ function countStart({ who, cause }, day) {
   const at = Date.now();
   const memory = memoryOf(who.dir);
   const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
-  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
+  writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
   console.log(`Boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in the channel ${who.channel}`);
 }
 
@@ -234,7 +234,7 @@ async function startAll(account) {
       queue.splice(queue.indexOf(one), 1);
       one.resolve(made);
     } catch (error) {
-      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who))) continue;
+      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who).catch(() => false))) continue;
       if (Object.hasOwn(error, "code") && ["limit_reached", "rate_limited"].includes(error.code)) {
         one.took = false;
         account.refused = { error, until: Date.now() + (error.wait ?? REFUSED_MS) };
@@ -258,7 +258,7 @@ function ignite(who, how, act) {
   const one = { who, ...how, act, resolve, reject };
   account.queue.push(one);
   if (account.refused?.until > Date.now()) refuse(account, one);
-  startAll(account);
+  void startAll(account);
   return promise;
 }
 
@@ -452,7 +452,7 @@ export async function note({ text, ran }, who) {
   const memory = memoryOf(who.dir);
   const key = keyOf(who);
   const saved = memory.machines[key];
-  if (ran && saved && !saved.nono) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
+  if (ran && saved && !saved.nono) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
   machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
   if (machine.now?.state === "on") await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
 }
@@ -460,7 +460,7 @@ export async function note({ text, ran }, who) {
 /** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
 export function reset(_, { dir }) {
   const { starts, day } = memoryOf(dir);
-  writeFileSync(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
+  writeWhole(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
 }
 
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
@@ -525,7 +525,7 @@ async function runThere(program, who) {
       return await execute(who, id, { command: bash(script), env, input, seconds: limit, maxChars });
     } catch (error) {
       if (!error.passing) await kill(); // it can go on there, next to the one that is sent again
-      if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
+      if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`, { cause: error });
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);
     } finally {
@@ -548,7 +548,7 @@ export async function turn({ command, listener }, who) {
   const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
   machine.running++;
   who.signal.stopped.addEventListener("abort", stop); // not who.signal, which also ends when the gateway closes, and the program goes on then
-  if (who.signal.stopped.aborted) stop(); // while it was starting
+  if (who.signal.stopped.aborted) void stop(); // while it was starting
 
   /** @returns {Promise<number | undefined>} how the program ended, or nothing if the stream did before */
   async function follow() {
