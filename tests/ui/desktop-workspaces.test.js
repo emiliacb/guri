@@ -324,7 +324,7 @@ test("a name that changes in its gateway changes here, in front or not, and stay
   await sees("kitchen");
 });
 
-test("an invitation opens its door, and takes the place of the session that was there only if it is valid", async () => {
+test("an invitation opens its door, and takes the place of the session that was there only when somebody logs in with it", async () => {
   const three = createGateway(createData());
   three.create("attic", "emilia");
   const emilia = await client(three).login("emilia");
@@ -335,17 +335,39 @@ test("an invitation opens its door, and takes the place of the session that was 
   await desktop.login("a new password", "bea");
   await sees("What are we working on?");
   expect(desktop.app.state.person).toBe("bea");
+  await write("for the loft");
   await go("This computer");
   await sees("kitchen");
   await add(`${three.url}/#invite=${"x".repeat(43)}`);
   await sees("that invitation is not valid anymore");
   await desktop.hear({ act: ["form", "cancel"] });
   expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
-  await add(await invite("leo"));
+  const link = await invite("leo");
+  await add(link);
   await sees("Welcome to Loft");
-  await until(() => !three.sessions.list("bea").length, "the session of before is closed");
+  await desktop.hear({ act: said("keys").escape });
+  await sees("What are we working on?");
+  expect(desktop.app.state.person).toBe("bea");
+  expect(desktop.text("draft")).toBe("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(link);
+  await sees("Welcome to Loft");
+  await press("Go to This computer");
+  await sees("kitchen");
+  expect(three.sessions.list("bea")).toHaveLength(1);
+  await go("Loft");
+  await sees("What are we working on?");
+  expect(desktop.text("draft")).toBe("for the loft");
+  await go("This computer");
+  await sees("kitchen");
+  await add(link);
+  await sees("Welcome to Loft");
   await desktop.login("another password", "leo");
   await until(() => desktop.app?.state.person === "leo", "the new one is in");
+  await until(() => !three.sessions.list("bea").length, "the session of before is closed");
+  expect(desktop.text("draft")).toBe("");
+  expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
   await choose("Loft", "Leave", "Leave");
   await sees("kitchen");
   three.close();
