@@ -27,7 +27,7 @@ function keep(guri, person, places) {
 /** The paths of the sidebars, which settingsPaths() adds to its own. */
 export const arrangingPaths = (guri) => ({
   "PATCH /sidebars": {
-    by: "person", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?", "favorite?"],
+    by: "guest", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?", "favorite?"],
     help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. link is true to be the last of the links that go first at the left, when before is the first list or null. with is the part that it is a tab with, and no view or link is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
     run({ favorite, ...change }, { person }) {
       guri.readConfig();
@@ -51,7 +51,7 @@ export const arrangingPaths = (guri) => ({
     },
   },
   "PUT /sidebars": {
-    by: "person", params: ["places?"], help: "put all the parts of your sidebars at once, as your row of GET /agents has them in sidebars.places. Its links says which parts of the left are links, and without it, or without places, they are as at first. Your favorites stay",
+    by: "guest", params: ["places?"], help: "put all the parts of your sidebars at once, as your row of GET /agents has them in sidebars.places. Its links says which parts of the left are links, and without it, or without places, they are as at first. Your favorites stay",
     run({ places }, { person }) {
       keep(guri, person, places && arranged(places, partsFor(guri, places)));
       return {};

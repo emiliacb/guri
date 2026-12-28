@@ -9,8 +9,8 @@ const BOARD = `export const board = () => ({ kind: "board", title: "Jobs", colum
   { title: "Doing", cards: [] }, { title: "Done", cards: [{ id: 2, title: "two", actions: [{ title: "drop", path: "POST /drop", input: { id: 2 }, confirm: "It goes away" }] }] }] });
 export const drop = ({ id }) => { globalThis.droppedForTests = id; return {}; };`;
 const PATHS = {
-  "GET /jobs": { function: "board", by: "person", help: "jobs", view: "Jobs", kind: "board", icon: "board", place: "center", order: 0 },
-  "POST /drop": { function: "drop", by: "person", params: ["id"], help: "drops one" },
+  "GET /jobs": { function: "board", by: "member", help: "jobs", view: "Jobs", kind: "board", icon: "board", place: "center", order: 0 },
+  "POST /drop": { function: "drop", by: "member", params: ["id"], help: "drops one" },
 };
 
 const guri = createGateway();

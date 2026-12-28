@@ -2,7 +2,7 @@
  * How to read and change what guri keeps in chat.db. The tables are in schema.sql, and the rules about who can do what are in guri.js.
  */
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Locks } from "./locks.js";
 import { CLOSED, WORDS, closed, hide, hideWords, placeOf, show, showWords } from "./sealed.js";
@@ -64,6 +64,7 @@ export class Db {
    */
   constructor(dir, key) {
     mkdirSync(dir, { recursive: true });
+    try { chmodSync(dir, 0o700); } catch {} // another user of this computer would read every message. The folder can be of somebody else, like the disk of a server
     this.lock = new Database(join(dir, "lock.db"), { create: true }); // held open so nobody else takes it
     try {
       this.lock.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE;");

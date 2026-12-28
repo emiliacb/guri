@@ -425,6 +425,25 @@ test("an Enter that waited for an image that fails does not send the message wit
   await press("\x05\x15");
 }, 10_000);
 
+test("a paste only writes its text, also the control characters that it brings", async () => {
+  await press("\x05\x15", "\x1b[200~\x1b[31mred\x1b[0m\x03 and \x15done\x1b[201~");
+  await sees("red and done");
+  await press("\x05\x15");
+});
+
+test("Up and Down move in a text of more than one row, before what was sent", async () => {
+  await press("\x05\x15", "\x1b[200~first\nsecond\x1b[201~", UP, "!", DOWN, "?");
+  await sees("first!");
+  await sees("second?");
+  await press("\x05\x15");
+});
+
+test("the keys that move the edge of a sidebar do nothing while none has the keys", async () => {
+  await press("\x1b[1;4D", "\x1b[1;4C", "still open");
+  await sees("still open");
+  await press("\x05\x15");
+});
+
 test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
   await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);
