@@ -84,7 +84,7 @@ test("what is newer in the computer is not written over, and nothing is deleted"
   other.put("older", "what was here before", 1_000_000);
   other.put("only here", "kept");
   other.put("folder", "a file where the copy has a folder", 3_000_000);
-  expect((await other.back(who)).kept).toEqual(["changed", "folder/in"]);
+  await other.back(who);
   expect([other.read("changed"), other.read("older"), other.read("only here")]).toEqual(["written here after", "from the copy", "kept"]);
 });
 
@@ -96,7 +96,7 @@ test("what is written while a file is coming stays", async () => {
   const writes = 'const disk = require("node:fs"); const get = fetch; let parts = 0; globalThis.fetch = (url, options) => { const name = String(url).includes("/packs/") && { 1: "a", 3: "b" }[++parts]; if (name) disk.writeFileSync(process.env.HOME + "/" + name, "written meanwhile"); return get(url, options); };\n';
   const other = computer(dir, { first: writes });
   other.put("a", "what was here before", 1_000_000);
-  expect((await other.back(who)).kept).toEqual(["a", "b"]);
+  await other.back(who);
   expect([other.read("a"), other.read("b")]).toEqual(["written meanwhile", "written meanwhile"]);
 });
 
@@ -147,7 +147,7 @@ test("nothing is written through a link of the computer, also when it points out
   const out = newFolder();
   const other = next();
   symlinkSync(out, join(other.home, "folder"));
-  expect((await other.back(who)).kept).toEqual(["folder/deep/more", "folder/in"]);
+  await other.back(who);
   expect(readdirSync(out)).toEqual([]);
 });
 

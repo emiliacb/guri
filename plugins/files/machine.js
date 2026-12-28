@@ -180,7 +180,6 @@ async function back({ record, skel }) {
     try { return fs.readFileSync(join(skel, path)).equals(fs.readFileSync(join(HOME, path))); } catch { return false; }
   };
   const folders = [];
-  const kept = [];
   const real = new Set(["."]); // the folders that nothing goes out of the home through: not a file nor a link of this computer with their name
   for (const one of files.filter(({ type }) => type === "d")) {
     if (!real.has(dirname(one.path))) continue;
@@ -191,15 +190,9 @@ async function back({ record, skel }) {
     if (statOf(one.path).isDirectory()) real.add(one.path);
   }
   for (const one of files.filter(({ type }) => type !== "d").sort((a, b) => (a.pack ?? "").localeCompare(b.pack ?? "") || a.at - b.at)) {
-    if (!real.has(dirname(one.path))) {
-      kept.push(one.path);
-      continue;
-    }
+    if (!real.has(dirname(one.path))) continue;
     const here = statOf(one.path);
-    if (here && (one.type === "l" || !here.isFile() || (here.mtimeMs >= one.time - 1 && !isBorn(one.path)))) {
-      if (here.mtimeMs > one.time + 1) kept.push(one.path);
-      continue;
-    }
+    if (here && (one.type === "l" || !here.isFile() || (here.mtimeMs >= one.time - 1 && !isBorn(one.path)))) continue;
     const full = join(HOME, one.path);
     if (one.type === "l") {
       fs.symlinkSync(one.to, full);
@@ -219,7 +212,6 @@ async function back({ record, skel }) {
     fs.chmodSync(temp, one.mode);
     fs.utimesSync(temp, one.time / 1_000, one.time / 1_000);
     if (statOf(one.path)?.mtimeMs !== here?.mtimeMs) { // written while this one was coming
-      kept.push(one.path);
       fs.rmSync(temp, { force: true });
       continue;
     }
@@ -232,7 +224,7 @@ async function back({ record, skel }) {
   }
   fs.writeFileSync(INDEX, JSON.stringify({ id, files }));
   fs.writeFileSync(READY, "");
-  return { kept };
+  return {};
 }
 
 // Every hidden file or folder, where the logins of the programs are, and the files that are keys.
