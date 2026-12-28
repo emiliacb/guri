@@ -58,7 +58,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /images/:name | person | The image, if a message that they can read names it |
 | GET /agents | person | Everybody, with the account that each bot needs from them |
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
-| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
+| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. In each channel its bots are told the name of every person there who can log in, with the start of their profile, so it is where to say what somebody can be asked for. The tool profile |
 | GET /agents/:name/log | person, bot | As the one of a message. In `access`, whether they could log in |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | plugin | name, like `<plugin>/<what>`, secret, and owner. What a plugin keeps for the person who asks, or with owner for the first person. Only its own. |
@@ -113,7 +113,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
-| own/read, own/open, own/keep, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; saying that it is right, which saving it without a change also says |
+| own/read, own/open, own/keep, own/mark, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |

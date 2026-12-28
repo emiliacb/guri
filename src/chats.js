@@ -206,13 +206,14 @@ export function createChats(guri) {
     }
   }
 
-  /** The same between people. Only who is in charge starts by moving it: for the other one it is only where they want to see it. */
+  /** The same between people. In progress says that who is in charge started, so only they put it there. */
   function putPeoples(chat, column, by) {
     const { state } = stateOf(chat);
+    if (column === "in progress" && by !== chat.agent && state !== "working") throw new Fatal(`only ${chat.agent} can say that they started`, 403);
     if (column === "done" && state === "done") return;
     if (["done", "archived"].includes(state)) move(chat.channel, by, { is: "reopened" });
     if (column === "done") move(chat.channel, by, { is: "done" });
-    else if (column === "in progress" && by === chat.agent && state !== "working") move(chat.channel, by, { is: "started" });
+    else if (column === "in progress" && state !== "working") move(chat.channel, by, { is: "started" });
   }
 
   /** One of two people says how their chat is. */

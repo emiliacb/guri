@@ -41,10 +41,11 @@ export function timeIn(text, now = Date.now()) {
  * @param {{ text: () => string, set: (text: string) => void }} options.field
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {(channel: number) => void} options.go
+ * @param {() => void} options.write gives the keys to the field, also from an option of a sidebar
  * @param {() => boolean} options.isAsked whether a question is over the field, which goes first
  * @param {(error: { message: string }) => void} options.warn
  */
-export function createTelling({ app, field, edit, go, isAsked, warn }) {
+export function createTelling({ app, field, edit, go, write, isAsked, warn }) {
   const { state } = app;
   let writing; // the `channel` and what the words that are written now are for
 
@@ -71,6 +72,7 @@ export function createTelling({ app, field, edit, go, isAsked, warn }) {
       if (state.channel !== channel) go(channel);
       state.quoting = undefined;
       writing = { channel, is: one };
+      write();
     } });
     if (is === undefined) return [];
     if (isOver) return [says("Open again", "reopened")];

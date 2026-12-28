@@ -2,7 +2,7 @@
 use rune::Tx;
 
 use crate::places::{AIR, Group, Places, SPACE, side_name};
-use crate::spring::{ARROW, CLOSE, FADE, How, MOVE, OPEN, Spring};
+use crate::spring::{ARROW, CLOSE, FADE, How, MOVE, OPEN, SLIDE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
     before.map_or(0.0, |before| if group.titled || before.titled { AIR } else { SPACE })
@@ -45,8 +45,7 @@ impl Places {
         for side in 0..2 {
             let to = self.wants(side);
             let calm = self.calm.get();
-            let how = How { r: 0.36, z: 1.0 };
-            let box_ = &mut self.sides[side];
+            let how = if self.hand.is_some() || !self.flies.is_empty() { MOVE } else { SLIDE };            let box_ = &mut self.sides[side];
             box_.out.goes(to, how, now || calm);
             if box_.over {
                 box_.give.put(0.0);
@@ -199,8 +198,8 @@ impl Places {
         }
         let now = [0, 1].map(|i| self.sides[i].give.x);
         let will = self.beside();
-        let (start, name) = self.heads(now[0], now[1]);
-        let (start_then, name_then) = self.heads(will[0], will[1]);
+        let (start, name) = self.heads(now[0]);
+        let (start_then, name_then) = self.heads(will[0]);
         let path = name - name_then;
         self.path_at.set([path, 0.0]);
         self.start_at.set([start - start_then - path, 0.0]);
