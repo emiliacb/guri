@@ -135,7 +135,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
         renameSync(saved, `${saved}.old`);
         for (const { stop } of jobs.values()) stop.abort(error);
         await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
-        const left = await stopAll(whoOf()).then(() => "The containers of the agents here are turned off, with their files.", ({ message }) => `Turn off the containers of the agents here yourself: ${message}`);
+        const left = await stopAll(whoOf()).then(() => "The environments of the agents here are turned off, with their files.", ({ message }) => `Turn off the environments of the agents here yourself: ${message}`);
         return print(`This computer was disconnected in the settings of guri. ${left} To add it again, run this with a new code.`);
       }
       if (Date.now() - began > MAX_WAIT_MS) tries = 0;
