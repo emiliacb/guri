@@ -175,6 +175,7 @@ export class Sessions {
   async setPassword(name, { password, code, old }, who) {
     const { guri } = this;
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
+    const had = Boolean(guri.agent(name)?.password);
     if (code) {
       const [invite] = guri.sql("SELECT code, agent AS name FROM invites WHERE code = ? AND expires > ?", hashOf(code), Date.now());
       if (!invite || (invite.name ?? name) !== name) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
@@ -188,7 +189,9 @@ export class Sessions {
       await this.verify(name, old, who.address);
     }
     await this.alone(async () => {
-      guri.editPassword(name, await Bun.password.hash(String(password)), name);
+      const hash = await Bun.password.hash(String(password));
+      if (had && !guri.agent(name).password) throw new Fatal(`${name} lost their access meanwhile`, 403);
+      guri.editPassword(name, hash, name);
       await guri.rekey(name, String(password));
     });
     const mine = who.person === name ? who.screen : undefined;

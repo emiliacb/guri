@@ -82,18 +82,25 @@ export function peoplePaths(guri) {
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
     return name;
   }
+  async function give(name, role, who) {
+    guri.people.give(name, role, who.person);
+    if (role === "guest") await guri.call("person/removed", { name }, who);
+  }
   return {
     "POST /invites": {
       by: "admin", params: ["name?", "role?"],
       help: "invite a person with a role below yours, admin, member or guest, or let the owner give a new password to one who lost theirs: get what lets them choose it, once and for a day. A member can make the bots run commands, and a guest only talks in the channels where an admin adds them",
       /** The code is not saved, and never goes in a channel, where the bots read. */
-      run({ name: written, role }, { person }) {
+      async run({ name: written, role }, who) {
+        const { person } = who;
         const name = written === undefined ? undefined : nameOf(written);
         guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
         // A new password opens what is theirs, like their private conversations.
         if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
+        const agent = guri.agent(name);
+        if (role && agent && !agent.model) await give(name, role, who); // first: who stops being an admin ends every invitation
         const { code, expires } = guri.sessions.invite(name, role);
-        if (name && role) guri.people.give(name, role, person);
+        if (role && name && !agent) await give(name, role, who);
         const link = guri.url && `${guri.url}/#invite=${code}`;
         const given = name ? guri.people.givenTo(name) : role ?? "member";
         const says = given === "guest" ? "They will only see the channels where you add them, in People of the settings" : "They will be able to make the bots run commands";
@@ -105,8 +112,7 @@ export function peoplePaths(guri) {
       async run({ name: written, role }, who) {
         const name = personOf(written);
         guri.people.check(who.person, name, role);
-        guri.people.give(name, role, who.person);
-        if (role === "guest") await guri.call("person/removed", { name }, who);
+        await give(name, role, who);
         return `${name}: ${role}`;
       },
     },

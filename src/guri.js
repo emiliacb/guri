@@ -908,14 +908,17 @@ export class Guri extends Db {
   /**
    * Changes the text of a message, whoever wrote it. It wakes nobody, and it is not new for anybody.
    * @param {Message} message
-   * @param {{ text: string, from: number, by: string }} change `from` is how many versions it had when they read it
+   * @param {{ text: string, from: number, by: string, person: string }} change `from` is how many versions it had when they read it, and `person` who it is changed for, also when a bot does it
    * @returns {Message}
    */
-  edit(message, { text, from, by }) {
+  edit(message, { text, from, by, person }) {
     const { id, content: { system, child, first, sticker }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
+    // Who does it gets the last text of its author, with what the starter can do: an agent changes one of its own also for somebody else.
+    const running = [...this.states.values()].flatMap(({ turn, waiting }) => [...turn, ...waiting]).find((row) => row.id === id && row.asks && row.author === by && row.starter !== person);
+    if (running) throw new Fatal(`an agent does what that message says for ${running.starter}, so nobody else can change it until it is done`, 403);
     if (!this.amend(message, by, { text })) return message;
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));

@@ -356,3 +356,21 @@ test("a config.json from before has only members, and what it says wrong is a gu
   guri.config = { ...config, roles: { bea: "owner", ana: true, emilia: "guest" } };
   expect(Object.values(PEOPLE).map(guri.people.roleOf)).toEqual(["member", "guest", "guest", "owner"]);
 });
+
+test("an invitation with a lower role works, and going down to guest with it ends what a guest cannot have", async () => {
+  const guri = await gateway();
+  const owner = await client(guri).login("emilia");
+  const removed = [];
+  guri.paths.get("person/removed").run = ({ name }) => { removed.push(name); };
+  for (const role of ["member", "guest"]) {
+    guri.people.give("bea", "admin", "emilia");
+    const { code } = await owner.ask("POST /invites", { name: "bea", role });
+    expect(await client(guri).status("PUT /agents/bea/password", { password: "long enough", code })).toBe(200);
+    expect(guri.people.roleOf("bea")).toBe(role);
+    expect(removed.splice(0)).toContain("bea");
+  }
+  await owner.ask("POST /invites", { name: "ana", role: "guest" });
+  expect(removed).toEqual(["ana"]);
+  expect(await owner.status("POST /invites", { name: "guri", role: "guest" })).toBe(409);
+  expect(guri.config.roles.guri).toBeUndefined();
+});
