@@ -20,7 +20,7 @@ function changed(text, changes) {
 const CHANGES = {
   // What is read is greyer than a link and a heading, which have their own color.
   "markdown.rs": [
-    ['"link" => style.color = Some(colors.accent),', '"link" => style.color = Some(colors.strong),'],
+    ["style.color = Some(colors.accent);\n            style.is_link", "style.color = Some(colors.strong);\n            style.is_link"],
     ["        _ => {}\n    }\n", "        _ => {}\n    }\n    if name.starts_with(\"heading-\") {\n        style.color = Some(colors.strong);\n    }\n"],
   ],
   "style.rs": [
@@ -32,7 +32,7 @@ const CHANGES = {
     ["    pub padding: f32,\n", "    pub padding: f32,\n    /// The widest that a line can be, if it is not of a code or of a table.\n    pub widest: f32,\n"],
     ["padding: 20.0,", "padding: 20.0, widest: f32::INFINITY,"],
   ],
-  "field.rs": [["const WIDE: f32 = 8.0;", "const WIDE: f32 = 5.0;"], ["let room = [if self.width > 0.0 { self.width } else { f32::INFINITY },", "let room = [if self.width > 0.0 { self.width } else { f32::INFINITY }.min(self.theme.widest),"], ["&whole, &theme, colors).w_full();\n    for (at, sign)", "&whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });\n    for (at, sign)"]],
+  "field.rs": [["over.is_some_and(|link| link.start <= at && at + piece.size <= link.end) {", "(style.is_link || over.is_some_and(|link| link.start <= at && at + piece.size <= link.end)) {\n            let is_over = over.is_some_and(|link| link.start <= at && at + piece.size <= link.end);"], ["underline(range.clone()).color(style.color.unwrap_or(ink))", "underline(range.clone()).color(if is_over { style.color.unwrap_or(ink) } else { colors.quiet })"], ["let room = [if self.width > 0.0 { self.width } else { f32::INFINITY },", "let room = [if self.width > 0.0 { self.width } else { f32::INFINITY }.min(self.theme.widest),"], ["&whole, &theme, colors).w_full();\n    for (at, sign)", "&whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });\n    for (at, sign)"]],
 };
 
 for (const target of targets.length ? targets : ["aarch64-apple-darwin"]) {

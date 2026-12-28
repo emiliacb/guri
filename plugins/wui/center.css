@@ -175,16 +175,9 @@
 /* ─── A page of the wiki ─── */
 
 .of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); } /* what sticks to a side counts from them */
-.wiki { --side: max(0px, (100% - 600px) / 2); max-width: 760px; margin-inline: auto; } /* a longer line is hard to read, but a code or a table needs the room, at both sides of the text */
-.wiki header { padding-inline: var(--side); }
-.wiki article > :not(:first-child), .wiki :is(.archived, .about, .late), .writer > :not(.rubric, .copy-code) { margin-inline: var(--side); }
-.wiki .goal-lines { margin-inline: calc(var(--side) - 8px); }
-.wiki .text > :not(.code, .wide) { margin-inline: var(--side); }
+.wiki { max-width: 600px; margin-inline: auto; } /* a longer line is hard to read */
+.wiki .goal-lines { margin-inline: -8px; }
 .wiki .text > p > .embed:not(.quiet) { width: 100%; } /* a bar far from its text says nothing, so it does not grow as a code does */
-.wiki .text > .picture { max-width: 600px; }
-.wiki .text > .wide { width: fit-content; min-width: min(600px, 100%); max-width: 100%; margin-inline: auto; }
-.writer { container-type: inline-size; }
-.writer .rubric-table:has(> .rubric-bar.rubric-hidden) { position: relative; left: max(0px, (100cqw - 600px) / 2); }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
 .wiki .text { text-wrap: wrap; } /* the lines break as where they are written, so Edit moves no word */
@@ -192,8 +185,9 @@
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
+.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 8px 0; }
 .mode[aria-label="Done"] { min-width: 64px; }
+.unsaved { align-self: center; color: var(--warn); font-size: 13px; }
 .wiki header:has(~ :is(.writable, .writing)) { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
 [data-phone] .wiki header h1 { touch-action: manipulation; } /* or two taps make the page bigger */
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
@@ -204,7 +198,7 @@
 .writer .copy-code { --icon-button: 24px; position: absolute; right: 0; }
 @media (hover: hover) and (pointer: fine) { .writer .copy-code:not(.near, :focus-visible) { opacity: 0; } }
 .writer > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
-.writer > .rubric { min-height: 3lh; color: var(--read); }
+.writer > .rubric { min-height: 3lh; padding: 0; color: var(--read); }
 .writer > .rubric [class*="rubric-heading"] { color: var(--text); }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
@@ -212,8 +206,7 @@
 .rubric img { border-radius: var(--corner-large); }
 .preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--corner-large); corner-shape: squircle; background: #000; } /* its size does not change when it is played. The rule for all of the page does not get inside of a card */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
-.writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; margin-inline: auto; } /* as where it is read */
-.writer[data-empty]::before { content: "Write"; position: absolute; left: max(0px, (100cqw - 600px) / 2); color: var(--faint); pointer-events: none; }
+.writer[data-empty]::before { content: "Write"; position: absolute; color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
 .writing > .about { visibility: hidden; }
@@ -226,7 +219,7 @@
 .wiki article:has(.writable) > .note-center:not(.problem) { display: none; }
 [data-by="keys"] .part.chosen:not(:focus-within) { border-radius: var(--corner-mark); outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; text-align: inherit; white-space: normal; border-radius: var(--corner-mark); }
-.page-link.missing { color: var(--faint); }
+.page-link.missing, :root .writer .rubric-link.rubric-missing { color: var(--faint); }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The buttons of a page and the list of its titles stay in the corner of its place. Their edge is the one of the drawing on the right sidebar's button. */
 .corner { position: relative; z-index: 2; height: 0; }
@@ -237,7 +230,7 @@
 .corner.beside .outline:not([hidden], .closed) { position: absolute; top: 52px; right: 19px; display: flex; flex-direction: column; width: 190px; max-height: calc(100vh - 160px); }
 .outline h2 { margin: 0 0 6px 12px; color: var(--quiet); font-size: 12px; font-weight: 600; }
 .outline-list { position: relative; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
-.of-pages[data-outlined] .wiki { max-width: min(760px, 100% - 410px); } /* nothing wide goes under the list, and opening it moves nothing */
+.of-pages[data-outlined] .wiki { max-width: min(600px, 100% - 410px); } /* nothing goes under the list, and opening it moves nothing */
 [data-by="keys"] .of-pages[data-listed] .text > .stop.chosen { outline: none; } /* the list has the ring */
 .outline-title { display: block; width: 100%; height: auto; padding: 4px 8px 4px calc(10px + var(--depth, 0) * 12px); border-left: 2px solid var(--line); border-radius: 0 var(--corner-small) var(--corner-small) 0; color: var(--quiet); font-size: 13px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .outline .reading .outline-title { border-left-color: var(--text); color: var(--text); }

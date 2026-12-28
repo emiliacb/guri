@@ -1,6 +1,7 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { EMBEDS, LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
+import { EMBEDS, LINKS, PREVIEWS, copiedCode, cursorIn, inField, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
+import { isNew } from "./keep.js";
 import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
 
@@ -68,6 +69,17 @@ export function createWriter(on) {
     } catch ({ message }) { on.fail(`pages can only be read here: ${message}`); }
   }
 
+  /** In a page that is scrolled the cursor goes to the first line that is seen, and not to its start. */
+  function placeWhereRead(root, editor) {
+    const page = root.closest(".page");
+    if (!page?.scrollTop) return;
+    const from = page.getBoundingClientRect().top + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0);
+    const at = [...root.querySelectorAll(":scope > div > div")].findIndex((line) => line.getBoundingClientRect().top >= from);
+    if (at < 0) return;
+    const end = editor.note.byteOf({ line: at, at: editor.note.lines[at].text.length });
+    editor.select(end, end);
+  }
+
   /** Until it had the keys there is no cursor, so what is given goes to the end. */
   function placeCursor() {
     if (now.hadKeys) return;
@@ -108,6 +120,11 @@ export function createWriter(on) {
         if (now.editor) this.format(event.detail);
       });
       const mine = { root, marks, copies: element("div", "copies") };
+      root.addEventListener("compositionstart", () => { mine.composing = true; });
+      root.addEventListener("compositionend", () => {
+        mine.composing = false;
+        on.redraw();
+      });
       mine.copies.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay where the person writes
       root.addEventListener("focus", () => { mine.hadKeys = true; });
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
@@ -127,8 +144,25 @@ export function createWriter(on) {
       now.editor.marks = marks;
       drawCopies(now);
     },
+    /** @param {Map<string, string>} missing what missingIn() says of its links */
+    misses(missing) { if (now.editor && isNew(now.root, "missing", [...missing.keys()])) now.editor.missing = missing; },
     completes: () => true,
-    start: () => now.root.focus({ preventScroll: true }),
+    start: () => queueMicrotask(() => { // what calls it shows the field right after, and what is hidden takes no keys
+      if (!now) return;
+      const { hadKeys, root, editor } = now;
+      root.focus({ preventScroll: true });
+      if (!hadKeys && editor) placeWhereRead(root, editor);
+    }),
+    isComposing: () => now.composing,
+    /** Another text, of which nothing can be undone, with the cursor in the same words. */
+    reopen(text) {
+      const { editor, root } = now;
+      const next = inField(text);
+      const lines = next.slice(0, cursorIn(inField(editor.note.text), next, this.before().length)).split("\n");
+      editor.open(text);
+      const byte = editor.note.byteOf({ line: lines.length - 1, at: lines.at(-1).length });
+      (document.activeElement === root ? editor : editor.note).select(byte, byte); // selecting in the field gives it the keys
+    },
     /** Gives the keys back, with what was selected. */
     focus() {
       if (!now?.editor || document.activeElement === now.root) return;

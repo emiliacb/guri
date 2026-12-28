@@ -179,6 +179,9 @@ test("on a phone two taps on the title of a page write another one there, and th
   await value('location.hash = "#/channels/wiki"');
   await has(".wiki header h1", "Wiki");
   await twoTaps();
-  await has(".toasts", "This page keeps its name");
+  await has(".wiki header h1[contenteditable]");
+  await browser.cdp("Input.insertText", { text: "Start" });
+  await enter();
+  await has(".wiki header h1", "Start");
   expect(errors).toEqual([]);
 });
