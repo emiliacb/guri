@@ -136,15 +136,20 @@ function keepOpened(who, id) {
   if (opened[0] !== id) keptOf(who, { opened: [id, ...opened.filter((one) => one !== id)].slice(0, KEPT) });
 }
 
-/** What goes below the list of the pages: the last ones that the person opened, the last ones that anybody changed, and the archived ones. */
-async function listsOf(all, pages, opened, who) {
+/** What is where no page is open: the last ones that the person opened and the last ones that anybody changed. */
+async function startOf(pages, opened, who) {
   const everybody = await who.call("GET /agents");
   const changed = pages.map((page) => ({ page, ...bodyOf(page) })).filter((one) => one.changed).sort((a, b) => b.changed.at - a.changed.at);
   return [
     { title: "Opened lately", rows: opened.slice(0, LATEST).map(({ id, title }) => ({ channel: id, title })) },
     { title: "Edited lately", rows: changed.slice(0, LATEST).map(({ page: { id, title }, changed: { by, at } }) => ({ channel: id, title, text: `by ${shownName({ agents: () => everybody }, by, at)}`, at })) },
-    { title: "Archived", folds: true, rows: all.filter((page) => page.gone === page.id).map(({ id, title }) => ({ channel: id, title })) },
   ].filter(({ rows }) => rows.length);
+}
+
+/** What goes below the list of the pages. */
+function archivedOf(all) {
+  const rows = all.filter((page) => page.gone === page.id).map(({ id, title }) => ({ channel: id, title }));
+  return rows.length ? [{ title: "Archived", folds: true, rows }] : [];
 }
 
 /** What a link needs, also from a conversation. */
@@ -164,7 +169,7 @@ export async function read({ channel }, who) {
   const open = all.find(({ id }) => id === Number(channel));
   if (open) keepOpened(who, open.id);
   const opened = keptOf(who).opened.flatMap((id) => pages.find((page) => page.id === id) ?? []);
-  return { kind: "pages", title: "Wiki", pages: treeOf(pages, ROOT), lists: await listsOf(all, pages, opened, who), page: open && await shownOf(open, pages, who) };
+  return { kind: "pages", title: "Wiki", pages: treeOf(pages, ROOT), start: await startOf(pages, opened, who), lists: archivedOf(all), page: open && await shownOf(open, pages, who) };
 }
 
 async function shownOf(open, pages, who) {

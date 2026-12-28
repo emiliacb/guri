@@ -55,11 +55,11 @@ async function createDemo() {
 async function keep(guri) {
   guri.paths.get("PUT /screens/:screen").run = () => {};
   const { ask } = guri.programs;
-  const openedOf = ({ lists }) => lists.filter(({ title }) => title === "Opened lately");
+  const openedOf = ({ start }) => start.filter(({ title }) => title === "Opened lately");
   const opened = guri.paths.has("GET /wiki") ? openedOf(await guri.call("GET /wiki", {}, { person: "emilia" })) : [];
   guri.programs.ask = async (path, ...given) => {
     const said = await ask(path, ...given);
-    if (path.path === "GET /wiki") said.lists = [...opened, ...said.lists.filter(({ title }) => title !== "Opened lately")];
+    if (path.path === "GET /wiki") said.start = [...opened, ...said.start.filter(({ title }) => title !== "Opened lately")];
     return said;
   };
 }

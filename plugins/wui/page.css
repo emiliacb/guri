@@ -29,7 +29,7 @@
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
 .pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
-[data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
+[data-phone] :is(#header .icon-button, .find, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
   height: var(--height);
@@ -90,7 +90,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: var(--hover); color: var(--text); }
   .button:hover:not(.primary, .danger) { background: var(--hover); }
-  .button.primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .button.primary:hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
   .button.danger:hover { background: color-mix(in srgb, var(--bad) 90%, var(--text)); }
 }
 

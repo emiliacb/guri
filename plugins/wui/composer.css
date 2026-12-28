@@ -97,7 +97,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 @media (hover: hover) and (pointer: fine) {
   .chooser:hover { background: var(--hover); }
   .chooser:not(.none):hover { color: var(--text); }
-  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   footer { --edge: 4px; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 0 0 max(0px, 4px - var(--low)); }
