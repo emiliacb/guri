@@ -404,9 +404,9 @@ export function settings(_, who) {
   const { idle_seconds: idle } = settingsOf(who);
   return {
     options: [{
-      name: "idle_seconds", type: "choice", title: "Waiting time of the computers", value: String(idle),
+      name: "idle_seconds", type: "choice", title: "Stop after", value: String(idle),
       choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: said(seconds) })),
-      help: "How long the computer of an agent stays on when nobody writes to it, before it stops. A longer one costs more, and a shorter one spends more of the starts of the day",
+      help: "When nobody writes to its agent. A longer time costs more, and a shorter one spends more starts of the day",
       change: { path: "PATCH /boat/settings", field: "idle_seconds" },
     }],
   };
@@ -472,7 +472,7 @@ const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 /** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
 export async function status({ load }, who) {
   const { type, idle_seconds: idle } = settingsOf(who);
-  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins/boat" }];
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {

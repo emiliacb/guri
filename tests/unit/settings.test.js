@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPanel } from "../../src/panel.js";
+import { createPanel, placeIn } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
 
 const dir = createData();
@@ -24,10 +24,10 @@ addPlugin(dir, "dice", `
   export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
   "agent/wake": facts("roll"),
   "PUT /dice": facts("change", { by: "person" }),
-  "GET /dice/options": facts("options", { by: "person", settings: "accounts" }),
-  "GET /dice/bad": facts("bad", { by: "person", settings: "accounts" }),
+  "GET /dice/options": facts("options", { by: "person", settings: "plugin" }),
+  "GET /dice/bad": facts("bad", { by: "person", settings: "plugin" }),
   "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
-  "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
+  "GET /dice/secret": facts("secret", { by: "owner", settings: "plugin" }),
 });
 addPlugin(dir, "cloud", "export const place = () => \"far away\";", { about: { title: "Cloud", loses: "The agents work here again." }, "agent/place": facts("place") });
 addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": facts("open") });
@@ -61,8 +61,9 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents", "people", "plugins", "advanced", "encryption"]);
-  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents"]);
+  const names = async (who) => (await read(who)).map(({ name }) => name).filter((name) => !name.startsWith("plugins/"));
+  expect(await names(emilia)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents", "people", "plugins", "advanced", "encryption"]);
+  expect(await names(ana)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents"]);
   expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
   expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
@@ -132,8 +133,38 @@ test("keys that a shortcut of the terminal has say so, because no other screen s
 
 test("the sessions are a section under the profile, which says how many are open", async () => {
   expect(await option(ana, "security.sessions")).toMatchObject({ type: "text", value: String(guri.sessions.list("ana").length), to: "sessions" });
-  expect((await read(ana)).find(({ name }) => name === "sessions").under).toBe("profile");
+  expect((await read(ana)).find(({ name }) => name === "sessions")).toMatchObject({ under: "profile" });
   expect((await option(ana, "sessions")).items).toHaveLength(guri.sessions.list("ana").length);
+});
+
+test("each plugin has a view of its own, where a person only finds what they can use", async () => {
+  const view = async (who, name) => (await read(who)).find((section) => section.name === `plugins/${name}`);
+  const titles = ({ groups }) => groups.flatMap(({ options }) => options).map(({ title }) => title);
+  expect(await view(emilia, "wiki")).toMatchObject({ title: "Wiki", part: "Plugins", under: "plugins", icon: "book" });
+  expect(titles(await view(emilia, "wiki"))).toEqual(["Open pages in", "Days that a verification lasts"]);
+  expect(titles(await view(ana, "wiki"))).toEqual(["Open pages in"]);
+  expect([(await view(ana, "wiki")).under, await view(ana, "files")]).toEqual([undefined, undefined]);
+  for (const [route, body] of [["GET /wiki/settings"], ["PUT /wiki/settings", { days: 3 }]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
+  expect((await ana.ask("GET /settings?section=plugins/files")).sections).toEqual([]);
+
+  const list = (await read(emilia)).find(({ name }) => name === "plugins");
+  expect(list.groups.flatMap(({ options }) => options).every(({ name }) => name.startsWith("plugin."))).toBe(true);
+  expect(await option(emilia, "plugin.wiki")).toMatchObject({ value: true, to: "plugins/wiki" });
+  expect((await option(emilia, "plugin.routines")).to).toBeUndefined();
+  expect((await view(emilia, "cloud")).part).toBeUndefined(); // it can only be taken away
+  await change(emilia, await option(emilia, "plugin.wiki"), false);
+  expect([await view(emilia, "wiki"), await view(ana, "wiki"), (await option(emilia, "plugin.wiki")).to]).toEqual([undefined, undefined, undefined]);
+  await change(emilia, await option(emilia, "plugin.wiki"), true);
+});
+
+test("a person who left the menu for a view of a plugin that is not there anymore is in the one before it", () => {
+  const sections = [{ name: "profile", part: "You" }, { name: "sessions", under: "profile" }, { name: "plugins", part: "This guri" }, { name: "plugins/dice", part: "Plugins", under: "plugins" }];
+  const [profile, sessions, plugins, dice] = sections;
+  expect(placeIn(sections, "sessions", true)).toEqual({ listed: [profile, plugins, dice], section: sessions, isKnown: true, above: profile, lit: profile });
+  expect(placeIn(sections, "plugins/dice")).toMatchObject({ section: dice, above: plugins, lit: dice });
+  expect(placeIn(sections, "plugins/dice", true).above).toBeUndefined();
+  expect(placeIn(sections, "plugins/gone")).toMatchObject({ section: plugins, isKnown: true });
+  expect(placeIn(sections, "none")).toMatchObject({ section: profile, isKnown: false });
 });
 
 test("no key, token or password is given back, only whether it is there", async () => {

@@ -204,8 +204,8 @@ test("the settings say each step to the owner, with its link and the exact addre
   none.opened = none.config;
   const [emilia, ana] = [await client(none).login("emilia"), await client(none).login("ana")];
   const optionsOf = async () => {
-    const { sections } = await emilia.ask("GET /settings?section=plugins");
-    return Object.fromEntries(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "oauth-google.setup").items[0].options.map((one) => [one.name.split(".").at(-1), one]));
+    const { sections } = await emilia.ask("GET /settings?section=plugins/oauth-google");
+    return Object.fromEntries(sections[0].groups.flatMap(({ options }) => options).map((one) => [one.name.split(".").at(-1), one]));
   };
   const first = await optionsOf();
   expect(first.missing).toMatchObject({ value: "2 things", help: expect.stringContaining("The client ID (step 5), and the client secret (step 6)") });
@@ -235,7 +235,7 @@ test("the settings say each step to the owner, with its link and the exact addre
   none.origins = ["http://server:4821", "https://192.168.1.7", "https://guri.local"];
   expect((await optionsOf()).missing.help).toContain("An address that Google takes");
 
-  expect((await ana.ask("GET /settings")).sections.map(({ name }) => name)).not.toContain("plugins");
+  expect((await ana.ask("GET /settings")).sections.map(({ name }) => name)).not.toContain("plugins/oauth-google");
   for (const [route, body] of [["GET /logins/google/setup"], ["GET /logins/google/setup/client"], ["PUT /logins/google/client", { id: "" }]]) await refuses(ana.ask(route, body), 403, "");
   none.close();
 });

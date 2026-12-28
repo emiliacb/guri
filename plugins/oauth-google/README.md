@@ -6,7 +6,7 @@ Google only says who somebody is. Who comes in is decided by guri: a person who 
 
 ## Turning it on
 
-Plugins, in the settings of the owner, has each step with its link, the exact address to paste, and what is still missing. In short:
+Login with Google, in the settings of the owner, has each step with its link, the exact address to paste, and what is still missing. In short:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), choose a project or create one, and in Google Auth Platform press Get started. In Audience, choose Internal if everybody has an account of your organization, and External if not. guri only asks for `openid` and `email`, which need no review by Google and no list of test users.
 2. In [Clients](https://console.cloud.google.com/auth/clients), create one of the type Web application. In Authorized redirect URIs, add the address where you open guri with `/logins/google/callback` at the end, exactly, like `http://127.0.0.1:4821/logins/google/callback`. Add all the ones that you use. A client that you made for Gmail and Calendar works too, with this address added.

@@ -5,7 +5,7 @@
  * Who can do each thing is decided by that path, like for everybody else. Here an option is only left out when who asks could not use it.
  *
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
- * its own with a path that has `settings`, as Path in guri.js says.
+ * its own with a path that has `settings`, as Path in guri.js says, and each one that is on has a section for them.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -41,8 +41,9 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there, with what `label` says.
  *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
- *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
- *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
+ *   - choice: one of the `choices`.
+ *   - color: one of the `choices` or any other, like #0b7285. It is the one of `who`, by name, to show it on them.
+ *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is. With `to`, the name of a section, there is a way to it beside the switch.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
@@ -50,7 +51,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {"text" | "meters" | "write" | "choice" | "color" | "switch" | "secret" | "keys" | "action" | "list"} type
  * @property {{ title: string, value: number, text: string }[]} [meters]
  * @property {string} [to]
  * @property {Option} [pair]
@@ -64,7 +65,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @property {number} [min]
  * @property {number} [max]
  * @property {Choice[]} [choices]
- * @property {string} [other]
+ * @property {string} [who]
  * @property {Field[]} [fields]
  * @property {string} [label]
  * @property {string} [confirm]
@@ -75,10 +76,10 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @property {{ name: string, title: string, help?: string, color?: string, at?: number, options: Option[] }[]} [items]
  */
 /** @typedef {{ title?: string, options: Option[] }} Group */
-/** @typedef {{ name: string, title: string, help: string, part: string, under?: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it. One `under` another is not in the list of them: an option of that one goes to it */
+/** @typedef {{ name: string, title: string, help: string, part?: string, under?: string, icon?: string, groups: Group[] }} Section `part` is the title that it shares in the menu with the ones next to it, and one without it is not there. An option of the one that it is `under` goes to it, and then the way back is that one */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
 
 const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "#b8502f", Brown: "#8a5a00" };
 
@@ -86,20 +87,20 @@ const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "
 const withNow = (choices, value, title = value) => value == null || choices.some((one) => one.value === value) ? choices : [...choices, { value, title }];
 
 const option = (type) => (name, title, help, facts) => ({ name, type, title, help, ...facts });
-const [text, write, choice, secret, action] = ["text", "write", "choice", "secret", "action"].map(option);
+const [text, write, choice, color, secret, action] = ["text", "write", "choice", "color", "secret", "action"].map(option);
 const list = (name, title, items) => option("list")(name, title, undefined, { items: items.map((item) => ({ ...item, options: item.options.filter(Boolean) })) });
 const change = (path, input, field) => ({ path, input, field });
 /** An action that takes something away, so it asks before. */
 const ending = (name, title, help, label, confirm, does) => action(name, title, help, { label, confirm, danger: true, change: does });
 
 function profile(guri, { person }) {
-  const { color, profile: about } = guri.agent(person);
+  const { color: value, picture, profile: about } = guri.agent(person);
   const mine = (field) => change("PATCH /agents/:name", { name: person }, field);
-  const colors = withNow(Object.entries(COLORS).map(([title, value]) => ({ value, title })), color).map((one) => ({ ...one, color: one.value }));
+  const choices = withNow(Object.entries(COLORS).map(([title, value]) => ({ value, title })), value).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
       text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
-      choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
+      color("profile.color", "Color", picture ? "Your name in a terminal, and your little animal if you take your picture away" : "Your little animal, and your name in a terminal", { value, choices, who: person, change: mine("color") }),
       write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
   ];
@@ -242,7 +243,7 @@ async function agents(guri, who) {
       choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }),
       text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: color ?? "the usual one" }),
       write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", change: to("profile") }),
-      ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
+      ...(await added(guri, who, "agent", { agent: name })).flatMap(({ options }) => options),
     ] };
   })))] }];
 }
@@ -265,20 +266,40 @@ function people(guri) {
   ];
 }
 
-function plugins(guri) {
-  const all = pluginsOf(guri);
+function plugins(guri, _who, _isWanted, views) {
   const drafts = draftsOf(guri).map(({ name, folder, title, help, version, asks, problem }) => problem
     ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
     : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, folder: `It is in ${folder}.`, change: change("PUT /drafts/:name", { name, version }) }));
-  const own = all.filter(({ name }) => guri.plugins.isOwn(name)).map(({ name, title, loses }) => ending(`own.${name}`, title, guri.plugins.folderOf(name), "Take it away",
-    guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name })));
-  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: all.map((plugin) => {
+  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: pluginsOf(guri).map((plugin) => {
     const { name, title, on, running, missing, whens, loses, help } = plugin;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
-  }) }, { title: "Made for this guri", options: own }];
+    const to = views.find((view) => view.name === viewOf(name))?.name;
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+  }) }];
 }
+
+const viewOf = (plugin) => `plugins/${plugin}`;
+
+/** What each plugin has for who asks, in a section of its own. The menu has the ones with something to configure, and the others only have the way to take them away, if they can be. */
+async function pluginViews(guri, who, wanted) {
+  if (wanted && !wanted.startsWith("plugins")) return [];
+  const isOwner = guri.can(who.person, "owner");
+  const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
+    const given = on ? await added(guri, who, "plugin", { plugin: name }) : [];
+    const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => by.includes("person") === isTheirs));
+    const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
+    const taking = isOwner && guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
+      guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
+    return {
+      name: viewOf(name), title, help, part: given.length ? "Plugins" : undefined, under: isOwner ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
+      groups: withOptions([...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
+    };
+  }));
+  return views.filter(({ groups }) => groups.length);
+}
+
+const withOptions = (groups) => groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length);
 
 /** What a channel has if it does not say another thing. There is no option to choose where to run with only one place. */
 function defaultOption(guri, name) {
@@ -315,7 +336,7 @@ function encryption(guri) {
 
 const SECTIONS = [
   { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile, last: security },
-  { name: "sessions", title: "Open sessions", help: "Where you are logged in", part: "You", under: "profile", groups: sessions },
+  { name: "sessions", title: "Open sessions", help: "Where you are logged in", under: "profile", groups: sessions },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
@@ -348,26 +369,27 @@ function checked(guri, { person }, plugin, option) {
   return { name: `${plugin}.${name}`, title: String(title), type, help, note, value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
 }
 
-/** The options that the plugins add to a section, or to an agent of the section of the agents, a group for each path. What is wrong with one is said in its place. */
-const added = (guri, who, section, agent) => Promise.all([...guri.paths.values()].filter(({ settings, by }) => settings === section && guri.can(who.person, by)).map(async ({ path, plugin }) => {
+/** The options that the plugins add to a section, to an `agent` of the section of the agents, or to the one of a `plugin`, a group for each path. What is wrong with one is said in its place. */
+const added = (guri, who, section, { agent, plugin: only } = {}) => Promise.all([...guri.paths.values()].filter(({ settings, by, plugin }) => settings === section && (!only || plugin === only) && guri.can(who.person, by)).map(async ({ path, plugin, by }) => {
   const prefix = agent ? `agent.${agent}.${plugin}` : plugin;
-  let title = plugin;
+  let title = only ? undefined : plugin; // its section has the name already
   try {
-    title = guri.plugins.about(plugin).title;
+    if (!only) title = guri.plugins.about(plugin).title;
     const given = await Promise.race([guri.call(path, { agent }, who), Bun.sleep(PLUGIN_MS).then(() => { throw new Error("it did not answer"); })]);
-    return { title: String(given.title ?? title), options: given.options.map((option) => checked(guri, who, prefix, option)) };
-  } catch (error) { return { title, options: [{ name: `${prefix}.wrong`, type: "text", title: agent ? `The options of ${title} cannot be shown` : "Its options cannot be shown", value: error.message }] }; }
+    return { by, title: given.title === undefined ? title : String(given.title), options: given.options.map((option) => checked(guri, who, prefix, option)) };
+  } catch (error) { return { by, title, options: [{ name: `${prefix}.wrong`, type: "text", title: agent ? `The options of ${title} cannot be shown` : "Its options cannot be shown", value: error.message }] }; }
 }));
 
 /** @returns {Promise<{ sections: Section[] }>} what a person can see and change, in order */
 async function settingsFor(guri, who, wanted) {
   const isOwner = who.person === guri.owner();
+  const views = await pluginViews(guri, who, wanted);
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, last = () => [], ...section }) => {
-    const groups = [...await section.groups(guri, who, section.name === wanted), ...await added(guri, who, section.name), ...last(guri, who)];
-    return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
+    const groups = [...await section.groups(guri, who, section.name === wanted, views), ...await added(guri, who, section.name), ...last(guri, who)];
+    return { ...section, groups: withOptions(groups) };
   }));
-  return { sections: sections.filter(({ groups }) => groups.length) };
+  return { sections: [...sections.filter(({ groups }) => groups.length), ...views.filter(({ name }) => !wanted || name === wanted)] };
 }
 
 function passOf(guri, who) {
@@ -386,7 +408,7 @@ function openOf(guri, who) {
 export const settingsPaths = (guri) => ({
   ...arrangingPaths(guri),
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, agents, people, plugins, advanced and encryption",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, agents, people, plugins, advanced, encryption, and plugins/ with the name of one",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },

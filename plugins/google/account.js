@@ -31,12 +31,12 @@ export async function save({ call }, account) {
 /** Asks Google for tokens. No error has any of what was sent. */
 export async function askTokens(who, grant) {
   const { id, secret, missing } = await clientOf(who);
-  if (missing.length) throw new Fatal(`${who.owner} has to finish the connection with Google, in Plugins of the settings`, 409);
+  if (missing.length) throw new Fatal(`${who.owner} has to finish the connection with Google, in Gmail and Calendar of the settings`, 409);
   const response = await fetch(TOKEN, { method: "POST", redirect: "error", signal: AbortSignal.timeout(REQUEST_MS), body: new URLSearchParams({ client_id: id, client_secret: secret, ...grant }) }).catch(() => { throw new Error("Google does not answer"); });
   const answer = await response.json().catch(() => undefined) ?? {};
   if (response.ok) return answer;
   const isClient = ["invalid_client", "deleted_client"].includes(answer.error);
-  throw Object.assign(new Fatal(isClient ? `Google does not know this guri: ${who.owner} has to look at the client ID and the client secret, in Plugins of the settings` : "Google did not give the access"), { code: answer.error });
+  throw Object.assign(new Fatal(isClient ? `Google does not know this guri: ${who.owner} has to look at the client ID and the client secret, in Gmail and Calendar of the settings` : "Google did not give the access"), { code: answer.error });
 }
 
 /** Ends in Google all that the account gave to this guri. @returns {Promise<boolean>} whether it is over there */
@@ -74,7 +74,7 @@ export async function passFor(who, person, account, refused) {
       if (!["invalid_grant", "unauthorized_client"].includes(error.code)) throw error;
       const now = await read(who);
       if (now?.refresh === refresh) await save(who, { ...now, refresh: undefined }); // it can have been connected again in the meantime
-      throw new Fatal(`Google ended the access to the account of ${person}. They connect it again in Accounts of the settings`);
+      throw new Fatal(`Google ended the access to the account of ${person}. They connect it again in Gmail and Calendar of the settings`);
     }
   }
 }

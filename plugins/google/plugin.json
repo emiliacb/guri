@@ -1,10 +1,10 @@
 {
-  "about": { "title": "Gmail and Calendar", "help": "The agents use the mail and the calendar of each person who connects theirs. Its setup is below", "uses": ["secret/read", "secret/save", "config/save", "view/refresh", "pass/keep"], "fields": ["client_id"] },
-  "GET /google/setup": { "function": "setup", "by": "owner", "settings": "plugins", "help": "what is missing to use Gmail and Calendar, and how to do it" },
+  "about": { "title": "Gmail and Calendar", "help": "The mail and the calendar of each person, for the agents", "uses": ["secret/read", "secret/save", "config/save", "view/refresh", "pass/keep"], "fields": ["client_id"] },
+  "GET /google/setup": { "function": "setup", "by": "owner", "settings": "plugin", "help": "what is missing to use Gmail and Calendar, and how to do it" },
   "GET /google/setup/:step": { "function": "step", "by": "owner", "params": ["step"], "help": "the link, or the text to copy, of a step to use Gmail and Calendar" },
   "PUT /google/client": { "function": "saveClient", "by": "owner", "params": ["id?"], "help": "say which client of Google Cloud this guri is, by its client ID" },
   "google/client": { "function": "client", "when": "google", "key": { "name": "gmail-client-secret", "title": "client secret of Google, for Gmail and Calendar", "url": "https://console.cloud.google.com/auth/clients", "env": "GMAIL_CLIENT_SECRET" }, "help": "the client secret of this guri in Google, for the code of its plugin" },
-  "GET /google/account": { "function": "account", "by": "person", "settings": "accounts", "help": "your account of Google, and what you give of it" },
+  "GET /google/account": { "function": "account", "by": "person", "settings": "plugin", "help": "your account of Google, and what you give of it" },
   "POST /google/account": { "function": "connect", "by": "person", "when": "google", "params": ["read?", "draft?", "send?", "see?", "change?"], "help": "connect your Gmail and your Calendar: get the link to accept in Google. Each one is true for what you give: read your mail, write drafts, send, see your calendar, change it" },
   "PATCH /google/account": { "function": "setPlace", "by": "person", "params": ["place"], "help": "say where the agents can use your account of Google: private, later or all" },
   "DELETE /google/account": { "function": "disconnect", "by": "person", "help": "forget your account of Google, and end its access there" },

@@ -176,14 +176,14 @@ export function settings(_, who) {
   const { on, why } = serverOf(who.dir);
   const { url: written } = settingsOf(who);
   const url = urlOf(settingsOf(who));
-  return { title: "Bucket of your own", options: [
+  return { options: [
     { name: "state", type: "text", title: "Garage", value: on ? "On" : "Off", help: on ? `It answers on ${endpointOf(who)}, only in the computer of the gateway` : why ?? "It is starting" },
-    { name: "folder", type: "text", title: "Where it is", value: folderOf(who.dir), help: "It is on the same disk as the gateway: if that disk is lost, so is all that is in the bucket" },
+    { name: "folder", type: "text", title: "Where it is", value: folderOf(who.dir), help: "The disk of the gateway: if it is lost, so is the bucket" },
     {
       name: "url", type: "text", title: "Address for the computers of the agents", value: url ?? "None",
-      help: url ? "They send and get their files there by themselves"
+      help: url ? "They send and get their files there"
         : written ? `${written} is not used, because it has to begin with https://`
-          : "All goes through the gateway, which is slower and only for small copies. With an https address that leads to the bucket, in url of config.json, they do it by themselves",
+          : "All goes through the gateway, which is slower and only for small copies. An https address to the bucket, in url of config.json, avoids it",
     },
   ] };
 }
