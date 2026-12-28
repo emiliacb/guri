@@ -103,6 +103,7 @@ const ON_PURPOSE = {
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
+  "offers comparesTexts: wui,desktop": "only the terminal draws what changed in a text line by line",
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
 };
 

@@ -15,14 +15,26 @@ test("each change is a line in words, the last one first", () => {
   ].map((text) => `${text}, ${when(at)}`));
 });
 
-test("an open one says what there was before, and for a text what it said before and after", () => {
+test("an open one says what there was before, and for a text what it said after", () => {
   const log = [{ at, by: "emilia", was: { text: "one" } }, { at, by: "guri", was: { stopped: null } }, { at, by: "ana", was: { text: "two" } }, { at, by: "ana", was: { goal: null, model: "opus" } }];
-  expect(changesOf(log, "three").map(({ versions, texts }) => texts ?? versions)).toEqual([
+  expect(changesOf(log, "three").map(({ versions }) => versions)).toEqual([
     [{ title: "The goal before", text: "It had nothing" }, { title: "The model before", text: "opus" }],
-    { before: "two", after: "three" },
+    [{ title: "Before", text: "two" }, { title: "After", text: "three" }],
     [],
-    { before: "one", after: "two" },
+    [{ title: "Before", text: "one" }, { title: "After", text: "two" }],
   ]);
+});
+
+test("of a long text only what changed is shown, and all what it said is there to restore", () => {
+  const [{ versions, before }] = changesOf([{ at, by: "emilia", was: { text: "# Food\n\nFish\n\nBread\n\nThe end" } }], "# Food\n\nFish and rice\n\nThe end");
+  expect(versions.map(({ text }) => text)).toEqual(["…\n\nFish\n\nBread\n\n…", "…\n\nFish and rice\n\n…"]);
+  expect(before).toBe("# Food\n\nFish\n\nBread\n\nThe end");
+  expect(changesOf([{ at, by: "emilia", was: { text: "a\nb" } }], "a\nb\nc")[0].versions.map(({ text }) => text)).toEqual(["Nothing", "…\n\nc"]);
+});
+
+test("a screen that compares the texts gets them whole", () => {
+  const log = [{ at, by: "emilia", was: { text: "one" } }, { at, by: "ana", was: { text: "two" } }, { at, by: "ana", was: { goal: null } }];
+  expect(changesOf(log, "three", undefined, true).map(({ versions, texts }) => texts ?? versions)).toEqual([[{ title: "Before", text: "It had nothing" }], { before: "two", after: "three" }, { before: "one", after: "two" }]);
 });
 
 test("the log of a private conversation is the one of its agent, and a row has changes once its log came", async () => {
@@ -40,5 +52,5 @@ test("the log of a private conversation is the one of its agent, and a row has c
 
 test("what is verified after a change keeps what the change had before, and has nothing to go back to", () => {
   const log = [{ at, by: "emilia", was: { text: "one" } }, { at, by: "guri", was: { verified: undefined } }, { at, by: "ana", was: { verified: at } }];
-  expect(changesOf(log, "two").map(({ before, texts }) => [before, texts])).toEqual([[undefined, undefined], [undefined, undefined], ["one", { before: "one", after: "two" }]]);
+  expect(changesOf(log, "two").map(({ before, versions }) => [before, versions.map(({ text }) => text)])).toEqual([[undefined, []], [undefined, []], ["one", ["one", "two"]]]);
 });
