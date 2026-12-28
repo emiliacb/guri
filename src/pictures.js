@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { EMPTY, Fatal } from "./db.js";
+import { Fatal } from "./db.js";
 import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
