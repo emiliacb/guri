@@ -14,7 +14,7 @@ function leadOf(row, app) {
   const { name, depth, icon: own } = row;
   if (depth) return "";
   if (own !== undefined) return own ? icon(own, { size: 15 }) : element("span", "dot");
-  return name.startsWith("@") ? avatar(app, name) : pictured(app, row.picture, icon(row.private ? "lock" : "hash", { size: 15 }));
+  return name.startsWith("@") ? avatar(app, name) : pictured(app, row.picture, icon(row.private ? "lock" : "hash", { size: 15 }), row.private);
 }
 
 /** What gives all the list to a channel that has more inside than what is seen. */

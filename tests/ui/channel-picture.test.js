@@ -22,6 +22,8 @@ setDefaultTimeout(20_000);
 beforeAll(() => {
   channel = guri.create("sales", "emilia");
   guri.editChannel(channel, { favorite: true }, "emilia");
+  guri.create("secret", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
   guri.dispatch({ channel, author: "emilia", content: { text: "the first price", quiet: true } });
 });
 afterAll(async () => {
@@ -56,6 +58,8 @@ test("in the page, in the sidebar, Favorites, the top bar, the place and what is
   await browser.click(".menu .item", "Use the icon");
   await until(() => !pictureOf(), "the icon");
   await until(async () => await seen() === "0,0,0,0", "the icons are back");
+  await guri.call("PATCH /channels/:channel", { channel: "secret", picture: discOf(200, 300).toString("base64") }, { person: "emilia" });
+  await browser.has("#left .pictured[style*='blob:'] > .locked .icon");
   expect(browser.errors).toEqual([]);
 });
 
@@ -76,6 +80,9 @@ test("in the window, where a file is chosen", async () => {
   await desktop.press("channel options");
   await desktop.press("Use the icon");
   await until(() => !pictureOf(), "the icon");
+  const { picture } = guri.channelRows().find(({ path }) => path === "secret");
+  const signs = desktop.nodes().find((node) => node.in?.some(({ name }) => name === picture)).in;
+  expect(JSON.stringify(signs)).toContain('"name":"lock"');
 });
 
 test("in the terminal, where the path of a file is written", async () => {

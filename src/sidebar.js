@@ -91,7 +91,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   const calls = (one) => hasProgress(one) ? isFor(one.progress, app.me()?.name) || isWritten(one) : isNew(one);
   /** The view where a channel is shown. */
   const keeperOf = ({ name }) => viewOf(app.views(), name);
-  const canHavePicture = (row) => app.can("member") && row.name.startsWith("#") && !row.empty && !keeperOf(row);
+  const canHavePicture = (row) => app.can("member") && /^#[^/]+$/.test(row.name) && !row.empty && !keeperOf(row);
 
   // ─── What there is ─────────────────────────────────────────────────────────────────────────────
 

@@ -39,7 +39,7 @@ function leadOf(app, item) {
   const { icon: own, depth, name } = item;
   if (depth) return undefined;
   if (own !== undefined) return own ? icon(own, { size: 15, color: "faint" }) : col({ w: 5, h: 5, radius: 3, round: true, fill: "faint" });
-  return name.startsWith("@") ? avatar(app, name) : pictured(item.picture, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
+  return name.startsWith("@") ? avatar(app, name) : pictured(item.picture, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }), { isPrivate: item.private });
 }
 
 /** A channel, a person, a page, a favorite or a row of a view. */

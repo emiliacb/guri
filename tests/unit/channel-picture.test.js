@@ -1,5 +1,6 @@
 /** The picture of a channel: who changes it, and who gets it. */
 import { afterAll, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { client, createGateway } from "../setup.js";
 import { discOf } from "../stickers.js";
 
@@ -27,7 +28,13 @@ test("what is no image, and what is not of a channel, changes nothing", async ()
   const put = (channel, picture, more) => guri.call(PATCH, { channel, picture, ...more }, { person: "emilia" });
   await expect(put("sales", btoa("nothing"), { goal: "another" })).rejects.toThrow("that cannot be a picture");
   await expect(put("sales", "")).rejects.toThrow();
-  await expect(put("@guri", data)).rejects.toThrow("cannot have a picture");
+  for (const path of ["sales/north", "wiki"]) guri.create(path, "emilia");
+  const files = () => readdirSync(guri.images, { recursive: true }).length;
+  const before = files();
+  for (const channel of ["@guri", "sales/north"]) await expect(put(channel, data)).rejects.toThrow("cannot have a picture");
+  await expect(put("wiki", data)).rejects.toThrow("there is no channel");
+  await expect(guri.call(PATCH, { channel: "@guri", picture: data, status: "done" }, { person: "ana" })).rejects.toThrow();
+  expect(files()).toBe(before);
   expect([pictureOf("sales"), guri.channelRows().find(({ path }) => path === "sales").goal]).toEqual([undefined, "to sell"]);
 });
 

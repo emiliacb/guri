@@ -121,11 +121,11 @@ export function avatar(app, name, size = 20, props) {
   return animal(known, colorOf(app, known), size, { ...props, picture: pictureOf(app, known) });
 }
 
-/** The picture of a channel over its icon, which is what is seen if it cannot be read. */
-export function pictured(file, sign, size = 20) {
+/** The picture of a channel over its icon, which is what is seen if it cannot be read. The one of a private channel has a small lock. */
+export function pictured(file, sign, { size = 20, isPrivate = false } = {}) {
   if (!file) return sign;
   const box = { w: size, h: size, radius: size * CORNER.avatar };
-  return row(box, { t: "image", name: file, instead: row({ ...box, center: true }, sign), ...box, maxw: size, maxh: size });
+  return row(box, { t: "image", name: file, instead: row({ ...box, center: true }, sign), ...box, maxw: size, maxh: size }, isPrivate && row({ pin: [null, -4, -4, null], w: 13, h: 13, center: true, radius: 7, round: true, fill: "side" }, icon("lock", { size: 9 })));
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */

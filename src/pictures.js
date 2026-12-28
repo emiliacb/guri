@@ -8,6 +8,7 @@ import { EMPTY, Fatal } from "./db.js";
 import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
+import { viewOf } from "./view.js";
 
 const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const SIDE = 256; // pixels
@@ -38,7 +39,7 @@ async function middleOf(image) {
  * @param {string} data any image, in base64
  * @returns {Promise<string>} the name of its file
  */
-export async function savePicture(folder, data) {
+async function savePicture(folder, data) {
   const wrong = (why) => new Fatal(`that cannot be a picture: ${why}`, 400);
   const given = Buffer.from(String(data), "base64");
   if (given.length > MAX_IMAGE) throw wrong(`it has more than ${MAX_IMAGE / 1024 ** 2} MB`);
@@ -52,16 +53,18 @@ export async function savePicture(folder, data) {
 }
 
 /**
- * What a channel keeps of the `picture` that is given for it, which is empty for its icon. A private conversation has the face of who it is with, and what a view keeps has the icon of the view.
+ * What is kept of the `picture` that is given for somebody or for a channel: its file, or nothing for the little animal or the icon.
  * @param {string} [picture] the bytes of an image, in base64, or -
  */
-export async function pictureFor(guri, channel, picture, person) {
-  if (picture === undefined) return undefined;
-  const path = guri.channelPath(channel);
-  if (!guri.can({ person }, "member")) throw new Fatal("only a member can change the picture of a channel", 403);
-  if (guri.pair(path) || guri.views().some((view) => view.channel && `${path}/`.startsWith(`${view.channel}/`))) throw new Fatal(`${path} cannot have a picture`, 400);
+export async function pictureFor(guri, picture) {
   if (picture === "") throw new Fatal(EMPTY, 400);
-  return picture === "-" ? "" : savePicture(guri.images, picture);
+  return picture === "-" ? "" : picture && savePicture(guri.images, picture);
+}
+
+/** A channel inside another one is seen without an icon, a private conversation has the face of who it is with, and what a view keeps has the icon of the view. */
+export function needPictured(guri, path, person) {
+  if (!guri.can({ person }, "member")) throw new Fatal("only a member can change the picture of a channel", 403);
+  if (path.includes("/") || viewOf(guri.views(), `#${path}`)) throw new Fatal(`${path} cannot have a picture: only a channel that is not inside another one can`, 400);
 }
 
 /** The paths of the images, which createPaths() adds to the others. */
