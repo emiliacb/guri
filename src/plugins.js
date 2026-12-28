@@ -52,6 +52,7 @@ export class Plugins {
   isIncluded = (name) => PACKED ? Object.hasOwn(PACKED, `plugins/${name}/${name}.js`) : existsSync(join(this.included, name, `${name}.js`));
 
   /** Whether it is in the folder of the data. */
+  comesWithGuri = (name) => this.isIncluded(name) && !this.isOwn(name);
   isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && existsSync(join(this.own, name, `${name}.js`));
 
   /** @returns {string | undefined} nothing if there is no plugin with that name. None of them has to be */

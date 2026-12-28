@@ -5,8 +5,6 @@ import { timeIn } from "./times.js";
 const SURE = 1.5; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less
 const LONGEST = 80; // characters of a goal
 const SENTENCE = 400; // characters: what is longer is pasted
-const STEP = 0.25; // what an answer moves
-const FAR = 0.75; // so nobody turns it off, or gets anything, with what they answer
 
 const CUE = /\b(?:(?:can|could|would|will) (?:you|u)(?: be able to| please| mind)?|i(?:'d like| need|t would be great if) you to|need you to|make sure (?:to|you)|don'?t forget to|remember to|i(?:'?ll| will|'?m going to|'?m gonna)|let me|(?:podes|podrias|puedes)|(?:necesito|necesitaria|te pido|quiero|te encargo) que|acordate de|no te olvides de|tenes que|(?:yo )?me (?:encargo|ocupo|hago cargo)(?: yo)? del?|encargate (?:vos )?del?|ocupate del?|voy a)(?: |$)/;
 const POLITE = /^(?:(?:hey|hi|hola|che|dale|ok|okay|sure|yes|si|yo|please|por favor|porfa|and|y|then|so)\b[\s,]*)+|[\s,]*\b(?:please|por favor|porfa|thanks|thank you|gracias)$/g;
@@ -51,13 +49,7 @@ export function find(text, now) {
   }).filter(({ goal }) => goal).sort((a, b) => b.odds - a.odds)[0];
 }
 
-/** What the answers teach: how much each trait of a task counts. They are too few for more, and a trait says nothing of what was written. */
-export const traitsOf = ({ kind, until }) => [kind, until ? "timed" : "open"];
-
-export const isSure = (task, learned) => traitsOf(task).reduce((sum, trait) => sum + (learned[trait] ?? 0), task.odds) > SURE;
-
-/** @returns {Record<string, number>} what is learned, after a task with these traits was accepted or dismissed */
-export const learn = (learned, traits, accepted) => ({ ...learned, ...Object.fromEntries(traits.map((trait) => [trait, Math.max(-FAR, Math.min(FAR, (learned[trait] ?? 0) + (accepted ? STEP : -STEP)))])) });
+export const isSure = ({ odds }) => odds > SURE;
 
 /** Whether two goals are of the same thing, also when one asks for it and the other promises it. The first word is the verb, which changes with who says it. */
 export function isSame(one, other) {
