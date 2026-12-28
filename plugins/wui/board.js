@@ -1,4 +1,4 @@
-/** The board: what the agents do, in a column for each state. */
+/** The board: what agents and people do, in a column for each state. */
 import { plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";

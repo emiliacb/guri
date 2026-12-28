@@ -1,4 +1,4 @@
-/** Whose work is on the screen: the one of all the agents, or of only one. */
+/** Whose work is on the screen: the one of everybody, or of only one agent or person. */
 import { avatar } from "./avatar.js";
 import { button, element, hide } from "./element.js";
 import { icon } from "./icon.js";
@@ -27,8 +27,8 @@ export function createAgents(app, choose) {
      */
     update(tabs, chosen = false) {
       if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ path }) => [path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
-        const name = path ? `The work of ${title}` : "The work of all the agents";
-        return Object.assign(button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: path ? title : "All agents", ariaLabel: name });
+        const name = path ? `The work of ${title}` : "The work of everybody";
+        return Object.assign(button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: path ? title : "Everybody", ariaLabel: name });
       }));
       for (const [i, { current, news }] of tabs.entries()) {
         node.children[i].ariaPressed = String(current);

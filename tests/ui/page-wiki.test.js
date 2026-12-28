@@ -173,7 +173,7 @@ test("the headings of a page go to their place, and below it is who links to it"
 });
 
 test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await click("#left .row .open", "Prices");
   await has(".outline h2", "On this page");
   const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
@@ -199,7 +199,7 @@ test("the titles of a page are at its side, or behind a button, and the read one
   await click(".outline-button");
   await has(".menu .item", "Hotel");
   await press("Escape");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");
   expect(await value('document.querySelector(".outline").hidden')).toBe(true);
@@ -339,7 +339,7 @@ const seen = () => value(`(() => {
 })()`);
 
 test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
   const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
   const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });
   await click("#left .row .open", String(width));
@@ -375,7 +375,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
 });
 
 test("what is read of a page that is scrolled stays where it was when it is written", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "Long", text: Array.from({ length: 60 }, (_, i) => `${i % 9 ? "" : `## Part ${i}\n\n`}The place ${i} is **near** the river.`).join("\n\n") }, { person: "emilia" });
   await click("#left .row .open", "Long");
   await title("Long");
@@ -411,7 +411,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
 });
 
 test("the names that fit do not move a long page", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
   await click("#left .row .open", "Many lines");
   await title("Many lines");
@@ -480,7 +480,7 @@ test("the text from before is not verified while somebody else saves the page", 
 });
 
 test("a press on a link in live preview goes to its page or opens its address, and never runs it", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   await guri.call("POST /wiki/pages", { name: "links", text: "[run](javascript:window.ran=1)\n\n[data](data:text/html,hello)\n\n[there](https://there.example/)\n\n[[Prices]]" }, { person: "emilia" });
   await click("#left .row .open", "Links");
   await title("Links");
@@ -519,7 +519,7 @@ async function mix(start) {
 }
 
 test("a text that nobody changes is the same in every mode, and what is written can be undone", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
   const seed = 1 + Math.floor(Math.random() * 1e9);
   expect({ seed, wrong: await value(`(${mix})(${seed})`) }).toEqual({ seed, wrong: [] });
   expect(errors).toEqual([]);
