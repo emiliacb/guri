@@ -173,8 +173,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
 
-.me { display: flex; flex: none; align-items: center; gap: 9px; margin: 6px 10px 8px; padding: 7px 8px; border-radius: var(--corner); }
-.me .name { flex: 1; font-weight: 500; }
+.foot { display: flex; flex: none; align-items: center; gap: 4px; margin: 6px 10px 8px; }
+.me { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 7px 8px; border-radius: var(--corner); }
+.me .name { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
@@ -205,6 +206,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .act { width: 40px; height: 40px; }
   .start { min-width: 40px; min-height: 40px; }
   .me { padding: 9px 8px; }
+  .go-settings { --icon-button: 44px; }
   nav { font-size: 15px; }
   .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
   .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
@@ -223,7 +225,8 @@ nav:not(.drawer > nav) .hide { display: none; }
   .top b { font-size: 20px; }
   .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
   .list { padding: 0 12px max(12px, var(--low)); }
-  .me { margin: 0 12px max(6px, var(--low)); padding: 9px 8px; }
+  .foot { margin: 0 12px max(6px, var(--low)); }
+  .me { padding: 9px 8px; }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
   :is(.part-tab, .part-end, .fly-pill) { font-size: 14px; }
   .row.channel, .row.channel .open { border-radius: 23px; }
