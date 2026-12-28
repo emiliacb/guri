@@ -8,6 +8,7 @@
 import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { placeName } from "./rows.js";
 import { titleOfFirst } from "./titles.js";
 
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
@@ -73,6 +74,23 @@ export function readingPaths(guri) {
   }
 
   const authorOf = (who) => who.tool ? who.bot : who.person;
+
+  /** What a plugin attached in the conversations that who asks can read now. `data` is only for that plugin. */
+  function attachedTo(who, id) {
+    const channels = JSON.stringify(readable(who).map((path) => guri.channelId(path)));
+    return guri.find("m.channel IN (SELECT value FROM json_each(?1)) AND m.content ->> '$.attaches' = 1 AND (?2 IS NULL OR m.id = ?2)", channels, id ?? null)
+      // One whose key is not open has none, and what is older than the name of a person was of who had it before.
+      .filter(({ path, at, content }) => content.attached?.plugin === who.plugin && at >= guri.sessions.sinceOf(path, personOf(who)));
+  }
+  const attachmentOf = (message, who) => {
+    const { id, channel, path, at, content: { text, attached } } = message;
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, name: text, data: attached.data };
+  };
+  function oneAttached(id, who) {
+    const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];
+    if (!message) throw new Fatal("there is nothing like that in the conversations that you can read", 404);
+    return message;
+  }
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
   /** The ones of those channels that who asks can read and are chats, with the message that opened each one. Not the ones between people: what reads them sends their messages to a model. */
@@ -205,6 +223,36 @@ export function readingPaths(guri) {
         if (!message || (message.edited?.versions ?? 1) !== versions) throw new Fatal("somebody changed it since you read it", 409);
         verify(message, who);
         guri.refreshViewOf(path);
+        return {};
+      },
+    },
+    "attached/put": {
+      by: "plugin", params: ["name", "about", "does", "path", "data"], help: "attach something in the conversation where it is asked for, which everybody there sees, with a button: does is open or save, and path, one of its own, gets the id of the message",
+      run({ name, about, does, path, data }, who) {
+        if (guri.paths.get(path)?.plugin !== who.plugin || !["open", "save"].includes(does)) throw new Fatal("the button is of a path of the plugin, and opens or saves", 400);
+        const person = personOf(who);
+        // A chat between two agents is read by no person: it goes where the person asked for it.
+        const place = guri.chats.placesOf(who.channel).find((one) => guri.isIn(person, one));
+        if (!place) throw new Fatal("there is no conversation of yours to attach it in", 403);
+        const attached = { plugin: who.plugin, about: String(about), does, path, data };
+        const message = guri.dispatch({ channel: guri.channelId(place), author: authorOf(who), content: { text: String(name), attaches: true, attached, quiet: true, sent: true } });
+        return { id: message.id, place: placeName(guri, place, person) };
+      },
+    },
+    "attached/list": {
+      by: "plugin", help: "what it attached in the conversations that who asks can read, each with its id, where it is and its data",
+      run: (_, who) => attachedTo(who).map((message) => attachmentOf(message, who)),
+    },
+    "attached/read": {
+      by: "plugin", params: ["id"], help: "one of those, if who asks can read its conversation now",
+      run: ({ id }, who) => attachmentOf(oneAttached(id, who), who),
+    },
+    "attached/drop": {
+      by: "plugin", params: ["id", "text"], help: "take back one of those, which leaves a line that says text",
+      run({ id, text }, who) {
+        const { id: message, channel, author } = oneAttached(id, who);
+        guri.save({ id: message, channel, author, content: { text: String(text), system: true, quiet: true, sent: true } });
+        guri.onChange({ id: message, channel });
         return {};
       },
     },

@@ -48,7 +48,7 @@ function offerNode(message) {
   const act = (label, key) => quietLink(label, ["center", "follow", `message ${message.id}`, key], 13, { key: `${label} ${message.id}` });
   if (offer.settings) return row({ pt: 3 }, act(offer.text, "o"));
   if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["center", "follow", `message ${message.id}`, "o"], 13, { key: `task ${message.id}`, shrink: true }));
-  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && row({ gap: 12 }, act("Add", "a"), act("Dismiss", "d")));
+  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && row({ gap: 12 }, act("Add", "a"), act("Dismiss", "d")), offer.file && act(offer.file, "o"));
 }
 
 function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {

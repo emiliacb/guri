@@ -360,7 +360,7 @@ export async function settings(_, who) {
   const bucket = await bucketFor(who);
   const where = bucket?.url
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
-    : { value: "In the data folder of the gateway", help: bucket ? "Only the person that a file was shared with downloads it" : "They work now. A bucket adds copies of the computers" };
+    : { value: "In the data folder of the gateway", help: bucket ? "Who can read the conversation where a file was shared downloads it" : "They work now. A bucket adds copies of the computers" };
   if (bucket) masterOf(who.dir);
   return { options: [
     { name: "where", type: "text", title: "Shared files", ...where },
