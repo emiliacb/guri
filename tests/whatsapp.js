@@ -49,7 +49,7 @@ export function openGraph() {
 }
 
 let count = 0;
-export const now = () => String(Math.floor(Date.now() / 1_000));
+const now = () => String(Math.floor(Date.now() / 1_000));
 
 /** A message as Meta sends it. By default it has no `from`, as the one of somebody with a username. */
 export const messageFrom = (from_user_id, text, more = {}) => ({ from_user_id, id: `wamid.${process.pid}.${++count}`, timestamp: now(), type: "text", text: { body: text }, ...more });
@@ -60,7 +60,7 @@ export const eventOf = (value, phone = PHONE) => ({
   entry: [{ id: "2000", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15550001111", phone_number_id: phone }, ...value } }] }],
 });
 
-export const sign = (body, secret = SECRET) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+const sign = (body, secret = SECRET) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
 
 /** Posts it to the plugin, signed. */
 export function deliver(url, event, { signature, secret } = {}) {
