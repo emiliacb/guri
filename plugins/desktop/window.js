@@ -12,7 +12,7 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-export const SPEAKS = 18; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 19; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
 
 /** Builds the program again, which takes what changed. */

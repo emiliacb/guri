@@ -106,13 +106,13 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     side = clicked ? undefined : { where: "left", id };
   }
 
-  /** The channels and then the private conversations, as the items of a view, or only what is inside the one that has all the list. The one on the screen, and the ones it is in, are open. With `every`, none is left out, and with a `kind` there are only the ones of that part. */
+  /** The channels and then the private conversations, as the items of a view, or only what is inside the one that has all the list. The one on the screen, and the ones it is in, are open. The favorites are not here. With `every`, none is left out, and with a `kind` there are only the ones of that part. */
   function channels(every, kind) {
     const known = withPeople(app).sort((a, b) => isDirect(a) - isDirect(b));
     const here = app.placeName(state.channel);
     if (state.channel !== null && !byId(known, state.channel)) known.push({ id: state.channel, name: here });
     const isOfKind = (one) => !kind || isDirect(one) === (kind === "direct");
-    const all = known.filter((one) => isOfKind(one) && !keeperOf(one) && !isChat(one)); // those are in their own view
+    const all = known.filter((one) => isOfKind(one) && !keeperOf(one) && !isChat(one) && (every || !parts.favored().includes(one.id))); // those are in their own view
     const items = all.map((item) => {
       const parent = all.findLast(({ name }) => item.name.startsWith(`${name}/`));
       return { ...item, title: item.name.slice(parent ? parent.name.length + 1 : 0), parent: parent?.id };
@@ -166,7 +166,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
 
-  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), adds: (id) => [
+  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), firstOf: (id) => moving.ofPart(id), adds: (id) => [
     id === "channels" && { title: "New channel", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody", is: "create", run: () => seek("@") },
     parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
@@ -174,7 +174,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       redraw();
     } },
   ] });
-  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), centerOpen });
+  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), isCarrying: () => moving.isCarrying() || Boolean(parts.carried()), centerOpen });
 
   /**
    * What a side shows, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
@@ -192,12 +192,13 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const focused = side?.where === where;
     const groups = groupsAt(where, visible || focused);
     if (focused && side.naming && groups.length) {
-      const group = groups.find(({ rows }) => byId(rows, side.naming.id)) ?? groups.find(({ front }) => front === side.part) ?? groups.at(-1);
-      const at = group.rows.findIndex(({ id }) => id === side.naming.id);
+      const isNamed = ({ id }) => id === side.naming.id || id === `favorite ${side.naming.id}`;
+      const group = groups.find(({ rows }) => rows.some(isNamed)) ?? groups.find(({ front }) => front === side.part) ?? groups.at(-1);
+      const at = group.rows.findIndex(isNamed);
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
     const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person(), ...(settings ? [{ id: "settings", apart: "settings", name: "", title: "Settings", says: "opens them", does: () => settings() }] : [])] : [])];
-    const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
+    const current = rows.indexOf(openIn(groups));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {
@@ -235,7 +236,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
    */
   function near(step, waits) {
     const { items, isOpen } = channels(waits);
-    const seen = tree(items, waits ? () => true : opensWith(isOpen));
+    const favorites = waits ? [] : parts.favored().map((id) => byId(app.places(), id)).filter((one) => one && !keeperOf(one) && !isChat(one));
+    const seen = [...favorites, ...tree(items, waits ? () => true : opensWith(isOpen))];
     const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
@@ -256,7 +258,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /** Opens the field for another name of the channel that has an id. */
   function askName(where, id) {
-    const from = sideOf(id);
+    const from = sideOf(id) ?? sideOf(`favorite ${id}`);
     const part = from ? undefined : app.placeName(id).startsWith("@") ? "direct" : "channels"; // what has to be seen for it, when no side shows that channel
     where = from ?? ["left", "right"].find((one) => parts.places()[one].flat().includes(part)) ?? "left";
     const start = app.placeName(id).replace(/^[@#]/, "").split("/").at(-1);
@@ -291,8 +293,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   const opened = ({ unfolded, folded }) => unfolded || folded === false;
-  function unfold({ id, header, back }, open) {
-    if (back) goBack(id);
+  function unfold({ id, header, back, apart, of }, open) {
+    if (apart === "part") parts.change({ part: of, folded: !open });
+    else if (back) goBack(id);
     else if (header) state.folded[id.slice(1)] = !open;
     else state.unfolded[id] = { open, channel: state.channel };
   }
@@ -325,7 +328,6 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     else if (view) goInside(row);
     else {
       if (!stays && !row.stays) side = undefined;
-      if (apart !== "favorite") state.favorite = undefined;
       if (does) return does(clicked);
       const has = clicked && more && !apart && !row.back;
       if (has && id === state.channel && !centerOpen()) return unfold(row, !opened(row)); // a click on the open one folds what is inside
@@ -453,7 +455,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     side.id = row?.id; // it can change place now
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
-      else if (key === "ctrl+r" && row && app.can("member") && canRename(row)) retitled(row.id) || askName(where, row.id);
+      else if (key === "ctrl+r" && row) options(where, row.id).flat().find(({ is }) => is === "rename")?.run();
     } else if (key === "tab") enter(where === "left" ? "right" : "left");
     else if (!row) return leave();
     else if (held) {
@@ -516,6 +518,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const { items, chosen, about } = side?.choosing?.at(-1) ?? {};
       return items && { about, items: items.map(({ title, key = "", checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key })), chosen };
     },
+    /** Offers other options than the ones of a row. */
+    offer(items) { side = { clicked: true, choosing: [{ items, chosen: 0 }] }; },
     /** Chooses one of them. */
     pick(index) {
       side.choosing.at(-1).chosen = index;

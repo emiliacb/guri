@@ -33,7 +33,7 @@ function forgetOld(address) {
 async function start(input, who) {
   const { person, screen, address, settings, key, call } = who;
   const port = input.port === undefined ? undefined : Number(input.port);
-  if (!key || !settings.client_id) throw new Fatal("the login with Google is not ready: it lacks its client ID or its client secret. Whoever opened this guri has to finish its steps, in Plugins of the settings", 409);
+  if (!key || !settings.client_id) throw new Fatal("the login with Google is not ready: it lacks its client ID or its client secret. Whoever opened this guri has to finish its steps, in Login with Google of the settings", 409);
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65_536)) throw new Fatal("port is a number", 400);
   const redirect = siteFor({ at: input.at, port }, who) + CALLBACK;
   if (person && !input.password) throw new Fatal("write your password to link an account", 400);

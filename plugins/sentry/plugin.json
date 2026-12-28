@@ -12,7 +12,7 @@
     "function": "read", "when": "sentry", "by": "bot", "params": ["issue"], "help": "read an error of Sentry, with where it failed the last time",
     "call": "{issue}: an error of Sentry by its id, like WEB-12, with where it failed the last time. Read it before you work on it. You cannot change Sentry: when it is solved, say it, and the person resolves it in Errors."
   },
-  "GET /sentry/account": { "function": "account", "when": "sentry", "by": "member", "settings": "accounts", "help": "your key of Sentry" },
+  "GET /sentry/account": { "function": "account", "when": "sentry", "by": "member", "settings": "plugin", "help": "your key of Sentry" },
   "PUT /sentry/account": { "function": "connect", "when": "sentry", "by": "member", "params": ["key", "organization?"], "help": "connect your Sentry with a key" },
   "DELETE /sentry/account": { "function": "disconnect", "when": "sentry", "by": "member", "help": "forget your key of Sentry" },
   "service/sentry/open": { "function": "attend", "when": "sentry", "help": "asks the screens that show the errors to read them again, each minute" }

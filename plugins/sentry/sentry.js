@@ -104,7 +104,7 @@ async function open(who) {
   if (!starter) throw wrong("No person asked for this, so there is no Sentry to use");
   if (!alone) throw wrong(`Others can read what is said here, and an error can have private data. ${starter} can ask you in private, or from Errors`);
   const account = await accountOf(who);
-  if (!account) throw wrong(`${starter} has not connected Sentry. Only they can, in Accounts of the settings`);
+  if (!account) throw wrong(`${starter} has not connected Sentry. Only they can, in Sentry of the settings`);
   return account;
 }
 
@@ -125,7 +125,7 @@ export async function read({ issue }, who) {
 export async function askAgent({ issue: written, agent }, who) {
   const { call } = who;
   const account = await accountOf(who);
-  if (!account) throw wrong("Connect Sentry first, in Accounts of the settings");
+  if (!account) throw wrong("Connect Sentry first, in Sentry of the settings");
   if (!(await call("GET /agents")).some(({ name, model }) => name === agent && model)) throw wrong(`There is no agent called ${agent}`);
   const { issue: { shortId } } = await one(account, written);
   if (!SHORT.test(shortId)) throw wrong("Sentry gave this error an id that guri does not know");
