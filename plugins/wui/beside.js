@@ -22,7 +22,7 @@ export function createBeside(node, navigation, redraw) {
       node.replaceChildren(element("div", "line-one", element("h2", "", open.about),
         element("div", "acts", ...open.actions.map(({ title, key }) => Object.assign(button("beside", "button small-button", capital(title)), { key })))),
       ...open.groups.map(groupNode),
-      ...(open.hides ? [element("p", "quiet hides", "Not all of this channel is shown.", button("whole", "link", "Show the whole channel"))] : []));
+      ...(open.hides ? [element("p", "quiet hides", "Not all of this channel is shown.", button("whole", "button small-button", "Show the whole channel"))] : []));
     },
   };
 }

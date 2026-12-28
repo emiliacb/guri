@@ -67,7 +67,7 @@
 #beside dl > div { display: flex; gap: 6px; }
 #beside dt { flex: none; color: var(--quiet); }
 #beside dd { margin: 0; overflow-wrap: anywhere; }
-#beside .hides { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-top: 4px; }
+#beside .hides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
 [data-by="keys"] #beside.chosen { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (max-width: 759.98px) {
   #beside { padding: 10px 14px 12px; }
