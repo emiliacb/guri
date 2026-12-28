@@ -52,6 +52,7 @@ export const arrangingPaths = (guri) => ({
   "PUT /sidebars": {
     by: "person", params: ["places?"], help: "put all the parts of your sidebars at once, as your row of GET /agents has them in sidebars.places. Without places they are as at first. Your favorites stay",
     run({ places }, { person }) {
+      check(places == null || (typeof places === "object" && !Array.isArray(places)), "places is an object, or null");
       keep(guri, person, places && arranged(places, partsFor(guri, places)));
       return {};
     },

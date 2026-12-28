@@ -5,11 +5,11 @@
   "POST /routines": {
     "function": "write",
     "by": "person bot",
-    "params": ["first?", "every?", "text?", "stop?"],
+    "params": ["first?", "every?", "text?", "stop?"], "texts": ["text", "first", "every"],
     "help": "write a text at a time, and again after a while, in the conversation where it is asked for, where a bot does it. With nothing, your routines",
     "call": "{first, every, text}: a routine, which only a person can ask for. It writes text at that time, in the name of the person, in this same conversation, where the bot that it names with @ answers, or you, with the files of the time before. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. every is once, or like every day or every 2 hours, or 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person. To go on later in the chat where you are, use chat/wait and not this."
   },
-  "PATCH /routines/:id": { "function": "change", "by": "person", "params": ["id", "text?", "first?", "every?", "paused?"], "help": "change what a routine of yours asks or when, or pause it" },
+  "PATCH /routines/:id": { "function": "change", "by": "person", "params": ["id", "text?", "first?", "every?", "paused?"], "texts": ["text", "first", "every"], "help": "change what a routine of yours asks or when, or pause it" },
   "POST /routines/:id/runs": { "function": "run", "by": "person", "params": ["id"], "help": "write a routine of yours now" },
   "DELETE /routines/:id": { "function": "stop", "by": "person", "params": ["id"], "help": "stop a routine of yours" }
 }

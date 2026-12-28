@@ -11,3 +11,23 @@ const refused = async (route, body, message) => expect(emilia.ask(route, body), 
 test("an address that is not well encoded is refused", async () => {
   for (const route of ["GET /channels/%", "GET /agents/%ED%A0%80/log", "DELETE /statuses/%E0%A4%A"]) await refused(route, undefined, "the address is not well encoded: write a % as %25");
 });
+
+test("what is not of the type that a path takes is refused, and nothing is saved", async () => {
+  const { id } = await emilia.ask("POST /messages", { channel: "terminal", text: "hello" });
+  for (const wrong of [["a"], { a: 1 }, 5, true]) {
+    for (const [route, input, name] of [
+      ["POST /messages", { channel: "terminal" }, "text"], [`PATCH /messages/${id}`, {}, "text"],
+      ["PATCH /agents/guri", {}, "profile"], ["PATCH /channels/terminal", {}, "goal"], ["PATCH /channels/terminal", {}, "name"],
+      ["POST /channels", { channel: "other" }, "goal"], ["PUT /statuses/doing", {}, "rename"],
+      ["POST /wiki/pages", {}, "name"], ["PATCH /wiki/pages", {}, "text"],
+      ["POST /routines", { first: "2099-01-01T09:00", every: "1d" }, "text"], ["POST /routines", { every: "1d", text: "x" }, "first"],
+    ]) await refused(route, { ...input, [name]: wrong }, `"${name}" has to be a text`);
+  }
+  for (const [route, input] of [["POST /messages", { text: "x" }], ["POST /links", { bridge: "telegram" }], ["POST /channels", {}]]) {
+    await refused(route, { ...input, channel: ["terminal"] }, "a channel is its name or its id");
+  }
+  await refused("PATCH /channels/terminal", { favorite: "yes" }, "favorite is true or false");
+  await refused("PUT /sidebars", { places: "left" }, "places is an object, or null");
+  expect((await emilia.ask("GET /messages?channel=terminal")).map(({ content }) => content.text)).toEqual(["hello"]);
+  expect(guri.exists("other")).toBe(false);
+});

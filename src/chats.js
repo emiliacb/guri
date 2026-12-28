@@ -518,7 +518,7 @@ export function chatsPaths(guri) {
       },
     },
     "POST /channels/:channel/progress": {
-      by: "person", params: ["channel", "is", "text?", "until?"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
+      by: "person", params: ["channel", "is", "text?", "until?"], texts: ["text"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
       run: ({ channel, is, text, until }, { person }) => ({ id: guri.chats.move(chatOf(channel, person), person, { is, text: String(text ?? ""), until: is === "waits" ? whenOf(until) : undefined }) }),
     },
     "POST /channels/:channel/archive": {

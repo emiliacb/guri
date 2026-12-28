@@ -49,6 +49,14 @@ export class Fatal extends Error {
   }
 }
 
+/** Throws if the input lacks something that a path needs. */
+export function need({ params = [], texts = [], tool }, input, bot = false) {
+  const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
+  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
+  const other = texts.find((name) => input[name] != null && typeof input[name] !== "string"); // or String() would save it as something else
+  if (other) throw new Fatal(`"${other}" has to be a text`, 400);
+}
+
 /** Whether the tables are the ones of before, which had the channels of each agent in a column. With a -wal it is only read, or closing it would change the file. Without one it cannot be only read, and nothing changes. */
 function isOld(path) {
   if (!existsSync(path)) return false;
