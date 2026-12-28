@@ -24,11 +24,9 @@ const write = (dir, servers) => writeWhole(fileOf(dir), `${JSON.stringify(server
 export const serversOf = (dir, person) => read(dir).filter((server) => server.person === person);
 /** @throws if its person has one with that name, which can have been added while this one was checked */
 export function keep(dir, server) {
-  checkFree(dir, server.person, server.name);
+  const { person, name } = server;
+  if (serversOf(dir, person).some((one) => one.name === name)) throw new Fatal(`${person} already has a server called ${name}. Remove it first to change it`, 409);
   write(dir, [...read(dir), server]);
-}
-function checkFree(dir, person, name) {
-  if (serversOf(dir, person).some((server) => server.name === name)) throw new Fatal(`${person} already has a server called ${name}. Remove it first to change it`, 409);
 }
 export const forget = (dir, { person, name }) => write(dir, read(dir).filter((server) => server.person !== person || server.name !== name));
 
@@ -88,7 +86,6 @@ function hasSecret(command, env) {
 export async function check({ name, url, command, env = {}, seconds, key }, who) {
   const person = personOf(who, true);
   if (!NAME.test(name)) throw new Fatal("the name of a server can only have lowercase letters, numbers, - and _, and up to 40", 400);
-  checkFree(who.dir, person, name);
   if (Boolean(url) === Boolean(command)) throw new Fatal("a server has either a url or a command", 400);
   if (command && (!Array.isArray(command) || !command.length || !command.every((word) => word && typeof word === "string"))) throw new Fatal('command has to be a list with the program and each of its arguments, like ["npx", "-y", "a-package@1.2.3"]', 400);
   if (typeof env !== "object" || !Object.entries(env).every(([variable, value]) => VARIABLE.test(variable) && typeof value === "string")) throw new Fatal('env has to be an object with texts, like {"REGION": "eu"}', 400);

@@ -26,7 +26,9 @@ test("what is not of the type that a path takes is refused, and nothing is saved
   for (const [route, input] of [["POST /messages", { text: "x" }], ["POST /links", { bridge: "telegram" }], ["POST /channels", {}]]) {
     await refused(route, { ...input, channel: ["terminal"] }, "a channel is its name or its id");
   }
-  await refused("PATCH /channels/terminal", { favorite: "yes" }, "favorite is true or false");
+  await refused("PATCH /channels/terminal", { name: "other", favorite: "yes" }, "favorite is true or false");
+  for (const favorite of ["", null]) await emilia.ask("PATCH /channels/terminal", { favorite });
+  await refused("POST /mcp/servers", { name: ["one"], url: "https://example.com/mcp" }, '"name" has to be a text');
   await refused("PUT /sidebars", { places: "left" }, "places is an object, or null");
   expect((await emilia.ask("GET /messages?channel=terminal")).map(({ content }) => content.text)).toEqual(["hello"]);
   expect(guri.exists("other")).toBe(false);
