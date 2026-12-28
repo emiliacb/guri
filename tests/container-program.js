@@ -10,6 +10,7 @@ const fail = (text) => {
   console.error(`Error response from daemon: ${text}`);
   process.exit(1);
 };
+if (verb === "info") process.exit(existsSync(join(root, "off")) ? 1 : 0); // whether it runs, which is not counted as a call
 appendFileSync(join(root, "calls"), `${JSON.stringify([verb, ...args])}\n`);
 writeFileSync(join(root, "variables"), JSON.stringify(process.env));
 if (existsSync(join(root, "fail"))) fail(readFileSync(join(root, "fail"), "utf8"));
