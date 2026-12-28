@@ -5,7 +5,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, PASSWORD, until } from "../setup.js";
-import { DOWN, createTerminal } from "../terminal.js";
+import { DOWN, RIGHT, createTerminal } from "../terminal.js";
 
 const PICTURES = process.env.PICTURES;
 const guri = createGateway();
@@ -56,7 +56,7 @@ afterAll(() => {
 test("the page has a button for each thing, and the field takes the words", async () => {
   await browser.write("@ana/contract");
   await browser.has("#telling", "ana asked you for this");
-  expect(await browser.value('document.querySelectorAll("#left .part-turn[style*=opacity]").length')).toBe(0);
+  expect(await browser.value('[...document.querySelectorAll("#left .part-turn[style*=opacity]")].some((one) => one.checkVisibility())')).toBe(false);
   await browser.click('#right .agent[title="ana"]');
   await browser.gone("#right .row", "contract");
   await shoot("page-activity-ana");
@@ -165,6 +165,15 @@ test("what needs words is chosen with the keys too, in the options of the chat a
 test("the board has them in every interface, and its filter says who does each one", async () => {
   await browser.click("#left .view-link", "Board");
   await browser.has(".goal-card", "contract");
+  const NO = "only ana can say that they started";
+  const columnOf = () => browser.value('[...document.querySelectorAll(".board section")].find((one) => one.textContent.includes("invoice")).querySelector("h2").textContent');
+  await browser.value('[...document.querySelectorAll(".goal-card")].find((one) => one.textContent.includes("invoice")).scrollIntoView()');
+  for (let i = 0; i < 9 && !(await browser.value('document.querySelector(".goal-card.chosen")?.textContent ?? ""')).includes("invoice"); i++) await browser.press("ArrowDown");
+  await browser.press("m", "m");
+  await browser.press("ArrowRight");
+  await browser.press("Enter", "\r");
+  await until(() => browser.value(`document.body.innerText.includes(${JSON.stringify(NO)})`), "why it went back");
+  expect([(await columnOf()).slice(0, 5), progress("invoice").column]).toEqual(["To do", "to do"]);
   await browser.click(".filter-button", "Filters");
   await browser.has("#filters h2", "Who");
   await shoot("page-board");
@@ -181,6 +190,10 @@ test("the board has them in every interface, and its filter says who does each o
   }
   for (const [theme, one] of Object.entries(windows)) {
     await one.press("Board");
+    await one.sees("Pay the invoice");
+    for (let i = 0; i < 9 && !one.nodes().some(({ key, ring }) => ring && key?.includes(String(chats.invoice))); i++) await one.key("down");
+    for (const key of ["m", "right", "enter"]) await one.key(key);
+    await one.sees(NO);
     await one.press("filters");
     await one.sees("Who");
     if (isDrawn) await one.ask({ picture: join(PICTURES, `window-board-${theme}.png`) });
@@ -188,6 +201,10 @@ test("the board has them in every interface, and its filter says who does each o
   for (const text of ["contract", "invoice", "Needs you"]) expect(desktop.shown()).toContain(text);
   await terminal.click("Board");
   await terminal.sees("contract");
+  while (!terminal.chosen().includes("invoice")) await terminal.press(DOWN);
+  await terminal.press("m", RIGHT, "\r");
+  await terminal.sees(NO.slice(0, 20));
+  expect(progress("invoice").column).toBe("to do");
   await terminal.click("≡ Filters");
   await terminal.sees("Who");
   if (PICTURES) await Bun.write(join(PICTURES, "terminal-board.txt"), terminal.seen());

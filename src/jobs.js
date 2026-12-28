@@ -79,7 +79,7 @@ const titleIn = ({ name }) => name.split("/").at(-1);
 
 /**
  * The tabs of the agents and of the people with work, and the rows of the subchannels with a goal of the one that is chosen, or of all. What needs the person, works or was stopped is in the order in
- * which it started, what will go on alone has the next one to start first, and the ones that are over have the last one first.
+ * which it started, with the `heading` over the first one of each part, what will go on alone has the next one to start first, and the ones that are over have the last one first.
  * @param {any[]} places what app.places() gives
  * @param {any[]} agents what app.agents() gives
  * @param {{ me?: string, only?: string, isFolded?: (part: string) => boolean }} [shown] `me` is who looks, and `only` the name of a tab
@@ -103,9 +103,10 @@ export function workOf(places, agents, { me, only, isFolded = () => true } = {})
     const folded = isFolded(part);
     return inside.length ? [{ id: `/${part}`, title: PARTS[part], name: "", part, header: true, folded, count: inside.length }, ...(folded ? [] : inside)] : [];
   };
+  const titled = (rows) => rows.map((row, i) => i ? row : { ...row, heading: PARTS[row.part] });
 
   return {
     tabs: [{ title: "All", current: !current }, ...names.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
-    rows: [...["needs", "working", "stopped"].flatMap(rowsIn), ...others, ...FOLDED.flatMap(below)],
+    rows: [...["needs", "working", "stopped"].flatMap((part) => titled(rowsIn(part))), ...titled(others), ...FOLDED.flatMap(below)],
   };
 }

@@ -38,14 +38,14 @@ export async function saveFilters(change, who) {
   return {};
 }
 
-/** When something last happened in a chat, with the `last` of its messages. */
-const lastOf = ({ progress }, last = 0) => Math.max(progress.since, last);
+/** When something last happened in a chat, with the `last` of its messages, which the ones between people have too. */
+const lastOf = ({ progress, last = 0 }) => Math.max(progress.since, last);
 
 export async function board(_, who) {
   const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
   const told = await tellAll(found, who);
   const how = { person: who.person, bots: new Set((await who.call("GET /agents")).filter(({ model }) => model).map(({ name }) => name)) }; // only their turns have a clock
-  const chats = found.map((chat) => ({ ...chat, last: lastOf(chat, told.get(chat.id).last) })).sort((a, b) => b.last - a.last || b.id - a.id);
+  const chats = found.map((chat) => ({ ...chat, last: lastOf(chat) })).sort((a, b) => b.last - a.last || b.id - a.id);
   return { kind: "board", title: "Board", filters: { chosen: chosenBy(who), path: "PUT /board/filters" }, columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id), how)) })) };
 }
 
@@ -53,9 +53,7 @@ export async function board(_, who) {
 export async function short(_, who) {
   const mine = chosenBy(who);
   const found = (await who.call("GET /channels")).filter(({ progress }) => progress);
-  const read = mine.active === FIRST.active ? [] : await who.call("chat/read", { channels: found.map(({ id }) => id) });
-  const last = new Map(read.map(({ channel, messages }) => [channel, messages.at(-1)?.at]));
-  const chats = seenOf(found.map((chat) => ({ ...chat, agent: chat.progress.agent, needs: isFor(chat.progress, who.person), last: lastOf(chat, last.get(chat.id)) })), mine);
+  const chats = seenOf(found.map((chat) => ({ ...chat, agent: chat.progress.agent, needs: isFor(chat.progress, who.person), last: lastOf(chat) })), mine);
   return { rows: Object.entries(COLUMNS).map(([column, title]) => ({ id: column, title, count: chats.filter(({ progress }) => progress.column === column).length })) };
 }
 

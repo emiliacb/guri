@@ -75,6 +75,10 @@ test("the chats of people are cards as the ones of agents, and each person sees 
   expect(await seen()).toEqual([["In progress", "emilia", false, false, "Started"], ["In progress", "emilia", false, false, "Started"]]);
   await says(emilia, "asks", "Which one?");
   expect(await seen()).toEqual([["Blocked", "emilia", false, false, "Waiting for ana"], ["Blocked", "emilia", true, false, "Which one?"]]);
+  const { last } = await cardFor(emilia);
+  await until(() => Date.now() > last);
+  guri.send("the blue one", { channel, author: "ana" });
+  expect((await cardFor(emilia)).last).toBeGreaterThan(last); // so Today has it, though its state is of before
   await says(ana, "done");
   expect((await seen())[0].slice(0, 3)).toEqual(["Done", "emilia", false]);
   await ana.ask(`POST /channels/${channel}/archive`);

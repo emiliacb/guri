@@ -279,15 +279,14 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     const { node, inside, body, y, press, folds, turn, total } = part;
     const isOn = [y.step(seconds), press.step(seconds), folds.step(seconds)].includes(true);
     const by = y.x - part.top;
-    const isBare = !part.open && !part.group.folded; // it has nothing to show, but nobody folded it
-    const drawn = [by, press.x, folds.x, isBare].join();
+    const drawn = [by, press.x, folds.x].join();
     if (drawn !== part.drawn) {
       part.drawn = drawn;
       node.style.transform = by ? moveOf(0, by) : "";
       inside.style.transform = press.x === 1 ? "" : `scale(${press.x.toFixed(4)})`;
     }
     if (turn) {
-      turn.style.opacity = folds.x > 0.02 && !isBare ? folds.x : "";
+      turn.style.opacity = folds.x > 0.02 ? folds.x : "";
       total.style.opacity = folds.x;
     }
     clip(part, false);

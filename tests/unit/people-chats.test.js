@@ -81,9 +81,11 @@ test("a column that somebody chose stays until something happens, and only who i
   create();
   const id = start();
   const move = (status, person) => guri.editChannel(id, { status }, person);
-  move("in progress", "emilia");
+  expect(() => move("in progress", "emilia")).toThrow("only ana can say that they started");
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  move("blocked", "emilia");
   guri.send("ok", { channel: id, author: "ana" });
-  expect(stateNow()).toEqual(["todo", "ana", "in progress"]);
+  expect(stateNow()).toEqual(["todo", "ana", "blocked"]);
   move("in progress", "ana");
   expect(stateNow()).toEqual(["working", undefined, "in progress"]);
   move("done", "emilia");
