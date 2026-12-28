@@ -115,6 +115,14 @@
 .picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
 @media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
 
+/* ─── The colors ─── */
+
+.shader { display: grid; gap: 10px; width: min(260px, 100vw - 16px); padding: 10px; }
+.shades { position: relative; height: 148px; border-radius: var(--corner-small); outline: 0; touch-action: none; cursor: crosshair; }
+.shades i { position: absolute; top: calc(var(--down) * 100%); left: calc(var(--across) * 100%); width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 1px 4px rgb(0 0 0 / 0.3); transform: translate(-50%, -50%); }
+[data-by="keys"] .shades:focus-visible i { outline: 2px solid var(--text); outline-offset: 2px; }
+.shader .buttons { align-items: center; justify-content: space-between; margin: 0; }
+
 /* ─── Dialogs ─── */
 
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.32); }

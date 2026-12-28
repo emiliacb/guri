@@ -18,6 +18,13 @@ export function imagePaths(text) {
   return paths.every(isImage) ? paths : [];
 }
 
+/** The path of the only image that somebody wrote or dropped. */
+export function imagePath(written) {
+  const [path] = imagePaths(written);
+  if (!path) throw new Error("there is no image there");
+  return path;
+}
+
 /**
  * Makes a sticker from the image in a paste, if what is `written` is only the start of the name of one, like :wave. Without a name it has the one of its file.
  * @param {(given: { data: string, name: string }) => Promise<{ name: string }>} save

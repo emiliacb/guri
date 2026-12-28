@@ -35,7 +35,7 @@ function chosen(input) {
 export async function connect(input, who) {
   const { person, url, dir, owner } = who;
   const { id: client, redirect, missing } = await clientOf(who);
-  if (missing.length) throw new Fatal(`${owner} has to finish the connection with Google first, in Plugins of the settings`, 409);
+  if (missing.length) throw new Fatal(`${owner} has to finish the connection with Google first, in Gmail and Calendar of the settings`, 409);
   const gives = chosen(input);
   const login = { id: newId(), state: newId(), verifier: newId() + newId(), person, dir, gives, redirect, until: Date.now() + LOGIN_MS };
   const query = new URLSearchParams({
