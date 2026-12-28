@@ -151,6 +151,23 @@ test("an invitation that was half accepted when the gateway closed is good when 
   expect(await statusOf(() => login(again, "carla", NEW))).toBe(200);
 });
 
+test("a name that is refused gets no role from the invitation, and the ones that are too late make no hash", async () => {
+  const guri = createGuri();
+  guri.create("sales", "emilia");
+  const { code } = guri.sessions.invite(undefined, "admin");
+  const accept = (name) => guri.sessions.setPassword(name, { password: NEW, code }, { address: "1.1.1.1" });
+  for (const name of ["system", "sales"]) await expect(accept(name)).rejects.toThrow();
+  expect(guri.config.roles).toBeUndefined();
+
+  const { hash } = Bun.password;
+  let hashes = 0;
+  Bun.password.hash = (...given) => { hashes++; return hash(...given); };
+  try {
+    expect(await Promise.all(["carla", "dana", "elena"].map((name) => statusOf(() => accept(name))))).toEqual([200, 403, 403]);
+  } finally { Bun.password.hash = hash; }
+  expect([hashes, guri.config.roles]).toEqual([1, { carla: "admin" }]);
+});
+
 test("an invitation works once, only for who it says, and for a day", async () => {
   const guri = createGuri();
   const accept = (name, code, password = NEW) => statusOf(() => guri.sessions.setPassword(name, { password, code }, { address: "1.1.1.1" }));

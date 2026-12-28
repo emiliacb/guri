@@ -260,19 +260,23 @@ export class Sessions {
     }
     const mine = who.person === name ? who.screen : undefined;
     await this.alone(async () => {
+      if (code) checkInvite(); // many at once with one code would each leave a hash that the logins wait for
       const hash = await Bun.password.hash(String(password));
       checkAccess();
+      const invite = code && checkInvite();
       if (!code && guri.agent(name).password !== current) throw new Fatal("your password changed meanwhile. Log in again", 403);
       if (code) { // here and not before the wait, or a request of an old session would open again what the old password did
-        if (!checkInvite().name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
         this.close(name, { keep: mine?.id });
         if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);
         guri.unlocked.delete(name);
       }
       guri.db.transaction(() => { // a gateway that closes in the middle leaves the invitation as it was
         if (code) {
-          if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: null });
-          guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", hashOf(code), name);
+          if (!invite.name) {
+            guri.saveAgent({ name, model: null, password: null });
+            setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member"); // after the name is taken, or a refused one would keep it for who has it later
+          }
+          guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
         }
         if (this.accessOf(name).since === Infinity) guri.editRow("agents", name, { fullname: "" }, name); // it was of who had the name before
         guri.editPassword(name, hash, name);

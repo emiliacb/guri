@@ -339,8 +339,11 @@ test("an invitation opens its door, and takes the place of the session that was 
   await go("This computer");
   await sees("kitchen");
   await add(`${three.url}/#invite=${"x".repeat(43)}`);
+  await sees("Welcome to Loft"); // it can be one that was used by the person who has it
+  await desktop.login("a new password", "zoe");
   await sees("that invitation is not valid anymore");
-  await desktop.hear({ act: ["form", "cancel"] });
+  await desktop.hear({ act: said("keys").escape });
+  await sees("What are we working on?");
   expect(await client(three, await workspaces.session(three.url).read()).status("GET /settings")).toBe(200);
   const link = await invite("leo");
   await add(link);
