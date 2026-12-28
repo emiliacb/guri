@@ -117,7 +117,7 @@ export function animal(name, color, size, { picture, ...props } = {}) {
 
 /** The picture of somebody, or their little animal. */
 export function avatar(app, name, size = 20, props) {
-  const known = name.replace(/^@/, "").split("/")[0];
+  const known = name.replace(/^@/, "").split("/")[0].toLowerCase();
   return animal(known, colorOf(app, known), size, { ...props, picture: pictureOf(app, known) });
 }
 
@@ -127,4 +127,4 @@ export const stickerNode = (name, file, side, props) => ({ t: "image", name: fil
 /** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
 export const choiceNode = (app, { title, help, place, sticker, checked, icon: own }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: CORNER.small, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
   checked !== undefined ? row({ w: 20, h: 20, center: true }, checked && icon("check", { size: 15 })) : sticker ? stickerNode(title, sticker, 24) : !own && title.startsWith("@") ? avatar(app, title) : (own || !title.startsWith("/")) && row({ w: 20, center: true }, icon(place ? "plus" : own ?? "hash", { size: 15 })),
-  text(place || own ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true, ...(own === "message" && { grow: 1, basis: 0 }) }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));
+  text(place || own ? title : title.replace(/^#/, ""), { cut: true, shrink: true, ...(own === "message" && { grow: 1, basis: 0 }) }), text(help, { size: 13, color: "quiet", cut: true, ...(own === "message" ? { maxw: 220 } : { grow: 1, basis: 0, shrink: true }) }));

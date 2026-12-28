@@ -74,8 +74,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
-      const { author } = app.messages(state.channel).find((one) => one.id === id);
-      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
+      const { called } = app.messages(state.channel).find((one) => one.id === id);
+      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${called} wrote` });
     },
     fold: (id) => center.run(id),
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
