@@ -1,7 +1,8 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, PIXELS, besideText, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
+import { wear } from "./palette.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
@@ -441,6 +442,7 @@ function openChat(app) {
     away.lastChild.hidden = app.link !== "lost";
     full?.update(of);
     paintAvatars(app);
+    if (app.me().name) wear(colorsIn(app), app.me().colors);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }

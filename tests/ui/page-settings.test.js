@@ -12,7 +12,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugin" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, gone, has, login, mouse, open, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, press, still, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -197,15 +197,16 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   const chosen = () => value('document.querySelector(".shades").ariaValueText');
   await click("#page .setting button", "Another");
   await focused("Color");
+  await still(); // it opens growing
   expect(await chosen()).toBe(shadeAt(placeOf("#2b7a3d")));
   const before = await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage');
   const { x, y, width, height } = await value('(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector(".shades").getBoundingClientRect())');
-  await mouse("mousePressed", { x: x + 5, y: y + height / 2 });
-  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height / 2 });
-  await mouse("mouseMoved", { x: x + width + 20, y: y + height / 2 });
+  await mouse("mousePressed", { x: x + 5, y: y + height * 0.52 });
+  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height * 0.52 });
+  await mouse("mouseMoved", { x: x + width + 20, y: y + height * 0.52 });
   expect(await value('document.querySelector(".shades").style.getPropertyValue("--across")')).toBe("1"); // both ends are the same red
-  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height / 2 });
-  await mouse("mouseReleased", { x: x + width * 0.75, y: y + height / 2 });
+  await mouse("mouseMoved", { x: x + width * 0.75, y: y + height * 0.52 });
+  await mouse("mouseReleased", { x: x + width * 0.75, y: y + height * 0.52 });
   expect(await chosen()).toBe(shadeAt([0.75, 0.5]));
   expect(await value('getComputedStyle(document.querySelector(".shader .avatar")).backgroundImage')).not.toBe(before);
   await press("Escape");
@@ -220,6 +221,40 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   await gone(".shader");
   await focused("Another");
   await has(`#page .dot-choice[title="${next}"][aria-pressed="true"]`);
+});
+
+test("the colors are three, seen in the whole page before they are saved, and there when it opens again", async () => {
+  const page = () => value('getComputedStyle(document.querySelector("#page .page")).backgroundColor');
+  const mine = () => guri.config.colors?.emilia;
+  await go("Colors");
+  const [brown, ink] = [await page(), { start: "#4a659c", end: "#25758b", accent: "#f2ab3f" }];
+  await click("#page .look-choice", "Ink");
+  await until(() => mine()?.end === ink.end);
+  expect(mine()).toEqual(ink);
+  await has('#page .look-choice[aria-pressed="true"]', "Ink");
+  const blue = await page();
+  expect(blue).not.toBe(brown);
+  expect(await value('[...document.querySelectorAll(".look-own button")].map((one) => one.textContent)')).toEqual(["Gradient, start", "Gradient, end", "Accent"]);
+
+  await click("#page .look-own button", "Gradient, end");
+  await focused("Color");
+  for (let i = 0; i < 9; i++) await press("ArrowRight");
+  expect(await page()).not.toBe(blue);
+  expect(mine()).toEqual(ink);
+  await press("Escape");
+  await gone(".shader");
+  await until(async () => await page() === blue, "it goes back");
+
+  await click("#page .look-own button", "Accent");
+  for (const key of ["ArrowDown", "Enter"]) await press(key);
+  const accent = shadeAt(stepIn(placeOf(ink.accent), "down"));
+  await until(() => mine().accent === accent);
+  await has("#page .look-own.chosen");
+  await cdp("Page.reload");
+  await has("#page .look-own.chosen");
+  expect([mine(), await page()]).toEqual([{ ...ink, accent }, blue]);
+  await click("#page .look-choice", "Brown");
+  await until(async () => await page() === brown, "the usual ones again");
 });
 
 test("a gear opens the view of a plugin, which is in the menu while it is on", async () => {
@@ -346,7 +381,7 @@ test("everything can be done with the keys", async () => {
   await focused("field");
   await value('location.hash = "#/settings"');
   await focused("Profile");
-  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Computers", "Team"]) {
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Colors", "Sidebars", "Computers", "Team"]) {
     await press("ArrowDown");
     await has("#page h1", name);
   }
