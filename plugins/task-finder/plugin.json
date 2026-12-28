@@ -1,4 +1,4 @@
 {
   "about": { "title": "Task finder", "help": "Suggests a task when somebody asks another person for something, or promises it", "uses": ["message/before", "message/offer"] },
-  "message/task-finder/heard": { "function": "heard", "params": ["message", "people"], "help": "Reads what you write here to suggest tasks. It does it in the computer of the gateway and nothing leaves it. Everybody here has to turn it on" }
+  "message/task-finder/heard": { "function": "heard", "params": ["message", "people"], "help": "Reads what you write here to suggest tasks. It does it in the computer of the gateway and nothing leaves it" }
 }
