@@ -1,7 +1,7 @@
 /**
  * What a plugin hears of a conversation, and the tasks that are offered there.
  *
- * An included plugin with the path message/<name>/heard gets each message that a person writes, unless they turned it off in that channel: each time that
+ * An included plugin with the path message/<name>/heard gets each message that a person writes, unless they turned it off in that channel or in one above it: each time that
  * they turn it on or off, it is a message without text, which has the plugin in `hears`. While it hears one it reaches nothing else of guri but
  * message/before and message/offer, as programs.js says, so what was said goes to no model and to no other plugin.
  *
@@ -14,7 +14,6 @@ import { askedIn, isCommand } from "./turns.js";
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
 const LONGEST = 200; // characters of a goal, which every screen shows whole beside what accepts it
-const WAITING = 3; // offers of agents in a conversation that nobody answered yet
 
 /** @typedef {{ to: string, goal: string, until?: number, plugin?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `plugin` the one that offers it, `offered` the agent that does, if it was not a plugin, and `channel` the chat that was opened */
 
@@ -29,19 +28,21 @@ export function createOffers(guri) {
   const hearers = () => [...guri.paths.values()].filter(({ path, plugin }) => HEARD.test(path) && guri.plugins.comesWithGuri(plugin));
   const peopleIn = (path) => guri.agents().filter(({ name, model, password }) => !model && password && guri.isIn(name, path)).map(({ name }) => name);
 
-  /** @returns {(person: string) => number} since which message a plugin reads what each one writes in a channel: Infinity while they have it off. What somebody said before they lost their access does not count: who has their name after is somebody else. */
-  function sinceIn(channel, plugin, all = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel)) {
-    const said = all.filter(({ content }) => content.hears === plugin);
+  const choices = () => guri.find("m.content ->> '$.hears' IS NOT NULL");
+
+  /** @returns {(person: string) => number} since which message a plugin reads what each one writes in a channel, as they chose there or else in the nearest one above: Infinity while they have it off. */
+  function sinceIn(path, plugin, all = choices()) {
+    const said = all.filter(({ content, path: above }) => content.hears === plugin && `${path}/`.startsWith(`${above}/`)).sort((one, other) => one.path.length - other.path.length);
     return (name) => {
       const last = said.findLast(({ author }) => author === name);
-      if (!last || last.at < guri.sessions.accessOf(name).since) return 0;
-      return last.content.on ? last.id : Infinity;
+      return !last ? 0 : last.content.on ? last.id : Infinity;
     };
   }
 
   function hears(channel, plugin, person) {
-    const isAlone = guri.pair(guri.channelPath(channel))?.some(({ name, model, password }) => !model && (!password || guri.people.isGuest(name))); // the other one cannot read it anymore
-    return !isAlone && sinceIn(channel, plugin)(person) < Infinity;
+    const path = guri.channelPath(channel);
+    const isAlone = guri.pair(path)?.some(({ name, model, password }) => !model && (!password || guri.people.isGuest(name))); // the other one cannot read it anymore
+    return !isAlone && sinceIn(path, plugin)(person) < Infinity;
   }
 
   function checkHearing({ plugin, channel, heard, person }) {
@@ -95,9 +96,10 @@ export function createOffers(guri) {
     /** Only what people wrote while they had it on, without what it would not hear: commands, and what guri, a plugin or a routine writes in their name. */
     before(who) {
       checkHearing(who);
-      const sinceOf = sinceIn(who.channel, who.plugin);
+      const path = guri.channelPath(who.channel);
+      const sinceOf = sinceIn(path, who.plugin);
       // JSON writes Infinity as null, and no message is over it.
-      const since = JSON.stringify(Object.fromEntries(peopleIn(guri.channelPath(who.channel)).map((name) => [name, sinceOf(name)])));
+      const since = JSON.stringify(Object.fromEntries(peopleIn(path).map((name) => [name, sinceOf(name)])));
       return guri.find("m.id IN (SELECT id FROM messages WHERE channel = ? AND id < ? AND EXISTS (SELECT 1 FROM json_each(?) WHERE key = messages.author AND messages.id > value) AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL AND content ->> '$.system' IS NULL AND content ->> '$.quiet' IS NULL AND content ->> '$.asked' IS NULL AND content ->> '$.first' IS NULL ORDER BY id DESC LIMIT ?)", who.channel, who.heard, since, BEFORE)
         .filter((message) => !isCommand(message)).map(lineOf);
     },
@@ -118,7 +120,6 @@ export function createOffers(guri) {
       const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
-      if (tool && offeredIn("c.id = ?", channel).filter(({ content: { offer } }) => offer?.offered && !offer.answer).length >= WAITING) throw new Fatal(`${WAITING} offers of agents wait for an answer here. Wait for one before you offer another`, 429);
       guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
@@ -142,21 +143,24 @@ export function createOffers(guri) {
 
     /** The plugins that can hear a channel, with whether each one is `on` for what a person writes there. */
     of: (channel, person, said) => hearers().map(({ plugin, help }) => ({
-      plugin, title: guri.plugins.about(plugin).title, help, on: sinceIn(channel, plugin, said)(person) < Infinity,
+      plugin, title: guri.plugins.about(plugin).title, help, on: sinceIn(guri.channelPath(channel), plugin, said)(person) < Infinity,
     })),
 
     /** The same for several channels, by channel, only where there are several people. */
     inEach(channels, person) {
       if (!hearers().length) return new Map();
-      const said = Map.groupBy(guri.find("m.content ->> '$.hears' IS NOT NULL"), ({ channel }) => channel);
-      return new Map(channels.filter(({ path }) => peopleIn(path).length > 1).map(({ id }) => [id, this.of(id, person, said.get(id) ?? [])]));
+      const said = choices();
+      return new Map(channels.filter(({ path }) => peopleIn(path).length > 1).map(({ id }) => [id, this.of(id, person, said)]));
     },
 
     turn(channel, plugin, on, person) {
       if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
       if (on && !hearers().some((one) => one.plugin === plugin)) throw new Fatal(`there is no plugin called ${plugin} that hears`, 404);
       guri.save({ channel, author: person, content: { hears: plugin, on } });
-      if (!on) withdraw(offeredIn("c.id = ?", channel).filter(({ author, content: { offer } }) => author === person && offer?.plugin === plugin));
+      if (!on) {
+        const path = guri.channelPath(channel);
+        withdraw(offeredIn().filter((one) => one.author === person && one.content.offer?.plugin === plugin && `${one.path}/`.startsWith(`${path}/`) && sinceIn(one.path, plugin)(person) === Infinity));
+      }
       guri.onChange();
     },
 
@@ -176,7 +180,7 @@ export const offersPaths = (guri, messageOf) => ({
   "message/offer": {
     by: "plugin bot", params: ["message", "to", "goal", "until?"], tool: { params: ["message?", "to", "goal", "until?"] },
     help: "offer a task on a message of the conversation that it hears. It is only a chat that a person there can open",
-    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person who has access: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. At most ${WAITING} wait for an answer in a channel. read says if one was accepted or dismissed.`,
+    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In your private conversation with a person it can also be another person who has access: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name, and you do not read it. goal what has to be true to end it, in one sentence, in up to ${LONGEST} characters, and until its deadline in UTC, like 2027-01-31T18:00: turn the time of the person into it. message is the id of the one that it comes from, or without it the one that you answer. read says if one was accepted or dismissed.`,
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {

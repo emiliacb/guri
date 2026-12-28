@@ -21,9 +21,15 @@ function imageOf({ is, image = phone.matches ? imageFor({ is }) : undefined }) {
 const mark = () => part("item-indicator", "", [icon("check")]);
 
 /** One that stays marked, alone or as the one that is chosen of several. */
-function marked(tag, { title, key, checked }) {
-  const node = part(tag, "item marked", [mark(), element("span", "", title), element("small", "", key ?? "")]);
+function marked(tag, option) {
+  const { title, key, checked, follow } = option;
+  const words = element("span", "", title);
+  const node = part(tag, "item marked", [mark(), words, element("small", "", key ?? "")]);
   node.setAttribute("label", title);
+  follow?.((title) => {
+    option.title = words.textContent = title;
+    node.setAttribute("label", title);
+  });
   node.setAttribute("close-on-select", "");
   node.toggleAttribute("default-checked", Boolean(checked));
   return node;
@@ -90,7 +96,7 @@ function withMore(option, show) {
 
 /**
  * @param {string} title the name of what it is for
- * @param {any[][]} groups of options, as options.js says them, with an `image` if they have an icon, and with `more`, which gives the groups of what can be done with what they are about
+ * @param {any[][]} groups of options, as options.js says them, with an `image` if they have an icon, with `more`, which gives the groups of what can be done with what they are about, and with `follow`, which gets how to change the title of a marked one while the menu is open
  * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below, and on a phone to where there is more room
  * @param {{ close: () => void, side?: string, from?: Element, look?: string }} on what to do when it is closed, the node that it was opened from, and another class
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open

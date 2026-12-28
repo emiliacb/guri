@@ -15,8 +15,9 @@ export function nameFor(address) {
   const { host, hostname } = new URL(whereOf(address).url);
   return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? HERE : host;
 }
+export const NAME_CHARS = 60;
 /** What a gateway calls itself, on one line, or nothing. It is text of somebody else, so it cannot have what a terminal obeys or what turns the letters around it. */
-export const ownName = (name) => (typeof name === "string" && name.replace(/[\s\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]+/gu, " ").trim()) || undefined;
+export const ownName = (name) => (typeof name === "string" && name.replace(/[\s\x00-\x1f\x7f-\x9f\u{200e}\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}]+/gu, " ").trim().slice(0, NAME_CHARS)) || undefined;
 /** The workspaces as a person reads them: the ones with the same name have their host too, or their port on this computer. It is not to be saved, because one of them can go. */
 export function tellApart(list) {
   const named = Object.groupBy(list, ({ name }) => name);

@@ -134,6 +134,8 @@ test("the name is the one that the gateway says each time, also when it has none
   expect(await said()).toEqual(["Office"]);
   name = "Har\x1b]0;evil\x07bor\n \u{202e}two ";
   expect(await said()).toEqual(["Har ]0;evil bor two"]);
+  name = "x".repeat(100_000);
+  expect(await said()).toEqual(["x".repeat(60)]);
   for (name of [{ evil: true }, "", undefined]) expect(await said()).toEqual(["This computer"]);
   await list.leave(address);
   name = "Office";

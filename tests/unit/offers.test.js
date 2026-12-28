@@ -76,14 +76,37 @@ test("it hears what a person writes with no step before, each message in their n
   expect(said()).toEqual(["one", "two", "four", "five"]);
 });
 
-test("turning it off is only for that conversation: not for another one, nor for a chat inside it", async () => {
+test("turning it off is for that conversation and the chats inside it, not for another one", async () => {
   const { emilia } = await enter();
   await turn(emilia, "@guri", false);
   await write(emilia, "@guri", "hello");
   await write(emilia, "terminal", "to all");
   const { join } = await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" });
   await write(emilia, join, "by train");
-  expect(said()).toEqual(["to all", "by train"]);
+  expect(said()).toEqual(["to all"]);
+});
+
+test("the chats inside take the choice of what is above them, unless they have their own, which wins", async () => {
+  const { emilia } = await enter();
+  const inside = (await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" })).join;
+  const deeper = (await emilia.ask("POST /channels", { channel: `${guri.channelPath(inside).replace("guri/emilia", "@guri")}/hotel`, goal: "the hotel is booked" })).join;
+  await turn(emilia, "@guri", false);
+  await write(emilia, inside, "one");
+  await write(emilia, deeper, "two");
+  await turn(emilia, inside, true);
+  await write(emilia, inside, "three");
+  await write(emilia, deeper, "four");
+  await write(emilia, "@guri", "five");
+  expect(said()).toEqual(["three", "four"]);
+  expect([inside, deeper].map((id) => guri.offers.of(id, "emilia").find(({ plugin }) => plugin === "ears").on)).toEqual([true, true]);
+});
+
+test("turning it off takes away the offers in the chats inside too", async () => {
+  const { emilia } = await enter();
+  const inside = (await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" })).join;
+  const id = await offered(emilia, inside, { to: "guri", goal: "the hotel is booked" });
+  await turn(emilia, "@guri", false);
+  expect(offerOf(id)).toBeUndefined();
 });
 
 test("in a channel also who gets in later is heard", async () => {
@@ -112,14 +135,17 @@ test("nobody turns it off for somebody else, and a stranger finds nothing", asyn
   expect(["emilia", "ana"].map((name) => guri.offers.of(channel, name).find(({ plugin }) => plugin === "ears").on)).toEqual([false, true]);
 });
 
-test("what somebody turned off ends when they lose their access, for who has their name after", async () => {
-  const { ana } = await enter();
+test("what somebody turned off stays off when they lose their access, so what they wrote meanwhile is never read", async () => {
+  const { emilia, ana } = await enter();
   await turn(ana, "@emilia", false);
-  const channel = guri.enter("@ana", "emilia");
+  await write(ana, "@emilia", "while it is off");
   guri.sessions.remove("ana", "emilia");
   await Bun.sleep(2);
   guri.editPassword("ana", guri.agent("emilia").password, "emilia");
-  expect(guri.offers.of(channel, "ana").find(({ plugin }) => plugin === "ears").on).toBe(true);
+  const answers = trying(["message/before", {}]);
+  await write(emilia, "@ana", "hello");
+  expect(answers[0]).toEqual([]);
+  expect(guri.offers.of(guri.enter("@ana", "emilia"), "ana").find(({ plugin }) => plugin === "ears").on).toBe(false);
 });
 
 test("it reads the last messages before the one that it hears, of that conversation and of no other, and none written while it was off", async () => {

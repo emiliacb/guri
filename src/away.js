@@ -13,8 +13,6 @@ import { placeTitle } from "./rows.js";
 const UNSEEN_MS = 60_000; // with a screen open, how long a message waits for somebody to see it there
 const CLOSED_MS = 10_000; // a screen that closed can be opening again, and so can all of them when the gateway does
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
-const HOUR_MS = 3_600_000;
-const MAX_HOUR = 10; // for each person. What is over it waits and goes as one
 const MAX_PLACES = 3; // channels that one names
 const MAX_NAME = 60; // characters of each
 
@@ -39,13 +37,12 @@ export function createAway(guri) {
   }
 
   /** @returns {Promise<void>} It never fails, and an error is tried again as the bridges do */
-  async function send(person, { bridge, to }, messages, times) {
+  async function send(person, { bridge, to }, messages) {
     const last = messages.at(-1).id;
     const done = () => pass(person, last);
     try {
       await guri.call(`bridge/${bridge}/send`, { to, text: textOf(person, messages), id: `away-${person}-${last}` }, { signal: guri.bridges.signal });
       done();
-      guri.sql(`UPDATE agents SET times = ? WHERE name = ?`, JSON.stringify([...times, Date.now()]), person);
       retries.delete(person);
     } catch (error) {
       const { tries = 0 } = retries.get(person) ?? {};
@@ -57,13 +54,11 @@ export function createAway(guri) {
   }
 
   /** Tells a person what is due. @returns {number} when to look again, or Infinity if only something new can change it */
-  function attendOne({ name: person, away, told, times }) {
+  function attendOne({ name: person, away, told }) {
     const now = Date.now();
     const way = guri.bridges.waysOf(person).find((one) => one.bridge === away);
     if (!way || sending.has(person) || !guri.agent(person).password) return Infinity;
-    const recent = JSON.parse(times).filter((at) => at > now - HOUR_MS);
     const { at: again = 0 } = retries.get(person) ?? {};
-    if (recent.length >= MAX_HOUR) return recent[0] + HOUR_MS;
     if (again > now) return again;
     if (way.until < now) return Infinity; // the service takes nothing until they write there
 
@@ -75,13 +70,13 @@ export function createAway(guri) {
     const due = left.filter((one) => dueAt(one) <= now);
     if (!due.length) return left.length ? dueAt(left[0]) : Infinity;
     sending.add(person);
-    guri.jobs.set(`away/${person}`, send(person, way, due, recent).finally(() => { sending.delete(person); soon(); }));
+    guri.jobs.set(`away/${person}`, send(person, way, due).finally(() => { sending.delete(person); soon(); }));
     return Infinity;
   }
 
   function attend() {
     if (guri.stopped) return;
-    const next = guri.sql("SELECT name, away, told, times FROM agents WHERE away IS NOT NULL").map(attendOne);
+    const next = guri.sql("SELECT name, away, told FROM agents WHERE away IS NOT NULL").map(attendOne);
     const at = Math.min(...next);
     if (at < Infinity) wait(Math.min(Math.max(at - Date.now(), 0), CHECK_MS));
   }
