@@ -286,7 +286,7 @@ async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const isOwner = guri.can(who.person, "owner");
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
-    const given = on ? await added(guri, who, "plugin", { plugin: name }) : [];
+    const given = on ? (await added(guri, who, "plugin", { plugin: name })).filter(({ options }) => options.length) : [];
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => by.includes("person") === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = isOwner && guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
