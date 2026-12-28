@@ -2,12 +2,13 @@
  * The computer of the gateway as a place for the agents: each one has a folder for each channel and person, which is its home, and nono, with the
  * settings of src/nono.js, closes the rest. There is no way here to run a program of an agent without it.
  */
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, WORKSPACE, computerKey, quote, runProgram } from "guri";
 import { killAll } from "./left.js";
 
 const MAX_ERRORS = 1_000;
+const STOP_MS = 500;
 const running = new Map(); // by the folder of an agent, how many of its programs run
 
 /** host/nono/missing */
@@ -32,7 +33,7 @@ async function runHere(who, command, { env, ...more }) {
   // None of the variables of the gateway go in but these.
   const clean = { env: { PATH, LANG, USER, HOME: home, TMPDIR: join(home, "tmp"), ...env, GURI_NONO: "ran" }, ...more };
   try {
-    return await runProgram({ command, ...clean }, { folder: home, secrets: Object.keys(process.env), signal: who.signal?.stopped ?? who.signal });
+    return await runProgram({ command, ...clean }, { folder: home, secrets: Object.keys(process.env), signal: "signal" in more ? more.signal : who.signal });
   } finally {
     const left = running.get(home) - 1;
     running.set(home, left);
@@ -50,9 +51,24 @@ export function run({ command, env, input, seconds, maxChars, home, under = [] }
 export async function turn({ command, listener }, who) {
   let sent = Promise.resolve();
   const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
-  const ran = await runHere(who, ["/bin/bash", "-c", `${WORKSPACE}; exec ${command.map(quote).join(" ")}`], { heard, maxChars: MAX_ERRORS });
-  await sent;
-  return ran;
+  // What runs the turn has a session of its own, so it is asked to end. A turn goes on while the gateway is closed.
+  const saved = join(who.dir, "agents-here", `${crypto.randomUUID()}.pid`);
+  const over = who.signal?.stopped ?? who.signal;
+  let ended = false;
+  const end = async () => {
+    for (; !ended; await Bun.sleep(STOP_MS)) try { process.kill(Number(readFileSync(saved, "utf8")), "SIGTERM"); } catch {} // again, because it can be about to start
+  };
+  over?.addEventListener("abort", end);
+  if (over?.aborted) void end();
+  try {
+    const ran = await runHere(who, ["/bin/bash", "-c", `echo $$ > ${quote(saved)}; ${WORKSPACE}; exec ${command.map(quote).join(" ")}`], { heard, maxChars: MAX_ERRORS, signal: undefined });
+    await sent;
+    return ran;
+  } finally {
+    ended = true;
+    over?.removeEventListener("abort", end);
+    rmSync(saved, { force: true });
+  }
 }
 
 /** host/nono/status */

@@ -37,7 +37,7 @@ const run = (script, bot = "guri") => guri.call("program/run", { command: ["/bin
 const tries = async (command) => (await run(`if ${command} >/dev/null 2>&1; then echo open; else echo closed; fi`)).output.trim();
 
 on("a command works in its folder, with node, git and the network", async () => {
-  const { output, errors } = await run('echo kept > file; cat file; node -p 1+1; touch "$TMPDIR/x" && echo temp; curl -s -o /dev/null -w "%{http_code}" https://example.com');
+  const { output, errors } = await run('echo kept > file; cat file; node -p 1+1; touch "$TMPDIR/x" && echo temp; curl -s -o /dev/null -w "%{http_code}" https://github.com');
   expect([output, errors]).toEqual(["kept\n2\ntemp\n200", ""]);
 }, 60_000);
 
@@ -64,8 +64,10 @@ on("the keychain and the clipboard are denied", async () => {
 on("it cannot see the environment nor the processes of the gateway", async () => {
   const { output } = await run("env");
   expect(output).not.toContain(MARK);
-  expect(await tries(`ps -p ${process.pid}`)).toBe("closed");
-  expect(await tries(`sysctl -n kern.procargs2.${process.pid}`)).toBe("closed");
+  // sysctl(KERN_PROCARGS2), which gives the environment of any process of the person to a program without a sandbox.
+  const look = `perl -e '$m = pack("i3", 1, 49, ${process.pid}); $b = "\\0" x 1048576; $n = pack("Q", 1048576); exit(syscall(202, $m, 3, $b, $n, 0, 0) == 0 ? 0 : 1)'`;
+  expect(Bun.spawnSync(["/bin/sh", "-c", look]).exitCode).toBe(0);
+  expect(await tries(look)).toBe("closed");
   expect(await tries(`kill -0 ${process.pid}`)).toBe("closed");
 }, 60_000);
 
@@ -90,7 +92,7 @@ on("it cannot reach another program of the computer, nor give work to one that i
 }, 60_000);
 
 on("a process with a session of its own ends with the turn", async () => {
-  const { output } = await run(`perl -e 'use POSIX; if ($p = fork) { print $p; exit } POSIX::setsid(); exec "/bin/sleep", "300"' </dev/null 2>/dev/null`);
+  const { output } = await run(`perl -e 'use POSIX; if ($p = fork) { print $p; exit } POSIX::setsid(); open STDOUT, ">/dev/null"; exec "/bin/sleep", "300"' </dev/null 2>/dev/null`);
   const pid = Number(output);
   expect(pid).toBeGreaterThan(1);
   await Bun.sleep(200);
@@ -99,7 +101,7 @@ on("a process with a session of its own ends with the turn", async () => {
 
 on("a whole turn runs its commands in there, and leaves nothing alive", async () => {
   guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, in_machine: "agent" } });
-  provider.answers = [[["bash", { command: `cat '${join(outside, "key")}'; pwd; perl -e 'use POSIX; if ($p = fork) { print "left $p\\n"; exit } POSIX::setsid(); exec "/bin/sleep", "300"' </dev/null` }]], "done"];
+  provider.answers = [[["bash", { command: `cat '${join(outside, "key")}'; pwd; perl -e 'use POSIX; if ($p = fork) { print "left $p\\n"; exit } POSIX::setsid(); open STDOUT, ">/dev/null"; open STDERR, ">/dev/null"; exec "/bin/sleep", "300"' </dev/null` }]], "done"];
   await guri.call("POST /messages", { channel: "terminal", text: "@guri run it", host: "nono" }, { person: "emilia" });
   await settle(guri);
   const said = JSON.stringify(provider.requests.at(-1).messages.at(-1));
