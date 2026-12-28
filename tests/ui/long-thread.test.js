@@ -34,6 +34,12 @@ test("it opens at the end with a few of them on the page", async () => {
   expect(await fromEnd()).toBeLessThan(2);
 });
 
+test("a message that stays at the top has the color of the page behind it", async () => {
+  await scrollBy(-500);
+  await until(() => value('Boolean(document.querySelector("#scroll.held .message.asked.stuck"))'), "one stays");
+  expect(await value('getComputedStyle(document.querySelector("#scroll .message.stuck")).backgroundColor')).toBe(await value('getComputedStyle(document.querySelector("#conversation")).backgroundColor'));
+});
+
 test("going up, more are asked for and drawn, nothing jumps, and a new one does not pull down who reads", async () => {
   for (let i = 0; i < 12; i++) await scrollBy(-500);
   const [first] = await seen();
