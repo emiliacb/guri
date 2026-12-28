@@ -1,6 +1,6 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf, isFolded } from "./arrangement.js";
-import { pageRows } from "./pages.js";
+import { pageRows, pagesOut } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
 export const headOf = (id) => `part ${id}`;
@@ -30,12 +30,13 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   /** What opens a favorite: a conversation, a chat or a page. */
   function favorites() {
-    const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).map((place) => {
-      const kind = viewOf(app.views(), place.name)?.kind;
-      return { ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
-        go(place.id);
-        state.favorite = place.id; // the row that was opened is the one that is marked
-      } };
+    const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).flatMap((place) => {
+      const view = viewOf(app.views(), place.name);
+      const isFirst = place.name === `#${view?.channel}`;
+      const id = `favorite ${place.id}`;
+      const row = { ...place, id, channel: place.id, apart: "favorite", isPage: view?.kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isFirst && { link: view.path }) };
+      const naming = isFirst && view.kind === "pages" && pages?.naming();
+      return [row, ...(naming ? pageRows(app, { top: id, pages: app.view(view.path).pages ?? [], naming }) : [])]; // a wiki that is only here has no other place for the name of a page
     });
     return { rows, note: isOver() && !rows.length ? "Leave it here" : "", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }
@@ -54,7 +55,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   function pagesOf(part, visible) {
     const { pages: all = [], loaded, error } = app.view(part.view, visible);
-    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], naming: pages.naming() })
+    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...pagesOut(all, parts.favored())], naming: pages.naming() })
       .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => view(part.view) } : row); // the first page, before somebody opens the wiki
     return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
@@ -87,7 +88,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The page or the channel that gets a name has to be seen, also when the person hid its part or another tab is in front of it. */
   function placesNow() {
     const now = isOver() ? changed(parts.now(), { part: "favorites", front: true, folded: false }) : parts.now();
-    const naming = (pages?.naming() && parts.all().find(({ kind }) => kind === "pages")?.id) || renaming();
+    const naming = (pages?.naming() && (parts.all().find(({ kind }) => kind === "pages")?.id ?? "favorites")) || renaming();
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
 
@@ -131,18 +132,14 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return now[where].map((ids) => groupOf(ids, now, visible, naming));
   }
 
-  /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */
-  function openIn(groups, others) {
+  /** The row that is marked as the open one: the channel itself, or what it is inside of. */
+  function openIn(groups) {
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
-    const isFavorite = ({ apart, channel }) => apart === "favorite" && channel === state.channel;
-    const isThere = (check) => others().some((group) => group.rows.some(check));
-    const favorite = rows.find(isFavorite);
-    const isByFavorite = !state.center && !state.beside && state.favorite === state.channel;
-    if (favorite && isByFavorite) return favorite;
+    const favorite = !state.center && !state.beside && rows.find(({ apart, channel }) => apart === "favorite" && channel === state.channel);
+    if (favorite) return favorite;
     const center = centerOpen();
     if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));
-    if (isByFavorite && isThere(isFavorite)) return undefined;
-    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? (favorite && !isThere(({ id }) => id === state.channel) ? favorite : undefined);
+    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1);
   }
 
   return {

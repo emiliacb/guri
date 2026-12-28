@@ -9,7 +9,7 @@ export const OPTIONS = "…";
 export const HELD = "↕";
 
 /**
- * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab. Without any, the end.
+ * A place in a sidebar, for a part that is dragged: `before` or `after` the group that has some of the `ids`, or `with` them as a tab, if none is a view. Without any, the end.
  * @typedef {{ side: "left" | "right", ids?: string[], is?: "before" | "after" | "with" }} Over
  */
 
@@ -18,7 +18,8 @@ export function targetOf(parts, { id, seen }, over) {
   const own = spotOf(seen, id);
   const rest = over ? without(seen, id)[over.side] : [];
   const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
-  const spot = !over || at < 0 ? own : over.is === "with" ? { side: over.side, i: at, join: true } : { side: over.side, i: over.is === "after" ? at + 1 : at };
+  const isPast = over?.is === "after" || (over?.is === "with" && own.side === over.side && own.i <= at); // on a title that it cannot be with, it goes to its other side
+  const spot = !over || at < 0 ? own : over.is === "with" && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at };
   const moves = spot.side !== own.side || spot.i !== own.i || Boolean(spot.join) !== Boolean(own.join);
   return { spot, moves, near: without(seen, id)[spot.side][spot.i], says: `${parts.titleOf(id)}: ${moves ? parts.saysAt(id, spot, seen) : "it stays where it is"}` };
 }

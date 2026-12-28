@@ -55,7 +55,7 @@ export function createDrag({ navigation }) {
         return;
       }
       if (isFavorite && below?.row?.apart !== "favorite") {
-        dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
+        dragged = { ...taken, isOut: Boolean(place) && !place.ids?.includes("favorites") };
         return;
       }
       const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? below.index : undefined;

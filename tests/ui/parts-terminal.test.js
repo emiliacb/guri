@@ -63,10 +63,8 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");
   await until(() => places().left[0][0] === "GET /board");
-  await drag("Routines", spotOf("Board"), "Routines: together with Board");
-  await until(() => together().startsWith("GET /board+GET /routines"));
-  await click("Routines", { after: "guri" });
-  await until(() => places().on.includes("GET /routines"));
+  await drag("Routines", spotOf("Board"), "Routines: above Board in the left sidebar"); // a view is never a tab
+  await until(() => places().left[0][0] === "GET /routines");
   await press(UNDO);
   await until(() => together() === "channels+direct");
 });

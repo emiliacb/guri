@@ -3,13 +3,14 @@
  * A part is a view of a plugin, by its path, or one of OWN. The gateway keeps it by person, and the browser loads this file too.
  */
 
-/** The parts that guri has without any plugin. A `list` starts unfolded. */
+/** The parts that guri has without any plugin. A `list` starts unfolded, and only lists go together: a view is never a tab. */
 const OWN = [
   { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
   { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
   { id: "direct", title: "Direct messages", icon: "users", list: true, side: "left" },
   { id: "agents", title: "Agents", icon: "bot", list: true, side: "right" },
 ];
+const isList = (id) => OWN.some((one) => one.id === id);
 export const LEAST_ROWS = 2;
 export const PLACES = ["left", "right", "hidden"];
 
@@ -34,7 +35,7 @@ const listOf = (value) => Array.isArray(value) ? value : [];
 export function arranged(saved, parts) {
   const left = new Set(parts.map(({ id }) => id));
   const kept = (check) => (value) => Object.fromEntries(Object.entries(isObject(value) ? value : {}).filter(([id, one]) => parts.some((part) => part.id === id) && check(one)));
-  const places = Object.fromEntries(PLACES.map((side) => [side, listOf(saved?.[side]).map((ids) => listOf(ids).filter((id) => left.delete(id))).filter((ids) => ids.length)]));
+  const places = Object.fromEntries(PLACES.map((side) => [side, listOf(saved?.[side]).map((ids) => listOf(ids).filter((id) => left.delete(id))).flatMap((ids) => [...ids.filter((id) => !isList(id)).map((id) => [id]), ids.filter(isList)]).filter((ids) => ids.length)]));
   for (const [i, { id, side }] of parts.entries()) {
     if (!left.has(id)) continue;
     const [over, under] = [parts.slice(0, i), parts.slice(i + 1)].map((some) => some.map((one) => places[side].findIndex((ids) => ids.includes(one.id))).filter((at) => at >= 0));
@@ -74,10 +75,13 @@ export function moved(places, id, { side, i, join }) {
   return next;
 }
 
-/** Every spot that a part can go to, from the top of the left to the end of the right. */
-export const spotsFor = (places, id) => ["left", "right"].flatMap((side) => {
+/** Whether a part can be a tab with others. */
+export const joins = (id, ids) => [id, ...ids].every(isList);
+
+/** Every spot that a part can go to, from the top of the left to the end of the right. One that `favors`, for its first page, can go with Favorites. */
+export const spotsFor = (places, id, favors = false) => ["left", "right"].flatMap((side) => {
   const rest = without(places, id)[side];
-  return [...rest.flatMap((_, i) => [{ side, i }, { side, i, join: true }]), { side, i: rest.length }];
+  return [...rest.flatMap((ids, i) => [{ side, i }, ...(joins(id, ids) || (favors && ids.includes("favorites")) ? [{ side, i, join: true }] : [])]), { side, i: rest.length }];
 });
 
 /** What takes a part to a spot. @returns {Change} */

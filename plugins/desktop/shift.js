@@ -27,6 +27,8 @@ export function createShift(navigation) {
     }),
     /** What all of Favorites needs, also while none of its rows is seen. */
     under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
+    /** Whether a part can be a tab. */
+    joins: (part) => navigation.parts.joins(part, []),
     /** Whether the first page of a part would be a favorite if it is left there. */
     favors: (part) => Boolean(navigation.parts.favors(part)),
     /** The favorite that is in a `slot` of a side, or none for the end. */
@@ -36,11 +38,11 @@ export function createShift(navigation) {
       land,
       "land in favorites": () => moving.leave({ before: null }),
       "take out": () => moving.leave({ out: true }),
-      /** @param {"start" | "dropped" | "escaped" | "left"} step how the program says that it begins and how it ended */
+      /** @param {"start" | "end"} step What was left somewhere was said before its end, and the rest goes back. */
       carry(side, id, step) {
         isCarrying = step === "start";
         if (isCarrying) moving.take(navigation.sidebar(side).rows.find((row) => row.id === id));
-        else moving.leave({ out: step === "left" });
+        else moving.leave();
       },
       "over favorites": moving.over,
     },

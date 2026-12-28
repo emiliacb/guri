@@ -26,7 +26,7 @@ function groupNode(app, shift, group, list, side, isList, width) {
   const rows = opened < openedBefore.get(front) ? drawn.map((one) => ({ ...one, lasts: 120 })) : drawn; // what folds closes sooner than a row changes its place
   openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
-    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
+    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: isList(head.of), joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
     here: list.rows.indexOf(head) === list.current, ring: list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
   const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));

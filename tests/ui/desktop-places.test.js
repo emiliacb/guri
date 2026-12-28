@@ -112,11 +112,12 @@ if (findProgram()) {
     }
   });
 
-  test("one that is thrown goes to where its speed takes it", async () => {
+  test("one that is thrown over the conversation goes back too, and not to the other sidebar", async () => {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);
     await mouse("up", [660, 280]);
-    await isThere("right", "Favorites");
+    await settle();
+    expect(on("left")).toContain("Favorites");
   });
 
   test("one that is still when it is left over the conversation goes back", async () => {
@@ -160,6 +161,16 @@ if (findProgram()) {
     await mouse("move", over, 30);
     await mouse("up", over);
     await isThere("left", "Channels+Direct messages");
+  });
+
+  test("an open list does too from above, and stays it under the same hand", async () => {
+    const [title] = await drawn("Direct messages");
+    const from = await take("Channels");
+    await carry(from, title, 20);
+    await mouse("move", title, 60);
+    expect(on("left")).toContain("Direct messages+Channels");
+    await mouse("up", title);
+    await isThere("left", "Direct messages+Channels");
   });
 
   test("Escape takes it back to where it was", async () => {
