@@ -104,6 +104,8 @@ export function moves(list, key, count) {
  */
 const MAINS = { ctrl: "ctrl", cmd: "cmd", option: "alt" };
 export const COMBINATION = /^(main|ctrl|cmd|alt)\+(shift\+)?(up|down|left|right|tab|[^\s+A-Z])$/;
+/** What no plugin can take: copy, paste, cut, undo, redo and select all, and what a terminal reads as another key or closes with. */
+export const RESERVED = /^(main|ctrl|cmd)\+((shift\+)?[cdhijmvxyz]|a)$/;
 const KEPT = { "ctrl+c": "closes the terminal", "ctrl+d": "closes the terminal", "ctrl+h": "is Backspace in a terminal", "ctrl+i": "is Tab in a terminal", "ctrl+j": "starts a new line in a terminal", "ctrl+m": "is Enter in a terminal" };
 
 /**

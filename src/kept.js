@@ -22,7 +22,7 @@ export function save(guri, person, name, secret) {
 }
 
 /** @returns {Promise<string | undefined>} nothing if there is none. It waits for the person to log in when the gateway has just opened, and throws if they do not */
-export async function read(guri, person, name) {
+async function read(guri, person, name) {
   if (!guri.agent(person)?.subscriptions[name]) return undefined;
   return guri.accountOf(person, name, titleOf(name)).catch((error) => {
     if (!guri.unlocked.has(person)) throw error;

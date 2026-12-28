@@ -18,10 +18,11 @@ const IN_TERMINAL = { images: { title: "Image from the clipboard", keys: "ctrl+v
  * @param {boolean} options.terminal
  */
 export function createAdditions({ app, field, adds = () => ({}), edit, shortcuts, terminal }) {
-  /** What the path of a plugin answers is written where the cursor is. */
+  /** What the path of a plugin answers is written where the cursor is, unless the person went to another channel meanwhile: the field has the draft of that one. */
   async function bring(path) {
-    const { text } = await edit(path, { channel: app.state.channel ?? undefined }) ?? {};
-    if (text) field.replace("", text);
+    const { channel } = app.state;
+    const { text } = await edit(path, { channel: channel ?? undefined }) ?? {};
+    if (text && app.state.channel === channel) field.replace("", text);
   }
 
   /** @returns {Addition[]} */

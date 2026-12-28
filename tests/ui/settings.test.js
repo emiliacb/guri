@@ -329,7 +329,10 @@ test("Right opens the view of a plugin, which is also in the menu, and each one 
   await sees("Right opens its options");
   await press(RIGHT);
   await title("Settings › Plugins › Wiki");
-  await sees("Open pages in");
+  await chooses("Open pages in");
+  await press("\r");
+  for (const mode of ["Preview", "Live preview", "Source"]) await sees(mode);
+  await press(ESCAPE);
   await press(LEFT);
   await title("Settings › Plugins");
   await chooses("Wiki");

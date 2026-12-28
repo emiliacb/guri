@@ -30,7 +30,8 @@ function shownOf(guri, content, reads, isSeen) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   const { answer } = content.offer ?? {};
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(opens({ content }) && { opens: true }), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
+  const { about, does, path } = content.attached ?? {};
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(path && { attached: { about, does, path } }), ...(opens({ content }) && { opens: true }), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
@@ -108,7 +109,7 @@ export function seenBy(guri, person) {
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
+    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
   const host = hosts.length > 1 || !guri.hosts.isUsable(runs, person) ? runs : undefined;

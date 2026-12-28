@@ -154,8 +154,8 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     Object.assign(state, { center: { profile: name }, notice: "" });
   }
 
-  /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
-  const setPicture = (name, data = "-") => app.call("PATCH /agents/:name", { name, picture: data }).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
+  /** @param {string | number} of the name of somebody, or the id of a channel @param {string} [data] the bytes of an image, in base64. Without them it is the little animal or the icon again */
+  const setPicture = (of, data = "-") => app.call(...typeof of === "number" ? ["PATCH /channels/:channel", { channel: of, picture: data }] : ["PATCH /agents/:name", { name: of, picture: data }]).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
 
   /** Asks for the path of a file, where nothing else can choose one. */
   function askPicture(name) {
@@ -335,6 +335,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     { title: "quotes it", name: "Quote", image: "reply", key: "q", run: () => quote(message) },
     (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", image: "message", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "plus", "a", true], ["dismisses its task", "Dismiss", "x", "d", false]].map(([title, name, image, key, accept]) => ({ title, name, image, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
+    offerOf(message)?.file && { title: "takes what is attached", name: offerOf(message).file, image: message.content.attached.does === "open" ? "arrow-right" : "arrow-down", key: "o", run: () => perform(undefined, { path: message.content.attached.path, input: { id: message.id }, [message.content.attached.does]: true }) },
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     openSettings && offerOf(message)?.settings && { title: "opens the settings that solve it", key: "o", run: () => openSettings(offerOf(message).settings) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },

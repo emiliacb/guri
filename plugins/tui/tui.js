@@ -88,7 +88,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     field: {
       text: () => closed ? "" : editor.line.replaceAll(NEWLINE, "\n"),
       before: () => editor.line.slice(0, editor.cursor).replaceAll(NEWLINE, "\n"),
-      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word.replaceAll("\n", NEWLINE)), // backspaces over what was typed
+      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + safe(word).replaceAll("\n", NEWLINE)), // backspaces over what was typed. A control character would be a key for the editor
       set: (text) => closed ? workspaces.giveBack(text) : keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
@@ -347,7 +347,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else {
-      const said = computer && !view && !did ? short(clean([...(computer.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
+      const said = computer && !view && !did ? short(clean([...(navigation.computer()?.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
       if (said) status.push(paint(90, said), "  ");
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
     }

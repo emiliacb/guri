@@ -42,8 +42,11 @@ test("what goes in the + of the field needs a route that a person can reach, and
   expect(() => read("POST /dice", {})).toThrow('is in the + of the field, so it needs a role in "by"');
   expect(() => read("dice/roll", { by: "member" })).toThrow("and a route");
   expect(() => read("POST /dice", { by: "member", shortcut: "d" })).toThrow('has a "shortcut" that is not');
-  read("POST /dice", { by: "member", shortcut: "main+shift+d" });
-  expect(guri.additions("emilia")).toEqual([{ id: "POST /dice", title: "Roll a die", keys: "main+shift+d" }]);
+  const refused = ["main", "ctrl", "cmd"].flatMap((main) => [`${main}+a`, ...[..."cdhijmvxyz"].flatMap((letter) => [`${main}+${letter}`, `${main}+shift+${letter}`])]);
+  for (const shortcut of refused) expect(() => read("POST /dice", { by: "member", shortcut })).toThrow(`has the "shortcut" ${shortcut}, which the system or a terminal needs`);
+  for (const shortcut of ["main+shift+a", "alt+j"]) expect(() => read("POST /dice", { by: "member", shortcut })).not.toThrow();
+  read("POST /dice", { by: "member", shortcut: "main+shift+u" });
+  expect(guri.additions("emilia")).toEqual([{ id: "POST /dice", title: "Roll a die", keys: "main+shift+u" }]);
 });
 
 test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, a view, one that it replaces and a UI from scratch", async () => {

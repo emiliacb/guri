@@ -187,7 +187,8 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await gone("#left");
-  const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
+  /** Without the options of the rows and the titles of the left sidebar, which are 1 point there because a finger holds the row: they are only for the keys and for who does not see. */
+  const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message") && !(one.matches("#left :is(.part-more, .extra)") && one.offsetWidth === 1 && one.offsetHeight === 1)).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
   expect(await small()).toBe("");
   await tap('#header [aria-label="Show the left sidebar"]');
   await has("#left .channel");

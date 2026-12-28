@@ -37,6 +37,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(file: { name: string, blob: Blob }) => string | Promise<string>} options.keeps leaves a file that was downloaded where the person can open it, and says where
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
+ * @param {(channel: number) => void} [options.pickPicture] opens what chooses the file of the picture of a channel, in the others
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
@@ -52,7 +53,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -81,7 +82,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -569,7 +570,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     removeSticker,
     copy,
     seek,
-    chooseHost,
+    /** The button of the computer: the places to choose from, or the settings if there is none. */
+    chooseHost: () => { if (app.computer().settings) { release(); openSettings(app.computer().settings); } else chooseHost(); },
     additions: additions.list,
     /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
     computer() {
