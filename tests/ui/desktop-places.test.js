@@ -108,11 +108,12 @@ if (findProgram()) {
     }
   });
 
-  test("one that is thrown goes to where its speed takes it", async () => {
+  test("one that is thrown over the conversation goes back too, and not to the other sidebar", async () => {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);
     await mouse("up", [660, 280]);
-    await isThere("right", "Favorites");
+    await settle();
+    expect(on("left")).toContain("Favorites");
   });
 
   test("one that is still when it is left over the conversation goes back", async () => {
@@ -133,6 +134,21 @@ if (findProgram()) {
     expect(on("left").filter((name) => name.includes("+"))).toEqual([]);
   });
 
+  test("a link goes above or below another one by the half that is nearer, never as its tab, and can always go back", async () => {
+    const [[, wiki], [, routines]] = [(await drawn("Wiki"))[0], (await drawn("Routines"))[0]];
+    for (const [title, by, wanted] of [["Files", 0.3, "Board,Routines,Files,Wiki"], ["Files", -0.3, "Board,Routines,Wiki,Files"], ["Board", -0.3, "Wiki,Board,Routines,Files"], ["Board", 0.3, "Board,Wiki,Routines,Files"]]) {
+      const [[x, y]] = await drawn(title);
+      const from = await take("Wiki");
+      const to = [x, y + by * (routines - wiki)];
+      await carry(from, to, 12);
+      await mouse("move", to, 30);
+      await mouse("up", to);
+      await until(() => on("left").slice(0, 4).join() === wanted, () => `${title} ${by}: ${wanted}, and not ${on("left")}`);
+      await settle();
+      await ask({ frames: 60 });
+    }
+  });
+
   test("a slow one does", async () => {
     const [title] = await drawn("Channels");
     const from = await take("Direct messages");
@@ -141,6 +157,16 @@ if (findProgram()) {
     await mouse("move", over, 30);
     await mouse("up", over);
     await isThere("left", "Channels+Direct messages");
+  });
+
+  test("an open list does too from above, and stays it under the same hand", async () => {
+    const [title] = await drawn("Direct messages");
+    const from = await take("Channels");
+    await carry(from, title, 20);
+    await mouse("move", title, 60);
+    expect(on("left")).toContain("Direct messages+Channels");
+    await mouse("up", title);
+    await isThere("left", "Direct messages+Channels");
   });
 
   test("Escape takes it back to where it was", async () => {
