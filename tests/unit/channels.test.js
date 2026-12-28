@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { ask, createGuri, lastRead, provider, say, settle } from "../setup.js";
+import { cpSync } from "node:fs";
+import { newFolder } from "../folders.js";
+import { ask, close, createGuri, lastRead, openGuri, provider, say, settle } from "../setup.js";
 
 const names = (guri) => guri.statuses().map(({ name }) => name).filter((name) => name !== "working").join();
 const row = (guri, path) => guri.channelRows().find((one) => one.path === path);
@@ -169,6 +171,38 @@ test("some names cannot be changed, or used", () => {
   for (const name of ["x/y", "With Spaces", ""]) expect(rename("a", name)).toThrow("lowercase");
   for (const name of ["b", "ana"]) expect(rename("a", name)).toThrow("already");
   expect(guri.channels()).toContain("a");
+});
+
+test("a private channel stays private if the gateway dies while it gets another name", () => {
+  const guri = createChannels();
+  guri.create("a/pay", "emilia");
+  guri.join("a", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "a/pay": { private: true } } });
+  const { moveChannel, dir } = guri;
+  const left = [];
+  const die = () => {
+    left.push(newFolder());
+    cpSync(dir, left.at(-1), { recursive: true, filter: (path) => !path.includes("lock.db") });
+  };
+  guri.moveChannel = (...names) => {
+    die();
+    moveChannel(...names);
+  };
+  const { change } = guri;
+  guri.change = (...changes) => {
+    change.apply(guri, changes);
+    die();
+  };
+  guri.rename(guri.channelId("a/pay"), "salaries", "emilia");
+  expect(Object.keys(guri.config.channels)).toEqual(["a/salaries"]);
+
+  expect(left.map((folder) => {
+    const again = openGuri(folder);
+    const [path] = again.channels().filter((one) => one.startsWith("a/"));
+    const isOpen = again.isIn("ana", path);
+    close(again);
+    return [path, isOpen];
+  })).toEqual([["a/pay", false], ["a/salaries", false]]);
 });
 
 test("a bot can rename the channel where it answers, and the answer goes there", async () => {
