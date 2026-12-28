@@ -56,6 +56,7 @@ function nodeBox({ name, title, state, off, load, about, agents, options }) {
     row.classList.toggle("bare", option.type === "action"); // its button says it already
     return row;
   })));
+  node.dataset.box = name;
   const show = () => {
     node.classList.toggle("open", opened.has(name));
     head.ariaExpanded = String(opened.has(name));
@@ -77,7 +78,6 @@ function mapNode({ middle, around }) {
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
   text: ({ value, to, label = "Change" }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", label), { to })] : [])],
-  meters: ({ meters }) => meters.map(meterNode),
   map: (option) => [mapNode(option)],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
@@ -101,7 +101,6 @@ export function updateOption(node, option) {
 
   if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
-  node.classList.toggle("meters", option.type === "meters");
   node.classList.toggle("mapped", option.type === "map");
   title.textContent = option.title;
   help.textContent = option.help ?? "";

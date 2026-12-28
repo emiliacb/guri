@@ -4,9 +4,6 @@ import { answer } from "./server.js";
 
 const MOST_CHARS = 1_000_000; // the answer goes into the machine as the input of a program, which a host limits
 
-/** What a bot can use, however it asks: the one place that says it. */
-export const botReaches = ({ path, by = "" }) => by.split(" ").includes("bot") && path !== "path/call";
-
 /** Goes in the prompt of a turn that has the address. */
 export const NOTE = `guri has an HTTP API, for all that you do in guri. In bash: curl -s -H "Authorization: Bearer $GURI_TOKEN" $GURI_URL/paths lists what you can ask and what each takes (?under=wiki for one part). A GET takes its input in the query, the others as a JSON body (-d). Where something names "call" or a tool that you do not have, it is here: GET /messages?channel= reads and ?q= looks for words in old messages; POST /messages {channel, text}; GET /channels; POST /channels {channel, goal, text} opens a chat; chat/done {result}, chat/failed {why}, chat/ask {questions} and chat/wait {until} are POST /chat/done and so on; clear, compact, quit, model and color are POST /agent/forget, /agent/compact, /session/quit, /agent/model and /agent/color; agent and profile are POST /agents and PATCH /agents/:name; config is GET /config.`;
 
@@ -24,7 +21,7 @@ export async function request(guri, { method, path, body }, who) {
   if (body?.length > MOST_CHARS) return { ...refused(413, "that is too long"), after }; // the machine checks it too, and cannot be trusted to
   const bare = method === "GET" || method === "HEAD";
   const response = await answer(guri, new Request(`http://guri${path}`, { method, body: bare ? undefined : body }), (_, found) => {
-    if (!botReaches(found) || found.path === "bash/run") throw new Fatal(`there is no ${found.path}`, 404);
+    if (["path/call", "bash/run"].includes(found.path) || !guri.can({ ...who, tool: true }, found.by)) throw new Fatal(`there is no ${found.path}`, 404);
     return {
       who,
       async run(input, asker) {

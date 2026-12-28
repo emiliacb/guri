@@ -16,7 +16,6 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
   text: ({ value, to, label = "Change" }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: isLink(String(value)) ? "text" : "quiet", anywhere: true, right: true, maxw: 364 }), to && small(label, ["set", "section", to])],
-  meters: () => [],
   write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
     row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: CORNER.small, border: "strong", focused: "accent", fill: "raised", ...(kind === "number" && { help: `From ${min} to ${max}` }) }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
@@ -31,10 +30,9 @@ const CONTROLS = {
   action: ({ label, danger, copy }, at) => [copy && small("Copy", ["set", "copy", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
-const METER = 148;
-/** With `wide` it takes its whole box, with what it says in one line. */
-const meterNode = ({ title, value, text: said }, wide) => col({ ...(wide === true ? { wide } : { w: METER }), gap: 4, role: "meter", label: `${title}: ${said}` },
-  ...(wide === true ? [row({ gap: 8, wide: true }, text(title, { size: 12, color: "quiet", grow: 1 }), text(said, { size: 12 }))] : [text(title, { size: 12, color: "quiet" }), text(said, { size: 12 })]),
+/** It takes its whole box, with what it says in one line. */
+const meterNode = ({ title, value, text: said }) => col({ wide: true, gap: 4, role: "meter", label: `${title}: ${said}` },
+  row({ gap: 8, wide: true }, text(title, { size: 12, color: "quiet", grow: 1 }), text(said, { size: 12 })),
   row({ wide: true, h: 4, radius: 2, fill: "line" }, col({ grow: value, basis: 0, h: 4, radius: 2, fill: "accent" }), col({ grow: 1 - value, basis: 0 })));
 
 /** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
@@ -43,8 +41,8 @@ function nodeBox({ name, title, state, off, load, about, agents, options }, fill
   const more = (said) => said && text(said, { size: 12, color: "quiet", wrap: true });
   return col({ radius: CORNER.large, border: fill ?? "strong", wide: true },
     col({ key: `box ${name}`, gap: 6, px: 12, py: 10, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", name] },
-      text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map((one) => meterNode(one, true)), isOpen && about.map(more),
-      agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map((one) => meterNode(one, true))))),
+      text(title, { weight: 500, wrap: true }), text(state, { size: 12, color: off ? "bad" : "quiet", wrap: true }), load.map(meterNode), isOpen && about.map(more),
+      agents.filter(({ asleep }) => isOpen || !asleep).map((agent) => col({ gap: 4, sides: [1, 0, 0, 0], border: "line", pt: 6, wide: true }, text(agent.title, { size: 13, wrap: true }), isOpen && more(agent.help), agent.load.map(meterNode)))),
     isOpen && options.map((option) => nodeOf(option, option.type === "action")));
 }
 
@@ -70,7 +68,7 @@ function optionNode(option, at, first, now, who) {
   const { title, help, note, type, kind, value } = option;
   const { isNew, isChoosing, isWaiting, problem, form } = now;
   return col({ key: `option ${at}`, gap: 20, px: 16, py: 12, minh: 50, middle: !form, wide: true, ...(!first && LINE) }, row({ gap: 20, wide: true }, who && avatar(who.app, title),
-    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }), type === "meters" && option.meters.length > 0 && row({ gap: 24, pt: 8, wide: true }, option.meters.map(meterNode))),
+    col({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true }), help && text(help, { size: 13, color: "quiet", wrap: true }), kind === "long" && value && !form && text(value, { size: 13, wrap: true, lines: 4, pt: 6 }), note && text(note, { size: 13, color: "warn", wrap: true }), isWaiting && text("Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one", { size: 13, color: "quiet", wrap: true }), problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" })),
     !form && row({ gap: 8 }, CONTROLS[type](option, at, isNew, isChoosing).map((node) => node && { ...node, label: node.label && node.t === "row" && title ? `${node.label}: ${title}` : node.label }))), form);
 }
 

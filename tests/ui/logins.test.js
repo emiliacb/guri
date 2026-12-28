@@ -118,8 +118,7 @@ test("then it logs in, and the accounts of the person ask for the password only 
   await answer(PASSWORD);
   await until(async () => await guri.accountOf("emilia", "mine", "helper").catch(() => "") === "token-OTHER", "the account changed");
   await value("history.back()");
-  await until(async () => (await place())?.includes("#terminal"), "the chat again");
-  await value('document.querySelector("#field").focus()');
+  await until(() => value('location.hash.endsWith("/terminal") && (document.querySelector("#field").focus(), document.activeElement.id === "field")'), "the keys in the chat again"); // the field takes them only once the settings are gone
 }, 20_000);
 
 test("who opens an invitation chooses a password and links their account in one step", async () => {

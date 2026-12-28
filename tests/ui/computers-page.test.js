@@ -6,7 +6,7 @@ import { createGateway, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
-const { cdp, close, errors, has, open, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, has, open, value, write } = createBrowser(guri);
 afterAll(async () => {
   await close();
   guri.close();
@@ -39,6 +39,15 @@ test("one who is not the owner sees their computers around a gateway that says n
   await write("");
   await until(seenDisconnect, "the box is open");
   expect(await value('document.querySelector(".map .box-head").getAttribute("aria-expanded")')).toBe("true");
+  // What asks before disconnecting is cancelled after the drawing was made again, and the keys go back to the same box.
+  await click(".map button", "Disconnect");
+  await has(".dialog button", "Cancel");
+  const { code: other } = await guri.call("POST /computers/codes", {}, { person: "ana" });
+  await fetch(`${guri.url}/computers`, { method: "POST", body: JSON.stringify({ code: other, name: "ana-server" }) });
+  guri.onChange();
+  await has(".map .node", "ana-server");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await until(() => value('document.activeElement.textContent === "Disconnect" && document.activeElement.closest(".node").textContent.includes("ana-laptop")'), "the keys are back");
   expect(errors).toEqual([]);
 }, 60_000);
 

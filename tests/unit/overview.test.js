@@ -30,6 +30,10 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(hers).toContain("asleep");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
+  guri.people.give("ana", "admin", "emilia");
+  expect(await read("ana", "machines")).toContain("for @emilia");
+  guri.people.give("ana", "guest", "emilia");
+  expect(await read("ana", "machines")).toBeUndefined();
   close(guri);
 });
 
@@ -67,7 +71,7 @@ test("the program of the containers is chosen in the settings, and one that is n
   close(guri);
 });
 
-test("a computer that hangs has a row with no meters, and the others keep theirs", async () => {
+test("a computer that hangs has no load, and the others keep theirs", async () => {
   const there = openContainers();
   const guri = turnOn(there);
   await runs(guri, "true");
@@ -93,7 +97,6 @@ test("a host that fails or does not answer says so, with why, and is not ready",
   add("broken", () => { throw new Error("its key was refused\nat line 3"); });
   add("silent", () => new Promise(() => {}));
   const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  // With no agent anywhere there is nothing to draw in the middle, and the others are still around it.
   const { around } = section.groups.flatMap(({ options }) => options).find(({ type }) => type === "map");
   const boxOf = (name) => around.find(({ title }) => title === name);
   expect(boxOf("broken")).toMatchObject({ state: "Does not answer", about: ["its key was refused"] });

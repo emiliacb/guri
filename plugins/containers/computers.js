@@ -96,10 +96,10 @@ export function addCode(_, { dir, person, url }) {
   return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the program container of Apple: ${command}` };
 }
 
-/** Whether a person has access, and it was not given again after `time`: what an older one let them have is over. */
+/** Whether a person can have a computer: they have access, no agent runs for a guest, and it was not given again after `time`: what an older one let them have is over. */
 async function hasSince({ call }, name, time) {
-  const { access, since } = await call("person/access", { name });
-  return access && since <= time;
+  const { access, role, since } = await call("person/access", { name });
+  return access && role !== "guest" && since <= time;
 }
 
 /** POST /computers */

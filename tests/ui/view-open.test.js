@@ -17,9 +17,9 @@ beforeAll(() => {
   const folder = join(guri.dir, "plugins", "reports");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "plugin.json"), JSON.stringify({
-    "GET /reports": { function: "list", by: "person", help: "reports", view: "Reports", place: "center", order: 0 },
-    "GET /side": { function: "side", by: "person", help: "reports at a side", view: "Side" },
-    "POST /reports/open": { function: "open", by: "person", help: "the address of a report" },
+    "GET /reports": { function: "list", by: "member", help: "reports", view: "Reports", place: "center", order: 0 },
+    "GET /side": { function: "side", by: "member", help: "reports at a side", view: "Side" },
+    "POST /reports/open": { function: "open", by: "member", help: "the address of a report" },
   }));
   writeFileSync(join(folder, "reports.js"), `export const list = () => ({ rows: [{ id: 1, title: "the report", actions: [{ title: "open it", open: ${JSON.stringify(ADDRESS)} }] }] });
 export const side = () => ({ rows: [{ id: 1, title: "the other report", actions: [{ title: "open it", path: "POST /reports/open", open: true }] }] });
