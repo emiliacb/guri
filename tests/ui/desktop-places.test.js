@@ -33,7 +33,7 @@ async function carry([x, y], [toX, toY], frames) {
 
 if (findProgram()) {
   beforeAll(async () => {
-    for (const path of ["alpha", "beta", "sales"]) guri.create(path, "emilia");
+    for (const path of ["alpha", "beta", "sales", "wiki"]) guri.create(path, "emilia");
     guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
     await desktop.open();
     await desktop.login();
