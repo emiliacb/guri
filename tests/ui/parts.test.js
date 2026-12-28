@@ -1,7 +1,7 @@
 /** The parts of the sidebars in the page: the mouse, a finger and the keys take them to another place, and every screen of the person shows the same. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, ofPart, open, press, still, value } = createBrowser(guri);
@@ -19,7 +19,7 @@ const kept = () => guri.config.sidebars?.emilia?.places;
 async function reset() {
   await press("Escape");
   guri.config.sidebars = {};
-  guri.editChannel(guri.channelId("place-7"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.channelId("place-7"));
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   await shows(FIRST);
   await still();
@@ -48,7 +48,7 @@ beforeAll(async () => {
   await open();
   await size(1300, 900);
   await login();
-  guri.editChannel(guri.channelId("place-7"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.channelId("place-7"));
   await shows(FIRST);
 }, 30_000);
 afterAll(close);
@@ -198,7 +198,7 @@ test("the divider is there also without links, and without lists", async () => {
 
 test("an empty Favorites does not come while a list is in the hand, and does not take its place", async () => {
   await reset();
-  guri.editChannel(guri.channelId("place-7"), { favorite: false }, "emilia");
+  putFavorite(guri, guri.channelId("place-7"), false);
   await shows("Board,Wiki,Routines,Files,Channels,Direct messages | Activity");
   const from = await take("Direct messages");
   const to = { x: from.x, y: (await headOf("Channels")).y - 14 };
@@ -414,7 +414,7 @@ test("another screen shows the same, and what it changes comes here", async () =
   await reset();
   await guri.call("PATCH /sidebars", { part: "direct", side: "right" }, { person: "emilia" });
   await until(async () => (await parts()).endsWith("Direct messages"), "it came");
-  await guri.call("PATCH /channels/:channel", { channel: "sales", favorite: true }, { person: "emilia" });
+  await guri.call("PATCH /favorites", { favorite: "sales" }, { person: "emilia" });
   await has(".part-of:has([aria-label='Favorites']) .channel", "sales");
 });
 

@@ -3,6 +3,7 @@
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { canDelete, canEdit, canKeep, saveText } from "./editing.js";
+import { rowIn } from "./favorites.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
@@ -50,11 +51,12 @@ export const MODES = [{ name: "source", title: "Source" }, { name: "live", title
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
+ * @param {(favorite: string) => import("./options.js").Option} options.favorite what puts a row in the favorites, or takes it out
  * @param {() => { id: string, title: string, isBeside: boolean } | undefined} options.column what createSidebars() says of the navigation of what is here
  * @param {() => void} [options.askPage] opens the field for the name of a new page
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, column, askPage, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, column, favorite, askPage, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -452,20 +454,19 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
     does.find((one) => !key || one.key === key)?.run(byKeys);
   }
 
-  /** What can be done with a row that is a single line, as the options of a row of a sidebar. The rest have a button for each thing. */
+  const rowOf = (id) => rowIn(shown(), id);
+
+  /** What can be done with a row of a list, as the options of a row of a sidebar. */
   function options(id) {
-    const row = byId(shown()?.rows ?? [], id);
-    if (!row?.icon) return [];
-    return [byId(stops(), id)?.does.flatMap(({ title, key, run: does }, i) => row.actions[i].folds ? [] : [{ title: capital(title), key: i ? key : "", run() {
-      does();
-      redraw();
-    } }]) ?? []];
+    const row = rowOf(id);
+    if (!row) return [];
+    return [byId(stops(), id)?.does.flatMap(({ title, key, run: does }, i) => row.actions[i].folds ? [] : [{ title: capital(title), key: i ? key : "", run: () => (does(), redraw()) }]) ?? [], [favorite(row.id)]];
   }
 
   return {
     shown,
     beside,
-    options,
+    options, rowOf,
     perform,
     covers,
     hasInput,
@@ -612,7 +613,8 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
       const does = takesLetters() ? all_ : all_.slice(0, 1);
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       if (!hasKeys()) return undefined;
-      const all = [...(options(id).flat().length ? [...hintsOfActions(does.slice(0, 1)), ...hints({ "ctrl+o": "options" })] : hintsOfActions(does)), ...hints(canMove({ id, column }) ? { [app.master()]: "takes it" } : {})];
+      const row = rowOf(id);
+      const all = [...hintsOfActions(row?.icon ? does.slice(0, 1) : does), ...hints(row ? { "ctrl+o": "options" } : {}), ...hints(canMove({ id, column }) ? { [app.master()]: "takes it" } : {})];
       const leaves = hasInput() || covers() || at !== undefined;
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
