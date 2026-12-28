@@ -21,6 +21,8 @@ beforeAll(async () => {
   await desktop.open();
   await desktop.login();
   await press("#terminal");
+  guri.attention.setLevel("guri", guri.channelId("terminal"), "all"); // its computer is seen with nobody named
+  guri.onChange();
 });
 afterAll(() => desktop.stop());
 
@@ -45,4 +47,16 @@ test("the computer of an agent is in its button, and in the work while it starts
   answer.resolve("the answer");
   await sees("the answer");
   expect(shown()).not.toContain("computer");
+});
+
+test("with nobody named, one that failed or is starting is seen, and one that sleeps is not", async () => {
+  const channel = guri.channelId("sales");
+  const says = () => desktop.nodes().find((node) => node.key === "host")?.label;
+  await does("failed", { channel });
+  await press("#sales");
+  await until(() => says()?.includes("did not start"), () => `it failed, and not ${says()}`);
+  await does("asleep", { channel });
+  await until(() => !says(), () => `nothing, and not ${says()}`);
+  await does("starting", { channel });
+  await until(() => says()?.startsWith("Starting the computer"), () => `it starts, and not ${says()}`);
 });

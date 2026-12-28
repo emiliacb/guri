@@ -1,5 +1,5 @@
 /** Which workspaces are open in the terminal, each one with its session, and which one is in front. */
-import { createApp, nameFor, problemAt, whereOf } from "guri/ui";
+import { createApp, nameFor, problemAt, tellApart, whereOf } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { chat, login } from "./login.js";
 import { clean } from "./text.js";
@@ -12,7 +12,7 @@ const isScreen = () => process.stdin.isTTY && process.stdout.isTTY;
  * @returns {Promise<() => void>} closes the screen
  */
 export async function openWorkspaces({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, state, saved, save }, openScreen) {
-  const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
+  const ready = (app, address) => Object.assign(app, { onName: (name) => workspaces.named(address, name), goOut: (path, input, on) => goOut(app.call, path, input, on) });
   state.open ??= new Map(); // by address, each workspace where the person is in: its `app`
   state.address ??= unix ? workspaces.front()?.address ?? unix : url;
   const joining = new Map(); // by address, the ones that are getting in without being in front
@@ -33,7 +33,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
 
   function newApp(address) {
     const one = { createApp };
-    one.app = ready(createApp(whereOf(address), { state: {}, quit: () => [undefined, one].includes(state.open.get(address)) && state.ended(address) })); // not one that was left
+    one.app = ready(createApp(whereOf(address), { state: {}, quit: () => [undefined, one].includes(state.open.get(address)) && state.ended(address) }), address); // not one that was left
     return one;
   }
 
@@ -79,31 +79,33 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
 
   /**
    * Asks who the person is there, unless they are in already.
-   * @param {{ name: string, code?: string }} [found] what workspaces.find() said of a new one
+   * @param {{ name?: string, code?: string }} [found] what workspaces.find() said of a new one
    * @returns {Promise<any>} nothing if there is no terminal to draw on
    */
   async function enter(address, found) {
     await joining.get(address);
     const known = state.open.get(address);
     if (known && !found?.code) {
-      if (known.createApp !== createApp) known.app = ready(await known.app.replace(createApp)); // ui.js changed
+      if (known.createApp !== createApp) known.app = ready(await known.app.replace(createApp), address); // ui.js changed
       known.createApp = createApp;
       return known.app;
     }
-    const { name } = await workspaces.reach(address);
-    const { name: title = nameOf(address), person } = found ?? find(address) ?? {};
+    await workspaces.reach(address);
+    const { person } = found ?? find(address) ?? {};
+    const others = workspaces.list().filter((one) => one.address !== address);
+    const { name } = tellApart([...others, { address, name: found?.name ?? nameOf(address) }]).at(-1);
     const one = (!found?.code && isScreen() && await comeBack(address)) || newApp(address);
     const { app } = one;
     if (!app.state.person) {
       const terminal = openTerminal();
-      if (found || workspaces.list().length > 1) console.log(`Log in to ${clean(title)}`); // so nobody writes the password of another one
+      if (found || workspaces.list().length > 1) console.log(`Log in to ${clean(name)}`); // so nobody writes the password of another one
       try {
         await login(terminal, app, whereOf(address), { code: found?.code, person, canGoBack });
         if (!isScreen()) return void await chat(app, terminal.ask);
       } finally { terminal.close(); }
       await workspaces.session(address).keep(app.state.token);
     }
-    workspaces.put({ name, address, person: app.state.person });
+    workspaces.put({ name: app.name, address, person: app.state.person });
     state.open.set(address, one);
     known?.app.quit(); // an invitation takes the place of the session that was there
     return app;
@@ -115,6 +117,10 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
     const newsOf = (other) => state.open.get(other)?.app?.news() ?? {};
     screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, newsOf, missed: () => missed, giveBack: (text) => state.giveBack(address, text), go, add, leave, move } });
+    app.onName = (name) => {
+      workspaces.named(address, name);
+      screen?.redraw(); // its onChange draws the row with the list of before
+    };
     canGoBack = true;
     if (closed) screen.stop();
   }

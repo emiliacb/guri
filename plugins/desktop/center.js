@@ -64,8 +64,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         save({ titlesClosed: isClosed = !isClosed });
         return redraw();
       }
-      const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title }, i) => ({ title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
     back: () => center.back(),

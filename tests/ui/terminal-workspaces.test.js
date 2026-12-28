@@ -4,13 +4,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SOCKET } from "../../src/server.js";
 import { createTerminal, plain } from "../terminal.js";
-import { PASSWORD, createData, createGateway, until } from "../setup.js";
+import { PASSWORD, client, createData, createGateway, until } from "../setup.js";
 
 const [one, two] = [createGateway(createData()), createGateway(createData())];
 one.create("sales", "emilia");
 two.create("garden", "emilia");
 const three = createGateway(createData());
 three.create("kitchen", "emilia");
+const names = await Promise.all([one, two].map((guri) => client(guri).login("emilia")));
+const rename = (i, name) => names[i].ask("PUT /name", { name });
+await rename(0, "Home");
+await rename(1, "Office");
 const list = [{ name: "Home", address: join(one.dir, SOCKET) }, { name: "Office", address: two.url }];
 writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list }));
 const terminal = createTerminal(one);
@@ -76,6 +80,16 @@ test("a dot says that there is something new in the other one", async () => {
   expect(top()).toBe("1 Home   2 Office");
   two.send("@emilia look", { channel: two.enter("garden", "ana", true), author: "ana" });
   await until(() => /2 Office ●1/.test(top()), () => top()); // it names her
+});
+
+test("a name that changes in its gateway changes in the row, in front or not", async () => {
+  await rename(1, "Harbor");
+  await until(() => /^1 Home +2 Harbor/.test(top()), () => top());
+  await rename(0, "House");
+  await until(() => /^1 House +2 Harbor/.test(top()), () => top());
+  await rename(0, "Home");
+  await rename(1, "Office");
+  await until(() => /^1 Home +2 Office/.test(top()), () => top());
 });
 
 test("the menu of the row moves one, and its number goes with it", async () => {

@@ -1,9 +1,9 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, shownPlace, threadOf, createDrawn } from "guri/ui";
+import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
-import { composerTree, machineTree } from "./composer.js";
+import { composerTree, machineTree, placeTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
 import { col, part, row } from "./elements.js";
@@ -73,7 +73,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
-  const own = createOwn({ form, person: () => state.person, workspaces });
+  const own = createOwn({ form, workspaces });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier) });
   const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
@@ -108,6 +108,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
   let board; // the view in the center
   let opened = 0; // since when
+  let breadth = 0; // how wide the one over the field is
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -149,7 +150,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, small.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, small.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text, breadth) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
@@ -176,7 +177,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       isLog = !isLog;
       focus = edits.isOpen() && !isLog ? "edit" : "draft";
     }
-    const title = shownView && shownView.view.kind !== "pages" ? shownView.title : shownPlace(app, app.placeName(state.channel)) || "guri";
+    const title = [shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel), app.name].filter(Boolean).join(" · ") || "guri";
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
       [channel, place, far] = [drawn.of(state.channel), shownView?.path, false];
@@ -208,12 +209,14 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
     list = lists;
     edges.follow({ left: open.left, right });
-    drawClocks();
     const room = window.width - (open.left ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
     const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left"))); // as with both sidebars, so its lines stay while one comes or goes
-    const goal = !center.isAlone() && goalTree(app, wide);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
+    breadth = Math.min(isHome ? HOME : wide, room - AROUND);
+    drawClocks();
+    window.show("place", placeTree(app, choosing()));
+    const goal = !center.isAlone() && goalTree(app, wide);
+    const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? startTree(navigation.greeting, composer) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow()), isNarrow()))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
@@ -257,10 +260,12 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     stop = key;
   }
 
+  const choosing = () => ({ small, written: window.field("find").text, bar: breadth });
+
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
-    window.show("machines", machineTree(app));
+    window.show("machines", machineTree(navigation.computer(), choosing()));
     if (!settings.isOpen()) drawSides().trees();
   }
 

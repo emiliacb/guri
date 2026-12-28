@@ -584,8 +584,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     copy,
     seek,
     chooseHost,
-    /** What app.computer() says, only while an agent is going to work with what is written. */
-    computer: () => app.wakes(state.channel ?? state.to, field.text(), quoting.now()) ? app.computer() : undefined,
+    /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
+    computer() {
+      const now = app.computer();
+      return now && (now.failed || now.moves || small()?.over === "host" || app.wakes(state.channel ?? state.to, field.text(), quoting.now())) ? now : undefined;
+    },
     edit,
     download,
     small,
