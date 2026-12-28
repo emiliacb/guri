@@ -224,6 +224,19 @@ test("the profile of whoever wrote a message covers the conversation, and the on
   expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
 });
 
+test("a profile has what somebody is doing now, a person as an agent, with what is for who looks first", () => {
+  const one = (id, agent, state, since, on) => ({ id, name: `chat ${id}`, progress: { agent, state, since, ...(on && { on }) } });
+  app.places = () => [one(1, "ana", "working", 5), one(2, "ana", "done", 9), one(3, "ana", "needs", 1, "emilia"), one(4, "guri", "working", 2), one(5, "ana", "todo", 3, "ana"), one(6, "ana", "archived", 9), one(7, "ana", "working", 6), { id: 8, name: "@ana" }];
+  app.agents = () => [{ name: "guri", model: "one" }, { name: "ana" }];
+  app.state.person = "emilia";
+  const doing = (name) => { center.openProfile(name); const { doing: all, idle } = center.shown(); return [all.map(({ id }) => id), idle]; };
+  expect([doing("ana"), doing("guri")]).toEqual([[[3, 7, 1, 5], ""], [[4], ""]]);
+  center.run("chat 4");
+  expect(did.at(-1)).toBe("go 4");
+  app.places = () => [];
+  expect(doing("ana")).toEqual([[], "Nothing that you can see"]);
+});
+
 test("a link goes to its heading when its page is there, also from a message", async () => {
   const wiki = data["GET /wiki"];
   data["GET /wiki/pages"] = { ...wiki, page: undefined };

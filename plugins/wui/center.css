@@ -59,7 +59,11 @@
 .profile h1 { overflow-wrap: anywhere; }
 .does { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .does:empty { display: none; }
-.of-profile .about { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.of-profile h2 { margin: 6px 0 0; color: var(--quiet); font-size: 13px; font-weight: 600; letter-spacing: normal; }
+.of-profile .goal-lines { max-width: 472px; margin: 2px -8px 0; }
+.idle { margin: 6px 0 0; }
+.idle:empty { display: none; }
+.of-profile .about { margin-top: 18px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 [data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }

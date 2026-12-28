@@ -35,15 +35,17 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
-const profileLines = ({ name, role, about, does }, width, { colorOf, leave, chosen, run, asked, small }) => [{ rows: [
-  rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
-  ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+  rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
-  rowOf(" ", { text: paint(id === chosen ? 7 : 4, title), run: () => run(id) }),
-  ...(asked && id === "picture" ? [paint(36, ` ${asked.hint}`), ` ${lineRow(small, width - 2, "")}`] : []),
+  rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
+  ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
 ] })), { rows: [
   ...(does.length ? [""] : []),
-  ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
+  paint(36, " Doing now"), ...(idle ? [paint(90, ` ${idle}`)] : []),
+] }, ...doing.map((chat) => chatLine(chat, width, on)), { rows: [
+  "", ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 
 /** A change, with what there was before it below when it is open. */
