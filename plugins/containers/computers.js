@@ -352,8 +352,9 @@ export async function noteFar({ text, ran }, who) {
   if (ran === true && (!computer.nono?.includes(key) || computer.made?.[key] !== made)) update(who.dir, computer.id, { nono: [...new Set([...computer.nono ?? [], key])], made: { ...computer.made, [key]: made } });
   const said = String(text ?? "").slice(0, NOTE_CHARS);
   const place = `${who.dir} ${key}`;
-  if (!said || notes.get(place)?.text === said) return; // an empty one keeps what was said
-  notes.set(place, { computer: computer.id, text: said });
+  const before = notes.get(place);
+  if (!said || (before?.text === said && before.made === made)) return; // an empty one keeps what was said
+  notes.set(place, { computer: computer.id, made, text: said });
   await who.call("agent/machines/refresh");
 }
 
@@ -378,7 +379,7 @@ export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, pe
   // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
   .map((one) => {
     const said = notes.get(`${dir} ${keyOf(one)}`);
-    return { ...one, ...(said?.computer === id && one.state === "on" && { text: both(one.text, said.text) }), place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined };
+    return { ...one, ...(said?.computer === id && said.made === one.made && one.state === "on" && { text: both(one.text, said.text) }), place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined };
   }));
 
 /** host/computer/place */

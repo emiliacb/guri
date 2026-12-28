@@ -290,13 +290,18 @@ test("a container that was made again in a computer is one where nono did not ru
     provider.answers = [[["bash", { command: "true" }]], "done in the new one"];
     expect(await say(guri, "@guri again")).toBe("done in the new one");
     await until(() => guri.machines.some(({ text }) => text?.includes("The keys are not hidden")), "it is said", 15_000);
+    rmSync(join(computer.there.root, "boxes", name), { recursive: true });
+    nono.break(false);
+    provider.answers = [[["bash", { command: "true" }]], "done again"];
+    expect(await say(guri, "@guri once more")).toBe("done again");
+    await until(() => !guri.machines.some(({ text }) => text?.includes("The keys are not hidden")), "it is not said of the new one", 15_000);
   } finally {
     Object.assign(RELEASE, included);
     nono.close();
     computer?.stop();
     end(guri);
   }
-}, 30_000);
+}, 60_000);
 
 test("what a turn in a computer says of its container is shown while it is on", async () => {
   const nono = openNono({ broken: true });
