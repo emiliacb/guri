@@ -36,7 +36,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
+| GET /health | guest | Nothing. The gateway is running |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
@@ -44,6 +44,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /logins/:way | person | Stops logging in with that service. Their other sessions are closed |
 | POST /logins/<way> | guest, person | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
+| POST /invites/read | guest | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
 | PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
