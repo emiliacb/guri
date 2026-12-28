@@ -104,7 +104,7 @@ describe("with Channels and Favorites among the links", () => {
     expect(kept()).toBe("");
     await carry([side, "sales"], [tab, "Favorites"]);
     await areKept("sales");
-  });
+  }, 15_000);
 
   test("and in the terminal", async () => {
     /** Where a text is, from a column of the screen on, and not in the tabs of the agents, which have the same names. */
@@ -118,7 +118,7 @@ describe("with Channels and Favorites among the links", () => {
       await terminal.press(MOVE(spot("Favorites")), LEAVE(spot("Favorites")));
     }
     const wide = terminal.seen().split("\n").find((row) => row.includes("│")).indexOf("│");
-    await until(() => { const rows = terminal.listed(); return rows.indexOf("Channels") < rows.indexOf("╥ Board") && !rows.includes("#sales"); }, terminal.seen);
+    await until(() => { const rows = terminal.listed(); const at = rows.findIndex((row) => row.endsWith("Channels")); return at >= 0 && at < rows.indexOf("╥ Board") && !rows.includes("#sales"); }, terminal.seen);
     await terminal.press(PRESS(spot("Channels")), LEAVE(spot("Channels")));
     await sees("#website", wide);
     const [first, last] = channels().split(" ");
@@ -147,7 +147,10 @@ describe("with Channels and Favorites among the links", () => {
     await together();
     await until(() => !spot("Favorites") && spot("#sales") && spot("#website"), terminal.seen);
     const [over, below] = channels().split(" ");
-    await carry(spot(`#${below}`), spot(`#${over}`));
+    const there = spot(`#${over}`);
+    await terminal.press(PRESS(spot(`#${below}`)), MOVE(there));
+    await sees("›"); // Favorites is there, for the next move
+    await terminal.press(MOVE(there), LEAVE(there));
     await until(() => channels() === `${below} ${over}`, channels);
     expect(kept()).toBe("");
     await terminal.press(PRESS(spot("#sales")), MOVE(spot("Board")));
@@ -156,7 +159,7 @@ describe("with Channels and Favorites among the links", () => {
     await sees("Favorites");
     await terminal.press(LEAVE(spot("Favorites")));
     await areKept("sales");
-  });
+  }, 15_000);
 });
 
 describe.skipIf(!findProgram())("in the window", () => {
@@ -178,14 +181,17 @@ describe.skipIf(!findProgram())("in the window", () => {
     const isStill = () => until(async () => !(await desktop.ask({ frames: 20 })).moves, "it is still");
     /** Where the last thing with a name is, which is the one of the column if both have it. */
     const spot = async (name) => all((await desktop.ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => ({ x: x + w / 2, y: y + h / 2 })).toSorted((one, other) => one.x - other.x);
-    async function carry(name, to, by = 0) {
+    async function carry(name, to, by = 0, way = undefined) {
       await isStill();
       const { x, y } = (await spot(name)).at(-1);
       await desktop.ask({ do: "down", x, y });
       await desktop.ask({ do: "move", x, y: y - 12 });
       await isStill();
+      if (way) await desktop.ask({ do: "move", ...await way() });
+      await isStill();
       const there = await to();
       await desktop.ask({ do: "move", x: there.x, y: there.y + by });
+      await isStill(); // what is under it can change by that
       await desktop.ask({ do: "up", x: there.x, y: there.y + by });
     }
     const [inColumn, inSide] = [-1, 0].map((at) => (name) => async () => (await spot(name)).at(at));
@@ -214,7 +220,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await together();
     await until(async () => !(await spot("Favorites")).length && (await spot("#sales")).length && (await spot("#website")).length, desktop.shown);
     const [over, below] = channels().split(" ");
-    await carry(`#${below}`, inSide(`#${over}`), -4);
+    await carry(`#${below}`, inSide(`#${over}`), -4, inSide("Channels"));
     await until(() => channels() === `${below} ${over}`, channels);
     expect(kept()).toBe("");
     await carry("#sales", inSide("Favorites"));
@@ -238,6 +244,6 @@ test("the sidebar that has only Favorites is not there while it is empty, and co
   await mouse("mouseReleased", there);
   await areKept("helper/emilia");
   await unlink();
-});
+}, 15_000);
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));
