@@ -196,3 +196,20 @@ test("the owner takes the access of a person away, and nobody the one of the own
   expect(await statusOf(() => guri.sessions.remove("guri"))).toBe(404);
   expect(guri.owner()).toBe("emilia");
 });
+
+test("a new password that was on its way does not give back the access that somebody took away", async () => {
+  for (const given of [() => ({ old: PASSWORD }), (guri) => ({ code: guri.sessions.invite("ana").code })]) {
+    const guri = createGuri();
+    const { hash } = Bun.password;
+    const [reached, wait] = [Promise.withResolvers(), Promise.withResolvers()];
+    Bun.password.hash = async (...args) => { reached.resolve(); await wait.promise; return hash(...args); };
+    try {
+      const changing = statusOf(() => guri.sessions.setPassword("ana", { password: NEW, ...given(guri) }, { person: "ana", address: "1.1.1.1" }));
+      await reached.promise;
+      guri.sessions.remove("ana", "emilia");
+      wait.resolve();
+      expect(await changing).toBe(403);
+      expect(guri.agent("ana").password).toBeNull();
+    } finally { Bun.password.hash = hash; }
+  }
+});

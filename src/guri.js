@@ -30,8 +30,8 @@
  *     keychain and all the messages, unless the programs of the bots run somewhere else. Only the owner can choose the computer of the gateway, and a bot that is not in it cannot.
  *   - With a bridge on, whoever controls the linked account of a person in that service can write as them. Whoever is not linked gets no answer.
  *   - Whoever can write in the folder plugins decides which code runs as you, in the gateway and in the page of the browser.
- *   - Every person who can log in can write to a bot, so the owner invites only who could have this computer. What each one reads is
- *     decided in each path, with the channels they are in, and never by a screen.
+ *   - What each person can do is their role, which people.js checks, also for what a bot does for them, and a guest makes no bot run a command. What each one
+ *     reads is decided in each path, with the channels they are in, and never by a screen.
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
  *   - Whoever has the folder can read every message, until the owner encrypts them in the settings. Then locks.js says who opens each channel, and sealed.js what stays in clear.
  */
@@ -46,6 +46,7 @@ import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
 import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
+import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
 import { createPrograms, pluginPaths } from "./programs.js";
@@ -213,7 +214,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -235,7 +236,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else, and until then `out` is true.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri, and the plugin that has it
+ * @property {string} [by] who can reach it from outside, with spaces between: the lowest role that can, "guest", "member", "admin" or "owner", or "anyone" who has not logged in, a "bot" that uses it as a tool, or with `call`, for a person with that role, or for a member if it says none, and a "plugin" while it does something. Without it, or with another word, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -370,6 +371,8 @@ export class Guri extends Db {
     this.images = join(dir, "images");
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ defaults: SETTINGS, channels: {} });
     this.readConfig(); // before any message is read: it says which channels are private
+    /** Whether who asks can use what has that `by`: every way in to a path goes through here. @type {(who: Who, by?: string) => boolean} */
+    this.can = (this.people = createPeople(this)).can;
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.logins = new Logins(this);
@@ -429,11 +432,8 @@ export class Guri extends Db {
   /** The variables of the environment that have what only a plugin can read, of the plugins that `check` takes, also if they are off. */
   secrets = (check) => this.hidden.filter(check).map(({ name }) => name);
 
-  /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
-  usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));
-
-  /** Whether a person who logged in can ask for what has that `by`. */
-  can = (person, by = "") => by.includes("person") || (by.includes("owner") && person === this.owner());
+  /** The paths that a person writes as /commands, or that a bot uses for them as tools. The ones with `call` a bot only reaches with the tool of that name. */
+  usable = (who) => [...this.paths.values()].filter((one) => (who.tool ? one.as && !one.call : one.slash) && this.can(who, one.by));
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
@@ -673,12 +673,10 @@ export class Guri extends Db {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
-    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
-    const people = alone ? [] : this.agents().filter(({ name, password }) => password && name !== person && this.isIn(name, row.path));
-    const abouts = Object.fromEntries(people.map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
+    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name) && this.people.isAccepted(name)).map(({ name, profile }) => [name, profile]));
+    const abouts = Object.fromEntries((alone ? [] : this.agents()).filter(({ name, password }) => password && name !== person && this.isIn(name, row.path)).map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
     const opening = this.chats.openingOf(channel);
-    const by = opening?.author;
-    const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
+    const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
     const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
@@ -723,7 +721,7 @@ export class Guri extends Db {
   /** Whether that person can read and write in the channel. Being in one is being in the ones below. */
   isIn(name, path) {
     const pair = this.pair(path);
-    if (pair) return pair.some((agent) => agent.name === name);
+    if (pair) return pair.some((agent) => agent.name === name) && !this.people.isGuest(name);
     if (this.sql("SELECT 1 FROM seen JOIN channels c ON c.id = channel WHERE agent = ? AND joined AND c.path = ?", name, path).length) return true;
     return path.includes("/") && !this.config.channels[path]?.private && this.isIn(name, parentOf(path));
   }
@@ -736,7 +734,7 @@ export class Guri extends Db {
   pathOf(target, author) {
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
-      if (!known) throw new Fatal("that channel is not there anymore", 404);
+      if (!known) throw this.people.missing(author, "that channel is not there anymore");
       return known;
     }
     const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
@@ -745,7 +743,7 @@ export class Guri extends Db {
     const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
     if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
-    if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
+    if (name && !this.agent(name)) throw this.people.missing(author, `there is nobody called ${name}`);
     return path;
   }
 
@@ -759,6 +757,7 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
+    if (!inside && !joining && this.people.isGuest(author)) throw this.people.missing(author);
     if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
     const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
     if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
@@ -807,7 +806,7 @@ export class Guri extends Db {
    */
   visible(bot, channel) {
     const places = this.chats.placesOf(this.channelId(channel)).map((place) => ({ place, people: this.pair(place)?.filter(({ model }) => !model) ?? [] }));
-    const canRead = (path) => places.every(({ place, people }) => path === place || (people.length ? people.every(({ name }) => this.isIn(name, path)) : !this.isPrivate(path)));
+    const canRead = (path) => places.every(({ place, people }) => path === place || (people.length ? people.every(({ name }) => this.isIn(name, path)) : !this.isPrivate(path) && this.people.guestsRead(place, path)));
     return this.channels().filter((path) => path === channel || (this.botsIn(path).includes(bot) && canRead(path)));
   }
 
@@ -914,8 +913,9 @@ export class Guri extends Db {
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     if (quote) quote = this.quotes.check(quote, channel);
-    this.needAccounts(author, this.wakes(text, path, author, quote));
-    const message = this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } });
+    const woken = this.wakes(text, path, author, quote);
+    this.needAccounts(author, woken);
+    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
     this.offers.hear(message);
     return message;
@@ -924,14 +924,15 @@ export class Guri extends Db {
   /**
    * Changes the text of a message, whoever wrote it. It wakes nobody, and it is not new for anybody.
    * @param {Message} message
-   * @param {{ text: string, from: number, by: string }} change `from` is how many versions it had when they read it
+   * @param {{ text: string, from: number, by: string, person: string }} change `from` is how many versions it had when they read it, and `person` who it is changed for, also when a bot does it
    * @returns {Message}
    */
-  edit(message, { text, from, by }) {
+  edit(message, { text, from, by, person }) {
     const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
+    this.people.checkEdit(id, by, person);
     if (!this.amend(message, by, { text })) return message;
     if (offer && !offer.answer) this.alter(id, { offer: null }); // its goal says what the text said before
     const [changed] = this.find("m.id = ?", id);

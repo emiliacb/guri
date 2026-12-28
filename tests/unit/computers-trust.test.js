@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { connect as connectTo } from "../../src/client.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
-import { PASSWORD, close, createGateway, until } from "../setup.js";
+import { PASSWORD, client, close, createGateway, until } from "../setup.js";
 
 function openGateway() {
   const guri = createGateway();
@@ -197,5 +197,25 @@ test("a computer only gets the work of who added it", async () => {
   // Also when the bot that does it was given the work by another one.
   await expect(guri.call("host/computer/turn", { command: ["true"], listener: "none" }, { ...who(guri, "ana"), starter: "emilia" })).rejects.toThrow(none);
   await computer.close();
+  end(guri);
+});
+
+test("a guest adds no computer, and who becomes one loses theirs", async () => {
+  const guri = openGateway();
+  const roleOf = (role) => guri.call("PUT /agents/:name/role", { name: "ana", role }, { person: "emilia" });
+  const ana = await client(guri).login("ana");
+  const computer = await fake(guri, "ana");
+  const { code } = await ana.ask("POST /computers/codes");
+  await roleOf("guest");
+  expect(await refused(guri, computer.token)).toEqual([401, 401]);
+  expect((await post(guri, "/computers", { code, name: "late" })).status).toBe(403);
+  const guest = await client(guri).login("ana");
+  expect([await guest.status("GET /computers"), await guest.status("POST /computers/codes")]).toEqual([403, 403]);
+
+  await roleOf("member");
+  const again = await fake(guri, "ana");
+  guri.people.give("ana", "guest", "emilia"); // with nothing that tells the plugin
+  expect(await refused(guri, again.token)).toEqual([401, 401]);
+  await Promise.all([computer.close(), again.close()]);
   end(guri);
 });

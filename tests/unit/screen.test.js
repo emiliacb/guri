@@ -206,7 +206,7 @@ test("a name with spaces is completed with its quotes, and then Enter goes there
 });
 
 test("another way to log in is linked from the settings, in the browser", async () => {
-  addPlugin(guri.dir, "moon", "export const login = () => ({});", { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", help: "log in with Moon" } });
+  addPlugin(guri.dir, "moon", "export const login = () => ({});", { "POST /logins/moon": { function: "login", by: "anyone", login: "Moon", help: "log in with Moon" } });
   guri.readPaths();
   const { app } = await openScreen("emilia");
   await until(() => app.ways.length);
