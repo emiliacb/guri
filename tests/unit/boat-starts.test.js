@@ -107,6 +107,20 @@ test("when it cannot be asked whether a machine is busy, the start waits for a p
   close(guri);
 });
 
+test("a machine that cannot be stopped gives no place, and the next idle one does", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  boat.room = 2;
+  await wake(guri);
+  await wake(guri, "helper");
+  const [first] = boat.boxes;
+  boat.fail = ({ path }) => path === `/sandboxes/${first.id}/stop` ? { status: 500, code: "internal_error" } : undefined;
+  await wake(guri, "guri", "guri/emilia");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["ready", "archived", "ready"]);
+  expect(sentTo(`/${first.id}/stop`).length).toBeGreaterThan(0);
+  close(guri);
+});
+
 test("each start is told to boat once, and it is saved why it was", async () => {
   boat = openBoat();
   const guri = createOn();
