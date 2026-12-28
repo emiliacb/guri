@@ -165,7 +165,7 @@ test("a name with spaces is completed with its quotes, and then Enter goes there
 });
 
 test("another way to log in is linked from the settings, in the browser", async () => {
-  addPlugin(guri.dir, "moon", "export const login = () => ({});", { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", help: "log in with Moon" } });
+  addPlugin(guri.dir, "moon", "export const login = () => ({});", { "POST /logins/moon": { function: "login", by: "anyone", login: "Moon", help: "log in with Moon" } });
   guri.readPaths();
   const { app } = await openScreen("emilia");
   await until(() => app.ways.length);
@@ -174,4 +174,21 @@ test("another way to log in is linked from the settings, in the browser", async 
   app.goOut = async (...where) => { went.push(where); };
   await createPanel({ app, redraw() {} }).change({ path: "POST /logins/moon" }, { password: PASSWORD }, "on");
   expect(went).toEqual([["POST /logins/moon", { password: PASSWORD }, "on"]]);
+});
+
+test("the messages of a channel that was read long ago are asked for again", async () => {
+  const { app } = await openScreen("emilia");
+  const read = async (channel) => {
+    app.messages(channel);
+    await until(() => !app.loading(channel), "they are here");
+  };
+  const ids = Array.from({ length: 21 }, (_, i) => {
+    guri.create(`many${i}`, "emilia");
+    return guri.channelId(`many${i}`);
+  });
+  for (const id of ids) await read(id);
+  app.messages(ids[20]);
+  expect(app.loading(ids[20])).toBe(false);
+  app.messages(ids[0]);
+  expect(app.loading(ids[0])).toBe(true);
 });

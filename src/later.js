@@ -20,6 +20,8 @@ export function createLater(guri) {
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
   // Some have the id only in `routine`. People's own messages can have `asked` true, which SQLite reads as 1.
   const WRITTEN = (m = "") => `(json_type(${m}content, '$.asked') = 'integer' AND ${m}content ->> '$.asked' = $id OR ${m}content ->> '$.routine' = $id)`;
+  /** Who left it can still ask for it. */
+  const canRun = ({ author }) => guri.can({ person: author }, "member");
   const botsOf = (text) => mentionsOf(text).filter((name) => guri.agent(name)?.model);
   const checkText = (text) => { if (!text.trim() || text.startsWith("/")) throw new Fatal("write what to do, and not a command", 400); };
   const bareOf = (text) => text.replace(/^(@\S+\s+)+/, "");
@@ -32,9 +34,9 @@ export function createLater(guri) {
   const personIn = (talk, author) => (guri.pair(talk).find(({ name }) => name !== author) ?? guri.pair(talk)[0]).name; // it can be a conversation with oneself
   const doersOf = (message) => talkOf(message) ? [personIn(talkOf(message), message.author)] : botsOf(message.content.text);
 
-  /** Whether a person can be asked for what was left at a time: not if they lost their access, also if somebody has that name again. */
+  /** Whether a person can be asked for what was left at a time: not if they lost their access, also if somebody has that name again, nor a guest, who has no private conversations. */
   function canAsk(name, at) {
-    return Boolean(guri.agent(name).password) && at >= guri.sessions.accessOf(name).since;
+    return Boolean(guri.agent(name).password) && !guri.people.isGuest(name) && at >= guri.sessions.accessOf(name).since;
   }
 
   /** What is kept for somebody to do it, an agent or a person. */
@@ -105,7 +107,7 @@ export function createLater(guri) {
 
   return {
     /** The ones of a person, with their `runs` and the `choices` of who can do each one, or of everybody for a plugin that nobody asks. */
-    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null).map((message) => ({ ...message, place: placeOf(message) ?? message.channel, agents: doersOf(message), ...(person && { runs: runsOf(message, person), choices: choicesOf(message) }) })),
+    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null).filter(canRun).map((message) => ({ ...message, place: placeOf(message) ?? message.channel, agents: doersOf(message), ...(person && { runs: runsOf(message, person), choices: choicesOf(message) }) })),
 
     /**
      * The bot that asks does it if the text names nobody, and it cannot make work one that it could not write to.
@@ -113,6 +115,7 @@ export function createLater(guri) {
      * @returns the message, the `agent` that does it, or the person that it `asks`, and whether it is written where others write too
      */
     save(plugin, { text, first, every, who }, { person, bot, tool, host, work, channel: from }) {
+      if (tool && guri.hosts.isShut({ host })) guri.hosts.check(host, person); // what is left is written later in the name of the person, and then nothing says that an agent wrote it
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       checkText(text);
@@ -142,8 +145,10 @@ export function createLater(guri) {
     stop: (plugin, id, { person, bot, tool }) => amend(own(plugin, id, person), tool ? bot : person, { stopped: true }),
 
     /** Changes what one asks or when. A text that names no bot goes to the one that did it. */
-    change(plugin, id, { text, first, every, paused, who }, { person }) {
+    change(plugin, id, { text, first, every, paused, who }, asker) {
+      const { person } = asker;
       const message = own(plugin, id, person);
+      if (asker.tool) guri.hosts.keepOut(guri.hosts.ofMessage(message), asker);
       const [talk, [doer]] = [talkOf(message), doersOf(message)];
       if (text !== undefined) checkText(text);
       const given = who !== undefined || (talk && text !== undefined) ? givenTo(who ?? text?.match(/^@(\S+)/)?.[1] ?? doer, text ?? message.content.text, message) : undefined;
@@ -161,7 +166,7 @@ export function createLater(guri) {
      */
     again(plugin, { id, name, since }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
-      if (!message || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
+      if (!message || !canRun(message) || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
       const { path, channel, author, content: { text, host } } = message;
       const talk = talkOf(message);
       if (talk && guri.sealed) guri.locks.keyOf(talk);

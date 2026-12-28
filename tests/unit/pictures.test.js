@@ -45,8 +45,10 @@ test("what is not an image, or is too large, is not a picture", async () => {
   close(guri);
 });
 
-test("each person changes their own and the ones of the bots, and a bot its own and the ones of the bots that it created", async () => {
+test("each person changes their own, an admin the ones of the bots, and a bot its own and the ones of the bots that it created", async () => {
   const guri = createGuri();
+  expect(await change(guri, "guri", small, "ana")).toContain("only an admin can");
+  guri.people.give("ana", "admin", "emilia");
   expect(await change(guri, "guri", small, "ana")).toContain("another picture");
   expect(await change(guri, "emilia", small, "ana")).toContain("only emilia can change");
   await ask(guri, "POST /agents", { name: "helper", model: "sonnet" });
