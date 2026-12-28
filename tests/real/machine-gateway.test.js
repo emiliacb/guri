@@ -81,8 +81,8 @@ beforeAll(async () => {
   const [code, says] = ["claude.js", "plugin.json"].map((name) => join(dir, "plugins", "claude", name));
   const changed = readFileSync(code, "utf8")
     .replace('upstream: "https://api.anthropic.com"', `upstream: "http://127.0.0.1:${INSIDE}"`).replaceAll("https://api.anthropic.com", api.url.origin)
-    .replace(/command: \[\n\s+"claude", (?=[^\]]*bypassPermissions)/, () => `command: ["/bin/sh", "-c", 'node -e "$0" & sleep 1; exec claude "$@"', ${JSON.stringify(MODEL)}, `);
-  expect(changed).toContain("exec claude");
+    .replace(/command: \[\n\s+"claude", (?=[^\]]*bypassPermissions)/, () => `command: ["/bin/sh", "-c", 'node -e "$0" & sleep 1; claude "$@"; code=$?; kill $!; exit $code', ${JSON.stringify(MODEL)}, `);
+  expect(changed).toContain("kill $!");
   writeFileSync(code, changed);
   // Without them the requests of the bots leave from the gateway, which is where their model is.
   writeFileSync(says, JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(readFileSync(says, "utf8"))).filter(([path]) => !/^provider\/claude\/(request|response)$/.test(path)))));
@@ -107,7 +107,7 @@ on("@claude works there with Claude Code, and its commands do not get the accoun
   await screen.call("PUT /agents/:name/accounts/:model", { name: "emilia", model: "claude-code", secret: ACCOUNT });
   await screen.call("POST /messages", { channel: "@claude", text: "try it" });
   const text = await answered("@claude", "asked with", 90_000);
-  expect(text).toMatch(/and it said .*Linux.*2\d{4}.*has .*\/usr\/local\/bin\/claude/s);
+  expect(text).toMatch(/and it said .*Linux.*2\d{4}.*has\\n\/usr\/local\/bin\/claude/s);
   expect(text).toContain("Bearer [a secret]"); // what puts the account in the requests is outside of nono
   expect(text.split("and it said")[1]).not.toMatch(/a secret|made-up-account/);
 }, 120_000);

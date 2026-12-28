@@ -1,5 +1,5 @@
 /** A guri with its data in a temporary folder, and a provider that says what each test wants. It never uses a real account, key or port. */
-import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { createJoin } from "../src/client.js";
@@ -69,6 +69,13 @@ export function createData() {
     "provider/mine/account": { function: "readAccount", help: "reads the token", title: "Mine", command: "get a token" },
   });
   return dir;
+}
+
+/** For a gateway in a process of its own, which has the plugins as they are: in a Mac a turn would download the machine of the agents and make it. */
+export function turnOffMachine(dir) {
+  const path = join(dir, "config.json");
+  const config = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  writeFileSync(path, JSON.stringify({ ...config, plugins: { ...config.plugins, machine: { enabled: false } } }));
 }
 
 /** A plugin with views: one with notes, one that is empty and one that fails. `asked` says who asked for each one, and `done` what the actions did. */
