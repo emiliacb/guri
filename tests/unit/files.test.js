@@ -2,10 +2,11 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { filesOf, inMachine, masterOf } from "../../plugins/files/files.js";
+import "../../src/plugins.js";
 import { openBucket } from "../bucket.js";
 import { newFolder } from "../folders.js";
 
+const { filesOf, inMachine, masterOf } = await import("../../plugins/files/files.js"); // after plugins.js, which gives a plugin its "guri"
 const bucket = openBucket();
 afterAll(() => bucket.close());
 beforeEach(() => {
