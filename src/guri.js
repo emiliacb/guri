@@ -64,6 +64,7 @@ export const BOT = "guri";
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
+const ABOUT_CHARS = 100; // of the profile of each person of a channel who did not ask
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -233,7 +234,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
- * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "machines", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
@@ -678,10 +679,12 @@ export class Guri extends Db {
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
+    const people = alone ? [] : this.agents().filter(({ name, password }) => password && name !== person && this.isIn(name, row.path));
+    const abouts = Object.fromEntries(people.map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
     const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
   }
 

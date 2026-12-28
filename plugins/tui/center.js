@@ -4,7 +4,7 @@ import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow } from "./line.js";
-import { codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
+import { blockAt, codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
@@ -154,17 +154,19 @@ function headingCounter() {
   };
 }
 
-/** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
+/** The text of a page. When a heading or a block is chosen, all that is below it goes with it, so as much as there is room for is seen. */
 function bodyLines({ body }, width, on) {
   const { text, links } = markLinks(body.text);
   const starts = headingsAt(text, width, on.titleOf);
   const codes = codeRows(text, width, on.titleOf);
   const code = String(on.chosen).startsWith("code page ") ? Number(on.chosen.split(" ")[2]) : undefined;
+  const [, id] = /^block (.+)$/.exec(on.chosen) ?? [];
+  const from = id ? blockAt(text, width, on.titleOf, id) : -1;
   let next = 0;
   return linkRows(markdownRows(text, width, false, on.titleOf, false, code), links, on).map((row, i) => {
     const heading = starts.includes(i) ? next++ : undefined;
     const at = codes.findIndex(({ start, end }) => i >= start && i < end);
-    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code);
+    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code) || (from >= 0 && i >= from);
     return { index: isChosen ? on.chosen : undefined, heading, rows: [rowOf(" ", at < 0 ? row : { text: textOf(row), run: () => on.choose(`code page ${at}`) })] };
   });
 }
@@ -173,10 +175,12 @@ function bodyLines({ body }, width, on) {
 function sourceLines({ body }, width, { chosen }) {
   const headingIn = headingCounter();
   let last = -1;
+  let isBelow = false; // the id of the block that is chosen
   return areaRows({ text: clean(body.text), at: -1 }, width + 1, Infinity).map((row) => {
     const heading = headingIn(row);
     last = heading ?? last;
-    const isChosen = `heading ${last}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}`);
+    isBelow ||= String(chosen).startsWith("block ") && Bun.stripANSI(row).trimEnd().endsWith(`^${chosen.slice("block ".length)}`);
+    const isChosen = `heading ${last}` === chosen || isBelow || row.includes(`[[${String(chosen).slice("link ".length)}`);
     return { index: isChosen ? chosen : undefined, heading, rows: [` ${row}`] };
   });
 }
@@ -313,4 +317,11 @@ export function centerRows(view, width, height, on) {
   if (!isSplit) return all;
   const panel = scrolled(panelLines(filters, on), height, followed, on.place.panel ??= {});
   return all.map((row, i) => rowOf(filled(panel[i] ?? "", PANEL - 2), paint(90, "│ "), row));
+}
+
+/** The page that is written has what somebody else saves in it, and the cursor stays where it was. */
+export function followPage({ page }, editor, editing) {
+  const [before, after] = [editor.line.slice(0, editor.cursor), editor.line.slice(editor.cursor)];
+  if (page) editing.follow(page.text);
+  if (editor.line !== before + after) editor.cursor = editor.line.startsWith(before) ? before.length : Math.max(0, editor.line.length - after.length);
 }

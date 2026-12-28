@@ -46,7 +46,15 @@
 .text blockquote { padding-left: 12px; border-left: 2px solid var(--line); }
 .embed { display: inline-block; width: 100%; margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line); vertical-align: top; } /* the line breaks around it do not leave empty lines */
 .embed.quiet { display: inline; margin: 0; padding: 0; border: 0; }
-.embed > .open { position: relative; z-index: 1; float: right; margin-left: 8px; } /* over the first line, which is as wide as the rest */
+.embed > .open { position: relative; z-index: 1; float: right; display: grid; height: var(--icon-button); margin: calc((1lh - var(--icon-button)) / 2) 0 calc((1lh - var(--icon-button)) / 2) 8px; } /* over the first line, which is as wide as the rest */
+.embed > .open:has(+ .text > .code:first-child) { margin: 5px 5px 0 0; } /* both buttons are in the corner of the code */
+.embed > .open + .text > .code:first-child { padding-right: 68px; }
+.embed > .open + .text > .code:first-child > .copy-code { right: 36px; }
+@media (pointer: coarse) {
+  .embed > .open:has(+ .text > .code:first-child) { margin: 0; }
+  .embed > .open + .text > .code:first-child { padding-right: 80px; }
+  .embed > .open + .text > .code:first-child > .copy-code { right: 42px; }
+}
 .embed-title { display: block; font-weight: 650; }
 .embed-title + .text:not(:empty) { margin-top: 4px; }
 .text hr { border: 0; border-top: 1px solid var(--line); }

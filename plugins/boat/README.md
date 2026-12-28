@@ -11,7 +11,7 @@ One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each ch
 
 ## What the screens say
 
-Each person sees what the machines of their agents do in the channel that is open, and never the ones of another person: that one starts for the first time, that it wakes up with its files, that it is asleep, or why it did not start and what to do, like when too many were started, there is no money left in boat or the key is wrong. If boat deleted its files, because nobody used it for weeks, it says so until it goes to sleep.
+Each person sees, in the button of the computer over the field, what the machines of their agents do in the channel that is open, and never the ones of another person: that one starts for the first time, that it wakes up with its files, that it is asleep, or why it did not start and what to do, like when too many were started, there is no money left in boat or the key is wrong. If boat deleted its files, because nobody used it for weeks, it says so until it goes to sleep.
 
 The plugin knows when boat stops each machine, and saves it, so it asks boat nothing to say it, also when the gateway opens again. If somebody stops or deletes a machine in the dashboard of boat, the screens say it the next time that its agent is asked.
 

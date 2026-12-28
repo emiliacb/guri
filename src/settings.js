@@ -38,14 +38,14 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, type: "write" | "secret" | "choice", help?: string, value?: any, choices?: Choice[], optional?: boolean, again?: boolean }} Field with `again` it is written twice */
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
- *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there.
+ *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there, with what `label` says.
  *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
- *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one.
- *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away.
+ *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
+ *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds.
  * @typedef {object} Option
  * @property {string} name
@@ -53,6 +53,8 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
  * @property {{ title: string, value: number, text: string }[]} [meters]
  * @property {string} [to]
+ * @property {Option} [pair]
+ * @property {boolean} [terminal] only a terminal shows it
  * @property {string} [help]
  * @property {string} [note]
  * @property {any} [value]
@@ -73,10 +75,10 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @property {{ name: string, title: string, help?: string, color?: string, at?: number, options: Option[] }[]} [items]
  */
 /** @typedef {{ title?: string, options: Option[] }} Group */
-/** @typedef {{ name: string, title: string, help: string, part: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it */
+/** @typedef {{ name: string, title: string, help: string, part: string, under?: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it. One `under` another is not in the list of them: an option of that one goes to it */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
 
 const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "#b8502f", Brown: "#8a5a00" };
 
@@ -98,34 +100,41 @@ function profile(guri, { person }) {
     { options: [
       text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
       choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
-      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to", { kind: "long", value: about ?? "", change: mine("profile") }),
+      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
   ];
 }
 
 /** To log out is the last thing of the profile, below what the plugins add. */
 function security(guri, { person, screen }) {
-  const isHere = ({ id }) => id === screen?.id;
-  const sessions = guri.sessions.list(person).toSorted((a, b) => isHere(b) - isHere(a) || b.used - a.used);
-  const others = sessions.filter((one) => !isHere(one)).length;
-  const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
   return [
     { title: "Security", options: [
       secret("security.password", "Password", "To log in. A new one closes your other sessions, disconnects the computers that you added, and takes away the accounts of other services that you log in with: link them again after", {
         value: true, change: change("PUT /agents/:name/password", { name: person }),
         fields: [{ name: "old", title: "The password that you have", type: "secret" }, { name: "password", title: "The new password", help: `${MIN_PASSWORD} characters or more`, type: "secret", again: true }],
       }),
-      list("security.sessions", "Where you are logged in", sessions.map((one) => ({
-        name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
-        options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
-      }))),
+      text("security.sessions", "Open sessions", "Where you are logged in", { value: String(guri.sessions.list(person).length), to: "sessions", label: "See all" }),
       guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", fields: [MINE], change: change("POST /code", { giveUp: true }) })
       : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", fields: [MINE], change: change("POST /code") }),
       guri.sealed && action("security.recover", "Use your recovery code", "After an invitation gave you another password: it brings back the channels that only their people open", { label: "Use it", fields: [{ name: "code", title: "The code", type: "write" }], change: change("PUT /code") }),
       guri.sealed && !guri.locks.needsCode(person) && action("security.renew", "Renew my keys", "If somebody else can know your password, change it first, and then do this. Each channel that you hold gets a new key, and you get a new recovery code", { label: "Renew", confirm: "The recovery code that you had stops working. A copy of the database from before still opens with the password of then", fields: [MINE], change: change("POST /code", { renew: true }) }),
-      others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
       screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
     ] },
+  ];
+}
+
+const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
+
+function sessions(guri, { person, screen }) {
+  const isHere = ({ id }) => id === screen?.id;
+  const all = guri.sessions.list(person).toSorted((a, b) => isHere(b) - isHere(a) || b.used - a.used);
+  const others = all.filter((one) => !isHere(one)).length;
+  return [
+    { options: [others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others"))] },
+    { options: [list("sessions", "Open sessions", all.map((one) => ({
+      name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
+      options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
+    })))] },
   ];
 }
 
@@ -169,28 +178,46 @@ function accounts(guri, { person }) {
   ];
 }
 
+/** What is missing before there is a service to choose, with the way to where it is done. */
+function unlinked(guri, person) {
+  const value = "Nowhere";
+  const names = guri.bridges.names();
+  if (guri.bridges.read().links.some((link) => link.person === person && names.includes(link.bridge))) return ["Write something from the service that you linked, and then you can choose it here", { value, to: "accounts", label: "See it" }];
+  if (names.length) return ["Link a service to be told there", { value, to: "accounts", label: "Link a service" }];
+  return person === guri.owner() ? ["Turn on a service to be told there", { value, to: "plugins", label: "Turn one on" }] : ["There is no service here to be told in", { value }];
+}
+
 function notifications(guri, { person }) {
   const away = guri.attention.away.of(person) ?? "";
   const ways = guri.bridges.waysOf(person).map(({ bridge }) => bridge);
   const [name, title] = ["notifications.away", "If I do not see it, tell me"];
-  if (!ways.length && !away) return [{ options: [text(name, title, "To choose a service, link it in Accounts and write something from there", { value: "Nowhere" })] }];
+  if (!ways.length && !away) return [{ options: [text(name, title, ...unlinked(guri, person))] }];
   const choices = ["", ...ways].map((bridge) => ({ value: bridge, title: bridge ? `In ${guri.plugins.about(guri.paths.get(`bridge/${bridge}/send`).plugin).title}` : "Nowhere" }));
   return [{ options: [choice(name, title, "At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", {
     value: away, choices: withNow(choices, away, `In ${away}, which is not there now`), change: change("PUT /agents/:name/away", { name: person }, "bridge"),
   })] }];
 }
 
+const sentence = (text) => text[0].toUpperCase() + text.slice(1);
+
 function shortcuts(guri, { person }) {
   const mine = keysOf(guri.config, person);
+  const all = Object.values(KEYS).flat();
+  const paired = new Set(all.map(({ pair }) => pair));
   const to = (name) => change("PUT /keys", { name }, "keys");
+  const row = ({ name, does, keys, terminal, fixed, pair, both }) => {
+    const value = mine[name] ?? keys;
+    return option("keys")(`keys.${name}`, sentence(both ?? does), fixed ? `In the browser it is always ${textOf(keys.replace("main", "ctrl"))}` : undefined, {
+      terminal, value: terminal && mine.main !== "option" ? value.replace("main", "ctrl") : value, change: to(name),
+      pair: pair && row(all.find((one) => one.name === pair)),
+    });
+  };
+  const rows = (which) => all.filter((one) => one.name && !paired.has(one.name) && Boolean(one.often) === which).map(row);
   const mains = { "": "The usual one", ctrl: "Ctrl", cmd: "Cmd", option: "Option, or Alt" };
   return [
-    { options: [choice("keys.main", "Main key", "The one that goes with a letter in most shortcuts. The usual one is Cmd on a Mac and Ctrl in the rest. Cmd does not arrive to a terminal, so there it is Ctrl. With Option, many terminals of a Mac write a symbol until Option is set as Meta", { value: mine.main ?? "", choices: Object.entries(mains).map(([value, title]) => ({ value, title })), change: to("main") })] },
-    ...Object.entries(KEYS).map(([title, all]) => ({ title, options: all.filter(({ name }) => name).map(({ name, does, keys, terminal, fixed }) => {
-      const help = fixed ? `In the browser it is always ${textOf(keys.replace("main", "ctrl"))}` : terminal ? "Only in the terminal" : undefined;
-      const value = mine[name] ?? keys;
-      return option("keys")(`keys.${name}`, does[0].toUpperCase() + does.slice(1), help, { value: terminal && mine.main !== "option" ? value.replace("main", "ctrl") : value, change: to(name) });
-    }) })),
+    { options: [choice("keys.main", "Main key", "Usually Cmd on a Mac, and Ctrl in the rest and in a terminal", { note: mine.main === "option" ? "Many terminals of a Mac write a symbol until Option is set as Meta" : undefined, value: mine.main ?? "", choices: Object.entries(mains).map(([value, title]) => ({ value, title })), change: to("main") })] },
+    { title: "Used most", options: rows(true) },
+    { options: [list("keys.more", "Shortcuts", [{ name: "more", title: "More shortcuts", options: rows(false) }])] },
     { options: [Object.keys(mine).length && ending("keys.usual", "Go back to the usual ones", undefined, "Go back", "All your shortcuts are the usual ones again", change("PUT /keys"))] },
   ];
 }
@@ -288,9 +315,10 @@ function encryption(guri) {
 
 const SECTIONS = [
   { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile, last: security },
+  { name: "sessions", title: "Open sessions", help: "Where you are logged in", part: "You", under: "profile", groups: sessions },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
-  { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
+  { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", groups: sidebars },
   { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", live: 5_000, groups: overview },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
