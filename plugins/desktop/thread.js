@@ -46,8 +46,8 @@ function staying(app, { id, author, at, waiting, content: { text: said, images, 
 function offerNode(message) {
   const offer = offerOf(message);
   if (!offer) return undefined;
-  const act = (label, key) => quietLink(label, ["offer", message.id, key], 13, { key: `${label} ${message.id}` });
-  if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["offer", message.id, "o"], 13, { key: `task ${message.id}`, shrink: true }));
+  const act = (label, key) => quietLink(label, ["center", "follow", `message ${message.id}`, key], 13, { key: `${label} ${message.id}` });
+  if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["center", "follow", `message ${message.id}`, "o"], 13, { key: `task ${message.id}`, shrink: true }));
   return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && act("Add", "a"), offer.isOpen && act("Dismiss", "d"));
 }
 
