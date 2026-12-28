@@ -221,6 +221,22 @@ export function setPlugin(guri, name, on) {
   return waitingOf(now) ?? `${name} is ${on ? "on" : "off"}.`;
 }
 
+// ─── The channels that get a name ────────────────────────────────────────────────────────────────
+
+const isInside = (path, above) => `${path}/`.startsWith(`${above}/`);
+
+/** What config.json has for the channels, for a path that gets one: without what is left there of another one, which it would get. Only what makes it private stays, because the owner can write it before there is a channel, and it must not begin open. */
+export const settingsFor = (guri, path) => Object.fromEntries(Object.entries(guri.config.channels)
+  .map(([one, own]) => [one, !isInside(one, path) || guri.exists(one) ? own : own?.private && { private: true }]).filter(([, own]) => own));
+
+/** The same when a channel changes its path, and the ones inside. */
+export function renamedSettings(guri, from, to) {
+  const all = Object.entries(settingsFor(guri, to));
+  const renamed = Object.fromEntries(all.filter(([path]) => isInside(path, from)).map(([path, own]) => [to + path.slice(from.length), own]));
+  const others = all.filter(([path]) => !isInside(path, from)).map(([path, own]) => [path, { ...renamed[path], ...own }]); // private if it was in either
+  return { ...renamed, ...Object.fromEntries(others) };
+}
+
 // ─── What nobody reads ───────────────────────────────────────────────────────────────────────────
 
 /** The names in config.json that nothing uses, like "channels.terminal.color", or a channel that is not there. Only the names: a value can be private. */

@@ -40,7 +40,7 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
