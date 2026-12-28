@@ -65,7 +65,7 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   const inside = room - 40;
   const whole = inside < 378 ? 1 : inside < 532 ? 2 : 3; // and a half of the next one, so it is known that there are more
   const wide = Math.max(COLUMN, (inside - 14 * whole) / (whole + 0.5));
-  return col({ key: "board", moves, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, row({ middle: false, gap: 14, ...(fits && { wide: true }) }, columns.map(({ title, cards, drop }, i) => {
+  return col({ key: "board", moves, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: fits ? "y" : "xy", drags: !fits }, row({ middle: false, gap: 14, ...(fits && { wide: true }) }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
     return col({ key: `column ${title}`, pad: 8, radius: CORNER.large, fill: "sunk", shadow: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
       place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),

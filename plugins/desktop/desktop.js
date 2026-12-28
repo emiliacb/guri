@@ -358,6 +358,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
+  window.look = undefined; // code that is loaded again can have other names of colors
   wear(window, saved?.colors);
   window.send({ icons: ICONS });
   for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
