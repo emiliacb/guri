@@ -1,0 +1,78 @@
+/** The list of the gateways of a person, with two of them. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { createSecrets } from "../desktop.js";
+import { newFolder } from "../folders.js";
+import { PASSWORD, client, createData, createGateway } from "../setup.js";
+import { createWorkspaces } from "../../src/workspaces.js";
+
+const [one, two] = [createGateway(createData()), createGateway(createData())];
+const dir = newFolder();
+/** The keychain that says which token is of which address, in memory. */
+const secrets = createSecrets();
+const workspaces = createWorkspaces(dir, secrets, "desktop");
+const heard = []; // what arrives to each gateway with a session
+
+/** A server in front of a gateway that writes down the session of each request. */
+function watched(guri) {
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+    const { pathname } = new URL(request.url);
+    heard.push({ to: server.url.origin, token: request.headers.get("authorization")?.slice(7) });
+    return fetch(guri.url + pathname, { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "" }, body: request.method === "GET" ? undefined : await request.text() });
+  } });
+  return server;
+}
+const doors = [];
+const add = async (text, person = "emilia", password = PASSWORD) => workspaces.add(await workspaces.find(text), { person, password, device: "a test" });
+
+beforeAll(() => { doors.push(watched(one), watched(two)); });
+afterAll(() => {
+  for (const door of doors) door.stop(true);
+  one.close();
+  two.close();
+});
+
+test("it adds them with an address or an invitation, and the file has no token", async () => {
+  await client(one).login("emilia").then((me) => me.ask("PUT /name", { name: "Office" }));
+  const [first, second] = doors.map(({ url }) => url.origin);
+  await add(first);
+  const { code } = await (await client(two).login("emilia")).ask("POST /invites", { name: "bea" });
+  await add(`Come! ${second}/#invite=${code.split("=").at(-1)}`, "bea", "a new password");
+  expect(workspaces.list()).toEqual([{ name: "Office", address: first, person: "emilia" }, { name: new URL(second).host, address: second, person: "bea" }]);
+  const text = readFileSync(join(dir, "workspaces.json"), "utf8");
+  for (const token of secrets.kept.values()) expect(text).not.toContain(token);
+  expect(statSync(join(dir, "workspaces.json")).mode & 0o777).toBe(0o600);
+});
+
+test("the session of one never goes to another", async () => {
+  const [first, second] = doors.map(({ url }) => url.origin);
+  const [a, b] = await Promise.all([first, second].map((address) => workspaces.session(address).read()));
+  expect(a).not.toBe(b);
+  await workspaces.find(first);
+  expect(await workspaces.leave(second)).toBe(true);
+  expect(heard.filter(({ to, token }) => (to === first && token === b) || (to === second && token === a))).toEqual([]);
+  expect(heard.some(({ to, token }) => to === second && token === b)).toBe(true);
+  expect(await client(two, b).status("GET /agents")).toBe(401);
+  expect(await client(one, a).status("GET /settings")).toBe(200);
+  expect(await workspaces.session(second).read()).toBeNull();
+});
+
+test("one that does not answer stays until the person leaves it, and does not stop the others", async () => {
+  const address = "http://127.0.0.1:1";
+  workspaces.put({ name: "Gone", address, person: "emilia" });
+  await workspaces.session(address).keep("a token");
+  workspaces.move(address, 0);
+  expect(workspaces.list().map(({ name }) => name)).toEqual(["Gone", "Office"]);
+  workspaces.toFront(address);
+  expect(workspaces.front().name).toBe("Gone");
+  expect(createWorkspaces(dir, secrets, "tui").front().name).toBe("Gone"); // the first one: each screen has its own in front
+  expect(await workspaces.leave(address)).toBe(false);
+  expect(workspaces.front().name).toBe("Office");
+  await expect(workspaces.find(address)).rejects.toThrow("could not reach");
+});
+
+test("it refuses an address that anybody on the way could read", async () => {
+  await expect(workspaces.find("http://guri.example.com")).rejects.toThrow("https");
+  await expect(workspaces.find("")).rejects.toThrow("address");
+});
