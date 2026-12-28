@@ -10,7 +10,7 @@ import { DOWN, LEFT, UP, createTerminal } from "../terminal.js";
 const guri = createGateway();
 const browser = createBrowser(guri);
 const terminal = createTerminal(guri);
-const { boxOf, cdp, click, has, mouse, press, shows, still, value } = browser;
+const { boxOf, has, mouse, shows, still, value } = browser;
 
 const say = (name) => guri.dispatch({ channel: guri.enter(`@${name}`, "emilia"), author: "emilia", content: { text: "hello" } });
 /** All the conversations go by time again. */

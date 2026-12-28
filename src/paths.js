@@ -10,6 +10,7 @@
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
 import { commandOf } from "./bash.js";
+import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
@@ -26,7 +27,7 @@ import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
-import { seenBy } from "./rows.js";
+import { partOf, seenBy } from "./rows.js";
 import { picturesPaths, savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { allows } from "./roles.js";
@@ -221,7 +222,7 @@ export function createPaths(guri) {
     },
     ...peoplePaths(guri),
     "GET /events": {
-      by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
+      by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got, or that, a colon and its at, and then other in hello says if the data is not the one that you knew",
       run: (input, who) => guri.events(who, input),
     },
     "PUT /screens/:screen": {
@@ -244,35 +245,36 @@ export function createPaths(guri) {
       },
     },
     "GET /messages": {
-      by: "guest bot", as: "read", params: ["channel?", "after?", "before?", "q?"],
+      by: "guest bot", as: "read", params: ["channel?", "after?", "before?", "around?", "q?"],
       tool: { params: ["channel?", "q?"], help: "Reads the last messages of a channel, like terminal/trip, or of the one where you are if you do not say which. With q it looks for words in the old messages that can be used here, also the ones before a summary." },
-      help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
-      run({ channel, after, before, q }, who) {
+      help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after, before or around an id, or the ones that have q in their text`,
+      run({ channel, after, before, around, q }, who) {
         if (who.tool) return q ? recall(q, who) : recent(channel, who);
         const { person } = who;
         const id = channel && guri.enter(channel, person);
         const seen = seenBy(guri, person);
         if (q) return seen.search(q, { channel: id, after: Number(after) || undefined, before: Number(before) || undefined, most: PAGE });
-        const wanted = [["c.id = ?", id], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)]].filter(([, value]) => value !== undefined && value !== "");
-        const rows = seen.messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
-        return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
+        return partOf(seen, id, { after, before, around }, PAGE);
       },
     },
     "GET /preview": { by: "guest", params: ["of"], help: "what an address on the internet shows, which a plugin reads: { card }, with null if it shows nothing", run: async ({ of }, who) => await [...guri.paths.values()].find(({ previews }) => previews)?.run({ of: String(of) }, who) ?? { card: null } },
     "GET /search": { by: "guest", params: ["q", "zone?"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel. q can have operators, like from:@guri, in:#place, before:2026-03-09, has:link or is:open", run: ({ q, zone }, who) => search(guri, q, who, zone) },
     "POST /messages": {
-      by: "guest bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
+      by: "guest bot", params: ["channel", "text", "quote?", "thread?", "host?", "once?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents. once is a number that you make for this message: sent again with the same one, because no answer came, it is not written again",
       call: "{channel, text}: writes in another channel, also in the one where the chat that you are in was asked, or in a chat that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the chats inside it, the bot there does what it says and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text, quote, thread, host }, who) {
+      run({ channel, text, quote, thread, host, once }, who) {
+        if (once !== undefined && !Number.isSafeInteger(once)) throw new Fatal("once has to be a whole number", 400);
+        const [said] = who.tool || once === undefined ? [] : guri.find("m.author = ? AND m.content ->> '$.once' = ?", who.person, once);
+        if (said) return { id: said.id, join: thread ? said.channel : undefined };
         if (!who.tool && thread) {
           const above = guri.enter(channel, who.person);
           guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
-          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote, host });
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote, host, once });
           return { join, id: guri.lastId() };
         }
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
-          return { id: guri.send(String(text), { channel, author: who.person, quote, host }).id };
+          return { id: guri.send(String(text), { channel, author: who.person, quote, host, once }).id };
         }
         const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
@@ -481,7 +483,7 @@ export function createPaths(guri) {
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
         if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
-        if (name) guri.rename(id, String(name), actorOf(who));
+        if (name && !retitle(guri, id, String(name), actorOf(who))) guri.rename(id, String(name), actorOf(who));
         guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },

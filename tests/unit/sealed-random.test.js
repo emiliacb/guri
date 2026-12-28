@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { revert } from "../../src/locks.js";
 import { newKey } from "../../src/sealed.js";
 import { newFolder } from "../folders.js";
-import { PEOPLE, close, create, out, say, settle } from "../sealed.js";
+import { PEOPLE, close, create, out, say } from "../sealed.js";
 
 const SEEDS = Number(process.env.SEEDS ?? 20); // more of them look for more combinations
 

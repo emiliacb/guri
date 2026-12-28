@@ -85,10 +85,10 @@ export class Bridges {
   open() {
     const stop = new AbortController();
     this.signal = stop.signal;
-    this.guri.stopping.promise.then(() => stop.abort());
+    void this.guri.stopping.promise.then(() => stop.abort());
     for (const name of this.names()) {
       this.save({ sent: this.sentFor(name) });
-      this.listen(name);
+      void this.listen(name);
       this.deliver(name);
     }
   }

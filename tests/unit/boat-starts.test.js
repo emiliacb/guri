@@ -1,6 +1,6 @@
 /** When the plugin boat starts machines, and what it does if there is no start or no place left. */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { linkSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { close, until } from "../setup.js";
@@ -89,6 +89,24 @@ test("with too many machines at once, the one that was used least recently and d
   waits.catch(() => {});
 }, 20_000);
 
+test("when it cannot be asked whether a machine is busy, the start waits for a place as with none", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const seen = watch(guri);
+  await wake(guri);
+  const working = guri.paths.get("agent/working");
+  const { run } = working;
+  working.run = () => { throw new Error("it cannot say"); };
+  boat.fail = ({ method, path }) => method === "POST" && path === "/sandboxes" ? { status: 429, code: "limit_reached", after: 1 } : undefined;
+  const waits = wake(guri, "helper");
+  await until(() => seen.at(-1)?.find(({ bot }) => bot === "helper")?.again);
+  working.run = run;
+  boat.fail = () => undefined;
+  await waits;
+  expect(boat.boxes).toHaveLength(2);
+  close(guri);
+});
+
 test("each start is told to boat once, and it is saved why it was", async () => {
   boat = openBoat();
   const guri = createOn();
@@ -100,6 +118,24 @@ test("each start is told to boat once, and it is saved why it was", async () => 
   expect(sentTo("/resume")).toHaveLength(1);
   const { starts } = JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8"));
   expect(starts.map(({ cause, machine }) => [cause, machine.split("/")[0]])).toEqual([["new", "guri"], ["woken", "guri"]]);
+  close(guri);
+});
+
+test("what the plugin remembers is never half written: each time is another file", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const [path, link] = ["boat.json", "before.json"].map((name) => join(guri.dir, name));
+  const saves = async (does) => {
+    linkSync(path, link); // the file of now, which a write in its place would change
+    const before = readFileSync(link, "utf8");
+    await does();
+    expect(readFileSync(path, "utf8")).not.toBe(before);
+    expect(readFileSync(link, "utf8")).toBe(before);
+    unlinkSync(link);
+  };
+  await guri.call("boat/reset");
+  await saves(() => wake(guri));
+  await saves(() => guri.call("boat/reset"));
   close(guri);
 });
 

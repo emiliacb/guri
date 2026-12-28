@@ -114,9 +114,10 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 [data-phone] :is(kbd, .ways, .item small) { display: none; } /* a phone has no keys */
 
 a:is(:not([class]), [class=""]), a.preview:not(.rubric, .frame, .waits), .page-link, :root .rubric .rubric-link { color: var(--link); text-decoration: underline 1px var(--faint); text-underline-offset: 3px; cursor: pointer; }
+:root .rubric:not(.rubric-opens, .preview) .rubric-link { cursor: text; }
 a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .waits):focus-visible, [data-by="keys"] .page-link.chosen { text-decoration: underline 1px; }
 .page-link:focus-visible { text-decoration: underline 1px; }
-@media (hover: hover) and (pointer: fine) { a:is(:not([class]), [class=""]):hover, a.preview:not(.rubric, .frame, .waits):hover, .page-link:hover, :root .rubric:not(.preview) .rubric-link:hover { text-decoration: underline 1px currentColor; } }
+@media (hover: hover) and (pointer: fine) { a:is(:not([class]), [class=""]):hover, a.preview:not(.rubric, .frame, .waits):hover, .page-link:hover, :root .rubric-opens .rubric-link:hover { text-decoration: underline 1px currentColor; } }
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: var(--corner-small); color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .link:hover { background: var(--hover); color: var(--text); } }
 .unseen-text { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -159,6 +160,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; margin: 0 -6px; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
+#header h1 > .up:first-child { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
 #header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
@@ -202,7 +204,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   #header h1 > .up { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
   :root:not([data-phone]) #header .more.icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
-  #header h1 > .up:first-child { flex-shrink: 0; max-width: 6em; } /* the one above all is the last to be cut */
+  #header h1 > .up:first-child { max-width: 6em; }
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
 }
@@ -237,7 +239,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   :root:not([data-bigger]) :is(#conversation, #scroll, .page:not(.of-board)) { touch-action: pan-y pinch-zoom; } /* or the browser would take the swipe that sides.js attends. A bigger page has to move to the sides */
   button, .item, .option { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
+  :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .chooser, .tab, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
 /* The goal begins where the column does. */

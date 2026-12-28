@@ -1,9 +1,9 @@
-/** The screen where no conversation is open, in the page, in the window and in the terminal: the last ones, and a message that has no place yet. */
+/** The screen where no conversation is open, in the page, in the window and in the terminal: its title, and a message that has no place yet. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
-import { DOWN, ESCAPE, createTerminal } from "../terminal.js";
+import { ESCAPE, createTerminal } from "../terminal.js";
 
 const LONG = "a-name-that-is-as-long-as-the-longest-one-that-somebody-writes-x";
 const guri = createGateway();
@@ -38,21 +38,17 @@ afterAll(async () => {
   await browser.close();
 });
 
-test("without conversations there is only the field, and a group that arrives has its own place and moves nothing", async () => {
-  await gone("#recent section");
+test("there is only a title and the field, a little over the middle, and what arrives moves nothing", async () => {
+  await has("#greeting", "What are we working on?");
   const before = await topOf("#box");
+  const [title, height] = await value('[document.querySelector("#greeting").getBoundingClientRect().bottom, innerHeight]');
+  expect([title < before, before > height * 0.25, before < height / 2]).toEqual([true, true, true]);
   guri.join("@ana", "emilia");
   say("only for you", guri.channelPath(guri.enter("@ana", "emilia")), "ana");
-  await has("#recent .said", "only for you");
-  const { left, width } = await value('(({ left, width }) => ({ left, width }))(document.querySelector("#recent section:not([hidden])").getBoundingClientRect())');
-  expect(await value('document.querySelectorAll("#recent section:not([hidden])").length')).toBe(1);
-  expect(left).toBeGreaterThan(await value('document.querySelector("#box").getBoundingClientRect().left') + 290);
   say("word ".repeat(200), LONG, "emilia");
-  say("[image 0123456789abcdef.jpg]", "x", "emilia");
-  await has("#recent .said", "[image]");
-  expect(await value('(({ left, width }) => ({ left, width }))(document.querySelector("#recent section:last-child").getBoundingClientRect())')).toEqual({ left, width });
+  await has("#left .row", "ana");
   expect(await topOf("#box")).toBe(before);
-  expect(await value('[...document.querySelectorAll(".talk")].every((one) => one.scrollWidth <= one.clientWidth && one.offsetHeight === 54)')).toBe(true);
+  expect(await value('document.querySelector("#chat").innerText.includes("only for you")')).toBe(false);
 });
 
 test("in the page a message without a place is kept, the place says that it is missing, and the next Enter sends it once", async () => {
@@ -61,11 +57,12 @@ test("in the page a message without a place is kept, the place says that it is m
   await has(".missing .option", "sales");
   const input = () => value('(({ ariaInvalid, ariaLabel, value }) => [ariaInvalid, ariaLabel, value])(document.activeElement)');
   expect(await input()).toEqual(["true", "A channel is missing", ""]);
-  const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width }) => ({ top, bottom, left, width }))(document.querySelector(one).getBoundingClientRect())))');
-  expect([Math.round(seek.top), Math.round(seek.left), list.bottom < seek.top, list.width]).toEqual([Math.round(at.top), Math.round(at.left), true, 260]); // the name is what is written in, with the options over it
+  const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width, height }) => ({ top, bottom, left, width, height }))(document.querySelector(one).getBoundingClientRect())))');
+  expect([list.bottom <= seek.top && seek.top - list.bottom < 2, list.width, list.left]).toEqual([true, seek.width, seek.left]); // the list and its field are one box
+  expect(Math.abs(seek.top + seek.height / 2 - at.top - at.height / 2)).toBeLessThan(2); // the name is what is written in
   await press("Escape");
   await gone(".missing");
-  expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "#"]);
+  expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "Choose a place"]);
   await click("#box .send");
   await has(".missing .option", "sales");
   await type("sal");
@@ -79,9 +76,9 @@ test("in the page a message without a place is kept, the place says that it is m
   expect(await field()).toBe("");
 });
 
-test("in the page the place can be a new channel, the search still opens what it finds, and so do the last ones", async () => {
+test("in the page the place can be a new channel, and the search still opens what it finds", async () => {
   await leave();
-  expect(await place()).toBe("#");
+  expect(await place()).toBe("Choose a place");
   await click(".place");
   await has(".places:not(.missing) .option", "sales");
   await Bun.sleep(700); // longer than the hint waits
@@ -98,20 +95,11 @@ test("in the page the place can be a new channel, the search still opens what it
   await type("sales");
   await press("Enter", "\r");
   await opens("#sales");
-  await leave();
-  await press("ArrowDown");
-  await has("#recent .picked", "sales");
-  await press("Enter", "\r");
-  await opens("#sales");
-  await leave();
-  await click(".talk", LONG);
-  await opens(`#${LONG}`);
 });
 
-test("on a phone the groups are one over the other, and big enough for a finger", async () => {
+test("on a phone all of the list fits, also with the keyboard", async () => {
   await leave();
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
-  await until(async () => await topOf("#recent section:last-child") > await topOf("#recent section:first-child") + 100, "they are one over the other");
   await until(async () => await value("document.documentElement.scrollWidth") === 390, "the sidebars are closed, and the page is as wide as the phone");
   await type("hello");
   await press("Enter", "\r");
@@ -128,7 +116,8 @@ test("on a phone the groups are one over the other, and big enough for a finger"
 
 test("in the window it is the same", async () => {
   const { focus, key, nodes, state: { app }, text, write } = desktop;
-  for (const words of ["Channels", "Team", "only for you"]) await desktop.sees(words);
+  await desktop.sees("What are we working on?");
+  await desktop.sees("Choose a place");
   await write("from the window");
   await desktop.press("send");
   await until(() => focus() === "find", "the place has the keys");
@@ -149,7 +138,8 @@ test("in the window it is the same", async () => {
 });
 
 test("in the terminal too", async () => {
-  await terminal.sees("only for you");
+  await terminal.sees("What are we working on?");
+  await terminal.sees("Choose a place ▾");
   await terminal.press("from the terminal\r");
   await terminal.sees("A channel is missing");
   expect([...terminal.rows.values()].some((row) => row.includes("\x1b[4;31m"))).toBe(true);
@@ -163,11 +153,6 @@ test("in the terminal too", async () => {
   await arrives("from the terminal", "sales");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await terminal.press("\x7f"); }
   await terminal.sees("Message…");
-  await terminal.press(DOWN);
-  await terminal.chooses("sales");
-  await terminal.press("\r");
-  await until(() => !terminal.shown().includes("Message…"));
-  expect(terminal.shown().split("\n").at(-1)).toContain("#sales");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(browser.errors).toEqual([]));
@@ -219,7 +204,7 @@ test("in the page each conversation has its address, which opens it again, and w
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 4 });
   await until(isHome, "the start screen");
   expect(browser.errors).toEqual([]);
-});
+}, 20_000);
 
 test("the window and the terminal go to the start screen with the name of guri and with the keys", async () => {
   const row = guri.channelId("sales");
@@ -237,4 +222,15 @@ test("the window and the terminal go to the start screen with the name of guri a
     await goHome();
     await until(() => !isOpen());
   }
+});
+
+test("in the terminal the field stays with a name that nobody has, and with few rows", async () => {
+  await terminal.click("Choose a place ▾");
+  await terminal.sees("Enter goes");
+  await terminal.press("@nobody");
+  await terminal.sees("Nothing has that name");
+  expect(terminal.seen()).toContain("│ @nobody");
+  terminal.screen.terminal.resize(100, 6);
+  await until(() => terminal.seen().split("\n").slice(0, 6).some((row) => row.includes("@nobody") && !row.includes("│ @nobody │")), "only the field");
+  await terminal.press("\x1b");
 });

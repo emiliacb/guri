@@ -86,8 +86,54 @@ test("what is newer in the computer is not written over, and nothing is deleted"
   other.put("older", "what was here before", 1_000_000);
   other.put("only here", "kept");
   other.put("folder", "a file where the copy has a folder", 3_000_000);
-  expect((await other.back(who)).kept).toEqual(["changed", "folder/in"]);
+  expect((await other.back(who)).kept).toEqual([{ path: "folder", as: "folder (old)" }, { path: "changed", as: "changed (old)" }]);
   expect([other.read("changed"), other.read("older"), other.read("only here")]).toEqual(["written here after", "from the copy", "kept"]);
+  expect([other.read("changed (old)"), other.read("folder (old)/in")]).toEqual(["from the copy", "inside"]);
+  await other.copy(who);
+  const last = next();
+  await last.back(who);
+  expect(["changed", "changed (old)", "folder (old)/in"].map(last.read)).toEqual(["written here after", "from the copy", "inside"]);
+});
+
+test("the old file takes a name that is free and fits, keeps its extension, and is not left twice when a return is done again", async () => {
+  const { first, next } = await start();
+  const long = `${"ñ".repeat(125)}.md`;
+  const names = ["notes.md", long, ".env", "same.txt"];
+  for (const name of names) first.put(name, `old ${name}`, 1_000_000);
+  first.put("z", "x".repeat(3_000));
+  await first.copy(who);
+  const other = next();
+  for (const name of names) other.put(name, name === "same.txt" ? `old ${name}` : "new");
+  other.put("notes (old).md", "of the agent");
+  bucket.fail = { method: "GET", match: "/packs/", after: 3, kind: "500" };
+  await expect(other.back(who)).rejects.toThrow();
+  bucket.fail = undefined;
+  const { kept, more } = await other.back(who);
+  const beside = `${"ñ".repeat(123)} (old).md`;
+  expect(kept.length + more).toBe(3);
+  expect(["notes (old 2).md", beside, ".env (old)"].map(other.read)).toEqual(["notes.md", long, ".env"].map((name) => `old ${name}`));
+  expect([other.read("notes.md"), other.read("notes (old).md")]).toEqual(["new", "of the agent"]);
+  expect(readdirSync(other.home).filter((name) => name.includes("(old"))).toHaveLength(4);
+});
+
+test("an old file does not take the name of another one of the copy, nor of one that was cut to the same", async () => {
+  const { first, next } = await start();
+  const long = ["1", "2"].map((end) => `${"n".repeat(250)}${end}`);
+  const old = { notes: "old notes", "folder/in": "in folder", "folder (old)/in": "in its own", [long[0]]: "text 1", [long[1]]: "text 2" };
+  for (const [name, text] of Object.entries(old)) first.put(name, text, 1_000_000);
+  first.put("notes (old)", "its own", 2_000_000); // later and newer, so it comes after and would be written over an older one
+  await first.copy(who);
+  const other = next();
+  for (const name of ["notes", "folder", ...long]) other.put(name, "new");
+  bucket.fail = { method: "GET", match: "/packs/", kind: "500" };
+  await expect(other.back(who)).rejects.toThrow();
+  bucket.fail = undefined;
+  await other.back(who);
+  expect(["notes", "folder", ...long].map(other.read)).toEqual(["new", "new", "new", "new"]);
+  expect(["notes (old)", "notes (old 2)"].map(other.read)).toEqual(["its own", "old notes"]);
+  expect(["folder (old)/in", "folder (old 2)/in"].map(other.read)).toEqual(["in its own", "in folder"]);
+  const cut = readdirSync(other.home).filter((name) => name.startsWith("nnn") && name.includes("(old"));
+  expect(cut.map(other.read).sort()).toEqual(["text 1", "text 2"]);
 });
 
 test("what is written while a file is coming stays", async () => {
@@ -98,8 +144,8 @@ test("what is written while a file is coming stays", async () => {
   const writes = 'const disk = require("node:fs"); const get = fetch; let parts = 0; globalThis.fetch = (url, options) => { const name = String(url).includes("/packs/") && { 1: "a", 3: "b" }[++parts]; if (name) disk.writeFileSync(process.env.HOME + "/" + name, "written meanwhile"); return get(url, options); };\n';
   const other = computer(dir, { first: writes });
   other.put("a", "what was here before", 1_000_000);
-  expect((await other.back(who)).kept).toEqual(["a", "b"]);
-  expect([other.read("a"), other.read("b")]).toEqual(["written meanwhile", "written meanwhile"]);
+  await other.back(who);
+  for (const name of ["a", "b"]) expect([other.read(name), other.read(`${name} (old)`)]).toEqual(["written meanwhile", "from the copy. ".repeat(100)]);
 });
 
 test("what changes while it is read is read again, with the programs stopped", async () => {
@@ -149,8 +195,9 @@ test("nothing is written through a link of the computer, also when it points out
   const out = newFolder();
   const other = next();
   symlinkSync(out, join(other.home, "folder"));
-  expect((await other.back(who)).kept).toEqual(["folder/deep/more", "folder/in"]);
+  expect((await other.back(who)).kept).toEqual([{ path: "folder", as: "folder (old)" }]);
   expect(readdirSync(out)).toEqual([]);
+  expect(other.read("folder (old)/deep/more")).toBe("inside");
 });
 
 test("a return that was ended with a read only file half made can be done again", async () => {
@@ -206,15 +253,17 @@ test("a computer that does not reach the bucket is copied through the gateway, w
   expect((await first.copy(who)).id).toBeString();
   expect(await first.copy(who)).toBeUndefined();
   const second = computer(dir, { url: "" });
-  for (const name of ["one", "two"]) second.put(name, "newer here");
+  second.put("one", `${long}one`, statSync(join(first.home, "one")).mtimeMs / 1_000); // as a return that failed later leaves it
   await second.back(who);
+  const handed = second.said.map((said) => JSON.parse(said)).filter(({ what }) => what === "hand").length;
   await second.back(who); // as each closing does
   expect(existsSync(join(second.home, ".guri-files", "in"))).toBe(false);
-  expect([second.read("one"), second.said.filter((said) => said.includes('"hand"')).length]).toEqual(["newer here", 2]); // the index each time
+  expect([second.read("one"), second.read("two")]).toEqual([`${long}one`, `${long}two`]);
   const third = computer(dir, { url: "" });
   await third.back(who);
   expect([third.read("one"), third.read("two")]).toEqual([`${long}one`, `${long}two`]);
   expect(existsSync(join(third.home, ".guri-files", "in"))).toBe(false);
+  expect(third.said.filter((said) => said.includes('"hand"')).length).toBeGreaterThan(handed);
   expect(third.said.join()).not.toContain("http");
 });
 

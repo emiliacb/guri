@@ -1,6 +1,8 @@
 /** Who is in each channel that is not a private conversation: a person gets in alone or is added by another one, and leaves or is taken out. */
 import { Fatal } from "./db.js";
 
+/** What seen.joined has for who made a channel. */
+export const MADE = -1;
 const above = (path) => path.slice(0, path.lastIndexOf("/"));
 
 /** @param {import("./guri.js").Guri} guri */
@@ -12,10 +14,17 @@ export function createMembers(guri) {
 
   const takesOut = (person, name, by) => name === person || guri.people.isUnder(person, name) || (by === person && guri.can({ person }, "member"));
 
-  /** Throws if one of those channels would be left with nobody who can read it: nobody could get into it again. */
+  /** Whether nobody else is left in a channel. In a private one a guest does not count, because they add nobody. */
+  const isAlone = (name, path) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && !(guri.isPrivate(path) && guri.people.isGuest(other.name)) && guri.isIn(other.name, path));
+  /** Whether a person can add others to a private channel. The only one who is left there can: nobody else could get into it again. */
+  /** Whose a channel is that is only of one person, so nobody adds others to it. */
+  const onlyOf = (path) => Object.entries(guri.config.channels).find(([top, { only }]) => only && `${path}/`.startsWith(`${top}/`))?.[1].only;
+  const opens = (person, path) => !onlyOf(path) && guri.isIn(person, path) && (guri.can({ person }, "admin") || isAlone(person, path)
+    || guri.sql("SELECT 1 FROM seen WHERE agent = ? AND channel = ? AND joined = ?", person, guri.channelId(path), MADE).length > 0);
+
+  /** Throws if one of those channels would be left with nobody who can add people to it. */
   function checkLast(name, paths, why) {
-    const isAlone = (path) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && guri.isIn(other.name, path));
-    const last = paths.find((path) => (guri.isPrivate(path) || (guri.sealed && !guri.byItself(path))) && isAlone(path));
+    const last = paths.find((path) => (guri.isPrivate(path) || (guri.sealed && !guri.byItself(path))) && isAlone(name, path));
     if (last) throw new Fatal(why(last), 409);
   }
 
@@ -23,7 +32,7 @@ export function createMembers(guri) {
   const say = (channel, author, person, text, more) => guri.dispatch({ channel, author, content: { text, system: true, by: person, ...more, ...(author !== person && { sent: true }) } });
 
   return {
-    /** What says for a path and who looks whether each person is in it, by their name, as isIn(), and which of them they can take out, who looks among them. Of a private one it only has the ones who are, because nobody can add another. */
+    /** What says for a path and who looks whether each person is in it, by their name, as isIn(), and which of them they can take out, who looks among them. It only has who is not there if who looks can add them. */
     rows(me) {
       const joined = Map.groupBy(guri.sql("SELECT s.agent, c.path, m.content ->> '$.by' AS by FROM seen s JOIN channels c ON c.id = s.channel LEFT JOIN messages m ON m.id = s.joined AND s.joined > 1 WHERE s.joined"), ({ path }) => path);
       const people = guri.agents().filter(({ name, model }) => !model && !isGone(name)).map(({ name }) => name);
@@ -32,10 +41,16 @@ export function createMembers(guri) {
       const rowIn = (name, path) => joined.get(path)?.find(({ agent }) => agent === name);
       const isBelow = (path) => path.includes("/") && !guri.fenced(path);
       const isIn = (name, path) => Boolean(rowIn(name, path)) || (isBelow(path) && isIn(name, above(path)));
-      return (path) => guri.pair(path) ? {} : {
-        people: Object.fromEntries(people.map((name) => [name, isIn(name, path)]).filter(([name, is]) => is || (!guri.isPrivate(path) && adds(name)))),
-        takes: people.filter((name) => rowIn(name, path) && !(isBelow(path) && isIn(name, above(path))) && takesOut(me, name, rowIn(name, path).by)),
-        private: guri.isPrivate(path) || undefined,
+      const isShut = (name, path) => path.includes("/") && ((guri.isPrivate(above(path)) && !isIn(name, above(path))) || isShut(name, above(path)));
+      return (path) => {
+        if (guri.pair(path)) return {};
+        const isPrivate = guri.isPrivate(path);
+        const canAdd = !isPrivate || opens(me, path);
+        return {
+          people: Object.fromEntries(people.map((name) => [name, isIn(name, path)]).filter(([name, is]) => is || (canAdd && adds(name) && !isShut(name, path)))),
+          takes: people.filter((name) => rowIn(name, path) && !(isBelow(path) && isIn(name, above(path))) && takesOut(me, name, rowIn(name, path).by)),
+          private: isPrivate || undefined,
+        };
       };
     },
 
@@ -47,7 +62,8 @@ export function createMembers(guri) {
       if (agent.model) throw new Fatal(`${name} is an agent: choose what it gets there`, 400);
       if (guri.people.isGuest(name) && (by !== person || !guri.can({ person }, "admin"))) throw new Fatal(`${name} is a guest: only an admin adds them to a channel, in its options or in the settings`, 403);
       if (guri.isIn(name, path)) return `${name} is in ${path} already.`;
-      guri.join(path, name);
+      if (guri.isPrivate(path) && !guri.pair(path) && (by !== person || !opens(person, path))) throw new Fatal(by === person ? `#${path} is private: only who made it, or an admin who is in it, adds people` : "in a private channel only a person can add somebody, in its options", 403);
+      guri.join(path, name, true);
       const { id } = say(channel, by, person, `${by} added ${name}.`, { added: name });
       guri.sql("UPDATE seen SET joined = ? WHERE agent = ? AND channel = ?", id, name, channel);
       guri.onSettings();
@@ -57,16 +73,15 @@ export function createMembers(guri) {
     /** Takes a person out of every channel, together with the change that asks for it. Their private conversations and the channels that are only theirs stay. */
     leaveAll(name, save) {
       const theirs = Object.entries(guri.config.channels).filter(([, { only }]) => only === name).map(([path]) => path);
-      const gone = guri.channelRows().filter(({ path }) => !guri.pair(path) && !theirs.some((top) => `${path}/`.startsWith(`${top}/`)) && guri.isIn(name, path));
+      const gone = guri.channelRows().filter(({ path }) => !guri.pair(path) && onlyOf(path) !== name && guri.isIn(name, path));
       checkLast(name, gone.map(({ path }) => path), (last) => {
-        const [says, asks] = guri.isPrivate(last) ? ["The owner can ask an agent to open it to others", "Ask the owner to open it to others"] : ["They have to add somebody to it", "Add somebody to it"];
-        guri.onNotice(undefined, `You are the only one who reads #${last}. ${asks}, or nobody can read it without you`, name);
-        return `${name} is the only one who reads a private channel, and a guest leaves all of theirs. ${says} first`; // its name is not for who asks
+        guri.onNotice(undefined, `You are the only one in #${last} who is not a guest. Add somebody to it, or nobody can add people to it without you`, name);
+        return `${name} is the only one in a private channel who is not a guest, and a guest leaves all of theirs. They have to add somebody to it first`; // its name is not for who asks
       });
       guri.locks.together(() => {
         guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel NOT IN (SELECT c.id FROM channels c JOIN json_each(?) t ON c.path = t.value OR substr(c.path, 1, length(t.value) + 1) = t.value || '/')", name, JSON.stringify(theirs));
         if (guri.sealed) guri.locks.leave(name);
-        guri.offers.leave(name, gone.map(({ id }) => id));
+        guri.offers.leave(name, guri.channelRows().filter(({ id, path }) => gone.some((one) => one.id === id) || guri.pair(path)?.some((one) => one.name === name)).map(({ id }) => id));
         save();
       });
     },
@@ -80,7 +95,7 @@ export function createMembers(guri) {
       if (isInAbove(name, path)) throw new Fatal(`${name} is there because of #${above(path)}, which is the one to leave`, 409);
       const isApart = (one) => one !== path && (guri.fenced(one) || isApart(above(one)));
       const gone = guri.channelRows().filter((one) => `${one.path}/`.startsWith(`${path}/`) && !isApart(one.path));
-      checkLast(name, gone.map((one) => one.path), (last) => `${name} is the last one who can read #${last}: nobody could get into it again`);
+      checkLast(name, gone.map((one) => one.path), (last) => `${name} is the last one in #${last} who is not a guest: nobody could add people to it again`);
       guri.locks.together(() => {
         for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
         if (guri.sealed) guri.locks.leave(name);
@@ -96,8 +111,8 @@ export function createMembers(guri) {
 /** The paths of who is in a channel, which createPaths() adds to the others with what it knows of who asks. */
 export const membersPaths = (guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }) => ({
   "PUT /channels/:channel/members/:name": {
-    by: "member bot", params: ["channel", "name?"], help: "get into a channel, or add another person to one that you are in and that is not private. Only an admin adds a guest",
-    call: "{channel, name?}: gets the person into a channel and moves their screen to it. With name it adds another person to it, only when who asks wants that.",
+    by: "member bot", params: ["channel", "name?"], help: "get into a channel, or add another person to one that you are in. To a private one only who made it or an admin does, and only an admin adds a guest",
+    call: "{channel, name?}: gets the person into a channel and moves their screen to it. With name it adds another person to it, only when who asks wants that, and never to a private one.",
     run({ channel, name }, who) {
       if (name && nameOf(name) !== who.person) return guri.members.add(channelOf(channel, who), nameOf(name), { person: personOf(who), by: actorOf(who) });
       checkScreen(who);

@@ -33,7 +33,7 @@ beforeEach(() => {
   };
   sides = createSidebars({
     app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
-    pages: { add: say("new page"), naming: () => naming, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
+    pages: { add: say("new page"), naming: () => naming, run() {} }, mine: () => [[{ title: "Log out", run() {} }]],
   });
 });
 const titles = (where = "left") => sides.sidebar(where, true).rows.map(({ title }) => title);
@@ -271,7 +271,7 @@ test("the options of the conversation on the screen are of no side", () => {
 test("a sidebar can be left without anything, and then it offers what is hidden", () => {
   run("right", "part agents", "Hide");
   expect([sides.sidebar("right").rows, sides.parts.door("right").flat().map(({ title }) => title)]).toEqual([[], ["Show Activity", "Put all as at first"]]);
-  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+  expect(sides.options("left", "me").flat().map(({ title }) => title)).toEqual(["Log out"]);
 });
 
 test("a part that is alone in its sidebar has no title and is not folded, and its first line has its menu", async () => {
@@ -345,6 +345,29 @@ test("a new page is asked for from both forms, and a link shows only its field",
   naming = undefined;
   run("left", "part GET /wiki", "To the right sidebar");
   expect(add("right")).toBe(1);
+});
+
+test("Favorites does not count for the menu or the keys while it is empty and not seen", async () => {
+  me = { name: "emilia", sidebars: { favorites: [] } };
+  const all = "Board Wiki Notes Channels Direct messages";
+  const titled = () => sides.sidebar("left").groups.filter((group) => group.titled).map(({ front }) => front);
+  expect(sides.parts.options("channels").flat().map(({ title }) => title)).not.toContain("Together with Favorites");
+  for (const [part, title, lists] of [["channels", "Move up", ["direct"]], ["channels", "Move down", ["channels", "direct"]], ["GET /notes", "Move down", ["GET /notes", "channels", "direct"]]]) {
+    run("left", `part ${part}`, title);
+    await Bun.sleep(0);
+    expect([title, heads("left"), titled()]).toEqual([title, all, lists]);
+  }
+  sides.parts.take("channels");
+  expect(heads("left")).toBe(all);
+  expect(sides.parts.step("up")).toBe("above Notes in the left sidebar");
+  sides.parts.leave(true);
+  me = { name: "emilia", sidebars: { favorites: [] } };
+  sides.parts.take("GET /wiki"); // it can be a favorite
+  expect(heads("left")).toContain("Favorites");
+  while (sides.parts.step("down") !== "above Favorites in the left sidebar");
+  sides.parts.leave();
+  await Bun.sleep(0);
+  expect([heads("left"), titled()]).toEqual(["Board Notes Wiki Channels Direct messages", ["GET /wiki", "channels", "direct"]]);
 });
 
 test("Favorites says that it is empty only where the person took it", () => {

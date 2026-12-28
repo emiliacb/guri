@@ -143,7 +143,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
     hand.settle();
     if (isElsewhere) scroller.scrollTop = tops.get(roots[0]) ?? Math.min(scroller.scrollTop, stage.partOf("channels")?.y.to ?? 0);
     if (says.textContent !== (shown.left.says || shown.right.says)) says.textContent = shown.left.says || shown.right.says;
-    navs.left.querySelector(".me")?.classList.toggle("chosen", shown.left.rows[shown.left.chosen]?.apart === "me");
+    for (const [selector, apart] of [[".me", "me"], [".go-settings", "settings"]]) navs.left.querySelector(selector)?.classList.toggle("chosen", shown.left.rows[shown.left.chosen]?.apart === apart);
     if (Object.values(shown).some(({ isShort }) => isShort)) requestAnimationFrame(more); // what there is may not fill a tall screen
     attendField();
   }

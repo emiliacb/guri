@@ -3,7 +3,7 @@ import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
-import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle, until } from "../setup.js";
+import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
 
 const dir = createData();
 const copy = join(dir, "chat.before.db");
@@ -192,7 +192,7 @@ test("the key of a channel changes when a person leaves it, and nobody leaves on
   const trips = (await emilia.ask("POST /channels", { channel: "trips" })).join;
   guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, trips: { bots: [] } } });
   const leaving = (one, name) => one.ask(`DELETE /channels/${trips}/members/${name}`);
-  await expect(leaving(emilia, "emilia")).rejects.toThrow("the last one who can read #trips");
+  await expect(leaving(emilia, "emilia")).rejects.toThrow("the last one in #trips");
   await emilia.ask(`PUT /channels/${trips}/members/ana`);
   const had = Buffer.from(guri.locks.open.get(trips));
   expect(guri.locks.rowOf("ana").keys[trips]).toBeDefined();
@@ -217,6 +217,23 @@ test("a guest who leaves a channel keeps the keys of their private conversations
   expect([guri.isIn("ana", "ana/emilia"), guri.locks.rowOf("ana").keys[root] !== undefined, guri.locks.rowOf("ana").keys[guri.channelId("trips")]]).toEqual([false, true, undefined]);
   await emilia.ask("PUT /agents/ana/role", { role: "member" });
   expect(guri.isIn("ana", "ana/emilia")).toBe(true);
+});
+
+test("who becomes a guest while a conversation of theirs is closed does, and what they said yes to there does not count after", async () => {
+  await invite("bea", "the password of bea");
+  const channel = guri.enter("@bea", "ana");
+  for (const author of ["ana", "bea"]) guri.save({ channel, author, content: { hears: "task-finder", on: true } });
+  guri.send("the ropes", { channel, author: "ana" });
+  guri.save({ ...guri.find("c.id = ?", channel).at(-1), content: { text: "the ropes", offer: { to: "ana", goal: "g", plugin: "task-finder" } } });
+  reopen();
+  await emilia.ask("GET /channels");
+  expect(guri.find("c.id = ?", channel).at(-1).content.closed).toBeTruthy();
+  await emilia.ask("PUT /agents/bea/role", { role: "guest" });
+  expect(guri.people.isGuest("bea")).toBe(true);
+  await emilia.ask("PUT /agents/bea/role", { role: "member" });
+  await ana.ask("GET /channels");
+  expect(guri.find("c.id = ?", channel).at(-1).content.offer).toMatchObject({ to: "ana" });
+  expect(guri.offers.of(channel)[0]).toMatchObject({ people: ["ana", "bea"], on: ["ana"] });
 });
 
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
