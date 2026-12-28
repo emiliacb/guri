@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, emptyText, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { openedNodes } from "./chats.js";
@@ -90,7 +90,7 @@ function emptyNode(app) {
   const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), about && text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (app.isOpenRow) return page(undefined, "Nothing was written yet", "");
-  if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`);
+  if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), emptyText(app, progress));
   if (who) return page(avatar(app, who, 34), name.slice(1), "", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
