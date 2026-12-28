@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, arrowOf, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -14,10 +14,10 @@ import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, imagePaths, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
-import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, quoteRow } from "./message.js";
 import { createMouse } from "./mouse.js";
+import { openWorkspaces } from "./open.js";
 import { nameOf } from "./pressed.js";
 import { pressesOf } from "./presses.js";
 import { recentRows } from "./recent.js";
@@ -27,7 +27,7 @@ import { sidebarRows } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 import { threadRows } from "./thread.js";
 import { createUndo, hintsNow } from "./undo.js";
-import { barRow } from "./workspaces.js";
+import { createRow } from "./workspaces.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
@@ -35,7 +35,6 @@ const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
-const LEAVE_MS = 1_000; // for the gateways to close their sessions
 const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
@@ -46,89 +45,10 @@ const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
-/**
- * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, saveDownload, goOut, openTerminal, state, saved and save
- * @returns {Promise<() => void>} closes the screen
- */
-export async function open({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, state, saved, save }) {
-  const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
-  state.open ??= new Map(); // by address, each workspace that was opened: its `app`, with its session
-  state.address ??= unix ? workspaces.front()?.address ?? unix : url;
-  let stop = () => {};
-  let closed = false;
+/** @param {object} host what openUi() gives */
+export const open = (host) => openWorkspaces(host, openScreen);
 
-  /** A session was closed. With the one in front the terminal closes, and all the others too. */
-  async function ended(address) {
-    if (address !== state.address) return void state.open.delete(address);
-    const others = [...state.open].filter(([other]) => other !== address).map(([, { app }]) => app.quit());
-    await Promise.race([Promise.allSettled(others), Bun.sleep(LEAVE_MS)]);
-    process.exit(0);
-  }
-
-  /** Asks who the person is there, unless they are in already. @returns {Promise<any>} nothing if there is no terminal to draw on */
-  async function enter(address) {
-    const known = state.open.get(address);
-    if (known) {
-      if (known.createApp !== createApp) known.app = ready(await known.app.replace(createApp)); // ui.js changed
-      known.createApp = createApp;
-      return known.app;
-    }
-    const where = address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
-    const app = ready(createApp(where, { state: {}, quit: () => ended(address) }));
-    const terminal = openTerminal();
-    const { name: title = address } = workspaces.list().find((one) => one.address === address) ?? {};
-    if (workspaces.list().length > 1) console.log(`Log in to ${clean(title)}`); // so nobody writes the password of another one
-    try {
-      await login(terminal, app, where);
-      if (!process.stdin.isTTY || !process.stdout.isTTY) return void await chat(app, terminal.ask);
-    } finally { terminal.close(); }
-    const { name } = await app.call("GET /health");
-    workspaces.put({ name: name ?? workspaces.list().find((one) => one.address === address)?.name ?? (unix === address ? "This computer" : new URL(address).host), address, person: app.state.person });
-    state.open.set(address, { app, createApp });
-    return app;
-  }
-
-  async function show(app) {
-    if (unix) workspaces.toFront(state.address); // with --url the next time opens the one of always
-    stop = await openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, address: state.address, workspaces, go });
-    if (closed) stop();
-  }
-
-  /** Puts another workspace in front. If the person cannot get in, the one that was there comes back. */
-  async function go(address) {
-    if (address === state.address) return;
-    stop();
-    const { app } = state.open.get(state.address);
-    const { name } = workspaces.list().find((one) => one.address === state.address);
-    app.look(false); // or what arrives there would be taken as seen
-    Object.assign(app, { onChange() {}, onStartOver() {}, onNotify: ({ title, ...one }) => process.stdout.write(alertOf({ ...one, title: `${name}: ${title}` })) });
-    let next;
-    try { next = await enter(address); } catch ({ message }) { state.open.get(state.address).app.state.notice = message; }
-    if (next) state.address = address;
-    await show(state.open.get(state.address).app);
-  }
-
-  /** The one that was in front the last time can be away, and then it is the one of this computer. */
-  async function enterFirst() {
-    try { return await enter(state.address); } catch (error) {
-      if (!error.away || !unix || state.address === unix) throw error;
-      state.address = unix;
-      const app = await enter(unix);
-      if (app) app.state.notice = error.message;
-      return app;
-    }
-  }
-
-  const first = await enterFirst();
-  if (!first) return () => {};
-  await show(first);
-  return () => {
-    closed = true;
-    stop();
-  };
-}
-
-function openScreen(app, attach, { saved, save, image, saveDownload, address, workspaces, go }) {
+function openScreen(app, attach, { saved, save, image, saveDownload, workspaces }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -183,6 +103,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
+    mine: () => rail.mine(),
+    above: { isThere: () => rail.isThere(), hasKeys: () => rail.hasKeys(), leave: () => rail.leave(), enter: () => rail.enter() },
     readPicture(written) {
       const [path] = imagePaths(written);
       if (!path) throw new Error("there is no image there");
@@ -218,10 +140,16 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
   /** Whether the person has the conversation of this terminal in front, and not its settings. One that does not say it has them while they write. */
   const isFocused = () => !settings.isOpen() && (state.focus.known ? state.focus.on : Date.now() - state.focus.typed < IDLE_MS);
 
-  const others = workspaces.list();
-  const above = others.length > 1 ? 1 : 0; // the row of the workspaces, which is over all the rest
+  const rail = createRow({ ...workspaces, offer: (options) => navigation.offer(options) });
+  let above = rail.isThere() ? 1 : 0; // the row of the workspaces, which is over all the rest
   const tall = () => (stdout.rows || 24) - above;
-  const bar = above ? barRow(others, address, go) : undefined;
+  /** There can be another one, or one less. */
+  function refreshRow() {
+    rail.refresh();
+    if (above === Number(rail.isThere())) return redraw();
+    above = 1 - above;
+    onResize();
+  }
 
   /** Writes the rows that changed, with the selection over them. */
   function show() {
@@ -231,7 +159,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
     const over = (i) => sides.map(({ column, rows: side }) => i < side.length ? `\x1b[0m\x1b[${column}G${side[i]}` : "").join("");
     const rows = shown.rows.map((row, i) => (left ? `\x1b[${left + 1}G` : "") + row + over(i));
     for (const { row, start, text } of parts) if (text) rows[row] += `\x1b[${row + 1 + above};${left + start + 1}H${paint(7, text)}`;
-    if (bar) rows.unshift(short(textOf(bar), stdout.columns || 80));
+    if (above) rows.unshift(rail.draw(stdout.columns || 80));
     const changes = rows.map((row, i) => row === drawn[i] ? "" : `\x1b[${i + 1};1H\x1b[0m\x1b[2K${row}\x1b[0m`).join("");
 
     drawn = rows;
@@ -463,7 +391,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
       hits.push(...column.hits);
     }
     if (view) hits.unshift(...[{ from: 0, to: width, wheel: (step) => { places.center.top += step; } }, ...areasAt(view, width, places.center)].map((one) => ({ ...one, top: 1, bottom: 1 + room, from: left + one.from, to: left + one.to, ...(one.wheel && { wheel: (step) => one.wheel(step * WHEEL_ROWS) }) })));
-    const cursor = focused || small || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + under + 2 + above + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    const cursor = focused || small || rail.hasKeys() || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + under + 2 + above + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, texts, sides, left, cursor };
     show();
   }
@@ -534,7 +462,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
       else if (!button && !page) return NEWLINE; // Shift+Enter, Alt+Enter or Ctrl+J
       if (page) ((rows) => scrollBeside(center, rows) ? redraw() : scroll(rows))((page === "5" ? 1 : -1) * Math.floor((stdout.rows || 24) / 2));
       else if (button === "64" || button === "65") wheel(button === "64" ? -1 : 1, Number(x), Number(y) - above);
-      else if (button && bar && Number(y) === 1) kind === "M" && button === "0" && hitsOf([bar]).find(({ from, to }) => x > from && x <= to)?.run();
+      else if (button && above && Number(y) === 1) kind === "M" && button === "0" && rail.click(Number(x));
       else if (button) mouse(Number(button), Number(x), Number(y) - above, kind === "m");
       return "";
     });
@@ -560,7 +488,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
         for (const one of (hasInput() && !focusedSide()) || part < " " ? [part] : part) { // the first letter can open a field for the others, and a sidebar takes one key at a time
           followSmall();
           const key = nameOf(one);
-          if (above && others[/^alt\+([1-9])$/.exec(key)?.[1] - 1]) go(others[key.at(-1) - 1].address);
+          const shortcut = navigation.shortcuts.read(key);
+          if ((shortcut === undefined && rail.goTo(key)) || (rail.hasKeys() && rail.press(shortcut ?? key))) redraw();
           else if (key === "ctrl+r" && app.link) app.retry();
           else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
           else if (small) typeSmall(one);
@@ -571,6 +500,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
   }
   const onResize = () => { selection.clear(); drawn = []; stdout.write("\x1b[2J"); redraw(); };
   const leave = () => stdout.write(LEAVE);
+  const close = () => process.exit(0); // the session stays for the next time
 
   if (state.draft) editor.write(state.draft);
   stdout.write(ENTER);
@@ -584,7 +514,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
     if (navigation.asking()) history.shift(); // a secret
     state.history = [...history];
   });
-  editor.on("close", app.quit); // Ctrl+C and Ctrl+D
+  editor.on("close", close); // Ctrl+C and Ctrl+D
   editor.on("SIGTSTP", () => {});
   keys.on("keypress", redraw);
   stdin.setRawMode(true);
@@ -603,18 +533,18 @@ function openScreen(app, attach, { saved, save, image, saveDownload, address, wo
   };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
-  return () => {
+  return { redraw: refreshRow, stop() {
     if (closed) return;
     closed = true;
     state.draft = navigation.asking() ? "" : editor.line;
     clearInterval(timer);
     undo.stop();
-    editor.off("close", app.quit);
+    editor.off("close", close);
     editor.close();
     stdin.off("data", onData);
     stdout.off("resize", onResize);
     process.off("exit", leave);
     console.error = logError;
     leave();
-  };
+  } };
 }

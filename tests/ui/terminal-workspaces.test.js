@@ -1,6 +1,6 @@
 /** Changing between two gateways in the terminal. */
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SOCKET } from "../../src/server.js";
 import { createTerminal, plain } from "../terminal.js";
@@ -9,16 +9,29 @@ import { PASSWORD, createData, createGateway, until } from "../setup.js";
 const [one, two] = [createGateway(createData()), createGateway(createData())];
 one.create("sales", "emilia");
 two.create("garden", "emilia");
+const three = createGateway(createData());
+three.create("kitchen", "emilia");
 const list = [{ name: "Home", address: join(one.dir, SOCKET) }, { name: "Office", address: two.url }];
 writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list }));
 const terminal = createTerminal(one);
 const { click, open, press, sees, seen } = terminal;
+const top = () => seen().split("\n")[0].trim();
+const kept = () => JSON.parse(readFileSync(terminal.keychain, "utf8")).map(([place]) => place);
+const asks = (text) => until(() => plain(terminal.output).includes(text), () => `${text} in:\n${plain(terminal.output).slice(-600)}`);
+/** Closes it with Ctrl+C and opens it again. */
+async function reopen() {
+  if (terminal.screen.exitCode === null) terminal.screen.terminal.write("\x03");
+  expect(await terminal.screen.exited).toBe(0);
+  terminal.output = "";
+  terminal.rows.clear();
+}
 
 setDefaultTimeout(20_000);
 afterAll(() => {
   terminal.screen?.kill();
   one.close();
   two.close();
+  three.close();
 });
 
 test("the row on top has both, and Alt with a number or a click goes to one", async () => {
@@ -43,21 +56,76 @@ test("the row on top has both, and Alt with a number or a click goes to one", as
   await until(() => seen().split("\n")[1].includes("#sales"), () => `#sales open in:\n${seen()}`);
 });
 
+test("the row takes the keys: the arrows choose, Enter opens and Escape gives them back", async () => {
+  await press("\x05\x15", "\x0c"); // Ctrl+L
+  await sees("Workspaces");
+  await press("\x1b[C", "\r");
+  await sees("#garden");
+  await press("\x0c", "\x1b", "typed");
+  await sees("typed");
+  await press("\x05\x15", "\x1b[Z"); // Shift+Tab goes to the part before the text
+  await sees("Workspaces");
+  await press("\t", "again");
+  await sees("again");
+  await press("\x05\x15");
+  await click("Home");
+  await sees("#sales");
+});
+
+test("a dot says that there is something new in the other one", async () => {
+  expect(top()).toBe("1 Home   2 Office");
+  two.send("@emilia look", { channel: two.enter("garden", "ana", true), author: "ana" });
+  await until(() => /2 Office \S/.test(top()), () => top());
+});
+
+test("Ctrl+C keeps the sessions, each one by its address, and the next time nobody asks for a password", async () => {
+  expect(kept().toSorted()).toEqual([join(one.dir, SOCKET), two.url].map((address) => `guri tui ${address}`).toSorted());
+  await reopen();
+  terminal.launch();
+  await sees("#sales");
+  await until(() => /2 Office \S/.test(top()), "the other one is in too");
+  expect(plain(terminal.output)).not.toContain("Password");
+});
+
+test("one is added by its address, going back leaves everything as it was, and leaving closes its session", async () => {
+  const choose = async (text) => { await press("\x0c", "\x0f"); await sees("Leave this workspace"); await click(text); }; // Ctrl+O
+  await choose("Add a workspace");
+  await asks("The address of a guri");
+  terminal.output = "";
+  await press("\r");
+  await sees("#sales");
+  await choose("Add a workspace");
+  await asks("The address of a guri");
+  await press(`${three.url}\r`);
+  await asks("Username");
+  await press("emilia\r");
+  await asks("Password");
+  await press(`${PASSWORD}\r`);
+  await sees("#kitchen");
+  expect(top()).toMatch(/^1 Home .*3 127/);
+  expect(three.sql("SELECT * FROM sessions")).toHaveLength(1);
+  await choose("Leave this workspace");
+  await click("Leave", { after: "Leave this workspace" }).catch(() => press("\r"));
+  await sees("#sales");
+  await until(() => !top().includes("3 "), () => top());
+  expect(three.sql("SELECT * FROM sessions")).toHaveLength(0);
+  expect(kept().join()).not.toContain(three.url);
+});
+
 test("a session that ends in the one that is not in front does not close the terminal", async () => {
   two.sessions.close("emilia", {});
-  await Bun.sleep(1_500); // it tries again after one second
+  await until(() => !kept().join().includes(two.url), "it forgets that session");
   expect(terminal.screen.exitCode).toBeNull();
   await press("still here");
   await sees("still here");
 });
 
 test("when the one of the last time is away, it opens the one of this computer", async () => {
-  terminal.screen.kill();
-  await terminal.screen.exited;
+  await press("\x05\x15");
+  await reopen();
   const address = "http://127.0.0.1:1";
   writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Gone", address }], front: { tui: address } }));
-  terminal.output = "";
-  terminal.rows.clear();
-  await open();
+  terminal.launch();
+  await sees("#sales");
   await sees("could not reach");
 });

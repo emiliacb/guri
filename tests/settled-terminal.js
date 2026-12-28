@@ -1,5 +1,19 @@
 /** What the program of the terminal loads first in a test: after what is typed it says how much of it is done, in a sequence that no terminal shows. */
 import "./settled.js";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+/** The keychain of a test is a file of its folder, so the next time that the program opens has it, or else it is only in memory. The one of the person is never touched. */
+const path = process.env.GURI_TEST_KEYCHAIN;
+const kept = new Map(path && existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : []);
+const placeOf = ({ service, name }) => `${service} ${name}`;
+const save = () => { if (path) writeFileSync(path, JSON.stringify([...kept])); };
+const secrets = {
+  get: async (place) => kept.get(placeOf(place)) ?? null,
+  set: async ({ value, ...place }) => { kept.set(placeOf(place), value); save(); },
+  delete: async (place) => { const was = kept.delete(placeOf(place)); save(); return was; },
+};
+Bun.secrets = secrets;
+if (Bun.secrets !== secrets) throw new Error("the program would use the keychain of the person");
 
 const { stdin, stdout } = process;
 const { emit } = stdin;

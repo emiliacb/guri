@@ -22,6 +22,8 @@ export const KEYS = {
     { name: "part-before", keys: "shift+tab", does: "goes to the part before", terminal: true },
     { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar" },
     { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true, fixed: true },
+    { name: "workspaces", keys: "main+l", does: "goes to the row of the workspaces", terminal: true },
+    { keys: "alt+1 … alt+9", does: "goes to the workspace with that number", terminal: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
     { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys" },
     { keys: "escape", does: "goes back, or stops the agent" },

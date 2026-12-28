@@ -27,6 +27,7 @@ import { headColumn, pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
 import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { createOwn } from "./workspaces.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -69,6 +70,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
+  const own = createOwn({ form, person: () => state.person, add: addWorkspace, leave: leaveWorkspace });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
     window.send({ end: `thread ${channel}` });
@@ -380,12 +382,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    newWorkspace: () => form.open({ title: "Add a workspace", label: "Add", fields: [
-      { name: "text", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "text" },
-      { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: state.person },
-      { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
-    ], save: addWorkspace }),
-    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Add a workspace", image: "plus", run: actions.newWorkspace }, ...(leaveWorkspace() ? [{ title: "Leave this workspace", image: "x", run: () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from the column. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(leaveWorkspace()); } }) }] : [])], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    newWorkspace: () => own.add(),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], own.options(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

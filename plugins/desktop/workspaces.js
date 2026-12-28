@@ -14,6 +14,22 @@ const squareOf = ({ name, address }, i, isFront, isNew) => row({ key: `workspace
 /** @param {(workspace: any) => boolean} hasNews */
 export const railTree = (list, front, hasNews) => list.length < 2 ? col({}) : col({ key: "workspaces", w: RAIL, tall: true, pt: TOP, gap: 8, middle: true, fill: "back", sides: { right: "line" }, role: "navigation", label: "Workspaces" }, list.map((one, i) => squareOf(one, i, one.address === front, one.address !== front && hasNews(one))), iconButton("plus", "Add a workspace", ["newWorkspace"], { w: 36, h: 36, radius: CORNER.medium }));
 
+/**
+ * What a person does with their workspaces in the menu of their name.
+ * @param {{ form: any, person: () => string, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, leave: () => (() => void) | false }} options `leave` gives what leaves the one in front, while there is another one
+ */
+export function createOwn({ form, person, add, leave }) {
+  const own = {
+    add: () => form.open({ title: "Add a workspace", label: "Add", fields: [
+      { name: "text", title: "Address", help: "Like https://guri.example.com, or the link of an invitation", type: "text" },
+      { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: person() },
+      { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
+    ], save: add }),
+    options: () => [{ title: "Add a workspace", image: "plus", run: own.add }, ...(leave() ? [{ title: "Leave this workspace", image: "x", run: () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from the column. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(leave()); } }) }] : [])],
+  };
+  return own;
+}
+
 /** The window as the screens of a workspace see it: what they show goes beside the column, and it has its shortcuts. */
 export function besideRail(window, ticketOf, isSeen, addresses) {
   const keysOf = (keys) => ({ ...keys, ...Object.fromEntries(addresses().slice(0, SHORTCUTS).map((address, i) => [`cmd+${i + 1}`, ["workspace", address]])) });

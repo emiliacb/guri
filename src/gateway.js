@@ -418,14 +418,15 @@ function savedIn(path) {
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
  * @param {string} [url] of a gateway on another computer, like https://guri.example.com. Without it, the one of this folder, by its file
+ * @param {typeof Bun.secrets} [secrets] where the sessions of the screens are kept
  */
-export async function openUi(name, dir, url) {
+export async function openUi(name, dir, url, secrets = Bun.secrets) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
   const plugins = new Plugins(dir);
   const config = readJson(join(dir, "config.json"));
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
-  const workspaces = createWorkspaces(dir, Bun.secrets, name);
+  const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
   const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
