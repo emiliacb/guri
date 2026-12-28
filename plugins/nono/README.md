@@ -14,14 +14,25 @@ If the gateway closes, or is killed, a turn goes on for a minute. If no gateway 
 
 ## What it does not isolate
 
-- **The network.** An agent reaches the whole internet and your local network: the router, other computers, a printer. It can send out what it has in its folder.
+- **The network.** By IPv4, an agent reaches the whole internet and your local network: the router, other computers, a printer. It can send out what it has in its folder.
 - **The kernel and the user.** It is not a virtual machine. The agents run as you, and a fault of macOS or of nono would let one out.
 - **The processor, the memory and the disk.** Nothing limits them: an agent can fill the disk or make the computer slow.
 - **What is installed.** An agent sees which programs you have, and the names of the users of the computer.
+- **Two services of macOS and the shared memory.** Of its services, an agent reaches the one of the names of the users and the one that checks certificates, which can ask the internet about one. It can also open the shared memory of another program of yours, if that has a name and it knows it.
+- **What runs away faster than it is ended.** What an agent left is looked for without a pause, also what makes another process and ends all the time. A program that makes more than what can be ended in five seconds would win: guri says that something did not end.
 - **What a plugin gives to the commands.** A token of `bash/env`, like the one of GitHub that lasts an hour, is for the commands, so an agent can read it.
 - **The program that guides a turn.** It is of guri and runs outside of nono, as the gateway does. The commands and the programs of the agent run inside.
 
 That is why only the owner can use the computer of the gateway.
+
+## What does not work inside
+
+- **A server.** An agent cannot listen in a port, not even to try its own web page, because it could take the port of another program. A socket in a file of its folder does work.
+- **Other programs of this computer.** Your database or your web server in `localhost` cannot be reached.
+- **IPv6.** All of it is closed, because it is another way to write the address of this computer. In a network with only IPv6 an agent has no internet.
+- **Programs with windows, the capture of the screen, the clipboard, Spotlight and the keychain.**
+- **Watching a folder** for changes, as `fs.watch` of node does. Watching one file works.
+- **A node of volta, asdf or mise, by its name.** guri finds the real one for itself, but the commands of an agent cannot read the home where the manager is. Install one with Homebrew.
 
 ## Adding a Mac
 

@@ -11,6 +11,7 @@ import { endAll, endLeft, endMark, isEnding, keeperOf, keyIn, markOf, marked } f
 const MAX_ERRORS = 1_000;
 const NAME = /^[A-Za-z_]\w*$/;
 const OUTSIDE = "GURI_ENV_"; // the names of the variables until they are inside of nono: with the real ones they could change what runs it
+const NOWHERE = "/var/empty"; // the home of what runs outside of nono: the one of the agent has settings that the agent writes
 const GETTING = "getting what keeps each agent apart, only this once";
 /** How long a turn goes on with no gateway. */
 export const ALONE = { ms: 60_000 };
@@ -32,6 +33,18 @@ export function lacks() {
 export function nameHere() {
   const said = process.platform === "darwin" && Bun.spawnSync(["/usr/sbin/scutil", "--get", "ComputerName"]).stdout.toString().trim();
   return said || hostname().replace(/\.local$/, "");
+}
+
+const nodes = new Map(); // by the PATH
+/** The file of node. What `node` runs can be a script of a manager of versions, which looks for its settings in the home and in the folder where it is. */
+function nodeHere() {
+  const { PATH } = process.env;
+  if (!nodes.has(PATH)) {
+    const { stdout, success } = Bun.spawnSync(["node", "-p", "process.execPath"], { cwd: "/", stderr: "ignore" });
+    if (!success) throw new Fatal(`nothing ran in ${nameHere()}: its node does not start`);
+    nodes.set(PATH, realpathSync(stdout.toString().trim()));
+  }
+  return nodes.get(PATH);
 }
 
 function homeOf(home, key) {
@@ -127,7 +140,7 @@ async function runHere(who, words, { env = {}, stop, ...more }) {
     stop?.addEventListener("abort", over);
     if (stop?.aborted) over();
     // None of the variables of the gateway go in but these.
-    const given = { PATH, LANG, USER, HOME: home, ...Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value])), GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
+    const given = { PATH, LANG, USER, HOME: NOWHERE, GURI_HOME: home, GURI_NODE: nodeHere(), ...Object.fromEntries(Object.entries(env).map(([name, value]) => [OUTSIDE + name, value])), GURI_NONO: "ran", ...(stop && { GURI_WHILE: markOf(home) }) };
     // It starts outside of what the agent can write, where a link of it could take this. nono goes to its folder from inside.
     return await runProgram({ command: ["/bin/bash", "-c", `exec ${words.map(quote).join(" ")}`], env: given, ...more }, { folder: "/", secrets: Object.keys(process.env), signal: stop ? undefined : who.signal });
   } finally {
@@ -182,7 +195,7 @@ export async function reset({ copy }, { dir }) {
 export const status = () => ({ places: [{ here: true, missing: lacks(), facts: ["each agent only uses a folder of its own"] }] });
 
 /** What an agent has to know of a computer, which is `where`. */
-export const describe = (where) => `Your commands run in ${where}, a computer with macOS, in the folder workspace of your home, which is only for you, this channel and the person who asks: leave your files there, and temporary ones in $TMPDIR. You cannot read or write anything else of the computer, nor reach its other programs, and what you leave running is ended. Install what you need in your home.`;
+export const describe = (where) => `Your commands run in ${where}, a computer with macOS, in the folder workspace of your home, which is only for you, this channel and the person who asks: leave your files there, and temporary ones in $TMPDIR. You cannot read or write anything else of the computer, nor reach its other programs, nor listen in a port, and what you leave running is ended. Install what you need in your home.`;
 
 /** host/nono/place */
 export const place = () => ({ text: describe(`${nameHere()}, where guri is`), commands: `in ${nameHere()}, in a folder of its own` });

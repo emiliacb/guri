@@ -28,7 +28,8 @@ const MAC_READ = ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/usr/libexec", "/us
 const MAC_FILES = ["/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/private/etc/hosts", "/private/etc/passwd", "/private/etc/group", "/private/etc/protocols", "/private/etc/services", "/private/etc/shells", "/private/etc/profile", "/private/etc/bashrc", "/private/etc/paths"];
 const MAC_GROUPS = ["system_read_macos", "system_write_macos", "user_tools", "homebrew_macos", "dangerous_commands", "dangerous_commands_macos"];
 const DNS = "/private/var/run/mDNSResponder";
-/** What nono leaves open in macOS: the environment of any process of the person, the clipboard, the programs that open others, and the sockets of services, which can run commands outside. */
+const MACH = ["com.apple.system.opendirectoryd.libinfo", "com.apple.trustd.agent"]; // the names of the users, for ssh, and the certificates, for the programs in Go
+/** What nono leaves open in macOS: the environment of any process of the person, all the services of the system but the keychain, and the sockets, which can run commands outside. */
 const macRules = (home, ports) => [
   `(deny file-write-unlink file-write-create (literal ${JSON.stringify(home)}))`, // or a link in its place would open another folder in the next run
   '(deny file-read-data file-write-data (regex #"^/dev/tty"))', // what a person writes in their terminals
@@ -36,16 +37,21 @@ const macRules = (home, ports) => [
   '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
   "(deny process-info*)", // not `(target others)`, which leaves the environment of the others open
   "(allow process-info* (target same-sandbox))",
-  '(deny mach-lookup (global-name-prefix "com.apple.pasteboard") (global-name-prefix "com.apple.coreservices") (global-name-prefix "com.apple.lsd"))',
+  "(deny mach-lookup)",
+  "(deny mach-per-user-lookup)",
+  `(allow mach-lookup ${MACH.map((name) => `(global-name "${name}")`).join(" ")})`,
   `(allow file-read-metadata (literal "/var") (literal "/etc") (literal "/private/var") (literal "/private/var/run") (literal "${DNS}"))`,
   "(deny network-outbound (remote unix-socket))",
   `(allow network-outbound (path "${DNS}"))`,
   `(allow network-outbound (subpath ${JSON.stringify(home)}))`,
   '(deny network-outbound (remote ip "localhost:*"))',
+  '(deny network-outbound (remote tcp6 "*:*") (remote udp6 "*:*"))', // an address like ::ffff:127.0.0.1 is this computer and not localhost. With ip6 the rule before would stop working
+  "(deny network-inbound network-bind)", // or it could take the port of the gateway while that is closed
+  `(allow network-inbound network-bind (subpath ${JSON.stringify(home)}))`,
   ...ports.map((port) => `(allow network-outbound (remote tcp "localhost:${port}"))`),
 ];
 /** What a command gets of the environment of who runs it. All the rest has to be given to it by its name. */
-const KEPT = ["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR"];
+const KEPT = ["PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "USER", "LOGNAME", "SHELL", "TMPDIR", "GURI_NODE"];
 const DOWNLOAD_MS = 60_000;
 const PROXY_MS = 10_000;
 
@@ -110,7 +116,8 @@ async function take(release, out) {
 
 /** Throws why this machine cannot be protected. */
 async function start(release, folder) {
-  const home = process.env.HOME;
+  const home = process.env.GURI_HOME ?? process.env.HOME; // the first one is where what is outside of nono cannot have the second
+  delete process.env.GURI_HOME;
   const mac = process.platform === "darwin";
   if (mac && !lstatSync(home).isDirectory()) throw new Error("the folder of the agent is not a folder");
   const node = realpathSync(process.execPath);

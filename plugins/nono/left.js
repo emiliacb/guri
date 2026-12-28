@@ -7,36 +7,57 @@ import { existsSync, readFileSync, readdirSync, renameSync, rmSync } from "node:
 import { join } from "node:path";
 
 const PATH_NO_REPORT = 1 | 0x40000000;
-const ROUNDS = 100; // one that makes others all the time needs many
-const LOOK_MS = 20;
+const MAX_PIDS = 100_000;
+const QUIET_MS = 60; // without finding any, and then nothing is left
+const BURST_MS = 20; // one that makes another and ends, all the time, is only caught by looking without a pause
+const MOST_MS = 5_000;
 const ENDING_MS = 5_000; // more than what in-machine.js needs to end after its file goes away
-let check;
+let system;
 
 /** sandbox_check() takes the path as a variable argument, which Apple's arm64 passes in the stack, after the 8 registers. */
 function open() {
   const { i32, ptr: pointer, u64 } = FFIType;
+  const pids = new Int32Array(MAX_PIDS);
   const pad = process.arch === "arm64" ? [0, 0, 0, 0, 0] : [];
-  const { symbols } = dlopen("/usr/lib/libSystem.B.dylib", { sandbox_check: { args: [i32, pointer, i32, ...pad.map(() => u64), pointer], returns: i32 } });
+  const { symbols } = dlopen("/usr/lib/libSystem.B.dylib", { sandbox_check: { args: [i32, pointer, i32, ...pad.map(() => u64), pointer], returns: i32 }, proc_listallpids: { args: [pointer, i32], returns: i32 }, getpgid: { args: [i32], returns: i32 }, kill: { args: [i32, i32], returns: i32 } });
   const text = (value) => Buffer.from(`${value}\0`);
-  return (pid, operation, path) => {
-    const [name, where] = [text(operation), text(path)];
-    return symbols.sandbox_check(pid, ptr(name), PATH_NO_REPORT, ...pad, ptr(where));
+  const [write, read] = [text("file-write-data"), text("file-read-data")];
+  return {
+    all: () => pids.subarray(0, symbols.proc_listallpids(ptr(pids), pids.byteLength)),
+    /** Whether a process of this person can write in one folder and cannot read the other. */
+    isIn: (folder, closed) => {
+      const [mine, other] = [text(folder), text(closed)];
+      const says = (pid, operation, path) => symbols.sandbox_check(pid, ptr(operation), PATH_NO_REPORT, ...pad, ptr(path));
+      return (pid) => symbols.kill(pid, 0) === 0 && says(pid, read, other) === 1 && says(pid, write, mine) === 0;
+    },
+    /** With its group, which has the one that it just made. */
+    kill(pid) {
+      const group = symbols.getpgid(pid);
+      if (group > 1 && group !== symbols.getpgid(0)) symbols.kill(-group, 9);
+      symbols.kill(pid, 9);
+    },
   };
-}
-
-function leftIn(folder, closed) {
-  check ??= open();
-  const { stdout } = Bun.spawnSync(["/bin/ps", "-U", String(process.getuid()), "-o", "pid="]);
-  return stdout.toString().trim().split("\n").map(Number).filter((pid) => pid !== process.pid && check(pid, "file-write-data", folder) === 0 && check(pid, "file-read-data", closed) === 1);
 }
 
 /** @param {string} closed the folder of the gateway, which only a sandbox cannot read */
 async function killAll(folder, closed) {
-  for (let i = 0; i < ROUNDS; i++) {
-    const left = leftIn(folder, closed);
-    if (!left.length) return;
-    for (const pid of left) try { process.kill(pid, "SIGKILL"); } catch {}
-    await Bun.sleep(LOOK_MS);
+  system ??= open();
+  const isLeft = system.isIn(folder, closed);
+  const began = performance.now();
+  let known = new Set([process.pid]); // that are of others: only the new ones are looked at
+  for (let last = began; performance.now() - began < MOST_MS; await Bun.sleep(1)) {
+    for (const end = performance.now() + BURST_MS; performance.now() < end;) {
+      const now = new Set([process.pid]);
+      for (const pid of system.all()) {
+        if (known.has(pid)) now.add(pid);
+        else if (isLeft(pid)) {
+          system.kill(pid);
+          last = performance.now();
+        } else now.add(pid);
+      }
+      known = now;
+    }
+    if (performance.now() - last > QUIET_MS) return;
   }
   throw new Error("something that an agent left running did not end");
 }

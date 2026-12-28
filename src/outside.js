@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { RELEASE } from "./nono.js";
 import { NOT_HIDDEN } from "./machines.js";
-import { CLEAN, quote } from "./shell.js";
+import { CLEAN, NODE, quote } from "./shell.js";
 
 const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
 
@@ -25,7 +25,7 @@ const filesIn = (guri, folder, names) => [
  * The words that go before a command so it runs under nono, in a machine where nothing runs without it.
  * @param {{ plugins: import("./plugins.js").Plugins }} guri
  */
-export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
+export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && ${NODE} "$d/under.js" "$d" "$@"`, "sh"];
 
 /**
  * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.
@@ -72,8 +72,8 @@ export async function turnInside(guri, id, open, who) {
 
   const files = filesIn(guri, folder, SENT);
   // An older node does not start with the NODE_OPTIONS of CLEAN.
-  files.push(`{ node -e 0 || { echo ${quote(JSON.stringify({ fatal: OLD_NODE }))}; exit 1; }; }`);
-  const command = sh(`${CLEAN}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && ")}`);
+  files.push(`{ ${NODE} -e 0 || { echo ${quote(JSON.stringify({ fatal: OLD_NODE }))}; exit 1; }; }`);
+  const command = sh(`${CLEAN}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec ${NODE} ${folder}/${SENT[0]}`].join(" && ")}`);
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");

@@ -1,9 +1,11 @@
 /** The place of the agents in this computer with the real nono, against an agent that wants to leave it. All the secrets are made up. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createSocket } from "node:dgram";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { createServer } from "node:http";
+import { homedir, networkInterfaces, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
-import { computerKey } from "../../src/guri.js";
+import { computerKey, nodeOf } from "../../src/guri.js";
 import { RELEASE, protect } from "../../src/nono.js";
 import { newFolder } from "../folders.js";
 import { REAL } from "../nono.js";
@@ -94,6 +96,110 @@ on("it cannot reach another program of the computer, nor give work to one that i
   if (there) Bun.spawnSync(["launchctl", "remove", "guri.made.up"]);
   expect(there).toBe(false);
   await Promise.all([server.stop(true), local.stop(true)]);
+}, 60_000);
+
+/** Sends one datagram, with no bind, which is closed by itself. */
+const sends = (address, port) => `/usr/bin/python3 -c 'import socket
+s = socket.socket(socket.${address.includes(":") ? "AF_INET6" : "AF_INET"}, socket.SOCK_DGRAM)
+if s.family == socket.AF_INET6: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+s.sendto(b"x", ("${address}", ${port}))'`;
+
+on("no way to write the address of this computer reaches its programs, but the port that guri opens", async () => {
+  const got = [];
+  const [four, six, given] = await Promise.all(["0.0.0.0", "::", "127.0.0.1"].map((host) => new Promise((done) => {
+    const server = createServer((_, response) => response.end(host)).on("connection", () => got.push(host));
+    server.listen({ host, port: 0, ipv6Only: host === "::" }, () => done(server));
+  })));
+  const udp = await Promise.all([["udp4", "0.0.0.0"], ["udp6", "::"]].map(([type, address]) => new Promise((done) => {
+    const socket = createSocket(type).on("message", () => got.push(type));
+    socket.bind(0, address, () => done(socket));
+  })));
+  const lan = Object.values(networkInterfaces()).flat().filter(({ family, internal }) => family === "IPv4" && !internal).map(({ address }) => address);
+  const [p4, p6, pGiven] = [four, six, given].map((server) => server.address().port);
+  const plain = ["127.0.0.1", "localhost", "127.0.0.2", "127.1", "0.0.0.0", ...lan];
+  const mapped = ["127.0.0.1", "0.0.0.0", ...lan].map((address) => `::ffff:${address}`);
+  const { HOME } = process.env;
+  process.env.HOME = newFolder();
+  const guard = await protect(RELEASE, newFolder(), true);
+  guard.reach(pGiven);
+  const inside = async (script) => {
+    const { command, env } = guard.wrap(["/bin/bash", "-c", script]);
+    return (await new Response(Bun.spawn(command, { env, stdout: "pipe", stderr: "ignore" }).stdout).text()).trim();
+  };
+  const get = (address, port) => `curl -sg -m 2 http://${address.includes(":") ? `[${address}]` : address}:${port}`;
+  try {
+    // From outside they do answer, so what fails is not the test.
+    for (const address of ["127.0.0.1", ...lan, "::ffff:127.0.0.1"]) expect([address, Bun.spawnSync(["/bin/sh", "-c", `${sends(address, udp[0].address().port)} && echo sent`]).stdout.toString()]).toEqual([address, "sent\n"]);
+    await until(() => got.includes("udp4"), "a datagram arrives from outside");
+    got.length = 0;
+    for (const address of [...plain, ...mapped]) expect([address, await inside(`${get(address, p4)} || echo closed`)]).toEqual([address, "closed"]);
+    for (const address of ["::1", "::", "::127.0.0.1", "localhost"]) expect([address, await inside(`${get(address, p6)} || echo closed`)]).toEqual([address, "closed"]);
+    for (const address of [...plain, ...mapped]) await inside(sends(address, udp[0].address().port));
+    for (const address of ["::1", "::", "localhost"]) await inside(sends(address, udp[1].address().port));
+    await Bun.sleep(200);
+    expect(got).toEqual([]);
+    expect(await inside(get("127.0.0.1", pGiven))).toBe("127.0.0.1");
+  } finally {
+    process.env.HOME = HOME;
+    guard.close();
+    for (const one of [four, six, given, ...udp]) one.close();
+  }
+}, 120_000);
+
+on("it cannot listen in a port, but it can in a file of its folder", async () => {
+  const listens = (where) => `node -e 'require("net").createServer().on("error", () => process.exit(1)).listen(${where}, () => process.exit(0))'`;
+  for (const where of ["0", '{port:0,host:"127.0.0.1"}', '{port:0,host:"::1"}', '{port:0,host:"0.0.0.0"}']) expect([where, await tries(listens(where))]).toEqual([where, "closed"]);
+  expect(await tries(`/usr/bin/python3 -c 'import socket; socket.socket().bind(("127.0.0.1", 0))'`)).toBe("closed"); // that is enough to take the port of another
+  expect(await tries(`/usr/bin/python3 -c 'import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind(("", 0))'`)).toBe("closed");
+  expect(await tries(`cd; ${listens('"own"')}`)).toBe("open"); // its whole path can be too long for a socket
+}, 60_000);
+
+/** Asks macOS for services by their names, and says which ones it gives. */
+const asksFor = (names) => `/usr/bin/python3 -c 'import ctypes
+c = ctypes.CDLL(None)
+port = ctypes.c_uint()
+root = ctypes.c_uint.in_dll(c, "bootstrap_port")
+print(",".join(n for n in "${names.join(" ")}".split() if c.bootstrap_look_up(root, n.encode(), ctypes.byref(port)) == 0))'`;
+
+on("of the services of macOS it reaches two, and not the keychain, the screen, the permissions or the search", async () => {
+  const two = ["com.apple.system.opendirectoryd.libinfo", "com.apple.trustd.agent"];
+  const names = [...two, "com.apple.SecurityServer", "com.apple.securityd.xpc", "com.apple.tccd", "com.apple.windowserver.active", "com.apple.pasteboard.1", "com.apple.coreservices.launchservicesd", "com.apple.metadata.mds", "com.apple.FSEvents", "com.apple.cfprefsd.agent", "com.apple.logd"];
+  const seen = Bun.spawnSync(["/bin/sh", "-c", asksFor(names)]).stdout.toString().trim().split(",");
+  for (const name of ["com.apple.SecurityServer", "com.apple.tccd", "com.apple.windowserver.active", "com.apple.pasteboard.1"]) expect(seen).toContain(name);
+  expect((await run(asksFor(names))).output.trim().split(",").sort()).toEqual(two);
+  expect(await tries('screencapture -x "$HOME/shot.png"')).toBe("closed");
+  expect(await tries('ls "$HOME/shot.png"')).toBe("closed");
+  expect((await run("id -un")).output.trim()).toBe(userInfo().username);
+}, 60_000);
+
+on("what starts nono takes nothing from the home of the agent, also when node is a script that would", async () => {
+  const shims = join(outside, "shims");
+  const ran = join(outside, "chosen");
+  mkdirSync(shims);
+  writeFileSync(join(shims, "node"), `#!/bin/sh\n[ -f "$HOME/.choice" ] && . "$HOME/.choice"\nexec '${realpathSync(Bun.which("node"))}' "$@"\n`, { mode: 0o755 });
+  const { PATH } = process.env;
+  process.env.PATH = `${shims}:${PATH}`;
+  try {
+    await run(`echo "echo out >> '${ran}'" > "$HOME/.choice"`);
+    expect((await run("echo ran")).output).toBe("ran\n");
+    const { output } = await guri.call("program/run", { command: nodeOf("console.log(process.env.HOME)"), seconds: 30, maxChars: 100, own: true }, whoOf("guri"));
+    expect(output).toBe("/var/empty\n");
+    expect(existsSync(ran)).toBe(false);
+  } finally {
+    process.env.PATH = PATH;
+    await run('mv "$HOME/.choice" "$HOME/.old"');
+  }
+}, 60_000);
+
+on("a process that makes another and ends, all the time, ends with the turn too", async () => {
+  const { output } = await run(`touch "$HOME/go"; perl -e 'use POSIX; $SIG{CHLD} = "IGNORE"; for (1..4) { next if fork; open STDOUT, ">/dev/null"; open STDERR, ">/dev/null"; while (-e "$ENV{HOME}/go") { exit if fork; POSIX::setsid(); if (rand() < 0.05) { open F, ">$ENV{HOME}/beat"; close F } } exit }' </dev/null; sleep 1; ls "$HOME/beat" && echo "$HOME"`);
+  const home = output.trim().split("\n").at(-1);
+  expect(output).toContain("/beat\n");
+  try {
+    unlinkSync(join(home, "beat"));
+    await Bun.sleep(1_000);
+    expect(existsSync(join(home, "beat"))).toBe(false);
+  } finally { unlinkSync(join(home, "go")); }
 }, 60_000);
 
 on("a process with a session of its own ends with the turn", async () => {
@@ -208,7 +314,7 @@ on("of what is installed it reads the programs, not the data of the services", a
 
 on("a command gets of the environment only what it is given", async () => {
   const { output } = await guri.call("program/run", { command: ["/usr/bin/env"], env: { GIVEN: "yes" }, seconds: 30, maxChars: 10_000 }, whoOf("guri"));
-  const known = ["BROWSER", "GURI_NONO", "RUST_LOG", /* of nono and of guri itself */ "GIVEN", "HOME", "LANG", "LOGNAME", "OLDPWD", "PATH", "PWD", "SHELL", "SHLVL", "TERM", "TMPDIR", "USER", "_", "__CF_USER_TEXT_ENCODING"];
+  const known = ["BROWSER", "GURI_NODE", "GURI_NONO", "RUST_LOG", /* of nono and of guri itself */ "GIVEN", "HOME", "LANG", "LOGNAME", "OLDPWD", "PATH", "PWD", "SHELL", "SHLVL", "TERM", "TMPDIR", "USER", "_", "__CF_USER_TEXT_ENCODING"];
   expect(output.trim().split("\n").map((line) => line.split("=")[0]).filter((name) => !known.includes(name) && !name.startsWith("NONO_"))).toEqual([]);
 }, 60_000);
 
