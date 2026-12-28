@@ -5,7 +5,7 @@ import { signs } from "./shortcuts.js";
 
 const WIDE = 520;
 const BESIDE = 8; // pixels to the edges of the screen
-const SEEK = 43; // how tall the row of the field is in popups.css while it is open
+const SEEK = 43; // how tall the row of the field is in popups.css while it is open, or more if its operators take two lines
 
 /** @param {{ app: any, navigation: any, open: () => void, close: () => void }} on */
 export function createSearch({ app, navigation, open, close }) {
@@ -35,7 +35,7 @@ export function createSearch({ app, navigation, open, close }) {
     const to = Math.max(BESIDE, Math.min(right, innerWidth - BESIDE) - wide);
     for (const [what, at] of Object.entries({ left, top, width, height, wide, to })) box.style.setProperty(`--from-${what}`, `${at}px`);
   }
-  const fit = () => box.style.setProperty("--from-tall", `${finder.node.offsetHeight - seek.offsetHeight + SEEK}px`);
+  const fit = () => box.style.setProperty("--from-tall", `${finder.node.offsetHeight - seek.offsetHeight + Math.max(SEEK, seek.offsetHeight)}px`);
   new ResizeObserver(fit).observe(finder.node);
   addEventListener("resize", () => { if (box.matches(":popover-open")) measure(); });
 
@@ -49,7 +49,7 @@ export function createSearch({ app, navigation, open, close }) {
     }
     open();
   }
-  box.addEventListener("click", ask);
+  seek.addEventListener("click", ask);
   box.addEventListener("keydown", ask, { capture: true });
   input.addEventListener("beforeinput", ask); // the letter goes on to the field, which is open by then
   addEventListener("pointerdown", ({ target }) => { if (isOpen() && !box.contains(target)) navigation.leave(); }, { capture: true });

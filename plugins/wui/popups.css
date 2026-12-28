@@ -142,8 +142,9 @@
 }
 .search ui-command { display: block; }
 .search ui-command > :not(.seek) { width: calc(var(--from-wide) - 2px); margin-left: calc(100% - var(--from-wide) + 2px); opacity: calc((var(--open) - 0.5) / 0.4); } /* it does not move, and is seen after a third of the time */
+.search:not([data-open]) ui-command > :not(.seek) { pointer-events: none; }
 .search:not(.places) ui-command > :not(.seek) { display: none; }
-.search .options { max-height: min(460px, 100dvh - var(--from-top) - 74px); }
+.search .options { max-height: min(460px, var(--height) - var(--from-top) - 74px); }
 .search .seek { position: relative; min-height: calc(var(--still) * (var(--high) - 2px) + var(--open) * 43px); padding: 0 calc(var(--still) * var(--pad) + var(--open) * 14px); border-bottom-color: color-mix(in srgb, var(--line) calc(var(--open) * 100%), transparent); font-size: 13.5px; }
 .search:not(.places) .seek { height: 100%; border: 0; }
 .search .seek input { width: 100%; min-width: 0; height: auto; min-height: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; caret-color: var(--accent); }

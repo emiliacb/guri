@@ -217,6 +217,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await until(async () => (await search()).lasts === 160, "it closes");
   const closing = await search(0.5);
   expect([isBetween(closing, field, panel, 0.15), closing.right]).toEqual([true, field.right]);
+  expect(await value('getComputedStyle(document.querySelector(".search .options")).pointerEvents')).toBe("none"); // the second click of a double one does nothing
   await openSearch[how]();
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
