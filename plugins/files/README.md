@@ -22,7 +22,7 @@ The last 3 copies of each computer, the last one of each of the last 7 days that
 
 ## Sharing a file
 
-An agent shares a file of its computer with its `file_share` tool, or `file/share`. The person finds it in the Files tab. A shared file is kept as it is, without encryption of ours, in the gateway or in the bucket, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.
+An agent shares a file of its computer with `file/share`. The person finds it in the Files tab. A shared file is kept as it is, without encryption of ours, in the gateway or in the bucket, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.
 
 A person who loses their access, or a guri that starts from zero, leaves what was shared where nobody reaches it from guri, also somebody new with the same name. It is not deleted: in the gateway it stays in `files`, or in the copy that starting from zero makes, and in the bucket under `shared/`.
 

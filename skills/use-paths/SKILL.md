@@ -126,7 +126,6 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | program/turn | plugin | command, listener. The program that does a whole turn in the machine of a bot, in the host of its turn. A plugin replaces it to do something around the turn |
 | agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
-| agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
 | person/access | plugin | name. Whether a person can log in, in `access`, and in `since` when that was last given |
 | person/removed | code | name. A person lost their access, or got a new password. A plugin replaces it to end what it let them have, after `before` |
