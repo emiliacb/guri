@@ -48,9 +48,9 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
     items.length ? items.flatMap((item, i) => item.writes || item.id === "filters" ? [] : node(item, i)) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap, ...(over && { fit: true }) }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   // What is chosen over the field is written over its name in the bar, and what fits goes up from the line over it. It opens at once.
-  if (over) return [finder("top", 4.5, { w: 280, enter: undefined, radius: UPWARD, fill: "raised", shadow: [-10, 24, 0.14, 0.5, -12] }, col({ pin: [0, 0, 0, 0], radius: UPWARD, sides: [1, 1, 0, 1] }), about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem),
+  if (over) return [finder("top", 4.5, { w: 280, px: 1, pt: 1, enter: undefined, radius: UPWARD, fill: "raised", shadow: [-10, 24, 0.14, 0.5, -12] }, col({ pin: [0, 0, 0, 0], radius: UPWARD, sides: [1, 1, 0, 1] }), about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem),
     col({ key: "writing", over: { key: `value of ${over}`, side: "top", align: "start", gap: -LINE, fit: true }, h: LINE }, roomNode(seeking, written, bar),
-      findField(seeking, isList ? seeking.hint : NOWHERE, { line: LINE, pt: undefined, grow: undefined, basis: undefined, pin: [0, -2, 0, 0], label: missing || isList ? heading : hint, size: 13, weight: written ? 500 : 400, ...(missing && { color: "bad" }) }))];
+      findField(seeking, isList ? seeking.hint : NOWHERE, { line: 16, pt: (LINE - 16) / 2, grow: undefined, basis: undefined, pin: [0, -2, 0, 0], label: missing || isList ? heading : hint, size: 13, weight: written ? 500 : 400, ...(missing && { color: "bad" }) }))];
   return isWide ? finder("bottom", -32, { w: 520, pad: 1, enter: "search" }, col({ key: "box", pin: [0, 0, 0, 0], ...BOX, enter: "box" }), seekRow(seeking, hint, written), problem, list) // over what opened it
     : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint, written), problem, list);
 }
