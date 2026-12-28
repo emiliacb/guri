@@ -1,20 +1,34 @@
-/** How the sidebars of the page look after they are used for a while: what is in one line, and what is cut. */
+/** The sidebars of the page after they are used for a while: what is in one line, what is cut, and what the keys do on each row. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway } from "../setup.js";
+import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { close, errors, has, login, open, unfold, value } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, press, settled, unfold, value, write } = createBrowser(guri);
 
 /** How far from the left the first thing that a node shows is. */
 const startOf = (selector) => value(`(() => { const node = document.querySelector('${selector}'); return Math.round(node.getBoundingClientRect().x + parseFloat(getComputedStyle(node).paddingLeft)); })()`);
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
+  guri.editChannel(guri.create("sales", "emilia"), { favorite: true }, "emilia");
   await open();
   await login();
 }, 30_000);
 afterAll(close);
+
+test("Ctrl+R on a favorite renames its channel", async () => {
+  const id = guri.channelId("sales");
+  await click("#left .row", "sales"); // the favorite is the first one
+  await press("Escape");
+  await press("ArrowLeft");
+  for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "r", code: "KeyR", windowsVirtualKeyCode: 82, modifiers: 2 });
+  await settled();
+  await until(() => value('document.activeElement.value === "sales"'), "the field has its name");
+  await value("document.activeElement.select()");
+  await write("orders");
+  await until(() => guri.channelPath(id) === "orders", () => guri.channelPath(id));
+});
 
 test("the note and the header of a group of a part without a title are in line with its rows", async () => {
   await unfold("Routines");
