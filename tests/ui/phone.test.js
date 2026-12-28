@@ -49,6 +49,21 @@ test("the button to log in can be reached on a phone that is on its side, with t
   await gone("#left");
 });
 
+test("a drawer is as tall as the screen, also when the window was wide before", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await has("#left");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
+  for (const where of ["left", "right"]) {
+    await openSide(where);
+    expect(await boxOf(`#${where}`)).toMatchObject({ top: 0, bottom: 760 });
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await gone(`#${where}`);
+  }
+});
+
 test("the field of a new channel stays when the drawer leaves", async () => {
   await openSide("left");
   await tap('#left .part-top:has([aria-label="Channels"]) .part-more');
@@ -174,7 +189,7 @@ test("what goes to another place is big enough for a finger, also in the header"
   await tap("#right .job .open", "prices");
   await gone("#right");
   await has("#goal .up", "Asked in #sales");
-  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([40, 40]);
+  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([44, 44]);
   await tap("#goal .up");
   await opens("#sales");
 });
@@ -367,7 +382,7 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
   expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
   expect(menu.top).toBeGreaterThanOrEqual(0);
-  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(7).fill(true));
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(8).fill(true));
   await tap(".menu .item", "Open");
   await opens("#place-9");
   await gone("#left");
@@ -409,7 +424,7 @@ test("the archived are after the rest of the work, and open there", async () => 
   guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");
-  await has("#right .part-top", "Agents");
+  await has("#right .agents");
   await tap("#right .status .open", "Archived");
   await has("#right .job", "old");
   await tap("#right .hide");
@@ -437,13 +452,13 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await has("#header");
 });
 
-test("whose work it is can be chosen in a row of avatars, below the title of their part, and a finger on it only moves the row", async () => {
+test("whose work it is can be chosen in a row of avatars, the first line of their part, and a finger on it only moves the row", async () => {
   await openSide("right");
   await still();
-  const [top, row, all] = [await boxOf("#right .part-top"), await boxOf("#right .agents"), await boxOf("#right .agent")];
-  expect(row.top).toBeGreaterThanOrEqual(top.bottom);
+  const all = await boxOf("#right .agent");
+  expect(await value('document.querySelector("#right .part-top").checkVisibility()')).toBe(false); // alone in its sidebar
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
-  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of all the agents"], ["", "The work of guri"]]);
+  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
   await swipe(90, 340, { y: all.top + 26 });
   expect((await boxOf("#right")).right).toBe(390);
   await tap('#right .agent[aria-label$="guri"]');

@@ -11,17 +11,18 @@ import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, stepped } from "./view.js";
+export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
+export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
-export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
-export { machineLines, machineText } from "./machines.js";
+import { machineLines } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
@@ -31,10 +32,10 @@ export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
-export { PARTS, headOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
-export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
-export { movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
+export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
+export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
+export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
+export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
@@ -44,6 +45,7 @@ export { connect, nameFor, problemAt, whereOf };
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+const KEPT = 20; // channels whose messages are not asked for again
 /** What a screen says meanwhile. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
 export const linkText = ({ link }, name) => ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 
@@ -97,9 +99,12 @@ export function createApp(where, { state, quit }) {
 
   /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
   function load(channel) {
-    let thread = threads.get(channel);
-    if (channel === null || (thread && !thread.stale)) return thread?.loaded;
-    if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
+    if (channel === null) return;
+    const thread = threads.get(channel) ?? { messages: new Map(), arrived: false, stale: true };
+    threads.delete(channel); // the last one that was read goes last
+    threads.set(channel, thread);
+    if (threads.size > KEPT) threads.delete(threads.keys().next().value);
+    if (!thread.stale) return thread.loaded;
     thread.stale = false;
     const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
@@ -144,7 +149,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+        .map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
     });
   }
 
@@ -287,14 +292,14 @@ export function createApp(where, { state, quit }) {
   }
 
   /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
-  async function visit(place, goal, stays) {
+  async function visit(place, { goal, stays, mine } = {}) {
     try {
       return await gateway.call("GET /channels/:channel", { channel: place });
     } catch (error) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
+      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
@@ -368,7 +373,7 @@ export function createApp(where, { state, quit }) {
     call: gateway.call,
     download: gateway.download,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
-    visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
+    visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,
     /** Whether the row that is beside a conversation leaves some of it out. */
     hides(channel) {
@@ -386,6 +391,14 @@ export function createApp(where, { state, quit }) {
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
     machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    /** What the button of the computer says, over the field: where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
+    computer() {
+      const host = app.host(state.channel ?? state.to);
+      const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
+      if (!host && !lines.length) return undefined;
+      const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
+      return { host, where, lines: lines.map(({ text }) => text), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
+    },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
      * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
@@ -393,7 +406,8 @@ export function createApp(where, { state, quit }) {
     host(channel) {
       const hosts = placesOf(channel);
       const there = channel == null ? app.me().host : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
-      const name = there && (state.hosts[channel ?? ""] ?? there);
+      const picked = state.hosts[channel ?? ""];
+      const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
@@ -401,12 +415,16 @@ export function createApp(where, { state, quit }) {
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
-      const hosts = placesOf(channel);
-      return [...hosts, ...(hosts.some(({ name }) => name === now.name) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one.name === now.name && !one.missing, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
-        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
-        state.hosts[channel ?? ""] = one.name;
+      const picked = state.hosts[channel ?? ""] ?? "auto";
+      const shut = now.missing && now.name === rows.channel.get(channel)?.shut;
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead ?? (shut && { skipped: now.title });
+      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
+      const option = (name, title, why) => ({ title, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
+        state.hosts[channel ?? ""] = name;
+        if (why) return tell(why);
         tell("");
-      } }));
+      } });
+      return [option("auto", auto, shut && `${now.title} cannot be used now: ${now.missing}`), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
@@ -437,10 +455,16 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
-      const host = app.host(channel) && state.hosts[channel];
+      let host = app.host(channel) && state.hosts[channel];
+      const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
+      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
+        state.hosts[channel] = "auto";
+        return Promise.resolve(false);
+      }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };

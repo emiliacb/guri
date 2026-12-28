@@ -7,6 +7,21 @@ export const canRename = ({ view, header, part, name, listed = true }) => !view 
 /** Whether the channel on the screen gets another name. A channel that a view keeps never does, because the view needs its name. */
 export const renamesHere = (name, views) => /^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name);
 
+/** @returns {(channel: number, isWritten: boolean) => boolean} whether a press on the title of a page changes it. While the page is read it takes two, and a page whose view needs its name says that it keeps it. */
+export function createRetitle(app) {
+  let last = {};
+  return (channel, isWritten) => {
+    if (!isWritten) {
+      const isSecond = last.channel === channel && Date.now() - last.at < 500;
+      last = isSecond ? {} : { channel, at: Date.now() };
+      if (!isSecond) return false;
+    }
+    if (renamesHere(app.placeName(channel), app.views())) return true;
+    app.state.notice = "This page keeps its name";
+    return false;
+  };
+}
+
 /**
  * What the field of another name of the channel on the screen asks. A page is read by its title, and its name is in lowercase.
  * @param {(path: string, input: object) => Promise<any>} edit asks the gateway for the change
@@ -49,7 +64,7 @@ export function optionsHere(groups, { name, views, rename }) {
   const taken = ["open", "rename", ...(viewOf(views, name)?.kind === "pages" ? ["create"] : [])];
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
-  const at = last?.findIndex(({ is }) => is === "changes" || is === "archive") ?? -1;
+  const at = last?.findIndex(({ is }) => ["changes", "archive", "leave"].includes(is)) ?? -1;
   if (rename && renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename", is: "rename", run: rename });
   return inGroups(here);
 }

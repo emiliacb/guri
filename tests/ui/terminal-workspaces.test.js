@@ -92,7 +92,7 @@ test("the menu of the row moves one, and its number goes with it", async () => {
 test("Ctrl+C keeps the sessions, each one by its address, and the next time nobody asks for a password", async () => {
   expect(kept().toSorted()).toEqual([join(one.dir, SOCKET), two.url].map((address) => `guri tui ${address}`).toSorted());
   await reopen();
-  terminal.launch();
+  await terminal.launch();
   await sees("#sales");
   await until(() => /2 Office \S/.test(top()), "the other one is in too");
   expect(plain(terminal.output)).not.toContain("Password");
@@ -137,7 +137,7 @@ test("when the one of the last time is away, it opens the one of this computer",
   await reopen();
   const address = "http://127.0.0.1:1";
   writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Gone", address }], front: { tui: address } }));
-  terminal.launch();
+  await terminal.launch();
   await sees("#sales");
   await sees("Gone does not answer  Retry");
   expect(seen()).not.toContain("ECONNREFUSED");
@@ -147,7 +147,7 @@ test("one that takes the connection and never answers does not freeze it: it goe
   await reopen();
   const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: () => new Promise(() => {}) });
   writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Old laptop", address: silent.url.origin }] }));
-  terminal.launch();
+  await terminal.launch();
   await sees("#sales");
   await press("half written");
   await click("Old laptop");

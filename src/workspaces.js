@@ -25,16 +25,16 @@ function originOf(text) {
 
 /**
  * Looks whether there is a gateway, for a limited time, because one can take the connection and never answer.
- * @returns {Promise<{ name?: string, empty?: boolean }>} what it calls itself, and whether it has no owner yet
+ * @returns {Promise<{ name?: string }>} what it calls itself
  */
 async function reach(address) {
   const { url, unix } = whereOf(address);
-  const { ok, name, empty } = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).then((response) => response.json()).catch((error) => {
+  const { ok, name } = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).then((response) => response.json()).catch((error) => {
     if (error instanceof SyntaxError) return {};
     throw Object.assign(new Fatal(unix ? "the gateway is not running. Open it in another terminal: guri gateway" : `${address} does not answer`), { away: true });
   });
   if (ok !== true) throw new Fatal(`there is no guri at ${address}`);
-  return { name: name || undefined, empty };
+  return { name: name || undefined };
 }
 
 /**

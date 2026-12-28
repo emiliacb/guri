@@ -11,6 +11,8 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **The variables.** `ANTHROPIC_API_KEY`, without which the bots do not answer, and `TZ`, like `Europe/Madrid`, for the hours of the routines. With a domain of your own, `GURI_URL` is its address, like `https://guri.example.com`.
 
+**Who asks.** guri believes what the platform says about the address of each client. Your other services in its private network do not pass through its proxy, so they can say any address.
+
 **What the bots can reach.** Their commands run in the same container, so they can read the data and the key. The plugin `boat` gives them a machine of their own. The agent @claude needs Claude Code, which is not here.
 
 **A new version.** On Render, Manual Deploy and then Deploy latest commit. On Railway, [Deploy Latest Commit](https://docs.railway.com/deployments/deployment-actions), which is in Cmd+K; Redeploy would use the same version again. It is closed for a moment, and the data stays.

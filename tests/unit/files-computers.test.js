@@ -97,7 +97,7 @@ test("without the bucket the commands run all the same, its person reads one lin
 
 test("a turn that runs whole in the computer has the files of before, and what it writes is copied", async () => {
   const { guri, records, loseDisk } = start();
-  provider.answers = [[["bash", { command: "echo hello > note" }]], "done"];
+  provider.answers = [[["bash", { command: "sleep 0.5; echo hello > note" }]], "done"];
   expect(await say(guri, "@guri run it")).toBe("done");
   await until(() => records() === 2); // one as it began, and one of what it wrote
   loseDisk();

@@ -7,16 +7,18 @@ const SAYS = [
   ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again", "later/change"],
   ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
   ["replace the sentence of a chat", "chat/summary"],
-  ["replace the texts in its own channel", "own/keep"],
+  ["replace the texts in its own channel", "own/keep", "own/mark"],
+  ["offer tasks in the conversations that it hears", "message/offer"],
   ["say that a text in its own channel is right, in the name of who asks", "own/verify"],
-  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "own/open"],
+  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "DELETE /channels/:channel/members/:name", "own/open"],
   ["create and change bots and people", "POST /agents", "PATCH /agents/:name"],
-  ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
+  ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "POST /channels/:channel/progress", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
   ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],
   ["change what every channel of guri has", "PATCH /config"],
   ["change the name of this guri", "PUT /name"],
   ["change its own settings", "config/save"],
   ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
+  ["read, change and delete what others keep in the bucket of the gateway", "bucket/find"],
   ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
   ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
   ["send notices to the owner", "plugin/notice"],
@@ -25,7 +27,7 @@ const SAYS = [
   ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PATCH /sidebars", "PUT /sidebars", "session/quit"],
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
-export const QUIET = ["secret/read", "chat/read", "own/read", "later/list", "agent/heard", "agent/working", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
+export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "later/list", "agent/heard", "agent/working", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
 const LONGEST = 60; // characters of a text of a draft, or of another plugin
 
 export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));

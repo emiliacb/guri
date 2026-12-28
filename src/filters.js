@@ -42,6 +42,9 @@ export function weeksOf(day, { from, to } = {}) {
   return Array.from({ length: 6 }, (_, i) => days.slice(i * 7, i * 7 + 7)).filter((week) => week.some(({ out }) => !out));
 }
 
+/** What a calendar shows of the month of a day, with its name. */
+export const monthOf = (day, chosen) => ({ title: startOf(day).toLocaleDateString("en-GB", { month: "long", year: "numeric" }), weeks: weeksOf(day, chosen) });
+
 // ─── The filters ─────────────────────────────────────────────────────────────────────────────────
 
 const isSpan = (value) => typeof value === "object" && value !== null;
@@ -53,7 +56,7 @@ const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: 
  */
 export const FILTERS = [
   {
-    name: "agents", title: "Agent", many: true,
+    name: "agents", title: "Who", many: true,
     takes: (value) => Array.isArray(value) && value.every((one) => typeof one === "string"),
     isOn: (value) => value.length > 0,
     fits: ({ agent }, value) => value.includes(agent),

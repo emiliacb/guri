@@ -88,9 +88,10 @@ export function createTerminal(guri) {
   }
 
   /** Opens the program, with the sessions of the last time. @param {string[]} args the gateway, if it is not the one of the folder */
-  function launch(...args) {
+  async function launch(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-    writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
+    writeFileSync(join(code, "pbcopy"), `#!/bin/sh\n[ "$1" = first ] || cat > '${copied}'\n`, { mode: 0o755 });
+    await Bun.spawn([join(code, "pbcopy"), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
     for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
     typed = done = 0;
     terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
@@ -99,7 +100,7 @@ export function createTerminal(guri) {
   /** Until it asks who it is, with no session kept. */
   async function start(...args) {
     writeFileSync(keychain, "[]");
-    launch(...args);
+    await launch(...args);
     await until(() => plain(terminal.output).includes("Username"), () => `Username in:\n${plain(terminal.output)}`);
   }
 

@@ -1,7 +1,7 @@
 /** What a notification says, and how each terminal takes it. */
 import { expect, test } from "bun:test";
 import { alertOf } from "../../plugins/tui/alert.js";
-import { createAlerts } from "../../src/alerts.js";
+import { createAlerts, sayOf } from "../../src/alerts.js";
 
 const EVIL = { title: "ana named you in #sales", text: "a;b\x1b]0;broken\x07\x1b[2J\x9c\x9b31m\n\tnext\x7f" };
 
@@ -24,6 +24,14 @@ test("a message cannot write a sequence, or end the one of the notification", ()
   }
 });
 
+test("one of a chat says what happened with it, in the same words for a person and an agent", () => {
+  const says = (notify, place = "@ana/send the contract") => sayOf({ author: "ana", notify, place });
+  expect(["asked", "done", "refused", "question", "time"].map((reason) => says(reason))).toEqual([
+    "ana asks you: send the contract", "ana says it is done: send the contract", "ana cannot do it: send the contract", "ana needs an answer: send the contract", "It is time: send the contract",
+  ]);
+  expect(says("new")).toBe("ana wrote in @ana/send the contract");
+});
+
 test("one says who, where and the text, and several that came together are one", async () => {
   const told = [];
   const alerts = createAlerts({ call() {}, placeName: (channel) => `#${channel}`, notify: (one) => told.push(one) });
@@ -34,6 +42,9 @@ test("one says who, where and the text, and several that came together are one",
   alerts.add(message(1, "answer", `hello\n  ${"x".repeat(300)}`));
   await Bun.sleep(200);
   expect(told.splice(0)).toEqual([{ channel: 1, title: "guri answered in #1", text: `hello ${"x".repeat(194)}…` }]);
+  alerts.add(message(1, "answer", `a${"😀".repeat(200)}`));
+  await Bun.sleep(200);
+  expect(told.splice(0)[0].text.isWellFormed()).toBe(true); // half of an emoji is drawn as �
   alerts.look(4);
   for (const channel of [1, 2, 4, 1]) {
     alerts.add(message(channel, "new"));

@@ -42,9 +42,9 @@ export async function login(door, app, { back, person = "", nameOf }) {
   const code = new URLSearchParams(location.hash.slice(1)).get("invite") ?? undefined; // of an invitation, which the server never sees there
   const device = `a browser on ${SYSTEMS[navigator.platform] ?? navigator.platform.split(" ")[0]}`;
   const ways = await askWays(app.call);
-  const { empty } = await app.call("GET /health").catch(() => ({}));
+  const { first } = code ? await app.call("POST /invites/read", { code }).catch(() => ({})) : {};
   const labelOf = ({ title }) => code ? `Choose it and link ${title}` : `Log in with ${title}`;
-  const name = Object.assign(element("input"), { value: person, autocomplete: "username", autocapitalize: "off", spellcheck: false });
+  const name = Object.assign(element("input"), { value: code ? "" : person, autocomplete: "username", autocapitalize: "off", spellcheck: false });
   name.setAttribute("autocorrect", "off");
   const password = Object.assign(element("input"), { type: "password", autocomplete: code ? "new-password" : "current-password" });
   const send = Object.assign(element("button", "button primary", code ? "Choose my password" : "Log in"), { type: "submit" });
@@ -54,12 +54,12 @@ export async function login(door, app, { back, person = "", nameOf }) {
     : "The first time, log in with your password. Then link your account in Accounts of the settings.";
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const form = element("form", "", element("h1", "", code ? "Welcome to guri" : "Log in to guri"),
-    element("p", "", code ? empty ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway."),
+    element("p", "", code ? first ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway."),
     labeled("Username", name), labeled(code ? "New password" : "Password", password), problem, ...buttons,
     ...(ways.length ? [element("p", "hint", hint)] : []));
 
   door.replaceChildren(form);
-  (person ? password : name).focus();
+  (name.value ? password : name).focus();
   return new Promise((done) => {
     async function attempt(work) {
       if (buttons.some((one) => one.hasAttribute("disabled"))) return;

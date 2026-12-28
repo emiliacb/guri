@@ -31,6 +31,30 @@ test("the arrows go to the next section", async () => {
   await sees("How others see you here");
 });
 
+test("the open sessions are a view under the profile, and Escape goes back to it", async () => {
+  await press("See all: Open sessions");
+  await sees("this one");
+  await key("escape");
+  await sees("How others see you here");
+});
+
+test("one shortcut of a row with two is changed, and the rest is folded", async () => {
+  await press("section shortcuts");
+  await sees("Used most");
+  expect(shown()).not.toContain("that waits for you");
+  await press("More shortcuts");
+  await sees("that waits for you");
+  const below = () => desktop.nodes().filter(({ label }) => label?.endsWith("above or below"))[1];
+  await desktop.hear({ act: below().do });
+  await sees("Press the new one");
+  await key("alt+y");
+  await until(() => guri.config.shortcuts?.people.emilia?.below === "alt+y");
+  await press("Go back: Go back to the usual ones");
+  await press("save");
+  await until(() => !guri.config.shortcuts);
+  await press("section profile");
+});
+
 test("a long text is written in its place", async () => {
   await press("Edit: About you");
   expect(desktop.focus()).toBe("long text");

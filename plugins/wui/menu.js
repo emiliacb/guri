@@ -14,7 +14,7 @@ function part(tag, className, children, event, run) {
   return node;
 }
 
-const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", host: "computer", agent: "bot", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", hears: "target", away: "at-sign", host: "computer", members: "users", leave: "log-out", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", started: "arrow-right", done: "check", failed: "x", asks: "message", waits: "clock", reopened: "reply", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
 export const imageFor = ({ is }) => IMAGES[is]; // what an option `is`, in the menus of a phone
 function imageOf({ is, image = phone.matches ? imageFor({ is }) : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
@@ -31,7 +31,7 @@ function marked(tag, { title, key, checked }) {
 
 /** The choices of an option, with the one that it has now marked, in a menu of their own or as they are if it is `flat`. Their number is their value, because a status can have any name. */
 function choices(option) {
-  const { title, key, inside, flat } = option;
+  const { title, key, inside, flat, about } = option;
   const group = !inside.some((one) => one.inside) && part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
@@ -40,7 +40,7 @@ function choices(option) {
 
   if (group) group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
   if (flat) return group;
-  const content = part("sub-content", "menu", group ? [group] : inside.map(itemNode));
+  const content = part("sub-content", "menu", [...(about ? [element("p", "explains", about)] : []), ...(group ? [group] : inside.map(itemNode))]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
   return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
 }
@@ -96,7 +96,7 @@ function withMore(option, show) {
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
  */
 export function openMenu(title, groups, place, { close, side, from, look = "" }) {
-  if (!groups.length) return;
+  if (!groups.length && !title) return;
   place.getAnimations?.().forEach((one) => one.finish()); // a button that was just pressed is still smaller
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it

@@ -21,7 +21,7 @@ function end(guri) {
 }
 
 const codeOf = async (guri, person) => (await guri.call("POST /computers/codes", {}, { person })).code;
-const listed = async (guri, person) => (await guri.call("GET /computers", {}, { person })).options.find(({ type }) => type === "list")?.items ?? [];
+const listed = async (guri, person) => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
 const who = (guri, person, bot = "guri") => ({ bot, person, channel: guri.channelId("terminal"), wrote: true });
 const post = (guri, path, body) => fetch(`${guri.url}${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -151,11 +151,11 @@ test("starting from zero ends the computers of the other people", async () => {
 test("the owner sees the computers of everybody and can disconnect them, and nobody else can", async () => {
   const guri = openGateway();
   const [hers, theirs] = [await fake(guri, "emilia"), await fake(guri, "ana")];
-  expect((await listed(guri, "emilia")).map(({ title }) => title).sort()).toEqual(["fake", "fake, of ana"]);
+  expect((await listed(guri, "emilia")).map(({ title }) => title).sort()).toEqual(["fake", "fake of @ana"]);
   expect((await listed(guri, "ana")).map(({ title }) => title)).toEqual(["fake"]);
   const of = async (title) => (await listed(guri, "emilia")).find((one) => one.title === title).name;
   await expect(guri.call("DELETE /computers/:computer", { computer: await of("fake") }, { person: "ana" })).rejects.toThrow("you do not have that computer");
-  await guri.call("DELETE /computers/:computer", { computer: await of("fake, of ana") }, { person: "emilia" });
+  await guri.call("DELETE /computers/:computer", { computer: await of("fake of @ana") }, { person: "emilia" });
   expect(await refused(guri, theirs.token)).toEqual([401, 401]);
   expect(await listed(guri, "ana")).toEqual([]);
   await Promise.all([hers.close(), theirs.close()]);
