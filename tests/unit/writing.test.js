@@ -7,7 +7,7 @@ import { createWriting } from "../../src/writing.js";
 function open(text, answer = () => {}, kept = (written) => written) {
   const pages = ["Lisbon trip", "Prices"].map((title) => ({ title, link: title.toLowerCase(), where: "Wiki", also: [] }));
   const page = { mode: "preview" };
-  const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
+  const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, replace(from, to, text) { field.value = field.value.slice(0, from) + text + field.value.slice(to); }, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
   const state = { channel: 1, notice: "" };
   const sent = [];
   let now = { text, versions: 1 };
@@ -93,7 +93,7 @@ test("without a connection what was written stays", async () => {
   expect(draw()).toMatchObject({ isHalf: true, text: "twelve", problem: "offline" });
 });
 
-test("a page that somebody else saves is drawn again, but not while it has the keys", () => {
+test("a page that somebody else saves is drawn again, also while it has the keys", () => {
   const { change, draw, field, mode } = open("ten");
   mode("live");
   change("eleven");
@@ -102,9 +102,7 @@ test("a page that somebody else saves is drawn again, but not while it has the k
   field.start();
   expect(draw().canVerify).toBe(true);
   change("twelve");
-  expect([draw().canVerify, field.value]).toEqual([false, "eleven"]); // nobody saw what a click on Verify would sign
-  field.keys = false;
-  expect([draw().canVerify, field.value]).toEqual([true, "twelve"]);
+  expect([draw().canVerify, field.value]).toEqual([true, "twelve"]); // also with the keys, so it is not a conflict at Done
 });
 
 test("the keys choose a page that completes a link, and nothing else", async () => {

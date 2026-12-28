@@ -465,17 +465,17 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   await until(async () => await verifiedAt() !== last, "it is verified");
 });
 
-test("the text from before is not verified while somebody else saves the page", async () => {
+test("what somebody else saves shows at once, also with the cursor in the page, and can be verified", async () => {
   const isSeen = () => value('document.querySelector(".verify").checkVisibility()');
   const channel = guri.channelId("wiki/many lines");
   await writes();
   expect(await isSeen()).toBe(true);
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "theirs", from: page.body.from }, { person: "emilia" });
-  await until(async () => !await isSeen(), "Verify goes away");
+  await until(async () => await written() === "theirs", "theirs is seen");
+  expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(true);
+  await until(isSeen, "Verify is there");
   await value("document.activeElement.blur()");
-  await until(isSeen, "Verify comes back");
-  expect(await written()).toBe("theirs");
   await mode("Preview");
 });
 
