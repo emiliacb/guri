@@ -170,7 +170,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
 
-  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), firstOf: (id) => moving.ofPart(id), adds: (id) => [
+  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), isCarrying: () => moving.isCarrying(), firstOf: (id) => moving.ofPart(id), adds: (id) => [
     id === "channels" && { title: "New channel", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody", is: "create", run: () => seek("@") },
     parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
@@ -185,7 +185,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       redraw();
     } })),
   ] });
-  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, open: openRow, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), isCarrying: () => moving.isCarrying() || Boolean(parts.carried()) });
+  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, open: openRow, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring() });
 
   /**
    * What a side shows, or the `column` of what is in the center, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
