@@ -1,4 +1,4 @@
-// Rubric 7efa4f53898ee4a22a3a5ab77aa80c7a4f79d120, MIT (LICENSE). Made by build.js
+// Rubric 1ae9277, MIT (LICENSE). Made by build.js
 //! How the styles of Markdown are drawn in a window. In a page it is markdown.css.
 use crate::style::{Colors, Sign, Style};
 
@@ -24,7 +24,10 @@ pub fn style(name: &str, colors: &Colors, style: &mut Style) {
             style.size *= 0.88;
             style.fill = Some(colors.fill);
         }
-        "link" => style.color = Some(colors.strong),
+        "link" => {
+            style.color = Some(colors.strong);
+            style.is_link = true;
+        }
         "table" => style.is_row = true,
         "header" => style.weight = 650.0,
         "picture" => style.is_picture = true,

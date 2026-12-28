@@ -262,12 +262,8 @@ impl Drawing<'_> {
                 self.image(node, image)
             }
             "table" => {
-                let (track, most, rows) = self.rows(node);
-                let mut table = self.lay(node, rune::el().grid_columns(&[track]));
-                // In a column of text it is as wide as that one, or as what it has, at both sides of it.
-                if let Some(column) = number(node.get("column")) {
-                    table = table.max_w(most.max(column));
-                }
+                let (track, rows) = self.rows(node);
+                let table = self.lay(node, rune::el().grid_columns(&[track]));
                 return self.press(node, self.look(node, table)).children(rows);
             }
             _ => rune::col(),
