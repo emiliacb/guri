@@ -203,7 +203,7 @@ test("one behind a proxy that has no gateway does not answer, and keeps its sess
   const address = proxy.url.origin;
   workspaces.put({ name: "Proxy", address, person: "emilia" });
   await workspaces.session(address).keep("a token");
-  for (const next of [() => new Response("<h1>Hello</h1>"), (path) => path === "/health" ? Response.json({ ok: true }) : new Response("", { status: 502 })]) {
+  for (const next of [() => new Response("<h1>Hello</h1>"), (path) => path === "/health" ? Response.json({ ok: true, name: "Proxy" }) : new Response("", { status: 502 })]) {
     await go("Proxy");
     await sees("Proxy does not answer");
     expect(buttons()).toEqual(["Retry"]);
@@ -227,7 +227,8 @@ test("one that is left and opened again while it connects is drawn once", async 
     if (pathname === "/health") return Response.json({ ok: true, name: "Slow" });
     if (pathname === "/events") await ready;
     const { status, body, headers } = await fetch(two.url + pathname + search, { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "" }, body: request.method === "GET" ? undefined : await request.text(), signal: request.signal });
-    return new Response(body, { status, headers: { "content-type": headers.get("content-type") } });
+    const named = body?.pipeThrough(new TextDecoderStream()).pipeThrough(new TransformStream({ transform: (part, on) => on.enqueue(part.replaceAll('"name":"Office"', '"name":"Slow"')) })).pipeThrough(new TextEncoderStream()); // it is another workspace, and not the office
+    return new Response(named, { status, headers: { "content-type": headers.get("content-type") } });
   } });
   const address = slow.url.origin;
   workspaces.put({ name: "Slow", address, person: "ana" });
@@ -294,6 +295,30 @@ test("a notification opens nothing if the person went somewhere else meanwhile, 
   await desktop.hear({ act: ["told", ticket] });
   expect(shown()).toContain("kitchen");
   expect(workspaces.list()).toHaveLength(2);
+});
+
+test("a name that changes in its gateway changes here, in front or not, and stays when the person comes back", async () => {
+  await sees("kitchen");
+  const ana = await client(two).login("emilia");
+  await ana.ask("PUT /name", { name: "Harbor" });
+  await until(async () => (await listed())[1] === "Harbor", async () => (await listed()).join());
+  await go("Harbor");
+  await sees("garden");
+  await until(() => said("title").endsWith("Harbor"), () => said("title"));
+  await ana.ask("PUT /name", { name: "Pier" });
+  await until(async () => (await listed())[1] === "Pier in front", async () => (await listed()).join());
+  await until(() => said("title").endsWith("Pier"), () => said("title"));
+  await go("This computer");
+  await sees("kitchen");
+  await go("Pier");
+  await sees("garden");
+  expect((await listed())[1]).toBe("Pier in front");
+  await ana.ask("PUT /name", { name: "" });
+  await until(async () => /^This computer \d+ in front$/.test((await listed())[1]), async () => (await listed()).join());
+  await ana.ask("PUT /name", { name: "Office" });
+  await until(async () => (await listed())[1] === "Office in front", async () => (await listed()).join());
+  await go("This computer");
+  await sees("kitchen");
 });
 
 test("a session that ended is forgotten, and its row says that one has to log in, with the username there", async () => {

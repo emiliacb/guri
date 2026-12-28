@@ -176,7 +176,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       isLog = !isLog;
       focus = edits.isOpen() && !isLog ? "edit" : "draft";
     }
-    const title = shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri";
+    const title = [shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel), app.name].filter(Boolean).join(" · ") || "guri";
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
       [channel, place, far] = [drawn.of(state.channel), shownView?.path, false];

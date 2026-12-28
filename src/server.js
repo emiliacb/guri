@@ -90,7 +90,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined });
+        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined, name: guri.config.server?.name });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
@@ -127,7 +127,7 @@ export function createScreens(guri) {
     /** What a view returns is not the same anymore. */
     onRefresh: (path) => tell("refresh", { path }),
     /** What GET /settings gives to somebody is not the same anymore. */
-    onSettings: () => tell("refresh", { path: "GET /settings" }),
+    onSettings: () => tell("refresh", { path: "GET /settings", name: guri.config.server?.name }),
     /**
      * The ones that a person has open. A screen says which channel it shows to nobody, so each one gets where it was asked from, and moves only if it is there.
      * @type {(person: string, from?: number) => Screen[]}

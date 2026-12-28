@@ -107,6 +107,23 @@ test("two of this computer without a name have their port too, which is not save
   expect(names()).toEqual(["This computer", "Office"]);
 });
 
+test("the name is the one that the gateway says each time, also when it has none, and one that was left does not come back", async () => {
+  const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
+  let name = "Office";
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json({ ok: true, name }) });
+  const address = server.url.origin;
+  list.put(await list.find(address));
+  const said = async () => { await list.reach(address); return list.list().map((one) => one.name); };
+  expect(await said()).toEqual(["Office"]);
+  name = "Har\x1b]0;evil\x07bor\n \u{202e}two ";
+  expect(await said()).toEqual(["Har ]0;evil bor two"]);
+  for (name of [{ evil: true }, "", undefined]) expect(await said()).toEqual(["This computer"]);
+  await list.leave(address);
+  name = "Office";
+  expect(await said()).toEqual([]);
+  server.stop(true);
+});
+
 test("it refuses an address that anybody on the way could read", async () => {
   await expect(workspaces.find("http://guri.example.com")).rejects.toThrow("https");
   await expect(workspaces.find("")).rejects.toThrow("address");

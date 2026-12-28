@@ -81,17 +81,18 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const others = workspaces.list().filter(({ address }) => address !== kept.address);
     const { ways = [] } = here() ?? {};
     const isKept = Boolean(find(kept.address));
-    window.show("root", doorTree({ ways, code, first, others, isKept, ...((door.opens || door.away || (others.length && isKept)) && { name: nameOf(kept.address) }), ...door }));
+    window.show("root", doorTree({ ways, code, first, others, isKept, name: door.opens || door.away || (others.length && isKept) ? nameOf(kept.address) : here()?.app.name, ...door }));
     front.send({ keys: code ? { escape: ["invited"] } : door.away ? { enter: ["retry"] } : {} });
     if (!door.away && !door.opens) window.send({ focus: how.problem === undefined && !window.field("name").text ? "name" : "password" });
   }
 
-  const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, { ...on, open: (link) => window.send({ open: link }) }).finally(() => window.send({ front: true })) });
+  const ready = (app, address) => Object.assign(app, { onName: (name) => workspaces.named(address, name), goOut: (path, input, on) => goOut(app.call, path, input, { ...on, open: (link) => window.send({ open: link }) }).finally(() => window.send({ front: true })) });
 
   /** The app calls the `quit` of the last time that this was loaded. */
   async function newApp(address, { name }) {
-    const one = { createApp, name };
-    const app = one.app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.open.get(address) === one && kept.quit(address) })); // not one that another took the place of
+    const one = { createApp };
+    const app = one.app = ready(createApp(whereOf(address), { state: {}, quit: () => kept.open.get(address) === one && kept.quit(address) }), address); // not one that another took the place of
+    app.name = name;
     one.ways = await app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
     one.draft = kept.open.get(address)?.draft;
     kept.open.set(address, one);
@@ -117,8 +118,8 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   function enter() {
     window.forget("name", "password");
     const { address } = kept;
-    const { app, draft, name } = here();
-    workspaces.put({ name, address, person: app.state.person });
+    const { app, draft } = here();
+    workspaces.put({ name: app.name, address, person: app.state.person });
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
     chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own, giveBack: (text) => kept.giveBack(address, text) });
     if (draft?.text) window.write("draft", draft.text, draft.before);
@@ -320,7 +321,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       if (person) window.write("name", person);
       return showDoor({ problem });
     }
-    if (one.createApp !== createApp) one.app = ready(await one.app.replace(createApp));
+    if (one.createApp !== createApp) one.app = ready(await one.app.replace(createApp), address);
     one.createApp = createApp;
     if (!signal.aborted) enter();
   }
