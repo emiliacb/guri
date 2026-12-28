@@ -70,7 +70,7 @@ test("the private conversations are under the channels, and Space opens one and 
   await press("ArrowLeft");
   for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title
   await shows("direct", ">ana,guri,helper");
-  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Favorites,Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
   for (let i = 0; i < 4; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");
@@ -245,7 +245,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(views.asked).toEqual([]);
 
   await unfold("Notes");
-  await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
+  await shows("left", "·▾ doing,·milk <b>now</b>\x1b[2J,·▾ errands,·go to sales");
   expect(await value('document.querySelector("#left .name b")')).toBeNull();
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");

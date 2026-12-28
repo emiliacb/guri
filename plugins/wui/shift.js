@@ -59,6 +59,7 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     carried = { node, row, where, copy, list: node.parentNode, by: { x: x - left, y: y - top } };
     on.taken();
     moving.take(row);
+    on.draw(); // Favorites comes, if it was hidden
   }
 
   /** The list that is under the mouse where the row can be left, with its rows. */
@@ -101,13 +102,13 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     unmark();
     node.classList.remove("dragged");
     document.documentElement.classList.remove("carries");
+    if (isLeft && to && !to.isFavorites && !to.isSame && to.all.length) {
+      const rows = rowsOf(where);
+      navigation.click(where, row.id, { index: to.next ? rows.indexOf(to.next.row) : rows.indexOf(to.all.at(-1).row) + 1 }); // before Favorites goes away, which changes the numbers of the rows
+    }
     if (isLeft && to?.isSame) moving.leave();
     else if (isLeft && to?.isFavorites) moving.leave({ before: to.next?.row.channel ?? null });
     else moving.leave({ out: isLeft });
-    if (isLeft && to && !to.isFavorites && !to.isSame && to.all.length) {
-      const rows = rowsOf(where);
-      navigation.click(where, row.id, { index: to.next ? rows.indexOf(to.next.row) : rows.indexOf(to.all.at(-1).row) + 1 });
-    }
     const lands = copy.animate([{ transform: copy.style.transform }, { transform: goes, opacity: 0.4 }], { duration: isCalm() ? 0 : LANDS_MS, easing: "ease-out" });
     lands.onfinish = () => copy.remove();
     on.redraw();

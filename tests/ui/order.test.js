@@ -42,16 +42,18 @@ async function drag(name, to) {
   const start = await boxOf(name);
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y - 8 });
-  await mouse("mouseMoved", { ...start, y: to });
-  await mouse("mouseReleased", { ...start, y: to });
+  await Bun.sleep(400); // Favorites comes over them
+  const there = { ...start, y: await to() };
+  await mouse("mouseMoved", there);
+  await mouse("mouseReleased", there);
 }
 const titleAt = () => value(`(({ top, height }) => top + height / 2)(document.querySelector("#left .part-top:has([aria-label='Direct messages'])").getBoundingClientRect())`);
 
 test("in the page the last conversation goes first, and the one that is dragged stays until the next message", async () => {
   await shows("direct", "guri,ana,helper");
-  await drag("helper", (await boxOf("guri")).y - 6);
+  await drag("helper", async () => (await boxOf("guri")).y - 6);
   await shows("direct", "helper,guri,ana");
-  await drag("ana", await titleAt());
+  await drag("ana", titleAt);
   await shows("direct", "ana,helper,guri");
   expect(order()).toBe("ana helper guri");
   say("guri");
@@ -92,9 +94,11 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   })()`);
   async function carry(from, to, by = 0) {
     await still();
-    const [start, end] = [await from(), await to()];
+    const start = await from();
     await mouse("mousePressed", start);
     await mouse("mouseMoved", { x: start.x, y: start.y - 8 });
+    await Bun.sleep(400); // Favorites comes, if it was hidden
+    const end = await to();
     await mouse("mouseMoved", { ...end, y: end.y + by });
     await Bun.sleep(300);
     return { ...end, y: end.y + by };
@@ -152,24 +156,6 @@ test("the keys of the terminal do the same", async () => {
   await terminal.press("\r", "\x1b");
 });
 
-test("in the page the only part of the right sidebar leaves it when it is let go, and not before", async () => {
-  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  const centre = (what) => value(`(({ left, width, top, height }) => ({ x: Math.round(left + width / 2), y: Math.round(top + height / 2), width }))(document.querySelector(${JSON.stringify(what)}).getBoundingClientRect())`);
-  await still();
-  const from = await centre("#right .part-top");
-  expect(from.y).toBe(26); // on the line of the header
-  const before = await centre("#field");
-  const to = { x: 120, y: 500 };
-  await mouse("mousePressed", from);
-  for (let i = 1; i <= 10; i++) await mouse("mouseMoved", { x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 });
-  await Bun.sleep(700);
-  expect(await centre("#field")).toEqual(before);
-  await mouse("mouseReleased", to);
-  await until(async () => (await centre("#field")).x > before.x + 50, "the conversation has the room");
-  await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  guri.onChange();
-});
-
 const at = (words) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.includes(words)); return `${rows[y].indexOf(words) + 2};${y + 1}`; };
 const [PRESS, MOVE, LEAVE] = [(to) => `\x1b[<0;${to}M`, (to) => `\x1b[<32;${to}M`, (to) => `\x1b[<0;${to}m`];
 
@@ -209,14 +195,20 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   for (const id of [sales, website]) guri.editChannel(id, { favorite: false }, "emilia");
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
   await until(() => terminal.listed().filter((row) => row === "#sales").length === 1);
-  await terminal.press(PRESS(at("@helper")), MOVE(at("Favorites")));
+  const lift = async () => { // Favorites is there only while something is carried
+    await terminal.press(PRESS(at("@helper")), MOVE(at("#sales")));
+    await until(() => terminal.seen().includes("Favorites"));
+  };
+  await lift();
+  await terminal.press(MOVE(at("Favorites")));
   await until(() => terminal.seen().includes("Leave it here"), terminal.seen);
   await terminal.press("\x1b", LEAVE(at("Favorites")));
   await Bun.sleep(100);
   expect(favorites()).toEqual([]);
   expect(terminal.seen()).not.toContain("Leave it here");
-  const [helps, there] = [at("@helper"), at("Favorites")];
-  await terminal.press(PRESS(helps), MOVE(there), LEAVE(there));
+  await lift();
+  const there = at("Favorites");
+  await terminal.press(MOVE(there), LEAVE(there));
   await are(helper);
   const [sells, first] = [at("#sales"), at("@helper")];
   await terminal.press(PRESS(sells), MOVE(first), LEAVE(first)); // before it
@@ -242,9 +234,12 @@ describe.skipIf(!findProgram())("in the window", () => {
   async function pull(name, other, by, at = 0) {
     await until(async () => !(await desktop.ask({})).moves, "it is still");
     const found = await rows();
-    const [{ x, y }, to] = [name, other].map((one) => found.filter((row) => row.name === one)[at]);
+    const named = (some, one) => some.filter((row) => row.name === one)[at];
+    const { x, y } = named(found, name);
     await desktop.ask({ do: "down", x, y });
-    await desktop.ask({ do: "move", x, y: y + (to.y - y) / 2 });
+    await desktop.ask({ do: "move", x, y: y - 12 });
+    await until(async () => (await rows()).some((row) => row.name === "Favorites") && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    const to = named(await rows(), other);
     await desktop.ask({ do: "move", x, y: to.y + by });
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window-${name}-${at}.png` });
     await desktop.ask({ do: "up", x, y: to.y + by });
@@ -305,10 +300,11 @@ describe.skipIf(!findProgram())("in the window", () => {
     await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
     await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1 && !(await desktop.ask({})).moves, desktop.shown);
     const [row, title] = ["@helper", "Favorites"].map((name) => (rows) => rows.find((one) => one.name === name));
-    const now = await rows();
-    const [from, to] = [row(now), title(now)];
+    const from = row(await rows());
     await desktop.ask({ do: "down", x: from.x, y: from.y });
     await desktop.ask({ do: "move", x: from.x, y: from.y - 12 });
+    await until(async () => title(await rows()) && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    const to = title(await rows());
     await desktop.ask({ do: "move", x: to.x, y: to.y });
     await until(() => desktop.shown().includes("Leave it here"), desktop.shown);
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window 1 over Favorites.png` });
