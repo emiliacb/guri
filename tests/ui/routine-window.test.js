@@ -106,3 +106,18 @@ test.skipIf(!findProgram())("the date of its form is chosen in a calendar, with 
   await until(() => !shown().includes("How often"));
   expect(guri.find("c.path = ?", "routines").findLast(({ content }) => content.every).content.first).toBe(new Date(written.replace(" ", "T")).toISOString());
 });
+
+test.skipIf(!findProgram())("Enter in How often goes on to who does it", async () => {
+  await desktop.press("Routines");
+  await sees("check the mail");
+  await key("down");
+  await key("enter");
+  await sees("Last runs");
+  await tabTo("edit beside");
+  await key("enter");
+  await sees("How often");
+  await tabTo("form 2");
+  await key("enter");
+  await until(async () => focused((await ask({ tree: true })).tree) === "choice 3");
+  await key("escape");
+});
