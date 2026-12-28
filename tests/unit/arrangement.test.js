@@ -126,6 +126,6 @@ test("favorites that are not a list do not stop guri from opening", async () => 
 test("the links are the parts among the views, over the lists", () => {
   const some = [..."abc"].map((id) => ({ id, list: false })).concat([..."FCD"].map((id) => ({ id, list: true })));
   const count = (order) => linksOf([...order].map((id) => [id]), some);
-  expect(["abcFCD", "aFbcCD", "abCcFD", "abFCcD", "FabcCD", "FCD", "abc"].map(count)).toEqual([3, 4, 4, 2, 4, 0, 3]);
+  expect(["abcFCD", "aFbcCD", "abCcFD", "aCbcFD", "aFbCcD", "FabcCD", "FCD", "abc"].map(count)).toEqual([3, 4, 2, 4, 3, 4, 0, 3]);
   expect(linksOf([["a"], ["b", "c"], ["C"]], some)).toBe(1);
 });
