@@ -157,6 +157,25 @@ test("what waits for a chat of two people goes on waiting while that one is clos
   expect(guri.chats.rowOf(after).waits).toEqual([]);
 });
 
+test("a routine that asks a person waits while their conversation is closed, and then opens one chat", async () => {
+  const start = Date.now();
+  await emilia.ask("POST /routines", { first: new Date(start + 3_600_000).toISOString().slice(0, 16), every: "1d", text: "send the hours", who: "ana" });
+  const opened = () => guri.channels().filter((path) => path.startsWith("ana/emilia/send the hours"));
+  reopen();
+  try {
+    for (const day of [0, 1]) {
+      setSystemTime(new Date(start + 7_200_000 + day * 86_400_000));
+      if (day) reopen();
+      const next = await attendRoutines(guri);
+      expect([next, opened().length]).toEqual([Date.now() + 60_000, day]);
+      await ana.ask("GET /channels");
+      await attendRoutines(guri);
+      expect(opened()).toHaveLength(1);
+    }
+  } finally { setSystemTime(); }
+  expect(textsOf(guri.find("c.path = ?", opened()[0]))).toEqual(["send the hours", expect.stringContaining("this one is not done")]);
+});
+
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));
@@ -166,7 +185,7 @@ test("who loses their access holds nothing, and who comes back with another pass
   expect(guri.locks.rowOf("ana").keys).toEqual({});
   expect(guri.locks.open.get(root)).not.toEqual(had);
   await invite("ana", "another password");
-  expect(textsOf(talk())).toEqual(["the anchor is only ours", "a second anchor", "opened a chat", "has a new key to read this: an invitation gave them another password"]);
+  expect(textsOf(talk())).toEqual(["the anchor is only ours", "a second anchor", "opened a chat", "opened a chat", "has a new key to read this: an invitation gave them another password"]);
   await invite("ana", "a third password");
   expect(talk().at(-1)).toMatchObject({ author: "ana", content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
 });

@@ -4,7 +4,7 @@
  */
 import { LEVELS } from "./alerts.js";
 import { createAway } from "./away.js";
-import { Fatal } from "./db.js";
+import { Fatal, opens } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
 export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a message or an @, before they ask the person
@@ -93,7 +93,7 @@ export function createAttention(guri) {
   function reasonFor(person, message) {
     const { author, path, content: { text = "", system, failed, sent, child, first, asked, by } } = message;
     if (!guri.isIn(person, path) || author === person || by === person) return undefined;
-    if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
+    if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked && !opens(message))) return undefined;
     const level = levelOf(person, path);
     const named = !system && mentionsOf(text).includes(person);
     if (level === "nothing" || (isAsked(message) && !named) || guri.bridges.takes(message, person)) return undefined;
