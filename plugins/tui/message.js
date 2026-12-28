@@ -121,9 +121,9 @@ export function pinnedRows(asked, first, room, width) {
 export const TOKEN = fill(idle, "token", paint(36, "token> "));
 
 /** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing, or has the field of its name. */
-const chooser = (value, style, run, none, field) => {
+const chooser = (value, style, run, none, field, opens = true) => {
   if (field) return { text: fill(idle, `${field}${arrowOf(true)}`, `${field}${paint(36, arrowOf(true))} `), keeps: true, run() {} };
-  const text = `${value || none} ${arrowOf(false)}`;
+  const text = `${value || none}${opens ? ` ${arrowOf(false)}` : ""}`;
   return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
 };
 
@@ -135,7 +135,7 @@ export const choosersOf = (place, computer, width, { seek, chooseHost }, fieldOf
   const [third, quarter] = [Math.floor(width / 3), Math.floor(width / 4)];
   return [
     chooser(short(clean(place ?? ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third, /^[@#]/.exec(place)?.[0])),
-    ...(computer ? [chooser(short(clean(computer.value), quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter))] : []),
+    ...(computer ? [chooser(short(clean(computer.value), computer.settings ? Math.floor(width / 2) : quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter), !computer.settings)] : []),
   ];
 };
 

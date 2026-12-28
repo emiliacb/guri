@@ -20,6 +20,7 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 .host[data-mark="failed"]::before { background: var(--bad); }
 #where [hidden] { display: none; }
 #where ui-tooltip-trigger { flex: none; max-width: 40%; }
+#where .host.missing { flex: none; max-width: 75%; } /* that nothing can run is read whole: the name gets shorter */
 #where small { overflow: hidden; margin-left: auto; padding-left: 8px; font-size: 12px; text-overflow: ellipsis; }
 #where small:has(+ small) { flex: none; } /* why it waits is read whole: the name gets shorter */
 #where small:not([hidden]) + small:not(:empty) { margin-left: 0; }

@@ -220,3 +220,42 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   delete guri.keys["shut-key"];
   await readMachines(guri);
 }, 60_000);
+
+test("with no place where an agent can run each screen says so before they write, only when one is going to work, and opens Computers", async () => {
+  const said = "No place to run · Open Computers";
+  const isSaid = () => value(`(host => host.checkVisibility() && host.textContent === "${said}")(document.querySelector("#where .host"))`);
+  const { far: _, ...only } = guri.config.plugins;
+  guri.saveConfig(guri.config = { ...guri.config, plugins: only, defaults: { ...guri.config.defaults, host: undefined } });
+  guri.readPaths();
+  guri.paths.delete("host/near/run");
+  guri.create("plans", "emilia");
+  guri.attention.setLevel("guri", guri.channelId("plans"), "mentions");
+  guri.onChange();
+  await write("#terminal");
+  await opens("#terminal");
+  await until(isSaid, "it with nothing written");
+  await shot("web-nowhere");
+  await write("#plans");
+  await opens("#plans");
+  expect(await isSaid()).toBe(false);
+  await write("#terminal");
+  await opens("#terminal");
+
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await until(isSaid, "it on a phone");
+  expect(await value('(text => text.scrollWidth <= text.clientWidth)(document.querySelector("#where .host > span"))')).toBe(true); // read whole
+  expect(await value("document.documentElement.scrollWidth")).toBe(390);
+  await shot("phone-nowhere");
+  await click("#where .host");
+  await until(() => value('location.hash === "#/settings/machines"'), "Computers is open");
+
+  const { click: clickOn, press: type, sees, seen } = terminal;
+  await type("#plans\r");
+  await until(() => /#plans ▾/.test(seen()) && !seen().includes("No place to run"), "nothing where no agent hears");
+  await type("@guri run it");
+  await sees(said);
+  await shotOfTerminal("terminal-nowhere");
+  await clickOn(said);
+  await sees("how loaded their computers are");
+}, 60_000);

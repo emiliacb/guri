@@ -507,15 +507,15 @@ export function createApp(where, { state, quit }) {
       const bots = Object.keys(agents).filter((bot) => agents[bot] !== "nothing");
       return (quoted?.thread || !text.startsWith("/")) && bots.some((bot) => isFor(bot, { bots, names: mentionsOf(text), quoted: () => quoted?.author, all: () => agents[bot] === "all" }));
     },
-    /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
+    /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. With `settings` nothing can run, and that is the section that solves it. Nothing if there is nothing to choose or to tell. */
     computer() {
-      const host = app.host(state.channel ?? state.to);
+      const nowhere = app.can("member") && !app.me().hosts?.some(({ missing }) => !missing);
+      const host = app.host(state.channel ?? state.to) ?? (nowhere ? { missing: "there is none" } : undefined);
       const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel), app.now());
       if (!host && !lines.length) return undefined;
-      const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      const value = !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
-      const texts = lines.map(({ text }) => text);
-      return { host, value, where, lines: texts, says: [host && !where.includes(value) && value, where, ...texts].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
+      const where = host && (!host.title ? "There is no isolated place for the commands of the agents yet" : host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
+      const value = nowhere ? "No place to run · Open Computers" : !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
+      return { host, value, where, settings: nowhere ? "machines" : undefined, lines: lines.map(({ text }) => text), says: [host && !where.includes(value) && value, where, ...lines.map(({ text }) => text)].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.

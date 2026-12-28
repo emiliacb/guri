@@ -81,7 +81,7 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
     const { value, says } = now;
     if (!isNew(host, "host", [value, says, now.mark, now.host?.missing])) return;
     host.said.textContent = value;
-    host.lastChild.hidden = !now.host;
+    host.lastChild.hidden = !now.host || Boolean(now.settings);
     aside.payload = { text: says.join("\n") };
     host.setAttribute("aria-label", says.join(". "));
     host.classList.toggle("missing", Boolean(now.host?.missing));
