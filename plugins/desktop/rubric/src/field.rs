@@ -1,13 +1,15 @@
-// Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (LICENSE). Made by build.js
+// Rubric a188954ed9641385f4d171f3392b924c6cc6bd96, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::rc::Rc;
 
 use rune::text::TextHighlight;
-use rune::{Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHit, TextStyle, Tx};
+use rune::{Cursor, Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHit, TextStyle, Tx};
 
 use crate::cards::{self, Below, Cards};
+use crate::code::{self, Copies};
 use crate::given::{self, Given};
 use crate::note::{ERASES, Link, Look, Note, Unit, WROTE, styles};
 use crate::options::{self, Options};
@@ -32,11 +34,14 @@ pub struct Field {
     pub opens_links: bool,
     /// The cursor is not drawn, as when the keys that are pressed do something else.
     pub hides_cursor: Cell<bool>,
+    /// The addresses of the links that lead to nothing, which are quieter.
+    pub missing: HashSet<String>,
     /// What is drawn for the address of a picture. It is seen as a link if there is none, or if it could not be read.
     pub picture: Pictures,
     pub(crate) options: Options,
     pub(crate) cards: Cards,
     pub(crate) peek: Peek,
+    pub(crate) copies: Copies,
     /// The name of its element.
     pub(crate) key: &'static str,
     /// The names of the styles that the core gives, and what draws each one.
@@ -162,7 +167,7 @@ pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
 
 impl Field {
     pub fn new(key: &'static str, text: &str, styler: Styler) -> Self {
-        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
+        Self { note: Note::new(text), shows_marks: false, theme: Theme::default(), scroller: None, limit: None, hint: String::new(), opens_links: true, hides_cursor: Cell::new(false), missing: HashSet::new(), picture: Box::new(|_| None), options: Options::default(), cards: Cards::default(), peek: Peek::default(), copies: Copies::default(), key, styles: styles(), styler, composed: String::new(), is_focused: false, held: None, pressed: 0, link: None, before: None, top: 0.0, width: 0.0, cursor: [0.0; 4], start: (0, [0.0; 4]), column: None }
     }
 
     /// Another text, as when a message was sent: nothing of the one before can be undone.
@@ -223,10 +228,22 @@ impl Field {
         self.held.unwrap_or(self.is_focused.then_some((self.note.anchor, self.note.head)))
     }
 
-    fn style_of(&self, look: &Look, colors: &Colors) -> Style {
+    /// The bit of a style in what the core gives.
+    pub(crate) fn bit(&self, style: &str) -> u32 {
+        self.styles.iter().position(|name| *name == style).map_or(0, |bit| 1 << bit)
+    }
+
+    pub(crate) fn style_of(&self, look: &Look, colors: &Colors) -> Style {
         let mut style = Style::default();
         self.change(look.style, colors, &mut style);
         style
+    }
+
+    /// Whether a press alone opens the link that is there.
+    pub(crate) fn opens(&self, link: &Range<usize>) -> bool {
+        let selected = self.note.selected();
+        let is_inside = self.is_focused && selected.start <= link.end && selected.end >= link.start;
+        self.opens_links && !self.shows_marks && !is_inside
     }
 
     fn change(&self, bits: u32, colors: &Colors, style: &mut Style) {
@@ -356,7 +373,7 @@ impl Field {
         if look.parts.iter().all(|part| !is(part.style, |style| style.is_picture)) || is(look.style, |style| style.is_row) {
             return all;
         }
-        let mark = self.styles.iter().position(|name| *name == "mark").map_or(0, |bit| 1 << bit);
+        let mark = self.bit("mark");
         let start = self.note.byte_of(line, 0);
         let mut next = 0;
         for part in look.parts.iter().filter(|part| is(part.style, |style| style.is_picture)) {
@@ -575,11 +592,7 @@ fn find_link<S: HasField>(field: &Field, drag: &Drag, tx: &mut Tx, then: impl Fn
     let mods = drag.press_mods;
     link_under(field, drag.window_point(), tx, move |state: &mut S, found, tx| {
         let field = state.field();
-        let selected = field.note.selected();
-        let link = found.map(|(link, _)| link).filter(|link| {
-            let is_inside = field.is_focused && selected.start <= link.range.end && selected.end >= link.range.start;
-            field.opens_links && (mods.cmd || !field.shows_marks && !is_inside) && !mods.alt && !mods.shift
-        });
+        let link = found.map(|(link, _)| link).filter(|link| (field.opens(&link.range) || field.opens_links && mods.cmd) && !mods.alt && !mods.shift);
         then(state, link, tx);
     });
 }
@@ -653,13 +666,14 @@ struct Places {
     /// By the first line of each table. They are measured when one of its lines is drawn.
     columns: RefCell<HashMap<usize, Rc<Vec<f32>>>>,
     is_dark: bool,
+    copy: Option<code::Button>,
 }
 
 /// What Rune needs to draw the words of some pieces.
 struct Words {
     text: String,
     spans: Vec<Span>,
-    struck: Vec<TextDecoration>,
+    decorations: Vec<TextDecoration>,
     highlights: Vec<TextHighlight>,
     signs: Vec<(usize, Sign)>,
     cursor: usize,
@@ -670,7 +684,7 @@ struct Words {
 impl Words {
     fn draw(self, id: String, whole: &Style, theme: &Theme, colors: &Colors) -> El {
         let ink = whole.color.unwrap_or(colors.text);
-        rune::text(self.text).key(id).font(font(whole, theme)).color(ink).wrap_anywhere().spans(self.spans).text_decorations(self.struck).text_highlights(self.highlights)
+        rune::text(self.text).key(id).font(font(whole, theme)).color(ink).wrap_anywhere().spans(self.spans).text_decorations(self.decorations).text_highlights(self.highlights)
     }
 }
 
@@ -684,7 +698,9 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
     let cursor_at = places.cursor.1;
     let low = if places.from.0 < index { 0 } else if places.from.0 == index { places.from.1 } else { usize::MAX };
     let high = if places.to.0 > index { usize::MAX } else if places.to.0 == index { places.to.1 } else { 0 };
-    let mut words = Words { text: String::new(), spans: Vec::new(), struck: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0, start: None };
+    let start = field.note.byte_of(index, 0);
+    let over = field.peek.over.as_ref().filter(|link| field.opens(link));
+    let mut words = Words { text: String::new(), spans: Vec::new(), decorations: Vec::new(), highlights: Vec::new(), signs: Vec::new(), cursor: 0, start: None };
     for piece in pieces {
         let mut style = Style { size: 1.0, ..whole.clone() };
         field.change(piece.style, colors, &mut style);
@@ -704,6 +720,13 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
         if range.is_empty() {
             continue;
         }
+        let at = start + piece.from;
+        if style.is_link && field.note.link_at(at + 1).is_some_and(|link| field.missing.contains(link.target.trim())) {
+            style.color = Some(colors.quiet);
+        }
+        if !piece.hides && over.is_some_and(|link| link.start <= at && at + piece.size <= link.end) {
+            words.decorations.push(TextDecoration::underline(range.clone()).color(style.color.unwrap_or(ink)).thickness(1.0).offset(0.5));
+        }
         let mut span = Span::new(from, words.text.len()).weight(style.weight).size(field.theme.size * whole.size * style.size).color(if piece.hides { ink.alpha(0.0) } else { style.color.unwrap_or(ink) });
         if style.is_italic {
             span = span.italic();
@@ -716,7 +739,7 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
         }
         words.spans.push(span);
         if style.is_struck && !piece.hides {
-            words.struck.push(TextDecoration::strikethrough(range.clone()));
+            words.decorations.push(TextDecoration::strikethrough(range.clone()));
         }
         if is_composed {
             words.highlights.push(TextHighlight::new(range, colors.accent.alpha(0.15)).radius(0.0));
@@ -842,6 +865,11 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
     if whole.has_bar {
         line = line.border_sides([0.0, 0.0, 0.0, 3.0], colors.line).px(theme.size * 0.8 + 3.0);
     }
+    if whole.fill.is_some() {
+        // Beside the text: one inside of it would make the line higher.
+        let button = places.copy.as_ref().filter(|button| button.line == index).map(|button| code::draw::<S>(field, button, height, colors));
+        line = code::watch::<S>(rune::col().w_full().child(line).children(button), note.lines[index].id);
+    }
     if whole.is_rule && is_blank {
         let across = rune::el().h(1.0).fill(colors.line).pin(Some(0.0), Some(height / 2.0), Some(0.0), None);
         return rune::col().w_full().child(line).child(across);
@@ -868,7 +896,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
     let theme = field.theme;
     let colors = if cx.system_dark() { theme.dark } else { theme.light };
     let note = &field.note;
-    let places = Places { cursor: note.place_of(note.head), from: note.place_of(note.selected().start), to: note.place_of(note.selected().end), columns: RefCell::default(), is_dark: cx.system_dark() };
+    let places = Places { cursor: note.place_of(note.head), from: note.place_of(note.selected().start), to: note.place_of(note.selected().end), columns: RefCell::default(), is_dark: cx.system_dark(), copy: code::button(field, cx) };
     let rows = rune::col().key("lines").w_full().on_layout(|state: &mut S, [_, top, width, _]| {
         let field = state.field_mut();
         if field.top != top {
@@ -882,6 +910,8 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
         move |state: &S, index| line(state, index, &places, &colors),
     );
     let place = rune::col().key(field.key).w_full();
+    let is_over_link = field.peek.over.as_ref().is_some_and(|link| field.opens(link));
+    let place = if is_over_link { place.cursor(Cursor::Pointer) } else { place };
     let place = match (&field.scroller, field.limit) {
         (Some(_), _) => place,
         (None, Some(limit)) => place.max_h(limit).scroll(ScrollSpec::default()),
@@ -904,6 +934,7 @@ pub fn view<S: HasField>(state: &S, cx: &mut Cx<S>) -> El {
         .on_key(pressed::<S>)
         .on_drag(dragged::<S>)
         .on_pointer_move_local(peek::moved::<S>)
+        .on_hover_change(peek::left::<S>)
         .on_drop_files(|state: &mut S, paths, tx| given::dropped(paths, state, tx))
         .accepts_drag(|state: &S, _| state.takes_pictures())
         .accepts_files(given::is_picture)

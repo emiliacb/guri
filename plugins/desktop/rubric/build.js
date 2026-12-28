@@ -20,7 +20,7 @@ function changed(text, changes) {
 const CHANGES = {
   // What is read is greyer than a link and a heading, which have their own color.
   "markdown.rs": [
-    ['"link" => style.color = Some(colors.accent),', '"link" => style.color = Some(colors.strong),'],
+    ["style.color = Some(colors.accent);\n            style.is_link", "style.color = Some(colors.strong);\n            style.is_link"],
     ["        _ => {}\n    }\n", "        _ => {}\n    }\n    if name.starts_with(\"heading-\") {\n        style.color = Some(colors.strong);\n    }\n"],
   ],
   "style.rs": [

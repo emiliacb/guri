@@ -1,5 +1,5 @@
 /** Pages that people and agents write together: the one that is open. */
-import { embedsOf } from "guri/ui";
+import { embedsOf, isMissing, linksIn } from "guri/ui";
 import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
@@ -57,7 +57,7 @@ function textNodes(app, page, { written, chosen }) {
   const { isOpen, isHalf, canVerify, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
-    isOpen ? noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
+    isOpen ? noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined, missing: linksIn(words).filter((link) => isMissing(app.pages(), link)).map(({ to }) => to) }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
     body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
 }
 
