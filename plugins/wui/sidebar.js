@@ -13,6 +13,7 @@ import { createStage, newInside } from "./stage.js";
 import { FOLD } from "./spring.js";
 import "./sdk.js";
 
+const HIDE = 36; // pixels of the first title that the button of a drawer takes, as in sidebar.css
 const NEAR = 400; // pixels from the end of a long list, where more of it comes
 
 const keyOf = ({ naming, id, back }) => naming ?? (back ? `all of ${id}` : id); // the title of all that a channel has is not its row
@@ -105,7 +106,9 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
 
   function draw(part, group, coming, now) {
     const { inside, node } = part;
-    drawHead(part, group, { coming, isAway: Boolean(stage.hand?.isAway), now, wide: wideOf(part), chosen: markOf("chosen"), current: markOf("current"), fade: stage.fade });
+    const isFirst = part.side === "right" && group.ids[0] === shown.right.groups[0].ids[0];
+    part.head.classList.toggle("first", isFirst);
+    drawHead(part, group, { coming, isAway: Boolean(stage.hand?.isAway), now, wide: wideOf(part) - (isFirst && sides.isDrawer("right") ? HIDE : 0), chosen: markOf("chosen"), current: markOf("current"), fade: stage.fade });
     const hasBorder = group.titled && !group.folded;
     if (hasBorder && !part.border) inside.append(part.border = borderOf(part));
     if (part.border) {

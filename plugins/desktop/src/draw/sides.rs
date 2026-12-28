@@ -7,7 +7,7 @@ use crate::drag::drag;
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
-use crate::places::{AIR, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
+use crate::places::{AIR, Group, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
 /// Below the last part, so what goes away from it is not seen.
@@ -136,7 +136,7 @@ impl Drawing<'_> {
             if is(front, "ring") && self.ui.by_keys {
                 made = made.border(2.0, self.color("accent"));
             }
-            return self.named(front, made.key(key.to_string())).child(self.tail(&inside, group.tail.clone()));
+            return self.named(front, made.key(key.to_string())).child(self.tail(&inside, group));
         }
         for tab in &part.tabs {
             if let Some(head) = group.heads.iter().find(|head| string(head, "id") == tab.id) {
@@ -148,12 +148,12 @@ impl Drawing<'_> {
             made = made.child(self.name(head, "text").pin(Some(*x + PAD), Some(7.0), None, None).w(w).live_opacity(&part.seen.left).inert());
         }
         let end = part.tabs.last().map_or(0.0, |tab| tab.x + tab.w);
-        made.child(self.end(part, front, end, is_chosen)).child(self.tail(&inside, group.tail.clone()))
+        made.child(self.end(part, front, end, is_chosen)).child(self.tail(&inside, group))
     }
 
-    fn tail(&self, inside: &Drawing<'_>, tail: Value) -> El {
-        let made = at_once(rune::row()).pin(None, Some(0.0), Some(4.0), Some(0.0)).items_center();
-        if tail.is_null() || self.ui.places.hand.is_some() { made } else { made.child(inside.node(&tail)) }
+    fn tail(&self, inside: &Drawing<'_>, group: &Group) -> El {
+        let made = at_once(rune::row()).pin(None, Some(0.0), Some(4.0 + self.ui.places.taken(group)), Some(0.0)).items_center();
+        if group.tail.is_null() || self.ui.places.hand.is_some() { made } else { made.child(inside.node(&group.tail)) }
     }
 
     fn name(&self, head: &Value, color: &str) -> El {

@@ -208,6 +208,12 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer #left { padding-left: env(safe-area-inset-left); }
 .drawer #right { padding-right: env(safe-area-inset-right); }
 .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
+html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
+  position: relative;
+  .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the first title */
+  .list { margin-top: calc(26px - var(--row) / 2); isolation: isolate; } /* or the parts would be over the button */
+  .part-top.first { margin-right: 36px; }
+}
 .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
 .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
 .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
