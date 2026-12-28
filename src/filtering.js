@@ -1,5 +1,5 @@
 /** What a person chooses in the filters of a board: it is seen at once, and the path of the board keeps it. The browser loads this file too. */
-import { cleared, countOn, dayOf, groupsOf, moved, startOf, weeksOf } from "./filters.js";
+import { cleared, countOn, dayOf, groupsOf, monthOf, moved, startOf } from "./filters.js";
 import { ACROSS, STEP } from "./keys.js";
 
 /**
@@ -60,7 +60,7 @@ export function createFiltering({ state, edit, redraw }) {
 
   function calendar() {
     const at = dayNow();
-    return { title: startOf(at).toLocaleDateString("en-GB", { month: "long", year: "numeric" }), weeks: weeksOf(at, chosen.active), at: isPicking ? at : undefined, pick, turn };
+    return { ...monthOf(at, chosen.active), at: isPicking ? at : undefined, pick, turn };
   }
 
   function toggle(open = !state.filtering) {
