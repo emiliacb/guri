@@ -72,7 +72,7 @@ const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `ro
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
 /** The work of everybody, or of one. Where its part has no title, it has the options of the part. */
-const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, wide: true, group: true, chosen: how.chosen },
+const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, ...(how.over && { pr: 32 }), wide: true, group: true, chosen: how.chosen },
   row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ...ringed(how) }),
   }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" })))),
@@ -100,7 +100,7 @@ function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, ho
  * What draws a row of a part, with the name of what begins with it. All of them say how high they are, because the program puts the next part below without waiting to see this one.
  * @param {any} app
  * @param {any} item as lists.js says
- * @param {{ current: boolean, chosen: boolean, before?: any, wide: number }} how `before` is the row over it, and `wide` its sidebar
+ * @param {{ current: boolean, chosen: boolean, before?: any, wide: number, over?: boolean }} how `before` is the row over it, `wide` its sidebar, and `over` whether that is over the conversation, with its button on the line of the agents
  * @param {string} side where its part is
  */
 export function rowsOf(app, item, how, side) {

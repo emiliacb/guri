@@ -186,6 +186,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
+  .drawer #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel .news { position: absolute; right: 0; } /* where its buttons come */
   .row.channel.unseen .acts { min-width: 28px; }
@@ -204,6 +205,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer nav { width: 100%; border: 0; }
 .drawer #left { padding-left: env(safe-area-inset-left); }
 .drawer #right { padding-right: env(safe-area-inset-right); }
+.drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
+.drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
+.drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
+.drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   :is(nav, .fly) { --row: 44px; }
@@ -214,10 +219,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .me { padding: 9px 8px; }
   .go-settings { --icon-button: 44px; }
   nav { font-size: 15px; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
-  .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
-  .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 }
 
 /* ─── On a phone, what is touched is at the bottom, over the list ─── */
