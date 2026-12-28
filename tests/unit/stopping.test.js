@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { openBoat } from "../boat.js";
-import { chatWith, close, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { chatWith, close, createGuri, lastRead, provider, rest, settle, until } from "../setup.js";
 
 let boat;
 let guri;
@@ -35,12 +35,16 @@ function create(dir) {
   guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
 }
-/** What guri does in #terminal when somebody writes to it, and what it got back. */
-async function does(calls, author = "emilia") {
+/** Makes guri do something in #terminal, without waiting for what it starts in other chats. */
+async function begins(calls, author = "emilia") {
   provider.at.terminal = [calls, "ok"];
   guri.send("@guri do it", { channel: "terminal", author });
   await until(() => !provider.at.terminal.length);
-  await Bun.sleep(50);
+}
+/** The same once nothing goes on, and what it got back. */
+async function does(calls, author) {
+  await begins(calls, author);
+  await rest(guri);
   return guri.find("c.path = 'terminal' AND m.content ->> '$.result' IS NOT NULL").slice(-calls.length).map(({ content }) => content.result);
 }
 
@@ -54,9 +58,9 @@ test.each(["this computer", "a machine of boat"])("an agent stops its chat in th
   }
   const seconds = `${boat ? 83 : 84}.${process.pid}`;
   provider.at = { [PAGE]: [[["bash", { command: `echo half > note; sleep ${seconds}1 & sleep ${seconds}2` }], ["bash", { command: "echo more > note" }]]] };
-  await does([chat("page")]);
+  await begins([chat("page")]);
   await until(() => running(`sleep ${seconds}1`) && running(`sleep ${seconds}2`));
-  await does([chat("after", { waits: [guri.channelId(PAGE)] })]);
+  await begins([chat("after", { waits: [guri.channelId(PAGE)] })]);
 
   expect(await does([stop()])).toEqual(["Stopped. What it did is still there."]);
   await until(() => !running(`sleep ${seconds}`));
