@@ -70,7 +70,7 @@ test("the options of the conversation turn it on, say what it does and what the 
   await click(".menu .item", "Task finder");
   await has(".explains", "nothing leaves it");
   await has(".explains", "ana has it off.");
-  expect(await value('(({ scrollWidth, clientWidth, offsetHeight }) => [scrollWidth <= clientWidth, offsetHeight > 40, getComputedStyle(document.querySelector(".explains")).whiteSpace])(document.querySelector(".explains"))')).toEqual([true, true, "pre-line"]); // all of it is read
+  expect(await value('(({ scrollWidth, clientWidth, offsetHeight }) => [scrollWidth <= clientWidth, offsetHeight > 40, getComputedStyle(document.querySelector(".menu .explains")).whiteSpace])(document.querySelector(".menu .explains"))')).toEqual([true, true, "pre-line"]); // all of it is read
   await inThemes("page-switch");
   await click(".menu .item", "On");
   await until(() => guri.offers.of(channel)[0].on.includes("emilia"), "it is on");

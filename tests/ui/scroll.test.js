@@ -107,6 +107,8 @@ test("the left sidebar of a phone fades over the person, and at the top when it 
   await phone(true);
   await click('#header [aria-label="Show the left sidebar"]');
   await has("#left .me");
+  await still();
+  await until(() => value(`${node("#left .list")}.scrollTop > 0`), "it is where it was left");
   await scrollTo("#left .list", { top: 0 });
   expect(await both()).toEqual(["0px", "24px"]);
   await scrollTo("#left .list", { top: 99999 });
