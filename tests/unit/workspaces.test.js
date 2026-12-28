@@ -113,6 +113,17 @@ test("two of this computer without a name have their port too, which is not save
   expect(names()).toEqual(["This computer", "Office"]);
 });
 
+test("only the ones with the same name have their host too, or their port on this computer", () => {
+  const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
+  list.put({ name: "Office", address: "https://guri.example.com" });
+  list.put({ name: "Home", address: "https://home.example.com" });
+  const names = () => list.list().map(({ name }) => name);
+  expect(names()).toEqual(["Office", "Home"]);
+  list.put({ name: "Office", address: "https://other.example.com:8443" });
+  list.put({ name: "Office", address: "http://127.0.0.1:4822" });
+  expect(names()).toEqual(["Office guri.example.com", "Home", "Office other.example.com:8443", "Office 4822"]);
+});
+
 test("the name is the one that the gateway says each time, also when it has none, and one that was left does not come back", async () => {
   const list = createWorkspaces(newFolder(), createSecrets(), "desktop");
   let name = "Office";

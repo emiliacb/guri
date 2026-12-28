@@ -1,5 +1,5 @@
 /** Which workspaces are open in the terminal, each one with its session, and which one is in front. */
-import { createApp, nameFor, problemAt, whereOf } from "guri/ui";
+import { createApp, nameFor, problemAt, tellApart, whereOf } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { chat, login } from "./login.js";
 import { clean } from "./text.js";
@@ -96,7 +96,9 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
       return known.app;
     }
     await workspaces.reach(address);
-    const { name = nameOf(address), person } = found ?? find(address) ?? {};
+    const { person } = found ?? find(address) ?? {};
+    const others = workspaces.list().filter((one) => one.address !== address);
+    const { name } = tellApart([...others, { address, name: found?.name ?? nameOf(address) }]).at(-1);
     const one = (!found?.code && isScreen() && await comeBack(address)) || newApp(address);
     const { app } = one;
     if (!app.state.person) {
