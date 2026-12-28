@@ -418,10 +418,10 @@ test("who was invited chooses their password", async () => {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);
   }
-  await until(() => said.includes("Message…"), () => said.slice(-500));
+  await until(() => said.includes("Message…"), () => said.slice(-500), 10_000); // a password is slow to check on purpose
   expect(said).not.toContain("the password of bea");
   other.kill();
-});
+}, 15_000);
 
 test("an Enter that waited for an image that fails does not send the message without it", async () => {
   const image = join(code, "photo.png");
