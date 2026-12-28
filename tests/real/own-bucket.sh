@@ -22,4 +22,5 @@ echo "Garage $VERSION for $target, whose site gives no checksum to compare. This
 sha256sum "$folder/garage"
 "$folder/garage" --version
 cd "$(dirname "$0")/../.."
-GARAGE="$folder/garage" DOCKER=docker exec bun test ./tests/real/own-bucket.js
+export GARAGE="$folder/garage" DOCKER=docker
+exec bun test ./tests/real/own-bucket.js

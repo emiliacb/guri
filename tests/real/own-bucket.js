@@ -67,7 +67,16 @@ test("the bucket of the gateway, for real", async () => {
       check(open.length === 2 && open.every((address) => address.startsWith("127.0.0.1:")), `it answers on ${open.join(", ") || "nothing"}`);
       return open.join(", ");
     });
-    let sum;
+    await step("signed addresses put and get a file, as the computers do with an address", async () => {
+    const { endpoint, bucket, access_key_id: accessKeyId, key, region } = await find();
+    const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
+    const put = await fetch(s3.presign("trial", { method: "PUT", expiresIn: 60 }), { method: "PUT", body: "hello" });
+    check(put.ok, `the bucket said ${put.status}`);
+    check(await (await fetch(s3.presign("trial", { method: "GET", expiresIn: 60 }))).text() === "hello", "it gives another thing");
+    check((await fetch(`${endpoint}/${bucket}/trial`)).status === 403, "it gives a file with no signature");
+    await s3.delete("trial"); // files takes no copies in a bucket that has things of others
+  });
+  let sum;
     await step("an agent writes 40 MB in its computer", async () => {
       sum = await runs("mkdir -p app && echo hello > app/note && head -c 40000000 /dev/urandom > big && cksum < big");
       check(/^\d+ 40000000$/.test(sum), sum);
