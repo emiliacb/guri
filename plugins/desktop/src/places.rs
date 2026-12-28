@@ -363,7 +363,8 @@ impl Places {
 
     /// Where what scrolls in a sidebar starts.
     pub fn top(&self, side: usize) -> f32 {
-        if side == 1 && !self.sides[1].over { BARE } else { TOP }
+        let has_faces = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| group.bare && group.front == "agents");
+        if side == 1 && (!self.sides[1].over || has_faces()) { BARE } else { TOP }
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
