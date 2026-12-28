@@ -11,7 +11,7 @@ const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which ea
 const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
-const BETWEEN = "#header, #goal, #beside, #center, .column, footer"; // what is between the sidebars, whose content moves when one comes or goes
+const BETWEEN = "#header, #goal, .corner, #beside, #center, .column, footer"; // what is between the sidebars, whose content moves when one comes or goes
 const boxesIn = (node) => [...node.children].flatMap((child) => getComputedStyle(child).display === "contents" ? boxesIn(child) : child);
 
 /** The drawers leave room for the keyboard, which the library measures when the screen changes. Then the sidebars are still beside the conversation, so the page is wider than a phone and that is wrong until it looks again. */
@@ -21,10 +21,11 @@ const measure = () => { visualViewport.dispatchEvent(new Event("resize")); };
  * @param {object} options
  * @param {HTMLElement} options.chat
  * @param {{ left: HTMLElement, right: HTMLElement }} options.nodes
- * @param {{ byKeys: () => boolean, close: () => void, redraw: () => void, drawer: () => void }} options.on `close` takes the keys from the sidebars, and `drawer` draws at once one that a part opened
+ * @param {{ byKeys: () => boolean, close: () => void, redraw: () => void, drawer: () => void, column: () => boolean | undefined }} options.on `close` takes the keys from the sidebars, `column` says whether the one of the center is beside it, and `drawer` draws at once one that a part opened
  */
 export function createSides({ chat, nodes, on }) {
   const hidden = JSON.parse(localStorage.getItem(KEPT) ?? "{}");
+  const conversation = chat.querySelector("#conversation");
 
   const sides = Object.fromEntries(Object.entries(nodes).map(([where, node]) => {
     const content = element("ui-drawer-content", "drawer");
@@ -80,9 +81,8 @@ export function createSides({ chat, nodes, on }) {
     }
   }
   for (const side of Object.values(sides)) put(side);
-  const edges = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
+  const edges = createEdges({ chat, nodes: { ...nodes, column: conversation }, take: (where) => { if (sides[where]) stop(sides[where]); }, redraw: on.redraw });
 
-  const conversation = chat.querySelector("#conversation");
   const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, #field") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
   let from; // where a finger began, while it can still take out a sidebar
   let finger; // the one that is taking it out
@@ -200,7 +200,7 @@ export function createSides({ chat, nodes, on }) {
         finger = undefined;
       }
       seen = { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
-      edges.follow(seen);
+      edges.follow({ ...seen, column: on.column() });
       follow?.();
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen;

@@ -551,12 +551,12 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /**
-   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, and whether it `hasRows` to choose. Without room for it, or while the person hides it, the way to it is the center itself.
-   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean } | undefined}
+   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, or `isOver` it where there is no room and the person opened it, and whether it `hasRows` to choose.
+   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean, isOver: boolean } | undefined}
    */
   function column() {
     const { body, ...part } = section() ?? {};
-    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming())) };
+    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming())), isOver: Boolean(state.isNarrow && state.showsColumn && !state.center) };
   }
 
   return {

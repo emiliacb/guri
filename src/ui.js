@@ -45,7 +45,7 @@ export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offer
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { critterOf } from "./critters.js";
 export { colorOf, fullnameOf, isAgent, pictureOf, shownName, shownPlace, userName } from "./who.js";
-export { PIXELS, widthsOf } from "./widths.js";
+export { PIXELS, besideText, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
 

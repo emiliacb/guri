@@ -53,6 +53,7 @@ const BODIES = {
   divider: '<path d="M3 12h18M7 5h10M7 19h10"/>',
   fence: '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 9l-3 3 3 3M14 9l3 3-3 3"/>',
   italic: '<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
+  tree: '<path d="M21 12h-8M21 6H8M21 18h-8"/><path d="M3 6v4a2 2 0 0 0 2 2h3"/><path d="M3 10v6a2 2 0 0 0 2 2h3"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   numbers: '<path d="M10 6h11M10 12h11M10 18h11M4 4h1v5M4 9h2M6 19H4c0-1.2 2-2 2-3.2S4.6 14.300 4 15"/>',
   preview: '<path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM14 5v14M7 10h3M7 14h3"/>',

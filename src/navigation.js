@@ -135,6 +135,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
+    state.showsColumn = false;
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (channel !== state.channel) titled = undefined;
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
@@ -298,7 +299,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => ["left", "right"].includes(sides.where()) && widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => sides.where() && widen(sides.where(), (to === "right") === (sides.where() === "right") ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {
@@ -339,6 +340,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** Escape goes back from where the keys are to the text, and there it takes the quote away or stops the work. */
   function escape() {
+    if (sides.column()?.isOver) return !(state.showsColumn = false);
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
     if (inText && telling.now()) {
@@ -532,9 +534,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       opened.enter(one);
     },
     turnOpened: opened.turn,
-    /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
+    /** Hides the column of what is in the center, or shows it. Without room for both it opens over the text, or a terminal goes back to what the column has. */
     turnColumn() {
-      if (center.goesBack() && state.isNarrow) return center.back();
+      if (state.isNarrow && center.goesBack()) return keys === "terminal" ? center.back() : void (state.showsColumn = !state.showsColumn);
       const hides = sides.column().isBeside; // the keys can be what shows it
       sides.close();
       state.hidesColumn = hides;

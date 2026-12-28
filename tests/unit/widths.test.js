@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PIXELS, widthsOf } from "../../src/widths.js";
+import { PIXELS, besideText, widthsOf } from "../../src/widths.js";
 
 const both = { left: true, right: true };
 const now = (...given) => Object.values(widthsOf(PIXELS, ...given)).map((one) => one.now);
@@ -17,4 +17,16 @@ test("on a small screen the conversation keeps its place, and the right sidebar 
   expect(now({ left: 420, right: 480 }, 1100, both)).toEqual([420, 240]);
   expect(now({ left: 420 }, 760, { left: true, right: false })[0]).toBe(320);
   expect(widthsOf(PIXELS, {}, 1100, both)).toMatchObject({ left: { most: 396 }, right: { most: 412 } });
+});
+
+test("the column of the center and the titles of a page have room only while the text keeps its width", () => {
+  const fits = (...given) => { const { column, titles } = besideText(PIXELS, ...given); return [column.fits, titles.fits]; };
+  expect(fits({}, 839)).toEqual([false, false]);
+  expect(fits({}, 840)).toEqual([true, false]);
+  expect(fits({}, 860)).toEqual([true, true]);
+  expect(fits({}, 1107, true)).toEqual([true, false]); // the column leaves less to the titles
+  expect(fits({}, 1108, true)).toEqual([true, true]);
+  expect(besideText(PIXELS, { column: 420 }, 900).column).toEqual({ least: 200, now: 260, most: 260, fits: true }); // pulling the edge never leaves it without room
+  expect(besideText(PIXELS, { column: 420 }, 2000).column.now).toBe(420);
+  expect(besideText(PIXELS, {}, 2000).column.now).toBe(248);
 });

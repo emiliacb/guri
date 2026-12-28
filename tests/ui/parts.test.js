@@ -167,6 +167,7 @@ test("an empty Favorites does not come while a list is in the hand, and does not
 });
 
 test("Channels among the links opens in the column, with nothing unfolded in its place, and what is chosen beside it", async () => {
+  await size(1440, 900); // with room for the column
   await reset();
   await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
   await has(".view-link", "Channels");
@@ -182,6 +183,7 @@ test("Channels among the links opens in the column, with nothing unfolded in its
   await gone(".column");
   await click(".listing-button");
   await has(".column .current", "sales");
+  await size(1300, 900);
 });
 
 test("one that is thrown inside of its sidebar goes where it was seen", async () => {
@@ -387,6 +389,7 @@ test("with less motion nothing goes across the page", async () => {
 });
 
 test("the first page opens before there is any, and a new one is asked for from anywhere", async () => {
+  await size(1440, 900); // with room for the column
   await reset();
   await click(".part-top", "Wiki");
   await gone("#left .row.current");
@@ -394,6 +397,7 @@ test("the first page opens before there is any, and a new one is asked for from 
   await has(".column .small");
   await press("Escape");
   await gone(".column .small");
+  await size(1300, 900);
 });
 
 test("a finger takes a part after a moment, and before it the list scrolls", async () => {

@@ -19,5 +19,19 @@ export function widthsOf({ left, right, center }, asked, all, seen) {
   };
 }
 
+/**
+ * What there is room for beside the text of the center, which keeps its width: at its left the column with the places around what is open, and with what that one leaves the titles of a page at its right.
+ * @param {{ column: Limits, titles: number, text: number }} limits
+ * @param {{ column?: number }} asked
+ * @param {number} room how wide the center is
+ * @param {boolean} [hasColumn] whether the column is there
+ */
+export function besideText({ column: { least, first, most }, titles, text }, asked, room, hasColumn = false) {
+  const left = room - text;
+  const within = (width) => Math.round(Math.max(least, Math.min(width, most, left)));
+  const now = within(asked.column ?? first);
+  return { column: { least, now, most: within(most), fits: left >= least }, titles: { fits: left - (hasColumn ? now : 0) >= titles } };
+}
+
 /** Of a page and of a window, in pixels. */
-export const PIXELS = { left: { least: 200, first: 248, most: 420 }, right: { least: 220, first: 264, most: 480 }, center: 440 };
+export const PIXELS = { left: { least: 200, first: 248, most: 420 }, right: { least: 220, first: 264, most: 480 }, center: 440, column: { least: 200, first: 248, most: 420 }, titles: 220, text: 640 };

@@ -22,6 +22,7 @@ beforeAll(async () => {
   await terminal.open();
   await browser.open();
   await browser.login();
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 800, deviceScaleFactor: 1, mobile: false }); // with room for the column
 }, 40_000);
 afterAll(async () => {
   terminal.screen.kill();
