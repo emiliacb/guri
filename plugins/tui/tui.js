@@ -5,7 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
-import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
+import { areasAt, centerRows, followPage, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRows } from "./drawer.js";
@@ -269,16 +269,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     redraw();
   }
 
-  /** The page that is written has what somebody else saves in it, and the cursor stays where it was. */
-  function followPage() {
-    const { page } = center.shown();
-    const [before, after] = [editor.line.slice(0, editor.cursor), editor.line.slice(editor.cursor)];
-    if (page) editing.follow(page.text);
-    if (editor.line !== before + after) editor.cursor = editor.line.startsWith(before) ? before.length : Math.max(0, editor.line.length - after.length);
-  }
-
   function draw() {
-    if (writesPage()) followPage();
+    if (writesPage()) followPage(center.shown(), editor, editing);
     app.look(isFocused() && !center.covers());
     if (selection.isDragged()) return show();
     followSmall();
