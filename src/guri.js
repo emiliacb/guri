@@ -63,6 +63,7 @@ export const BOT = "guri";
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
+const ABOUT_CHARS = 100; // of the profile of each person of a channel who did not ask
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -674,10 +675,12 @@ export class Guri extends Db {
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
+    const people = alone ? [] : this.agents().filter(({ name, password }) => password && name !== person && this.isIn(name, row.path));
+    const abouts = Object.fromEntries(people.map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
     const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
   }
 

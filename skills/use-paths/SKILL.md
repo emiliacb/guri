@@ -58,7 +58,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /images/:name | person | The image, if a message that they can read names it |
 | GET /agents | person | Everybody, with the account that each bot needs from them |
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
-| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
+| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. In each channel its bots are told the name of every person there who can log in, with the start of their profile, so it is where to say what somebody can be asked for. The tool profile |
 | GET /agents/:name/log | person, bot | As the one of a message. In `access`, whether they could log in |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | plugin | name, like `<plugin>/<what>`, secret, and owner. What a plugin keeps for the person who asks, or with owner for the first person. Only its own. |
