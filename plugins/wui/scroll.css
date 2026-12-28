@@ -56,12 +56,12 @@
   :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
-    background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
+    background: linear-gradient(var(--fill), transparent var(--fade-start));
   }
   :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
-    background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
+    background: linear-gradient(to top, var(--fill), transparent var(--fade-end));
     animation-name: fade-end;
     animation-range: calc(100% - var(--fade)) 100%;
   }
@@ -69,11 +69,11 @@
   .menu { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
-  #beside, .column { --ground: var(--back); }
+  #beside, .column { --ground: var(--fill); }
   .rubric-options { --ground: var(--rubric-back); --above: 4px; --beside: 4px; --below: 4px; }
   #beside { --above: 10px; --beside: 20px; --below: 12px; }
   .column { --above: 10px; --beside: 10px; --below: 20px; }
-  .sheet .filters { --ground: var(--raised); --above: 0px; --beside: 14px; --below: calc(20px + env(safe-area-inset-bottom)); }
+  .sheet .filters { --above: 0px; --beside: 14px; --below: calc(20px + env(safe-area-inset-bottom)); }
   @media (max-width: 759.98px) { #beside { --beside: 14px; } }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 

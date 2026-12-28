@@ -117,7 +117,7 @@ export function createChanges({ panel, say, copy, shortcuts, tries }) {
       };
     }),
     pick: (option, { value }) => option.type === "palette" ? paint(option, value) : save(option, option.change, value),
-    /** One of the two colors of the page, which is seen in it while it is chosen. */
+    /** One of the three colors of the page, which is seen in it while it is chosen. */
     async part(option, pressed) {
       const { part, color: before } = pressed;
       const color = await shadeFrom({ color: before, from: pressed, sees: (color) => tries({ ...option.value, [part]: color }) });

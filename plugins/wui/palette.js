@@ -1,13 +1,13 @@
 /**
  * The colors of the page, as variables that its styles and what the plugins paint take: --s1 to --s7 are the depths, and page.css says which one each thing has.
- * This is loaded before the rest, so the page never begins in other colors: the browser keeps the two that the person had the last time.
+ * This is loaded before the rest, so the page never begins in other colors: the browser keeps the ones that the person had the last time.
  */
 import { paletteOf } from "/palette.js";
 
 const KEPT = "guri.colors";
 let worn;
 
-/** Gives a node, and what is in it, all the colors that come out of two. */
+/** Gives a node, and what is in it, all the colors that come out of three. */
 export function dress(node, colors) {
   const { light, dark } = paletteOf(colors);
   for (const name of Object.keys(light)) node.style.setProperty(`--${name}`, `light-dark(${light[name]}, ${dark[name]})`);

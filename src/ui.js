@@ -36,7 +36,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, placeIn, saidApart } from "./panel.js";
-export { DEPTHS, PRESETS, colorsIn, paletteOf, tryColors } from "./palette.js";
+export { DEPTHS, colorsIn, isPalette, paletteOf, tryColors } from "./palette.js";
 export { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "./shades.js";
 export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";

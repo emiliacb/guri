@@ -42,7 +42,7 @@
 /* It keeps its height, so nothing below it moves. It scrolls until only --stay-small of it is left, and there it sticks, with what is in
    it moved down to its foot: so it looks as if it got smaller. turns.js measures it, and its section pushes it out. */
 .exchange { display: flex; flex-direction: column; }
-.message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--back); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); }
+.message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--fill); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); }
 .message.asked.moves { overflow: clip; overflow-clip-margin: 24px; } /* or what is moved down would make the conversation longer */
 .message.asked:not(.moves, .stuck)::before, .message.asked:not(.moves, .stuck)::after, .message.again.asked:not(.moves, .stuck) .side .face { display: none; } /* they reach below it, and would do the same */
 .message.asked.changing { position: static; clip-path: none; overflow: visible; } /* while it is changed it does not stay, or it would take the field with it */
@@ -51,10 +51,10 @@
 .message.asked.moves.chosen:not(.stuck) { overflow: visible; } /* Safari has no overflow-clip-margin, and would cut the ring of what is chosen */
 .message.asked > * { align-self: start; }
 .message.asked::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--stay-over, 0px)); height: 1px; background: var(--line); opacity: 0; pointer-events: none; }
-.message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
-.message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--back)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
+.message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--fill); background-clip: padding-box; } /* it hides the top of the next line */
+.message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--fill)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
 .message.asked.cut.worded .body::after { content: attr(data-words) " …"; left: 0; width: 100%; overflow: hidden; color: var(--read); white-space: nowrap; text-overflow: ellipsis; }
-.message.asked::before { content: ""; position: absolute; z-index: -1; inset: calc(100% - 1px) 0 calc(-1 * var(--stay-over, 0px)); /* from one pixel above, or a line of the text behind is seen */ background: var(--back); opacity: 0; pointer-events: none; }
+.message.asked::before { content: ""; position: absolute; z-index: -1; inset: calc(100% - 1px) 0 calc(-1 * var(--stay-over, 0px)); /* from one pixel above, or a line of the text behind is seen */ background: var(--fill); opacity: 0; pointer-events: none; }
 .message.again .who { position: absolute; inset: 0 0 auto; visibility: hidden; }
 .side { position: relative; }
 .message.again .side .face { position: absolute; top: 0; left: 0; visibility: hidden; }
@@ -106,7 +106,7 @@
 
 .body { position: relative; }
 .changed { max-width: 100%; margin-top: 2px; border-radius: var(--corner-mark); color: var(--quiet); font-size: 12px; text-align: left; }
-.edit { position: absolute; top: -4px; right: 0; --icon-button: 26px; background: var(--back); }
+.edit { position: absolute; top: -4px; right: 0; --icon-button: 26px; background: var(--fill); }
 .versions { display: grid; justify-items: start; gap: 10px; }
 .versions:not(:empty) { margin: 8px 0 4px; }
 .version { padding-left: 12px; border-left: 2px solid var(--strong); font-size: 15px; }
@@ -114,7 +114,7 @@
 .version small { display: block; color: var(--quiet); font-size: 12px; }
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
-.message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
+.message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--fill); }
 .message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: var(--icon-button); }
 .body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
 .message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
@@ -159,7 +159,7 @@
 .message.again:has(.opened) .side time { line-height: 32px; }
 .text > .opened { margin: 0 -8px; }
 .opened { display: flex; align-items: center; max-width: 540px; padding-left: calc(20px * var(--depth)); white-space: normal; }
-.opened-go { display: flex; align-items: center; gap: 0 12px; min-width: 0; max-width: 100%; min-height: 32px; padding: 4px 8px; border-radius: var(--corner); font-size: 14px; text-align: left; }
+.opened-go { display: flex; align-items: center; gap: 0 12px; min-width: 0; max-width: 100%; min-height: 32px; padding: 4px 8px; border-radius: var(--corner); background: var(--fill); font-size: 14px; text-align: left; }
 .opened:not(:first-child) .opened-go { flex: 1; }
 .opened-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .opened-go b { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -169,7 +169,7 @@
 .opened small { flex: 1 0 auto; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .opened small:empty { display: none; }
 .opened.asks .opened-go { display: block; }
-.opened.asks small { display: block; color: var(--accent); text-align: left; text-wrap: pretty; white-space: normal; }
+.opened.asks small { display: block; color: var(--told); text-align: left; text-wrap: pretty; white-space: normal; }
 [data-by="keys"] .opened.chosen .opened-go { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (hover: hover) and (pointer: fine) { .opened-go:hover { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .opened-go { min-height: 44px; } }
@@ -182,7 +182,7 @@
 .goal-line .avatar { flex: none; width: 18px; height: 18px; }
 .goal-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .goal-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.goal-line.needs small { color: var(--accent); }
+.goal-line.needs small { color: var(--told); }
 [data-by="keys"] .goal-line.chosen { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (hover: hover) and (pointer: fine) { .goal-line:hover { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .goal-line { height: 44px; } }
@@ -199,7 +199,7 @@
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
-  .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
+  .message:not(.again) .message-acts { background: linear-gradient(var(--fill) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
   .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -20px; }
   .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -40px; }
   .changed, .answers { min-height: 40px; }
@@ -219,7 +219,7 @@
   /* The background of the buttons of a message starts where it does, and not over the code of the one above. */
   .message.again { --above: 4px; }
   .message.again:has(.opened), .message:not(.again):has(.text > .code:first-child) { --above: 10px; }
-  .message .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 var(--above, 0px); }
+  .message .message-acts { background: linear-gradient(var(--fill) 0 0) no-repeat 0 var(--above, 0px); }
   .message:not(.again) .message-acts { background-size: 100% calc(32px - var(--above, 0px)); }
   .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 88px; }
   .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -24px; }

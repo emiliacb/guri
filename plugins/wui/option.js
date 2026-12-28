@@ -1,5 +1,5 @@
 /** An option of the settings: what it is, what it has and what changes it, by its type, as src/settings.js says them. This never knows what one is for. */
-import { isLink } from "/ui.js";
+import { isLink, isPalette } from "/ui.js";
 import { button, element } from "./element.js";
 import { linkNode } from "./form.js";
 import { arrow, icon } from "./icon.js";
@@ -76,7 +76,7 @@ function mapNode({ middle, around }) {
   return element("div", "map", side(0), element("div", "middle", nodeBox(middle)), side(1));
 }
 
-/** A small screen in the colors that come out of two. */
+/** A small screen in the colors that come out of three. */
 function lookNode(colors) {
   const node = element("span", "look", element("span", "", element("i"), element("i"), element("i")), element("span", "", element("i"), element("i"), element("i")));
   node.ariaHidden = "true";
@@ -84,10 +84,9 @@ function lookNode(colors) {
   return node;
 }
 
-/** The pairs to choose, each one with its picture, and the two colors apart to choose others. */
+/** The ones to choose, each with its picture, and the three colors apart to choose others. */
 function looks({ title, value, choices, own }) {
-  const isSame = (one) => one.surfaces === value.surfaces && one.waits === value.waits;
-  const card = ({ title: name, value: colors }) => Object.assign(button("pick", "look-choice", lookNode(colors), element("span", "", name)), { choice: { value: colors }, ariaPressed: String(isSame(colors)) });
+  const card = ({ title: name, value: colors }) => Object.assign(button("pick", "look-choice", lookNode(colors), element("span", "", name)), { choice: { value: colors }, ariaPressed: String(isPalette(colors, value)) });
   const parts = own.parts.map(({ name, title: said }) => {
     const dot = element("i", "dot-of");
     dot.style.setProperty("--color", value[name]);

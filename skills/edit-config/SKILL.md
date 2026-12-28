@@ -67,7 +67,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## colors
 
-`colors` has, by person, the two colors that all of their screens are made of, like `{ "ana": { "surfaces": "#3f6c93", "waits": "#f2ab3f" } }`. Better in Colors of the settings, which shows them.
+`colors` has, by person, the three colors that all of their screens are made of, the two ends of a gradient and an accent, like `{ "ana": { "start": "#4a659c", "end": "#25758b", "accent": "#f2ab3f" } }`. Better in Colors of the settings, which shows them.
 
 ## roles
 

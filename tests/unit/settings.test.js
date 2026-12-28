@@ -208,15 +208,15 @@ test("a person changes what is theirs, and nothing of another person", async () 
   await expect(ana.ask(`DELETE /sessions/${id}`)).rejects.toMatchObject({ status: 404 });
 });
 
-test("each person has two colors, one at a time or both, and nobody else sees them", async () => {
+test("each person has three colors, one at a time or all, and nobody else sees them", async () => {
   const mine = async () => (await option(ana, "colors")).value;
   expect(await mine()).toEqual(PRESETS[0].colors); // who chose none
-  await ana.ask("PUT /colors", { waits: "#FFCC00" });
-  expect([await mine(), (await option(ana, "colors")).own.isChosen]).toEqual([{ ...PRESETS[0].colors, waits: "#ffcc00" }, true]);
+  await ana.ask("PUT /colors", { accent: "#FFCC00" });
+  expect([await mine(), (await option(ana, "colors")).own.isChosen]).toEqual([{ ...PRESETS[0].colors, accent: "#ffcc00" }, true]);
   await change(ana, await option(ana, "colors"), PRESETS[2].colors);
   expect([config().colors, (await option(ana, "colors")).own.isChosen]).toEqual([{ ana: PRESETS[2].colors }, false]);
   expect((await option(emilia, "colors")).value).toEqual(PRESETS[0].colors);
-  await expect(ana.ask("PUT /colors", { surfaces: "red" })).rejects.toMatchObject({ status: 400 });
+  await expect(ana.ask("PUT /colors", { start: "red" })).rejects.toMatchObject({ status: 400 });
   await ana.ask("PUT /colors");
   expect([config().colors, await mine()]).toEqual([undefined, PRESETS[0].colors]);
 });

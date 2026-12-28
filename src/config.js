@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { NAME_CHARS, isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
-import { PRESETS } from "./palette.js";
+import { PARTS, PRESETS } from "./palette.js";
 
 /** What the channels have in `defaults`. The ones with a `title` are in the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
@@ -179,21 +179,21 @@ export function sidebarsOf({ sidebars }, person) {
   const { places, favorites } = sidebars?.[person] ?? {};
   return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter(Number.isInteger))] : [] };
 }
-/** The two colors that a person chose for their screens, as palette.js takes them, or nothing. */
+/** The three colors that a person chose for their screens, as palette.js takes them, or nothing. */
 export function colorsOf({ colors }, person) {
-  const { surfaces, waits } = colors?.[person] ?? {};
-  return isColor(surfaces) && isColor(waits) ? { surfaces, waits } : undefined;
+  const mine = colors?.[person];
+  return PARTS.every(({ name }) => isColor(mine?.[name])) ? Object.fromEntries(PARTS.map(({ name }) => [name, mine[name]])) : undefined;
 }
 const isColor = (one) => /^#[0-9a-f]{6}$/.test(one);
 
-/** Changes one of them, or both. Who had none starts from the usual ones, and with nothing given these are back. */
+/** Changes one of them, or more. Who had none starts from the usual ones, and with nothing given these are back. */
 export function setColors(guri, person, given) {
   const some = Object.entries(given).filter(([, color]) => color !== undefined).map(([name, color]) => [name, String(color).toLowerCase()]);
   const wrong = some.find(([, color]) => !isColor(color));
   if (wrong) throw new Fatal(`${wrong[0]} is a color like #0b7285`, 400);
   changeConfig(guri, (config) => {
-    const { [person]: mine, ...others } = config.colors ?? {};
-    config.colors = some.length ? { ...others, [person]: { ...PRESETS[0].colors, ...mine, ...Object.fromEntries(some) } } : others;
+    const { [person]: _, ...others } = config.colors ?? {};
+    config.colors = some.length ? { ...others, [person]: { ...(colorsOf(config, person) ?? PRESETS[0].colors), ...Object.fromEntries(some) } } : others;
   });
   guri.onChange();
 }

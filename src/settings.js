@@ -17,7 +17,7 @@ import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { overview } from "./overview.js";
-import { PRESETS, isPalette } from "./palette.js";
+import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
@@ -47,7 +47,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`.
  *   - color: one of the `choices` or any other, like #0b7285. It is the one of `who`, by name, to show it on them.
- *   - palette: the two colors of the screens of who asks, `surfaces` and `waits`, as palette.js takes them. Each of its `choices` is a pair, which is shown with a picture of what comes out of it. The ones in `own` are chosen one by one, and each one says its `name` there.
+ *   - palette: the three colors of the screens of who asks, as palette.js takes them. Each of its `choices` has the three, which is shown with a picture of what comes out of it. The ones in `own` are chosen one by one, and each one says its `name` there.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is. With `to`, the name of a section, there is a way to it beside the switch.
  *   - picture: the one of `who`, and its `value` only says whether there is one. The `change` takes the bytes of an image in base64, and without it the picture is only seen.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
@@ -224,7 +224,7 @@ function colors(guri, { person }) {
     { options: [palette("colors", "Colors", undefined, {
       value, change: change("PUT /colors"),
       choices: PRESETS.map(({ title, colors }) => ({ title, value: colors })),
-      own: { title: "Your own", isChosen: !PRESETS.some(({ colors }) => isPalette(colors, value)), parts: [{ name: "surfaces", title: "Surfaces" }, { name: "waits", title: "What waits for you" }] },
+      own: { title: "Your own", isChosen: !PRESETS.some(({ colors }) => isPalette(colors, value)), parts: PARTS },
     })] },
   ];
 }
@@ -418,8 +418,8 @@ export const settingsPaths = (guri) => ({
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
   "PUT /colors": {
-    by: "guest", params: ["surfaces?", "waits?"], help: "change the two colors that all your screens are made of, like #0b7285: the one of the surfaces, and the one of what waits for you. Without any they are the usual ones again",
-    run({ surfaces, waits }, { person }) { setColors(guri, person, { surfaces, waits }); },
+    by: "guest", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that all your screens are made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
+    run({ start, end, accent }, { person }) { setColors(guri, person, { start, end, accent }); },
   },
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {

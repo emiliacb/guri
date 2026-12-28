@@ -1,23 +1,21 @@
 /**
- * All the colors of every screen, out of two that a person chooses: the one of the surfaces, and the one of what waits for them.
+ * All the colors of every screen, out of three that a person chooses: the two ends of the gradient of the surfaces, and the accent, of what waits for them.
  *
  * How near a thing is to the person is its depth, from 1, the frame behind all, to 7, what floats. A nearer one is lighter, by day and by
- * night, and its hue turns a bit towards yellow. The saturation is one for all the depths, so only what waits goes over it. Of a color that
- * was chosen only its hue stays, and its saturation if it is less: how light each thing is comes from here, or a text could not be read on it.
- * The browser loads this file too.
+ * night, and its hue goes from the start of the gradient to its end. The saturation stays low in all the depths, so only the accent goes over it.
+ * Of a color that was chosen only its hue stays, and its saturation if it is less: how light each thing is comes from here, or a text could not be
+ * read on it. The browser loads this file too.
  */
 export const PRESETS = [
-  { name: "brown", title: "Brown", colors: { surfaces: "#8a5a3c", waits: "#ee8355" } },
-  { name: "plum", title: "Plum", colors: { surfaces: "#84568a", waits: "#f3796b" } },
-  { name: "ink", title: "Ink", colors: { surfaces: "#3f6c93", waits: "#f2ab3f" } },
-  { name: "pine", title: "Pine", colors: { surfaces: "#2f7768", waits: "#f39c63" } },
+  { name: "brown", title: "Brown", colors: { start: "#8c523a", end: "#8d6038", accent: "#ee8355" } },
+  { name: "plum", title: "Plum", colors: { start: "#6f5a9a", end: "#96527a", accent: "#f3796b" } },
+  { name: "ink", title: "Ink", colors: { start: "#4a659c", end: "#25758b", accent: "#f2ab3f" } },
+  { name: "pine", title: "Pine", colors: { start: "#0f7a7a", end: "#3f7a58", accent: "#f39c63" } },
 ];
+/** The three, as a person reads them. */
+export const PARTS = [{ name: "start", title: "Gradient, start" }, { name: "end", title: "Gradient, end" }, { name: "accent", title: "Accent" }];
 export const DEPTHS = 7;
 
-const YELLOW = 100; // where the hue turns to
-const TURN = 36; // degrees between the first depth and the last one
-const NEAR = 0.4; // of the way to yellow, which is the most that a hue near it turns: a dark brown that goes further looks like an olive
-const MIDDLE = 3; // the depth of the conversation, from 0, which has the hue that was chosen
 const APART = 0.06; // between what waits and every depth, in OKLab. Two depths next to each other are at half of it
 const FULL = 0.07; // the saturation of a chosen color from which it counts as a whole one
 const [GOOD, WARN, BAD] = [150, 82, 25]; // hues
@@ -26,7 +24,7 @@ const MODES = {
   light: {
     depths: [0.78, 0.834, 0.869, 0.903, 0.935, 0.966, 0.998], calm: 0.026, near: -1,
     inks: { text: [0.25, 0.045], read: [0.33, 0.045], quiet: [0.385, 0.045], faint: [0.4, 0.045], link: [0.15, 0.04] },
-    accent: [0.62, 0.165], wait: [0.85, 0.09], strong: 0.7, told: [0.385, 0.115], status: [0.38, 0.1], tile: [0.9, 0.034], shades: [0.1, 0.22], rim: 0.75,
+    accent: [0.62, 0.165], wait: [0.85, 0.09], strong: 0.7, told: [0.385, 0.115], status: [0.38, 0.1], tile: [0.83, 0.045], shades: [0.1, 0.22], rim: 0.75,
   },
   dark: {
     depths: [0.17, 0.222, 0.264, 0.307, 0.35, 0.393, 0.436], calm: 0.046, near: 1,
@@ -79,15 +77,19 @@ function hueOf(color) {
 /** Yellow is only yellow when it is light, and red when it is less. */
 const lit = (hue) => 0.08 * Math.max(0, Math.cos((hue - 95) * RADIANS));
 
-function modeOf(mode, surface, waiting) {
+function modeOf(mode, { start, end, waiting }) {
   const { depths, calm, near, inks, accent, wait, strong, told, status, tile, shades, rim } = mode;
-  const towards = ((YELLOW - surface.hue + 540) % 360) - 180; // degrees to yellow, by the short way
-  const turn = Math.sign(towards) * Math.min(TURN, Math.abs(towards) * NEAR);
-  const hueAt = (depth) => surface.hue + turn * (depth - MIDDLE) / (DEPTHS - 1);
+  /** What is between the two ends goes by the straight line, so it never has a hue that is in neither of their sides. */
+  const between = (part) => {
+    const [a, b] = [Math.cos, Math.sin].map((of) => start.much * of(start.hue * RADIANS) * (1 - part) + end.much * of(end.hue * RADIANS) * part);
+    return { hue: Math.atan2(b, a) / RADIANS, much: Math.hypot(a, b) };
+  };
+  const surface = between(0.5);
   /** A depth from 0 to 6, also between two of them, and `by` how much it goes away from there. */
   const at = (depth, by = 0) => {
     const first = Math.min(DEPTHS - 2, Math.floor(depth));
-    return colorAt(depths[first] + (depths[first + 1] - depths[first]) * (depth - first) + near * by, (calm + (by && near < 0 ? 0.012 : 0)) * surface.much, hueAt(depth));
+    const { hue, much } = between(depth / (DEPTHS - 1));
+    return colorAt(depths[first] + (depths[first + 1] - depths[first]) * (depth - first) + near * by, (calm + (by && near < 0 ? 0.012 : 0)) * much, hue);
   };
   const all = depths.map((_, depth) => at(depth));
   const ink = ([light, spread]) => colorAt(light, spread * surface.much, surface.hue);
@@ -106,23 +108,23 @@ function modeOf(mode, surface, waiting) {
     wait: filled(base), waitover: hot(base + near * 0.03, wait[1]), waitink: hot(0.22, 0.045), waitedge: near > 0 ? filled(base) : strongest,
     told: hot(told[0], told[1]),
     good: colorAt(status[0], status[1], GOOD), warn: colorAt(status[0], status[1], WARN), bad: colorAt(status[0], status[1], BAD),
-    tile: colorAt(tile[0], tile[1] * surface.much, hueAt(DEPTHS - 1)),
-    rim: clear("#ffffff", rim), dim: clear(dim, shades[0]), deep: clear(dim, shades[1]),
+    tile: colorAt(tile[0], tile[1] * end.much, end.hue),
+    rim: clear("#ffffff", rim), veil: clear("#000000", 0.32), dim: clear(dim, shades[0]), deep: clear(dim, shades[1]),
   };
 }
 
 /**
- * @param {{ surfaces: string, waits: string }} [colors] the ones of a person, or nothing for who chose none
+ * @param {{ start: string, end: string, accent: string }} [colors] the ones of a person, or nothing for who chose none
  * @returns {{ light: Record<string, string>, dark: Record<string, string> }} each color by its name, like #0b7285. The ones with a number are of a depth
  */
-export function paletteOf({ surfaces, waits } = PRESETS[0].colors) {
-  const [one, other] = [hueOf(surfaces), hueOf(waits)];
-  return { light: modeOf(MODES.light, one, other), dark: modeOf(MODES.dark, one, other) };
+export function paletteOf({ start, end, accent } = PRESETS[0].colors) {
+  const chosen = { start: hueOf(start), end: hueOf(end), waiting: hueOf(accent) };
+  return { light: modeOf(MODES.light, chosen), dark: modeOf(MODES.dark, chosen) };
 }
 
-export const isPalette = (one, other) => one.surfaces === other.surfaces && one.waits === other.waits;
+export const isPalette = (one, other) => PARTS.every(({ name }) => one[name] === other[name]);
 
-/** The two colors of a screen, or nothing for the usual ones: what the person tries now goes over what they have. */
+/** The three colors of a screen, or nothing for the usual ones: what the person tries now goes over what they have. */
 export function colorsIn(app) {
   const mine = app.me().colors;
   if (app.tried && mine && isPalette(app.tried, mine)) app.tried = undefined;
