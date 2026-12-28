@@ -135,6 +135,17 @@
 .quoted:disabled { cursor: default; }
 @media (hover: hover) and (pointer: fine) { button.quoted:not(:disabled):hover { border-color: var(--faint); color: var(--text); } .answers:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
 
+.offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; max-width: 600px; margin-top: 3px; color: var(--quiet); font-size: 13px; transition: opacity 150ms ease; }
+.offer[hidden] { display: none; }
+@starting-style { .offer { opacity: 0; } }
+.offer > span:first-child, .offer-go span { min-width: 0; overflow-wrap: anywhere; }
+.offer-acts { display: flex; gap: 12px; }
+.offer-act { border-radius: var(--corner-mark); color: var(--text); font-weight: 500; }
+.offer-act:last-child { color: var(--quiet); }
+.offer-go { display: flex; align-items: center; gap: 5px; min-width: 0; border-radius: var(--corner-mark); color: var(--quiet); text-align: left; }
+@media (hover: hover) and (pointer: fine) { :is(.offer-act, .offer-go):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+@media (pointer: coarse) { :is(.offer-act, .offer-go) { min-height: 44px; } .offer-act { min-width: 44px; } .offer { align-items: center; } }
+
 .day { display: flex; align-items: center; gap: 12px; margin-top: 20px; color: var(--quiet); font-size: 12px; font-weight: 500; }
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .exchange:first-child > .day:first-child { margin-top: 0; }
