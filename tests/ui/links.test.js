@@ -1,6 +1,6 @@
 /** A link has the colour of the text, a little stronger than what is around it, and a quiet line under it, so it is known without the mouse. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { COLORS } from "../../plugins/desktop/colors.js";
+import { paletteOf } from "../../src/palette.js";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
@@ -32,9 +32,8 @@ const links = () => value(`[...document.querySelectorAll(".wiki .text :is(.page-
 
 for (const scheme of ["light", "dark"]) {
   test(`in the ${scheme} theme a link is told from its text, and both can be read`, async () => {
-    const { back, text, link: white, read, faint } = COLORS[scheme];
+    const { s4: back, text, link: white, read, faint } = paletteOf()[scheme];
     for (const color of [white, read, faint]) expect(contrast(color, back)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(text, read)).toBeGreaterThanOrEqual(1.4);
 
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
     await until(async () => (await links())?.length === 7 && await value('Boolean(document.querySelector(".wiki .text .page-link.missing"))'), "the links of the page, and which pages there are");

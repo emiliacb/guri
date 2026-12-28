@@ -150,6 +150,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
+    /** Whether something in the middle waits for the person, with the chats that are there: then what waits in a sidebar is not the nearest one. */
+    asks: (chats) => Boolean((!center.covers() && navigation.question.shown()) || (center.shown() ? center.shown().columns?.some(({ cards }) => cards.some(({ needs }) => needs)) : chats.some(({ asks }) => asks))),
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());

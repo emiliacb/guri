@@ -1,6 +1,7 @@
 /** The column at the left of what is in the center: the filters of a board, or the places around what is open. */
 import { CORNER, FLOATING, SPACE, col, edge, iconButton, row } from "./elements.js";
 import { bodyOf } from "./sides.js";
+import { WIDE } from "./thread.js";
 
 const COLUMN = 248; // of the filters
 const LEAST = 320; // of what is beside it
@@ -8,6 +9,9 @@ const SLIDES_MS = 200; // what motion.rs says that it takes
 
 /** Whether there is room for the filters and for what is beside them. */
 const hasRoom = (room) => room >= COLUMN + LEAST;
+
+/** How wide the text of a conversation is, also where there is not enough room for it. */
+export const textIn = (room) => Math.max(420, Math.min(WIDE, room));
 
 /** What a conversation leaves free at its sides, which is more where the button of the places is over it. */
 export const aroundOf = (column) => column ? 116 : 40;
@@ -29,7 +33,7 @@ export function createColumn() {
     const by = isOpen && (width || hasRoom(room)) ? wide : 0;
     return row({ key: `with column ${id}`, grow: 1, basis: 0, wide: true, middle: false, cuts: there, clips: true },
       col({ key: "beside the column", grow: 1, basis: 0, shrink: true, tall: true, x: by, lasts: there ? 0 : SLIDES_MS, pr: by }, draw(room - by), corner),
-      isOpen && col({ key: "column", pin: [0, null, 0, 0], w: wide, enter: "left", there, fill: "back", sides: [0, 1, 0, 0], ...(!by && { shadow: [8, 30, 0.14, 0.5] }) },
+      isOpen && col({ key: "column", pin: [0, null, 0, 0], w: wide, enter: "left", there, fill: "side", radius: [0, 0, 0, CORNER.large], sides: [0, 1, 0, 0], ...(!by && { shadow: "over" }) },
         col({ key: "column list", scroll: "y", grow: 1, basis: 0, wide: true, pl: 10, pr: 11, pt: 10, pb: 20 }, inside()), width && edge("column")),
       menu);
   };
@@ -46,7 +50,7 @@ export function listingMenu(room, inside) {
   const w = Math.min(300, room - 38);
   return [
     col({ key: "out of the listing", pin: [0, 0, 0, 0], rest: ["column"] }),
-    col({ key: "listing menu", pin: [44, null, null, 19], w, pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu" }, col({ key: "column list", scroll: "y", maxh: 420, shrink: true, wide: true }, inside(w))),
+    col({ key: "listing menu", pin: [44, null, null, 19], w, pad: 6, radius: CORNER.large, fill: "floating", border: "line", shadow: FLOATING, enter: "menu" }, col({ key: "column list", scroll: "y", maxh: 420, shrink: true, wide: true }, inside(w))),
   ];
 }
 

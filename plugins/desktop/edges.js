@@ -1,5 +1,5 @@
 /** The edge of each sidebar and of the column of the center, which the mouse or the keys move. */
-import { PIXELS, besideText, widthsOf } from "guri/ui";
+import { PIXELS, besideText, framed, widthsOf } from "guri/ui";
 
 const STEP = 16; // pixels of a key
 
@@ -20,8 +20,9 @@ export function createEdges({ window, saved, save }) {
   return {
     /** @param {{ left: boolean, right: boolean }} seen the ones beside the conversation */
     follow(seen) {
-      const { left, right } = widthsOf(PIXELS, asked, window.width, seen);
-      const { column } = besideText(PIXELS, asked, window.width - (seen.left ? left.now : 0) - (seen.right ? right.now : 0));
+      const room = framed(window.width, seen);
+      const { left, right } = widthsOf(PIXELS, asked, room, seen);
+      const { column } = besideText(PIXELS, asked, room - (seen.left ? left.now : 0) - (seen.right ? right.now : 0));
       [beside, widths] = [{ ...seen, column: column.fits }, { left, right, column }];
     },
     width: (where) => widths[where].now,

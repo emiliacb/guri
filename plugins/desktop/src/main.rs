@@ -26,7 +26,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 23;
+pub const SPEAKS: u64 = 24;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -103,7 +103,7 @@ fn main() {
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };
-    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(|ui: &mut Ui, event, tx| {
+    let app = App::new(spec).titlebar(Titlebar::new(68.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(|ui: &mut Ui, event, tx| {
         ui.composing = matches!(event, rune::Ime::Preedit(text, ..) if !text.is_empty());
         field::ime(ui, event, tx)
     });

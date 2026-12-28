@@ -47,7 +47,7 @@ impl Ghost {
     }
 
     pub fn draw(&self, ui: &Ui, dark: bool) -> El {
-        let row = embed(ui, &self.tree, dark).w_full().fill(ui.color("raised", dark)).shadow(8.0, 24.0, Color::srgb(0).alpha(if dark { 0.55 } else { 0.16 }));
+        let row = embed(ui, &self.tree, 7, dark).w_full().fill(ui.color("back", 7, dark)).shadow(8.0, 24.0, ui.color("deep", 7, dark));
         rune::el().key("ghost").pin(Some(0.0), Some(0.0), None, None).w(self.wide).opacity(0.85).live_offset(&self.at).child(row).inert()
     }
 }

@@ -224,7 +224,7 @@ impl HasField for Ui {
         say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
     }
     fn drawn(&self, path: &str, is_dark: bool) -> Option<El> {
-        self.embeds.get(&(self.shows_draft, path.to_string())).map(|tree| draw::embed(self, tree, is_dark))
+        self.embeds.get(&(self.shows_draft, path.to_string())).map(|tree| draw::embed(self, tree, if self.shows_draft { 6 } else { 4 }, is_dark))
     }
     fn text_changed(&mut self, _: &mut Tx) {
         if self.shows_draft {
@@ -246,18 +246,37 @@ fn has(node: &Value, kind: &str, key: &str) -> bool {
     (string(node, "t") == kind && string(node, "key") == key) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has(child, kind, key))
 }
 
+/// The depths of palette.js by their names in the trees, from the frame behind all to what floats.
+const DEPTHS: [&str; 7] = ["frame", "side", "sunk", "page", "lying", "raised", "floating"];
+/// What waits for the person is of no depth: it has colors of its own.
+pub const WAITS: usize = 0;
+
+pub fn depth_of(name: &str) -> Option<usize> {
+    if name == "waits" { Some(WAITS) } else { DEPTHS.iter().position(|depth| *depth == name).map(|at| at + 1) }
+}
+
 impl Ui {
     /// Whether a key is for the list of the field, which has it before the plugin.
     pub fn is_choosing(&self, name: &str) -> bool {
         matches!(name, "escape" | "enter" | "tab" | "up" | "down") && options::is_seen(self.field())
     }
 
-    /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
-    pub fn color(&self, name: &str, dark: bool) -> Color {
+    /// A #color, a "#light|#dark", or a name of palette.js or of a depth, as it is on something of the `depth`, with "/12" after it for its opacity in percent. "back" is what is below it.
+    pub fn color(&self, name: &str, depth: usize, dark: bool) -> Color {
         let (name, percent) = name.split_once('/').map_or((name, None), |(name, percent)| (name, percent.parse::<f32>().ok()));
         let name = name.split_once('|').map_or(name, |(light, at_night)| if dark { at_night } else { light });
         let theme = if dark { &self.dark } else { &self.light };
-        let color = theme.get(name).copied().or_else(|| rune::color::hex(name)).unwrap_or(Color::srgb(0x00ff_00ff));
+        let own = match (name, depth) {
+            ("back" | "line", WAITS) => "wait".to_string(),
+            ("hover", WAITS) => "waitover".to_string(),
+            ("text" | "read" | "quiet" | "faint" | "told" | "warn" | "accent" | "strong", WAITS) => "waitink".to_string(),
+            ("back", _) => format!("s{depth}"),
+            ("hover" | "line" | "strong", _) => format!("{name}{depth}"),
+            ("selected", _) => if depth > 5 { "s5" } else { "s6" }.to_string(),
+            ("picked", _) => return self.color("accent/30", depth, dark),
+            _ => depth_of(name).map_or_else(|| name.to_string(), |depth| if depth == WAITS { "wait".to_string() } else { format!("s{depth}") }),
+        };
+        let color = theme.get(&own).copied().or_else(|| rune::color::hex(name)).unwrap_or(Color::srgb(0x00ff_00ff));
         percent.map_or(color, |percent| color.alpha(percent / 100.0))
     }
 
@@ -385,12 +404,13 @@ impl Ui {
                     self.light = colors(value.get("light"));
                     self.dark = colors(value.get("dark"));
                     let of = |dark| {
-                        let [back, text, quiet, accent, fill, line, strong] = ["back", "read", "faint", "accent", "code", "line", "text"].map(|name| self.color(name, dark));
-                        Colors { back, text, quiet, accent, strong, fill, line, selection: Some(self.color("picked", dark)), ..Colors::new(dark) }
+                        let [back, text, quiet, accent, fill, line, strong] = ["back", "read", "quiet", "accent", "sunk", "strong", "text"].map(|name| self.color(name, 4, dark));
+                        Colors { back, text, quiet, accent, strong, fill, line, selection: Some(self.color("picked", 4, dark)), ..Colors::new(dark) }
                     };
                     self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, radius: 12.0, light: of(false), dark: of(true), ..Theme::default() };
-                    let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
+                    let raised = |dark| Colors { back: self.color("raised", 6, dark), line: self.color("strong", 6, dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
                     self.draft.theme = Theme { height: 1.5, widest: f32::INFINITY, light: raised(false), dark: raised(true), ..self.note.theme };
+                    compared::paint(&mut self.compared, &self.note.theme);
                 }
                 "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
                     match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
