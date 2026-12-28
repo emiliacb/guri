@@ -25,8 +25,8 @@ const writes = async (how = "Live preview") => {
   await cmd("moveToEndOfDocument");
 };
 const saves = async () => {
-  await click(".page-acts button", "Save");
-  await until(() => value('!document.querySelector(".saves.needed")'), "it is saved");
+  await click(".turns .mode");
+  await until(() => value('document.querySelector(".turns .mode").ariaLabel === "Edit"'), "it is saved");
 };
 /** Writes the page that is open, after what it says. */
 const adds = async (text) => {
@@ -137,7 +137,7 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await type(" and in winter");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
-  await click(".page-acts button", "Save");
+  await click(".turns .mode");
   await has(".part .problem", "changed it while you were writing");
   await saves();
   await mode("Preview");
@@ -192,7 +192,7 @@ test("the titles of a page are at its side, or behind a button, and the read one
   await writes();
   await type("\n\n# Salt");
   await has(".outline-title", "Salt"); // before it is saved
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await gone(".outline-title", "Salt");
   await mode("Preview");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
@@ -268,7 +268,7 @@ test("the keys are in the page", async () => {
   expect(await written()).toStartWith("to writem");
   await press("Escape");
   await has(".part.chosen");
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await mode("Preview");
   expect(errors).toEqual([]);
 });
@@ -362,7 +362,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await type(" More.");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
-  await click(".page-acts button", "Save");
+  await click(".turns .mode");
   await has(".part .problem", "changed it while you were writing");
   expect(await seen()).toEqual(read);
   await type(" [[");
@@ -425,7 +425,7 @@ test("the names that fit do not move a long page", async () => {
   await has(".rubric-options [role=option]");
   expect(await top()).toBe(before);
   await press("Escape");
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await mode("Preview");
 });
 
@@ -459,7 +459,7 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   await press("v"); // what is half written is on the screen
   await Bun.sleep(100);
   expect([await verifiedAt(), (await written()).includes("more")]).toEqual([last, true]);
-  await click(".page-acts button", "Cancel");
+  await click(".turns button", "Cancel");
   await has(".about .verify");
   await click(".verify", "Verify");
   await until(async () => await verifiedAt() !== last, "it is verified");

@@ -96,17 +96,17 @@ test("a message shows one, also while it is written, and its button opens it", a
   await has(".wiki h1", "Recipes");
 });
 
-test("what is shown is as wide as a code of the page, and its own code is copied, also in the field", async () => {
+test("what is shown stays in the column of the text, and its own code is copied, also in the field", async () => {
   await value("navigator.clipboard.writeText = async (text) => { window.wrote = text; }");
   await click("#left .open", "Guide");
   await has(".wiki .embed", "stir");
-  const right = (node) => `Math.round(${node}.getBoundingClientRect().right)`;
-  const [shown, code, words] = await value(`[${right('document.querySelector(".wiki .embed")')}, ${right('document.querySelector(".wiki .text > .code")')}, ${right('document.querySelector(".wiki .text > p")')}]`);
-  expect([shown, code - words > 50]).toEqual([code, true]);
+  const sides = (node) => `(({ left, right }) => [Math.round(left), Math.round(right)])(${node}.getBoundingClientRect())`;
+  const [shown, own, code, words] = await value(`[${['.wiki .embed', '.wiki .embed .code', '.wiki .text > p ~ .code', '.wiki .text > p'].map((one) => sides(`document.querySelector("${one}")`))}]`);
+  expect([shown, own[1], code[1] - words[1] > 50]).toEqual([words, words[1], true]);
   await mode("Live preview");
   const inside = (selector) => `document.querySelector(".writer .rubric-drawn")?.shadowRoot.firstChild.shadowRoot.querySelector("${selector}")`;
   await until(() => value(`Boolean(${inside(".copy-code")})`), "the field shows it");
-  expect(await value(`[${right(inside(".embed"))}, ${right('document.querySelector(".writer .rubric-fence")')}]`)).toEqual([code, code]);
+  expect(await value(`[${sides(inside(".embed"))}, ${sides(inside(".embed .code"))}]`)).toEqual([words, own]);
   const [x, y] = await value(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${inside(".copy-code")}.getBoundingClientRect())`);
   await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
@@ -183,7 +183,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   const buttons = (node) => [...(node.label === "Open Flour" ? [node] : []), ...(node.in ?? []).flatMap(buttons)];
   const { key } = buttons(trees().findLast(({ path }) => path.endsWith("=Flour")).tree)[0];
   await until(() => desktop.ask({ do: "click", key }).then(() => true, () => false), "the program draws its button");
-  await until(() => desktop.nodes().some(({ key: name, in: [first] = [] }) => name === "page title" && first.s === "Flour"), "the page is open");
+  await until(() => desktop.nodes().some(({ key: name, in: [first] = [] }) => name === "page name" && first.s === "Flour"), "the page is open");
   await desktop.press(`row ${guri.channelId("sales")}`);
   await desktop.sees("Very ");
   desktop.close();

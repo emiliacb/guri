@@ -20,12 +20,12 @@ function linked(app, run) {
     if (typeof link === "string") return { ...run, s: link };
     const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
-    return { ...run, s: part.words, ...(missing ? { color: "faint", help: MISSING } : { color: "text", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
+    return { ...run, s: part.words, ...(missing ? { color: "faint", under: "faint", help: MISSING } : { color: "link", under: "faint", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
   });
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "text", help: href }),
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "link", under: "faint", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;

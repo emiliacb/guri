@@ -1,4 +1,4 @@
-/** A link has the colour of the text, a little stronger than what is around it, and a line only under the mouse or the keys. */
+/** A link has the colour of the text, a little stronger than what is around it, and a quiet line under it, so it is known without the mouse. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { COLORS } from "../../plugins/desktop/colors.js";
 import { createBrowser } from "../browser.js";
@@ -32,29 +32,31 @@ const links = () => value(`[...document.querySelectorAll(".wiki .text :is(.page-
 
 for (const scheme of ["light", "dark"]) {
   test(`in the ${scheme} theme a link is told from its text, and both can be read`, async () => {
-    const { back, text, read, faint } = COLORS[scheme];
-    for (const color of [text, read, faint]) expect(contrast(color, back)).toBeGreaterThanOrEqual(4.5);
+    const { back, text, link: white, read, faint } = COLORS[scheme];
+    for (const color of [white, read, faint]) expect(contrast(color, back)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(text, read)).toBeGreaterThanOrEqual(1.4);
 
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
     await until(async () => (await links())?.length === 7, "the links of the page");
     const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
     for (const link of await links()) {
-      expect(link).toMatchObject({ line: "none", cursor: "pointer", color: rgb(link.words === "Nowhere" ? faint : text), around: rgb(link.inside === "h2" ? text : read) });
+      expect(link).toMatchObject({ line: "underline", cursor: "pointer", color: rgb(link.words === "Nowhere" ? faint : white), around: rgb(link.inside === "h2" ? text : read) });
     }
   });
 }
 
-test("the mouse over a link puts a line under it", async () => {
+test("the mouse over a link makes its line stronger", async () => {
+  const line = () => value('getComputedStyle(document.querySelector(".wiki .text li .page-link")).textDecorationColor');
+  const quiet = await line();
   const at = await value(`(() => { const { x, y, width, height } = document.querySelector(".wiki .text li .page-link").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
   await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
-  await until(async () => (await links()).map(({ line }) => line === "underline").join() === [false, false, false, false, true, false, false].join(), "only that one");
+  await until(async () => await line() !== quiet, "stronger");
 });
 
 test("while the page is written, its links look the same", async () => {
   await click(".mode");
-  const written = () => value(`[...document.querySelectorAll(".writer .rubric-link")].map((link) => getComputedStyle(link).color)`);
+  const written = () => value(`[...document.querySelectorAll(".writer .rubric-link:not(.rubric-missing)")].map((link) => getComputedStyle(link).color)`);
   await until(async () => (await written())?.length > 0, "the links of the writer");
-  expect(new Set(await written())).toEqual(new Set([await value('getComputedStyle(document.querySelector(".wiki h1")).color')]));
+  expect(new Set(await written())).toEqual(new Set([await value('getComputedStyle(document.querySelector(".writer .rubric-link")).getPropertyValue("color")')]));
   await click(".mode");
 });

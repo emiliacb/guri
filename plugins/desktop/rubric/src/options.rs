@@ -1,4 +1,4 @@
-// Rubric ee23bc64f8abe8be5e2ccad211fd28656282e805, MIT (LICENSE). Made by build.js
+// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
 //! What the plugins complete: it asks them for what is being written, and shows what they answer in a list beside the cursor.
 use rune::rune_json::{Value, parse_owned};
 use rune::{Align, Cx, El, Key, KeyEvent, ScrollSpec, Side, TextStyle, Tx};
@@ -209,8 +209,9 @@ fn choose<S: HasField>(state: &mut S, at: usize, tx: &mut Tx) {
         let (Some((plugin, _)), true) = (&options.asked, at < options.list.len()) else { return false };
         let chosen = options.list.swap_remove(at);
         post = chosen.post;
-        field.note.choose(&options.plugins[*plugin], &chosen.insert);
+        let plugin = *plugin;
         options.shut();
+        field.lined(|field| field.note.choose(&field.options.plugins[plugin], &chosen.insert));
         field.changed(tx);
         true
     });

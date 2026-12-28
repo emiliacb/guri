@@ -38,6 +38,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
+import { createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
@@ -51,9 +52,11 @@ import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
+import { byActivity, byTime } from "./rows.js";
 import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
+import { createOffers } from "./offers.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
@@ -90,10 +93,13 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
  *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done. A person ends no turn, so theirs counts at once, and only it changes a chat between people.
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
+ *   - `added`: comes with a `system` text. The person that somebody added to the channel.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
+ *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
+ *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -115,6 +121,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {boolean} [quiet]
  * @property {string} [sticker]
  * @property {string} [name]
+ * @property {import("./offers.js").Offer} [offer]
+ * @property {string} [hears]
+ * @property {boolean} [on]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -131,6 +140,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ from: number, waits: number[], anyway?: number, to?: string, offered?: string }} [task]
  * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
  * @property {import("./chats.js").End} [end]
+ * @property {string} [added]
  * @property {number} [from]
  */
 
@@ -215,6 +225,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
+ * @property {number} [heard] the message that a plugin hears now, in the name of who wrote it
  * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
@@ -229,7 +240,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
- * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
+ * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "machines", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
@@ -256,6 +267,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * being done, for the time in `since`, in milliseconds since 1970. `at` is a time that goes after the note, in the clock of who looks. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it. `last` is when something was last said in it, and `needs` that it waits for the person.
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, last?: number, needs?: boolean, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
+/**
+ * What a plugin that has a bucket with the API of S3 answers to bucket/find: where the gateway reaches it, the bucket and its key. In `url` goes the address where the computers of the
+ * agents and the browsers of people reach it, and without one only the gateway does. When it is `full`, nothing new is written there.
+ * @typedef {{ endpoint?: string, bucket?: string, access_key_id?: string, key?: string, region?: string, url?: string, full?: boolean }} Bucket
+ */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
@@ -270,33 +286,15 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
- * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
+ * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines. One with `choices` is one of them.
  * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
  * With `save: true` the path answers a Response with the bytes of a file and its name in content-disposition, and the screen saves it in the downloads of the person.
- * @typedef {{ title: string, path?: string, open?: string | true, save?: boolean, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * @typedef {{ title: string, path?: string, open?: string | true, save?: boolean, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long", choices?: { value: string, title: string }[] }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 
 export const cut = (value, max) => value.length <= max ? value : `${value.slice(0, max)}\n[cut: ${value.length - max} more characters]`;
-/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
-function byTime(level) {
-  const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
-  const isByHand = level.every(({ last }) => last <= moved);
-  const placeOf = ({ position, last }) => isByHand ? position ?? last : last;
-  return level.sort((a, b) => placeOf(b) - placeOf(a));
-}
-
-/**
- * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
- * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
- */
-function byActivity(level) {
-  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
-  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
-  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
-  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
-}
 
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
@@ -378,9 +376,11 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.members = createMembers(this);
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);
+    this.offers = createOffers(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     this.later = createLater(this);
@@ -907,6 +907,7 @@ export class Guri extends Db {
     this.needAccounts(author, this.wakes(text, path, author, quote));
     const message = this.dispatch({ channel, author, content: { text, via, quote, sticker, host: this.hosts.choose(host, author, { id: channel, path }) } });
     this.pump();
+    this.offers.hear(message);
     return message;
   }
 
@@ -917,11 +918,12 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, sticker }, edited: { versions } = { versions: 1 } } = message;
+    const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;
+    if (offer && !offer.answer) this.alter(id, { offer: null }); // its goal says what the text said before
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
     this.refreshViewOf(changed.path);
@@ -936,7 +938,7 @@ export class Guri extends Db {
     if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.alter(id, { text: null, host: null });
+    this.alter(id, { text: null, host: null, offer: null });
     this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });

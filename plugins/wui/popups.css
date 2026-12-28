@@ -8,6 +8,7 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
   font-size: 12.5px;
   line-height: 1.45;
+  white-space: pre-line;
   pointer-events: none;
   transform-origin: var(--transform-origin);
   transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
@@ -33,7 +34,8 @@
 [data-by="keys"] :is(.menu, .popup, .dialog, .backdrop), .words { transition-duration: 0ms !important; }
 
 .menu { min-width: 200px; max-width: min(300px, 100vw - 16px); max-height: var(--available-height); overflow: hidden auto; padding: 5px; }
-.label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
+:is(.label, .explains) { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
+.explains { max-width: 260px; margin: 0; line-height: 1.4; }
 .item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 9px; border-radius: var(--corner-small); outline: 0; }
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -221,7 +223,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
   .item.marked { padding-left: 42px; }
   .marked ui-menu-item-indicator { left: 14px; }
-  .label { padding: 6px 14px; }
+  :is(.label, .explains) { padding: 6px 14px; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

@@ -5,7 +5,7 @@ import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
-const { chooses, press, seen, sees } = terminal;
+const { chooses, click, press, seen, sees } = terminal;
 
 const routine = () => guri.find("c.path = ?", "routines").findLast(({ content }) => content.every);
 const text = "@guri water the plants\nand feed the cat";
@@ -53,12 +53,57 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
   await until(() => dayOf() !== day, () => seen());
   await press(DOWN);
   await until(() => dayOf() === day, () => seen());
+  const month = /Mo Tu We Th Fr Sa Su/;
+  expect(seen()).toMatch(month);
+  const other = day === "15" ? "16" : "15";
+  await click(other, { after: "Mo Tu We" });
+  await until(() => dayOf() === other, () => seen());
+  expect(seen().split(`-${other} `)).toHaveLength(2); // only in its field, and not where a page gets its name
+  const written = seen().match(/\d{4}-\d\d-\d\d \d\d:\d\d/)[0];
+  const titleOf = (by) => new Date(Date.UTC(Number(written.slice(0, 4)), Number(written.slice(5, 7)) - 1 + by)).toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+  await click("Mo Tu We"); // no day and no arrow: the form stays with what it has
+  await click(" › ", { after: titleOf(0) });
+  await sees(titleOf(1));
+  expect(seen()).toContain(written); // looking at another month chooses nothing
+  await click("15", { after: "Mo Tu We" });
+  await until(() => seen().includes(`${new Date(Date.UTC(Number(written.slice(0, 4)), Number(written.slice(5, 7)), 15)).toISOString().slice(0, 10)} ${written.slice(11)}`), () => seen());
+  await press(...Array(16).fill("\x7f"), `${written.slice(0, 8)}${day}${written.slice(10)}`);
+  await until(() => dayOf() === day, () => seen());
   await press("\r");
   await sees("How often");
   await sees("every day");
   await press("\r");
-  await until(() => !seen().includes("How often"), () => seen());
+  await sees("Who does it");
+  await press("\r");
+  await until(() => !seen().includes("Who does it"), () => seen());
   expect(routine().content).toMatchObject({ text, first, every: "1d" });
+});
+
+test("who does it is chosen from a list with people and agents, with the arrows or by its name", async () => {
+  const names = guri.agents().map(({ name }) => name);
+  const choose = async (...keys) => {
+    await press("\t", "\t", "e"); // after a form the keys are in the text again
+    for (const field of ["What it asks", "Next time", "How often"]) {
+      await sees(field);
+      await press("\r");
+    }
+    await sees("Who does it");
+    for (const name of names) await sees(`│ ${name} `);
+    expect(seen()).not.toContain("undefined");
+    await press(...keys, "\r");
+    await until(() => !seen().includes("Who does it"), () => seen());
+  };
+  const steps = names.indexOf("ana") - names.indexOf("guri");
+  await choose(...Array(Math.abs(steps)).fill(steps < 0 ? UP : DOWN));
+  await until(() => routine().content.text === text.replace("@guri", "@ana"));
+  expect(guri.channelPath(routine().content.to)).toBe("ana/emilia");
+  guri.saveAgent({ name: "gur", model: null, password: "a hash" }); // before a change, which brings it to the list, after guri
+  await choose("guri");
+  await until(() => routine().content.text === text);
+  await choose("gur");
+  await until(() => routine().content.text === text.replace("@guri", "@gur"), () => routine().content.text);
+  await choose("guri");
+  await until(() => routine().content.text === text);
 });
 
 test("where there is no room beside, the data scrolls with the page keys, and the field being written is in sight", async () => {

@@ -1,4 +1,4 @@
-// Rubric ee23bc64f8abe8be5e2ccad211fd28656282e805, MIT (LICENSE). Made by build.js
+// Rubric 5e60f7b, MIT (LICENSE). Made by build.js
 //! The card of a link that is among other words, seen while the mouse rests on the link.
 use std::ops::Range;
 use std::time::Duration;
@@ -39,7 +39,9 @@ impl Peek {
 
 pub(crate) fn moved<S: HasField>(state: &mut S, event: PointerEvent, tx: &mut Tx) {
     let field = state.field_mut();
-    tx.live_only();
+    if !field.tools.moved([event.window_x, event.window_y]) {
+        tx.live_only();
+    }
     if event.pressing || event.touch() {
         return;
     }
