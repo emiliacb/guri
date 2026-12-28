@@ -36,7 +36,7 @@ export function openGoogle(redirect) {
   function pass(refresh, { email, scopes }) {
     const token = nameOf("ACCESS");
     fake.passes.set(token, { refresh, email, scopes });
-    return { access_token: token, expires_in: fake.seconds ?? 3599, token_type: "Bearer", scope: scopes.join(" ") };
+    return { access_token: token, expires_in: 3599, token_type: "Bearer", scope: scopes.join(" ") };
   }
 
   function giveTokens(body) {

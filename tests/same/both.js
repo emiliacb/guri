@@ -186,7 +186,7 @@ export async function openBoth(mode, width, still, closed) {
   const end = () => page.value(`${ending}.forEach((one) => one.finish())`);
 
   return {
-    guri, page, window, file, differ, close,
+    guri, page, window, differ, close,
     /** Stops the time in both: what begins to move stays in its first instant. The page takes away what closes after a while even if it did not end, so what it does later waits too. */
     async hold() {
       await page.still();
