@@ -116,7 +116,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     else state.hidden[where] = false;
   }
 
-  const arranges = { title: "Sidebars", image: "sliders", run: () => places.act("open") };
+  const toSettings = { title: "Settings", image: "sliders", run: () => settings.open() };
 
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
@@ -156,7 +156,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), places.isOpen() && places.tree(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */
@@ -230,7 +230,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       toast(), places.toast()));
     drawOver();
     const formats = !menu.isOpen() && !form.isOpen() && (format.hasSelected() || (writer.hasKeys() && window.hasRubric)) ? FORMAT_KEYS : {};
-    keys.update(menu.isOpen() ? menu.keys : places.isOpen() ? places.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || ((edits.isOpen() || writer.hasKeys()) && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(open.right && isNarrow() && { escape: ["side", "right"] }) }, formats, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || ((edits.isOpen() || writer.hasKeys()) && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(open.right && isNarrow() && { escape: ["side", "right"] }) }, formats, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting(), Object.keys(formats));
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -331,8 +331,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     /** A click on the title of a part. */
     part: (id) => navigation.click(SIDES.find((where) => navigation.parts.now()[where].flat().includes(id)), `part ${id}`),
     undo: places.undo,
-    sidebars: (...what) => places.act(...what),
-    door: (where) => menu.open("", () => places.imaged([navigation.parts.door(where).flat().toSpliced(-1, 0, arranges)]), { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
+    door: (where) => menu.open("", () => [...places.imaged(navigation.parts.door(where)), [toSettings]], { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
     options: (id, key, where) => openOptions(id, where, { key, align: "start" }),
     menu: (...what) => {
       if (["pick", "enter"].includes(what[0])) reached = undefined; // as center below: what it chooses can be chosen already
@@ -381,7 +380,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[toSettings], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
