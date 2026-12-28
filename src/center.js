@@ -15,7 +15,7 @@ import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
-  board: "No agent has work yet. Ask one for something in any conversation, and here you see how it goes.",
+  board: "Nobody has work yet. Ask an agent or a person for something, and here you see how it goes.",
   pages: "Nothing here yet.",
 };
 const HIDDEN = "No chat fits these filters.";

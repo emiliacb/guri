@@ -76,7 +76,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
-  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of the channel.
+  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
+  -- the channel, and the start of the ones of the other people there.
   profile TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,

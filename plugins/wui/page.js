@@ -329,7 +329,7 @@ function openChat(app) {
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
-  const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
+  const question = createQuestionCard({ node: document.getElementById("question"), line: document.getElementById("telling"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
     byKeys: keys.are, redraw, drawer: draw,

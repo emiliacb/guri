@@ -42,6 +42,12 @@ export function createPeople(guri) {
     for (const { id } of guri.channelRows()) for (const { work, stop } of guri.turnsIn(id)) if ((askedIn(work.rows).starter ?? askedIn(work.rows).author) === name) stop(by);
   }
 
+  /** Who does what a message asks gets the last text of its author, with what its starter can do: an agent changes one of its own also for somebody else. */
+  function checkEdit(id, by, person) {
+    const running = [...guri.states.values()].flatMap(({ turn, waiting }) => [...turn, ...waiting]).find((row) => row.id === id && row.asks && row.author === by && row.starter !== person);
+    if (running) throw new Fatal(`an agent does what that message says for ${running.starter}, so nobody else can change it until it is done`, 403);
+  }
+
   /**
    * Whether the owner wrote or accepted the profile that a bot has now, or nobody did. What it says is in its prompt, so until then it does not
    * reach the computer of the gateway: who wrote it would run commands there as the owner. A person needs nothing.
@@ -54,7 +60,7 @@ export function createPeople(guri) {
   }
 
   return {
-    roleOf, givenTo, check, leaves, stopFor, isGuest, isAccepted,
+    roleOf, givenTo, check, leaves, stopFor, checkEdit, isGuest, isAccepted,
     accept(name, by) { if (!isAccepted(name)) guri.change("agents", name, by, { accepted: false }, { accepted: true }, () => {}); },
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),

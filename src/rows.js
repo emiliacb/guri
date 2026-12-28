@@ -74,6 +74,12 @@ function workRows(guri) {
   return [...rows.values()];
 }
 
+/** What a chat that waits for somebody says to who looks. What it asks them is in its `needs`. */
+function stepOf({ state, on, by }, person) {
+  if (on !== person) return `Waiting for ${on}`;
+  return state === "needs" ? "" : by === person ? "Waiting for you" : `${by} asked you for this`;
+}
+
 /**
  * @param {import("./guri.js").Guri} guri
  * @param {string} person
@@ -93,7 +99,7 @@ export function seenBy(guri, person) {
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);
-    if (progress) row.progress = { ...progress, from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
+    if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {

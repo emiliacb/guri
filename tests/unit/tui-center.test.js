@@ -23,3 +23,15 @@ test("the lists of a page are below what an agent says while it works on it", ()
   const rows = centerRows({ kind: "pages", pages: [], page }, 60, 20, { extra: ["thinking"], place: {}, kept: { saved: {}, save() {} }, run() {} }).map((row) => Bun.stripANSI(textOf(row)).trim());
   expect(rows.slice(rows.indexOf("thinking")).filter((row, i) => row || i === 1)).toEqual(["thinking", "", "Edited lately", "Trip  by ana"]);
 });
+
+test("the chats of a page say what each one waits for, brighter if it is for who looks", () => {
+  const chats = [
+    { id: 7, name: "@ana/menu", progress: { agent: "emilia", state: "todo", on: "emilia", step: "ana asked you for this" } },
+    { id: 8, name: "@ana/invoice", progress: { agent: "ana", state: "needs", on: "ana", step: "Waiting for ana", needs: { text: "Which one?" } } },
+  ];
+  const page = { channel: 5, title: "Wiki", body: { text: "" }, outline: [], lists: [], chats };
+  const rows = (width) => centerRows({ kind: "pages", pages: [], page }, width, 20, { extra: [], me: "emilia", colorOf() {}, place: {}, kept: { saved: {}, save() {} }, run() {} }).map(textOf).filter((row) => /menu|invoice/.test(row));
+  expect(rows(60).map((row) => Bun.stripANSI(row).trim())).toEqual(["E  menu  ana asked you for this", "A  invoice  Waiting for ana"]);
+  expect(rows(60).map((row) => /\[39m ana asked|\[90m Waiting/.test(row))).toEqual([true, true]);
+  for (const row of rows(16)) expect(Bun.stringWidth(row)).toBeLessThanOrEqual(16);
+});

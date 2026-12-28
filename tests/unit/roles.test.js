@@ -374,3 +374,18 @@ test("an invitation with a lower role works, and going down to guest with it end
   expect(await owner.status("POST /invites", { name: "guri", role: "guest" })).toBe(409);
   expect(guri.config.roles.guri).toBeUndefined();
 });
+
+test("a guest gives no work to other people, gets none, and sees neither their chats nor the computers", async () => {
+  const guri = await gateway();
+  const [owner, member, guest] = [await client(guri).login("emilia"), await client(guri).login("ana"), await client(guri).login("gus")];
+  const { join: chat } = await member.ask("POST /channels", { channel: "@emilia/contract", goal: "it is signed" });
+  expect(await guest.status("POST /channels", { channel: "@ana/contract", goal: "it is signed" })).toBe(403);
+  expect(await guest.status("POST /messages", { channel: "@ana", text: "do it" })).toBe(404);
+  expect(await guest.status(`POST /channels/${chat}/progress`, { is: "done" })).toBe(403);
+  expect(await guest.status(`GET /messages?channel=${chat}`)).toBe(404);
+  expect(JSON.stringify(seenBy(guri, "gus").rows)).not.toContain("contract");
+  await expect(owner.ask("POST /channels", { channel: "@gus/contract", goal: "it is signed" })).rejects.toThrow("gus is a guest");
+  expect(guri.exists("gus/emilia/contract") || guri.exists("emilia/gus/contract")).toBe(false);
+  for (const section of ["machines", "accounts"]) expect(await guest.ask(`GET /settings?section=${section}`).then(({ sections }) => sections, () => [])).toEqual([]);
+  expect((await member.ask("GET /settings?section=machines")).sections).toHaveLength(1);
+});
