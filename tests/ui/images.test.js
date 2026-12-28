@@ -6,7 +6,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, open, opens, press, value } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, opens, press, settled, value } = createBrowser(guri);
 const NAME = "0123456789abcdef.jpg";
 const boxOf = (selector) => value(`(({ width, height, top }) => ({ width, height, top }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
 
@@ -50,6 +50,7 @@ test("one that is pasted is drawn when it is sent", async () => {
 
 test("one that is wider than a phone is as wide as the text", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
+  await settled();
   const [picture, text] = [await boxOf("#thread .picture"), await boxOf("#thread .text")];
   expect(picture.width).toBe(text.width);
   expect(picture.height).toBeCloseTo(text.width / 3, 0);
