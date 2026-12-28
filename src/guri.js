@@ -52,18 +52,20 @@ import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
+import { byActivity, byTime } from "./rows.js";
 import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
+import { createOffers } from "./offers.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
+import { indented, label } from "./label.js";
 
 export const BOT = "guri";
 
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
-const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
 const ABOUT_CHARS = 100; // of the profile of each person of a channel who did not ask
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
@@ -96,9 +98,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
+ *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
+ *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
+ *   - `added`: comes with a `text` that is never saved. What guri says to the bot after it.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
  *   - `inside`: comes with the first `blocks` of a turn, if all of it runs in the machine of the bot: it goes on there when the gateway opens again.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
@@ -117,8 +122,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {boolean} [quiet]
  * @property {string} [sticker]
  * @property {string} [name]
+ * @property {import("./offers.js").Offer} [offer]
+ * @property {string} [hears]
+ * @property {boolean} [on]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
+ * @property {string} [added]
  * @property {number} [began]
  * @property {boolean} [inside]
  * @property {string} [call]
@@ -218,6 +227,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
+ * @property {number} [heard] the message that a plugin hears now, in the name of who wrote it
  * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
@@ -287,24 +297,6 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 
 export const cut = (value, max) => value.length <= max ? value : `${value.slice(0, max)}\n[cut: ${value.length - max} more characters]`;
-/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
-function byTime(level) {
-  const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
-  const isByHand = level.every(({ last }) => last <= moved);
-  const placeOf = ({ position, last }) => isByHand ? position ?? last : last;
-  return level.sort((a, b) => placeOf(b) - placeOf(a));
-}
-
-/**
- * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
- * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
- */
-function byActivity(level) {
-  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
-  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
-  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
-  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
-}
 
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
@@ -313,11 +305,7 @@ const levelOf = (path, person) => path.split("/").length > 2 ? parentOf(path) : 
 
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
-const headOf = ({ id, author, path, at, content, edited }, named) => [`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ");
-/** What a bot reads of the message that another one answers. */
-const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/gm, "> ")}` : "[It answers a message that is not available]";
-/** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}`;
+export { indented, label };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -390,6 +378,7 @@ export class Guri extends Db {
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
     this.chats = createChats(this);
+    this.offers = createOffers(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     this.later = createLater(this);
@@ -462,6 +451,7 @@ export class Guri extends Db {
   /** @param {Member} agent the `creator` is only written when it is new */
   saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
+    if (name === "system" && !this.agent(name)) throw new Fatal("system is how guri signs what it says itself: choose another name");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
@@ -690,7 +680,7 @@ export class Guri extends Db {
     const by = opening?.author;
     const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
     const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
-    return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
+    return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 
   /** @param {Config} config */
@@ -917,6 +907,7 @@ export class Guri extends Db {
     this.needAccounts(author, woken);
     const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
+    this.offers.hear(message);
     return message;
   }
 
@@ -927,11 +918,12 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, sticker }, edited: { versions } = { versions: 1 } } = message;
+    const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;
+    if (offer && !offer.answer) this.alter(id, { offer: null }); // its goal says what the text said before
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
     this.refreshViewOf(changed.path);
@@ -946,7 +938,7 @@ export class Guri extends Db {
     if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.alter(id, { text: null, host: null });
+    this.alter(id, { text: null, host: null, offer: null });
     this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
