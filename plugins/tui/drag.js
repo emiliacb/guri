@@ -31,6 +31,8 @@ export function createDrag({ navigation }) {
     /** What leaving a row there does to the favorites. */
     says: () => dragged?.favors ? "Leave it to have it in your favorites" : dragged?.isOut ? "Leave it to take it out of your favorites" : "",
     part,
+    /** Whether it is a part, also while it would be a row of the favorites. */
+    hasPart: () => Boolean(dragged?.part || dragged?.wasPart),
     /** How many rows a part has while its end is dragged. */
     rowsOf: (id) => dragged?.tall === id ? dragged.rows : undefined,
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
@@ -45,7 +47,7 @@ export function createDrag({ navigation }) {
         if (dragged?.part) parts.leave(true);
         if (!dragged?.favors) moving.take(taken.row);
         moving.over();
-        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        dragged = { ...taken, part: undefined, favors: true, wasPart: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;
       }
       if (taken.part) {

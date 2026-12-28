@@ -65,6 +65,42 @@ test("a link that is left over the first list is a list, and one that is left ov
   await until(() => spotOf("Board").y < spotOf("Files").y && spotOf("Files").y < spotOf("Favorites").y - 1);
 });
 
+/** The row of the divider, as the terminal counts, or 0 without one. */
+const divider = () => seen().split("\n").findIndex((row) => /^[▔▁]{9}/.test(row)) + 1;
+
+test("a divider is between the links and the lists while a part is carried, also without any of them, and what goes over it changes", async () => {
+  const links = () => places()?.links.join();
+  expect(divider()).toBe(0);
+  await take("Files", { x: 5, y: spotOf("Favorites").y }, "Files:");
+  const y = divider();
+  expect([y - spotOf("Files").y, spotOf("Favorites").y - y]).toEqual([1, 1]);
+  await mouse(32, { x: 5, y });
+  await sees("Files: above Favorites");
+  await mouse(0, { x: 5, y }, "m");
+  await until(() => links() === "GET /board,GET /wiki,GET /routines", links);
+  await until(() => divider() === 0);
+  await take("Files", { x: 5, y: spotOf("Routines").y }, "Files: above Routines");
+  expect(divider()).toBe(spotOf("Routines").y + 1);
+  await mouse(0, { x: 5, y: divider() - 1 }, "m");
+  await until(() => links() === "GET /board,GET /wiki,GET /files,GET /routines", links);
+  for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
+  await until(() => !/^ (Board|Wiki|Routines|Files)/m.test(seen()), seen);
+  const over = { x: 5, y: spotOf("Favorites").y - 1 };
+  await take("Direct messages", over, "Direct messages: the last link of the left sidebar");
+  expect(divider()).toBe(over.y);
+  await mouse(0, over, "m");
+  await until(() => links() === "direct", links);
+  for (const part of ["favorites", "channels"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+  await until(() => !/^ (Favorites|Channels)/m.test(seen()), seen);
+  const under = { x: 5, y: spotOf("Direct messages").y + 1 };
+  await take("Direct messages", under, "Direct messages: in the left sidebar");
+  expect(divider()).toBe(under.y);
+  await mouse(0, under, "m");
+  await until(() => links() === "", links);
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await until(() => /^ Board[^]*^ Direct messages/m.test(seen()), seen);
+});
+
 test("in a narrow terminal the way to take it back fits whole", async () => {
   await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
   terminal.screen.terminal.resize(60, 20);

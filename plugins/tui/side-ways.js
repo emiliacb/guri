@@ -7,7 +7,7 @@
 export function createSideWays({ app, navigation, drag, places, settings, redraw, line }) {
   return (where) => {
     return {
-      small: line(), colorOf: app.colorOf, now: app.now(), place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
+      small: line(), colorOf: app.colorOf, now: app.now(), place: places[where], dragged: drag.in(where), taken: drag.part(), hasPart: drag.hasPart(), rowsOf: drag.rowsOf,
       only: (agent) => { app.state.only = agent; },
       adds: (id) => navigation.parts.options(id).flat().find(({ is }) => is === "create")?.run,
       seek: navigation.seek,

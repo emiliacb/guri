@@ -125,11 +125,11 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right" | "column"} where
  * @param {number} height
  * @param {number} width with the line that separates it, which one that `isAlone` in the center leaves out
- * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
- *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
+ * @param {{ isAlone?: boolean, small: any, colorOf: (name: string) => string | undefined, now: number, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, hasPart?: boolean, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, which it `hasPart` also over the favorites, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
-export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { isAlone = false, small, colorOf, now, place, dragged, taken, rowsOf, does, adds, only, seek, grow, home }) {
+export function sidebarRows({ groups, rows, current, chosen, held, carried }, where, height, width, { isAlone = false, small, colorOf, now, place, dragged, taken, hasPart, rowsOf, does, adds, only, seek, grow, home }) {
   const isSide = where !== "column"; // where a part can go
   const inner = width - 1;
   const blank = " ".repeat(inner);
@@ -156,6 +156,9 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     return [itemRow({ ...row, color, depth }, how, width, on)];
   }
 
+  const divides = where === "left" && (hasPart || carried !== undefined);
+  const links = groups.filter(({ titled }) => !titled).length;
+  const divider = paint(39, "▔".repeat(inner)); // at the top of its row, because what is left on that row is a list already
   const lines = [];
   let root; // the channel that has all the list of its part, which stays over it, and the rows `from` there `to` its end
   const ends = []; // of the lists that have more to ask for, how many rows there are until there
@@ -185,7 +188,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     next += heads.length + group.rows.length;
     const isLine = isNear(ids) && !taken.spot.join;
     if (isLine && taken.spot.link) underlineLast(lines);
-    if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
+    if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [divides && links && i === links ? divider : ""] }, { ids, is: "before" }));
     if (isLine && !taken.spot.link) underlineLast(lines);
     const title = heads.length > 0 && titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
@@ -202,6 +205,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
 
   const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before", link: where === "left" });
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
+  if (divides && !links) head[1] = { ...rowOf(head[1]), text: paint(39, "▁".repeat(inner)) };
   const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index) : []);
   const room = Math.max(0, height - head.length - foot.length);
   const isOver = () => root && root.from < place.top && place.top < root.to;
@@ -214,6 +218,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (isOver()) list = list.with(0, root.row);
   if (ends.some((end) => place.top + list.length > end - 3)) grow();
   const filler = Array(Math.max(0, height - head.length - list.length - foot.length)).fill(blank);
+  if (divides && links && links === groups.length && filler.length) filler[0] = divider;
   return [...head, ...list, ...filler, ...foot].slice(0, height).map((row) => {
     const filled = under(row, inner, isSide ? { over: { side: where } } : {});
     if (isAlone) return filled;
