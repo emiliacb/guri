@@ -104,7 +104,7 @@ export function readingPaths(guri) {
     "own/read": {
       by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
       run(_, who) {
-        const pages = seen(who).sort().map((path) => ({ id: guri.channelId(path), path }));
+        const pages = seen(who).map((path) => ({ id: guri.channelId(path), path }));
         const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
         const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
         const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
@@ -126,12 +126,11 @@ export function readingPaths(guri) {
         else guri.create(root, person);
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
-        const wanted = String(name).trim().toLowerCase();
-        const path = `${above}/${wanted}`;
+        const path = guri.pathOf(`${above}/${String(name).trim()}`, person);
         const made = !guri.exists(path);
         if (made && mine) {
           guri.readConfig();
-          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [guri.pathOf(path, person)]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
+          guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, [path]: { private: true, bots: [], only: person } } }); // before the channel is there, or it would be open to others meanwhile
           guri.addMember(path, person);
           return { id: guri.channelId(path), path, made };
         }

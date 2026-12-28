@@ -244,8 +244,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");
   await press("\r", "museums\r");
-  await reads("Museums");
-});
+  await reads("Museums");});
 
 test("a page is found by its title, and nothing says that it is a channel", async () => {
   expect(seen()).toMatch(/Wiki\/Museums/);
@@ -267,18 +266,18 @@ test("a notification says the title of a page", async () => {
 });
 
 test("a page opens at its start, wherever the other one was left", async () => {
-  for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
+  for (const name of ["museums", "Lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");
-  await sees("lisbon trip 0.");
+  await sees("Lisbon trip 0.");
   await press("\x1b[6~", "\x1b[6~");
-  await until(() => !seen().includes("lisbon trip 0."));
+  await until(() => !seen().includes("Lisbon trip 0."));
   await press("#wiki/museums\r");
   await sees("museums 0.");
 });
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const lines = (name) => Array.from({ length: 40 }, (_, i) => `${name} ${i}.`).join("\n\n");
-  const channel = guri.channelId("wiki/lisbon trip");
+  const channel = guri.channelId("wiki/Lisbon trip");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: `# Flights\n\n${lines("flight")}\n\n# Hotel\n\nIt is near the [[museums]]\n\n${lines("hotel")}`, from: page.body.from }, { person: "emilia" });
   await until(async () => { await press("\x1b[6~"); return seen().includes("Links to this page"); });
@@ -324,7 +323,7 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await press("\x15", "halls\r");
   await until(() => /│ Halls +Cancel/.test(seen()), () => `the new name over the text:\n${seen()}`);
   await click("Halls", { after: "│ " });
-  await press("\x15", "Museums\r");
+  await press("\x15", "museums\r");
   await until(() => /│ Museums +Cancel/.test(seen()), () => `the old name again:\n${seen()}`);
   await click("Cancel");
   await sees("Edit");
