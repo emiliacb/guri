@@ -1,9 +1,9 @@
-//! Which title of a page is read, as it scrolls.
+//! Which title of a page is read, as it scrolls, and how what the keys choose is seen.
 
 use rune::rune_json::{Value, json};
 use rune::{El, ElementInfo, Tx};
 
-use crate::ui::{Ui, number, say, string};
+use crate::ui::{FADE, Ui, number, say, string};
 
 /// The page of a node with `spy`: each time that it moves, the titles are looked at again.
 pub fn spied(made: El, node: &Value) -> El {
@@ -13,6 +13,27 @@ pub fn spied(made: El, node: &Value) -> El {
         tx.read_elements(move |ui: &mut Ui, all, _| ui.reading(all, &spy, is_end, is_scrolled));
         tx.live_only();
     })
+}
+
+/// Scrolls until something is seen. The parts of a sidebar go where they are with a live offset, which Rune does not count when it scrolls to a row.
+pub fn reveal(key: String, tx: &mut Tx) {
+    tx.read_elements(move |ui: &mut Ui, all, tx| {
+        let shown = || all.iter().filter(|one| !one.exiting);
+        let Some(row) = shown().find(|one| one.key.as_deref() == Some(key.as_str())) else { return tx.scroll_into_view(&key) };
+        let around = |what: &str| shown().filter(|one| row.path.starts_with(&format!("{}/", one.path))).find(|one| one.key.as_deref().is_some_and(|key| key.starts_with(what)));
+        let (Some(list), Some(parts)) = (around("list "), around("parts")) else { return tx.scroll_into_view(&key) };
+        let [_, mut y, _, h] = row.rect;
+        let rolls = |body: &&ElementInfo| ui.places.parts.iter().any(|part| part.group.tall() < part.group.full - 1.0 && body.key.as_deref() == Some(&format!("rows {}", part.group.front)));
+        if let Some([_, top, _, tall]) = around("rows ").filter(rolls).map(|body| body.rect) {
+            tx.scroll_into_view(&key); // a long part has a scroll of its own
+            y = y.min(top + tall - h).max(top);
+        }
+        let [_, top, _, tall] = list.rect;
+        let by = (y - FADE - top).min(0.0) + (y + h + FADE - top - tall).max(0.0);
+        if by != 0.0 {
+            tx.scroll_to_instant(list.key.clone().unwrap_or_default(), 0.0, (top - parts.rect[1] + by).max(0.0));
+        }
+    });
 }
 
 impl Ui {
