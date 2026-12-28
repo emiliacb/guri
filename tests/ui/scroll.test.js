@@ -79,6 +79,7 @@ test("a code fades to the side, and the mouse selects its text", async () => {
 
 test("the mouse drags a code and a table from where they have no text", async () => {
   guri.send(`\`\`\`\nshort\n${"long(); ".repeat(60)}\n\`\`\`\n\n| ${Array.from({ length: 30 }, (_, i) => `column ${i}`).join(" | ")} |\n|${"---|".repeat(30)}`, { channel: guri.channelId("sales"), author: "emilia" });
+  await value('document.querySelector("#scroll").scrollTop = 1e9'); // only what is near is drawn
   await has("#thread table", "column 29");
   const last = (what) => `[...document.querySelectorAll("#thread ${what}")].at(-1).closest(".wide")`;
   const [code, table] = [last("pre"), last("table")];
