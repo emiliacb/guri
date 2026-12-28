@@ -43,6 +43,7 @@ export { connect };
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+const KEPT = 20; // channels whose messages are not asked for again
 /** What a screen says meanwhile, by `app.link`. When it is "lost" it offers app.retry(). */
 export const LINK = { again: "Connecting again…", lost: "Could not connect to guri" };
 
@@ -94,9 +95,12 @@ export function createApp(where, { state, quit }) {
 
   /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
   function load(channel) {
-    let thread = threads.get(channel);
-    if (channel === null || (thread && !thread.stale)) return thread?.loaded;
-    if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
+    if (channel === null) return;
+    const thread = threads.get(channel) ?? { messages: new Map(), arrived: false, stale: true };
+    threads.delete(channel); // the last one that was read goes last
+    threads.set(channel, thread);
+    if (threads.size > KEPT) threads.delete(threads.keys().next().value);
+    if (!thread.stale) return thread.loaded;
     thread.stale = false;
     const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {

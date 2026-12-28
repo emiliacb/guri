@@ -4,6 +4,7 @@ import { element } from "./element.js";
 import { createDrawn } from "./embeds.js";
 
 const NEAR = 1_000; // pixels out of the screen
+const KEPT = 100; // pictures that are not asked for again
 const VIDEO = /\.(?:mp4|m4v|webm|mov)(?:[?#]|$)/i; // one that looks like a video has its space before, as a picture
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const stills = new Map(); // by the address of a still picture, the one that moves, which takes its place when it is pressed
@@ -29,14 +30,22 @@ export function createPagePreviews(app) {
 }
 
 function create(app) {
-  const pictures = new Set(); // the addresses of what arrived, and the only ones that are loaded
-  function keep(type, data) {
-    const address = URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
-    pictures.add(address);
-    return address;
+  const pictures = new Map(); // by what they are of, the addresses of what arrived, and the only ones that are loaded
+  let cards;
+  const keep = (type, data) => URL.createObjectURL(new Blob([Uint8Array.fromBase64(data)], { type }));
+
+  function forget(of) {
+    for (const address of pictures.get(of)) {
+      URL.revokeObjectURL(address);
+      stills.delete(address);
+    }
+    pictures.delete(of);
+    previews.forget(of);
+    cards = undefined; // it would draw the address that is not there
   }
+
   const previews = createPreviews(app, {
-    prepare(_, { picture, ...card }) {
+    prepare(of, { picture, ...card }) {
       if (!picture) return card;
       const { type, data, still, width, height } = picture;
       let address = keep(type, data);
@@ -45,6 +54,8 @@ function create(app) {
         address = keep("image/webp", still);
         stills.set(address, moves);
       }
+      pictures.set(of, [address, stills.get(address)].filter(Boolean));
+      if (pictures.size > KEPT) forget(pictures.keys().next().value);
       return { ...card, picture: address, width, height };
     },
   });
@@ -56,10 +67,9 @@ function create(app) {
       if (words !== undefined) return completeLink(app, words);
       return previews.ask(addressIn(path)).then((card) => card?.plays ? { ...card, isDrawn: true } : card); // Rubric has no player
     },
-    picture: (address) => pictures.has(address) ? address : null,
+    picture: (address) => [...pictures.values()].flat().includes(address) ? address : null,
     drawn: (path) => drawnOf(path),
   };
-  let cards;
 
   function link(node, words) {
     node.classList.remove("rubric");
@@ -90,7 +100,7 @@ function create(app) {
       if (stills.has(card.picture)) Object.assign(image, { className: `${image.className} still`, title: "Press to play" });
       node.replaceChildren(image);
     }
-    else node.replaceChildren(cards.draw(previewPath(address), words, address));
+    else node.replaceChildren((cards ??= new rubric.Cards(null, { ...options, onOther() {} })).draw(previewPath(address), words, address));
   }
 
   const newLink = (address, words) => Object.assign(element("a", "preview", words), { href: address, title: address, target: "_blank", rel: "noreferrer", draggable: false });
@@ -98,7 +108,6 @@ function create(app) {
   /** @param {(change: () => void) => void} [change] does what changes the height of what arrives */
   async function show(node, words, address, change = (does) => does()) {
     if (!rubric) try { rubric = await import("./rubric.js"); } catch { return change(() => link(node, words)); }
-    cards ??= new rubric.Cards(null, { ...options, onOther() {} });
     const isKnown = previews.known(address) !== undefined;
     if (isKnown || !node.classList.contains("frame")) draw(node, words, address);
     if (isKnown) return;
