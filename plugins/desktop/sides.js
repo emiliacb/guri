@@ -9,7 +9,7 @@ const NAMES = { left: "The left sidebar", right: "The right sidebar" };
 const bodyName = (id) => `body ${id}`;
 
 /** What is below the title of the part in front, with the height of each row. */
-function bodyOf(app, shift, { rows, note, failed, isShort, front, titled, bare, heads: [{ id: head }] }, { rows: all, current, chosen }, side, width) {
+export function bodyOf(app, shift, { rows, note, failed, isShort, front, titled, bare, heads: [{ id: head } = {}] }, { rows: all, current, chosen }, side, width) {
   const drawn = rows.flatMap((item, i) => rowsOf(app, item, { current: all.indexOf(item) === current, chosen: all.indexOf(item) === chosen, before: rows[i - 1], wide: width }, side).map((node, at, { length }) => ({ ...node, ...(item.leads && !node.alt && { alt: ["options", item.id, undefined, side] }), ...(at === length - 1 && shift.of(item, side, front, i)) }))); // the name over a row does not move with it
   if (note) drawn.push(row({ key: `note of ${front}`, h: ROW, pl: titled ? 8 : INSIDE, pr: 8, wide: true }, text(note, { size: 13, color: failed ? "bad" : "quiet", cut: true, shrink: true, help: note })));
   if (note && bare) drawn.push({ ...drawn.pop(), alt: ["options", head, undefined, side] });

@@ -156,7 +156,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The column as a group of a side, without a title. */
   function groupsIn(visible) {
     const { body, ...part } = section(visible) ?? {};
-    return body ? [{ ids: [part.id], front: part.id, titled: true, bare: true, folded: false, heads: [], news: false, isOpen: () => false, isShort: false, failed: false, ...body, note: body.note ?? "", rows: drawnOf(part, body.rows) }] : [];
+    return body ? [{ ids: [part.id], front: part.id, titled: true, bare: false, folded: false, heads: [], news: false, isOpen: () => false, isShort: false, failed: false, ...body, note: body.note ?? "", rows: drawnOf(part, body.rows) }] : [];
   }
 
   /** The row of the column that is open beside it. */
@@ -209,7 +209,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-        const isUnused = (ids, i) => where === "left" && i === now.links.length && ids.length === 1 && ids[0] === "favorites" && !isCarrying() && !favorites().rows.length; // empty, and where it is at first
+    const isUnused = (ids, i) => where === "left" && i === now.links.length && ids.length === 1 && ids[0] === "favorites" && !isCarrying() && !favorites().rows.length; // empty, and where it is at first
     const seen = now[where].filter((ids, i) => !isUnused(ids, i));
     return seen.map((ids) => groupOf(ids, now, visible, naming, seen.length === 1));
   }

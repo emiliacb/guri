@@ -210,7 +210,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person(), ...(settings ? [{ id: "settings", apart: "settings", name: "", title: "Settings", says: "opens them", does: () => settings() }] : [])] : [])];
     const current = rows.indexOf(where === "column" ? hereIn(groups) : openIn(groups));
     const found = rows.findIndex(({ id }) => id === side?.id);
-    const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
+    const chosen = focused ? [found, current, rows.findIndex(({ header }) => !header), 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {
       groups, rows, focused, current, chosen, isShort: groups.some(({ isShort }) => isShort), asks: rows.some(({ naming }) => naming),
       held: focused && found >= 0 && Boolean(side.held) && (rows[found].apart !== "part" || Boolean(parts.carried())), carried: parts.carried()?.id, says: focused && found >= 0 ? side.says ?? "" : "",
@@ -552,7 +552,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     press,
     choose,
     isOpen: () => Boolean(side),
-    where: () => side?.where,
+    where: () => side?.where, sideOf,
     parts, alone, moving,
     /** Whether the person left a side without any part. */
     isBare,

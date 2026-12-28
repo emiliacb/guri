@@ -282,6 +282,10 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
     const open = column();
+    if (state.center?.path && !open && !app.views().some((one) => one.path === path)) { // a plugin that was taken away, or a list that is no longer a link
+      state.center = undefined;
+      return shown();
+    }
     if (state.center?.path && open && (open.list || open.kind === "pages")) return { path, kind: "places", title: open.title, isBeside: open.isBeside, note: open.isBeside ? CHOOSE : "", failed: false };
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });

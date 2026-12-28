@@ -618,7 +618,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       return openList().shown();
     },
     /** What createSidebars() says of a side. */
-    sidebar: sides.sidebar,
+    sidebar: sides.sidebar, sideOf: sides.sideOf,
+    /** The side that has the keys, if there is one. */
+    focused: () => sides.where() && sides.sidebar(sides.where()),
     parts: sides.parts, moving: sides.moving,
     alone: sides.alone,
     news: sides.news,
