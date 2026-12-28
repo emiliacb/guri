@@ -25,7 +25,7 @@ function end(guri) {
 }
 
 const codeOf = async (guri, person = "emilia") => (await guri.call("POST /computers/codes", {}, { person })).code;
-const mine = async (guri, person = "emilia") => (await guri.call("GET /computers", {}, { person })).options.find(({ type }) => type === "list")?.items ?? [];
+const mine = async (guri, person = "emilia") => (await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines").groups.flatMap(({ title, options }) => options.filter(({ name }) => name.endsWith(".remove")).map(({ change }) => ({ name: change.input.computer, title, help: options[0].title.split(" since ")[0] })));
 const helps = async (guri) => (await mine(guri)).map(({ help }) => help).join();
 
 /** What `guri join` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
@@ -188,6 +188,7 @@ test("what is asked for while a computer is away waits for it, and it comes back
   const guri = openGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note")).toBe("(no output)");
+  await until(async () => JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" })).includes("@guri in"), "it is under the computer");
   computer.stop();
   await until(async () => await helps(guri) === "Away");
   expect(guri.hosts.usual("emilia")).toBe("computer");
