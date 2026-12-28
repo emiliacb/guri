@@ -1,4 +1,4 @@
-// Rubric 1ae9277, MIT (LICENSE). Made by build.js
+// Rubric 5309372, MIT (LICENSE). Made by build.js
 //! The cards of the links: what a plugin says of a page or an address. Everything in them comes from the app, and nothing is asked to another site.
 use std::collections::HashMap;
 

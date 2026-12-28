@@ -55,12 +55,11 @@ function aboutOf(app, { changed, verified }) {
  * @param {() => boolean} [options.listsTitles] shows or hides the titles of a page, and says whether the keys go to their list. Without it they are no stop
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
- * @param {boolean} [options.comparesTexts] for createLog()
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, comparesTexts = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -72,7 +71,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   let found = 0; // how many times a message was looked for
   let wanted; // the heading of a link that was followed, until its page is there
   const filtering = createFiltering({ app, edit, redraw });
-  const log = createLog({ changes, choose: (id) => { at = id; }, comparesTexts, called: (name, since) => shownName(app, name, since) });
+  const log = createLog({ changes, choose: (id) => { at = id; }, called: (name, since) => shownName(app, name, since) });
 
   const covers = () => Boolean(state.center);
   /** Whether what is written goes somewhere: to the conversation, or to the page that is being changed. */
@@ -114,7 +113,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, row, given = {}) {
     const [long, { choices }] = [field.kind === "long", field];
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
+    naming = { start: choices ? choices.find(({ value }) => value === field.value)?.title ?? "" : long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
       if (choices && !choices[naming.chosen]) return void (state.notice = "Choose one of the list");
       given[field.name] = choices ? choices[naming.chosen].value : text;
       if (rest.length) return void askEach(rest, save, row, given);
@@ -128,9 +127,10 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   function chooseIn(text, step) {
     const { choices, chosen, turn } = naming;
     if (!step) {
-      const typed = text.trim();
-      const exact = choices.findIndex(({ title }) => title === typed);
-      naming.chosen = exact < 0 ? choices.findIndex(({ title }) => title.startsWith(typed)) : exact;
+      const nameOf = (one = "") => one.trim().toLowerCase().replace(/^@/, "");
+      const typed = nameOf(text);
+      const exact = choices.findIndex(({ title }) => nameOf(title) === typed);
+      naming.chosen = exact < 0 ? choices.findIndex(({ title, help }) => nameOf(title).startsWith(typed) || title.startsWith("@") && nameOf(help).startsWith(typed)) : exact;
     } else {
       const next = (Math.max(chosen, 0) + step + choices.length) % choices.length;
       Object.assign(naming, { chosen: next, start: choices[next].title, turn: turn + 1 });

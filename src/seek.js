@@ -217,7 +217,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
      */
     open(given, { stays, missing, pieces = [] } = {}) {
       const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
-      const start = given ?? app.titleOf(here()).replace(/^[@#]/, "");
+      const start = given ?? foundAs(titleOf(app.views(), app.placeName(here()))).replace(/^[@#]/, "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);

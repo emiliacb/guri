@@ -10,8 +10,8 @@ import { connect, nameFor, problemAt, tellApart, whereOf } from "./client.js";
 import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
-import { byId, readView, titleOf } from "./view.js";
-import { isAgent, shownName, shownPlace, signed, userName, withNames } from "./who.js";
+import { byId, readView } from "./view.js";
+import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
 export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
@@ -554,8 +554,8 @@ export function createApp(where, { state, quit }) {
     },
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
-    /** The same as a person reads it: a page is its title. */
-    titleOf: (channel) => app.placeName(channel).startsWith("@") ? userName(app.placeName(channel)) : titleOf(app.views(), app.placeName(channel)),
+    /** The same as a person reads it, as shownPlace() says. */
+    titleOf: (channel) => shownPlace(app, app.placeName(channel)),
     commands: () => commands,
     /** The people and the bots, which have a `model`. */
     agents: () => sorted("agent"),

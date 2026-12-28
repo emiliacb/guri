@@ -1,5 +1,5 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
-import { ADDS, lasted, plainText } from "guri/ui";
+import { ADDS, linesOf as changedLines, foldedText, isChange, lasted, partId, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
 import { CORNER, FLOATING, LOW, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
@@ -97,11 +97,41 @@ export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
   return col({ key: "about it", scroll: "y", gap: 10, pad: 16, ...(narrow ? { wide: true, h: 230, sides: [0, 0, 1, 0] } : { w: 300, minw: 300, tall: true, sides: [0, 1, 0, 0] }), ...(["beside", "whole"].includes(chosen) && { ring: true }) }, inside);
 }
 
+const LOOKS = { added: { sign: "+", color: "good" }, removed: { sign: "−", color: "bad", strike: true }, same: { sign: "" } };
+
+/** What changed in a text without Rubric, as it is written. */
+function writtenTree(id, changes, chosen) {
+  let isChosen = false;
+  return changedLines(changes, changes.opened).map(({ is, count, lines }, part) => {
+    const stop = partId(id, part);
+    isChosen = stop === chosen || (isChosen && isChange({ is }));
+    const { sign, color, strike } = LOOKS[is] ?? LOOKS.same;
+    return col({ key: `part ${part}`, wide: true, ...(isChosen && { ring: true }) }, lines ? lines.map((pieces) => row({ middle: false, wide: true, ...(color && { fill: `${color}/7` }) }, col({ w: 26, middle: true }, text(sign, { size: 15, weight: 600, color: color ?? "text" })),
+      { t: "text", runs: pieces.map(({ text: s, isChanged }) => ({ s, strike, ...(isChanged && { fill: `${color}/22`, weight: 600 }) })), size: 15, color: "text", wrap: true, anywhere: true, grow: 1, basis: 0, shrink: true }))
+      : button(foldedText(count), ["center", "lines", id, part], "", { small: true, key: `fold ${stop}` }));
+  });
+}
+
+const comparedKey = (id) => `compared ${id}`;
+
+/** The key of what the arrows chose in the changes. */
+export function changeKey(chosen) {
+  const [, id, part] = /^part (\d+) (\d+)$/.exec(chosen) ?? [];
+  return part ? `${comparedKey(id)}/part ${part}` : typeof chosen === "number" ? `changed ${chosen}` : chosen;
+}
+
+/** What changed in a text, line by line. */
+function comparedTree(id, changes, chosen, hasRubric) {
+  const at = changes.parts.findIndex((_, part) => partId(id, part) === chosen);
+  return hasRubric ? { t: "changes", key: comparedKey(id), ...changes, ...(at >= 0 && { chosen: at }), opens: ["center", "lines", id] } : col({ key: comparedKey(id), wide: true }, writtenTree(id, changes, chosen));
+}
+
 /** One line for each change, which opens to what there was before. */
-export function logTree(app, { rows, ...view }, chosen) {
+export function logTree(app, { rows, ...view }, chosen, hasRubric) {
   return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })), col({ h: 14 }), said(view),
-    rows.map(({ id, title: line, open, versions, restores }) => col({ key: `change ${id}`, wide: true },
-      row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: CORNER.medium, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && arrow(open, { size: 14 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+    rows.map(({ id, title: line, open, opens, versions, changes, restores }) => col({ key: `change ${id}`, wide: true },
+      row({ key: `changed ${id}`, minh: 36, px: opens ? 8 : 30, gap: 8, radius: CORNER.medium, wide: true, label: line, ...(id === chosen && { ring: true }), ...(opens && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, opens && arrow(open, { size: 14 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+      changes && col({ wide: true, pt: 4, pb: 8, pl: 4 }, comparedTree(id, changes, chosen, hasRubric)),
       open && col({ wide: true, gap: 10, pt: 4, pb: 12, pl: 30 }, versions.map((one, i) => row({ key: `had ${i}`, middle: false, gap: 12, wide: true }, col({ w: 2, fill: "strong" }), col({ grow: 1, basis: 0, shrink: true }, text(one.title, { size: 12, color: "quiet" }), col({ wide: true, gap: 8 }, markdownNodes(app, one, `had ${id} ${i}`))))), restores && row({}, button("Restore what it said before", ["center", "follow", id, "r"], "", { small: true, key: `restore ${id}` })))))));
 }

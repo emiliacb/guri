@@ -78,7 +78,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const undo = createUndo(redraw, () => navigation.parts.places());
   const readPicture = (written) => image(imagePath(written));
   const navigation = createNavigation({
-    comparesTexts: true,
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app, sends: () => long.toEnd(),
     adds: () => [
