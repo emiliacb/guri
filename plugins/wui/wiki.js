@@ -82,8 +82,8 @@ export function createWiki(app, navigation, on) {
   let read = 0;
   let sheet; // the page that is drawn
   /** The buttons of the page and the list of its titles, in the corner of its place, where nothing moves them. */
-  const opener = named(button("outline", "button small-button outline-button", icon("list", { size: 16 })), "On this page");
-  const turn = button("mode", "button small-button mode");
+  const opener = named(button("outline", "icon-button outline-button", icon("list", { size: 17 })), "On this page");
+  const turn = button("mode", "mode");
   const turnHint = withHint(turn, "Edit");
   const cancel = button("cancel", "button small-button", "Cancel");
   const corner = element("div", "corner", element("div", "turns", cancel, turnHint, withHint(opener, "On this page")), titles);
@@ -202,7 +202,8 @@ export function createWiki(app, navigation, on) {
     const name = mode === "preview" ? "Edit" : "Done"; // only Edit is understood as an icon alone
     if (turn.ariaLabel !== name || !turn.firstChild) {
       turn.ariaLabel = name;
-      turn.replaceChildren(mode === "preview" ? icon("edit", { size: 16 }) : name);
+      turn.className = mode === "preview" ? "icon-button mode" : "button small-button mode";
+      turn.replaceChildren(mode === "preview" ? icon("edit", { size: 17 }) : name);
       turnHint.payload = { text: name };
     }
     turn.hidden = Boolean(gone); // an archived page is not saved

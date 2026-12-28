@@ -20,7 +20,7 @@ function linked(app, run) {
     if (typeof link === "string") return { ...run, s: link };
     const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
-    return { ...run, s: part.words, ...(missing ? { color: "faint", help: "There is no page with this name. A click makes it" } : { color: "text", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
+    return { ...run, s: part.words, ...(missing ? { color: "faint", help: "There is no page with this name. A click makes it" } : { color: "link", under: "faint", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
   });
 }
 

@@ -113,7 +113,16 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.follow(to);
     },
     write: writing.start,
-    done: () => center.show("preview"),
+    async done() {
+      if (!await writing.save(center.shown().page.text)) return redraw(); // it stays written
+      center.show("preview");
+      redraw();
+    },
+    cancel() {
+      writing.cancel(center.shown().page.text);
+      center.show("preview");
+      redraw();
+    },
   };
 
   return {
