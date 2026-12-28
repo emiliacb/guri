@@ -17,13 +17,13 @@ test("a message is only seen as waiting if its agent is busy, or if nobody reads
   add(1, "@guri hello");
   work.follow();
   expect(queued()).toEqual([]);
-  works[2] = { bot: "claude" };
+  works[2] = { bot: "claude", since: Date.now() - 60_000 };
   work.follow();
   add(2, "@claude, and you?");
   work.follow();
   expect([queued(), work.busyWith(said[1]), work.queued(null)]).toEqual([[2], "claude is in #terminal", []]);
   setSystemTime(Date.now() + 3_000);
-  expect([queued(), Math.round(work.lasts(2) / 1000)]).toEqual([[1, 2], 3]);
+  expect([queued(), Math.round(work.lasts(2) / 1000)]).toEqual([[1, 2], 63]);
   setSystemTime();
   works[2] = undefined;
   work.follow();

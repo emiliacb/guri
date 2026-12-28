@@ -65,14 +65,16 @@ function selectedText(rows, selection, messages) {
 /**
  * What the mouse selects, until it is copied, something is typed or its text is not seen any more.
  * @param {() => string} placeNow what the screen shows, because the same text can be in another place
+ * @param {any} [now] while the mouse drags it goes `from` a point `to` another one, and then it has its `text`, its `parts`, their `anchor` and their `place`
  */
-export function createSelection(placeNow) {
-  let now; // while the mouse drags it goes `from` a point `to` another one, and then it has its `text`, its `parts`, their `anchor` and their `place`
+export function createSelection(placeNow, now) {
   const partsIn = ({ rows, texts }) => now?.parts ? movedParts(rows, now, texts) : now?.moved ? selectedParts(rows, now) : [];
 
   return {
     partsIn,
     text: () => now?.text,
+    /** What the next screen starts with, when this one opens again. */
+    kept: () => now?.parts && now,
     /** The screen stays still while the mouse drags. */
     isDragged: () => Boolean(now?.to),
     clear() { now = undefined; },
