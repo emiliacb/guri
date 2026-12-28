@@ -67,7 +67,7 @@ export async function image({ id }, who) {
 
 // ─── What arrives ────────────────────────────────────────────────────────────────────────────────
 
-/** @returns {import("../../src/bridges.js").Received | undefined} nothing for what is not from one person alone with the bot: others would read the answers */
+/** Gives nothing for what is not from one person alone with the bot: others would read the answers. */
 function read(update, message) {
   const { chat, from, text, caption = "", photo, sticker } = message;
   if (chat.type !== "private" || !from || from.is_bot || from.id !== chat.id) return undefined;

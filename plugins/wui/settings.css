@@ -78,6 +78,9 @@ button.setting > .icon { color: var(--quiet); }
   .sections .current { background: none; }
   .sections .open { min-height: 44px; }
   .setting { gap: 12px; padding: 12px 14px; }
+  .setting:has(> .control:not(:empty)) { flex-wrap: wrap; } /* what is chosen goes below, and not beside a column of one word */
+  .setting:has(> .control:not(:empty)) > div:not(.control) { flex-basis: 170px; }
+  .setting > .control { margin-left: auto; max-width: 100%; }
   .setting:has(> .control :is(.dots, .line)) { flex-wrap: wrap; }
   .setting > .control:has(.dots, .line) { flex: 1 0 100%; justify-content: space-between; max-width: none; }
   .line, .line .small { flex: 1; }
