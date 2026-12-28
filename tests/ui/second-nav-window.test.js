@@ -31,11 +31,14 @@ test.skipIf(!findProgram())("the columns of the window have their buttons, an ed
   await window.press("Lisbon trip");
   await wants("titles");
   await Bun.sleep(600); // or it would be the second click of the last one
-  await window.ask({ do: "move", x: 496, y: 400 });
-  await window.ask({ do: "down", x: 496, y: 400 });
-  await window.ask({ do: "move", x: 548, y: 400 });
+  const at = (one) => one.key === "edge column" ? one.bounds : one.children?.map(at).find(Boolean);
+  const [left, , width] = at((await window.ask({ tree: true })).tree);
+  const edge = left + width / 2;
+  await window.ask({ do: "move", x: edge, y: 400 });
+  await window.ask({ do: "down", x: edge, y: 400 });
+  await window.ask({ do: "move", x: edge + 52, y: 400 });
   await window.ask({});
-  await window.ask({ do: "up", x: 548, y: 400 });
+  await window.ask({ do: "up", x: edge + 52, y: 400 });
   await until(() => node("column").w === 300, () => `${node("column").w} wide`);
   expect(window.saved.widths.column).toBe(300);
   await window.ask({ do: "size", x: 1200, y: 800 });

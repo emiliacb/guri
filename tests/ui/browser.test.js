@@ -292,6 +292,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
 
 test("the routines open in the center from their link, with an address, and are not with the channels", async () => {
   const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll(".column .channel .name")].map((one) => one.textContent).join()') === text, text);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1500, height: 760, deviceScaleFactor: 1, mobile: false }); // the column has room beside the text
   await addRoutine(guri);
   guri.create("routines/check-mail-1", "emilia");
   expect(await rows("left")).not.toContain("#routines");
@@ -325,6 +326,7 @@ test("the routines open in the center from their link, with an address, and are 
   await seesEntries("check-mail-1");
   await press("Escape"); // out of the column, and then of the view
   await press("Escape");
+  await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
 test("the list of the names closes while a view covers the text", async () => {
