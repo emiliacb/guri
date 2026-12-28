@@ -7,7 +7,7 @@ const TEXT = ["here is how", "```sh", "echo one", "```", "and a long one", "```j
 const CODES = ["echo one", `const long = "${"x".repeat(300)}";\n  indented();`, "listed"];
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, open, opens, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, opens, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   guri.create("code", "emilia");

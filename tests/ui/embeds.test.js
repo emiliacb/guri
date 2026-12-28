@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, unfold, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, unfold, value } = createBrowser(guri);
 const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",

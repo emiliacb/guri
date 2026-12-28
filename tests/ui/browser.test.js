@@ -26,7 +26,7 @@ test("it only answers to its own page", async () => {
 
 test("it asks for the password", async () => {
   await login();
-  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["#", "Message…"]);
+  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["Choose a place", "Message…"]);
   await write("#terminal");
   await until(async () => (await place()).includes("#terminal"), "#terminal is open");
 });

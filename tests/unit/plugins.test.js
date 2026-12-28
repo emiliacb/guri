@@ -68,7 +68,7 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
 
   const screen = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "lines", "--dir", dir], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let printed = "";
-  (async () => { for await (const part of screen.stdout) printed += new TextDecoder().decode(part); })();
+  void (async () => { for await (const part of screen.stdout) printed += new TextDecoder().decode(part); })();
   screen.stdin.write(`emilia\n${PASSWORD}\nfrom a new screen\n`);
   screen.stdin.flush();
   await until(() => printed.includes("emilia: from a new screen") && printed.split("parrot: I read").length === 3, () => `the answer in: ${printed}`, 10_000);
@@ -129,7 +129,7 @@ test("the commands of the guide use the routes with curl", async () => {
   provider.answers = ["hello from the bot"];
   const run = Bun.spawn(["sh", "-c", code.replace("$HOME/.guri", guri.dir)], { env: { ...process.env, GURI_NAME: "emilia", GURI_PASSWORD: PASSWORD }, stdout: "pipe", stderr: "inherit" });
   let printed = "";
-  (async () => { for await (const part of run.stdout) printed += new TextDecoder().decode(part); })();
+  void (async () => { for await (const part of run.stdout) printed += new TextDecoder().decode(part); })();
   await until(() => printed.includes("event: ready") && printed.includes("hello from the bot"), () => `the stream in: ${printed}`);
   expect(printed).toContain('"text":"@guri hello"');
   run.kill();

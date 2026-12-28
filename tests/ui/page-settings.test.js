@@ -11,7 +11,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, press, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -35,9 +35,8 @@ beforeAll(async () => {
 
 afterAll(close);
 
-test("the menu of the person opens the settings, and each section has its address", async () => {
-  await click(".me");
-  await click(".menu .item", "Settings");
+test("a button beside the person opens the settings, and each section has its address", async () => {
+  await click(".go-settings");
   await has("#page h1", "Profile");
   await has("#page .setting", "@emilia");
   await gone("#chat");
