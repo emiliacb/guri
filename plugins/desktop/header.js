@@ -1,6 +1,6 @@
 /** What is above the conversation: where it is, and what that channel is for. */
-import { channelText, headOf, renamesHere, shownPlace } from "guri/ui";
-import { CORNER, LOW, avatar, badge, col, icon, iconButton, row, space, text } from "./elements.js";
+import { channelText, headOf, pictureIn, renamesHere, shownPlace, wayTo } from "guri/ui";
+import { CORNER, LOW, avatar, badge, col, icon, iconButton, pictured, row, space, text } from "./elements.js";
 
 /**
  * Each part of the name goes to its channel. The last one is where this is, and a click on it writes its name in its place.
@@ -12,14 +12,15 @@ function crumbs(app, name, renames, field) {
   return parts.flatMap((part, i) => {
     const path = parts.slice(0, i + 1).join("/");
     const last = i === parts.length - 1;
-    const place = !last && app.places().find((one) => one.name === path);
+    const { channel, view } = last ? {} : wayTo(app, path);
     const said = shownPlace(app, path);
     const isPage = !path.startsWith("@") && said !== path;
-    const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
+    const picture = !i && pictureIn(app, path);
+    const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : picture ? [col({ pt: 2 }, pictured(picture, text("#"))), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
     const slash = i > 0 && row({ w: 21, center: true }, text("/", { color: "quiet", size: 15, track: -0.01 }));
     if (last && field) return [slash, sign, field];
     const shown = text(isPage ? said : i ? part : said.replace(/^#/, ""), { pt: 2, size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
-    const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, do: ["go", place.id] };
+    const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : view ? { key: `up ${view}`, label: said, do: ["view", view] } : channel && { key: `up ${channel}`, label: said, do: ["go", channel] };
     return [slash, row({ h: 32, px: 6, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
 }

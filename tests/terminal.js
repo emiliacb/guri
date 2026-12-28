@@ -63,11 +63,12 @@ export function createTerminal(guri) {
     await mouse(button, at);
     await mouse(button, at, "m");
   }
-  /** From a text to another one that is below. */
-  async function drag(from, to) {
-    const [start, end] = [placeOf(from), placeOf(to, from)];
+  /** From a text to another one that is below, or to the one that is `after` some text. `held` is what to see before it is left there. */
+  async function drag(from, to, { after = from, held } = {}) {
+    const [start, end] = [placeOf(from), placeOf(to, after)];
     await mouse(0, start);
     await mouse(32, end);
+    await held?.();
     await mouse(0, end, "m");
   }
   /** One step of the wheel over a text. */
@@ -90,9 +91,10 @@ export function createTerminal(guri) {
   /** Opens the program, with the sessions of the last time. @param {string[]} args the gateway, if it is not the one of the folder */
   async function launch(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-    writeFileSync(join(code, "pbcopy"), `#!/bin/sh\n[ "$1" = first ] || cat > '${copied}'\n`, { mode: 0o755 });
-    await Bun.spawn([join(code, "pbcopy"), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
-    for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
+    for (const [name, does] of [["pbcopy", `cat > '${copied}'`], ["open", `printf %s "$1" > '${opened}'`], ["xdg-open", `printf %s "$1" > '${opened}'`]]) {
+      writeFileSync(join(code, name), `#!/bin/sh\n[ "$1" = first ] || ${does}\n`, { mode: 0o755 });
+      await Bun.spawn([join(code, name), "first"]).exited; // macOS checks a new program the first time that it runs, which can take seconds
+    }
     typed = done = 0;
     terminal.screen = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "settled-terminal.js"), join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 160, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, GURI_TEST_KEYCHAIN: keychain, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
   }

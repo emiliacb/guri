@@ -25,11 +25,11 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "sales,terminal");
   await open("terminal");
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder Off,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder On,People and agents,Search inside,New channel inside,Rename ⌃R,Change picture,Leave the channel");
   expect(await value('document.querySelector(".menu .label")')).toBeNull();
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder Off,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,Task finder On,People and agents,Search inside,New channel inside,Rename ⌃R,Change picture,Leave the channel");
   for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Notify me of");
   await press("ArrowRight");
@@ -42,7 +42,7 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
 
   await open("terminal");
   await press("End");
-  await press("ArrowUp");
+  for (let i = 0; i < 2; i++) await press("ArrowUp");
   await press("Enter", "\r");
   await until(() => value('!document.querySelector("ui-menu") && document.activeElement.matches("#left .naming .small") && document.activeElement.value === "terminal"'), "the field with its name");
   expect(await place()).toContain("#sales");
@@ -96,9 +96,13 @@ test("each thing of the menu does what it says", async () => {
   await shows("left", "sales,terminal,·from the menu,·trip");
   await write("#sales");
   await opens("#sales");
+  await shows("left", "sales,terminal"); // only the way to what is open is unfolded
+  await still();
   await mouse("mouseMoved", await boxOf("terminal"), "none"); // the arrow is seen when the mouse is there
-  await clickOn("#left .channel:hover .turn", "");
-  await shows("left", "sales,terminal");
+  for (const seen of ["sales,terminal,·from the menu,·trip", "sales,terminal"]) {
+    await clickOn("#left .channel:hover .turn", "");
+    await shows("left", seen);
+  }
   await until(() => value('document.activeElement.id === "field"'), "the text has the keys");
 
   await rightClick("terminal");
@@ -112,6 +116,20 @@ test("each thing of the menu does what it says", async () => {
   await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "no menu");
   await mouse("mouseMoved", { x: 650, y: 300 }, "none");
 }, 20_000);
+
+test("no option of a menu ends in dots", async () => {
+  const titles = () => value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.querySelector("span").textContent.trim())');
+  const all = [];
+  for (const [selector, button] of [["#left .channel", "right"], ["#left .part-top.titled", "right"], ["#left .view-link", "right"], ["#left .me"], ["#header .more"], ["#box .add"]]) {
+    await clickOn(selector, "", button);
+    await until(async () => (await titles()).length, `the menu of ${selector}`);
+    all.push(...await titles());
+    await press("Escape");
+    await until(() => value('!document.querySelector("ui-menu")'), "no menu");
+  }
+  expect(all).toEqual(expect.arrayContaining(["Rename", "Images"]));
+  expect(all.filter((title) => /(\.\.|…)$/.test(title))).toEqual([]);
+});
 
 test("a row of a view has its actions in the menu, and one that asks still asks", async () => {
   await value("window.before = true");

@@ -27,7 +27,7 @@ const together = () => places().left.concat(places().right).filter((ids) => ids.
 /** Where a title is, as the terminal counts. */
 function spotOf(title, across = 1) {
   const rows = seen().split("\n");
-  const row = rows.findIndex((one) => new RegExp(`(^|│) ${title}\\b`).test(one));
+  const row = rows.findIndex((one) => new RegExp(`(^|│) (\\S )?${title}\\b`).test(one));
   return { x: rows[row].indexOf(` ${title}`) + 1 + across, y: row + 1 };
 }
 const mouse = (button, { x, y }, end = "M") => press(`\x1b[<${button};${x};${y}${end}`);

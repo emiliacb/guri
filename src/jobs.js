@@ -4,7 +4,7 @@
  */
 import { queueText } from "./machines.js";
 import { when } from "./thread.js";
-import { byId, line } from "./view.js";
+import { byId, line, wayTo } from "./view.js";
 import { isAgent, shownName, shownPlace, withNames } from "./who.js";
 
 /** The parts by the state of what is in them, in their order. */
@@ -49,7 +49,8 @@ export function headOf(app, channel) {
   const parts = names.map((last, i) => {
     const path = names.slice(0, i + 1).join("/");
     const title = shownPlace(app, path);
-    return { title: i && (title === path || path.startsWith("@")) ? last : title, id: places.find((one) => one.name === path)?.id };
+    const { view, channel: id } = wayTo(app, path);
+    return { title: i && (title === path || path.startsWith("@")) ? last : title, ...(view ? { view } : { id }) };
   });
   const from = progress && byId(places, progress.from);
   return { parts, goal: goal && [`${progress && isOver(progress) ? endOf(progress) : "Goal"}: ${withNames(app, line(goal))}`, progress?.host && `Runs in ${progress.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${shownPlace(app, from.name)}` } };

@@ -99,7 +99,7 @@ test("a card goes to another column with the keys, and with the mouse", async ()
 
 test("a page is written where it is read, and its links go to other pages, or make them", async () => {
   await click("Wiki");
-  await sees("Nothing here yet.");
+  await sees("There are no pages yet.");
   await click("+ new page");
   await press("notes\r");
   await reads("Notes");
@@ -130,6 +130,16 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
   expect(listed()).not.toContain("#wiki");
+});
+
+test("a link to a page that does not exist is greyer than one to a page that does", async () => {
+  await guri.call("POST /wiki/pages", { name: "greys", text: "[[Lisbon trip]] and [[Nowhere at all]]" }, { person: "emilia" });
+  await press("#wiki/greys\r");
+  await sees("Nowhere at all");
+  const look = (words) => [...terminal.rows.values()].join("\n").match(new RegExp(`\\x1b\\[([\\d;]+)m${words}`))?.[1];
+  await until(() => look("Nowhere at all") === "90", () => `gray, and not ${look("Nowhere at all")}`);
+  expect(terminal.seen()).toContain("Lisbon trip and Nowhere at all");
+  expect([...terminal.rows.values()].join("\n")).toMatch(/\x1b\[1mLisbon trip\x1b\[[\d;]*m and /);
 });
 
 test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
@@ -234,8 +244,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");
   await press("\r", "museums\r");
-  await reads("Museums");
-});
+  await reads("Museums");});
 
 test("a page is found by its title, and nothing says that it is a channel", async () => {
   expect(seen()).toMatch(/Wiki\/Museums/);
@@ -257,18 +266,18 @@ test("a notification says the title of a page", async () => {
 });
 
 test("a page opens at its start, wherever the other one was left", async () => {
-  for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
+  for (const name of ["museums", "Lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");
-  await sees("lisbon trip 0.");
+  await sees("Lisbon trip 0.");
   await press("\x1b[6~", "\x1b[6~");
-  await until(() => !seen().includes("lisbon trip 0."));
+  await until(() => !seen().includes("Lisbon trip 0."));
   await press("#wiki/museums\r");
   await sees("museums 0.");
 });
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const lines = (name) => Array.from({ length: 40 }, (_, i) => `${name} ${i}.`).join("\n\n");
-  const channel = guri.channelId("wiki/lisbon trip");
+  const channel = guri.channelId("wiki/Lisbon trip");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: `# Flights\n\n${lines("flight")}\n\n# Hotel\n\nIt is near the [[museums]]\n\n${lines("hotel")}`, from: page.body.from }, { person: "emilia" });
   await until(async () => { await press("\x1b[6~"); return seen().includes("Links to this page"); });
@@ -314,7 +323,7 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await press("\x15", "halls\r");
   await until(() => /│ Halls +Cancel/.test(seen()), () => `the new name over the text:\n${seen()}`);
   await click("Halls", { after: "│ " });
-  await press("\x15", "Museums\r");
+  await press("\x15", "museums\r");
   await until(() => /│ Museums +Cancel/.test(seen()), () => `the old name again:\n${seen()}`);
   await click("Cancel");
   await sees("Edit");

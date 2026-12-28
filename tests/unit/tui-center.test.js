@@ -24,6 +24,17 @@ test("the lists of a page are below what an agent says while it works on it", ()
   expect(rows.slice(rows.indexOf("thinking")).filter((row, i) => row || i === 1)).toEqual(["thinking", "", "Edited lately", "Trip  by ana"]);
 });
 
+test("who edited a page is at its very end, apart from its text and its lists, and the start of a wiki is no page", () => {
+  const lists = [{ title: "Links to this page", rows: [{ title: "Trip", text: "to eat" }] }];
+  const draw = (view) => centerRows(view, 60, 30, { extra: [], place: {}, kept: { saved: {}, save() {} }, run() {} }).map((row) => Bun.stripANSI(textOf(row)).trim());
+  const about = "Edited by ana, 24 Dec, 10:20";
+  const page = { channel: 5, title: "Food", body: { text: "Eat fish" }, about, outline: [] };
+  expect(draw({ kind: "pages", pages: [], page: { ...page, lists } }).join("\n")).toContain(`Trip  to eat\n\n\n${about}  Verify`);
+  expect(draw({ kind: "pages", pages: [], page: { ...page, lists: [] } }).join("\n")).toContain(`Eat fish\n\n\n${about}  Verify`);
+  const start = draw({ kind: "places", title: "Wiki", isBeside: true, note: "", adds: [], start: [{ title: "Opened lately", rows: [{ title: "Food", text: "" }] }] });
+  expect(start.slice(0, 5)).toEqual(["Wiki", "", "Opened lately", "Food", ""]);
+});
+
 test("the chats of a page say what each one waits for, brighter if it is for who looks", () => {
   const chats = [
     { id: 7, name: "@ana/menu", progress: { agent: "emilia", state: "todo", on: "emilia", step: "ana asked you for this" } },

@@ -21,11 +21,11 @@ function rowNode({ id, title, text: about, actions, news, depth }, first, last, 
     news && dot("accent", { label: "Something new", role: "status" }));
 }
 
-/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. */
-function lineNode({ id, title, icon: kind, facts, at, depth }, isChosen) {
+/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. The mouse `moves` it into another one. */
+function lineNode({ id, title, icon: kind, facts, at, depth, held, aimed }, isChosen, moves) {
   const column = (words, w) => row({ w, minw: w, end: true }, words && text(words, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }));
   const more = `more ${id}`;
-  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
+  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, ...(aimed && { fill: "hover" }), ...(held && { opacity: 0.4 }), ...moves, role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
     icon(kind, { size: 16 }),
     row({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, shrink: true })),
     facts.map((fact) => column(fact, 84)), column(at, 104),
@@ -34,13 +34,14 @@ function lineNode({ id, title, icon: kind, facts, at, depth }, isChosen) {
 
 export const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
 
-export function listTree({ title, rows, about, adds, ...view }, chosen) {
+/** @param {(id: any) => any} movesOf what the mouse can do with a line: take it, or leave another one in it */
+export function listTree({ title, rows, about, adds, ...view }, chosen, movesOf) {
   const groups = [];
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
   return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
     row({ gap: 12, wide: true }, row({ grow: 1, basis: 0, shrink: true }, text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" })), adds.map(({ title: name, key }) => button(titled(name), ["center", "follow", ADDS, key], "", { small: true, icon: "plus", key: `${ADDS} ${key}`, ring: chosen === ADDS }))),
     about && text(about, { size: 13, color: "quiet", wrap: true, pt: 4 }), col({ h: about ? 14 : 20 }), said(view),
-    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen)) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
+    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen, movesOf(one.id))) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
@@ -83,9 +84,18 @@ export function profileTree(app, { name, called, role, about, does, doing, idle 
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
+/** Some lists of pages next to each other: each one with what is said of it. */
+export const listsNode = (lists, chosen) => row({ middle: false, flow: true, gap: 24, wide: true }, lists.map(({ title: name, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, text(name, { size: 12, weight: 600, color: "quiet" })),
+  rows.map(({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...(chosen === `row ${list} ${i}` && { ring: true }), do: ["center", "follow", `row ${list} ${i}`] },
+    text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }))))));
+
 /** What the column has, where there is no room for one, or what is said beside it. */
 export function placesTree(view, chosen, rows) {
   const makes = view.adds.map(({ title }) => row({}, button(titled(title), ["center", "follow", ADDS], "", { small: true, icon: "plus", key: ADDS, ring: chosen === ADDS })));
+  if (view.start) {
+    const all = [text(view.title, { size: 28, line: 33.6, weight: 600, track: -0.022, role: "heading" }), said(view), makes, listsNode(view.start, chosen)];
+    return col({ key: "list", ...PAGE, pt: 52 }, col({ maxw: 600, wide: true, gap: 20 }, all), !view.isBeside && col({ maxw: WIDTH, wide: true, pt: 24 }, rows()));
+  }
   return view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18, gap: 12 }, said(view), makes)
     : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, said(view, { px: 8, py: 8 }), makes, rows()));
 }

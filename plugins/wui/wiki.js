@@ -48,6 +48,10 @@ function holdPlace(text, writer) {
   };
 }
 
+/** A list of pages: each one with what is said of it. */
+export const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
+  Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
+
 /**
  * @param {any} app
  * @param {any} navigation
@@ -145,12 +149,9 @@ export function createWiki(app, navigation, on) {
     openMenu("On this page", [items], from, { from, close: on.close });
   }
 
-  const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
-    Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
-
   function pageNode() {
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
-    const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
+    const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), late);
     body.write = writing.start;
     body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
@@ -190,10 +191,10 @@ export function createWiki(app, navigation, on) {
     });
   }
 
-  function drawPage(node, { text: message, title, mode, body: { edited }, about, archived: gone }, pages) {
+  function drawPage(node, { text: message, title, mode, body: { edited }, about, archived: gone }, pages, foot) {
     const [top, archived, body] = node.children;
     archived.hidden = !gone;
-    const [text, writer, foot, late] = body.children;
+    const [text, writer, late] = body.children;
     const [says, verify] = foot.children;
     field.goesIn(writer);
     const { isOpen, isHalf, isSaving, canVerify, problem, text: words } = writing.update(message, mode);
@@ -248,18 +249,20 @@ export function createWiki(app, navigation, on) {
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
-        node.wiki = element("div", "wiki", element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists")));
+        node.wiki = element("div", "wiki", element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists"),
+          Object.assign(element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), { stop: "text" })));
         node.replaceChildren(node.wiki);
         new ResizeObserver(mark).observe(node.wiki.firstChild);
       }
       sheet = node.wiki;
       const [article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
-      const [open, , chats, doing, lists] = article.children;
+      const [open, , chats, doing, lists, about] = article.children;
       const { page, pages } = view;
       const work = app.work(app.state.channel);
       if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
-      keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
+      keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages, about) });
+      if (!page) about.hidden = true;
       outline = page?.outline ?? [];
       titles.hidden = !outline.length;
       if (isNew(titles, "rows", outline)) list.replaceChildren(...outline.map(titleNode));

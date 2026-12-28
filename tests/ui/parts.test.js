@@ -419,7 +419,8 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await Bun.sleep(1500); // a finger that stops the list takes nothing
   const at = await headOf("Favorites");
   await touch("touchStart", at);
-  await Bun.sleep(400);
+  await Bun.sleep(320); // held, and before it would have its menu
+  await touch("touchMove", { ...at, y: at.y + 12 }); // a phone carries it once it moves
   await has(".fly", "Favorites");
   for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
   expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
@@ -430,7 +431,7 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await still();
   const again = await headOf("Favorites");
   await touch("touchStart", again);
-  await Bun.sleep(400);
+  await Bun.sleep(320);
   await go(again, { x: 360, y: 300 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
   await until(() => value('Math.round(document.querySelector("#right").getBoundingClientRect().right) === 390'), "the other drawer comes");
   expect(await value('document.elementsFromPoint(300, 300).length > 0 && document.querySelector(".fly").matches(":popover-open")')).toBe(true);
