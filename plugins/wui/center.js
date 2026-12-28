@@ -159,6 +159,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
+    /** Chooses the file of the picture of somebody, by name, or of a channel, by id. A browser only opens it while a press lasts. */
+    pickPicture: (who) => Object.assign(files, { who }).click(),
     /** The menu of the row that the keys chose, below it. */
     showMenu(id) {
       const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();

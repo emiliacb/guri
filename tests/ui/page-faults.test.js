@@ -82,7 +82,7 @@ test("at every width the title, the words of the bar and the text start in one c
     const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".page-bar .kind > span"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
     const [title, text, kind, lines, over] = await measure();
     expect([width, title - text]).toEqual([width, 0]);
-    if (mobile) continue; // its formats are over the keyboard, in a line that is scrolled
+    if (mobile) continue; // its formats are in a line that is scrolled
     expect([width, kind - text, lines, over]).toEqual([width, 0, 1, 0]);
   }
   await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
