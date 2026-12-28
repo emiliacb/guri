@@ -63,6 +63,12 @@ test("the arrows choose a row, and an action that cannot be undone asks first", 
   await key("down");
   await press("Stop");
   await sees("It will not be written again.");
+  await key("enter"); // Cancel, which is chosen
+  await until(() => !shown().includes("It will not be written again."));
+  expect(shown()).toContain("check the mail");
+  await press("Stop");
+  await sees("It will not be written again.");
+  await key("left");
   await key("enter");
   await until(() => !shown().includes("check the mail"));
   await key("down"); // there is nothing to choose
@@ -78,6 +84,7 @@ test("a board has its columns, and the arrows go through them", async () => {
   await key("left");
   await key("enter");
   await sees("It goes away.");
+  await key("left");
   await key("enter");
   await until(() => globalThis.droppedForTests === 1);
 });
