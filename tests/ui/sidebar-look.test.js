@@ -1,7 +1,7 @@
 /** The sidebars of the page after they are used for a while: what is in one line, what is cut, and what the keys do on each row. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, has, login, open, press, settled, unfold, value, write } = createBrowser(guri);
@@ -12,6 +12,10 @@ const startOf = (selector) => value(`(() => { const node = document.querySelecto
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.editChannel(guri.create("sales", "emilia"), { favorite: true }, "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  addChats(guri, { "helper/emilia/report": { state: "working", agent: "helper", by: "emilia", on: null, since: Date.now() } });
+  guri.channelId("helper/emilia/report");
+  guri.join("helper/emilia/report", "emilia");
   await open();
   await login();
 }, 30_000);
@@ -39,4 +43,10 @@ test("the note and the header of a group of a part without a title are in line w
   expect(await startOf("#left .status .icon")).toBe(row);
   expect(await startOf("#left .note:not([hidden])")).toBe(row);
   expect(errors).toEqual([]);
+});
+
+test("the clock of a chat that says nothing is in line with its name", async () => {
+  await has("#right .job .since");
+  const middle = (selector) => value(`(({ y, height }) => Math.round(y + height / 2))(document.querySelector("#right .job ${selector}").getBoundingClientRect())`);
+  expect(Math.abs(await middle(".since") - await middle("b"))).toBeLessThanOrEqual(1);
 });
