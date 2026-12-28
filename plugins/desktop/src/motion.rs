@@ -77,7 +77,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
     }
     if let Some(field) = node.get("with").and_then(Value::as_str) {
-        made = made.opacity(f32::from(ui.fields.get(field).map_or(field == DRAFT && ui.in_draft, |field| field.edit.focused))).opacity_motion(slow);
+        made = made.opacity(f32::from(ui.fields.get(field).map_or(field == DRAFT && ui.in_draft, |field| field.edit.focused))).opacity_motion(curve(slow));
     }
     if !less && node.get("sinks").and_then(Value::as_bool) == Some(true) {
         made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));
