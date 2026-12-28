@@ -22,6 +22,7 @@ test("they are read once for any number of questions, and again after each write
   expect(position()).toBe(0);
   guri.saveAgent({ name: "bruno", model: null, password: null });
   expect(guri.agent("bruno").name).toBe("bruno");
+  guri.sql("DELETE FROM seen WHERE agent = 'bruno'");
   guri.sql("DELETE FROM agents WHERE name = 'bruno' RETURNING name");
   expect(guri.agent("bruno")).toBeUndefined();
   expect(guri.owner()).toBe("emilia");
