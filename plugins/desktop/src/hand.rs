@@ -218,7 +218,7 @@ impl Places {
         self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "favors"))
     }
 
-    /// From above to below in a part: its edge is above it, its title is together with it, and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are without what is carried, so what moves away does not change the answer.
+    /// The half of a part that is nearer says whether it goes above or below it. Only what has a list takes others as its tabs, with the middle of its title. Of Favorites all but the half of its title is with it, for a wiki, which is a favorite there. The sums are without what is carried, so what moves away does not change the answer.
     fn spot_in(&self, side: usize, id: &str, center: f32, joins: bool) -> Spot {
         let at = center - self.top(side) + self.sides[side].at;
         let rest = self.rest_of(side, id);
@@ -229,20 +229,21 @@ impl Places {
             let top = y + before.map_or(0.0, |before| if titled || before { AIR } else { SPACE });
             let size = part.size();
             if joins && ids.contains(&"favorites") && self.favors(id) {
-                if at < top + ROW * 0.3 {
+                if at < top + ROW * 0.5 {
                     return Spot { side, i, join: false, before: None };
                 }
-                if at < top + size + ROW * 0.9 {
+                if at < top + size + if size > ROW { 0.0 } else { ROW * 0.25 } {
                     return Spot { side, i, join: true, before: Some(part.row_at(at)) };
                 }
                 (y, before) = (top + size, Some(titled));
                 continue;
             }
-            if at < top + if joins { ROW * 0.72 } else { (size + ROW) / 2.0 } {
-                return Spot { side, i, join: false, before: None };
-            }
-            if joins && at < top + (ROW * 1.8).min(size + ROW * 0.28) {
+            let (from, to) = if size > ROW { (0.5, 1.3) } else { (0.3, 0.7) }; // of the title, in rows
+            if joins && titled && at >= top + ROW * from && at < top + ROW * to {
                 return Spot { side, i, join: true, before: None };
+            }
+            if at < top + if !joins { (size + ROW) / 2.0 } else if titled { ROW / 2.0 } else { size / 2.0 } {
+                return Spot { side, i, join: false, before: None };
             }
             (y, before) = (top + size, Some(titled));
         }
@@ -364,7 +365,7 @@ impl Places {
         if is_thrown && !to.join {
             let x = hand.at[0] + project(speed[0]);
             let side = (0..2).find(|side| self.at_side(x, *side) < self.sides[*side].wide + 60.0).or(hand.over);
-            if let Some(side) = side {
+            if let Some(side) = side.filter(|side| Some(*side) != hand.over) {
                 to = self.spot_in(side, &hand.id, self.flies[at].y.x + ROW / 2.0 + project(speed[1]), false);
             }
         }

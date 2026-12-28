@@ -246,7 +246,10 @@ export function createHand({ stage, parts, sides, on }) {
     return spot;
   }
 
-  /** The edge of a part is over it, its title is together with it and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer. */
+  /**
+   * The half of a part that is nearer says whether it goes above or below it. Only what has a list takes others as its tabs, with the middle of its title. Of Favorites all but the
+   * half of its title is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer.
+   */
   function spotIn(side, middle, isAlone) {
     const { id } = stage.hand?.fly ?? press;
     const { row } = stage;
@@ -259,10 +262,14 @@ export function createHand({ stage, parts, sides, on }) {
       top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
       const size = stage.sizeOf(part);
       if (!isAlone && part.ids.includes("favorites") && parts.favors(id)) {
-        if (y < top + row * 0.3) return { side, i };
-        if (y < top + size + row * 0.9) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
-      } else if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
-      else if (!isAlone && y < top + Math.min(row * 1.8, size + row * 0.28)) return { side, i, join: true };
+        if (y < top + row * 0.5) return { side, i };
+        if (y < top + size + (size > row ? 0 : row * 0.25)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+      } else {
+        const isList = part.ids.length > 1 || part.group.titled;
+        const [from, to] = size > row ? [0.5, 1.3] : [0.3, 0.7]; // of the title, in rows
+        if (!isAlone && isList && y >= top + row * from && y < top + row * to) return { side, i, join: true };
+        if (y < top + (isAlone ? (size + row) / 2 : isList ? row / 2 : size / 2)) return { side, i };
+      }
       top += size;
     }
     return { side, i: rest.length };
@@ -280,7 +287,7 @@ export function createHand({ stage, parts, sides, on }) {
       const x = hand.x + project(speed.x);
       const near = (side) => sides.isDrawer(side) ? 120 : sides.wideOf(side) + 60;
       const side = x < near("left") ? "left" : innerWidth - x < near("right") ? "right" : hand.over;
-      if (side) to = spotIn(side, fly.y.x + stage.row / 2 + project(speed.y), true);
+      if (side && side !== hand.over) to = spotIn(side, fly.y.x + stage.row / 2 + project(speed.y), true);
     }
     stage.hand = undefined;
     root.classList.remove("carries");
