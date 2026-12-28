@@ -86,7 +86,7 @@ test("each one is written in its place, and its list goes up from the bar", () =
 test("on a phone too, also with a long name", async () => {
   await write(`#'${LONG}'`);
   await opens(`#${LONG}`);
-  await type("@guri");
+  await type("@guri go");
   await isComputer(true);
   await shot("long");
   await clear();
