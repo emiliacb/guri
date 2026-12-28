@@ -91,6 +91,7 @@
  * @property {string} [said] its first text, if it changed
  */
 
+/** @typedef {{ join: (channel: number) => void, quit: () => void }} Screen */
 /** @typedef {{ own: boolean, asks: boolean, direct: boolean, starter?: string, host?: string }} Role `own`: this bot wrote it. `asks`: this bot has to attend it, for the person in `starter`. `direct`: in a private conversation. `host`: where what it asks runs */
 /** @typedef {Message & Role} Seen a message as one bot sees it */
 /** @typedef {{ id?: number, channel: number, author: string, content: Content, read?: number }} Draft with `id` it updates that message */
