@@ -42,7 +42,7 @@ export function createColumn() {
 /** What shows and hides the places, in the corner of what they are beside. */
 export const listingButton = ({ title, isSeen }) => {
   const label = `${isSeen ? "Hide" : "Show"} the list of ${title}`;
-  return row({ key: "listing corner", pin: [8, null, null, 15], pad: 4, radius: CORNER.medium, fill: "back" }, iconButton("tree", label, ["column"], { key: "listing", help: label, expanded: isSeen, color: isSeen ? "text" : "quiet" }));
+  return row({ key: "listing corner", pin: [8, null, null, 15], px: 4, pt: 4, radius: CORNER.medium, fill: "back" }, iconButton("tree", label, ["column"], { key: "listing", help: label, expanded: isSeen, color: isSeen ? "text" : "quiet" }));
 };
 
 /** The places where they have no room, below their button. A click out of them closes them. @param {(width: number) => any[]} inside */
