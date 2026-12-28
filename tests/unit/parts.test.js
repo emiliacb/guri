@@ -9,11 +9,11 @@ const LISTS = {
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
   "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
 };
-let views, lists, app, sides, did, told, me, asked, answers;
+let views, lists, app, sides, did, told, me, asked, answers, sought, naming;
 
 beforeEach(() => {
   [views, lists] = [VIEWS, { ...LISTS }];
-  [did, told, asked] = [[], [], []];
+  [did, told, asked, sought, naming] = [[], [], [], [], undefined];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
@@ -32,8 +32,8 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
-    pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: (what) => sought.push(what), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
+    pages: { add: say("new page"), naming: () => naming, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });
 const titles = (where = "left") => sides.sidebar(where, true).rows.map(({ title }) => title);
@@ -45,19 +45,16 @@ test("each part has its title and what it lists, and only what can be seen is as
   expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "@guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "@guri", "emilia"]);
   expect(titles("right")).toEqual(["Whose work"]); // alone in its sidebar, without a title
   expect(asked).toEqual([]);
-  sides.click("left", "part GET /notes");
-  sides.click("left", "part GET /wiki");
-  expect(titles().slice(0, 7)).toEqual(["Board", "Wiki", "Home", "Trip", "Notes", "a note", "Favorites"]);
-  expect(asked).toContain("GET /notes");
-  sides.click("left", "part GET /board");
-  expect(did.at(-1)).toBe("view GET /board");
+  const before = titles();
+  for (const path of ["GET /notes", "GET /wiki", "GET /wiki", "GET /board"]) sides.click("left", `part ${path}`);
+  expect([did, titles(), asked]).toEqual([["view GET /notes", "view GET /wiki", "view GET /wiki", "view GET /board"], before, []]);
 });
 
 test("the first page of a wiki where nobody wrote yet opens its view", () => {
   lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
-  sides.click("left", "part GET /wiki");
-  sides.click("left", "home GET /wiki");
-  expect([titles().slice(1, 3), did.at(-1)]).toEqual([["Wiki", "Wiki"], "view GET /wiki"]);
+  run("left", "part GET /wiki", "To the right sidebar");
+  sides.click("right", "home GET /wiki");
+  expect(did.at(-1)).toBe("view GET /wiki");
 });
 
 test("a view that opens alone gives its few rows as a tab, and a tab comes to the front unfolded", () => {
@@ -85,7 +82,7 @@ test("a favorite stays in its part too, and the row that was opened is the one t
 
 test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
   const { moving, parts } = sides;
-  sides.click("left", "part GET /wiki");
+  me.sidebars.places = changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" });
   const { rows } = sides.sidebar("left");
   const row = (id) => rows.find((one) => one.id === id);
   expect([4, 1, "favorite 6", "part GET /wiki", "part GET /board", "me"].map((id) => moving.canTake(row(id)))).toEqual([true, true, true, false, false, false]);
@@ -100,7 +97,7 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
   parts.leave();
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
-  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Wiki", "Notes", "Favorites"]);
+  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Notes", "Favorites", "Channels"]);
 });
 
 test("only one row is marked, also with the favorites in the other sidebar", () => {
@@ -284,19 +281,40 @@ test("a part that is alone in its sidebar has no title and is not folded, and it
   expect([right().map(([bare]) => bare), titles("right")[0]]).toEqual([[false, false], "Channels"]);
 });
 
-test("a part among the links is a link that opens in place, and out of them it is a list, whatever it has", async () => {
-  const groupOf = (id) => ["left", "right"].flatMap((where) => sides.sidebar(where, true).groups).find(({ front }) => front === id);
-  const put = (places) => { me = { ...me, sidebars: { ...me.sidebars, places: { left: [["GET /board"], ["favorites"], ["GET /notes"], ["channels"], ["direct"]], right: [["agents"], ["GET /wiki"]], hidden: [], on: [], folded: {}, rows: {}, ...places } } }; };
-  put({});
-  expect([groupOf("favorites"), groupOf("GET /wiki")].map(({ titled, folded }) => [titled, folded])).toEqual([[false, true], [true, false]]);
-  expect(groupOf("GET /wiki").rows.map(({ depth }) => depth)).toEqual(groupOf("channels").rows.map(({ depth }) => depth).slice(0, 2));
-  sides.click("left", "part favorites");
-  await Bun.sleep(0);
-  put({ folded: { favorites: false } });
-  expect(did.at(-1)).toBe('PATCH /sidebars {"part":"favorites","folded":false}');
-  expect(groupOf("favorites").rows.map(({ depth }) => depth)).toEqual([1, 1]);
-  sides.click("right", "part GET /wiki");
-  expect(did.at(-1)).toBe('PATCH /sidebars {"part":"GET /wiki","folded":true}');
+test("a part is a link among the links and a list out of them, and never in two places", async () => {
+  const groupsOf = (id) => ["left", "right"].flatMap((where) => sides.sidebar(where, true).groups).filter(({ front }) => front === id);
+  const form = (id) => groupsOf(id).map(({ titled, rows, heads: [{ folded, says }] }) => [titled, rows.length, folded, says]);
+  for (const id of ["GET /wiki", "GET /notes", "GET /board"]) {
+    expect(form(id)).toEqual([[false, 0, undefined, "opens it"]]);
+    run("left", `part ${id}`, "To the right sidebar");
+    await Bun.sleep(0);
+    expect(form(id)).toEqual([[true, groupsOf(id)[0].rows.length, false, "folds it"]]);
+    expect(groupsOf(id)[0].rows[0].depth).toBe(0);
+    sides.parts.put(id, { side: "left", i: 0 });
+    await Bun.sleep(0);
+    expect(form(id)).toEqual([[false, 0, undefined, "opens it"]]);
+  }
+});
+
+test("a list among the links opens where one of its rows is found", () => {
+  const lists = { favorites: ["@guri", "Trip"], channels: ["#sales", "#zoo"] };
+  for (const [id, wanted] of Object.entries(lists)) {
+    me = { ...me, sidebars: { ...me.sidebars, places: { left: [["GET /board"], [id], ["GET /wiki"], ["GET /notes"], ...["favorites", "channels", "direct"].filter((one) => one !== id).map((one) => [one])], right: [["agents"]] } } };
+    sides.click("left", `part ${id}`);
+    expect(sought.at(-1).rows.map(({ title }) => title)).toEqual(wanted);
+    expect(sides.sidebar("left").groups.find(({ front }) => front === id)).toMatchObject({ titled: false, rows: [] });
+  }
+});
+
+test("a new page is asked for from both forms, and a link shows only its field", () => {
+  const wiki = (where) => sides.sidebar(where, true).groups.find(({ front }) => front === "GET /wiki");
+  const add = (where) => sides.options(where, "part GET /wiki").flat().filter(({ title }) => title === "New page").length;
+  expect(add("left")).toBe(1);
+  naming = {};
+  expect(wiki("left").rows.map((row) => Boolean(row.naming))).toEqual([true]);
+  naming = undefined;
+  run("left", "part GET /wiki", "To the right sidebar");
+  expect(add("right")).toBe(1);
 });
 
 test("Favorites says that it is empty only where the person took it", () => {

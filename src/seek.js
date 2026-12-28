@@ -190,6 +190,14 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${above}`, hint: "the name of a subchannel" });
     },
+    /** Looks for one of the `rows` of a list of the sidebars, by its title. */
+    openRows({ title: heading, rows }) {
+      const all = rows.filter(({ header, naming, stays }) => !header && !naming && !stays).map(({ id, name, title, icon, does }) => ({ id, title: does ? title : titleOf(app.views(), name), help: "", icon: icon || undefined, run: () => does ? does() : go(id) }));
+      openList((text) => {
+        const found = all.filter(({ title }) => bare(title).includes(bare(text.trim())));
+        return found.length ? found : [{ id: "nothing", title: all.length ? "No results" : "Nothing here yet", help: "", header: true }];
+      }, { heading, hint: "a name" });
+    },
     /**
      * @param {string} [given] what is already written, like #trips/. A page writes nothing, because it is read by its title
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it

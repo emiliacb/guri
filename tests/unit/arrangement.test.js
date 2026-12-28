@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { arranged, changeTo, changed, frontOf, isFolded, linksOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { arranged, changeTo, changed, frontOf, linksOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
 import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
@@ -38,8 +38,7 @@ test("a place always has a tab in front, also when it goes", () => {
   expect([frontOf(gone.left[1], gone), gone.right]).toEqual(["channels", [["GET /b"], ["favorites"], ["agents"]]]);
 });
 
-test("a list starts unfolded and a view folded, and a spot is said in words", () => {
-  expect([isFolded("GET /b", first, true), isFolded("GET /b", first, false), isFolded("direct", changed(first, { part: "direct", folded: true }), false)]).toEqual([true, false, true]);
+test("the height of a part goes away with null, and a spot is said in words", () => {
   expect(changed(changed(first, { part: "direct", rows: 3 }), { part: "direct", rows: null })).toEqual(first);
   const together = moved(first, "channels", { side: "left", i: 1, join: true });
   expect([{ side: "left", i: 0 }, { side: "left", i: 1 }, { side: "left", i: 1, join: true }, { side: "left", i: 2 }, { side: "hidden", i: 0 }].map((spot) => saysOf(together, "direct", spot, titleOf)))
