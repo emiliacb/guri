@@ -124,8 +124,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** What is written in the field of something that is chosen, or a `step` in its choices. */
   function chooseIn(text, step) {
     const { choices, chosen, turn } = naming;
-    if (!step) naming.chosen = choices.findIndex(({ title }) => title.startsWith(text.trim()));
-    else {
+    if (!step) {
+      const typed = text.trim();
+      const exact = choices.findIndex(({ title }) => title === typed);
+      naming.chosen = exact < 0 ? choices.findIndex(({ title }) => title.startsWith(typed)) : exact;
+    } else {
       const next = (Math.max(chosen, 0) + step + choices.length) % choices.length;
       Object.assign(naming, { chosen: next, start: choices[next].title, turn: turn + 1 });
     }

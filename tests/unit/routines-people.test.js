@@ -93,9 +93,9 @@ test("the view has who does it to choose, people and agents, and goes from one t
   expect(await change({ text: "send the bills" })).toBe("");
   expect(kept().content).toMatchObject({ text: "@ana send the bills", to: guri.channelId(TALK) });
   expect(await change({ who: "carla" })).toContain("cannot ask carla");
-  expect(await change({ text: "@bea send the bills", who: "ana" })).toBe("");
+  expect(await change({ text: "@bea send the bills" })).toBe("");
   expect(kept().content).toMatchObject({ text: "@bea send the bills", to: guri.channelId("bea/emilia") });
-  expect(await change({ text: "@guri send the bills", who: "bea" })).toBe("");
+  expect(await change({ text: "@guri send the bills" })).toBe("");
   expect([kept().content.text, kept().content.to]).toEqual(["@guri send the bills", undefined]);
   expect(await change({ who: "ana" })).toBe("");
 

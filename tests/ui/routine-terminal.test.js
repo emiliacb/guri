@@ -97,6 +97,11 @@ test("who does it is chosen from a list with people and agents, with the arrows 
   await choose(...Array(Math.abs(steps)).fill(steps < 0 ? UP : DOWN));
   await until(() => routine().content.text === text.replace("@guri", "@ana"));
   expect(guri.channelPath(routine().content.to)).toBe("ana/emilia");
+  guri.saveAgent({ name: "gur", model: null, password: "a hash" }); // before a change, which brings it to the list, after guri
+  await choose("guri");
+  await until(() => routine().content.text === text);
+  await choose("gur");
+  await until(() => routine().content.text === text.replace("@guri", "@gur"), () => routine().content.text);
   await choose("guri");
   await until(() => routine().content.text === text);
 });
