@@ -124,4 +124,6 @@ test("in the terminal", async () => {
   await terminal.sees("Menu");
   await terminal.click("Menu");
   await terminal.sees("Today:");
+  await terminal.press("\r");
+  await terminal.sees("Writing Menu"); // after a block of another page
 });
