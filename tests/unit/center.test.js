@@ -15,7 +15,7 @@ beforeEach(() => {
   const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
   const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
   app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "", master: () => "m", refresh: (path) => did.push(`refresh ${path}`) };
-  center = createCenter({ app, column() {}, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
+  center = createCenter({ app, column() {}, askPage: () => did.push("asks for a page"), act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
 });
 const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
 
@@ -162,7 +162,7 @@ test("the wiki opens its list, and with no pages there is what makes one", () =>
   data["GET /wiki"].pages = [];
   expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });
   press("enter");
-  expect(center.naming().hint).toBe("name of the page");
+  expect(did).toEqual(["asks for a page"]);
   data["GET /wiki"].pages = pages;
 });
 
@@ -176,8 +176,7 @@ test("a list with nothing to choose does not ask to choose", () => {
 
 test("a page can be asked for while something else is in the center", async () => {
   center.open("GET /board");
-  center.ask();
-  await center.naming().save("Food");
+  await center.create("Food");
   expect(did).toContain('POST /wiki/pages {"name":"Food"}');
 });
 

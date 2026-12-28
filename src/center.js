@@ -50,15 +50,16 @@ export const MODES = [{ name: "source", title: "Source" }, { name: "live", title
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => { id: string, title: string, isBeside: boolean } | undefined} options.column what createSidebars() says of the navigation of what is here
+ * @param {() => void} [options.askPage] opens the field for the name of a new page
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, column, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, column, askPage, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
   let went; // the title that was gone to, until the arrows move again
   let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
-  let naming; // the field for the name of a new page
+  let naming; // the field of what an action asks
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
   let found = 0; // how many times a message was looked for
@@ -307,13 +308,6 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     state.center = undefined;
   }, ({ message }) => { state.notice = message; }).finally(redraw);
 
-  /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
-  function ask({ start = "", ...options } = {}) {
-    const { renames: channel, inside } = options;
-    const rename = (name) => name === start.toLowerCase() || edit("PATCH /channels/:channel", { channel, name });
-    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name.toLowerCase()) : create(name, inside) };
-  }
-
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
     const output = await edit(`${pagesPath(app).replace("GET", "POST")}/pages`, { name, inside });
@@ -387,7 +381,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
-    places: ({ adds }) => adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => ask() }] })),
+    places: ({ adds }) => adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => askPage() }] })),
   };
 
   /** Whether the way to the places around this one is to go back to them. */
@@ -617,7 +611,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
     follow,
-    ask,
+    create,
     naming: () => naming,
     chooseIn,
     takeChoice: (index) => { naming.chosen = index; },

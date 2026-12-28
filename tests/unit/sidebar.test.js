@@ -274,20 +274,19 @@ test("the options of a channel with others inside look for one of them", () => {
 });
 
 test("the pages of an open wiki are rows with a parent, which the arrows go in and out of", () => {
-  app.known.push({ id: 10, name: "#wiki/trip/food", usual: "all" });
-  const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
+  app.known.push({ id: 9, name: "#wiki/home", usual: "all" }, { id: 10, name: "#wiki/trip/food", usual: "all" });
+  const pages = [{ channel: 9, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
   app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
   app.state.channel = 4;
-  let naming;
-  sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });
+  sides = createSidebars({ app, go() {}, view() {}, mine: () => [] });
   sides.enter("left");
   const goes = (key) => { sides.press(key); return chosen(); };
   expect(chosen()).toBe("Trip");
   expect([goes("right"), goes("left"), goes("left"), goes("left")]).toEqual(["Food", "Trip", "Trip", "Wiki"]);
-  expect([goes("down"), goes("down"), goes("right"), goes("right")]).toEqual(["Wiki", "Trip", "Trip", "Food"]);
+  expect([goes("down"), goes("down"), goes("right"), goes("right")]).toEqual(["Home", "Trip", "Trip", "Food"]);
   expect(sides.sidebar("left").asks).toBe(false);
-  naming = { inside: 4 };
+  sides.askPage(4);
   expect(sides.sidebar("left").asks).toBe(true);
 });
