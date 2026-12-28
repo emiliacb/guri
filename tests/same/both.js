@@ -144,7 +144,7 @@ function pace() {
   globalThis.goOn = async (by) => {
     const steps = Math.ceil(by / 40); // the sidebars go on for 50 ms at most in each frame
     for (let i = 0; i < steps; i++) {
-      held.at += by / steps;
+      globalThis.held.at += by / steps;
       await new Promise((done) => next(() => next(done)));
     }
   };
