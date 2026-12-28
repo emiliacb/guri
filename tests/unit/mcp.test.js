@@ -194,3 +194,18 @@ test("two bots at once share one program, and removing it ends it with its child
   await guri.call("DELETE /mcp/servers/:server", { server: deaf }, emilia);
   await until(() => !pidsIn(other).some(isAlive), undefined, 8_000);
 }, 20_000);
+
+test("who gets the name of a person who was removed has none of their servers", async () => {
+  const other = createGuri();
+  const ana = { person: "ana" };
+  const adds = () => other.call("POST /mcp/servers", { name: "mail", url: "https://1.1.1.1/mcp", key: "Authorization" }, ana); // it waits for its key, so nothing is asked
+  const mine = async () => (await other.call("GET /mcp/servers", {}, ana)).servers.map(({ name }) => name);
+  await adds();
+  other.sessions.remove("ana", "emilia");
+  await other.sessions.setPassword("ana", { password: "another one", code: other.sessions.invite("ana").code }, {});
+  expect(await mine()).toEqual([]);
+  await expect(other.call("DELETE /mcp/servers/:server", { server: "mail" }, ana)).rejects.toMatchObject({ status: 404 });
+  await adds();
+  expect(await mine()).toEqual(["mail"]);
+  close(other);
+});
