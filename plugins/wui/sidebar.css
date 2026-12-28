@@ -4,11 +4,14 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 #right.leaving { right: 0; width: var(--right); }
 /* The conversation is already as wide as it will be, and its background goes on below the one that comes, or the frame would be seen there. */
 #chat > .coming { z-index: 1; }
-:root:not([data-phone]) #chat:has(> .coming) > #conversation { isolation: isolate; overflow-x: visible; background: none; box-shadow: none; }
+:root:not([data-phone]) #chat:has(> .coming) > #conversation { isolation: isolate; overflow: visible; background: none; box-shadow: none; }
 :root:not([data-phone]) #chat:has(> .coming) #header { background: none; box-shadow: none; }
 #chat:has(> .coming) > #conversation::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(var(--line) 0 0) 0 51px / 100% 1px no-repeat var(--fill); box-shadow: inset 0 1px 0 var(--rim), 0 1px 3px var(--dim); }
 #chat:has(> #left.coming) > #conversation::before { left: calc(-8px - var(--left)); }
 #chat:has(> #right.coming) > #conversation::before { right: calc(-8px - var(--right)); }
+/* What scrolls is not cut there either. */
+#chat:has(> #left.coming) #scroll { margin-left: calc(-8px - var(--left)); padding-left: calc(8px + var(--left)); }
+#chat:has(> #right.coming) #scroll { margin-right: calc(-8px - var(--right)); padding-right: calc(8px + var(--right)); }
 
 /* Over the conversation, and beside what scrolls in each sidebar. */
 #chat > nav:not(.leaving, .reaching) { position: relative; }

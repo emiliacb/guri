@@ -48,7 +48,7 @@
 /* ─── The column beside what is in the center ─── */
 
 #chat { --wide: 248px; }
-#conversation:has(> .column:not([hidden])) { overflow-x: clip; } /* it comes from the edge. Without it nothing is cut, because the header is out of here while a sidebar moves */
+#conversation:has(> .column:not([hidden])) { overflow: clip; } /* it comes from the edge. Without it nothing is cut, because the header is out of here while a sidebar moves */
 .columned { padding-left: var(--wide); }
 .columned > #header { margin-left: calc(-1 * var(--wide)); }
 .column { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: var(--wide); overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--fill); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }

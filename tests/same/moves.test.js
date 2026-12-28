@@ -58,6 +58,9 @@ const NARROW = {
   "the sidebar goes": [[go("#ideas"), click('#header button[aria-label$="right sidebar"]'), mouse("#right h2", "", "move")], 476, click(".backdrop")],
 };
 
+/** With less motion what is below a channel that opens fades for longer than what it has inside. */
+const CALM = { ...MOVES, "what is inside a channel opens": MOVES["what is inside a channel opens"].with(1, 300) };
+
 /** The same with less motion, where it does not come from the side. */
 const FADING = Object.fromEntries(Object.entries(NARROW).map(([name, [before, , begin]]) => [name, [before, 150, begin]]));
 
@@ -75,7 +78,7 @@ let world;
 beforeAll(async () => { if (IS_ASKED) [chrome, world] = await Promise.all([openChrome(), openWorld("demo")]); }, 30_000);
 afterAll(() => Promise.all([chrome?.close(), world?.close()]));
 
-describe.skipIf(!IS_ASKED).each([["light", 1440, false, MOVES], ["light", 1000, false, NARROW], ["dark", 1440, false, MOVES], ["dark", 1000, false, NARROW], ["light", 1440, true, MOVES], ["light", 1000, true, FADING]])("in %s, %i wide, less motion: %p", (mode, width, still, moves) => {
+describe.skipIf(!IS_ASKED).each([["light", 1440, false, MOVES], ["light", 1000, false, NARROW], ["dark", 1440, false, MOVES], ["dark", 1000, false, NARROW], ["light", 1440, true, CALM], ["light", 1000, true, FADING]])("in %s, %i wide, less motion: %p", (mode, width, still, moves) => {
   let sides;
 
   beforeAll(async () => { sides = await openBoth(chrome.url, world, { mode, width, still }); }, 30_000);
