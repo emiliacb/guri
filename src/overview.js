@@ -55,6 +55,7 @@ export async function overview(guri, { person }, wanted) {
   const isOther = (one) => Boolean(one.person) && one.person !== person;
   const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
   const titleOf = new Map(); // of each place, by the key of its machine
+  const map = { middle: undefined, around: [] };
 
   const groups = hosts.map((host, i) => {
     const { places = [{}], loads = [] } = statuses[i];
@@ -69,6 +70,11 @@ export async function overview(guri, { person }, wanted) {
       const state = place.away ? `Away since ${when(place.at)}` : place.id ? "Connected" : "Ready";
       const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
+      const sleeping = its.filter((one) => one.state === "asleep").length;
+      const drawn = { title, state: [missing ?? state, sleeping && `${sleeping} asleep`].filter(Boolean).join(" · "), off: Boolean(missing || place.away),
+        agents: its.filter((one) => one.state !== "asleep").map((one) => ({ title: called(one), load: metersOf(load.get(keyOf(one))).map(({ title: of, value }) => ({ title: of, value })) })) };
+      if (host.name === HERE) map.middle = drawn;
+      else map.around.push(drawn);
       return { title, options: [
         { name: `machines.place.${host.name}.${place.id ?? ""}`, type: "text", title: missing ?? state, help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
         ...its.filter(({ state }) => state !== "asleep").map((one) => ({
@@ -92,6 +98,7 @@ export async function overview(guri, { person }, wanted) {
   const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isOwner ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     { options: [{ name: "machines.now", type: "text", title: machines.length ? `${on} ${on === 1 ? "environment" : "environments"} on` : "No agent has a computer yet", value: "", ...(machines.length ? { help: limits.join(" · ") } : empty) }] },
+    ...(map.around.length ? [{ options: [{ name: "machines.map", type: "map", title: "", value: "", ...map }] }] : []),
     ...groups,
     ...(asleep.length ? [{ options: [{ name: "machines.asleep", type: "list", title: "Asleep", value: undefined, items: [{ name: "all", title: `${asleep.length} ${asleep.length === 1 ? "environment" : "environments"}`, help: "One for each agent and conversation. It stops when idle and wakes with the next message", options: asleep.map((one) => ({
       name: `machines.asleep.${idOf(one)}`, type: "text", title: called(one), value: titleOf.get(idOf(one)) ?? "", help: [isOther(one) && `for @${one.person}`, one.at && `since ${when(one.at)}`].filter(Boolean).join(" · "),
