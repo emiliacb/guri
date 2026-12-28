@@ -160,7 +160,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; margin: 0 -6px; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
-#header h1 > .up:first-child { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
+#header h1 > :first-child:not(.last) { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
 #header h1 .part > *, #header > .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
@@ -201,9 +201,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 
 @media (max-width: 759.98px) {
   #header { --gap: 4px; padding: 0 8px; }
-  #header h1 > .up { min-width: 28px; }
+  #header h1 > .part:not(.last) { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
-  #header h1 > .up:first-child { max-width: 6em; }
+  #header h1 > :first-child:not(.last) { max-width: 6em; }
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
 }

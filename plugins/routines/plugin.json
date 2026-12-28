@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Routines", "help": "Ask an agent or a person for the same thing again and again", "uses": ["later/list", "later/save", "later/stop", "later/again", "later/change", "GET /channels"] },
+  "about": { "title": "Routines", "help": "Ask an agent or a person for the same thing again and again", "uses": ["later/list", "later/save", "later/stop", "later/again", "later/change", "GET /channels", "GET /agents"] },
   "service/routines/open": { "function": "open", "help": "writes the routines whose time came, and waits for the next one" },
   "GET /routines": { "function": "list", "by": "member", "help": "your routines, and the channels of their own that some have", "view": "Routines", "icon": "clock", "place": "center", "order": 2, "channel": "routines" },
   "POST /routines": {

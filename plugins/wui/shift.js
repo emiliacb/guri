@@ -1,6 +1,8 @@
 /** A row of a sidebar that the mouse carries: to another place of its part, or to the favorites and out of them. */
 import { element } from "./element.js";
+import { HOLD, openHeld } from "./menu.js";
 import { isCalm } from "./motion.js";
+import { phone } from "./phone.js";
 
 const DRAGGED = 4; // pixels, before it is not a click
 const LANDS_MS = 160;
@@ -37,13 +39,15 @@ export function keptIn(stage, mouse, free, wide) {
  * @param {object} options
  * @param {any} options.navigation
  * @param {any} options.stage
+ * @param {HTMLElement} options.places the list of the column
  * @param {{ draw: () => void, taken: () => void, redraw: () => void }} options.on `draw` draws both sidebars at once
  */
-export function createShift({ navigation, stage, on }) {
+export function createShift({ navigation, stage, places, on }) {
   const { moving } = navigation;
   let press; // the row that is pressed
   let carried; // with its `copy` under the mouse, and the row that it goes `before` in a `list`, or none for its end
   let isDropped = false; // so the click of the same button is not another one
+  let finger; // that is on a row of a phone, and `isHeld` once it stayed long enough to carry it
 
   const canStay = (list, own) => own.apart === "favorite" ? [] : placed(list, (row) => !row.page && moving.canMove(row));
 
@@ -68,16 +72,20 @@ export function createShift({ navigation, stage, on }) {
     const favorites = stage.partOf("favorites");
     if (favorites && isOver(favorites)) {
       if (moving.over()) on.draw();
-      return { isFavorites: true, all: favoriteRows(stage) };
+      return { isFavorites: true, all: favoriteRows(stage), node: favorites.content };
     }
     const own = stage.parts.find(({ content }) => content.contains(carried.list));
     if (own && isOver(own)) return { all: canStay(carried.list, carried.row) };
-    return ["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect())) ? { all: [] } : undefined;
+    if (["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect()))) return { all: [] };
+    if (!places.checkVisibility() || !isIn(places.parentElement.getBoundingClientRect())) return undefined;
+    if (navigation.column()?.id !== "favorites") return { all: places.contains(carried.list) ? canStay(carried.list, carried.row) : [] };
+    if (moving.over()) on.draw();
+    return { isFavorites: true, all: placed(places.children[1], ({ apart }) => apart === "favorite"), node: places };
   }
 
   function move(x, y) {
-    const { copy, by, node } = carried;
-    copy.style.transform = `translate(${keptIn(stage, x, x - by.x, copy.offsetWidth)}px, ${y - by.y}px)`;
+    const { copy, by, node, where } = carried;
+    copy.style.transform = `translate(${where === "column" ? x - by.x : keptIn(stage, x, x - by.x, copy.offsetWidth)}px, ${y - by.y}px)`;
     const to = listAt(x, y);
     unmark();
     carried.to = to;
@@ -93,7 +101,7 @@ export function createShift({ navigation, stage, on }) {
 
   function leave(isLeft) {
     const { node, row, where, copy, to } = carried;
-    const mark = document.querySelector(".row.before, .row.after") ?? (isLeft && to?.isFavorites ? stage.partOf("favorites").content : node);
+    const mark = document.querySelector(".row.before, .row.after") ?? (isLeft && to?.isFavorites ? to.node : node);
     const { left, top, height } = mark.getBoundingClientRect();
     const goes = `translate(${left}px, ${mark.classList.contains("after") ? top + height : top}px)`;
     carried = undefined;
@@ -115,13 +123,41 @@ export function createShift({ navigation, stage, on }) {
 
   function cancel() {
     press = undefined;
+    forget();
     if (!carried) return;
     isDropped = true;
     leave(false);
   }
 
+  function forget() {
+    clearTimeout(finger?.timer);
+    finger = undefined;
+  }
+
+  const holdStill = (event) => { if ((carried || finger?.isHeld) && event.cancelable) event.preventDefault(); };
+
+  addEventListener("pointerdown", ({ target, isPrimary, pointerType, clientX: x, clientY: y }) => {
+    if (!isPrimary || pointerType !== "touch" || !phone.matches || target.closest?.(".act")) return;
+    const node = target.closest?.(".part-rows > .row");
+    const where = node?.closest("nav")?.id;
+    if (!where || !node.row || node.row.page) return;
+    forget();
+    target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
+    const mine = finger = { node, row: node.row, where, x, y };
+    mine.timer = setTimeout(() => {
+      mine.isHeld = true;
+      mine.timer = setTimeout(() => {
+        finger = undefined;
+        if (node.isConnected) openHeld(node, mine);
+      }, HOLD.menu - HOLD.ms);
+    }, HOLD.ms);
+  });
   addEventListener("pointerdown", ({ isPrimary }) => { if (isPrimary) isDropped = false; }, { capture: true });
   addEventListener("pointermove", ({ clientX: x, clientY: y, isPrimary }) => {
+    if (isPrimary && finger && Math.hypot(x - finger.x, y - finger.y) > HOLD.still) {
+      if (finger.isHeld && finger.node.isConnected && moving.canTake(finger.row)) lift(finger);
+      forget();
+    }
     if (!isPrimary || (!press && !carried)) return;
     if (!carried) {
       if (Math.hypot(x - press.x, y - press.y) < DRAGGED) return;
@@ -133,12 +169,18 @@ export function createShift({ navigation, stage, on }) {
   addEventListener("pointerup", ({ isPrimary }) => {
     if (!isPrimary) return;
     press = undefined;
+    forget();
     setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
     if (!carried) return;
     isDropped = true;
     leave(true);
   });
   addEventListener("pointercancel", ({ isPrimary }) => { if (isPrimary) cancel(); });
+  addEventListener("contextmenu", (event) => {
+    if (!finger || !event.isTrusted) return; // the one of the browser for a finger that stays, which is not at the time of the page
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
   addEventListener("blur", cancel); // it can be let go out of the window
   addEventListener("click", (event) => {
     if (!isDropped) return;

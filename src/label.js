@@ -12,3 +12,19 @@ const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${
 const offeredIn = ({ content: { offer } }) => offer?.offered && offer.answer ? `\n[${offer.offered} offered ${offer.to} a task here: ${offer.answer.accepted ? "accepted" : "dismissed"}]` : "";
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
 export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${indented(message.content.text)}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}${offeredIn(message)}${message.content.added ? `\n[Added by guri: ${message.content.added}]` : ""}`;
+
+const SHORT = 12; // characters. The words of a shorter text can be anywhere, so it is only a copy when it has the whole line
+/** A text without others that were copied into it, as they were written or as label() writes them. */
+export function cutOut(text, others) {
+  const forms = new Set(others.toSorted((a, b) => b.length - a.length).flatMap((one) => [one, indented(one), one.replace(BREAK, "\n> ")].map((form) => form.trim())).filter(Boolean));
+  const copyOf = (form) => form.length < SHORT ? `(?<=^(?:\\[[^\\]\\n]*\\] |> |  )?)${RegExp.escape(form)}(?=[ \\t]*$)` : `(?<![\\p{L}\\p{N}])${RegExp.escape(form)}(?![\\p{L}\\p{N}])`;
+  return [...forms].reduce((rest, form) => rest.replace(new RegExp(copyOf(form), "gmu"), "[deleted]"), text);
+}
+
+/** What compacted a conversation, without some texts: the summary, and the answer and the tool that say it too. The rest stays as it is. */
+export function cutIn(content, others) {
+  const { start = content.after?.start, text, result } = content;
+  if (!start) return content;
+  const cut = (one) => cutOut(one, others);
+  return { ...content, ...(content.start && { start: cut(content.start) }), ...(text && { text: cut(text) }), ...(result && { result: cut(result) }), ...(content.after && { after: { ...content.after, start: cut(start) } }) };
+}

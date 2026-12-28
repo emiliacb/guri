@@ -198,6 +198,11 @@ test.skipIf(!findProgram())("the right sidebar over the conversation leaves the 
   await narrow.press("Show the right sidebar");
   await narrow.write(" two");
   expect(narrow.state.window.field("draft").text).toBe("one two");
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const { tree } = await narrow.ask({ tree: true });
+  const [faces, hides] = ["Whose work", "Hide the right sidebar"].map((name) => all(tree).find((node) => node.name === name).bounds);
+  expect(Math.abs(faces[1] + faces[3] / 2 - hides[1] - hides[3] / 2)).toBeLessThanOrEqual(2);
+  expect(faces[0] + faces[2]).toBeLessThanOrEqual(hides[0]);
   await narrow.ask({ do: "click", key: "behind" });
   expect(narrow.nodes().some((node) => node.key === "behind")).toBe(false);
   narrow.stop();

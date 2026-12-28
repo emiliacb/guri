@@ -9,6 +9,7 @@
 import { pathFrom } from "./chats.js";
 import { Fatal } from "./db.js";
 import { mentionsOf } from "./guri.js";
+import { nameOf } from "./named.js";
 import { isOver } from "./jobs.js";
 import { channelOf } from "./reading.js";
 
@@ -41,7 +42,7 @@ export function createLater(guri) {
 
   /** What is kept for somebody to do it, an agent or a person. */
   function givenTo(who, text, { author, at }) {
-    const name = String(who).replace(/^@/, "");
+    const name = nameOf(who);
     const [bare, agent] = [bareOf(text), guri.agent(name)];
     checkText(bare);
     if (!agent?.model && !(agent && canAsk(name, at))) throw new Fatal(`${author} cannot ask ${name} for something`, 400);

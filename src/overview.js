@@ -9,9 +9,10 @@
 import { computerKey } from "./hosts.js";
 import { loadHere } from "./load.js";
 import { stateWord } from "./machines.js";
-import { seenBy } from "./rows.js";
+import { placeTitle, seenBy } from "./rows.js";
 import { when } from "./thread.js";
 import { askedIn } from "./turns.js";
+import { shownName } from "./who.js";
 
 const STATUS_MS = 4_000;
 const HERE = "here";
@@ -55,10 +56,10 @@ export async function overview(guri, who, wanted) {
   const machines = guri.machines.filter((one) => guri.hosts.isTheirs(one) ? isAdmin || one.person === person : isOwner); // one of somebody who was removed can still cost money
   const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
-  const channelOf = ({ channel }) => names.get(channel) ?? "a channel that you are not in";
+  const channelOf = ({ channel }) => names.has(channel) ? placeTitle(guri, guri.channelPath(channel), person) : "a channel that you are not in";
   const isOther = (one) => Boolean(one.person) && one.person !== person;
-  const forWhom = (one) => isOther(one) && `for @${one.person}${guri.hosts.isTheirs(one) ? "" : ", who was removed"}`;
-  const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
+  const forWhom = (one) => isOther(one) && `for ${shownName(guri, one.person)}${guri.hosts.isTheirs(one) ? "" : ", who was removed"}`;
+  const called = (one) => `${shownName(guri, one.bot)}${names.get(one.channel) === `@${one.bot}` ? `, ${isOther(one) ? `direct messages of ${shownName(guri, one.person)}` : "your direct messages"}` : ` in ${channelOf(one)}`}`;
   const map = { middle: undefined, around: [] };
   const inside = []; // the places that are in the computer of the gateway
 
@@ -69,7 +70,7 @@ export async function overview(guri, who, wanted) {
     const whole = guri.paths.has(`host/${host.name}/turn`);
     const runs = whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
     for (const place of places.filter((one) => isAdmin || !one.person || one.person === person)) {
-      const title = place.name ? `${place.name}${place.person === person ? "" : ` of @${place.person}`}` : host.title;
+      const title = place.name ? `${place.name}${place.person === person ? "" : ` of ${shownName(guri, place.person)}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
       const warned = its.filter((one) => one.warning);
       const state = place.away ? `Away since ${when(place.at)}` : place.id ? "Connected" : "Ready";

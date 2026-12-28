@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
+  -- One that was deleted stays as the first level, a dot and its id, like wiki/.12, with nothing in its messages, so no other one gets its id.
   path TEXT NOT NULL UNIQUE,
   -- Its status. Deleting one leaves its channels without it. The first level of a private conversation
   -- does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
@@ -79,6 +80,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
   -- the channel, and the start of the ones of the other people there.
   profile TEXT,
+  -- What the screens show instead of the name, like Emilia Rivers, as fullname.js lets it be. Two can have the same. NULL to show the name.
+  fullname TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
   -- The file of the folder of the images with the picture that was chosen, as pictures.js writes it. NULL for the little animal.
@@ -120,8 +123,8 @@ CREATE TABLE IF NOT EXISTS agents (
   keys TEXT NOT NULL DEFAULT '{}'
 );
 
--- What everybody said and did, each thing once. Nothing is deleted from here, except when the owner starts from zero: /clear and
--- /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
+-- What everybody said and did, each thing once. No row is deleted from here, except when the owner starts from zero: a message or a page that is
+-- deleted leaves its rows empty, and /clear and /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
 -- opens, so it can be closed at any moment.
 CREATE TABLE IF NOT EXISTS messages (
   -- Also the order: a higher one was saved later.
@@ -161,7 +164,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear what they write in the channel and in the ones inside, or not. The last one counts, and without any they let it
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
-  --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
+  --   {"deleted": true}                                         a person deleted it. The ids and the names that say where it came from stay
   -- The people only see the ones that have a text.
   -- In a sealed database only the fields that say how a message is used are as above. Each other one has a * in its place, and
   -- they are all in "sealed", which opens with the key of the channel: {"text": "*", "sent": true, "asked": 8, "sealed": "..."}.

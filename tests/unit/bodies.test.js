@@ -19,7 +19,7 @@ test("what is not of the type that a path takes is refused, and nothing is saved
       ["POST /messages", { channel: "terminal" }, "text"], [`PATCH /messages/${id}`, {}, "text"],
       ["PATCH /agents/guri", {}, "profile"], ["PATCH /channels/terminal", {}, "goal"], ["PATCH /channels/terminal", {}, "name"],
       ["POST /channels", { channel: "other" }, "goal"], ["PUT /statuses/doing", {}, "rename"],
-      ["POST /wiki/pages", {}, "name"], ["PATCH /wiki/pages", {}, "text"],
+      ["POST /wiki/pages", {}, "name"], ["PATCH /wiki/pages", { channel: "wiki/x" }, "text"],
       ["POST /routines", { first: "2099-01-01T09:00", every: "1d" }, "text"], ["POST /routines", { every: "1d", text: "x" }, "first"],
     ]) await refused(route, { ...input, [name]: wrong }, `"${name}" has to be a text`);
   }

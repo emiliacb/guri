@@ -22,7 +22,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await has(".places input");
   await type("@from:@emilia museums");
   await until(async () => (await found()).some((one) => one.includes("the museums of Lisbon")), "it is found");
-  expect([await pieces(), await written()]).toEqual([["from:@emilia"], "museums"]);
+  expect([await pieces(), await written()]).toEqual([["from:@Emilia"], "museums"]);
   expect(await value('[...document.querySelectorAll(".places mark")].map((one) => one.textContent)')).toEqual(["museums"]);
   await click(".places .piece");
   await gone(".places .piece");
@@ -33,7 +33,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
 
   await click("#left .view-link", "Wiki");
   await unfold("Wiki");
-  await click("#left .row .open", "Wiki");
+  await click("#left .row .open", "Museums");
   await still();
   await click("#header .find");
   await has(".places .piece");
@@ -45,7 +45,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await until(async () => (await found()).includes("from:who wrote it"), "it is offered");
   await press("Tab");
   await until(async () => await written() === "from:", "Tab completes the name");
-  await has(".places .option", "from:@emilia");
+  await has(".places .option", "from:@Emilia");
   await press("Tab");
   await has(".places .piece", "from:");
   expect(errors).toEqual([]);

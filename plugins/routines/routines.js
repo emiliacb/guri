@@ -4,6 +4,7 @@
  * where it was asked for, or the one with the person that it asks. guri writes it again when this plugin says that its time came, and never twice for the same time. One that is `paused` waits.
  */
 import { Fatal } from "guri";
+import { fullnameOf, shownName, userName } from "guri/ui";
 
 const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
@@ -99,7 +100,7 @@ function scheduleOf(every, at) {
 const resultOf = ({ end }) => !end ? "not answered yet" : end.failed ? "failed" : "done";
 
 /** A routine as a row of the view, with what is shown beside its conversation when it is open. */
-function rowOf({ id, place, content, runs, agents, choices }) {
+function rowOf({ id, place, content, runs, agents, choices }, app) {
   const { next } = timesOf(content, Date.now());
   const status = content.paused ? "Paused" : next === Infinity && runs.length ? "Finished" : "Active";
   const what = content.text.replace(/^(@\S+\s+)+/, "");
@@ -108,6 +109,7 @@ function rowOf({ id, place, content, runs, agents, choices }) {
   const soon = status === "Active" && content.every !== "once" ? ["Next ", { at: next }] : undefined;
   const last = runs.at(-1);
   const ran = last ? ["Last ", { at: last.at }, `: ${resultOf(last)}`] : ["Has not run yet"];
+  const doers = agents.map((name) => shownName(app, name)).join(", ");
   const input = { id };
   const stopping = { path: "DELETE /routines/:id", input, ...(status === "Finished"
     ? { title: "remove", key: "x", confirm: "It leaves your routines, and what it wrote stays" }
@@ -116,17 +118,17 @@ function rowOf({ id, place, content, runs, agents, choices }) {
     { name: "text", title: "What it asks", kind: "long", value: content.text },
     { name: "first", title: content.every === "once" ? "When" : "Next time", help: "Year-month-day and hour, like 2027-01-31 09:00, or the hour alone", time: at },
     { name: "every", title: "How often", help: "once, or like every day, every 2 hours or 30m", value: wordsOf(content.every) },
-    { name: "who", title: "Who does it", value: agents[0], choices: choices.map((name) => ({ value: name, title: name })) },
+    { name: "who", title: "Who does it", value: agents[0], choices: choices.map((name) => ({ value: name, title: userName(name), help: fullnameOf(app, name) })) },
   ];
   return {
     id, title: what, status,
-    text: [...[when, soon, ran, [agents.join(", ")]].filter(Boolean).flatMap((part, i) => i ? [" · ", ...part] : part)],
+    text: [...[when, soon, ran, [doers]].filter(Boolean).flatMap((part, i) => i ? [" · ", ...part] : part)],
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: place } }, stopping],
     beside: {
       channel: place, about: content.text,
       only: runs.length ? runs.map(({ id: from, end }) => end?.id ? [from, end.id] : [from]) : [[id, id]],
       groups: [
-        { facts: [["When", when], ...(soon ? [["Next", [{ at: next }]]] : []), ["Who", agents.join(", ")], ["Status", status]] },
+        { facts: [["When", when], ...(soon ? [["Next", [{ at: next }]]] : []), ["Who", doers], ["Status", status]] },
         { title: "Last runs", facts: runs.slice(-5).reverse().map((run) => [[{ at: run.at }], resultOf(run)]), empty: "It has not run yet" },
       ],
       actions: [
@@ -141,8 +143,9 @@ function rowOf({ id, place, content, runs, agents, choices }) {
 
 /** GET /routines, which also has the channels of the ones that were stopped and of other people, or they could not be reached. */
 export async function list(_, who) {
-  const [all, channels] = await Promise.all([who.call("later/list"), who.call("GET /channels")]);
-  const rows = all.map(rowOf);
+  const [all, channels, everybody] = await Promise.all([who.call("later/list"), who.call("GET /channels"), who.call("GET /agents")]);
+  const app = { agents: () => everybody };
+  const rows = all.map((one) => rowOf(one, app));
   const taken = new Set(all.map(({ place }) => place));
   const stopped = channels.filter(({ id, path }) => path.startsWith(`${CHANNEL}/`) && !taken.has(id)).sort((a, b) => b.id - a.id)
     .map(({ id, path }) => ({ id: `#${id}`, title: path.slice(CHANNEL.length + 1), text: "No routine of yours writes here", status: "Others", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }] }));

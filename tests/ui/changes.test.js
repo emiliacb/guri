@@ -61,22 +61,21 @@ test("the ones of a channel are in its options, only if there is one", async () 
 test("the private conversation of an agent has the ones of the agent", async () => {
   await guri.call("PATCH /agents/:name", { name: "guri", profile: "short answers" }, { person: "emilia" });
   await press("@guri\r");
-  await sees("@guri  ");
+  await sees("guri …");
   await press(LEFT, "\x0f");
   await sees("Changes");
   await click("Changes");
-  await sees("Changes of @guri");
+  await sees("Changes of guri");
   await sees("emilia set the profile");
 });
 
 test("a page goes back to what it said before", async () => {
-  const save = async (text) => guri.call("PATCH /wiki/pages", { text, from: (await guri.call("GET /wiki", {}, { person: "emilia" })).page.body.from }, { person: "emilia" });
-  await save("The first one");
-  await save("The second one");
-  await press(ESCAPE, "#wiki\r");
+  const { join: channel } = await guri.call("POST /wiki/pages", { name: "plans", text: "The first one" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "The second one", from: (await guri.call("GET /wiki", { channel }, { person: "emilia" })).page.body.from }, { person: "emilia" });
+  await press(ESCAPE, "#wiki/plans\r");
   await sees("The second one");
   await press("h");
-  await sees("Changes of Wiki");
+  await sees("Changes of Plans");
   await press("\r");
   await sees("Restore what it said before");
   await press("r");
