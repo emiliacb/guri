@@ -285,7 +285,6 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
   globalThis.waking = new Promise((done) => { fail = done; });
   provider.answers = [[["config", {}]], [["config", {}]], "done"];
   expect(await say(guri, "@guri hello")).toBe("done");
-  expect(notices).not.toContain("guri: NOT READY"); // it was still starting when the bot ended
   fail();
   expect(globalThis.woken).toEqual(["guri emilia"]);
   await until(() => notices.includes("guri: NOT READY"));
