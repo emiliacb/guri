@@ -32,7 +32,7 @@ beforeAll(async () => {
   await open();
   await login();
   await write("@ana");
-  await opens("@ana");
+  await opens("ana");
 }, 60_000);
 afterAll(() => {
   terminal.screen?.kill();
@@ -49,12 +49,12 @@ test("on the page a task is a line with Add and Dismiss, and then the way to its
   await until(() => answerOf(id)?.accepted, "it is accepted");
   await has(".offer-go", "ana: Send you the contract");
   expect(await value('document.querySelectorAll(".opened").length')).toBe(0);
-  await opens("@ana");
+  await opens("ana");
   await inThemes("page-added");
   await click(".offer-go");
   await opens("send you the contract");
   await write("@ana");
-  await opens("@ana");
+  await opens("ana");
 });
 
 test("one that is dismissed goes away for both, and nobody is notified of any", async () => {
@@ -115,7 +115,7 @@ test("in the window it has the same line", async () => {
   const id = offers("I will clean the kitchen", "Clean the kitchen");
   await desktop.open();
   await desktop.login();
-  await desktop.press("@ana");
+  await desktop.press("ana");
   await desktop.sees("ana: Clean the kitchen · ");
   await desktop.press(`Add ${id}`);
   await until(() => answerOf(id)?.accepted, "it is added");
@@ -131,10 +131,10 @@ test("in the three screens the offer of an agent says that it suggests to ask, a
   for (let i = 0; i < 2; i++) await press("Escape"); // the menu of the phone
   await value('document.querySelector("textarea").focus()');
   await write("@guri");
-  await opens("@guri");
+  await opens("guri");
   await has(".offer", says);
   await inThemes("page-agent-offer");
-  await desktop.press("@guri");
+  await desktop.press(`row ${mine}`);
   await desktop.sees(says);
   await terminal.press("\x0b", "@guri\r");
   await terminal.sees(says);
@@ -156,14 +156,14 @@ test("what is written to who has not come in yet gets its task, which the three 
   };
   const first = await send("you need to get the price for Acme");
   await write("@nora");
-  await opens("@nora");
+  await opens("nora");
   await has(".offer", "nora: Get the price for Acme");
   await click(".offer-act", "Add");
   await added(first, "nora");
   await has(".offer-go", "nora: Get the price for Acme");
 
   const second = await send("I will get the price for Globex");
-  await desktop.press("@nora");
+  await desktop.press("nora");
   await desktop.sees("emilia: Get the price for Globex");
   await desktop.press(`Add ${second}`);
   await added(second, "emilia");

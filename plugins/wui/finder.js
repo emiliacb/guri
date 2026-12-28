@@ -21,7 +21,7 @@ export function createFinder(app, navigation) {
     make({ title, place, header, checked, icon: own }) {
       if (header) return element("h2", "", title);
       const mark = checked !== undefined ? tick(checked) : place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
-      return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^[@#]/, "")), element("small"));
+      return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^#/, "")), element("small"));
     },
     update(node, { title, help, header, marks, id, writes }) {
       node.classList.toggle("operator", Boolean(writes));

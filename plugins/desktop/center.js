@@ -61,13 +61,13 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
-      const { author } = app.messages(state.channel).find((one) => one.id === id);
-      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
+      const { called } = app.messages(state.channel).find((one) => one.id === id);
+      center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${called} wrote` });
     },
     /** What can be done with a message. */
     more(id) {
       const { does, message } = center.stops().find((one) => one.id === id);
-      menu.open(message.author, () => [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? edits.startOn(id) : center.run(id, key) }))], { key: `more ${id}`, align: "end" });
+      menu.open(message.called, () => [does.filter(({ name }) => name).map(({ name, image, key }) => ({ title: name, image, run: () => key === "e" ? edits.startOn(id) : center.run(id, key) }))], { key: `more ${id}`, align: "end" });
     },
     fold: (id) => center.run(id),
     /** Shows the lines of a folded part that was pressed. */

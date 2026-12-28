@@ -25,7 +25,7 @@ afterAll(() => {
 
 test("the terminal gives the link, and shows what came of it", async () => {
   await press("/settings team\r");
-  await chooses("@guri");
+  await chooses("guri");
   await press("\r");
   await sees("How it works");
   while (!chosen().includes("Connect to GitHub")) await press(DOWN);
@@ -39,6 +39,6 @@ test("the terminal gives the link, and shows what came of it", async () => {
   await press("\r");
   await sees("guri-emilia[bot]");
   while (!shown().includes("Disconnect from GitHub")) await press(DOWN);
-  await sees("Let @ana make it use GitHub");
+  await sees("Let ana make it use GitHub");
   await sees("Disconnect from GitHub");
 });

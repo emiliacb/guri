@@ -1,11 +1,14 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, renameOf, renamesHere, titleOf } from "/ui.js";
+import { channelText, headOf, renameOf, renamesHere, shownPlace } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { newsDot } from "./news.js";
+import { ON_ITS_SIDE } from "./phone.js";
+
+const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
 
 /**
  * @param {object} options
@@ -30,16 +33,20 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
   const naming = createNaming(on.redraw);
   const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
-  header.append(sides[0].press, title, more, about, ...presses, element("div", "joined", search.node, sides[1].press));
+  header.append(sides[0].press, title, about, ...presses, element("div", "joined", search.node, sides[1].press));
+  /** Beside the name, or in a narrow page with the buttons at the end. */
+  const putMore = () => (NARROW.matches ? search.node : title).after(more);
+  NARROW.addEventListener("change", putMore);
+  putMore();
 
   /** Each part of the name goes to its channel. The last one is the one on the screen, and a click on it writes its name in its place. */
   function names(name, renames, renaming) {
     const parts = name.split("/");
     return parts.flatMap((part, i) => {
       const path = parts.slice(0, i + 1).join("/");
-      const said = titleOf(app.views(), path);
-      const isPage = said !== path;
-      const text = isPage ? said : i ? part : part.slice(1);
+      const said = shownPlace(app, path);
+      const isPage = !path.startsWith("@") && said !== path;
+      const text = isPage ? said : i ? part : said.replace(/^#/, "");
       const sign = i || isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
       const slash = i ? [element("span", "slash", "/")] : [];
       const inside = [sign, element("span", "said", text)];
@@ -103,7 +110,7 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
     update(visible, page, empty = {}) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
       const name = page?.title ?? app.placeName(state.channel);
-      const said = page?.title ?? app.titleOf(state.channel);
+      const said = page?.title ?? shownPlace(app, name);
       const { description, deadline } = channel ?? {};
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
@@ -126,7 +133,7 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
         if (input && input !== document.activeElement) attend(input);
       }
       about.textContent = about.title = renaming ? "" : description ?? "";
-      const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};
+      const { goal: wanted, asked } = channel ? headOf(app, state.channel) : {};
       const wants = [wanted, channelText({ deadline })].filter(Boolean).join(" · ");
       goal.hidden = !wants && !asked;
       if (!goal.hidden && isNew(goal, "goal", [wants, asked])) goal.replaceChildren(

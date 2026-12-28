@@ -39,6 +39,7 @@
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item small { color: var(--quiet); font-size: 12px; }
+.item i { margin-left: 6px; color: var(--quiet); font-style: normal; }
 .item .act { margin: -4px -5px -4px 0; visibility: hidden; }
 .item[data-highlighted], .item[data-open] { background: var(--hover); }
 .item.marked { padding-left: 34px; }

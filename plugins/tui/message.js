@@ -19,13 +19,16 @@ const zsh = (segments) => new Promise((done) => {
   child.stdin?.end();
 });
 
-const [name, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment blue black TEXT", "prompt_segment black 244 TEXT"].map(zsh));
-const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
+const [segment, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment blue black TEXT", "prompt_segment black 244 TEXT"].map(zsh));
+const margin = " ".repeat(Math.max(0, Bun.stripANSI(segment).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
+
+/** The name of who wrote, as much of it as fits in a row. */
+export const nameIn = (called, width) => short(called, width - 8);
 
 export const loading = (work, now) => paint(33, loadingText(work, now));
 
 /** What a message quotes, in one row. */
-export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
+export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${clean(answeredIn(quote))} ` : ""}${clean(quotedText(quote))}`, width));
 
 function openAddress(address) {
   if (!process.env.SSH_CONNECTION) execFile(process.platform === "darwin" ? "open" : "xdg-open", [address], () => {});
@@ -50,11 +53,12 @@ function offerRows(text, room) {
 }
 
 /** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and the last ones if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
-export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
-  const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
+export function messageRows({ person, author, called: whole, drawn: said, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
+  const name = nameIn(whole, width);
+  const called = picked ? paint(7, name) : color ? tint(color, name) : name;
   const notice = content.system && !person; // no name, only what happened
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : notice ? `${margin}${picked ? `${paint(7, "·")} ` : ""}` : `${margin}${paint(color ? 1 : "1;32", called)} `;
-  const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
+  const who = person ? fill(segment, called, color ? `${called} ` : paint(36, `${called} `)) : notice ? `${margin}${picked ? `${paint(7, "·")} ` : ""}` : `${margin}${paint(color ? 1 : "1;32", called)} `;
+  const text = clean(content.sticker ? `[sticker ${content.text}]` : said ?? "");
   const drawn = content.loading;
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
@@ -68,6 +72,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer?.file) rows.push(`${paint(90, clean(offer.text))}  ${paint(1, offer.file)}`);
   else if (offer?.settings) rows.push(paint(1, short(offer.text, room)));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 

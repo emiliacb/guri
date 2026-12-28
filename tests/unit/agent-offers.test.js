@@ -1,6 +1,7 @@
 /** The tasks that an agent offers, also to ask somebody who is not in its conversation. */
 import { afterEach, expect, test } from "bun:test";
 import { offerOf as lineOf } from "../../src/thread.js";
+import { signed } from "../../src/who.js";
 import { client, close, createGateway, provider, settle } from "../setup.js";
 
 let guri;
@@ -32,7 +33,7 @@ async function offers(emilia, ...inputs) {
 
 test("an agent offers to ask somebody outside of its conversation, and only learns if it was accepted", async () => {
   const { emilia, ana } = await enter();
-  const id = await offers(emilia, { until: "2030-01-31T18:00" });
+  const id = await offers(emilia, { to: "@Ana", until: "2030-01-31T18:00" });
   expect(offerOf(id)).toEqual({ to: "ana", goal: "the contract is sent", until: Date.UTC(2030, 0, 31, 18), offered: "guri" });
   const turns = provider.requests.length;
   await settle(guri);
@@ -87,7 +88,7 @@ test("nobody accepts the offer of an agent to ask who lost their access since", 
 });
 
 test("the line of an offer says who suggests it and who is asked, until it is answered", () => {
-  const line = (offer) => lineOf({ author: "emilia", content: { offer: { goal: "it is sent", ...offer } } }).text;
+  const line = (offer) => lineOf(signed({ agents: () => [] }, { author: "emilia", content: { offer: { goal: "it is sent", ...offer } } })).text;
   expect(line({ to: "ana", offered: "guri" })).toBe("guri suggests asking ana: it is sent");
   expect(["guri", "emilia"].map((to) => line({ to, offered: "guri" }))).toEqual(["guri suggests this for guri: it is sent", "guri suggests this for emilia: it is sent"]);
   expect(line({ to: "ana", plugin: "ears" })).toBe("ana: it is sent");

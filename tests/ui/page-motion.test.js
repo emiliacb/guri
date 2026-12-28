@@ -171,7 +171,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await openSearch[how]();
   await cdp("Input.insertText", { text: "sal" });
   await has(".search .option", "sales");
-  await until(async () => !(await search()).lasts, "it is open");
+  await still();
   const panel = await search();
   expect(await value('[document.activeElement === window.field, window.field.value, window.field.ariaExpanded]')).toEqual([true, "sal", "true"]);
   expect([panel.right, panel.size[0]]).toEqual([field.right, 520]);
@@ -197,8 +197,9 @@ test("at half of the time to open, Search is between its field and its panel", a
   await openSearch.keys();
   await until(async () => (await search()).lasts === 240, "it opens");
   const opening = await search(0.5);
-  const panel = await search(0.9999);
-  expect([isBetween(opening, field, panel, 0.15), opening.right]).toEqual([true, field.right]);
+  await goesOn();
+  await still();
+  expect([isBetween(opening, field, await search(), 0.15), opening.right]).toEqual([true, field.right]);
   await escape();
   await gone(".places");
 });

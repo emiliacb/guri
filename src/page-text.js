@@ -1,11 +1,12 @@
 /** The text of a page of a wiki, and what is said below it. The browser loads this file too. */
 import { when } from "./thread.js";
 import { readView } from "./view.js";
+import { shownName } from "./who.js";
 
 /** What is said below the text of a page: who edited it last, and who verified it after. */
-export function aboutOf({ changed, verified }) {
+export function aboutOf(app, { changed, verified }) {
   if (!changed) return "";
-  const [edited, checked] = [changed, verified].map((one) => one && `by ${one.by}, ${when(one.at)}`);
+  const [edited, checked] = [changed, verified].map((one) => one && `by ${shownName(app, one.by, one.at)}, ${when(one.at)}`);
   const isSame = verified?.at === changed.at && verified.by === changed.by;
   return [isSame ? `Edited and verified ${checked}` : `Edited ${edited}`, !isSame && checked && `Verified ${checked}`, verified?.until < Date.now() && "Verification expired"].filter(Boolean).join(" · ");
 }

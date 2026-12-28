@@ -51,7 +51,7 @@ test("the owner connects an agent from the settings, with their browser", async 
 
   const page = await fetch(copy);
   expect(page.headers.get("content-security-policy")).toContain(`form-action ${github.url};`);
-  expect(await page.text()).toContain("Connect @guri to GitHub");
+  expect(await page.text()).toContain("Connect @Guri to GitHub");
   const end = await goThrough(copy);
   expect([end.status, end.headers.get("location")]).toEqual([302, `${github.url}/apps/guri-emilia/installations/new`]);
   expect(github.apps[0].manifest).toEqual({
@@ -89,7 +89,7 @@ test("when GitHub does not give the app, the agent is not connected and the page
   const end = await goThrough(await connect("other"));
   github.fail = () => undefined;
   const text = await end.text();
-  expect([end.status, text.includes("@other is not connected"), text.includes("broken")]).toEqual([502, true, false]);
+  expect([end.status, text.includes("@Other is not connected"), text.includes("broken")]).toEqual([502, true, false]);
   expect((await optionsOf(emilia, "other"))[0].type).toBe("action");
 });
 
@@ -238,7 +238,7 @@ test("the owner lets another person make an agent use it, and takes it back", as
   for (const [who, body, status] of [[ana, { on: true }, 403], [emilia, { on: "yes" }, 400]]) await expect(who.ask(route, body)).rejects.toMatchObject({ status });
   await expect(emilia.ask("PUT /github/apps/guri/people/helper", { on: true })).rejects.toMatchObject({ status: 404 });
   const share = async () => (await optionsOf(emilia, "guri")).find(({ name }) => name.endsWith("people.ana"));
-  expect(await share()).toMatchObject({ type: "switch", value: false, confirm: expect.stringContaining("@ana will be able") });
+  expect(await share()).toMatchObject({ type: "switch", value: false, confirm: expect.stringContaining("ana will be able") });
   await emilia.ask(route, { on: true });
   expect(await share()).toMatchObject({ value: true });
 
