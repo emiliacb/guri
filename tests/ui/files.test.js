@@ -88,15 +88,10 @@ test("in the terminal, which saves it in the downloads of who has it open", asyn
   await terminal.sees(EMPTY);
 });
 
-test("a folder is made from the menu of another one, which opens to show it", async () => {
+test("a folder is made from the menu of Files", async () => {
   await desktop.press("More of Files");
   await desktop.press("New folder");
   await desktop.write("Trips");
   await desktop.key("enter");
   await desktop.sees("trips");
-  await desktop.press(desktop.nodes().find(({ key }) => /^more GET \/files\S* folder/.test(key ?? "")).key);
-  await desktop.press("new folder inside");
-  await desktop.write("lisbon");
-  await desktop.key("enter");
-  await desktop.sees("lisbon");
 });

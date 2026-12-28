@@ -4,6 +4,7 @@ import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
+import { drawChats } from "./chats.js";
 import { arrow, icon } from "./icon.js";
 import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
@@ -39,11 +40,14 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about, does }, app) {
+function drawProfile(node, { name, role, about, does, doing, idle }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
+  const lines = element("div", "goal-lines");
+  drawChats(lines, doing, app);
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
     element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
-    element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))), element("p", "about", about));
+    element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))),
+    element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
 
 /** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */

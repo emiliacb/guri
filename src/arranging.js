@@ -1,5 +1,5 @@
 /** What each person chose for their sidebars, in config.json: where the parts are, as arrangement.js says, and their favorites, which are channels by id. */
-import { LEAST_ROWS, PLACES, arranged, changed, sidePartsOf, withOff } from "./arrangement.js";
+import { LEAST_ROWS, PLACES, arranged, changed, joins, sidePartsOf, withOff } from "./arrangement.js";
 import { setSidebars, sidebarsOf } from "./config.js";
 import { Fatal } from "./guri.js";
 
@@ -28,7 +28,7 @@ function keep(guri, person, places) {
 export const arrangingPaths = (guri) => ({
   "PATCH /sidebars": {
     by: "person", params: ["part?", "side?", "before?", "with?", "front?", "folded?", "rows?", "favorite?"],
-    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
+    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, and no view is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
     run({ favorite, ...change }, { person }) {
       guri.readConfig();
       if (favorite !== undefined) {
@@ -41,7 +41,7 @@ export const arrangingPaths = (guri) => ({
       const isPart = (id) => parts.some((one) => one.id === id);
       if (!isPart(part)) throw new Fatal(`there is no part called ${part}`, 404);
       check(side === undefined || PLACES.includes(side), "side is left, right or hidden");
-      check(near === undefined || (isPart(near) && near !== part), "with is another part");
+      check(near === undefined || (isPart(near) && near !== part && joins(part, [near])), "with is another part, and none of the two is a view");
       check(before === undefined || before === null || typeof before === "string", "before is another part, or null");
       check([front, folded].every((one) => one === undefined || typeof one === "boolean"), "front and folded are true or false");
       check(rows === undefined || rows === null || (Number.isInteger(rows) && rows >= LEAST_ROWS), `rows is a whole number from ${LEAST_ROWS}, or null`);

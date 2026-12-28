@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { arranged, changeTo, changed, frontOf, isFolded, linksOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { arranged, changeTo, changed, frontOf, linksOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
 import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
@@ -38,8 +38,7 @@ test("a place always has a tab in front, also when it goes", () => {
   expect([frontOf(gone.left[1], gone), gone.right]).toEqual(["channels", [["GET /b"], ["favorites"], ["agents"]]]);
 });
 
-test("a list starts unfolded and a view folded, and a spot is said in words", () => {
-  expect([isFolded("GET /b", first, true), isFolded("GET /b", first, false), isFolded("direct", changed(first, { part: "direct", folded: true }), false)]).toEqual([true, false, true]);
+test("the height of a part goes away with null, and a spot is said in words", () => {
   expect(changed(changed(first, { part: "direct", rows: 3 }), { part: "direct", rows: null })).toEqual(first);
   const together = moved(first, "channels", { side: "left", i: 1, join: true });
   expect([{ side: "left", i: 0 }, { side: "left", i: 1 }, { side: "left", i: 1, join: true }, { side: "left", i: 2 }, { side: "hidden", i: 0 }].map((spot) => saysOf(together, "direct", spot, titleOf)))
@@ -70,11 +69,13 @@ test("two screens of a person show the same, nobody else sees it, and two change
 
 test("the part of a plugin that is off keeps its place", async () => {
   const guri = createGuri();
-  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]], on: ["GET /gone"] };
+  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]] };
   await ask(guri, "PUT /sidebars", { places: saved });
   await ask(guri, "PATCH /sidebars", { part: "direct", folded: true });
   const { places } = guri.config.sidebars.emilia;
-  expect([places.left.find((ids) => ids.includes("channels")), places.on, places.right[0], places.folded]).toEqual([["GET /gone", "channels"], ["GET /gone"], ["GET /away"], { direct: true }]);
+  expect([places.left[0], places.left.find((ids) => ids.includes("channels")), places.right[0], places.folded]).toEqual([["GET /gone"], ["channels"], ["GET /away"], { direct: true }]); // and a view is never a tab
+  await ask(guri, "PATCH /sidebars", { part: "GET /gone", with: "channels" });
+  expect(guri.config.sidebars.emilia.places).toEqual(places); // and it is refused
   await close(guri);
 });
 

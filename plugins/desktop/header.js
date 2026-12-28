@@ -18,9 +18,9 @@ function crumbs(app, name, renames, field) {
     const sign = i || isPage ? undefined : name.startsWith("@") ? [avatar(app, part), row({ w: 8 })] : text("#", { color: "quiet", size: 15, track: -0.01 });
     const slash = i > 0 && text("/", { color: "quiet", size: 15, track: -0.01, pl: 8, pr: 8 });
     if (last && field) return [slash, sign, field];
-    const shown = text(isPage ? said : i ? part : part.slice(1), { pt: 2, size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
+    const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
     const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, do: ["go", place.id] };
-    return [slash, row({ h: 32, px: 6, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
+    return [slash, row({ h: 32, px: 6, pt: 2, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
 }
 
@@ -52,10 +52,11 @@ export function headerTree(app, { left, right, news, empty, center, naming, filt
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
   return row({ key: "header", h: 52, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    { t: "start", in: [sideButton("left", left, news.left, empty.left)] },
-    channel && row({ shrink: true }, // the dots are as far from the box of the name as the slash is, at its other side
-      row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
-      iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", pt: 2 })),
+    row({ gap: 2, shrink: true }, // the name has 6 points around it, so it begins where the title of a view does
+      { t: "start", in: [sideButton("left", left, news.left, empty.left)] },
+      channel && row({ shrink: true }, // the dots are as far from the box of the name as the slash is, at its other side
+        row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
+        iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", pt: 2 }))),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),

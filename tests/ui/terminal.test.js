@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, settle, until, views } from "../setup.js";
+import { addViews, createGateway, listView, provider, settle, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -225,19 +225,17 @@ async function to(row) {
   await until(async () => { if (chosen().includes(row)) return true; await press(UP); return false; }, () => `${row} chosen in:\n${shown()}`);
 }
 
-test("the views of the plugins are parts of the left sidebar, which are only asked for when they are unfolded", async () => {
+test("the views of the plugins are links of the left sidebar, which are only asked for once they are among the lists", async () => {
   terminal.screen.terminal.resize(160, 40);
   await press("#terminal\r");
   addViews(guri);
   await sees("Notes");
   await sees("A title that does");
   await Bun.sleep(1_000); // the screen opens again, because there is another plugin
-  expect(views.asked).toEqual([]);
-
-  await to("Notes");
-  await sees("Notes · Enter unfolds it · Space takes it · Ctrl+O options");
-  await press(RIGHT);
+  for (const { path, title } of guri.views()) if (["Notes", "Empty", "A title that does not fit in any sidebar"].includes(title)) await listView(guri, path);
   await sees("▴ errands");
+  await to("Notes");
+  await sees("Notes · Enter folds it · Space takes it");
   expect(views.asked).toEqual(["emilia"]);
   await press(RIGHT);
   await chooses("▴ doing");
@@ -286,11 +284,9 @@ test("the actions of a row are done with their keys, and one that asks waits for
 
 test("a part that is empty or fails says it, and the keys go on", async () => {
   await to("Empty");
-  await press("\r");
   await sees("Nothing here yet");
   await press(DOWN);
   await chooses("A title that");
-  await press("\r");
   await sees("no notes today");
   await press("hello");
   await sees("hello");

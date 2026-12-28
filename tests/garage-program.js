@@ -18,6 +18,7 @@ const file = join(folder, "objects.json");
 const objects = new Map(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).map(([key, one]) => [key, { ...one, bytes: Buffer.from(one.bytes, "base64") }]) : []);
 writeFileSync(join(meta, "..", "pid"), `${process.pid} ${Object.keys(process.env).sort()}`);
 openBucket({ port: Number(address.split(":")[1]), name, id, secret, objects });
+if (existsSync(join(meta, "..", "fall"))) setTimeout(() => fail(`${new Date().toISOString()}  ERROR garage: it broke`), 1_000);
 process.on("SIGTERM", () => {
   writeFileSync(file, JSON.stringify([...objects].map(([key, one]) => [key, { ...one, bytes: Buffer.from(one.bytes).toString("base64") }])));
   process.exit();
