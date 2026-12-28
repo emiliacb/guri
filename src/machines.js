@@ -10,12 +10,17 @@ const inTime = (ms) => ms < MINUTE ? `${Math.ceil(ms / 1_000)}s` : ms < 2 * HOUR
 /** How the text of a machine begins when the program of a turn could not hide the keys of the models in it. The reason comes after. */
 export const NOT_HIDDEN = "The keys are not hidden from the agents here: ";
 
+/** The text of a machine that was made again, which can also say that the keys are not hidden. */
+export const both = (gone, note) => [gone, note].filter(Boolean).join(". ") || undefined;
+
 /** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. */
 export function machineText({ bot, state, at = Date.now(), text, again }) {
   const now = Date.now();
   const why = text ? `: ${text}` : "";
   if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when it has to run something`;
-  if (state === "on" && text?.startsWith(NOT_HIDDEN)) return `The keys are not hidden from the agents in the computer of ${bot}: ${text.slice(NOT_HIDDEN.length)}`;
+  const hidden = text?.indexOf(NOT_HIDDEN) ?? -1;
+  if (state === "on" && hidden === 0) return `The keys are not hidden from the agents in the computer of ${bot}: ${text.slice(NOT_HIDDEN.length)}`;
+  if (state === "on" && hidden > 0) return `The computer of ${bot} is new: ${text.slice(0, hidden)}The keys are not hidden from the agents in it: ${text.slice(hidden + NOT_HIDDEN.length)}`;
   if (state === "on") return `The computer of ${bot} is new${why}`;
   if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
   const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;

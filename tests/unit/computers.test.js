@@ -1,6 +1,6 @@
 /** A computer of a person, over the port of a gateway, with the program of tests/containers.js. It never runs a real container. */
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
 import { startWork } from "../../src/gateway.js";
@@ -264,6 +264,32 @@ test("the gateway keeps that nono worked in a computer, and then a turn there do
     nono.break();
     provider.answers = ["not this"];
     expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+    computer?.stop();
+    end(guri);
+  }
+}, 30_000);
+
+test("a container that was made again in a computer is one where nono did not run", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  const guri = openGateway();
+  let computer;
+  try {
+    computer = await connect(guri, await codeOf(guri));
+    guri.config.defaults.host = "computer";
+    guri.saveConfig(guri.config);
+    provider.answers = [[["bash", { command: "true" }]], "done"];
+    expect(await say(guri, "@guri run it")).toBe("done");
+    const [name] = computer.there.boxes();
+    rmSync(join(computer.there.root, "boxes", name), { recursive: true });
+    nono.break();
+    provider.answers = [[["bash", { command: "true" }]], "done in the new one"];
+    expect(await say(guri, "@guri again")).toBe("done in the new one");
+    await until(() => guri.machines.some(({ text }) => text?.includes("The keys are not hidden")), "it is said", 15_000);
   } finally {
     Object.assign(RELEASE, included);
     nono.close();

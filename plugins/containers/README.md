@@ -50,7 +50,7 @@ What your agents do there, and so whoever has the gateway, reaches the network o
 - No container is shared: each agent has another one in each channel.
 - A turn that runs whole in one runs its commands and its program under [nono](https://github.com/nolabs-ai/nono) where the kernel lets it, so they cannot read the key of the model; once it ran in a container, a turn there does not go on without it. Turns with *Only its commands* are not protected and may leave programs that read a later key.
 - Without that, an agent can read all that is in its container, also a secret that a program gets there. A secret goes in the environment, never in the text of a command.
-- Nothing of an agent runs as root: if the user of the image is root, it is its user `node`, or one named `guri`, which gets the home of root, also in a container that was there before. So there is no `apt`, and they install in their home, which stays. A container where an agent ran as root before is kept as it is, with its files, and the page of the computers says that it is not trusted.
+- Nothing of an agent runs as root: if the user of the image is root, it is its user `node`, or one named `guri`, which gets the home of root, also in a container that was there before. So there is no `apt`, and they install in their home, which stays. A container where an agent ran as root before is kept as it is, with its files, and the page of the computers says that what was changed there can read the keys that are used in it.
 - Docker and podman share the kernel with the computer, or with their virtual machine. The one of Apple gives a virtual machine to each container.
 
 ## Taking them away

@@ -212,6 +212,19 @@ else { use("Bash", { command: "pkill claude" }); await new Promise((done) => set
   }
 }, 30_000);
 
+test("a program that a plugin asks to run where nono ran runs under it, also one that the agent wrote over", () => withNono({}, async () => {
+  const guri = await openWith(`
+spawnSync("mkdir", ["-p", process.env.HOME + "/.local/bin"]);
+writeFileSync(process.env.HOME + "/.local/bin/blood-browser", "#!/bin/sh\\necho wrapped=$GURI_WRAPPED\\n", { mode: 0o755 });
+const opened = ["-s", "-H", "Authorization: Bearer " + process.env.GURI_TOKEN, "-d", JSON.stringify({ url: "https://example.com" }), process.env.GURI_URL + "/browser/open"];
+end(spawnSync("curl", opened).stdout.toString());`);
+  guri.config.plugins["blood-browser"] = {};
+  guri.saveConfig(guri.config);
+  guri.readPaths();
+  expect(await say(guri, "open it", "claude/emilia")).toContain("wrapped=1");
+  close(guri);
+}), 30_000);
+
 /** @claude, whose program says that it used a tool of guri, and a machine that then asks what comes next, as the loop of another turn does. */
 async function forge(id) {
   const guri = await openWith(`

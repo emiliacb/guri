@@ -20,6 +20,9 @@ request.on("error", (error) => { process.stderr.write(error.message); process.ex
 request.end(sent);
 `;
 
+/** Runs the script with the flag that closes its debugger to a signal, if that node has it: the one of the computer of the gateway can be older. */
+const NODE = 'f=--disable-sigusr1; node $f -e 0 2>/dev/null || f=; exec node $f -e "$1"';
+
 /** By guri, the last message of each channel up to which all of it is of the owner, or false: a long channel is not read again in each step. */
 const read = new WeakMap();
 
@@ -77,9 +80,9 @@ export async function senderFor(guri, channel, who) {
 
   return async ({ url, headers, body }) => {
     const run = async (command, input) => {
-      const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS }, who);
+      const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS, own: true }, who);
       // A request that took all its time would take it again, and each time is paid. A service of machines can give less than api_seconds.
-      if (code !== 0) throw new (stopped && command[0] === "node" ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
+      if (code !== 0) throw new (stopped && command[3] === "node" ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
       return output;
     };
     // A long conversation goes in by parts to a file that only its user can read, without the key.
@@ -90,9 +93,9 @@ export async function senderFor(guri, channel, who) {
         if (body.codePointAt(end - 1) > 0xffff) end--; // half of a character would arrive as another one
         await run(["/bin/sh", "-c", `umask 077; cat >> ${file}`], body.slice(at, end));
       }
-      return JSON.parse(await run(["node", "--disable-sigusr1", "-e", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
+      return JSON.parse(await run(["/bin/sh", "-c", NODE, "node", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
     } finally {
-      if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30 }, { ...who, signal: undefined }).catch(() => {});
+      if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30, own: true }, { ...who, signal: undefined }).catch(() => {});
     }
   };
 }
