@@ -30,6 +30,7 @@ export async function turnInside(guri, id, open, who) {
   let last = Promise.resolve();
   const failed = Promise.withResolvers();
   let [began, ended, listened] = [false, false, false];
+  let noted = Promise.resolve(); // what the host is keeping of the machine
   let fatal; // why the program says that the turn cannot be done, and that to try again cannot help
 
   async function heard(line) {
@@ -39,7 +40,10 @@ export async function turnInside(guri, id, open, who) {
     if (news.over) ended = true;
     if (news.fatal) fatal = new Fatal(news.fatal);
     // It is said in the state of the machine, if its host has where.
-    if (news.note !== undefined) await guri.call("program/note", { text: news.note, ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
+    if (news.note !== undefined) {
+      noted = guri.call("program/note", { text: news.note, ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
+      await noted;
+    }
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
     // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
@@ -64,6 +68,7 @@ export async function turnInside(guri, id, open, who) {
   listening.set(listener, (line) => void heard(line).catch(failed.reject));
   try {
     const { code, errors } = await Promise.race([guri.call("program/turn", { command, listener }, inside), failed.promise, closing]);
+    await noted; // the next turn has to find it kept
     if (fatal) throw fatal;
     if (!ended) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
   } finally {
