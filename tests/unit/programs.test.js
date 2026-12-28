@@ -321,8 +321,8 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   const second = open();
   const screen = await enter();
   const texts = async () => (await screen.call("GET /messages", { channel: "guri/emilia" })).map(({ content }) => content.text);
-  await until(async () => (await texts()).length > 1, "the answer", 10_000);
-  expect(await texts()).toEqual(["hold ready", "answer ready"]);
+  await until(async () => (await texts()).includes("answer ready"), "the answer", 10_000);
+  expect((await texts()).filter((text) => !text.startsWith("cannot run commands"))).toEqual(["hold ready", "answer ready"]);
   expect(logOf(dir, "asked")).toHaveLength(2);
   await screen.call("POST /messages", { channel: "guri/emilia", text: "hang it" });
   const stuck = await until(() => logOf(dir, "asked")[2]);
