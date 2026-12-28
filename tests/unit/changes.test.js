@@ -32,6 +32,11 @@ test("of a long text only what changed is shown, and all what it said is there t
   expect(changesOf([{ at, by: "emilia", was: { text: "a\nb" } }], "a\nb\nc")[0].versions.map(({ text }) => text)).toEqual(["Nothing", "…\n\nc"]);
 });
 
+test("a screen that compares the texts gets them whole", () => {
+  const log = [{ at, by: "emilia", was: { text: "one" } }, { at, by: "ana", was: { text: "two" } }, { at, by: "ana", was: { goal: null } }];
+  expect(changesOf(log, "three", undefined, true).map(({ versions, texts }) => texts ?? versions)).toEqual([[{ title: "Before", text: "It had nothing" }], { before: "two", after: "three" }, { before: "one", after: "two" }]);
+});
+
 test("the log of a private conversation is the one of its agent, and a row has changes once its log came", async () => {
   const asked = [];
   let drawn;
