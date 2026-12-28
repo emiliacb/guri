@@ -63,6 +63,12 @@ export function slide(node, side, comes, done) {
   move(node, comes ? away : {}, comes ? {} : away, { ...how, done });
 }
 
+/** What opens over the text grows from its button, and closes sooner than it opens. */
+export function pop(node, comes, done) {
+  const away = { opacity: 0, ...(!calm.matches && { transform: "scale(0.97)" }) };
+  move(node, comes ? away : {}, comes ? {} : away, { duration: comes ? 150 : 110, done });
+}
+
 /**
  * Takes where some nodes are seen across the page, before a sidebar changes the width between the two, and says how to send them from
  * there to where they are after it, at the pace of the sidebar. The page is laid out once, so nothing is wrapped again while it moves.

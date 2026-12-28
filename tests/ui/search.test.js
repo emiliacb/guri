@@ -12,12 +12,23 @@ const written = () => value('document.querySelector(".places input").value');
 const found = () => value('[...document.querySelectorAll(".places .option")].map((one) => one.textContent)');
 const type = (text) => cdp("Input.insertText", { text });
 
+test("the button and the field say Search, and what is not found says so and can be created", async () => {
+  await open();
+  await login();
+  expect(await value('(({ placeholder, ariaLabel }) => [placeholder, ariaLabel])(document.querySelector("#header .find input"))')).toEqual(["Search…", "Search"]);
+  await click("#header .find");
+  await has(".places input");
+  await type("zzz");
+  await has(".places", "No results");
+  await has(".places .option", "Create #zzz");
+  await press("Escape");
+  await gone(".places input");
+});
+
 test("an operator becomes a piece that can be removed, and the wiki is searched while it is open", async () => {
   guri.create("sales", "emilia");
   guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text: "the museums of Lisbon" } });
   await guri.call("POST /wiki/pages", { name: "museums", text: "where to go" }, { person: "emilia" });
-  await open();
-  await login();
   await click("#header .find");
   await has(".places input");
   await type("@from:@emilia museums");

@@ -12,7 +12,7 @@ import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView } from "./view.js";
 import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
-export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf, wayTo } from "./view.js";
+export { addressOf, pageOf, pageTitle, pickedIn, pictureIn, signedOf, stepped, titleOf, viewOf, wayTo } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -46,7 +46,7 @@ export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offer
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { critterOf } from "./critters.js";
 export { colorOf, fullnameOf, isAgent, pictureOf, shownName, shownPlace, userName } from "./who.js";
-export { PIXELS, widthsOf } from "./widths.js";
+export { PIXELS, besideText, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
 

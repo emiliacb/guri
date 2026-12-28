@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, unfold, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, still, unfold, value } = createBrowser(guri);
 const who = { person: "emilia" };
 const TEXTS = {
   "wiki/recipes": "# Bread\n\nWater and [[Flour]]\n\n## Oven\n\nVery **hot**, see [[#Bread]]\n\n# Soup\n\nWith salt",
@@ -139,27 +139,28 @@ test("the titles of a page that is shown inside another one are not titles of th
   const begins = () => value('document.querySelector(".wiki h1").getBoundingClientRect().x');
   /** How far the drawing of each button of a sidebar is from its end of the bar. */
   const ends = () => value('(() => { const bar = document.querySelector("#header").getBoundingClientRect(); const left = document.querySelector("#header .side .icon").getBoundingClientRect(); const right = document.querySelector("#header .joined > :last-child .icon").getBoundingClientRect(); return [left.x - bar.x, bar.right - right.right]; })()');
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list beside a text in the middle
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the column of the titles
   await has(".outline-button[aria-pressed=true]");
-  expect(await off()).toBe(0);
+  expect(await off()).toBe(-110); // the text is in the middle of what the column leaves
   const [at, title, name] = [await spot(), await begins(), await named()];
   expect(name).toBeLessThan(24);
   const [left, right] = await ends();
   expect(Math.abs(left - right)).toBeLessThan(1);
   await click(".outline-button[aria-pressed=true]"); // beside Edit
   await has(".outline-button[aria-pressed=false]");
-  expect([await spot(), await begins(), await named(), await off()]).toEqual([at, title, name, 0]);
+  await still();
+  expect([await spot(), await begins(), await named(), await off()]).toEqual([at, title + 110, name, 0]);
   await click(".mode");
   await has(".mode[aria-label=Done]");
   expect(await spot()).toBe(at); // nothing moves them
   await click(".mode");
   await click(".outline-button[aria-pressed=false]");
   await has(".outline-button[aria-pressed=true]");
+  await still();
   expect(await begins()).toBe(title);
   const [rights, starts] = await value('(() => { const edges = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); }; return [[".outline", ".outline-button"].map((one) => document.querySelector(one).getBoundingClientRect().right), [...document.querySelectorAll(".outline-title")].map((one) => edges(one).x)]; })()');
   expect(rights[0]).toBe(rights[1]);
   expect(starts[0]).toBe(starts[1]); // a deeper one, with an emoji, begins where the others do
-  expect(await value('document.querySelector(".outline").offsetWidth')).toBeLessThan(120); // no wider than what it says
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 

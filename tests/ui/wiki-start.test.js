@@ -23,6 +23,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   await open();
   await login();
+  await size(1440, false); // with room for the column
 });
 afterAll(close);
 
