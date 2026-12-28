@@ -214,6 +214,9 @@ impl Drawing<'_> {
         if is(node, "secret") {
             made = made.secure();
         }
+        if is(node, "idle") {
+            made = made.inert();
+        }
         let (edited, typed) = (name.clone(), name.clone());
         made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
         if name == NOTE {
@@ -287,7 +290,7 @@ impl Drawing<'_> {
                     "minw" => made.min_w(n),
                     "minh" => made.min_h(n),
                     "maxw" => made.max_w(n),
-                    "maxh" => made.max_h(n),
+                    "maxh" => made.max_h(number(node.get("leaves")).map_or(n, |left| n.min((self.ui.places.size.get()[1] - left).max(0.0)))),
                     "pad" => made.padding(n),
                     "gap" => made.gap(n),
                     "basis" => made.flex_basis(n),
@@ -409,6 +412,9 @@ impl Drawing<'_> {
         if node.get("cuts").and_then(Value::as_bool).is_some_and(|cuts| cuts || self.ui.by_keys) {
             made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
         }
+        if is(node, "raised") {
+            made = made.raise().on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
+        }
         if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
             made = made.mount_whole();
             if !moves {
@@ -468,7 +474,7 @@ impl Drawing<'_> {
             made = made.expanded(on);
         }
         if is(node, "off") {
-            return made.disabled(true);
+            return made.aria_disabled(true).focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
         }
         if let Some(what) = node.get("do").cloned() {
             let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
@@ -480,7 +486,8 @@ impl Drawing<'_> {
                 }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
-            made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
+            made = made.focusable(true).preserve_focus_on_press(!self.clicks);
+            made = if self.clicks { made.focus_on_press() } else { made.keyboard_focus_only() };
             if is(node, "framed") { made = made.focus_within_ring(2.0, 1.0, self.color("accent")); } // also when the program moved the keys to it
         }
         if let Some(what) = node.get("rest").cloned() {

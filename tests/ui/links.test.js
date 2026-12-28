@@ -37,7 +37,7 @@ for (const scheme of ["light", "dark"]) {
     expect(contrast(text, read)).toBeGreaterThanOrEqual(1.4);
 
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
-    await until(async () => (await links())?.length === 7, "the links of the page");
+    await until(async () => (await links())?.length === 7 && await value('Boolean(document.querySelector(".wiki .text .page-link.missing"))'), "the links of the page, and which pages there are");
     const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
     for (const link of await links()) {
       expect(link).toMatchObject({ line: "underline", cursor: "pointer", color: rgb(link.words === "Nowhere" ? faint : white), around: rgb(link.inside === "h2" ? text : read) });

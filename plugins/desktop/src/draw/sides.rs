@@ -68,8 +68,9 @@ impl Drawing<'_> {
         let mine = |part: &&Part| part.group.side == i;
         let parts = places.gone.iter().filter(mine).map(|part| self.group(part, true)).chain(places.parts.iter().filter(mine).map(|part| self.group(part, false)));
         let end = at_once(rune::el()).key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("side")).live_offset(&side.end_at).inert();
+        let divider = (i == 0 && side.shade.x > 0.0).then(|| at_once(rune::el()).key("divider").pin(Some(0.0), Some(0.0), Some(0.0), None).h(2.0).radius(1.0).fill(self.color("faint")).live_offset(&side.divider_at).live_opacity(&side.divider_shade).role("separator").label("Between the links and the lists").inert());
         let borders = places.parts.iter().filter(mine).filter(|part| part.group.open && part.group.titled && !part.is_hole && places.hand.is_none()).map(|part| self.border(part));
-        let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(borders)
+        let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(divider).children(borders)
             .on_drag(grabs(i)).focusable(false).preserve_focus_on_press(true).cursor(if places.hand.is_some() { Cursor::Grabbing } else { Cursor::Default });
         let list = at_once(rune::col()).w_full().px(SIDE).child(list);
         at_once(rune::col()).key(format!("list {}", side_name(i))).w_full().grow(1.0).flex_basis(0.0).min_h(0.0).scroll(ScrollSpec::default()).scroll_fade(ScrollFade::feather(24.0)).child(list)
@@ -194,7 +195,8 @@ impl Drawing<'_> {
         } else if is_coming {
             made = made.live_opacity(&part.seen.coming).live_offset(&part.seen.coming_at);
         }
-        self.named(head, made)
+        let side = self.color("side");
+        drag(head, self.named(head, made), self.ui, side, side)
     }
 
     fn icon(&self, head: &Value, size: f32, color: &str) -> El {

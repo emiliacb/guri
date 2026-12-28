@@ -22,10 +22,11 @@ export function updateTalk(node, { title, text, fresh }) {
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, live, fresh, agent, progress, progress: { since } = {} }, app) {
-  if (!isNew(node, "job", [title, text, isOver(progress), fresh, agent, agent && app.colorOf(agent), live && since])) return;
+export function updateJob(node, { title, text, live, fresh, agent, progress, progress: { since } = {}, news }, app) {
+  if (!isNew(node, "job", [title, text, isOver(progress), fresh, news, agent, agent && app.colorOf(agent), live && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", isOver(progress));
+  node.classList.toggle("waits", Boolean(news));
   open.whole = [title, plainText(text)].filter(Boolean).join(" · ");
   open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), live ? sinceNode(since, app) : fresh ? newsDot() : "");
   acts.replaceChildren(
