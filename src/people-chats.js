@@ -16,7 +16,7 @@ export const isPutAway = (chat) => Boolean(chat.opening.content.archived) && !(l
  * @param {import("./chats.js").Chat} chat
  * @returns {Pick<import("./chats.js").Progress, "state" | "step" | "since" | "on" | "until" | "result" | "needs">}
  */
-export function peoplesState(chat, now = Date.now()) {
+export function peoplesState(chat) {
   const { agent, asker, opening } = chat;
   const { archived } = opening.content;
   const { id, at, content: { end = {} } } = lastMove(chat) ?? opening;
@@ -24,7 +24,7 @@ export function peoplesState(chat, now = Date.now()) {
   if (isPutAway(chat)) return { state: "archived", step: "", since: archived.at, result: archived.as === "done" ? end.done ?? "" : undefined };
   if (end.done !== undefined) return { state: "done", step: "", since: at, result: end.done };
   if (end.started) return { state: "working", step: "Started", since: at };
-  if (end.until > now) return { state: "waiting", step: "Waiting until", since: at, until: end.until };
+  if (end.until > Date.now()) return { state: "waiting", step: "Waiting until", since: at, until: end.until };
   if (end.failed === undefined && !end.questions) return { state: "todo", step: `Waiting for ${agent}`, since: end.until ?? at, on: agent };
 
   const questions = end.questions ?? [{ text: end.failed, options: [{ title: AGAIN }, { title: AWAY }] }];

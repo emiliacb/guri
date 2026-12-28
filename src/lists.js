@@ -25,7 +25,7 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, isOver, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming, isOver, centerOpen }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */

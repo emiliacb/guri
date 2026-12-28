@@ -33,13 +33,13 @@ export function queueText({ place, before, began, until }) {
 
 /**
  * What to say of the machines of a channel while no agent works there. The ones that are asleep go together at the end.
- * @returns {{ text: string, state: string, moves: boolean }[]} `moves` if the text changes with the time
+ * @returns {{ text: string, moves: boolean }[]} `moves` if the text changes with the time
  */
 export function machineLines(machines) {
   const lines = ORDER.flatMap((state) => machines.filter((one) => one.state === state && (state !== "on" || one.text)))
-    .map((one) => ({ text: machineText(one), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
+    .map((one) => ({ text: machineText(one), moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
   const asleep = machines.filter(({ state }) => state === "asleep");
   const names = asleep.map(({ bot }) => bot);
   const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when it has to run something` : asleep.map(machineText).join();
-  return text ? [...lines, { text, state: "asleep", moves: false }] : lines;
+  return text ? [...lines, { text, moves: false }] : lines;
 }

@@ -529,7 +529,6 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       if (row) unfold(row, !opened(row));
     },
     grow,
-    askName,
     leaveName() { side = side?.naming?.back; },
     naming: () => side?.naming,
     click,

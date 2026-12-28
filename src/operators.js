@@ -32,10 +32,10 @@ function clockIn(zone) {
  * @param {string} [zone] the one of the person, like Europe/Madrid
  * @param {number} [later] how many days after that one
  */
-export function dayOf(value, zone, later = 0, now = Date.now()) {
+export function dayOf(value, zone, later = 0) {
   const word = value.toLowerCase();
   const clock = clockIn(zone);
-  const today = Math.floor(clock(now) / DAY_MS) * DAY_MS;
+  const today = Math.floor(clock(Date.now()) / DAY_MS) * DAY_MS;
   const named = word === "today" ? today : word === "yesterday" ? today - DAY_MS : /^\d{4}-\d\d-\d\d$/.test(word) ? Date.parse(word) : NaN;
   if (Number.isNaN(named)) return undefined;
   const midnight = named + later * DAY_MS; // as if it was of UTC

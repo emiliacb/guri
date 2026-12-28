@@ -494,7 +494,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, finish, leave, home,
     retitle,
     /** A click on a subchannel. */
     open(channel) {
