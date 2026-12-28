@@ -483,7 +483,7 @@ function openChat(app) {
   });
   addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
     const { key, target } = event;
-    if (target.closest("input, textarea, #field, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    if (target.isContentEditable || target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });

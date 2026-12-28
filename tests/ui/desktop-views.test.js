@@ -213,7 +213,7 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
   await guri.call("POST /wiki/pages", { name: "recipes", text: "## Soup\n\nhot\n\n## Cake\n\nsweet" }, { person: "emilia" });
-  await guri.call("PATCH /wiki/pages", { channel, text: "![[recipes]]\n\n# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "![[recipes]]\n\n# Fish\n\nGrilled\n\n## Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
   await sees("Grilled");
   await sees("Soup");
@@ -224,6 +224,7 @@ test("the headings of a page go to their place, and below it is who links to it"
   }
   const titles = () => desktop.nodes().filter(({ key: name }) => name?.startsWith("outline "));
   expect(titles().map(({ label }) => label)).toEqual(["Fish", "Bread"]);
+  expect(new Set(titles().map(({ pl }) => pl)).size).toBe(1); // the deeper one begins where the others do
   desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
   await press("on this page"); // beside Edit, it closes the list
   await until(() => !titles().length);
