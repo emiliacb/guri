@@ -39,7 +39,8 @@ test("a new wiki has no pages, and what keeps them is neither a page nor a chann
     await expect(emilia.ask("DELETE /wiki/pages", { channel })).rejects.toMatchObject({ status: 404 });
     await expect(emilia.ask("PATCH /wiki/pages", { channel, text: "hello", from: "0.0" })).rejects.toMatchObject({ status: 404 });
   }
-  for (const input of [{ status: "archived" }, { name: "notes" }, { favorite: true }]) await expect(emilia.ask(`PATCH /channels/${root}`, input)).rejects.toMatchObject({ status: 404 });
+  for (const input of [{ status: "archived" }, { name: "notes" }]) await expect(emilia.ask(`PATCH /channels/${root}`, input)).rejects.toMatchObject({ status: 404 });
+  await expect(emilia.ask("PATCH /favorites", { favorite: root })).rejects.toMatchObject({ status: 404 });
   await expect(call("wiki/read", { channel: "wiki" })).rejects.toMatchObject({ status: 404 });
 });
 

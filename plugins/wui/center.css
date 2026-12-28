@@ -22,7 +22,8 @@
 .thin .thin-at { width: 104px; }
 .entry .news { margin-right: 14px; }
 .entry.dragged { opacity: 0.4; }
-.row-fly .entry.thin { margin: 0; background: var(--fill); box-shadow: var(--floating); }
+.row-fly .entry { margin: 0; border: 0; border-radius: var(--corner); background: var(--fill); box-shadow: var(--floating); }
+.row-fly.narrow :is(small, .acts, .extra, .news) { display: none; }
 @media (max-width: 759.98px) { /* the buttons go below the text, which would have no room next to more than one */
   .entry:has(.acts > :nth-child(2)) { flex-wrap: wrap; }
   .entry:has(.acts > :nth-child(2)) .open { flex-basis: 100%; }

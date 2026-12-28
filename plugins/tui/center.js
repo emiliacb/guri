@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, now: number, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, hasColumn?: boolean, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `hasColumn` says that the filters of a board are beside it, `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, rowOf?: (id: any) => any, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, now: number, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, hasColumn?: boolean, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `rowOf` is a row of the list as the sidebars have it, `hasColumn` says that the filters of a board are beside it, `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -34,15 +34,13 @@ function columnsOf(rows, width) {
   return wide;
 }
 
-/** A thing in one row, with its columns. What else can be done with it is in its menu. The mouse takes it into another one where some row `takes`. */
-function oneLine({ id, title, icon, facts, at, depth, held }, width, wide, { chosen, run, menu, takes, dragged }) {
-  const carried = dragged?.into ? dragged : undefined;
+/** A thing in one row, with its columns. What else can be done with it is in its menu. The mouse takes it into another one, or to the favorites. */
+function oneLine({ id, title, icon, facts, at, depth, held }, width, wide, { chosen, dragged }, does) {
   const all = [...facts, at];
   const right = wide.map((size, i) => `  ${clean(all[i] ?? "").padStart(size)}`).join("");
-  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}${held || carried?.id === id ? " ↔" : ""}`;
+  const name = `${" ".repeat(1 + 2 * depth)}${ICONS[icon] ?? "≡"} ${clean(title)}${held || dragged?.id === id ? " ↔" : ""}`;
   const words = fit(name, width - 1 - Bun.stringWidth(right));
-  const does = { run: () => run(id), menu: () => menu(id), ...(takes && { drag: { where: "center", into: true, id } }) };
-  return rowOf({ text: id === chosen || carried?.over === id ? paint(7, words + right) : words + paint(90, right), ...does });
+  return rowOf({ text: id === chosen || dragged?.over === id ? paint(7, words + right) : words + paint(90, right), ...does });
 }
 
 /** What a list is, and what makes something new in it. */
@@ -61,15 +59,15 @@ const fieldRows = (indent, width, { asked, small }) => [paint(36, `${indent}${as
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
 function itemLines(row, width, on, wide) {
   const { id, title, text, actions, header, news, depth, icon } = row;
-  const { chosen, run, asked } = on;
-  if (icon) return { index: id, rows: [oneLine(row, width, wide, on), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
+  const { chosen, run, menu, asked, dragged } = on;
+  const does = actions?.length ? { run: () => run(id), menu: () => menu(id), drag: { where: "center", into: true, id, row: on.rowOf(id) } } : {};
+  if (icon) return { index: id, rows: [oneLine(row, width, wide, on, does), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
   if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
   const indent = " ".repeat(1 + 2 * (depth ?? 0));
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
-  const does = actions.length ? { run: () => run(id) } : {};
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : news ? " ●" : ""), ...does }),
     rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
     ...(asked?.row === id ? fieldRows(indent, width, on) : []),
   ] };
@@ -386,8 +384,7 @@ export function centerRows(view, width, height, on) {
   const lines = {
     list() {
       const wide = columnsOf(view.rows, width);
-      const lined = { ...on, takes: view.rows.some(({ drop }) => drop) };
-      return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, lined, wide))];
+      return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, on, wide))];
     },
     log: () => [...said(view, width), ...view.rows.flatMap((row) => changeLines(row, width, on))],
     profile: () => profileLines(view, width, on),

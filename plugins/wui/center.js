@@ -75,7 +75,7 @@ function drawProfile(node, { name, called, role, about, does, doing, idle }, app
     element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
 
-/** @param {{ node: HTMLElement, app: any, navigation: any, places: () => HTMLElement, on: any }} options `on` has what createWiki() needs, and `places` is what the column has, which is here where there is no room for one */
+/** @param {{ node: HTMLElement, app: any, navigation: any, places: () => HTMLElement, on: any }} options `on` has what createWiki() needs, with `favorites` as createShift() has it, and `places` is what the column has, which is here where there is no room for one */
 export function createCenterPage({ node, app, navigation, places, on }) {
   const { center } = navigation;
   const body = element("div", "view-body");
@@ -121,15 +121,15 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   createCarry(node, center);
   let held; // the line that a finger is on, until its menu is open or it is let go
   const menuOf = (line, place, from) => on.menu(line.stop, place, from);
-  createInto(node, { center, menu: (line, at) => menuOf(line, { ...at, width: 0, height: 0 }, line) });
+  createInto(node, { center, favorites: on.favorites, menu: (line, at) => menuOf(line, { ...at, width: 0, height: 0 }, line) });
   function letGo() {
     clearTimeout(held?.timer);
     held = undefined;
   }
   node.addEventListener("pointerdown", ({ target, isPrimary, pointerType, clientX: x, clientY: y }) => {
     letGo();
-    const line = target.closest(".thin");
-    if (!line || !isPrimary || pointerType !== "touch" || target.closest('[aria-haspopup="menu"]') || center.canTake(line.stop)) return;
+    const line = target.closest(".entry");
+    if (!line || !center.rowOf(line.stop) || !isPrimary || pointerType !== "touch" || target.closest('[aria-haspopup="menu"]') || center.canTake(line.stop)) return;
     held = { x, y, timer: setTimeout(() => {
       held.isOpen = true; // and the click that comes when it is let go is not one
       menuOf(line, { x, y, width: 0, height: 0 }, line);
@@ -139,8 +139,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   node.addEventListener("pointercancel", letGo);
   node.addEventListener("pointerup", () => clearTimeout(held?.timer));
   node.addEventListener("contextmenu", (event) => {
-    const line = event.target.closest(".thin");
-    if (!line) return;
+    const line = event.target.closest(".entry");
+    if (!line || !center.rowOf(line.stop)) return;
     event.preventDefault();
     if (event.pointerType !== "touch") menuOf(line, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
   });
@@ -169,7 +169,7 @@ export function createCenterPage({ node, app, navigation, places, on }) {
     pickPicture: (who) => Object.assign(files, { who }).click(),
     /** The menu of the row that the keys chose, below it. */
     showMenu(id) {
-      const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();
+      const { x, bottom } = node.querySelector(".entry.chosen").getBoundingClientRect();
       on.menu(id, { x: x + 10, y: bottom, width: 0, height: 0 });
     },
     /** @param {any} view what is in the place of the conversation, or nothing */

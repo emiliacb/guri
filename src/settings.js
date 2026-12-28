@@ -390,9 +390,9 @@ function openOf(guri, who) {
   return guri.unlocked.get(who.person).key;
 }
 
-/** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
-export const settingsPaths = (guri) => ({
-  ...arrangingPaths(guri),
+/** The paths of the settings, which createPaths() adds to the others. Of them a bot only has the one of the favorites. `ways` is what paths.js knows of who asks. */
+export const settingsPaths = (guri, ways) => ({
+  ...arrangingPaths(guri, ways),
   ...pluginSettingsPaths(guri),
   "GET /settings": {
     by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
