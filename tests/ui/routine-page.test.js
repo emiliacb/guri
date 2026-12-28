@@ -60,6 +60,26 @@ test("it says that not all of the channel is there, and opens the whole of it", 
   expect(await page.value('document.querySelector("#beside").hidden')).toBe(true);
 });
 
+test("who does it is chosen from a list with people and agents", async () => {
+  await page.value('location.hash = "/routines"');
+  await page.click(".entry .open", "website");
+  await page.click("#beside button", "Edit");
+  await page.has("ui-dialog-content", "Who does it");
+  const names = await page.value('[...document.querySelectorAll("ui-dialog select option")].map((one) => one.textContent).join()');
+  expect(names.split(",").sort()).toEqual(["ana", "emilia", "guri"]);
+  expect(await page.value('document.querySelector("ui-dialog select").selectedOptions[0].textContent')).toBe("guri");
+  await page.value('(() => { const one = document.querySelector("ui-dialog select"); one.selectedIndex = [...one.options].findIndex(({ textContent }) => textContent === "ana"); })()');
+  await page.click("ui-dialog button", "Save");
+  const routine = () => guri.find("c.path = ?", "routines").find(({ content }) => content.first);
+  await until(() => routine().content.text === "@ana check the website");
+  await guri.call("POST /routines/:id/runs", { id: routine().id }, person);
+  await page.value('location.hash = "/routines"');
+  await page.has(".entry", "not answered yet");
+  await page.click(".entry .open", "website");
+  await page.has("#telling", "Waiting for ana");
+  await page.has("#thread", "check the website");
+});
+
 test("a finished one is edited in a long field and a date picker, and only what was changed is sent", async () => {
   await guri.call("POST /routines", { first: "09:00", every: "once", text: "@guri call the bank" }, { ...person, bot: "guri" });
   const routine = () => guri.find("c.path = ?", "routines").findLast(({ content }) => content.every === "once");

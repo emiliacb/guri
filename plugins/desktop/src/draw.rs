@@ -481,6 +481,7 @@ impl Drawing<'_> {
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
+            if is(node, "framed") { made = made.focus_within_ring(2.0, 1.0, self.color("accent")); } // also when the program moved the keys to it
         }
         if let Some(what) = node.get("rest").cloned() {
             made = made.on_press(move |ui: &mut Ui| {
