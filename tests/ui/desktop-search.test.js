@@ -37,6 +37,17 @@ test("an operator becomes a piece, the words are marked, and Backspace takes it 
   await key("escape");
 });
 
+test("the button and the field say Search, and what is not found says so and can be created", async () => {
+  const button = () => desktop.nodes().find((node) => node.key === "search");
+  expect(button().label).toBe("Search…");
+  await key("cmd+k");
+  await until(() => desktop.focus() === "find");
+  await write("zzz");
+  await sees("No results");
+  await sees("Create #zzz");
+  await key("escape");
+});
+
 test("with the wiki open, Search has only its pages until in:wiki is taken away", async () => {
   await guri.call("POST /wiki/pages", { name: "museums", text: "where to go when it rains" }, { person: "emilia" });
   await press("Wiki");

@@ -1,7 +1,8 @@
 /** The sidebars of the page after they are used for a while: what is in one line, what is cut, and what the keys do on each row. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addChats, createGateway, until } from "../setup.js";
+import { join } from "node:path";
+import { ROOT, addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, has, login, mouse, open, press, settled, still, value, write } = createBrowser(guri);
@@ -102,6 +103,73 @@ test("the button that closes the right sidebar over the conversation is in the l
   const [faces, hides] = [await boxOf("#right .agents"), await boxOf("#right .hide")];
   expect(Math.abs(faces.middle - hides.middle)).toBeLessThanOrEqual(2);
   expect(faces.right).toBeLessThanOrEqual(hides.left);
+});
+
+test("every list of the sidebars is of one scale, with no lines and no green, and what is inside is further in", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 800, deviceScaleFactor: 1, mobile: false });
+  addChats(guri, { "guri/emilia/old": { state: "done", agent: "guri", by: "emilia", on: null, since: Date.now() } });
+  guri.create("orders/inside", "emilia"); // the first test renamed sales
+  guri.create("guri/emilia/old", "emilia", "emilia", "it is done");
+  await guri.call("POST /files/folders", { name: "trips" }, { person: "emilia" });
+  guri.onRefresh("GET /files/tree");
+  guri.onChange();
+  await write("#orders/inside");
+  await click("#header [aria-label='Show the right sidebar']").catch(() => {}); // it can be open
+  await has("#right .row.status");
+  await still();
+  const look = await value(`(() => {
+    const seen = (selector) => [...document.querySelectorAll(selector)].filter((one) => one.checkVisibility() && !one.closest(".fly"));
+    const rows = seen("#left .row.channel, #left .view-link");
+    const inset = (one) => parseFloat(getComputedStyle(one.querySelector(".open")).paddingLeft);
+    const all = seen("#left, #left *, #right .list, #right .list *");
+    const painted = (side) => all.filter((one) => { const style = getComputedStyle(one); return parseFloat(style[\`border\${side}Width\`]) && style[\`border\${side}Style\`] !== "none" && !/, 0\\)$|transparent/.test(style[\`border\${side}Color\`]); }).filter((one) => !one.matches("button, input, #left")).map((one) => one.className);
+    const green = all.filter((one) => [getComputedStyle(one).backgroundColor, getComputedStyle(one).color].some((color) => { const [r, g, b, a = 1] = (color.match(/[\\d.]+/g) ?? []).map(Number); return color.startsWith("rgb") && a && g > r + 40 && g > b + 20; })).map((one) => one.className);
+    const faces = seen("#right .agents > *").map((one) => one.getBoundingClientRect());
+    const whose = document.querySelector("#right .whose").getBoundingClientRect();
+    return {
+      heights: [...new Set(rows.map((one) => one.offsetHeight))],
+      insets: [...new Set(rows.filter((one) => !one.matches(".nested")).map(inset))],
+      nested: seen("#left .row.channel.nested:not(.all)").map(inset),
+      lines: [...painted("Left"), ...painted("Top")], green,
+      faces: [...new Set(faces.map(({ height }) => Math.round(height)))],
+      around: [Math.round(Math.min(...faces.map(({ top }) => top)) - whose.top), Math.round(whose.bottom - Math.max(...faces.map(({ bottom }) => bottom)))],
+      said: document.querySelector("#left").textContent,
+    };
+  })()`);
+  expect([look.heights.length, look.insets.length, look.faces.length]).toEqual([1, 1, 1]);
+  expect(Math.min(...look.nested)).toBeGreaterThan(look.insets[0]);
+  expect([look.lines, look.green]).toEqual([[], []]);
+  expect(Math.min(...look.around)).toBeGreaterThanOrEqual(3);
+  expect(look.said).not.toMatch(/Only you|Shared in your conversations/);
+});
+
+test("the faces, the field and their words are on two left lines, also on a phone, and the box of a part of the path has its sign", async () => {
+  const id = guri.channelId("orders/inside");
+  guri.join("orders/inside", "guri");
+  guri.send("hello there", { channel: id, author: "guri" });
+  await write("#orders/inside");
+  await has("#thread .message", "hello there");
+  for (const [width, mobile] of [[1300, false], [390, true]]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile });
+    await still();
+    const [face, box, said, typed] = await value(`(() => {
+      const x = (node) => Math.round(node.getBoundingClientRect().x);
+      const field = document.querySelector("#field");
+      return [x(document.querySelector("#thread .message .avatar")), x(document.querySelector("#box")), x(document.querySelector("#thread .message .text")), x(field) + parseFloat(getComputedStyle(field).paddingLeft)];
+    })()`);
+    expect([width, Math.abs(face - box) <= 1, Math.abs(said - typed) <= 1]).toEqual([width, true, true]);
+  }
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 760, deviceScaleFactor: 1, mobile: false });
+  await still();
+  const [part, sign, slash] = await value(`["#header h1 .part.up", "#header h1 .part.up .sign", "#header h1 .slash"].map((selector) => (({ left, right }) => ({ left, right }))(document.querySelector(selector).getBoundingClientRect()))`);
+  expect([part.left <= sign.left, sign.right <= part.right, part.right <= slash.left + 1]).toEqual([true, true, true]);
+});
+
+test("the three dots are as heavy in the page as in the window", async () => {
+  const [page, window_] = await Promise.all(["plugins/wui/icons/more.svg", "plugins/desktop/icons.js"].map((path) => Bun.file(join(ROOT, path)).text()));
+  const paths = (code) => [...code.matchAll(/ d="([^"]+)"/g)].map(([, d]) => d);
+  const drawn = window_.split("\n").find((line) => line.trim().startsWith("more:"));
+  expect([page.includes('stroke-width="4"'), drawn.includes('stroke-width="4"'), paths(drawn)]).toEqual([true, true, paths(page)]);
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));

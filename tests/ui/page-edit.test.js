@@ -159,5 +159,6 @@ test("a new table from the bar shows its cells, and the first one is written", a
   await until(async () => await cells() === 4, "two rows of two cells");
   await cdp("Input.insertText", { text: "Clay" });
   await until(() => value('document.querySelector(".writer .rubric-box").textContent.trim() === "Clay"'), "the word");
+  expect(await value('(({ textContent, scrollWidth, clientWidth }) => [textContent.length > 1, scrollWidth <= clientWidth])(document.querySelector(".page-bar .kind > span"))')).toEqual([true, true]); // the name of the format is whole
   expect(errors).toEqual([]);
 });

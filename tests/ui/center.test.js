@@ -331,6 +331,10 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await sees("▎Old");
   await click("New", { after: "▎Old" });
   await sees("▎New");
+  const drawn = seen().split("\n");
+  const top = drawn.findIndex((row) => row.includes("On this page"));
+  const begins = ["Old", "New"].map((title) => drawn.slice(top + 1).map((row) => row.indexOf(title, drawn[top].indexOf("On this page") - 2)).find((at) => at >= 0));
+  expect(begins).toEqual([expect.any(Number), begins[0]]); // a deeper title begins where the others do
   await sees("new 3.");
   await click("Old", { after: "On this page" });
   await sees("▎Old");
