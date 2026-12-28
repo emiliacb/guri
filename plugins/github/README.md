@@ -4,7 +4,7 @@ Each agent is a GitHub App of its own. `git` and `gh` work in its commands witho
 
 ## Connecting an agent
 
-Open the settings, in Agents, choose the agent and then Connect to GitHub. If the repositories are of an organization, write its name: an app only works in the account that it was made in.
+Open the settings, in Team, choose the agent and then Connect to GitHub. If the repositories are of an organization, write its name: an app only works in the account that it was made in.
 
 1. You get a link, and it is copied. Open it in your browser, where you are logged in to GitHub, and press Continue to GitHub.
 2. GitHub shows the app already filled in. Change its name if somebody has it, and accept.

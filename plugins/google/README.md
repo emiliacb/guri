@@ -4,7 +4,7 @@ The agents use the Gmail and the Calendar of the person who asks. It does nothin
 
 ## The first time, for the owner
 
-The settings have each step with its link, at the end of Plugins: *Set up Gmail and Calendar*. They also say what is missing.
+Gmail and Calendar, in the settings of the owner, has each step with its link, and says what is missing.
 
 1. Create a project in Google Cloud.
 2. Turn on the Gmail API in it.
@@ -22,7 +22,7 @@ Google only comes back to an address with https and a name, or to this computer 
 
 ## For each person
 
-In the settings, Accounts, *Connect Gmail and Calendar*: choose what to give, open the link in your browser and accept in Google.
+In the settings, Gmail and Calendar, *Connect Gmail and Calendar*: choose what to give, open the link in your browser and accept in Google.
 
 - Read my mail, and see my calendar: these two are chosen at the beginning.
 - Write drafts. Google has no permission only for drafts, so its page says that guri can also send. guri does not, without the next one.

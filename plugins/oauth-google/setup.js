@@ -3,13 +3,12 @@ import { Fatal } from "guri";
 import { CALLBACK, sitesOf } from "./sites.js";
 
 const CONSOLE = "https://console.cloud.google.com";
-const NAME = "oauth-google"; // in config.json
 const SECRET = /^GOCSPX-/; // how the secrets start
 
 const STEPS = [
-  { name: "project", title: "1. Create a project", link: `${CONSOLE}/projectcreate`, help: "It is the place where Google keeps what you set up in these steps. Log in with your account of Google, write any name, like guri, and press Create. If you already made a client for another part of guri, use the same one: go on to step 4, open that client and only add the address" },
-  { name: "app", title: "2. Say who can log in", link: `${CONSOLE}/auth/overview`, help: "The top of the page has to say the name of your project. Press Get started. Write a name, which people see when they log in, and choose your email. Then, in Audience, choose Internal if everybody has an account of the Google Workspace of your company, and External if not. At the end write your email again and press Create. guri only asks Google who somebody is, so there is nothing to review" },
-  { name: "client", title: "3. Create the client", link: `${CONSOLE}/auth/clients`, help: "It is what Google knows your guri by. Press Create client, and in Application type choose Web application. Do not press Create until step 4 is done" },
+  { name: "project", title: "1. Create a project", link: `${CONSOLE}/projectcreate`, help: "Where Google keeps the rest of the steps. Any name works, like guri. If you have a client for another part of guri, use that one, and go to step 4" },
+  { name: "app", title: "2. Say who can log in", link: `${CONSOLE}/auth/overview`, help: "Press Get started, and write a name and your email. In Audience choose External, or Internal if everybody is in the Google Workspace of your company" },
+  { name: "client", title: "3. Create the client", link: `${CONSOLE}/auth/clients`, help: "Press Create client and choose Web application. Do not press Create until step 4 is done" },
 ];
 
 /** With what is still `missing`, for the owner to read. */
@@ -33,13 +32,13 @@ export async function setup(_, who) {
   const { id, hasSecret, sites, missing } = await stateOf(who);
   const step = ({ name, title, help }, label = "Get the link") => ({ name, type: "action", title, help, label, change: { path: "GET /logins/google/setup/:step", input: { step: name } } });
   const options = [
-    { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? `${missing.join(", and ")}${id ? "" : ". Do the steps in order: guri cannot see what you did in Google"}` : "It is ready. Now each person links their own account, in Accounts, and from then on can log in with it" },
+    { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? missing.join(", and ") : "Each person links their own account, in Accounts" },
     ...STEPS.map((one) => step(one)),
-    ...sites.map((site, i) => step({ name: `address${i || ""}`, title: i ? "Another address of this guri, for the same place" : "4. Paste this address in the client", help: `Below Authorized redirect URIs press Add URI and paste it exactly as it is: ${site}${CALLBACK}. ${i ? "Add it if you open guri there too" : "Then press Create. Google shows a client ID and a client secret: do not close that page before step 6, because the secret is shown only once. Google can take from five minutes to some hours to know a new address"}` }, "Copy it")),
-    { name: "id", type: "write", kind: "line", title: "5. Paste here the client ID", help: `It ends in .apps.googleusercontent.com, and it is not a secret. guri keeps it in config.json, as client_id in "plugins.${NAME}"`, value: id ?? "", change: { path: "PUT /logins/google/client", field: "id" } },
-    { name: "secret", type: "text", title: "6. Give the client secret to guri", value: hasSecret ? "guri has it" : "Missing", help: "Not in this page, and never in a message: only in the terminal where guri gateway is open. After step 5, close it there with Ctrl+C and open it again with guri gateway. It asks for the secret: paste it and press Enter. On a server without a keychain it goes in a variable, which the README of plugins/oauth-google says. To change it another day, open it with guri gateway --key" },
+    ...sites.map((site, i) => step({ name: `address${i || ""}`, title: i ? "Another address of this guri, for the same place" : "4. Paste this address in the client", help: `In Authorized redirect URIs press Add URI and paste ${site}${CALLBACK}. ${i ? "Only if you open guri there too" : "Then press Create, and keep that page open until step 6: the secret is shown only once. Google can take some hours to know a new address"}` }, "Copy it")),
+    { name: "id", type: "write", kind: "line", title: "5. Paste here the client ID", help: "It ends in .apps.googleusercontent.com, and it is not a secret", value: id ?? "", change: { path: "PUT /logins/google/client", field: "id" } },
+    { name: "secret", type: "text", title: "6. Give the client secret to guri", value: hasSecret ? "guri has it" : "Missing", help: "Never here or in a message. Close guri gateway in its terminal with Ctrl+C, open it again, and paste the secret when it asks. Without a keychain, it goes in a variable that the README of this plugin says" },
   ];
-  return { options: [{ name: "setup", type: "list", title: "Set up the login with Google", items: [{ name: "client", title: "The steps, once for everybody", help: missing.length ? "not ready" : "ready", options }] }] };
+  return { options };
 }
 
 /** GET /logins/google/setup/:step */

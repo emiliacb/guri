@@ -9,8 +9,8 @@ const inside = (name, texts, labels) => async (page, window) => {
   for (const label of labels) await window.press(label);
 };
 const type = (page, text) => page.cdp("Input.insertText", { text });
-const first = ({ state: { app } }) => app.messages(app.state.channel)[0].id;
-const idOf = (window, name) => window.state.app.places().find((one) => one.name === name).id;
+const first = ({ app }) => app.messages(app.state.channel)[0].id;
+const idOf = (window, name) => window.app.places().find((one) => one.name === name).id;
 const go = (window, name) => window.press(`work ${idOf(window, name)}`);
 /** The options of a page of the wiki, whose button is there with the mouse over its row. */
 const pageOptions = (text, name) => [async (page) => {
@@ -66,7 +66,7 @@ const STATES = {
     await Promise.all([type(page, "WRONG!").then(() => page.press("Enter", "\r")), window.write("WRONG!").then(() => window.key("enter"))]);
   },
   "what a routine asked": [(page) => page.click(LEFT, "terminal"), (window) => window.press("#terminal")],
-  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
+  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
   "a text of the settings that is written": inside("Profile", ["Edit"], ["Edit: About you"]),
   "a question before an action": inside("People", ["@ana", "Remove"], ["@ana", "Remove: Remove"]),
   "what a form asks": inside("Profile", ["Change"], ["Change: Password"]),

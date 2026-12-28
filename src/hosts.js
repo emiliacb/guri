@@ -9,7 +9,7 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
-import { heardPath } from "./outside.js";
+import { heardPath, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
 
@@ -86,7 +86,7 @@ export function createHosts(guri) {
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name);
-    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Agents`, 403);
+    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Team`, 403);
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
@@ -270,14 +270,19 @@ export function hostsPaths(guri) {
 
   return {
     "program/run": {
-      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
-      /** `Program` in gateway.js says what it takes. */
-      run: (program, who) => ask("run", program, who),
+      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?", "own?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
+      /** `Program` in gateway.js says what it takes. The host of a machine where nono ran puts `under` before all that is not `own`. */
+      run: ({ own, under, ...program }, who) => ask("run", own ? program : { ...program, under: underOf(guri) }, who),
     },
     "program/turn": {
       by: "plugin", params: ["command", "listener"], help: "run the program that does a whole turn of a bot, in the host of its turn",
       /** turnInside() in outside.js says what they are. */
       run: (program, who) => ask("turn", program, who),
+    },
+    "program/note": {
+      by: "plugin", params: ["text", "ran"], help: "keep and show what a turn says of the machine of its bot, in the host of its turn",
+      /** `ran` is whether nono runs in it, which the host keeps and gives to its next turns as GURI_NONO=ran. */
+      run: (said, who) => ask("note", said, who),
     },
     "agent/stops": {
       by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?", "removed?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
@@ -315,7 +320,7 @@ export function hostsPaths(guri) {
       /** It must not change during a turn. */
       async run(_, who) {
         if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
-        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Agents.`, commands: "nowhere" };
+        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Team.`, commands: "nowhere" };
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);

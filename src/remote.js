@@ -3,6 +3,7 @@
  * tools: the machine only does the request, with the key in the input of the program that does it, so the key is never in a file or a command of it.
  */
 import { Fatal } from "./db.js";
+import { nodeOf } from "./shell.js";
 
 const INPUT_CHARS = 1_000_000; // of what goes in at once: a service of machines takes a few megabytes
 const ANSWER_CHARS = 10_000_000;
@@ -77,9 +78,9 @@ export async function senderFor(guri, channel, who) {
 
   return async ({ url, headers, body }) => {
     const run = async (command, input) => {
-      const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS }, who);
+      const { output, errors, code, stopped } = await guri.call("program/run", { command, input, seconds: guri.setting("api_seconds", guri.channelPath(channel)), maxChars: ANSWER_CHARS, own: true }, who);
       // A request that took all its time would take it again, and each time is paid. A service of machines can give less than api_seconds.
-      if (code !== 0) throw new (stopped && command[0] === "node" ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
+      if (code !== 0) throw new (stopped && command[3] === "node" ? Fatal : Error)(`the model could not be asked from the machine: ${stopped ? "it took too long" : errors.trim().slice(-300)}`);
       return output;
     };
     // A long conversation goes in by parts to a file that only its user can read, without the key.
@@ -90,9 +91,9 @@ export async function senderFor(guri, channel, who) {
         if (body.codePointAt(end - 1) > 0xffff) end--; // half of a character would arrive as another one
         await run(["/bin/sh", "-c", `umask 077; cat >> ${file}`], body.slice(at, end));
       }
-      return JSON.parse(await run(["node", "-e", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
+      return JSON.parse(await run(nodeOf(SCRIPT), JSON.stringify({ url, headers, file, body: file ? undefined : body })));
     } finally {
-      if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30 }, { ...who, signal: undefined }).catch(() => {});
+      if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30, own: true }, { ...who, signal: undefined }).catch(() => {});
     }
   };
 }
