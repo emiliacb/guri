@@ -215,15 +215,14 @@
 .wiki .text { text-wrap: wrap; } /* the lines break as where they are written, so Edit moves no word */
 @media (pointer: coarse) { .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-.wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.wiki header { display: contents; } /* so its bar stays over the text, and the title does not */
+.wiki header h1 { margin: 0; overflow-wrap: anywhere; }
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 8px 0; }
 .mode[aria-label="Done"] { min-width: 64px; }
 .unsaved { align-self: center; color: var(--warn); font-size: 13px; }
-.wiki header:has(~ :is(.writable, .writing)) { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
 [data-phone] .wiki header h1 { touch-action: manipulation; } /* or two taps make the page bigger */
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
-.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 60px) 64px; }
+.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--over) + var(--top, 0px) + 12px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }
@@ -288,7 +287,6 @@
   .of-pages { --over: 60px; --under: 20px; padding-inline: 14px; }
   .turns { top: 10px; right: 14px; }
   .linked { align-items: center; min-height: 44px; }
-  .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
   .about { min-height: 40px; padding-top: 0; }
   .part .verify { margin-top: -10px; }
   .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
