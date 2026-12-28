@@ -66,7 +66,8 @@ export function pluginPaths(guri, paths) {
     if ((view || plus) && !(allows("owner", by) && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is ${view ? "a view" : "in the + of the field"}, so it needs a role in "by", like "member", and a route, like "GET /${plugin}"`);
     if (shortcut && !COMBINATION.test(shortcut)) throw new Fatal(`${path}, of the plugin ${plugin}, has a "shortcut" that is not a letter with the main key, like "main+shift+u"`);
     if (RESERVED.test(shortcut)) throw new Fatal(`${path}, of the plugin ${plugin}, has the "shortcut" ${shortcut}, which the system or a terminal needs to copy, paste, cut, undo, select all, write or close`);
-    if (view && kind === "pages" && !asked?.list) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki`);
+    const missing = view && kind === "pages" ? ["list", "create", "save", "delete", "mark", "verify"].filter((one) => !asked?.[one]) : [];
+    if (missing.length) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki: ${missing.join(", ")}`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });

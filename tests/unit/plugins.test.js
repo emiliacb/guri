@@ -173,8 +173,8 @@ test("every path says what it does, and a plugin with one that does not is refus
   for (const { path, help, params } of paths) expect([path, /^\S.{5,}/.test(help), Array.isArray(params)]).toEqual([path, true, true]);
   addPlugin(guri.dir, "dice", "", { "dice/roll": "roll" });
   expect(() => guri.readPaths()).toThrow('dice/roll, of the plugin dice, needs a "help"');
-  addPlugin(guri.dir, "dice", "", { "GET /dice": { function: "rolls", by: "member", help: "the dice that were rolled", view: "Dice", kind: "pages" } });
-  expect(() => guri.readPaths()).toThrow('so it needs in "paths" what the screens ask');
+  addPlugin(guri.dir, "dice", "", { "GET /dice": { function: "rolls", by: "member", help: "the dice that were rolled", view: "Dice", kind: "pages", paths: { list: "GET /dice/pages", save: "PATCH /dice/pages" } } });
+  expect(() => guri.readPaths()).toThrow(/so it needs in "paths" .*: create, delete, mark, verify$/);
   close(guri);
 });
 
