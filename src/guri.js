@@ -639,8 +639,9 @@ export class Guri extends Db {
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
-    const channels = Object.fromEntries(Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]));
-    this.saveConfig({ ...before, channels: { ...before.channels, ...channels } }); // with both names until it has the new one, because a private channel that is left without its settings in the middle is open
+    const own = this.settingsWithout(to);
+    const channels = Object.fromEntries(Object.entries(own).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]));
+    this.saveConfig({ ...before, channels: { ...own, ...channels } }); // with both names until it has the new one, because a private channel that is left without its settings in the middle is open
     try {
       this.change("channels", id, by, { name: from.slice(from.lastIndexOf("/") + 1) }, { name }, () => this.moveChannel(from, to));
       this.config = { ...before, channels };
@@ -679,6 +680,16 @@ export class Guri extends Db {
     const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
     const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
+  }
+
+  /** The settings of the channels, without what is left at a path of one that is not there anymore: the next one with that name would get it. */
+  settingsWithout = (path) => Object.fromEntries(Object.entries(this.config.channels).filter(([one]) => !`${one}/`.startsWith(`${path}/`) || this.exists(one)));
+  /** What a new channel does before it is there. Only what makes one private stays, because the owner can write it before there is one, and it must not begin open. */
+  clearSettings(path) {
+    this.readConfig();
+    const own = this.settingsWithout(path);
+    const channels = Object.fromEntries(Object.entries(this.config.channels).filter(([one, settings]) => own[one] || settings?.private).map(([one, settings]) => [one, own[one] ?? { private: true }]));
+    if (JSON.stringify(channels) !== JSON.stringify(this.config.channels)) this.saveConfig(this.config = { ...this.config, channels });
   }
 
   /** @param {Config} config */
@@ -781,6 +792,7 @@ export class Guri extends Db {
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
     if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
+    this.clearSettings(path);
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());
