@@ -1,7 +1,7 @@
 /** The rows of the sidebars: the ones of the channels, the people and the pages, the work of the agents, and what is over them. */
 import { isOver, lasted, plainText } from "guri/ui";
 import { smallField } from "./naming.js";
-import { CORNER, ROW, act, avatar, badge, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, ROW, act, arrow, avatar, badge, col, dot, icon, row, text } from "./elements.js";
 
 const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
@@ -27,7 +27,7 @@ const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
   item.fresh && newsDot(`new in ${item.id}`, { unhovered: true, pin: [8.5, 4, null, null] }),
   row({ pin: [0, 0, 0, null], hovered: true },
     !item.empty && act("more", "What to do with it", optionsOf(item, `more ${item.id}`, side), { key: `more ${item.id}` }),
-    item.more && act("chevron-right", "What is inside", ["unfold", item.id], { key: `turn ${item.id}`, turn: item.unfolded ? 90 : 0, expanded: Boolean(item.unfolded) })));
+    item.more && row({ key: `turn ${item.id}`, w: 24, h: 24, radius: CORNER.small, center: true, group: true, hover: "hover", sinks: true, role: "button", label: "What is inside", expanded: Boolean(item.unfolded), do: ["unfold", item.id] }, arrow(item.unfolded, { size: 15, lit: "text" }))));
 
 /** A field to write a name, in the place of the row that gets it. */
 const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD - 2 : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
@@ -61,7 +61,7 @@ const moreRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: SIDE + 
 
 /** What folds what is archived in a channel, or the rows of a state. */
 const headerRow = (item, how, side) => row({ key: keyOf(item), h: ROW, px: SIDE, gap: 4, radius: CORNER.medium, wide: true, role: "button", label: item.title, expanded: !item.folded, ...ringed(how), do: ["row", item.id, side], group: true },
-  icon("chevron-down", { size: 13, turn: item.folded ? -90 : 0, lit: "text" }), text(item.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), item.folded && text(item.count, { size: 12, weight: 500, color: "quiet", tabular: true, lit: "text", pl: 4 }));
+  arrow(!item.folded, { size: 13, lit: "text" }), text(item.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), item.folded && text(item.count, { size: 12, weight: 500, color: "quiet", tabular: true, lit: "text", pl: 4 }));
 
 /** The channel that has all the list. */
 const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `root ${id}`, h: ROW, pl: 2, pr: 4, radius: CORNER.medium, wide: true, ...(how.current && { fill: "selected" }), ...ringed(how) },

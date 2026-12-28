@@ -81,6 +81,7 @@ if (findProgram()) {
 
   test("a sidebar comes and goes in less than 250 ms, turns around halfway, and is there at once with the keys", async () => {
     const at = async () => (await drawn("Wiki"))[0]?.[0] ?? -Infinity;
+    await ask({ frames: 60 }); // while a part flies to its place a sidebar goes at its pace
     const first = await at();
     /** The mouse on the button, and then the frames that it moves. */
     const toggle = async (says, next, frames) => {
@@ -100,7 +101,7 @@ if (findProgram()) {
     const halfway = await at();
     expect(halfway).toBeLessThan(first - 10);
     await toggle("Show", "Hide", 1);
-    expect(Math.abs(await at() - halfway)).toBeLessThan(60); // it goes on from there
+    expect(Math.abs(await at() - halfway)).toBeLessThan(90); // it goes on from there: a frame at its fastest, and not all the way
     await settle();
     expect(await at()).toBe(first);
     for (const isThere of [false, true]) {

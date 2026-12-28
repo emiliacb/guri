@@ -2,7 +2,7 @@
 use rune::Tx;
 
 use crate::places::{AIR, Group, Places, SPACE, side_name};
-use crate::spring::{FADE, MOVE, SLIDE, Spring};
+use crate::spring::{ARROW, CLOSE, FADE, How, MOVE, OPEN, SLIDE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
     before.map_or(0.0, |before| if group.titled || before.titled { AIR } else { SPACE })
@@ -12,6 +12,9 @@ impl Places {
     /// Where each one goes. The ones `after` a part go with the hand that pulls its border.
     pub fn place(&mut self, now: bool, speed: Option<f32>, after: Option<u64>) {
         let calm = self.calm.get();
+        // What folds and all that it pushes go as one.
+        let folds = |how: How| self.parts.iter().any(|part| part.folding.is_some_and(|one| one.r == how.r) || (part.group.open == (how.r == OPEN.r) && part.fold.to != f32::from(u8::from(!part.group.open))));
+        let pace = if folds(CLOSE) { CLOSE } else if folds(OPEN) { OPEN } else { MOVE };
         for side in 0..2 {
             let (mut y, mut before, mut is_past) = (0.0, None, false);
             for part in self.parts.iter_mut().filter(|part| part.group.side == side) {
@@ -22,16 +25,18 @@ impl Places {
                     part.alpha.x = 0.3;
                     part.alpha.go(1.0, FADE);
                 }
-                part.y.goes(to, MOVE, now || calm || is_past);
+                part.y.goes(to, pace, now || calm || is_past);
                 if let (Some(speed), false) = (speed, is_there) {
                     part.y.v = speed;
                 }
-                part.fold.goes(if part.group.open { 0.0 } else { 1.0 }, MOVE, now || calm);
+                part.fold.goes(if part.group.open { 0.0 } else { 1.0 }, pace, now || calm);
+                part.folding = None;
+                part.up.goes(f32::from(u8::from(part.group.open)), ARROW, now || calm);
                 y = to + part.size();
                 before = Some(part.group.clone());
                 is_past |= after == Some(part.key);
             }
-            self.sides[side].end.goes(y, MOVE, now || calm || is_past);
+            self.sides[side].end.goes(y, pace, now || calm || is_past);
             self.sides[side].tall = y + 12.0;
         }
     }
@@ -40,8 +45,7 @@ impl Places {
         for side in 0..2 {
             let to = self.wants(side);
             let calm = self.calm.get();
-            let how = if self.hand.is_some() || !self.flies.is_empty() { MOVE } else { SLIDE };
-            let box_ = &mut self.sides[side];
+            let how = if self.hand.is_some() || !self.flies.is_empty() { MOVE } else { SLIDE };            let box_ = &mut self.sides[side];
             box_.out.goes(to, how, now || calm);
             if box_.over {
                 box_.give.put(0.0);
@@ -97,7 +101,7 @@ impl Places {
         let (mut on, mut changed) = (self.hand.is_some() || self.pull.is_some(), false);
         changed |= self.hold(dt, tx);
         for part in self.parts.iter_mut().chain(&mut self.gone) {
-            for spring in [&mut part.y, &mut part.press, &mut part.fold, &mut part.alpha, &mut part.head, &mut part.tab] {
+            for spring in [&mut part.y, &mut part.press, &mut part.fold, &mut part.up, &mut part.alpha, &mut part.head, &mut part.tab] {
                 on |= spring.step(dt);
             }
             if let Some((_, _, fade)) = &mut part.left {
@@ -182,9 +186,8 @@ impl Places {
             seen.press.set(part.press.x);
             seen.alpha.set(part.alpha.x);
             seen.head.set(part.head.x);
-            seen.body.set(if part.group.open { 1.0 - part.fold.x } else { 0.0 });
             seen.folded.set(part.fold.x);
-            seen.turn.set(-std::f32::consts::FRAC_PI_2 * part.fold.x);
+            seen.turn.set(std::f32::consts::PI * part.up.x);
             seen.coming.set(part.tab.x);
             seen.coming_at.set([if self.calm.get() { 0.0 } else { 6.0 * (1.0 - (part.tab.x / 0.6).min(1.0)) }, 0.0]);
             seen.left.set(part.left.as_ref().map_or(0.0, |(_, _, fade)| fade.x));

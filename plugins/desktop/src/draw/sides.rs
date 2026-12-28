@@ -94,7 +94,7 @@ impl Drawing<'_> {
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body).clip_y();
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y();
             if let Some(tree) = ui.parts.get(&format!("body {}", part.group.front)) {
                 body = body.child(self.node(tree));
             }
