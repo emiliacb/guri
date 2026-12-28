@@ -50,7 +50,7 @@ test("what scrolls fades only at the side where there is more, as much as what i
   await opens("#sales");
   expect(await fades("#scroll")).toEqual([0, 0]); // the message that stays at its top is not faded
   await scrollTo("#scroll", { top: 300 });
-  expect(await fades("#scroll")).toEqual([0, 24]);
+  expect(await fades("#scroll")).toEqual([0, 0]); // and the field cuts the ones that go below it
 });
 
 test("what comes into view in a row that goes to the side is out of the fade", async () => {
