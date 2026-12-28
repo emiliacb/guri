@@ -188,7 +188,7 @@ export function client(to, token) {
     me.token = (await me.ask("POST /sessions", { name, password, device: "a test" })).token;
     return me;
   };
-  /** @param {number} [after] the id of the last message that it had, as a screen that comes back says it */
+  /** @param {number | string} [after] the id of the last message that it had, maybe with its `at`, as a screen that comes back says it */
   me.listen = async (after) => {
     const stop = new AbortController();
     const response = await fetch(`${base}/events`, { unix, signal: stop.signal, headers: { authorization: `Bearer ${me.token}`, ...(after !== undefined && { "last-event-id": String(after) }) } });

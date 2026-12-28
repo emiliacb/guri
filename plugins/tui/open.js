@@ -60,7 +60,10 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
   /** What the ones that are not in front do: their dots, and what they tell with their name. */
   function putApart(address, { app }) {
     app.look(false); // or what arrives there would be taken as seen
-    Object.assign(app, { onChange: () => screen?.redraw(), onStartOver() {}, onNotify: ({ title, ...one }) => process.stdout.write(alertOf({ ...one, title: `${nameOf(address)}: ${title}` })) });
+    const { state: kept } = app;
+    Object.assign(app, { onChange: () => screen?.redraw(), onStartOver() {}, onArrived({ text, quoted }) {
+      if (kept.draft?.trim() === text) Object.assign(kept, { draft: "", ...(quoted && { quoting: undefined }) }); // it came back, and it had arrived
+    }, onNotify: ({ title, ...one }) => process.stdout.write(alertOf({ ...one, title: `${nameOf(address)}: ${title}` })) });
   }
 
   /** One that does not answer waits until it is opened. */

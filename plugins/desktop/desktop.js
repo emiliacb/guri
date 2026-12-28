@@ -178,8 +178,13 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     if (address === kept.address) chat?.hear({ act: ["told", channel] }, kept.focused);
   }
 
-  /** One that is not in front only says what is new there. */
-  const putApart = (address) => Object.assign(kept.open.get(address)?.app ?? {}, { onChange: changed, onNotify: (one) => tell(address, one) });
+  /** One that is not in front only says what is new there, and takes out of its draft what came back and had arrived. */
+  const putApart = (address) => Object.assign(kept.open.get(address)?.app ?? {}, { onChange: changed, onNotify: (one) => tell(address, one), onArrived({ text, quoted }) {
+    const one = kept.open.get(address);
+    if (one?.draft?.text.trim() !== text) return;
+    delete one.draft;
+    if (quoted) one.app.state.quoting = undefined;
+  } });
 
   /** Gets in with the session that the keychain has. Without one, or if it ended, the person has to log in. */
   async function getIn(address) {

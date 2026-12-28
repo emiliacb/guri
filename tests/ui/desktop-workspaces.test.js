@@ -162,6 +162,24 @@ test("what could not be sent goes back to the draft of its own workspace, and ne
   await go("This computer");
 });
 
+test("what came back and had arrived leaves the draft of a workspace that is not in front, unless it changed", async () => {
+  await sees("kitchen");
+  const [{ address }] = workspaces.list();
+  for (const [now, left] of [["in doubt", ""], ["in doubt and more", "in doubt and more"]]) {
+    await write(now);
+    await go("Office");
+    await sees("garden");
+    await write("in doubt");
+    opened(address).onArrived({ text: "in doubt" });
+    expect(desktop.text("draft")).toBe("in doubt"); // the one of the office
+    await write("");
+    await go("This computer");
+    await sees("kitchen");
+    expect(desktop.text("draft")).toBe(left);
+  }
+  await write("");
+});
+
 test("one that takes its time says at once that it is being opened, and has nowhere to write a password", async () => {
   workspaces.put({ name: "Old laptop", address: silent.url.origin, person: "emilia" });
   await workspaces.session(silent.url.origin).keep("a token");
