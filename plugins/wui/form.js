@@ -1,7 +1,7 @@
 /** The dialogs of the settings: what an option asks for before its change, and what a change answers. */
 import { isLink, saidApart, withoutSpaces } from "/ui.js";
 import { openDialog, plain, questionDialog, wrapped } from "./dialog.js";
-import { element } from "./element.js";
+import { element, say } from "./element.js";
 import { arrow, icon } from "./icon.js";
 
 /** A button that copies a text, and says so for a moment. */
@@ -54,7 +54,10 @@ function fieldNode({ name, title, help, type, value, choices, optional, same, ki
     input.onkeydown = (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) input.form.requestSubmit(); };
   }
   const box = type === "choice" ? element("span", "select", input, arrow(13)) : long ? element("span", "writes", input) : wrapped("ui-input", input);
-  const node = element("ui-field", "", element("ui-field-label", "", title), box, ...(help && !timed ? [element("small", "", help)] : []));
+  const said = () => choices?.[input.selectedIndex]?.help ?? (timed ? "" : help ?? "");
+  const small = element("small", "", said());
+  const node = element("ui-field", "", element("ui-field-label", "", title), box, ...(said() ? [small] : []));
+  input.addEventListener("change", () => say(small, said()));
   const read = () => type === "choice" ? choices[input.selectedIndex].value : timed ? input.value.replace("T", " ") : input.value;
   return { name, same, input, node, read };
 }
