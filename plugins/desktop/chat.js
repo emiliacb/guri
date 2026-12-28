@@ -5,6 +5,7 @@ import { createCenter } from "./center.js";
 import { COLUMN, createColumn, hasRoom, placesRows } from "./column.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree, placeTree } from "./composer.js";
+import { createDraft } from "./draft.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
 import { col, part, row } from "./elements.js";
@@ -44,19 +45,7 @@ const NARROW = 1100; // of the window, below which the right sidebar is over the
  */
 export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, giveBack }) {
   const { state } = app;
-  const field = {
-    text: () => closed ? "" : window.field("draft").text,
-    before: () => window.field("draft").text.slice(0, window.field("draft").before),
-    completes: () => window.hasRubric,
-    set: (words) => closed ? giveBack(words) : window.write("draft", words),
-    /** Puts a word where there was the start of one, or where the cursor is. */
-    replace(typed, word) {
-      if (closed) return giveBack(word);
-      const { text: all, before } = window.field("draft");
-      const start = all.slice(0, before - typed.length) + (/^@.*\S$/.test(word) ? `${word} ` : word);
-      window.write("draft", start + all.slice(before), start.length);
-    },
-  };
+  const field = createDraft({ window, isClosed: () => closed, giveBack });
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();

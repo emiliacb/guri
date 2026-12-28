@@ -24,6 +24,7 @@ import { pressesOf } from "./presses.js";
 import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
+import { createSideWays } from "./side-ways.js";
 import { clean, fit, safe, short } from "./text.js";
 import { createDrawnThread, holdScroll, threadRows } from "./thread.js";
 import { createTitles } from "./titles.js";
@@ -220,25 +221,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     redraw();
   }
 
-  /** What sidebarRows() needs of this screen. */
-  function sideWays(where) {
-    return {
-      small: line, colorOf: app.colorOf, now: app.now(), place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
-      only: (agent) => { state.only = agent; },
-      adds: (id) => navigation.parts.options(id).flat().find(({ is }) => is === "create")?.run,
-      seek: navigation.seek,
-      grow: () => { navigation.grow(); redraw(); },
-      home: navigation.home,
-      does: (row) => ({
-        open: () => navigation.click(where, row.id),
-        menu: () => navigation.menu(where, row.id),
-        unfold: () => navigation.unfold(where, row.id),
-        settings: () => settings.open(),
-        stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, row, part: row.of } }),
-      }),
-    };
-  }
+  const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
   /** What a click on the name of a key does. */
   function press(key) {

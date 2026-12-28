@@ -3,7 +3,6 @@ import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
-import { withOpened } from "./opened.js";
 import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
@@ -14,6 +13,7 @@ import { NOBODY, createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
+import { createUnfolding } from "./unfolding.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen, pagesPath } from "./links.js";
 import { isAgent } from "./who.js";
@@ -55,8 +55,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
-  let picked; // the id of what withOpened() gives, selected with the arrows
-  const unfolded = new Set(); // the ones of withOpened() that show what they opened
+  const opened = createUnfolding({ app, field, cards, go });
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   let titled; // the field of another name over the conversation, in a UI that has no one of its own
@@ -181,7 +180,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     above?.leave();
     sides.close();
     center.rest();
-    picked = undefined;
+    opened.rest();
     drawer.chosen = 0;
   }
 
@@ -232,36 +231,6 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   // ─── What the keys do with the text ────────────────────────────────────────────────────────────
 
-  function turnOpened(id) {
-    if (!unfolded.delete(id)) unfolded.add(id);
-    else if (String(picked).startsWith(`${id} `)) picked = id;
-  }
-
-  function pressOpened({ id, channel }) {
-    if (channel === undefined) turnOpened(id);
-    else go(channel);
-  }
-
-  /** Right opens the chosen one in its place, and Left closes it. */
-  function turnPicked(key) {
-    const one = state.channel === null || field.text() ? undefined : byId(cards(), picked);
-    if (one?.open !== { left: true, right: false }[key]) return false;
-    turnOpened(one.id);
-    return true;
-  }
-
-  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
-  function pressCard(key) {
-    if (state.channel === null) return false;
-    const shown = cards();
-    const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
-    if (key === "enter" && shown[at].channel === undefined) return turnPicked(shown[at].open ? "left" : "right");
-    picked = { up: at < 0 ? shown.at(-1) : shown[Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
-    if (key === "enter") pressOpened(shown[at]);
-    return ["up", "down", "enter"].includes(key);
-  }
-
   /** What a key does in the words that fit. False if it is for the text. */
   function pressWord(key) {
     const { items, whole } = words();
@@ -311,7 +280,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function pressText(key) {
     if (key === "backspace" && erase()) return true;
     const { choosing } = words();
-    if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && picked === undefined && takeLast()) || pressCard(key)) return true;
+    if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && opened.picked() === undefined && takeLast()) || opened.press(key)) return true;
     drawer.hidden = !choosing && Boolean(STEP[key]); // a command from the history must not catch the next arrow
     drawer.chosen = 0;
     return false;
@@ -376,8 +345,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       telling.leave();
       return true;
     }
-    if (inText && picked === undefined && quoting.now()) quoting.leave();
-    else if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    if (inText && opened.picked() === undefined && quoting.now()) quoting.leave();
+    else if (inText && opened.picked() === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
     release();
     drawer.hidden = true;
     return true;
@@ -428,7 +397,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
-      if (turnPicked(key)) return true;
+      if (opened.turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
       sides.enter(key === "left" && sides.column()?.isBeside ? "column" : key);
@@ -560,9 +529,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** A click on what opened() gives: it goes to the channel of one that has it, and opens or closes the others in their place. */
     pressOpened(one) {
       release();
-      pressOpened(one);
+      opened.enter(one);
     },
-    turnOpened,
+    turnOpened: opened.turn,
     /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
     turnColumn() {
       if (center.goesBack() && state.isNarrow) return center.back();
@@ -617,9 +586,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     connect: secrets.connect,
     cancel: secrets.cancel,
     done: () => done?.text,
-    picked: () => picked,
+    picked: opened.picked,
     /** What withOpened() says of what threadOf() gives. */
-    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name, app.now()),
+    opened: opened.within,
     /** What is over the field while no conversation is open. */
     greeting: "What are we working on?",
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */

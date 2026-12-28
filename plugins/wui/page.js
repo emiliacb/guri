@@ -1,6 +1,6 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
 import { EMBEDS, LINKS, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
-import { addressOf, createAddress } from "./address.js";
+import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
@@ -9,6 +9,7 @@ import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createDraft } from "./draft.js";
 import { createFoot } from "./foot.js";
+import { createFollowing } from "./following.js";
 import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, capital, element, named } from "./element.js";
@@ -118,7 +119,6 @@ function openChat(app) {
   let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
-  let shown; // the address of what is on the screen, and its `channel` and `center`
 
   const field = createDraft(area);
   const selected = followSelected(field);
@@ -252,17 +252,11 @@ function openChat(app) {
     return true;
   }
 
-  /** Of the view in the center, or else of the conversation. */
-  function wanted() {
-    const { path, inside, id = inside } = state.center?.path ? state.center : navigation.center.beside() ? state.beside : {};
-    return path ? [path.replace("GET /", ""), ...(id === undefined ? [] : [encodeURIComponent(id)])].join("/") : addressOf(app.placeName(state.channel));
-  }
-
   /** Goes back to the conversation from a page or a view. */
   function leave() {
     if (page.hidden && !state.center?.path) return;
     if (state.center?.path) state.center = undefined;
-    if (address.here() !== wanted()) address.show(wanted());
+    following.leave();
     redraw();
   }
 
@@ -271,38 +265,6 @@ function openChat(app) {
     navigation.home();
     sides.close();
     leave();
-  }
-
-  /** What is on the screen and the address say the same: the one that changed since the last time changes the other. */
-  function followAddress() {
-    const here = address.here();
-    const viewAt = (name) => app.views().find(({ path }) => path === `GET /${name}`);
-    const pathAt = (name) => viewAt(name)?.path ?? (navigation.parts.places().links.includes(name) ? name : undefined);
-    let lost = false;
-    if (here !== shown?.address) {
-      const [, list, row] = here.match(/^([^/@]+)\/([^/]+)$/) ?? [];
-      const path = pathAt(here);
-      const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
-      const beside = row && viewAt(list)?.kind !== "pages" ? viewAt(list)?.path : undefined;
-      lost = Boolean(here) && !path && !beside && id === null;
-      if (beside) {
-        const { items, loaded } = app.view(beside, true);
-        if (!loaded) return void (state.center = { path: beside }); // the address stays until its rows are here
-        const one = items.find((item) => String(item.id) === decodeURIComponent(row));
-        if (one?.beside || one?.actions[0]?.folds) navigation.center.openRow(beside, one);
-        else state.center = { path: beside };
-      } else if (path) {
-        state.beside = undefined;
-        navigation.center.open(path);
-      }
-      else if (!shown) state.channel = id; // the page was loaded again: the one that was kept is only for what closes a page or a view
-      else if (id !== state.channel || state.center || state.beside) navigation.open(id);
-      if (lost) state.notice = "There is nothing at that address, or you cannot read it";
-    } else if (state.center?.path && !pathAt(state.center.path.replace("GET /", ""))) state.center = undefined;
-    const now = { address: wanted(), channel: state.channel, center: state.center && [state.center.path, state.center.inside].join() };
-    const renamed = shown && now.channel === shown.channel && now.center === shown.center;
-    if (now.address !== here) address.show(now.address, lost || renamed);
-    shown = now;
   }
 
   /** Takes back a message that nobody read, to write it again or to forget it. */
@@ -334,6 +296,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
+  const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
@@ -429,7 +392,7 @@ function openChat(app) {
   function draw() {
     const { name, of } = address.at();
     const full = pages[name];
-    if (!full) followAddress();
+    if (!full) following.follow();
     const changes = page.hidden === Boolean(full);
     app.look(!full && !state.center && !document.hidden && document.hasFocus());
     const hadKeys = document.activeElement !== document.body;

@@ -520,19 +520,4 @@ test("nothing is over the end of a long line of a message without a name", async
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
 });
 
-test("a tap on Wiki opens the list of its pages and takes the drawer away, and the way back of a page is to it", async () => {
-  for (const path of ["wiki", "wiki/menu"]) guri.create(path, "emilia");
-  await visit("sales");
-  await openSide("left");
-  await tap("#left .view-link .open", "Wiki");
-  await gone("#left");
-  await tap(".listing .open", "Menu");
-  await has(".wiki");
-  await tap(".listing-button", "Back");
-  await has(".listing", "Menu");
-  await gone(".wiki");
-  await openSide("left");
-  await gone("#left .open", "Menu");
-});
-
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

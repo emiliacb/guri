@@ -5,13 +5,15 @@
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
-import { doingOf, isOver } from "./jobs.js";
+import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { createLog } from "./log.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
-import { offerOf, threadOf, when } from "./thread.js";
-import { actionsOf, byId, capital, channelIn, givenBy, line, nested, pageOf, readView, viewOf } from "./view.js";
+import { aboutOf, textOf } from "./page-text.js";
+import { profileOf } from "./profile.js";
+import { offerOf, threadOf } from "./thread.js";
+import { actionsOf, byId, capital, channelIn, givenBy, line, nested, pageOf, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -28,14 +30,6 @@ export const ADDS = "adds"; // the one of what a list makes, which is over it
 
 /** How the text of a page is seen: as it is written, with its marks only where the cursor is, or as it is read. */
 export const MODES = [{ name: "source", title: "Source" }, { name: "live", title: "Live preview" }, { name: "preview", title: "Preview" }];
-
-/** What is said below the text of a page: who edited it last, and who verified it after. */
-function aboutOf({ changed, verified }) {
-  if (!changed) return "";
-  const [edited, checked] = [changed, verified].map((one) => one && `by ${one.by}, ${when(one.at)}`);
-  const isSame = verified?.at === changed.at && verified.by === changed.by;
-  return [isSame ? `Edited and verified ${checked}` : `Edited ${edited}`, !isSame && checked && `Verified ${checked}`, verified?.until < Date.now() && "Verification expired"].filter(Boolean).join(" · ");
-}
 
 /**
  * @typedef {{ id: string | number, column?: number | "bar", message?: any, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses
@@ -162,14 +156,6 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     Object.assign(state, { center: { profile: name }, notice: "" });
   }
 
-  function profileShown(name) {
-    const { model, profile, picture } = app.agents().find((one) => one.name === name) ?? {};
-    const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
-    const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
-    const doing = doingOf(app.places(), name, state.person);
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
-  }
-
   /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
   const setPicture = (name, data = "-") => app.call("PATCH /agents/:name", { name, picture: data }).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
 
@@ -260,7 +246,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
-      const text = textOf(path, page);
+      const text = textOf(app, path, page);
       const half = state.half?.[text.id];
       const outline = outlineOf(half?.written ?? text.content.text);
       return [{ pages, page: { ...page, ...(half && !showsHalf && { body: { ...page.body, text: half.written } }), about: aboutOf(page), isUnsaved: Boolean(half), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
@@ -270,7 +256,7 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
     if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
-    if (state.center?.profile) return profileShown(state.center.profile);
+    if (state.center?.profile) return profileOf(app, state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
     const open = column();
@@ -283,16 +269,6 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
     const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;
     return { path, kind, title: title || app.views().find((one) => one.path === path)?.title || "", ...what, note: error || note, failed: Boolean(error) };
-  }
-
-  /** The text of a page, as a message that anybody can change: what saves it is another path, and there is something to change before it is written. */
-  function textOf(path, { channel, title, body: { text, images, from }, changed }) {
-    const input = { channel: channel ?? undefined };
-    return {
-      id: `page ${channel}`, channel, title, author: changed?.by ?? state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
-      save: (now, over) => app.call(`${path.replace("GET", "PATCH")}/pages`, { ...input, text: now, from: over }),
-      last: async () => textOf(path, readView(await app.call(path, input)).page),
-    };
   }
 
   /** To what is between [[ and ]], from a page or from a message. A page that is not there is created. */
