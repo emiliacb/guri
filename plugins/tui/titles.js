@@ -52,7 +52,7 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
   const style = isAlone && chosen ? 7 : 90;
   const pointed = chosen ?? (isCurrent(main.id) ? main : undefined);
   const end = [
-    ...(folded && main.count ? [{ text: String(main.count) }] : []),
+    ...(titled && folded && main.count ? [{ text: String(main.count) }] : []),
     ...(pointed && isAlone ? [{ text: OPTIONS, run: does(pointed).menu }] : []),
     ...(adds ? [{ text: "+", run: adds }] : []),
     ...(main.folded === undefined ? [] : [{ text: arrowOf(!folded) }]),

@@ -35,7 +35,6 @@ const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
 /** A field to write a name, in the place of the row that gets it. */
 const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD - 2 : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
 
-/** The icon of a row. One inside another has none, and one of a view has a dot. */
 function leadOf(app, item) {
   const { icon: own, depth, name } = item;
   if (depth) return undefined;
