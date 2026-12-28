@@ -110,9 +110,14 @@ button.setting > .icon { color: var(--quiet); }
 .map .side:last-child .node::before { right: calc(100% + 16px); }
 .map .side .node:first-child::before { top: 50%; }
 .map .side .node:last-child::before { bottom: 50%; }
-.map .state { font-size: 13px; color: var(--quiet); }
+.map .box-head { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.map .box-head > :is(b, span) { display: block; }
+.map .node:not(.open) .more { display: none; }
+.map .node .settings { border: 0; background: none; }
+.map .node .setting { flex-wrap: wrap; gap: 8px; padding: 8px 0 0; }
+.map .state, .map .box-head .more { font-size: 13px; color: var(--quiet); }
 .map .off .state { color: var(--bad); }
-.map .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+.map .box-head .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
 @media (max-width: 700px) {
   .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .map .middle { order: -1; }
