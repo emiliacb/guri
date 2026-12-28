@@ -73,7 +73,7 @@ test("a computer that hangs has a row with no meters, and the others keep theirs
   await runs(guri, "true");
   await runs(guri, "true", { bot: "helper" });
   const program = join(there.root, "bin", "hangs-once");
-  writeFileSync(program, `#!/bin/bash\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
+  writeFileSync(program, `#!/bin/bash\n[ "$1" = info ] && exit 0\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
   chmodSync(program, 0o755);
   guri.config.plugins.containers.program = program;
   await readMachines(guri);

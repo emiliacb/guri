@@ -1,11 +1,13 @@
 /** Choosing where what a person asks for runs, next to where they write, in the page, on a phone and in the terminal. What runs is in tests/unit/hosts.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readMachines } from "../../src/rows.js";
 import { createBrowser } from "../browser.js";
 import { addPlugin, chatWith, createData, createGateway, provider, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const dir = createData();
-addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "", code: 0 }); export const place = () => ({ text: "far", commands: "far away" });', {
+addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "", code: 0 }); export const place = () => ({ text: "far", commands: "far away" }); export const missing = () => globalThis.farGone ? "it is gone" : "";', {
+  "host/far/missing": { function: "missing", help: "why far cannot be used", when: "far" },
   "host/far/run": { function: "run", title: "Far server", help: "run it far", when: "far" }, "host/far/place": { function: "place", help: "how far is", when: "far" },
   "host/shut/run": { function: "run", title: "Shut server", help: "without a key", when: "far", key: { name: "shut-key", title: "key of shut" } }, "host/shut/place": { function: "place", help: "where it is", when: "far" },
 });
@@ -192,4 +194,23 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("\x1b");
   setFar(undefined);
   await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
+}, 60_000);
+
+test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
+  await cdp("Emulation.clearDeviceMetricsOverride"); // on a phone Enter writes a line
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  setFar({});
+  await click("#where .host");
+  await click(".menu .item", "Far server");
+  await runsIn("Far server");
+  globalThis.farGone = true;
+  guri.keys["shut-key"] = "a key"; // Auto then has another place to take
+  await readMachines(guri);
+  await named("Far server cannot be used now");
+  await write("three");
+  await wrote("three", "shut");
+  await has("body", "Far server cannot be used now, so this is Auto again");
+  globalThis.farGone = false;
+  delete guri.keys["shut-key"];
+  await readMachines(guri);
 }, 60_000);
