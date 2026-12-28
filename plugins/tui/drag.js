@@ -58,8 +58,9 @@ export function createDrag({ navigation }) {
         dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
         return;
       }
-      const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? below.index : undefined;
-      const index = taken.where === "center" ? taken.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === taken.id); // Favorites can have opened over it
+      const indexOf = (one) => taken.where === "center" ? one.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === one.id); // Favorites can have come over it
+      const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? indexOf(below) : undefined;
+      const index = indexOf(taken);
       dragged = { ...taken, index, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
     },
     /** The end of a part goes some rows down, or up. */
