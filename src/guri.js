@@ -917,7 +917,7 @@ export class Guri extends Db {
     if (this.holdsPages(path)) throw new Fatal(`there is no channel #${path}`, 404);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
-    if (quote) quote = this.quotes.check(quote, channel);
+    if (quote) quote = this.quotes.check(quote, channel, author);
     const woken = this.wakes(text, path, author, quote);
     this.needAccounts(author, woken);
     const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);

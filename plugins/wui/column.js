@@ -18,7 +18,7 @@ export function createColumn({ conversation, name }) {
     /** What is beside it goes to its new place at once. If it `moves` it slides there with it, from where it is seen if it was still moving. */
     show(is, moves) {
       if (is !== node.inert) return;
-      const go = moves ? glide(beside(), 200) : undefined;
+      const go = moves && document.documentElement.dataset.by !== "keys" ? glide(beside(), 200) : undefined;
       node.inert = !is;
       conversation.classList.toggle("columned", Boolean(conversation.querySelector(":scope > .column:not([inert])")));
       if (go) {

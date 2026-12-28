@@ -109,8 +109,6 @@ CREATE TABLE IF NOT EXISTS agents (
   away TEXT,
   -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
   told INTEGER,
-  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
-  times TEXT NOT NULL DEFAULT '[]',
   -- Only for a person, in a sealed database. JSON: {"pub": "...", "sig": "...", "priv": "...", "rec": "..."}, their X25519 pair. `sig`
   -- is the stamp of the public key, made with the key of the gateway. The private key is sealed with the key that their password
   -- gives, the same one of subscriptions, and in `rec` with their recovery code, which is never kept. The owner also has `gate`, the

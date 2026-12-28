@@ -126,3 +126,13 @@ test.skipIf(!findProgram())("Enter in How often goes on to who does it", async (
   await until(async () => focused((await ask({ tree: true })).tree) === "choice 3");
   await key("escape");
 });
+
+test.skipIf(!findProgram())("a narrow window has the name of the view over its list, also after a channel", async () => {
+  await desktop.ask({ do: "size", x: 760, y: 700 });
+  await until(() => desktop.app.state.isNarrow);
+  await desktop.press("Wiki");
+  const header = () => JSON.stringify(desktop.nodes().find((node) => node.key === "header"));
+  await until(() => desktop.app.state.center?.path);
+  await until(() => header().includes('"Wiki"'), header);
+  expect(header()).not.toInclude("Rename");
+});
