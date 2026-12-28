@@ -596,7 +596,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     },
     /** Hides the column, and the keys leave it too. */
     closeColumn() {
-      side = undefined;
+      this.close();
       if (state.isNarrow) state.showsColumn = false;
       else state.hidesColumn = true;
       return true;

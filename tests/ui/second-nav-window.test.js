@@ -24,8 +24,12 @@ test.skipIf(!findProgram())("the columns of the window have their buttons, an ed
   await wants("titles");
   await window.press("listing");
   await wants("column", false);
+  await window.press("Wiki"); // where no page is open the button is there too
+  await wants("titles", false);
   await window.press("listing");
   await wants("column");
+  await window.press("Lisbon trip");
+  await wants("titles");
   await Bun.sleep(600); // or it would be the second click of the last one
   await window.ask({ do: "move", x: 496, y: 400 });
   await window.ask({ do: "down", x: 496, y: 400 });

@@ -1,5 +1,5 @@
 /** The column at the left of what is in the center: the filters of a board, or the places around what is open. */
-import { CORNER, FLOATING, SPACE, col, edge, icon, iconButton, row, text } from "./elements.js";
+import { CORNER, FLOATING, SPACE, col, edge, iconButton, row } from "./elements.js";
 import { bodyOf } from "./sides.js";
 
 const COLUMN = 248; // of the filters
@@ -33,20 +33,19 @@ export function createColumn() {
 }
 
 /** What shows and hides the places, in the corner of what they are beside. */
-export const listingButton = ({ title }, isOpen) => {
-  const label = `${isOpen ? "Hide" : "Show"} the list of ${title}`;
-  return row({ key: "listing corner", pin: [8, null, null, 15], pad: 4, radius: CORNER.medium, fill: "back" }, iconButton("tree", label, ["column"], { key: "listing", help: label, expanded: isOpen, color: isOpen ? "text" : "quiet" }));
+export const listingButton = ({ title, isSeen }) => {
+  const label = `${isSeen ? "Hide" : "Show"} the list of ${title}`;
+  return row({ key: "listing corner", pin: [8, null, null, 15], pad: 4, radius: CORNER.medium, fill: "back" }, iconButton("tree", label, ["column"], { key: "listing", help: label, expanded: isSeen, color: isSeen ? "text" : "quiet" }));
 };
 
-/** The places where they have no room, below their button. A click out of them closes them. */
-export const listingMenu = (room, inside) => [
-  col({ key: "out of the listing", pin: [0, 0, 0, 0], rest: ["column"] }),
-  col({ key: "listing menu", pin: [44, null, null, 19], w: Math.min(300, room - 38), pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu" }, col({ key: "column list", scroll: "y", maxh: 420, shrink: true, wide: true }, inside)),
-];
-
-/** What shows and hides the one of the filters, in the header. */
-export const columnButton = (key, { title, image, isOpen, isShort, label = title, action, ...props }, before, after) => row({ key, h: 32, px: 10, gap: 8, radius: CORNER.medium, group: true, hover: isOpen ? "selected" : "hover", ...(isOpen && { fill: "selected" }), role: "button", label, expanded: isOpen, do: action, ...props }, before,
-  icon(image, { size: 16, color: isOpen ? "text" : "quiet", lit: "text" }), !isShort && text(title, { color: isOpen ? "text" : "quiet", lit: "text" }), after);
+/** The places where they have no room, below their button. A click out of them closes them. @param {(width: number) => any[]} inside */
+export function listingMenu(room, inside) {
+  const w = Math.min(300, room - 38);
+  return [
+    col({ key: "out of the listing", pin: [0, 0, 0, 0], rest: ["column"] }),
+    col({ key: "listing menu", pin: [44, null, null, 19], w, pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu" }, col({ key: "column list", scroll: "y", maxh: 420, shrink: true, wide: true }, inside(w))),
+  ];
+}
 
 /** The rows of the places around what is open. @param {any} list what navigation.sidebar() says of the column */
 export const placesRows = (app, shift, list, width) => list.groups.map((group) => col({ gap: SPACE, wide: true, ...shift.under([group.front]), key: `places ${group.front}` }, bodyOf(app, shift, group, list, "column", width)));
