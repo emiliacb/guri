@@ -63,7 +63,7 @@ export const placeOf = (page, selector, text) => until(() => page.value(`(() => 
   const node = [...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}));
   if (!node) return;
   const { x, y, width, height } = node.getBoundingClientRect();
-  const at = { x: x + width / 2, y: y + height / 2 };
+  const at = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
   const top = document.elementFromPoint(at.x, at.y);
   return top && (top.contains(node) || node.contains(top)) ? at : undefined;
 })()`), `the mouse gets to ${selector} ${text}`);

@@ -16,9 +16,9 @@ function crumbs(app, name, renames, field) {
     const said = titleOf(app.views(), path);
     const isPage = said !== path;
     const sign = i || isPage ? undefined : name.startsWith("@") ? [col({ pt: 2 }, avatar(app, part)), row({ w: 8 })] : text("#", { pt: 2, color: "quiet", size: 15, weight: last ? 600 : 400, track: -0.01 });
-    const slash = i > 0 && text("/", { color: "quiet", size: 15, track: -0.01, pl: 8, pr: 8 });
+    const slash = i > 0 && row({ w: 21, center: true }, text("/", { color: "quiet", size: 15, track: -0.01 }));
     if (last && field) return [slash, sign, field];
-    const shown = text(isPage ? said : i ? part : part.slice(1), { pt: 2, size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
+    const shown = text(isPage ? said : i ? part : part.slice(1), { pt: 2, size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
     const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, do: ["go", place.id] };
     return [slash, row({ h: 32, px: 6, radius: CORNER.medium, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
