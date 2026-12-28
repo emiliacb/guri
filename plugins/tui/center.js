@@ -35,9 +35,9 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
-const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+const profileLines = ({ name, called, role, about, does, doing, idle }, width, on) => [{ rows: [
   rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
-  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(called), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
   rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
   ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
