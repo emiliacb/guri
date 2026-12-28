@@ -126,10 +126,10 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   const dir = createData();
   addPlugin(dir, "peek", "export const peek = ({ path, input }, { call }) => { globalThis.callOfPeek = call; return call(path, input); }; export const own = (_, who) => who; export const before = (input, { call }) => call(input.again ?? \"agent/place\", input);", {
     about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "agent/wake"] },
-    "POST /peek": { function: "peek", help: "asks", by: "person", params: ["path", "input?"] },
+    "POST /peek": { function: "peek", help: "asks", by: "member", params: ["path", "input?"] },
     "peek/own": { function: "own", help: "says who asked" },
     "GET /health": "peek",
-    "PUT /plugins/:name": { function: "before", by: "person" }, // only of the owner without this
+    "PUT /plugins/:name": { function: "before", by: "member" }, // only of the owner without this
     "agent/place": "before",
     "DELETE /agents/:name/password": "before",
   });
@@ -169,8 +169,8 @@ test("a plugin has only its own secrets, settings and login, and a pass that las
   const code = "export const peek = async ({ path, input, last }, { call }) => { const { text } = last ? await call('pass/keep') : {}; globalThis.keptOfPeek = (...what) => call(...what, text); return call(path, input, text); }; export const page = () => new Response('<p>hi', { status: 418, headers: { 'content-type': 'text/html', 'x-more': 'yes' } });";
   const uses = ["GET /messages", "secret/read", "secret/save", "config/save", "login/open", "login/link", "pass/keep"];
   for (const name of ["peek", "other"]) addPlugin(dir, name, code.replaceAll("peek =", `${name} =`), {
-    about: { uses }, [`POST /${name}`]: { function: name, help: "asks", by: "person", params: ["path", "input?", "last?"] }, [`GET /${name}/page`]: { function: "page", help: "a page", by: "guest" },
-    [`POST /logins/${name}`]: { function: name, help: "logs in", by: "guest", login: name },
+    about: { uses }, [`POST /${name}`]: { function: name, help: "asks", by: "member", params: ["path", "input?", "last?"] }, [`GET /${name}/page`]: { function: "page", help: "a page", by: "anyone" },
+    [`POST /logins/${name}`]: { function: name, help: "logs in", by: "anyone", login: name },
   });
   const guri = createGateway(dir);
   guris.push(guri);
@@ -199,7 +199,7 @@ test("a plugin never gets the key or the way to log in of another one, also if i
   const dir = createData();
   const far = { name: "far-key", title: "Far", url: "https://example.com", env: "FAR_KEY" };
   addPlugin(dir, "far", "export const ask = (_, { key }) => ({ key }); export const enter = () => {};", {
-    about: { uses: [] }, "far/ask": { function: "ask", help: "asks", key: far, secrets: ["FAR_SECRET"] }, "POST /logins/far": { function: "enter", help: "logs in", by: "guest", login: "Far" },
+    about: { uses: [] }, "far/ask": { function: "ask", help: "asks", key: far, secrets: ["FAR_SECRET"] }, "POST /logins/far": { function: "enter", help: "logs in", by: "anyone", login: "Far" },
   });
   const guri = openGuri(dir);
   guris.push(guri);
