@@ -1,52 +1,25 @@
-/** The field to go to a channel or to a private conversation, or to create one, with what fits below. */
-import { NOWHERE, marked } from "/ui.js";
-import { avatar } from "./avatar.js";
-import { createCommand } from "./command.js";
+/** Where to go to a channel or to a private conversation, or to create one: in Search, or in a popup next to what asked for it. */
+import { NOWHERE } from "/ui.js";
 import { element } from "./element.js";
-import { icon } from "./icon.js";
+import { createFinder } from "./finder.js";
 import "./sdk.js";
-
-/** What says which one it is now, and in the others keeps its room. */
-function tick(checked) {
-  const mark = icon("check", { size: 15 });
-  mark.style.visibility = checked ? "" : "hidden";
-  return mark;
-}
 
 /**
  * @param {object} options
  * @param {any} options.app
  * @param {any} options.navigation
+ * @param {ReturnType<typeof import("./search.js").createSearch>} options.search
  * @param {(small: { start: string, over?: "place" | "host" }) => Element} options.anchor where it goes when nothing was pressed
  * @param {() => void} options.close
  */
-export function createPlaces({ app, navigation, anchor, close }) {
-  const problem = Object.assign(element("p", "problem"), { role: "alert" });
-  const command = createCommand(navigation, {
-    placeholder: "Search…", label: "Search",
-    make({ title, place, header, checked, icon: own }) {
-      if (header) return element("h2", "", title);
-      const mark = checked !== undefined ? tick(checked) : place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
-      return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^[@#]/, "")), element("small"));
-    },
-    update(node, { title, help, header, marks, id, writes }) {
-      node.classList.toggle("operator", Boolean(writes));
-      node.classList.toggle("operators", id === "filters");
-      if (writes) node.title = help;
-      if (header) return;
-      const put = (where, text) => where.replaceChildren(...marked(text, marks).map(([part, isMarked]) => isMarked ? element("mark", "", part) : part));
-      if (marks) put(node.children[1], title);
-      put(node.lastElementChild, help);
-    },
-  }, problem);
-  const about = element("p", "explains");
-  command.node.append(about);
-  const content = element("ui-popover-content", "popup places", command.node);
-  const input = command.node.querySelector("input");
+export function createPlaces({ app, navigation, search, anchor, close }) {
+  const finder = createFinder(app, navigation);
+  const { input, seek } = finder;
+  const content = element("ui-popover-content", "popup places", finder.node);
   const { ariaLabel: label, placeholder } = input;
-  const seek = input.closest(".seek");
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
+  let shown; // search or popup
   let from;
   let named; // the chooser whose name is written in its place
 
@@ -66,15 +39,39 @@ export function createPlaces({ app, navigation, anchor, close }) {
     named?.setAttribute("aria-expanded", "true");
   }
 
+  content.setAttribute("align", "start");
+  content.setAttribute("side-offset", "4");
   content.setAttribute("initial-focus", "none");
   content.setAttribute("final-focus", "none");
   document.body.append(popover);
-  const list = command.node.querySelector(".options"); // when it gets its size, or another one, the chosen one is still seen
-  new ResizeObserver(() => list.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" })).observe(list);
   input.addEventListener("input", locate);
   seek.addEventListener("click", ({ target }) => { if (named && target !== input) navigation.leave(); });
   for (const moves of [window, window.visualViewport]) moves.addEventListener("resize", () => { if (asked) locate(); });
-  popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && navigation.small() === asked) navigation.leave(); });
+  popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && shown === popup && navigation.small() === asked) navigation.leave(); });
+
+  const popup = {
+    open(now, place) {
+      const { missing, heading, hint } = now;
+      const over = place.matches(".chooser") && now.over;
+      content.setAttribute("side", place.matches(".chooser") && app.state.channel !== null ? "top" : "bottom");
+      content.classList.toggle("over", Boolean(over));
+      seek.firstElementChild.hidden = Boolean(over);
+      content.classList.toggle("missing", Boolean(missing));
+      input.ariaInvalid = missing ? "true" : null;
+      input.ariaLabel = missing || now.list ? heading : label;
+      input.placeholder = over === "place" ? NOWHERE : now.list ? hint : placeholder;
+      take(over ? place : undefined);
+      popover.api.open({ anchor: place });
+    },
+    update(now) {
+      finder.update(now);
+      locate();
+    },
+    close() {
+      take();
+      popover.api.close();
+    },
+  };
 
   return {
     /** What it opens from, the next time. */
@@ -83,38 +80,17 @@ export function createPlaces({ app, navigation, anchor, close }) {
       const small = navigation.small();
       const now = small?.place && (!small.list || small.over) ? small : undefined;
 
-      if (now && now !== asked) {
-        const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(now); // a drawer leaves, and it would close with it
-        const { missing, heading, hint } = now;
-        const over = place.matches(".chooser") && now.over;
-        const isWide = !over && place.act === "search";
-        content.classList.toggle("wide", isWide);
-        content.setAttribute("align", isWide ? "end" : "start");
-        content.setAttribute("side", place.matches(".chooser") && app.state.channel !== null ? "top" : "bottom");
-        content.setAttribute("side-offset", String(isWide ? -place.offsetHeight : 4)); // its field goes over what opened it
-        content.classList.toggle("over", Boolean(over));
-        seek.firstElementChild.hidden = Boolean(over);
-        content.classList.toggle("missing", Boolean(missing));
-        input.ariaInvalid = missing ? "true" : null;
-        input.ariaLabel = missing || now.list ? heading : label;
-        input.placeholder = over === "place" ? NOWHERE : now.list ? hint : placeholder;
+      if (now !== asked) {
+        const place = now && (from?.offsetWidth && !from.closest(".drawer") ? from : anchor(now)); // a drawer leaves, and it would close with it
+        const before = shown;
+        shown = !now ? undefined : place === search.node ? search : popup;
         asked = now;
-        take(over ? place : undefined);
-        popover.api.open({ anchor: place });
-      } else if (!now && asked) {
-        asked = undefined;
-        from = undefined;
-        take();
-        popover.api.close();
-        close();
+        if (before !== shown) before?.close();
+        shown?.open(now, place);
+        if (!now) from = undefined;
+        if (!now && before === popup) close();
       }
-      if (!asked) return;
-      about.textContent = asked.about ?? "";
-      about.hidden = !asked.about;
-      problem.textContent = app.state.notice ?? "";
-      problem.hidden = !app.state.notice;
-      command.update(asked);
-      locate();
+      shown?.update(asked);
     },
   };
 }

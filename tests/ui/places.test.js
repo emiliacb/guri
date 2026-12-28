@@ -108,7 +108,7 @@ test("in the terminal a channel gets its name in its row", async () => {
   await terminal.press(ESCAPE);
 });
 
-const drawer = () => browser.value('[...document.querySelectorAll(".option")].map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
+const drawer = () => browser.value('[...document.querySelectorAll(".option")].filter((one) => one.checkVisibility()).map((one) => (one.matches(".chosen, [data-highlighted]") ? ">" : "") + one.innerText.trim()).join()');
 const lists = (text) => until(async () => await drawer() === text, async () => `${text}, and not ${await drawer()}`);
 const erase = () => browser.value('document.activeElement.select()');
 
@@ -134,7 +134,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
   await Bun.sleep(100);
   await isClosed(); // it has no shortcut
-  await browser.clickOn(".find", "Search");
+  await browser.click(".find");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");

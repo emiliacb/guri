@@ -5,7 +5,6 @@ import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { signs } from "./shortcuts.js";
 import { newsDot } from "./news.js";
 
 /**
@@ -14,10 +13,11 @@ import { newsDot } from "./news.js";
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
+ * @param {any} options.search what createSearch() gives
  * @param {HTMLElement[]} options.presses the ones of what is in the center
- * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, redraw: () => void }} options.on
  */
-export function createHeader({ header, goal, app, navigation, presses, on }) {
+export function createHeader({ header, goal, app, navigation, search, presses, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
@@ -27,13 +27,10 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   });
   const more = named(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it");
   more.classList.add("more");
-  const find = named(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
-  find.classList.add("short");
-  const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const naming = createNaming(on.redraw);
   const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
-  header.append(sides[0].press, title, more, about, ...presses, field, element("div", "joined", find, sides[1].press));
+  header.append(sides[0].press, title, more, about, ...presses, element("div", "joined", search.node, sides[1].press));
 
   /** Each part of the name goes to its channel. The last one is the one on the screen, and a click on it writes its name in its place. */
   function names(name, renames, renaming) {
@@ -86,7 +83,6 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
     if (pressed?.act === "side") on.side(pressed.where, pressed);
     else if (pressed?.act === "up") navigation.open(pressed.channel);
     else if (pressed?.act === "rename") rename(state.channel);
-    else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
 
@@ -98,8 +94,6 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   });
 
   return {
-    /** The one of the search that is seen, if there is one. */
-    find: () => [field, find].find((one) => one.offsetWidth),
     rename,
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
@@ -114,7 +108,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
-      field.lastElementChild.textContent = signs(navigation.shortcuts.hintsOf("Anywhere", "search")[0].text.split(" ")[0]);
+      search.hint();
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, text } of sides) {

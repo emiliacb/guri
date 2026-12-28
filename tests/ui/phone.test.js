@@ -492,7 +492,8 @@ test("the filters of a board come in a sheet, and beside its columns on a wide p
 test("the buttons of the sidebars and the three dots are big on a phone, and do not touch each other", async () => {
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
-  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,24", "44,44,22", "44,44,24"]);
+  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,24", "44,44,24"]);
+  expect(await sizes("#header .search")).toEqual(["44,44,22"]);
   const [more, side] = [await boxOf("#header .more"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");
