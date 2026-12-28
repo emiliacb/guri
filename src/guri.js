@@ -751,7 +751,7 @@ export class Guri extends Db {
     if (!inside && !joining && this.people.isGuest(author)) throw this.people.missing(author);
     if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
     const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one) && !(isAdded && one === path)); // the one above, or it would say what is inside
-    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Who made it, or an admin who is in it, can add you`, 403); // an id does not say its name
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Who made it, or an admin who is in it, can add people`, 403); // an id does not say its name
     if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw Object.assign(new Fatal(`you are not in #${path}`, 403), { join: path }); // a screen offers it
     if (!inside) this.addMember(path, author);
