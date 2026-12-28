@@ -54,7 +54,7 @@ test("the right sidebar says that nothing needs the person, and then has each ch
 test("a tab leaves the chats of an agent, and the archived ones are opened, with the keys or with a click", async () => {
   await click("helper", { after: "All" });
   await until(() => !seen().includes("Using bash"));
-  await press(RIGHT, DOWN);
+  await press(RIGHT);
   await chooses("helper");
   await press(LEFT, LEFT);
   await sees("Using bash");
