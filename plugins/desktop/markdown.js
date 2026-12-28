@@ -123,7 +123,7 @@ function blockNode(app, block, key) {
 const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
 
 /** In the middle of what is wider, as wide as a text is read at the most. */
-export const middle = (node) => node && row({ wide: true, center: true }, col({ grow: 1, maxw: WIDEST }, node));
+export const middle = (node) => node && row({ wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, node));
 
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {

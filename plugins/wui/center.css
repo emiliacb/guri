@@ -181,6 +181,7 @@
 .writer .rubric-table:has(> .rubric-bar.rubric-hidden) { position: relative; left: max(0px, (100cqw - 600px) / 2); }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
+.wiki .text { text-wrap: wrap; } /* the lines break as where they are written, so Edit moves no word */
 @media (pointer: coarse) { .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
