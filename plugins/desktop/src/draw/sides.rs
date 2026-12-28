@@ -194,7 +194,8 @@ impl Drawing<'_> {
         } else if is_coming {
             made = made.live_opacity(&part.seen.coming).live_offset(&part.seen.coming_at);
         }
-        self.named(head, made)
+        let side = self.color("side");
+        drag(head, self.named(head, made), self.ui, side, side)
     }
 
     fn icon(&self, head: &Value, size: f32, color: &str) -> El {
