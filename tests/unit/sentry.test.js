@@ -123,7 +123,7 @@ test("one error with its last event, and each session has its own open", async (
   const { title, rows } = await emilia.ask("GET /sentry");
   expect(title).toBe("TypeError: 1 is not a function");
   expect(rows.filter(({ status }) => status === "Where it failed the last time").map((row) => [row.title, row.text])).toEqual([["TypeError", "card is undefined"], ["src/pay.js:42", "return card.token"], ["pages/checkout.js:88", "await charge(order)"]]);
-  expect(rows.filter(({ status }) => status === "What to do").map((row) => row.title)).toEqual(["Ask @guri to solve it", "Resolve it", "Assign it"]);
+  expect(rows.filter(({ status }) => status === "What to do").map((row) => row.title)).toEqual(["Ask guri to solve it", "Resolve it", "Assign it"]);
   expect((await other.ask("GET /sentry")).title).toBe("Errors");
   await press(emilia, rows[0]);
   expect((await emilia.ask("GET /sentry")).title).toBe("Errors");

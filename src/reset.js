@@ -64,7 +64,7 @@ function wipe(guri, owner, agents, copy) {
     guri.sql("DELETE FROM agents WHERE name NOT IN (?, ?)", owner, BOT);
     guri.sql("UPDATE agents SET status = NULL, position = NULL, keys = '{}', key = json_remove(key, '$.was', '$.held'), told = ? WHERE name = ?", message, owner);
     // The row stays, or the channel below would take its name from it.
-    guri.sql("UPDATE agents SET model = ?, profile = NULL, color = NULL, picture = NULL, creator = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
+    guri.sql("UPDATE agents SET model = ?, fullname = NULL, profile = NULL, color = NULL, picture = NULL, creator = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
     guri.sql("INSERT INTO channels (id, path) VALUES (?, ?)", channel, `${BOT}/${owner}`);
     guri.sql("INSERT INTO seen (agent, channel, message) VALUES (?, 0, ?)", owner, last.message);
 

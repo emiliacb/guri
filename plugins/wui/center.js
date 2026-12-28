@@ -62,12 +62,12 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about, does, doing, idle }, app) {
+function drawProfile(node, { name, called, role, about, does, doing, idle }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
   const lines = element("div", "goal-lines");
   drawChats(lines, doing, app);
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
-    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", called), element("p", "quiet", role))),
     element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))),
     element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
@@ -177,7 +177,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
-      if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
+      if (isNew(note, "words", [view.note, view.filters?.on, view.kind === "places" && view.adds])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []),
+        ...(view.kind === "places" ? view.adds : []).map(({ title }) => Object.assign(button("run", "stop button small-button", icon("plus", { size: 14 }), capital(title)), { stop: ADDS })));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of [node, wiki.corner].flatMap((where) => [...where.querySelectorAll(".stop")])) one.classList.toggle("chosen", one.stop === chosen);

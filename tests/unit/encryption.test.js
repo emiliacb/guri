@@ -79,7 +79,7 @@ test("what guri did before, it does with the messages encrypted", async () => {
 
   const { id } = guri.send("@guri forget the astrolabe", { channel: "terminal", author: "emilia" });
   expect(guri.take(id, "emilia")).toBe("@guri forget the astrolabe");
-  expect(guri.find("m.id = ?", id)[0].content).toEqual({});
+  expect(guri.find("m.id = ?", id)[0].content).toEqual({ deleted: true, host: "near" });
   await settle(guri);
 
   const page = (await emilia.ask("POST /wiki/pages", { name: "boats", text: "The sloop has one mast, see [[harbour]]" })).join;
@@ -87,6 +87,12 @@ test("what guri did before, it does with the messages encrypted", async () => {
   await emilia.ask("PATCH /wiki/pages", { channel: page, text: "The ketch has two masts, see [[harbour]]", from });
   expect((await emilia.ask(`GET /wiki?channel=${page}`)).page.body.text).toBe("The ketch has two masts, see [[harbour]]");
   expect(await emilia.ask("GET /wiki/search?q=ketch")).toHaveLength(1);
+  const dinghy = (await emilia.ask("POST /wiki/pages", { name: "dinghy", text: "It has oars" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, "wiki/dinghy": { private: true } } });
+  const oars = (await emilia.ask("POST /wiki/pages", { name: "oars", text: "They are of ash", inside: dinghy })).join;
+  await emilia.ask("DELETE /wiki/pages", { channel: dinghy });
+  expect((await emilia.ask(`GET /wiki?channel=${oars}`)).page.body.text).toBe("They are of ash");
+  expect(guri.locks.rootOf("wiki/oars")).toBe(oars);
 
   const plans = (await emilia.ask("POST /channels", { channel: "terminal/plans" })).join;
   guri.send("the regatta is in May", { channel: plans, author: "emilia" });
@@ -219,21 +225,22 @@ test("a guest who leaves a channel keeps the keys of their private conversations
   expect(guri.isIn("ana", "ana/emilia")).toBe(true);
 });
 
-test("who becomes a guest while a conversation of theirs is closed does, and what they said yes to there does not count after", async () => {
+test("who becomes a guest while a conversation of theirs is closed does, and nothing is heard there while they are one", async () => {
   await invite("bea", "the password of bea");
   const channel = guri.enter("@bea", "ana");
-  for (const author of ["ana", "bea"]) guri.save({ channel, author, content: { hears: "task-finder", on: true } });
-  guri.send("the ropes", { channel, author: "ana" });
+  const { id: heard } = guri.send("the ropes", { channel, author: "ana" });
+  const hear = () => guri.offers.before({ channel, plugin: "task-finder", person: "ana", heard });
   guri.save({ ...guri.find("c.id = ?", channel).at(-1), content: { text: "the ropes", offer: { to: "ana", goal: "g", plugin: "task-finder" } } });
   reopen();
   await emilia.ask("GET /channels");
   expect(guri.find("c.id = ?", channel).at(-1).content.closed).toBeTruthy();
   await emilia.ask("PUT /agents/bea/role", { role: "guest" });
   expect(guri.people.isGuest("bea")).toBe(true);
+  expect(hear).toThrow("only a plugin that hears");
   await emilia.ask("PUT /agents/bea/role", { role: "member" });
+  expect(hear).not.toThrow();
   await ana.ask("GET /channels");
   expect(guri.find("c.id = ?", channel).at(-1).content.offer).toMatchObject({ to: "ana" });
-  expect(guri.offers.of(channel)[0]).toMatchObject({ people: ["ana", "bea"], on: ["ana"] });
 });
 
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {

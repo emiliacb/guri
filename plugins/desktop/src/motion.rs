@@ -2,6 +2,7 @@
 use rune::rune_json::Value;
 use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
+use crate::draw::is;
 use crate::ui::{DRAFT, Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
@@ -20,15 +21,24 @@ pub fn at_once(made: El) -> El {
     made.transition(Transition::none()).child_exit(Transition::none()).child_exit_motion(Anim::INSTANT)
 }
 
-/// How something opens and closes. What the keys open is there at once.
+/// How something opens and closes. What the keys open is there at once, but Search is seen with them too: its box grows out of the field that it opens from, and what is in it only fades.
 pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let grows = |x, y| Transition::scale_anchor(0.97, Vec2::new(x, y));
+    let short = if by_keys { [0.12, 0.08] } else { [0.18, 0.12] };
     let falls = |y| Transition::asymmetric(Transition::offset(0.0, y).combined(Transition::opacity()), Transition::opacity());
     let over = |key| node.get("over").map_or("", |over| string(over, key));
     let name = string(node, "enter");
     let (how, enter, exit) = match name {
         "" => return made.transition(Transition::none()), // or Rune would fade it in
+        "left" => {
+            let away = if less { Transition::opacity() } else { Transition::offset(-number(node.get("w")).unwrap_or(0.0), 0.0).fade_last(0.001) };
+            let how = if is(node, "there") { Transition::asymmetric(Transition::none(), away) } else { away };
+            let curve = if less { Curve::tween(0.15, Easing::Linear) } else { out(0.2) };
+            return made.paint_order(1).transition(how).transition_motion(if by_keys || is(node, "there") { Anim::INSTANT } else { curve.into() }, if by_keys { Anim::INSTANT } else { curve.into() });
+        }
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
+        "search" => (Transition::asymmetric(Transition::opacity(), Transition::scale_anchor(0.94, Vec2::new(1.0, 0.0))), out(short[0]), out(short[1])),
+        "box" => (Transition::scale_anchor(0.94, Vec2::new(1.0, 0.0)), out(short[0]), out(short[1])),
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
         "line" => (falls(-6.0), out(0.15), Curve::Instant),
         "card" => (falls(-6.0), out(0.2), Curve::Instant),
@@ -37,7 +47,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
         _ => (Transition::opacity(), out(0.2), out(0.125)),
     };
     let made = made.transition(if less { Transition::opacity() } else { how });
-    if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
+    if by_keys && !["notice", "search", "box"].contains(&name) { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
 }
 
 /// What changes while it is there: where a line of a list is, how much something is turned or moved to the right, and whether it is seen, which can be while a field has the keys.

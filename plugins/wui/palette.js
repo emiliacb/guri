@@ -26,5 +26,5 @@ export function wear(colors, mine) {
   else localStorage.removeItem(KEPT);
 }
 
-const last = JSON.parse(localStorage.getItem(KEPT) ?? "null") ?? undefined;
-wear(last, last);
+const kept = JSON.parse(localStorage.getItem(KEPT) ?? "null") ?? undefined;
+wear(kept, kept);

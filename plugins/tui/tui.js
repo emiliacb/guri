@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createNavigation, createRetitle, linkText, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, createNavigation, createRetitle, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
@@ -24,6 +24,7 @@ import { pressesOf } from "./presses.js";
 import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
+import { createSideWays } from "./side-ways.js";
 import { clean, fit, safe, short } from "./text.js";
 import { createDrawnThread, holdScroll, threadRows } from "./thread.js";
 import { createTitles } from "./titles.js";
@@ -220,25 +221,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     redraw();
   }
 
-  /** What sidebarRows() needs of this screen. */
-  function sideWays(where) {
-    return {
-      small: line, colorOf: app.colorOf, now: app.now(), place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
-      only: (agent) => { state.only = agent; },
-      adds: (id) => navigation.parts.options(id).flat().find(({ is }) => is === "create")?.run,
-      seek: navigation.seek,
-      grow: () => { navigation.grow(); redraw(); },
-      home: navigation.home,
-      does: (row) => ({
-        open: () => navigation.click(where, row.id),
-        menu: () => navigation.menu(where, row.id),
-        unfold: () => navigation.unfold(where, row.id),
-        settings: () => settings.open(),
-        stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, row, part: row.of } }),
-      }),
-    };
-  }
+  const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
   /** What a click on the name of a key does. */
   function press(key) {
@@ -328,7 +311,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, app.now()) } };
+    const reply = work && { author: work.bot ?? "guri", called: shownName(app, work.bot ?? "guri"), color: work.color, content: { system: work.type === "command", loading: loading(work, app.now()) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const lines = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -348,7 +331,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
-    const visible = view?.kind === "places" && !view.isBeside ? sidebarRows(navigation.sidebar("column", true), "column", room, width + 1, { ...sideWays("column"), isAlone: true }) : view ? centerRows(view, width, room, {
+    const visible = view?.kind === "places" && !view.isBeside && (!view.adds.length || center.naming()) ? sidebarRows(navigation.sidebar("column", true), "column", room, width + 1, { ...sideWays("column"), isAlone: true }) : view ? centerRows(view, width, room, {
       ...does, hasColumn, menu: (id) => { navigation.menu("center", id); redraw(); }, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
@@ -371,7 +354,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
     }
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
-    const header = headerRow(app.places(), state.channel, width, {
+    const header = headerRow(app, state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, column: column && { ...column, isNarrow: state.isNarrow, goesBack: center.goesBack(), turn: () => { navigation.turnColumn(); redraw(); } }, filters: does, views: app.views(), go: navigation.open, rename: app.can("member") ? () => navigation.retitle(state.channel) : undefined, field: small?.title && !small.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });

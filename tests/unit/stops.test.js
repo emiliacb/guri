@@ -61,13 +61,14 @@ test("a computer is copied before it stops, and then it stops", async () => {
 
 test("while the copy fails the computer stays on, three times in all, and its person reads why", async () => {
   const { guri, told, runs, soon, records, stops } = start();
+  await guri.call("PATCH /agents/:name", { name: "guri", fullname: "Guri Rivers" }, { person: "emilia" });
   await runs("true");
   bucket.fail = { kind: "500" };
   const stays = () => boat.requests.filter(({ method, body }) => method === "PATCH" && body.ttlSeconds === 121).length;
   await soon();
   await until(() => stops() === 1, "the stop", 20_000);
   expect(stays()).toBe(2);
-  expect(told).toEqual(["the computer of guri stays on to try again, because its files could not be copied", "the computer of guri stops without a copy of its last files"]);
+  expect(told).toEqual(["the computer of Guri Rivers stays on to try again, because its files could not be copied", "the computer of Guri Rivers stops without a copy of its last files"]);
   expect(records()).toBe(0);
   close(guri);
 }, 30_000);

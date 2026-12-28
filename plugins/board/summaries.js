@@ -20,13 +20,13 @@ function createWriter() {
   const failed = new Map();
   const written = new Map();
 
-  async function run({ channel, opening, key, prompt, model, call, pass }) {
+  async function run({ channel, opening, last, key, prompt, model, call, pass }) {
     try {
       const { content, stop } = await call("model/ask", { model, system: SYSTEM, messages: [{ role: "user", content: prompt }], tools: [], effort: "low", maxTokens: 2000, seconds: 60 }, pass);
       const text = content.filter(({ type }) => type === "text").map((block) => block.text).join(" ").replace(/\s+/g, " ").trim();
       if (stop !== "end_turn" || !text) throw new Error(`the model ended with ${stop}`);
       const summary = { key, text: text.length > ROOM ? `${text.slice(0, ROOM - 1)}…` : text };
-      await call("chat/summary", { opening, ...summary }, pass);
+      await call("chat/summary", { opening, last, ...summary }, pass);
       written.set(channel, { key, at: Date.now() });
     } catch (error) {
       failed.set(channel, { key, at: Date.now() });
@@ -86,7 +86,7 @@ function tell({ model, jobs }, { id, goal, progress: { state, until, needs, resu
   const key = `${last.id}-${Bun.hash(last.content.text).toString(36)}`;
   if (summary?.key === key) return { ...shown, note: summary.text };
   const prompt = JSON.stringify({ goal, message: { from: last.author, text: cut(last.content.text, LONGEST) } });
-  const job = { channel: id, opening, key, prompt, model };
+  const job = { channel: id, opening, last: last.id, key, prompt, model };
   jobs.push({ job, card: { ...shown, note: summary?.text }, shown });
   return shown;
 }

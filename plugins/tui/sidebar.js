@@ -11,10 +11,10 @@ const LOCK = "🔒"; // a private channel
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: number }} Line the rows of one thing, and which of the list it is */
 
-/** The @ of who a private conversation is with has their color. */
+/** The first letter of who a private conversation is with has their color. */
 function painted(style, text, color) {
-  const at = color ? text.indexOf("@") : -1;
-  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, "@") + paint(style, text.slice(at + 1));
+  const at = color ? text.search(/[\p{L}\p{N}]/u) : -1;
+  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, text[at]) + paint(style, text.slice(at + 1));
 }
 
 /** The agent of a chat: its letter over its color. */
@@ -26,13 +26,14 @@ export function face(name, color) {
 /** One row of the list, with its marks at the end, which do something of their own. */
 function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
+  const isAlias = Boolean(apart && row.channel); // another way to a channel
   const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(row.private ? [{ text: LOCK }] : []),
     ...(fresh ? [{ text: NEWS }] : []),
-    ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
-    ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
+    ...((header ? folded && count : shows && !isAlias && count) ? [{ text: String(count) }] : []),
+    ...((!shows || isAlias) && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),

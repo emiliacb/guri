@@ -85,7 +85,7 @@ export function moved(places, id, { side, i, join, link }) {
 /** Whether a part can be a tab with others, which are not a link. */
 export const joins = (id, ids) => [id, ...ids].every(isList);
 
-/** Every spot that a part can go to, from the top of the left to the end of the right. One that `favors`, for its first page, can go with Favorites. */
+/** Every spot that a part can go to, from the top of the left to the end of the right. One that `favors`, for its channel, can go with Favorites. */
 export const spotsFor = (places, id, favors = false) => ["left", "right"].flatMap((side) => {
   const { [side]: rest, links } = without(places, id);
   const count = side === "left" ? links.length : -1;

@@ -76,4 +76,14 @@ test("a row says its whole name only while it is cut", async () => {
   expect([await said("team-2"), await said(long)]).toEqual(["", long]);
 });
 
+test("the button that closes the right sidebar over the conversation is in the line of the agents, with the mouse too", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
+  await click('[aria-label="Show the right sidebar"]');
+  await has(".drawer #right .agent", "All");
+  const boxOf = (selector) => value(`(({ left, right, top, bottom }) => ({ left, right, middle: (top + bottom) / 2 }))(document.querySelector('${selector}').getBoundingClientRect())`);
+  const [faces, hides] = [await boxOf("#right .agents"), await boxOf("#right .hide")];
+  expect(Math.abs(faces.middle - hides.middle)).toBeLessThanOrEqual(2);
+  expect(faces.right).toBeLessThanOrEqual(hides.left);
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));

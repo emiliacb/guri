@@ -55,7 +55,7 @@ test("it is seen with the pointer or the keys in its code", async () => {
 
 test("over http from another computer it copies without a clipboard", async () => {
   await value(`Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    addEventListener("copy", (event) => { const { value, selectionStart, selectionEnd } = document.activeElement; copied.push(value.slice(selectionStart, selectionEnd)); event.preventDefault(); }, { capture: true })`);
+    addEventListener("copy", (event) => { const { value, selectionStart, selectionEnd } = document.activeElement; copied.push(value.slice(selectionStart, selectionEnd)); event.preventDefault(); }, { capture: true, once: true })`);
   await value("copied.length = 0");
   await click("#thread .code .copy-code");
   await until(async () => await last() === CODES[0], async () => `${await last()}`);
@@ -72,18 +72,23 @@ test("a page has it where it is read and where it is written", async () => {
   await until(async () => await last() === "echo one", async () => `${await last()}`);
 
   await click(".mode"); // Edit
-  await until(() => value(`document.querySelectorAll(".writer .copy-code").length === 2`), "one for each");
-  const boxes = () => value(`[...document.querySelectorAll(".writer .copy-code")].map((button) => {
-    const box = button.getBoundingClientRect();
-    const covered = [...document.querySelectorAll(".writer .rubric-fence")].some((line) => {
-      const range = document.createRange();
-      range.selectNodeContents(line);
-      return [...range.getClientRects()].some((one) => one.width > 1 && one.right > box.left && one.left < box.right && one.bottom > box.top + 2 && one.top < box.bottom - 2);
-    });
-    return covered;
-  })`);
-  expect(await boxes()).toEqual([false, false]);
-  await click(".writer .copy-code:nth-child(2)");
+  await has(".writer .rubric-fence");
+  await value(`document.execCommand = () => {
+    const event = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), cancelable: true });
+    document.dispatchEvent(event);
+    copied.push(event.clipboardData.getData("text/plain"));
+    return true;
+  }`);
+  const over = async (line) => {
+    const [x, y] = await value(`(({ x, y, height }) => [x + 80, y + height / 2])([...document.querySelectorAll(".writer .rubric-fence")][${line}].getBoundingClientRect())`);
+    for (const more of [0, 5, 10]) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + more, y });
+    return value('document.querySelectorAll(".rubric-copy-code:popover-open").length');
+  };
+  expect(await over(1)).toBe(1); // the mouse goes on, and the button stays
+  await click(".rubric-copy-code");
+  await until(async () => await last() === "echo one", async () => JSON.stringify(await last()));
+  expect(await over(4)).toBe(1);
+  await click(".rubric-copy-code");
   await until(async () => await last() === "  second", async () => JSON.stringify(await last()));
   expect(errors).toEqual([]);
 });

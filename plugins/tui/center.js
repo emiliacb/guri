@@ -74,9 +74,9 @@ function itemLines(row, width, on, wide) {
   ] };
 }
 
-const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{ rows: [
+const profileLines = ({ name, called, role, about, does, doing, idle }, width, on) => [{ rows: [
   rowOf({ text: paint(4, " ‹ Back"), run: on.leave }), "",
-  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ` ${face(name, on.colorOf(name))} ${paint(1, short(clean(called), width - 6))}`, paint(90, ` ${clean(role)}`), "",
 ] }, ...does.map(({ id, title }) => ({ index: id, rows: [
   rowOf(" ", { text: paint(id === on.chosen ? 7 : 4, title), run: () => on.run(id) }),
   ...(on.asked && id === "picture" ? [paint(36, ` ${on.asked.hint}`), ` ${lineRow(on.small, width - 2, "")}`] : []),
@@ -268,17 +268,25 @@ function chatLine({ id, name, progress }, width, on) {
   return { index, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(index === on.chosen ? 7 : 1, title)}${paint(isFor(progress, on.me) ? 39 : 90, short(` ${says}`, Math.max(1, width - 5 - Bun.stringWidth(title))))}`, run: () => on.run(index) })] };
 }
 
-function pageLines(view, width, on) {
-  const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
+/** The title of a page with its buttons, which stay while the text scrolls and are in the same place with the titles beside it. */
+function headOf(view, width, on) {
+  const { title } = view.page ?? {};
   const { writing } = on;
+  if (!title) return [];
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
-  const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Done"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
   if (on.button) acts.push(" ", on.button);
   if (view.page?.isUnsaved && !writing) acts.unshift(paint(33, "Not saved"), "  ");
+  return [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts)];
+}
+
+function pageLines(view, width, on) {
+  const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
+  const { writing } = on;
+  const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
@@ -305,7 +313,7 @@ export function toggleTitles(place, { saved, save }, went) {
 }
 
 /** The rows of a page, with its titles at its right, or over its text if there is no room, which its button shows and hides. */
-function titledRows(view, width, height, followed, on) {
+function titledRows(view, width, tall, followed, on) {
   const { writing, place } = on;
   const titles = view.page ? writing ? outlineOf(writing.text) : view.page.outline : [];
   const isWide = titles.length > 0 && width >= TEXT + TITLES;
@@ -321,7 +329,9 @@ function titledRows(view, width, height, followed, on) {
     },
   };
   const isAtSide = isWide && !isClosed;
-  const lines = pageLines(view, isAtSide ? width - TITLES : width, { ...on, button });
+  const head = headOf(view, width, { ...on, button });
+  const height = tall - head.length;
+  const lines = pageLines(view, isAtSide ? width - TITLES : width, on);
   const flat = lines.flatMap(({ rows }) => rows);
   const written = (rows) => rows.reduce((sum, row) => sum + Bun.stripANSI(textOf(row)).replace(/\s/g, "").length, 0);
   if (isWide && place.top && place.wasClosed !== undefined && place.wasClosed !== isClosed) { // the lines are others: it stays at the text that was on top
@@ -353,10 +363,10 @@ function titledRows(view, width, height, followed, on) {
     const passed = Math.max(0, starts.findLastIndex((start) => start <= place.top + 1));
     read = on.reading(passed, titles.length, place.top >= total - (height - over), place.top > 0);
   }
-  if (over) return [...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
-  if (!isAtSide) return rows;
+  if (over) return [...head, ...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
+  if (!isAtSide) return [...head, ...rows];
   const beside = ["", paint(90, " On this page"), ...listed(TITLES - 2, height - 2)];
-  return Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""));
+  return [...head, ...Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""))];
 }
 
 /**
@@ -384,7 +394,7 @@ export function centerRows(view, width, height, on) {
       ...(view.note ? filters?.on ? emptyLines(view.note, width, on) : said(view, width) : boardLines(view, width, on)),
     ],
     pages: () => [],
-    places: () => said(view, width),
+    places: () => [...said(view, width), ...view.adds.map(({ title }) => ({ index: ADDS, rows: [rowOf(" ", { text: paint(on.chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => on.run(ADDS) })] }))],
   }[view.kind]();
   const rows = view.kind === "pages" ? titledRows(view, width, height, followed, on) : scrolled(lines, height, followed, on.place);
   return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];

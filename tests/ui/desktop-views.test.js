@@ -380,3 +380,14 @@ test("a window without Rubric has Source and Preview, and its own field", async 
   await sees("theirs and ");
   expect(guri.find("m.content ->> '$.text' = 'theirs and [[Lisbon trip]]'")).toHaveLength(1);
 });
+
+test("a page is deleted from its options, once it is asked, and the ones inside it go one level up", async () => {
+  const id = guri.channelId("wiki/places to eat");
+  await desktop.hear({ act: ["options", id, `row ${id}`, "left"] });
+  await press("Delete");
+  await sees("Its text and all its versions go, and cannot be brought back. The 2 pages inside it go one level up");
+  await key("left");
+  await key("enter");
+  await until(() => !guri.exists("wiki/places to eat") && guri.exists("wiki/breakfast"));
+  await sees("Breakfast");
+});

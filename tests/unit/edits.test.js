@@ -100,7 +100,7 @@ test("a message that is taken back loses what it said before too", async () => {
   const id = await write("a draft", emilia, channel);
   await change(id, "better");
   expect(await emilia.ask(`DELETE /messages/${id}`)).toEqual({ text: "better" });
-  expect(guri.sql("SELECT json(content) AS content FROM messages WHERE id = ?", id)).toEqual([{ content: "{}" }]);
+  expect(guri.sql("SELECT json(content) AS content FROM messages WHERE id = ?", id)).toEqual([{ content: '{"host":"near","deleted":true}' }]);
   await expect(logOf(id)).rejects.toMatchObject({ status: 404 });
   wait.resolve("fine");
   await settle(guri);

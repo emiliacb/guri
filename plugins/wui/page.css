@@ -138,9 +138,11 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #page { height: 100%; }
 /* The frame is seen between the parts of the window. A phone has no room for it. */
 :root:not([data-phone]) body { padding: 8px; }
+[data-phone] body { background: linear-gradient(transparent 50%, var(--s4) 50%) var(--s2); } /* over the page is the bar of the phone, with the color of the header, and below it the conversation goes on */
 :root:not([data-phone]) :is(#chat, #page) { gap: 8px; }
 :root:not([data-phone]) :is(#chat, #page) > :is(nav, #conversation, .page) { border: 0; border-radius: var(--corner-large); box-shadow: inset 0 1px 0 var(--rim), 0 1px 3px var(--dim); }
 :root:not([data-phone]) #header { border-radius: var(--corner-large) var(--corner-large) 0 0; }
+:root:not([data-phone]) #center { border-radius: 0 0 var(--corner-large) var(--corner-large); }
 :root:not([data-phone]) .column { border-bottom-left-radius: var(--corner-large); } /* what is inside is not cut, or it would not be seen while it slides with a sidebar */
 
 #conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fill); }
@@ -149,9 +151,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; margin: 0 -6px; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
-#header h1 > .up:first-child { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
+#header h1 > :first-child:not(.last) { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
-#header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
+#header h1 .part > *, #header > .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }
@@ -165,7 +167,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1:has(+ .more:not([hidden])) { margin-right: calc(-1 * var(--gap)); }
 #chat .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: var(--corner-mark); color: var(--quiet); }
 [data-phone] #header h1 .part { padding: 0 3px; }
-[data-phone] #header h1 > .slash { width: 11px; } /* the circle of the dots is 3 pixels from the box */
+[data-phone] #header h1 > .slash { width: 11px; }
 #header h1 .renaming { background: var(--fill); box-shadow: inset 0 0 0 1px var(--accent); }
 .retype { display: inline-grid; min-width: 3ch; overflow: hidden; }
 .retype::after { grid-area: 1 / 1; padding-right: 1px; content: attr(data-text); visibility: hidden; white-space: pre; }
@@ -190,10 +192,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 
 @media (max-width: 759.98px) {
   #header { --gap: 4px; padding: 0 8px; }
-  #header h1 > .up { min-width: 28px; }
+  #header h1 > .part:not(.last) { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
-  :root:not([data-phone]) #header .more.icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
-  #header h1 > .up:first-child { max-width: 6em; }
+  #header h1 > :first-child:not(.last) { max-width: 6em; }
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
 }

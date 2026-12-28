@@ -1,5 +1,7 @@
 /** What completes the word that is being typed, the same way in every screen. The browser loads this file too. */
 import { bare, byLevel, startOfPlace, writePlace } from "./places.js";
+import { withPeople } from "./sidebar.js";
+import { fullnameOf, userName } from "./who.js";
 
 /**
  * What fits it: a /command, a #channel at the start, an @name anywhere or a :sticker: alone. `choosing` until a command has its name finished, and then it only
@@ -28,11 +30,15 @@ export function wordsFor(app, field, { hides = [] } = {}) {
   const place = startOfPlace(before);
   const typed = place ? before : before.match(/(?<!\S)@[^\s@#]*$/)?.[0]; // or a mention in a message
   if (!typed) return { items: [], choosing: false };
-  const items = app.places().map(({ name }) => name)
-    .filter((name) => bare(name).startsWith(bare(place?.name ?? typed)) && (place || !name.includes("/")))
-    .sort((a, b) => Number(b === place?.name) - Number(a === place?.name) || byLevel(a, b)) // so a whole name goes there, and not to one with other capitals or accents
-    .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
-  return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
+  const word = bare(place?.name ?? typed);
+  const isCalled = (name) => word.startsWith("@") && bare(` ${fullnameOf(app, name.slice(1))}`).includes(` ${word.slice(1)}`);
+  const written = place?.name.startsWith("@") ? place.name.toLowerCase() : place?.name;
+  const called = (name) => name.startsWith("@") ? userName(name) : name;
+  const items = withPeople(app).map(({ name }) => name)
+    .filter((name) => (bare(name).startsWith(word) || isCalled(name)) && (place || !name.includes("/")))
+    .sort((a, b) => Number(b === written) - Number(a === written) || byLevel(a, b)) // so a whole name goes there, and not to one with other capitals or accents
+    .map((name) => ({ word: writePlace(called(name)), title: called(name), help: name.startsWith("@") ? fullnameOf(app, name.slice(1)) : "", space: !place }));
+  return { items, typed, whole: place?.open ? typed : called(place ? writePlace(place.name) : typed), choosing: items.length > 0 };
 }
 
 const FITS = 5; // the pages that are shown at once

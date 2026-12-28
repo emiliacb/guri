@@ -83,7 +83,7 @@ test("in the terminal, the path of a file is written", async () => {
   writeFileSync(path, discOf(30, 60));
   await terminal.press("#sales\r");
   await terminal.sees("the first price");
-  await terminal.click("@emilia", { after: "#sales" });
+  await terminal.click("emilia", { after: "#sales" });
   await terminal.sees("Enter asks for an image");
   await terminal.press("\r");
   await terminal.sees("Path of an image");

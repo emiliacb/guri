@@ -51,7 +51,7 @@ export function operatorOf(word) {
 }
 
 /** Whether a value is one that the operator takes. A person or a place is only known where it is looked for. */
-export const isValue = ({ name, value }) => Boolean(value) && (["before", "after", "on"].includes(name) ? dayOf(value) !== undefined : VALUES[name]?.includes(value.toLowerCase()) ?? true);
+const isValue = ({ name, value }) => Boolean(value) && (["before", "after", "on"].includes(name) ? dayOf(value) !== undefined : VALUES[name]?.includes(value.toLowerCase()) ?? true);
 
 export const textOf = ({ name, value }) => `${name}:${/\s/.test(value) ? `'${value}'` : value}`;
 

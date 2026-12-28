@@ -164,7 +164,7 @@
 .date.within:nth-child(7n) { border-radius: 0 var(--corner) var(--corner) 0; }
 .date.limit:nth-child(n) { border-radius: var(--corner); background: var(--text); color: var(--fill); }
 .date.at { outline: 2px solid var(--text); outline-offset: -2px; }
-.of-board .note-center .button { margin-left: 10px; color: var(--text); }
+:is(.of-board, .of-places) .note-center .button { margin-left: 10px; color: var(--text); }
 @media (hover: hover) and (pointer: fine) {
   .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
   .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
@@ -231,8 +231,6 @@
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }
-.writer .copy-code { --icon-button: 24px; position: absolute; right: 0; }
-@media (hover: hover) and (pointer: fine) { .writer .copy-code:not(.near, :focus-visible) { opacity: 0; } }
 .writer > .rubric, .preview.rubric { --rubric-quiet: var(--faint); }
 :is(.writer, .compared) > .rubric, .preview.rubric { --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
 .compared > .rubric { margin: 8px 0 4px; color: var(--read); font-size: 15px; }

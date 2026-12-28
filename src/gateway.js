@@ -360,7 +360,7 @@ function runSync(command) {
  * @param {Buffer} [given] the image itself, instead of a path
  * @returns {Buffer}
  */
-export function reduce(path, given) {
+function reduce(path, given) {
   const base = join(tmpdir(), `guri-${crypto.randomUUID()}`);
   const [copied, reduced] = [`${base}.png`, `${base}.jpg`];
   const source = path ?? copied;
@@ -415,12 +415,15 @@ function sizeOf(bytes) {
   return width && [width, height];
 }
 
+/** The names of the images that a text has. */
+export const imagesIn = (text) => [...text.matchAll(IMAGE_MARK)].map(([, name]) => name);
+
 const sizes = new Map(); // by path. The name of an image is of what it has, so it never changes
 
 /** @returns {Record<string, [number, number]>} the width and the height of the images of the folder that a text names, for a screen to keep their place while they arrive */
 export function sizesIn(text, folder) {
   const found = {};
-  for (const [, name] of text.matchAll(IMAGE_MARK)) {
+  for (const name of imagesIn(text)) {
     const path = join(folder, name);
     if (!sizes.has(path) && existsSync(path)) sizes.set(path, sizeOf(readFileSync(path)));
     if (sizes.get(path)) found[name] = sizes.get(path);
