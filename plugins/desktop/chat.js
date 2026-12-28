@@ -2,7 +2,7 @@
 import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
-import { createColumn, listingButton, listingMenu, placesRows } from "./column.js";
+import { aroundOf, createColumn, listingButton, listingMenu, placesRows } from "./column.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree, placeTree } from "./composer.js";
 import { createDraft } from "./draft.js";
@@ -36,8 +36,6 @@ import { NOTE, createWriter } from "./writer.js";
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
 const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const LEAST = 420; // how wide a conversation is, also where that is not enough room for it
-const AROUND = 40; // what it has at its sides
-const CORNERED = 58; // and at each one where the button of the places is over it
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -215,7 +213,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     drawClocks();
     const column = navigation.column();
     const taken = column?.isBeside ? edges.width("column") : 0;
-    const around = column ? 2 * CORNERED : AROUND;
+    const around = aroundOf(column);
     const wide = Math.max(LEAST, Math.min(WIDE, window.width - around - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - taken)); // as with both sidebars, so its lines stay while one comes or goes
     const isHome = !shownView && channel === null;
     breadth = Math.min(isHome ? HOME : wide, room - taken - around);

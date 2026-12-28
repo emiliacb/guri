@@ -9,6 +9,9 @@ const SLIDES_MS = 200; // what motion.rs says that it takes
 /** Whether there is room for the filters and for what is beside them. */
 const hasRoom = (room) => room >= COLUMN + LEAST;
 
+/** What a conversation leaves free at its sides, which is more where the button of the places is over it. */
+export const aroundOf = (column) => column ? 116 : 40;
+
 /** Puts it beside something, or over it where there is no room. */
 export function createColumn() {
   let was; // what it was beside, and whether it was open

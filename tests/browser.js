@@ -22,6 +22,14 @@ export const servePage = (guri, port = newPort()) => ({
   server: Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } }),
 });
 
+/** Waits for what a program does when it starts, while it runs: a slow computer only makes it wait more, up to the limit of the test. */
+async function starts(program, check, what) {
+  while (!await check()) {
+    if ((program?.exitCode ?? program?.signalCode ?? null) !== null) throw new Error(`it ended before ${what}`);
+    await Bun.sleep(20);
+  }
+}
+
 /** Talks with a Chrome, or with one of its pages. @param {(method: string, params: any) => void} [hear] gets what it says without being asked */
 async function connect(url, hear) {
   const waiting = new Map(); // what it has to answer
@@ -170,7 +178,7 @@ export function createBrowser(guri, more = [], there = {}) {
 
   async function open() {
     if (!there.url) ({ server } = servePage(guri, PORT));
-    await until(() => fetch(url).then(() => true, () => false), "the page is served");
+    await starts(server, () => fetch(url).then(() => true, () => false), "the page was served");
 
     const hear = (method, params) => {
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
@@ -193,7 +201,7 @@ export function createBrowser(guri, more = [], there = {}) {
     await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `{ ${readFileSync(join(ROOT, "tests", "settled.js"), "utf8")} }` });
     await cdp("Page.navigate", { url });
-    await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
+    await starts(server, () => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
   async function login() {
@@ -201,7 +209,7 @@ export function createBrowser(guri, more = [], there = {}) {
     await cdp("Input.insertText", { text: "emilia" });
     await value('document.querySelector("#door input[type=password]").focus()');
     await write(PASSWORD);
-    await until(isHome, "the chat");
+    await starts(server, isHome, "the chat");
   }
 
   async function close() {
