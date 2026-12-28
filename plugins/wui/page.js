@@ -161,10 +161,7 @@ function openChat(app) {
   /** After the next draw, because a dialog that closes gives the keys to the field. */
   function showOptions(row) {
     redraw();
-    if (row !== undefined) {
-      const { x, bottom } = document.querySelector("#center .thin.chosen").getBoundingClientRect();
-      return showMenu("", row, { x: x + 10, y: bottom, width: 0, height: 0 }, undefined, { where: "center" });
-    }
+    if (row !== undefined) return over.showMenu(row);
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 

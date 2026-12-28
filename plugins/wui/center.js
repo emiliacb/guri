@@ -153,6 +153,11 @@ export function createCenterPage({ node, app, navigation, on }) {
   for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
+    /** The menu of the row that the keys chose, below it. */
+    showMenu(id) {
+      const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();
+      on.menu(id, { x: x + 10, y: bottom, width: 0, height: 0 });
+    },
     /** @param {any} view what is in the place of the conversation, or nothing */
     update(view) {
       node.hidden = !view;

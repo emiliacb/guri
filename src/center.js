@@ -12,7 +12,7 @@ import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
 import { offerOf, threadOf, when } from "./thread.js";
-import { actionsOf, byId, capital, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
+import { actionsOf, byId, capital, channelIn, givenBy, line, nested, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -246,11 +246,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** What each kind of view has, and how many things there are in it. */
   const READ = {
     list({ items: all, path, about = "" }) {
-      const items = all.reduce((seen, one) => { // each one comes after what it is inside of
-        const above = byId(seen, one.parent);
-        if (one.parent === undefined || (above && above.unfolded !== false)) seen.push({ ...one, depth: above ? above.depth + 1 : 0, ...(one.actions[0]?.folds && { unfolded: isUnfolded(path, one.id) }) });
-        return seen;
-      }, []);
+      const items = nested(all, (id) => isUnfolded(path, id));
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
       return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about, adds: actionsOf(app.views().find((one) => one.path === path)?.adds) }, rows.length];
     },

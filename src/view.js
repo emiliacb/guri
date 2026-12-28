@@ -131,3 +131,10 @@ export function readView({ kind = "list", title, about, rows = [], columns = [],
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };
 }
+
+/** The rows of a list that are seen, each one with its `depth`, and with `unfolded` if it folds what is inside. Each one comes after what it is inside of. */
+export const nested = (rows, isUnfolded) => rows.reduce((seen, one) => {
+  const above = byId(seen, one.parent);
+  if (one.parent === undefined || (above && above.unfolded !== false)) seen.push({ ...one, depth: above ? above.depth + 1 : 0, ...(one.actions[0]?.folds && { unfolded: isUnfolded(one.id) }) });
+  return seen;
+}, []);
