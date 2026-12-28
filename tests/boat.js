@@ -64,14 +64,14 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
       one.wake = Promise.withResolvers();
     };
     const pass = async (type) => { let at = 0; for await (const chunk of proc[type]) add({ type, data: new TextDecoder().decode(chunk), at, nextOffset: at += chunk.length }); };
-    Promise.all([pass("stdout"), pass("stderr"), proc.exited]).then(([, , exitCode]) => add({ type: "exit", exitCode }));
+    void Promise.all([pass("stdout"), pass("stderr"), proc.exited]).then(([, , exitCode]) => add({ type: "exit", exitCode }));
     programs.set(String(proc.pid), one);
     return Response.json({ ok: true, type: "command.started", processId: proc.pid });
   }
   const kill = ({ proc }) => { try { process.kill(-proc.pid, "SIGTERM"); } catch {} };
 
   /** What one in the background writes after some bytes, until it ends or `server.cut` cuts it. */
-  function attach({ frames, ...one }, url, pid) {
+  function attach({ frames }, url, pid) {
     const from = { stdout: Number(url.searchParams.get("stdoutOffset")), stderr: Number(url.searchParams.get("stderrOffset")) };
     return new Response(new ReadableStream({ async start(to) {
       server.cut = () => { try { to.close(); } catch {} };
@@ -94,7 +94,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     const writer = frames.writable.getWriter();
     const write = (frame) => writer.write(new TextEncoder().encode(`${JSON.stringify(frame)}\n`)).catch(() => {});
 
-    (async () => {
+    void (async () => {
       write({ type: "started", commandId: "cmd_1" });
       const dropped = server.drop?.(command); // the connection is cut, and the command goes on
       const proc = start(box, command, env, { stdin: stdin === undefined ? "ignore" : new Blob([stdin]), timeout: timeoutSeconds * 1_000 });

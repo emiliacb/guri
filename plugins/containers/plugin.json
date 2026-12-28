@@ -24,7 +24,7 @@
   "POST /computers/codes": { "function": "addCode", "by": "member", "help": "a code to add a computer, which works once", "when": "computers" },
   "DELETE /computers/:computer": { "function": "remove", "by": "member", "help": "take away the access of a computer", "when": "computers" },
   "POST /computers": { "function": "joinComputer", "by": "anyone", "params": ["code", "name"], "help": "a computer enters with a code", "when": "computers" },
-  "POST /computers/stream": { "function": "stream", "by": "anyone", "params": ["token", "open", "jobs", "machines"], "help": "what a computer has to do, as it comes", "when": "computers" },
-  "POST /computers/results": { "function": "results", "by": "anyone", "params": ["token", "events", "machines"], "help": "what a computer did", "when": "computers" },
+  "POST /computers/stream": { "function": "stream", "by": "anyone", "params": ["token", "open", "jobs", "machines", "load?"], "help": "what a computer has to do, as it comes", "when": "computers" },
+  "POST /computers/results": { "function": "results", "by": "anyone", "params": ["token", "events", "machines", "load?"], "help": "what a computer did", "when": "computers" },
   "join/ui/open": { "function": "openComputer", "help": "lets the agents of a gateway run in this computer, each one in its environment", "when": "computers" }
 }

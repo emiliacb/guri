@@ -40,10 +40,52 @@ test("nobody is added by who is not there, nor to what is private, and an agent 
   guri.create("secret", "emilia");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
   expect(() => add("bea", "sales", "ana")).toThrow("you are not in #sales");
-  for (const channel of ["secret", "@ana"]) expect(() => add("bea", channel)).toThrow("is private");
+  expect(() => add("bea", "@ana")).toThrow("is private");
   expect(() => add("guri")).toThrow("is an agent");
   expect(() => add("nobody")).toThrow("there is nobody called nobody");
-  expect(peopleIn("secret")).toEqual({ emilia: true });
+  expect(guri.isIn("bea", "ana/emilia")).toBe(false);
+});
+
+test("who made a private channel, an admin in it or the only one left adds people to it, and nobody else", async () => {
+  create();
+  const names = ["leo", "max", "zoe"];
+  for (const name of names) guri.saveAgent({ name, model: null, password: null });
+  for (const name of ["ana", "bea", ...names]) guri.editPassword(name, "a password", "emilia");
+  guri.create("secret", "ana");
+  guri.create("secret/deep", "ana");
+  const isPrivate = { private: true };
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: isPrivate, "secret/deep": isPrivate } });
+  expect(peopleIn("secret", "ana")).toMatchObject({ ana: true, bea: false });
+  expect(peopleIn("secret/deep", "ana")).toEqual({ ana: true }); // who is not in the one above cannot be added
+  expect(() => add("leo", "secret/deep", "ana")).toThrow("#secret is private");
+  expect(() => add("bea", "secret")).toThrow("is private"); // the owner is not in it
+  add("bea", "secret", "ana");
+  expect([guri.isIn("bea", "secret"), guri.isIn("bea", "secret/deep")]).toEqual([true, false]);
+  expect(peopleIn("secret", "bea")).toEqual({ ana: true, bea: true });
+  expect(() => add("leo", "secret", "bea")).toThrow("only who made it, or an admin who is in it");
+  expect(() => guri.join("secret", "leo")).toThrow("is private");
+
+  provider.answers = [[["call", { path: MEMBER, input: JSON.stringify({ channel: "secret", name: "leo" }) }]], "done"];
+  await guri.call("PUT /channels/:channel/subscription", { channel: "secret", level: "all", agent: "guri" }, { person: "ana" });
+  await say(guri, "@guri add leo", "secret", "ana");
+  expect(lastRead()).toContain("only a person can add somebody");
+  expect(guri.isIn("leo", "secret")).toBe(false);
+
+  guri.people.give("bea", "admin", "emilia");
+  add("leo", "secret", "bea");
+  guri.people.give("bea", "member", "emilia");
+  for (const name of ["ana", "bea"]) leave(name, "secret");
+  expect(peopleIn("secret", "leo")).toMatchObject({ leo: true, max: false });
+  add("max", "secret", "leo");
+  expect(() => add("zoe", "secret", "leo")).toThrow("only who made it");
+
+  leave("max", "secret");
+  guri.people.give("max", "guest", "emilia");
+  guri.addMember("secret", "max"); // a guest is not somebody who is left
+  expect(() => leave("leo", "secret")).toThrow("the last one in #secret who is not a guest");
+  add("zoe", "secret", "leo");
+  leave("leo", "secret");
+  expect(guri.isIn("leo", "secret")).toBe(false);
 });
 
 test("nobody is added inside a private channel that they are not in, nor who has no access anymore", () => {
@@ -139,7 +181,7 @@ test("in a private channel an agent takes nobody out, and its last person stays"
   expect(lastRead()).toContain("only a person can take somebody out");
   expect(guri.isIn("ana", "sales")).toBe(true);
   guri.sessions.remove("ana", "emilia");
-  expect(() => leave("emilia")).toThrow("the last one who can read #sales");
+  expect(() => leave("emilia")).toThrow("the last one in #sales");
   expect(guri.isIn("emilia", "sales")).toBe(true);
 });
 

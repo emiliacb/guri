@@ -78,8 +78,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
 
   /** The one that was chosen for this page, or the one in which the person opens them. */
-  function modeOf({ channel, mode }) {
-    const name = state.mode?.channel === channel ? state.mode.name : mode;
+  function modeOf({ channel, mode, archived }) {
+    const name = archived ? "preview" : state.mode?.channel === channel ? state.mode.name : mode;
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
 
@@ -89,7 +89,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   let isStale = (_message) => false; // whether the field has a text from before the one that is saved
 
   /** Only what is on the screen is verified, and only what is saved can be. */
-  const canVerify = (message) => Boolean(message.content.text) && !(showsHalf && (state.half?.[message.id] || isStale(message)));
+  const canVerify = (message) => Boolean(message.content.text) && !state.half?.[message.id] && !(showsHalf && isStale(message));
 
   function show(name) { state.mode = { channel: shown().page.channel, name }; }
 
@@ -251,8 +251,9 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
       const text = textOf(path, page);
-      const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
+      const half = state.half?.[text.id];
+      const outline = outlineOf(half?.written ?? text.content.text);
+      return [{ pages, page: { ...page, ...(half && !showsHalf && { body: { ...page.body, text: half.written } }), about: aboutOf(page), isUnsaved: Boolean(half), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
@@ -341,7 +342,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
     (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
-    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept }) })) : []),
+    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
@@ -360,11 +361,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     ...(listsTitles && outline.length ? [stop("outline", "shows or hides the titles", () => { if (listsTitles()) [at, by] = ["heading 0", "keys"]; })] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = went = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
-      { title: "edits", key: "e", run: () => change(text) },
+      !archived && { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
       canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
-      body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
+      body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: text.content.text, title: `Changes of ${title}`, restore: archived ? undefined : (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...(mode === "source" ? [] : codeStops(body.text, "page")),
     ...[...new Set(linksIn(body.text).map(({ to }) => to))].map((to) => stop(`link ${to}`, `goes to ${to}`, () => follow(to))),
@@ -559,7 +560,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
         const { cards } = columns[held.to];
         if (ACROSS[key]) held = { ...held, at: undefined, to: Math.min(Math.max(held.to + ACROSS[key], 0), columns.length - 1) };
         else if (STEP[key] && takesPlace(held.id, held.to)) held.at = Math.min(Math.max(placeOf(cards, held.id) + STEP[key], 0), cards.length - 1);
-        else if (key === "enter" || key === app.master()) move(held.id, held.to, held.at);
+        else if (key === "enter" || key === app.master()) void move(held.id, held.to, held.at);
         return true;
       }
       const all = stops();

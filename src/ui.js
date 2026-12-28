@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -19,10 +19,12 @@ export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
-export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { LINKS, MISSING, completeLink, headingStart, headingsOf, isMissing, linksIn, mapLinks, markChosen, missingIn, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
+export { NOWHERE } from "./seek.js";
 export { createWriting } from "./writing.js";
+export { createDrawn, cutOf } from "./drawn.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
-import { machineLines } from "./machines.js";
+import { machineLines, stateWord } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
@@ -31,7 +33,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
-export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
+export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
@@ -42,6 +44,8 @@ export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };
+
+const MOST = 3_000; // messages of a conversation that a screen has at once, when it goes up and down a long one
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
@@ -68,6 +72,7 @@ export function createApp(where, { state, quit }) {
   let hello = {}; // who the stream is for
   let commands = [];
   let last; // the id of the last message that arrived
+  let lastAt; // and its `at`, which tells it from the one that another copy of the data has with that id
   let arrived = () => {}; // everything that the stream has to say first
   let waiters = []; // who waits for a message to arrive
   let looking; // the channel that the UI asked for last
@@ -76,6 +81,7 @@ export function createApp(where, { state, quit }) {
   let turn = Promise.resolve(); // the lines go one at a time
   let tries = 0; // to reach the gateway since it went away
   let wake = () => {}; // ends the wait before the next one
+  let going; // the message that is on its way
   let moves = 0; // how many of them changed the channel
 
   const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
@@ -106,11 +112,15 @@ export function createApp(where, { state, quit }) {
     if (threads.size > KEPT) threads.delete(threads.keys().next().value);
     if (!thread.stale) return thread.loaded;
     thread.stale = false;
-    const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
+    const { messages } = thread; // another one takes its place when a jump leaves what it had
+    const old = [...messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
+      found.forEach(arrive);
       thread.arrived = true;
-      for (const id of old) thread.messages.delete(id);
-      for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
+      if (thread.messages !== messages) return;
+      Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
+      const newer = [...messages].filter(([id]) => id > (found.at(-1)?.id ?? 0) && !old.includes(id)); // came meanwhile
+      thread.messages = new Map([...found.filter(({ id }) => !taken.has(id)).map((message) => [message.id, message]), ...newer]); // another Map, so what was asked for before is not added to it
     }, ({ message, status }) => {
       if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
@@ -123,17 +133,79 @@ export function createApp(where, { state, quit }) {
     }).then((cut) => cut || changed()); // not drawn again after a cut, which would ask at once, over and over
   }
 
+  /** A message of this screen is known by its `once`. If its answer was lost, now it is known that it arrived. */
+  function arrive({ content }) {
+    for (const one of [going, state.unsure]) if (one && content?.once === one.once) one.arrived = true;
+    const { unsure } = state;
+    if (!unsure?.arrived) return;
+    state.unsure = undefined;
+    app.onArrived(unsure);
+  }
+
   /** Asks for the messages before the ones that are here until one of them is. @returns {Promise<boolean>} whether it is there */
   async function reach(channel, id) {
     await load(channel);
-    const { messages } = threads.get(channel) ?? {};
-    while (messages && !messages.has(id)) {
-      const found = await gateway.call("GET /messages", { channel, before: Math.min(...messages.keys()) });
+    await latest(channel);
+    const thread = threads.get(channel);
+    while (thread && !thread.messages.has(id)) {
+      const found = await gateway.call("GET /messages", { channel, before: Math.min(...thread.messages.keys()) });
       if (!found.length || found.at(-1).id < id) break;
-      for (const message of found) messages.set(message.id, message);
+      for (const message of found) thread.messages.set(message.id, message);
       changed();
     }
-    return Boolean(messages?.has(id));
+    return Boolean(thread?.messages.has(id));
+  }
+
+  /**
+   * Asks for more of a conversation that is here, above what it has or below. Above a lot of them, the ones at the other end go, and they are asked for
+   * again when the person comes back to them.
+   */
+  async function more(channel, isAbove) {
+    const thread = threads.get(channel);
+    if (app.link || !thread?.arrived || thread.asking || thread.retryAt > Date.now() || (isAbove ? thread.isWhole : !thread.isCut)) return;
+    const { messages } = thread;
+    const ids = () => [...messages.keys()].sort((a, b) => a - b);
+    Object.assign(thread, { asking: true, missed: false });
+    const edge = isAbove ? { before: ids()[0] } : { after: ids().at(-1) };
+    const found = await gateway.call("GET /messages", { channel, ...edge }).catch(({ message, status }) => {
+      thread.retryAt = Date.now() + 5_000; // what is drawn again would ask at once, over and over
+      if (status) tell(message);
+    }).finally(() => { thread.asking = false; });
+    if (!found || threads.get(channel) !== thread || thread.messages !== messages) return;
+    if (!found.length) Object.assign(thread, isAbove ? { isWhole: true } : { isCut: thread.missed });
+    for (const message of found) if (!taken.has(message.id)) messages.set(message.id, message);
+    const sorted = ids();
+    const over = sorted.length - MOST;
+    if (over > 0) {
+      for (const id of isAbove ? sorted.slice(-over) : sorted.slice(0, over)) messages.delete(id);
+      Object.assign(thread, isAbove ? { isCut: true } : { isWhole: false });
+    }
+    changed();
+    return true;
+  }
+
+  /** Back to the end of a conversation that has something below what is here. */
+  function latest(channel) {
+    const thread = threads.get(channel);
+    if (app.link || !thread?.isCut) return; // without a gateway what is here stays
+    threads.set(channel, { messages: thread.messages, arrived: true, stale: true }); // also when it goes away before app.link says so
+    return load(channel);
+  }
+
+  /** Has a message here, with the ones around it, also if it is far from the ones that are here. @returns {Promise<boolean>} whether it is there */
+  async function jump(channel, id) {
+    await load(channel);
+    const thread = threads.get(channel);
+    if (!thread || thread.messages.has(id)) return Boolean(thread);
+    const found = await gateway.call("GET /messages", { channel, around: id });
+    if (!found.some((message) => message.id === id)) return false;
+    if (!found.some((message) => thread.messages.has(message.id))) { // with what it had there would be a hole in between
+      thread.messages = new Map();
+      Object.assign(thread, { isWhole: false, isCut: true });
+    }
+    for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
+    changed();
+    return true;
   }
 
   /** All the messages of a channel that are here. */
@@ -180,6 +252,7 @@ export function createApp(where, { state, quit }) {
 
   /** The last message that is shown with none hidden before it that the person has not seen: what is up to it can be taken as seen. */
   function seenUpTo(channel) {
+    if (threads.get(channel)?.isCut) return; // the end of the conversation is not on the screen
     const shown = messagesOf(channel);
     const unseen = rows.channel.get(channel)?.unseen;
     if (state.beside?.channel !== channel || !unseen) return shown.at(-1)?.id;
@@ -194,7 +267,7 @@ export function createApp(where, { state, quit }) {
     changed();
   }
 
-  /** The gateway started from zero: nothing that this screen has is there anymore. */
+  /** The gateway started from zero, or with another copy of the data: nothing that this screen has is good anymore. */
   function startOver() {
     for (const kept of [threads, lists, taken]) kept.clear();
     Object.assign(state, { channel: null, to: undefined, beside: undefined, center: undefined, scroll: 0, hosts: {}, draft: "", quoting: undefined, history: [], half: undefined, only: undefined, notice: "" });
@@ -204,13 +277,13 @@ export function createApp(where, { state, quit }) {
   }
 
   function onEvent(event, data, id) {
-    if (id) last = id;
+    if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
-      if (data.first > last) startOver(); // every message that was here is gone
+      if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
-      last = data.last;
+      [last, lastAt] = [data.last, data.at];
       alerts.open(data.screen);
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
@@ -228,10 +301,14 @@ export function createApp(where, { state, quit }) {
     else if (event === "refresh") return data.path === "GET /settings" ? app.onSettings() : refresh(data.path);
     else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
     else if (event === "message") {
-      const { messages } = threads.get(data.channel) ?? {};
+      const thread = threads.get(data.channel);
+      const { messages, isCut } = thread ?? {};
+      const isBelow = isCut && !messages.has(data.id) && data.id > Math.max(...messages.keys()); // it is asked for with the rest that is there
+      if (isBelow) thread.missed = true;
+      arrive(data);
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
-      else if (messages && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
+      else if (messages && !isBelow && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
       alerts.add(data);
       for (const list of lists.values()) list.stale ||= list.items.some(({ beside }) => beside?.channel === data.channel); // what it says of them can be another thing now
     } else if (data.gone) {
@@ -245,10 +322,10 @@ export function createApp(where, { state, quit }) {
   /** Opens the stream and waits for all that it has to say first. When it is cut, it opens again. */
   async function listen() {
     const all = new Promise((done) => { arrived = done; });
-    const { cut } = await gateway.listen(onEvent, last);
+    const { cut } = await gateway.listen(onEvent, lastAt ? `${last}:${lastAt}` : last);
     await Promise.race([all, cut.then(() => { throw new Error("the gateway stopped"); })]);
     live = true;
-    cut.then(async () => {
+    void cut.then(async () => {
       live = false;
       for (const { done } of waiters.splice(0)) done();
       if (closed) return;
@@ -266,6 +343,7 @@ export function createApp(where, { state, quit }) {
         await listen().catch(({ status }) => status === 401 && app.quit()); // the session was closed
       }
       app.link = "";
+      for (const thread of threads.values()) thread.retryAt = 0;
       tell(""); // what failed meanwhile
       app.onReconnect();
     });
@@ -316,15 +394,20 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before, quoted, host) {
+  async function submit(text, channel, before, quoted, host, once) {
+    going = { once, text, channel, quoted };
     try {
       const place = readPlace(text);
       const to = quoted || moves === before ? channel : state.channel;
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
+      await latest(to); // what is written is read at the end
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to], once }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
-      else if (error.away) return false;
-      else tell(error.message);
+      else if (error.away) {
+        if (going.arrived) return;
+        state.unsure = going;
+        return false;
+      } else tell(error.message);
     }
   }
 
@@ -339,6 +422,8 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
+    onArrived: () => {},
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
     aim(channel) {
       if (state.hosts[""]) state.hosts[channel] = state.hosts[""];
@@ -383,6 +468,14 @@ export function createApp(where, { state, quit }) {
     /** Whether it is not known yet if a channel has messages. */
     loading: (channel) => threads.get(channel)?.arrived === false,
     reach,
+    jump,
+    /** Asks for what is above what a screen has of a conversation, or below. It gives true if something came of it. */
+    older: (channel) => more(channel, true),
+    newer: (channel) => more(channel, false),
+    latest,
+    /** Whether something is above what is here of a conversation, or below. */
+    hasOlder: (channel) => threads.get(channel)?.isWhole === false,
+    hasNewer: (channel) => Boolean(threads.get(channel)?.isCut),
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {
       const work = rows.work.get(channel);
@@ -391,13 +484,15 @@ export function createApp(where, { state, quit }) {
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
     machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
-    /** What the button of the computer says, over the field: where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
+    /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
     computer() {
       const host = app.host(state.channel ?? state.to);
       const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
       if (!host && !lines.length) return undefined;
       const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      return { host, where, lines: lines.map(({ text }) => text), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
+      const value = !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
+      const texts = lines.map(({ text }) => text);
+      return { host, value, where, lines: texts, says: [host && !where.includes(value) && value, where, ...texts].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
@@ -411,7 +506,7 @@ export function createApp(where, { state, quit }) {
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
-    /** All of them, as options to choose one. */
+    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
@@ -419,12 +514,14 @@ export function createApp(where, { state, quit }) {
       const shut = now.missing && now.name === rows.channel.get(channel)?.shut;
       const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead ?? (shut && { skipped: now.title });
       const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
-      const option = (name, title, why) => ({ title, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
+      const usual = placesOf(channel).find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
+      const option = (name, title, { short = title, about, why } = {}) => ({ title, short, about, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
         state.hosts[channel ?? ""] = name;
         if (why) return tell(why);
         tell("");
       } });
-      return [option("auto", auto, shut && `${now.title} cannot be used now: ${now.missing}`), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      const said = { short: "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined, why: shut && `${now.title} cannot be used now: ${now.missing}` };
+      return [option("auto", auto, said), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
@@ -450,7 +547,7 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written. While it is not known whether it arrived it is in `state.unsure`: the same one again is not written twice, so a screen forgets it when the text changes */
     send: (text, channel, quoted) => {
       const before = moves;
       let host = app.host(channel) && state.hosts[channel];
@@ -460,7 +557,11 @@ export function createApp(where, { state, quit }) {
         state.hosts[channel] = "auto";
         return Promise.resolve(false);
       }
-      return turn = turn.then(() => submit(text, channel, before, quoted, host));
+      const { unsure } = state;
+      state.unsure = undefined;
+      const isAgain = unsure?.text === text && unsure.channel === channel && unsure.quoted?.id === quoted?.id && unsure.quoted?.thread === quoted?.thread;
+      const once = isAgain ? unsure.once : Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+      return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
   return app;

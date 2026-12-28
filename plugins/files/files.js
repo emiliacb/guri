@@ -4,7 +4,7 @@
  * records stays here. If it cannot reach the bucket they go through the gateway, as through.js says. A copy is there when its record is, which is written last.
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodeOf } from "guri";
 import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
@@ -18,12 +18,15 @@ const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
 const KEPT = 3; // the last copies of each computer
 const DAYS = 7; // and the last one of each of the last days that have copies
+/** What a command waits for the files of a new computer. The tests wait less. */
+export const waiting = { ms: 60_000 };
+const NOT_BACK = 503; // the status of a command that did not run because of them
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
 export const FULL = "the disk of the bucket is almost full";
 const NEW = "guri-files: this computer is new";
 const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "${NEW}"; exit 97; }; exec "$@"`, "files"];
-/** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, and `said` is the last thing that its person was told. */
+/** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, and `problem` why the last of them failed. */
 const computers = new Map();
 
 const keyFile = (dir) => join(dir, "files.key");
@@ -31,6 +34,14 @@ const keyFile = (dir) => join(dir, "files.key");
 export function masterOf(dir) {
   if (!existsSync(keyFile(dir))) writeFileSync(keyFile(dir), `${newKey()}\n`, { mode: 0o600, flag: "wx" });
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
+}
+
+const folderIn = (master, { bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+/** A file that is there if the computer has copies, to know it while the bucket does not answer. */
+const markOf = (dir, who) => join(dir, "files.copies", folderIn(masterOf(dir), who));
+function mark(dir, who) {
+  mkdirSync(join(dir, "files.copies"), { recursive: true, mode: 0o700 });
+  writeFileSync(markOf(dir, who), "");
 }
 
 /**
@@ -81,7 +92,7 @@ export async function inMachine(run, what, values) {
 export function filesOf({ settings, key, dir, url, full, run, part = PART, limit = url === "" ? LIMIT_THROUGH : LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
   const { pause = true } = settings;
   const { s3, far, soon, master } = bucketOf({ settings, key, dir, url, wait });
-  const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+  const folderOf = (who) => folderIn(master, who);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
   async function write(name, value) {
@@ -147,6 +158,7 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
   async function copy(who) {
     await check();
     const last = (await recordsOf(who)).at(-1);
+    if (last) mark(dir, who);
     const before = last ? await read(last) : undefined;
     // It sorts after the last one even if the clock that made that one was ahead of this one.
     const then = last ? Date.parse(last.split("/").at(-1).slice(0, 24).replace(/-(\d\d)-(\d\d)-(\d+)Z/, ":$1:$2.$3Z")) : 0;
@@ -176,6 +188,7 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
     }
     // Out of there: a record that says that it failed can have arrived, and it needs its parts.
     const record = { id, part, index: { name: index, key: pack.key }, packs };
+    mark(dir, who);
     await write(`${folderOf(who)}/records/${id}`, record);
     await forget(who, `${folderOf(who)}/records/${id}`).catch(() => {}); // the copy is made; the next one tries again
     return record;
@@ -185,7 +198,11 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
   async function back(who) {
     await check();
     const last = (await recordsOf(who)).at(-1);
-    if (!last) return machine("back", {});
+    if (!last) {
+      rmSync(markOf(dir, who), { force: true });
+      return machine("back", {});
+    }
+    mark(dir, who);
     const { id, part, index, packs } = await read(last);
     const record = {
       id, part, index: { key: index.key, url: addressOf(index.name, "GET") },
@@ -206,23 +223,60 @@ function computerOf({ dir, bot, channel, starter, person }) {
   return computers.get(name);
 }
 
-/** Copies or brings back the files of a computer, and says in one line to its person if it cannot, once while it is the same. */
-function work(computer, who, what, pass, failed = `the files of the computer of ${who.bot} were not ${what === "copy" ? "copied" : "brought back"}`) {
-  const job = async () => {
+/** Says something of a computer in one line to its person, once while it is the same. */
+async function tell(computer, who, text, pass, same = text) {
+  if (same === computer.said) return;
+  computer.said = same; // before it goes out: two commands can fail at once
+  await who.call("plugin/notice", { text: `Files: ${text}`, mine: true }, pass).catch(() => {});
+}
+const whyOf = ({ message }) => message.replace(/https?:\/\/\S+/g, "…").slice(0, 150);
+
+/** What a return left beside what was new. The names come from the computer, so they are only text. */
+function besideText({ kept = [], more = 0 }, bot) {
+  const name = (path) => String(path).replace(/\p{C}/gu, "").slice(0, 100);
+  const all = kept.map(({ path, as }) => `${name(path)}, whose old one is now ${name(as)}`).join("; ");
+  return `the files of the computer of ${bot} are back, and some had a new one with the same name. Both are there: ${all}${more ? `; and ${Number(more)} more` : ""}`;
+}
+
+/** Copies or brings back the files of a computer. @returns {Promise<boolean>} whether it could, and if not `problem` of the computer says why */
+function work(computer, who, what, pass) {
+  computer.last = computer.last.then(async () => {
     const bucket = await bucketFor(who, pass);
     if (!bucket) return true;
     const run = (program) => who.call("program/run", program, pass);
-    await filesOf({ ...bucket, dir: who.dir, run })[what](who);
+    const done = await filesOf({ ...bucket, dir: who.dir, run })[what](who);
     if (what === "copy") computer.said = undefined;
+    else if (done.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, who.bot)}`, mine: true }, pass).catch(() => {});
     return true;
-  };
-  computer.last = computer.last.then(job).catch(async (error) => {
-    const text = `Files: ${failed}: ${error.message.replace(/https?:\/\/\S+/g, "…").slice(0, 150)}`;
-    if (text !== computer.said) await who.call("plugin/notice", { text, mine: true }, pass).catch(() => {});
-    computer.said = text;
+  }).catch((error) => {
+    computer.problem = error;
     return false;
   });
   return computer.last;
+}
+
+/**
+ * The files of a new computer, before a command. If it has copies, nothing runs there until they are back: what was written meanwhile would take the names of the old ones.
+ * It is tried for a while, and then the command fails.
+ * @returns {Promise<boolean>} whether they are back. If not, no copy is known, and the command can run
+ */
+async function bringBack(computer, who) {
+  const end = Date.now() + waiting.ms;
+  for (let pause = 500; ; pause = Math.min(2 * pause, 10_000)) {
+    if (await work(computer, who, "back")) {
+      computer.said = undefined;
+      return true;
+    }
+    const why = whyOf(computer.problem);
+    if (!existsSync(markOf(who.dir, who))) {
+      await tell(computer, who, `the files of the computer of ${who.bot} were not brought back: ${why}`);
+      return false;
+    }
+    await tell(computer, who, `the files of the computer of ${who.bot} are not back yet, so no command runs there, and it is tried again: ${why}. To go on without them, turn off Files in the settings`, undefined, "waits");
+    if (Date.now() + pause > end) throw Object.assign(new Error(`the files of your computer are not back yet (${why}), so nothing ran. Try again later. You can go on reading and writing in the channel`), { status: NOT_BACK });
+    await Bun.sleep(pause);
+    who.signal?.throwIfAborted();
+  }
 }
 
 /**
@@ -239,7 +293,7 @@ async function copyLater(computer, who) {
     const { text: pass } = await who.call("pass/keep");
     setTimeout(() => {
       computer.waits = false;
-      work(computer, who, "copy", pass);
+      void work(computer, who, "copy", pass).then((copied) => copied || tell(computer, who, `the files of the computer of ${who.bot} were not copied: ${whyOf(computer.problem)}`, pass));
     }, Math.min(who.settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
   } catch {
     computer.waits = false; // the next command tries again
@@ -251,7 +305,8 @@ export async function closing({ last }, who) {
   if (!await isCopied(who)) return {};
   const computer = computerOf(who);
   const failed = last ? `the computer of ${who.bot} stops without a copy of its last files` : `the computer of ${who.bot} stays on to try again, because its files could not be copied`;
-  const copied = await work(computer, who, "back", undefined, failed) && await work(computer, who, "copy", undefined, failed);
+  const copied = await work(computer, who, "back") && await work(computer, who, "copy");
+  if (!copied) await tell(computer, who, `${failed}: ${whyOf(computer.problem)}`);
   return copied ? { done: true } : { failed: true };
 }
 
@@ -260,7 +315,9 @@ export async function turn(program, who) {
   const through = () => who.call("program/turn", program);
   if (!await isCopied(who)) return through();
   // A command of nothing brings the files back to a new computer. If the computer fails, the turn says it.
-  await who.call("program/run", { command: ["true"], seconds: 60 }).catch(() => {});
+  await who.call("program/run", { command: ["true"], seconds: 60 }).catch((error) => {
+    if (error.status === NOT_BACK) throw Object.assign(error, { fatal: true }); // it has waited already
+  });
   try {
     return await through();
   } finally {
@@ -280,10 +337,9 @@ export async function run(program, who) {
   try {
     ran = await through(guarded);
     if (ran.code === 97 && ran.output?.startsWith(NEW)) {
-      if (!await work(computer, who, "back")) {
-        coming = false; // nothing is copied until its files are back
-        return through(program);
-      }
+      coming = false; // nothing is copied until its files are back
+      if (!await bringBack(computer, who)) return through(program);
+      coming = true;
       ran = await through(guarded);
     }
     return ran;

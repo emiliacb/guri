@@ -29,15 +29,18 @@ wait $server; code=$?
 kill $guard; exit $code`; // without that kill it would end, later, whatever has the number of the server then
 
 /**
- * What this process knows of each server, by the folder of the data. `first` ends when the first start went well or wrong, `why` is why it is off,
+ * What this process knows of each server, by the folder of the data. `first` ends when the start that is going on went well or wrong, the first one or the one after a fall, `why` is why it is off,
  * `port` the one that it opened with, `stop` ends it, `since` when it answers, `opened` that service/own-bucket/open has it, and `over` that it does not start again.
  * @type {Map<string, { first: Promise<void>, tried: () => void, on?: boolean, port?: number, why?: string, told?: string, since?: number, opened?: boolean, over?: boolean, stop?: () => Promise<any> }>}
  */
 const servers = new Map();
+function start() {
+  const { promise: first, resolve: tried } = Promise.withResolvers();
+  return { first, tried };
+}
 function serverOf(dir) {
   if (!servers.has(dir)) {
-    const { promise: first, resolve: tried } = Promise.withResolvers();
-    servers.set(dir, { first, tried });
+    servers.set(dir, start());
   }
   return servers.get(dir);
 }
@@ -158,7 +161,8 @@ export async function open(_, who) {
     const why = await serve(server, who).catch((error) => error.message);
     if (signal.aborted || server.over) return {};
     server.why = why;
-    server.tried();
+    if (server.since) Object.assign(server, start()); // who asks now waits for the next start, or a new computer would begin without its files
+    else server.tried();
     if (Date.now() - server.since > STEADY_MS) {
       server.told = undefined;
       tries = 0;
