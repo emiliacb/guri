@@ -76,7 +76,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
-  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of the channel.
+  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
+  -- the channel, and the start of the ones of the other people there.
   profile TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
@@ -150,11 +151,15 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             for later, so nobody answers it: a plugin asks to write it again when its
   --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
   --   {"text": "@guri check the mail", "asked": 12}             what was written in the name of a person, with the id of the one that they left for later
-  --   {"text": "guri could not finish: ...", "system": true, "failed": true}
+  --   {"text": "guri could not finish: ...", "system": true, "failed": true, "resets": 1798150000000}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
   --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/
   --   {"sticker": "0123456789abcdef.webp", "name": "wave"}      one that a person has, to send it. Only they see it
+  --   {"text": "I will send it", "offer": {"to": "ana", "goal": "The contract is sent"}}
+  --                                                             a task that a plugin or an agent offers there. With "answer", who accepted it or
+  --                                                             dismissed it, and the chat that was opened
+  --   {"hears": "<plugin>", "on": true}                         a person lets that plugin hear the channel, or not. The last one counts
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
@@ -170,6 +175,9 @@ CREATE TABLE IF NOT EXISTS messages (
   -- in the others is in "open", inside content. NULL for a person.
   read INTEGER REFERENCES messages(id)
 );
+
+-- What people let the plugins hear is asked for each time that something changes.
+CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
 
 -- What each person or bot has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
 -- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.

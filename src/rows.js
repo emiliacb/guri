@@ -25,11 +25,12 @@ export function placeName(guri, path, person) {
 export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "from", "host"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
 function shownOf(guri, content, reads) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
+  const { answer } = content.offer ?? {};
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
@@ -74,6 +75,12 @@ function workRows(guri) {
   return [...rows.values()];
 }
 
+/** What a chat that waits for somebody says to who looks. What it asks them is in its `needs`. */
+function stepOf({ state, on, by }, person) {
+  if (on !== person) return `Waiting for ${on}`;
+  return state === "needs" ? "" : by === person ? "Waiting for you" : `${by} asked you for this`;
+}
+
 /**
  * @param {import("./guri.js").Guri} guri
  * @param {string} person
@@ -87,19 +94,22 @@ export function seenBy(guri, person) {
   const counts = guri.attention.countsOf(person);
   /** A guest only knows of who is where they are. */
   const agentsIn = (path) => isGuest ? Object.fromEntries(Object.entries(guri.attention.agentsIn(path) ?? {}).filter(([bot]) => guri.botsIn(path).includes(bot))) : guri.attention.agentsIn(path);
+  const membersOf = guri.members.rows(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...membersOf(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);
-    if (progress) row.progress = { ...progress, from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
+    if (progress) row.progress = { ...progress, ...(progress.on && { step: stepOf(progress, person) }), from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
+  const hearers = guri.offers.inEach(channel);
+  for (const row of channel) if (hearers.has(row.id)) row.hearers = hearers.get(row.id);
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
     row.shut = guri.hosts.shutFor(person, row.path);
-    if (hosts.length > 1 || !guri.hosts.find(host) || row.shut === host) row.host = host;
+    if (hosts.length > 1 || !guri.hosts.find(host) || row.shut === host) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
   const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
@@ -118,7 +128,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },
@@ -127,4 +137,23 @@ export function seenBy(guri, person) {
     /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
     search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
+}
+
+/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
+export function byTime(level) {
+  const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
+  const isByHand = level.every(({ last }) => last <= moved);
+  const placeOf = ({ position, last }) => isByHand ? position ?? last : last;
+  return level.sort((a, b) => placeOf(b) - placeOf(a));
+}
+
+/**
+ * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
+ * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
+ */
+export function byActivity(level) {
+  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
+  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
+  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
+  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
 }

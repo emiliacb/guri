@@ -15,8 +15,9 @@ pub const SPACE: f32 = 2.0;
 /// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
 const TOP: f32 = 52.0;
 const BARE: f32 = 10.0;
-/// At each side of what a sidebar has, and the line of its edge.
+/// At each side of a title, and of what a sidebar has, and the line of its edge.
 pub const PAD: f32 = 8.0;
+pub const SIDE: f32 = 10.0;
 pub const LINE: f32 = 1.0;
 /// Over a part with a title, or under one.
 pub const AIR: f32 = 14.0;
@@ -27,9 +28,6 @@ const START: f32 = 12.0;
 /// A button, and what is after it in a header.
 const BUTTON: f32 = 28.0;
 const GAP: f32 = 8.0;
-/// At each side of a conversation, at the least, and from its line to its texts. thread.js has the same.
-const EDGE: f32 = 20.0;
-const WORDS: f32 = 46.0;
 const TAIL: f32 = 28.0;
 
 pub fn side_name(side: usize) -> &'static str {
@@ -45,6 +43,7 @@ pub struct Group {
     pub heads: Vec<Value>,
     pub tail: Value,
     pub titled: bool,
+    pub bare: bool,
     pub open: bool,
     /// How many of its rows are open, to see them inside.
     pub opened: f32,
@@ -68,6 +67,7 @@ impl Group {
             front: string(node, "front").to_string(),
             tail: node.get("tail").cloned().unwrap_or_default(),
             titled: is(node, "titled"),
+            bare: is(node, "bare"),
             open: is(node, "open"),
             opened: number(node.get("opened")).unwrap_or(0.0),
             under: node.get("under").cloned().unwrap_or_default(),
@@ -76,6 +76,11 @@ impl Group {
             most: number(node.get("most")),
             heads,
         }
+    }
+
+    /// What its title takes over its rows.
+    pub fn head(&self) -> f32 {
+        if self.bare { 0.0 } else { ROW + SPACE }
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -187,12 +192,12 @@ impl Part {
     }
 
     pub fn size(&self) -> f32 {
-        ROW + if self.group.open { SPACE + self.live.unwrap_or(self.group.tall()) } else { 0.0 }
+        if self.group.open { self.group.head() + self.live.unwrap_or(self.group.tall()) } else { ROW }
     }
 
     /// Before which of its rows something goes, by where its middle is.
     pub fn row_at(&self, middle: f32) -> usize {
-        let mut top = self.y.x + ROW + SPACE - self.roll;
+        let mut top = self.y.x + self.group.head() - self.roll;
         for (i, tall) in self.group.rows.iter().enumerate() {
             if middle < top + tall / 2.0 {
                 return i;
@@ -239,7 +244,7 @@ impl Side {
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
-        self.wide - 2.0 * PAD - LINE
+        self.wide - 2.0 * SIDE - LINE
     }
     /// Where the scroll will be.
     pub fn goal(&self) -> f32 {
@@ -269,10 +274,6 @@ pub struct Places {
     /// Whether the person asked for less motion.
     pub calm: Cell<bool>,
     pub last: Option<f64>,
-    /// How wide the conversation is, if that is what is open.
-    column: Option<f32>,
-    /// From the line of that column to the name in the header, which by default is where the texts of a conversation are.
-    words: f32,
     pub start_at: Live<[f32; 2]>,
     pub path_at: Live<[f32; 2]>,
     pub tools_at: Live<[f32; 2]>,
@@ -282,7 +283,7 @@ pub struct Places {
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, column: None, words: WORDS, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, start_at: Live::new([0.0; 2]), path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 
@@ -332,8 +333,6 @@ impl Places {
                 None => groups.extend(self.groups.iter().filter(|group| group.side == i).cloned()),
             }
         }
-        self.column = number(node.get("column"));
-        self.words = number(node.get("words")).unwrap_or(WORDS);
         self.held = node.get("held").and_then(Value::as_str).map(str::to_string);
         if self.hand.as_ref().is_some_and(|hand| node.get("carried").and_then(Value::as_str) != Some(hand.id.as_str())) {
             self.lose(); // its plugin is off now
@@ -362,10 +361,9 @@ impl Places {
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
-    pub fn heads(&self, left: f32, right: f32) -> (f32, f32) {
+    pub fn heads(&self, left: f32) -> (f32, f32) {
         let at = (left + START).max(LIGHTS);
-        let name = self.column.map(|column| left + ((self.size.get()[0] - left - right - column) / 2.0).max(EDGE) + self.words);
-        (at, name.map_or(at + BUTTON + GAP, |name| name.max(at + BUTTON + GAP)))
+        (at, at + BUTTON + GAP)
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.
@@ -375,8 +373,8 @@ impl Places {
 
     /// Where the header starts in that tree, and how wide the room of its button is.
     pub fn start(&self) -> (f32, f32) {
-        let [left, right] = self.beside();
-        let (at, name) = self.heads(left, right);
+        let [left, _] = self.beside();
+        let (at, name) = self.heads(left);
         (at - left, name - GAP - at)
     }
 
@@ -395,7 +393,7 @@ impl Places {
 
     /// Where the left of what a side has is, when the side is where it goes.
     pub fn left_of(&self, side: usize, out: f32) -> f32 {
-        if side == 0 { out - self.sides[0].wide + PAD } else { self.size.get()[0] - out + LINE + PAD }
+        if side == 0 { out - self.sides[0].wide + SIDE } else { self.size.get()[0] - out + LINE + SIDE }
     }
 
     /// Puts each part in its place of the plan. The ones that were there are found again, so they go on from where they are.

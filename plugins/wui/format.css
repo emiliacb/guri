@@ -11,6 +11,9 @@
 
 .page-bar { flex: 1 0 100%; min-width: 0; margin-bottom: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--shadow); }
 .page-bar.away { display: none; }
+.page-bar .gap { margin-inline: 3px; } /* all of them fit over the text */
+:root:not([data-phone]) .wiki header > .page-bar { flex-basis: calc(100% + 28px); margin-inline: -14px; } /* its first word and its last icon are where the text starts and ends, not its border */
+.page-bar .formats { justify-content: space-between; }
 .wiki header:has(~ .writable)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 14px; background: linear-gradient(var(--back), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
 

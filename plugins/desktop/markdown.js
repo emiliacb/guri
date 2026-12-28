@@ -1,9 +1,9 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
+import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, parsePage, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
 import { CORNER, act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
-const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
+export const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
 const LARGEST = { width: 420, height: 320 }; // of an image
 const STICKER = 160;
@@ -20,12 +20,12 @@ function linked(app, run) {
     if (typeof link === "string") return { ...run, s: link };
     const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
-    return { ...run, s: part.words, ...(missing ? { color: "faint", help: "There is no page with this name. A click makes it" } : { color: "text", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
+    return { ...run, s: part.words, ...(missing ? { color: "faint", under: "faint", help: "There is no page with this name. A click makes it" } : { color: "link", under: "faint", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected", under: missing ? "faint" : "text" }), do: ["center", "link", part.to] };
   });
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "text", help: href }),
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "link", under: "faint", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
@@ -51,9 +51,10 @@ function embedNode(app, link, key) {
   if (isLink) return undefined;
   if (isLost) return text(`“${link.to}” was not found`, { size: SIZE, line: lineOf(app), color: "quiet", wrap: true });
   const [first, ...rest] = [title && text(title, { size: SIZE, line: lineOf(app), weight: 650, wrap: true }), ...(source ? markdownNodes({ ...app, embeds: inside, chosen: undefined }, { text: source, images }, key) : [])].filter(Boolean);
+  const start = first?.isCode ? { ...first, in: [...first.in.slice(0, -1), { ...first.in.at(-1), pr: 36 }] } : first && col({ pr: 36, wide: true }, first); // a code has both buttons in its corner
   return row({ middle: false, gap: 12, wide: true, embeds: true }, col({ w: 2, fill: "line" }),
-    col({ grow: 1, basis: 0, shrink: true, gap: 8 }, first && col({ pr: 36, wide: true }, first), rest), // the button is over the first line, so the rest is as wide as what is around
-    row({ pin: [0, 0, null, null] }, act("arrow-right", `Open ${link.to}`, ["center", "link", link.to], { key: `${key} open` })));
+    col({ grow: 1, basis: 0, shrink: true, gap: 8 }, start, rest), // the button is over the first line, so the rest is as wide as what is around
+    row({ pin: first?.isCode ? [7, 7, null, null] : [0, 0, null, null] }, act("arrow-right", `Open ${link.to}`, ["center", "link", link.to], { key: `${key} open` })));
 }
 
 /** The spans of a text, and apart what each link with a ! before shows. */
@@ -98,7 +99,7 @@ function tableNode(app, { rows, align }, key) {
 function codeNode(app, { language, text: code }, key) {
   const copy = copiedCode(code);
   const button = `${key} copy`;
-  return row({ wide: true, middle: false, group: true, fill: "raised", border: "line", radius: CORNER.large, py: 1 },
+  return row({ isCode: true, wide: true, middle: false, group: true, fill: "raised", border: "line", radius: CORNER.large, py: 1 },
     col({ grow: 1, basis: 0, shrink: true },
       language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
       col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
@@ -114,13 +115,20 @@ function blockNode(app, block, key) {
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
   if (block.type === "code") return codeNode(app, block, key);
-  if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
+  if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ ...(item.id && { key: `block ${item.id}` }), middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
   return tableNode(app, block, key);
 }
 
-const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
+/** A block of a page with an id has it in its key, for the links that go to it. A heading has its own. */
+const nodesOf = (app, blocks, key) => blocks.map((block, i) => {
+  const node = blockNode(app, block, `${key}/${i}`);
+  return block.id && block.type !== "heading" ? col({ key: `block ${block.id}`, wide: true, isWide: node.isWide }, node) : node;
+});
+
+/** In the middle of what is wider, as wide as a text is read at the most. */
+export const middle = (node) => node && row({ wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST }, node));
 
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {
@@ -139,7 +147,7 @@ export function markdownNodes(app, { text: source, images = {}, sticker }, key) 
   const names = Object.keys(images);
   return (names.length ? source.split(new RegExp(`\\[image (${names.join("|")})\\]`)) : [source]).flatMap((piece, i) => {
     if (i % 2) return [imageNode(app, piece, images[piece], `${key} image ${i}`)];
-    const blocks = piece.trim() ? parseMarkdown(piece.trim()) : [];
+    const blocks = piece.trim() ? (isPage(app) ? parsePage : parseMarkdown)(piece.trim()) : [];
     return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => node.isWide || ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
   });
 }

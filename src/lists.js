@@ -4,6 +4,8 @@ import { pageRows } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
 export const headOf = (id) => `part ${id}`;
+/** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
+const isFresh = ({ part, news, unseen, unfolded }) => Boolean(part && part !== "chat" ? news : unseen > 0 || (news && !unfolded));
 const WHOSE = "whose work"; // the id of the row that chooses the agent
 
 /**
@@ -89,31 +91,40 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
 
-  function groupOf(ids, now, visible, naming) {
+  function groupOf(ids, now, visible, naming, isAlone) {
     const all = ids.map((id) => byId(parts.all(), id));
     const front = byId(all, frontOf(ids, now));
-    const can = hasBody(front, ids);
-    const folded = !can || (isFolded(front, now) && naming !== front.id);
-    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !folded)]));
+    const isList = hasBody(front, ids);
+    const titled = ids.length > 1 || front.list;
+    const mayBeBare = isAlone && titled && ids.length === 1 && parts.carried()?.id !== front.id;
+    const isKept = !isList || (isFolded(front, now) && naming !== front.id);
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && (mayBeBare ? isList : !isKept))]));
     const body = bodies.get(front.id);
+    const bare = mayBeBare && body.rows.length > 0; // without a title it cannot be folded, and without rows the title is all that there is of it
+    const isShut = !isList || (!bare && isKept);
+    const isBare = isList && naming !== front.id && !body.rows.length && !body.note; // there is nothing to unfold
+    const can = isList && !isBare;
+    const folded = isShut || isBare;
     const heads = all.map((part) => {
       const isFront = part === front;
       const { id, title, icon, view: path } = part;
       const shuts = isFront && can;
       const opens = part.kind === "pages" && centerOpen() !== path; // one click opens a wiki with its pages, and only on the open one it folds them
-      const says = opens || !can ? "opens it" : !isFront ? "shows it" : folded ? "unfolds it" : "folds it";
+      const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
-        id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront, folded: shuts ? folded : undefined,
+        id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
         count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
-          else if (opens && folded) parts.change({ part: id, folded: false });
+          else if (opens && can && folded) parts.change({ part: id, folded: false });
           else if (can && !opens) parts.change({ part: id, folded: !folded });
-          if (opens || !can) view(path);
+          if (opens || (!can && !isBare)) view(path);
         },
       };
     });
-    return { ids, front: front.id, titled: ids.length > 1 || front.list, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : body.rows, isOpen: body.isOpen ?? (() => false) };
+    const rows = folded ? [] : body.rows.map((row) => ({ ...row, fresh: isFresh(row) }));
+    if (bare && rows.length) rows[0] = { ...rows[0], leads: front.id };
+    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows, isOpen: body.isOpen ?? (() => false) };
   }
 
   /**
@@ -123,7 +134,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    return now[where].map((ids) => groupOf(ids, now, visible, naming));
+    return now[where].map((ids) => groupOf(ids, now, visible, naming, now[where].length === 1));
   }
 
   /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */

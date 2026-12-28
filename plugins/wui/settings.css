@@ -5,6 +5,7 @@
 #page .page { height: 100%; padding-top: 44px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #page h1 { font-size: 22px; }
 #page .page > .top { display: none; }
+@media (min-width: 760px) { #page .page.under > .top { display: flex; align-items: center; gap: 6px; height: auto; margin: 0 0 12px -8px; padding: 0; color: var(--quiet); } }
 #page article section { margin-top: 28px; }
 #page article .settings { margin-top: 0; }
 #page h2 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
@@ -77,6 +78,9 @@ button.setting > .icon { color: var(--quiet); }
   .sections .current { background: none; }
   .sections .open { min-height: 44px; }
   .setting { gap: 12px; padding: 12px 14px; }
+  .setting:has(> .control:not(:empty)) { flex-wrap: wrap; } /* what is chosen goes below, and not beside a column of one word */
+  .setting:has(> .control:not(:empty)) > div:not(.control) { flex-basis: 170px; }
+  .setting > .control { margin-left: auto; max-width: 100%; }
   .setting:has(> .control :is(.dots, .line)) { flex-wrap: wrap; }
   .setting > .control:has(.dots, .line) { flex: 1 0 100%; justify-content: space-between; max-width: none; }
   .line, .line .small { flex: 1; }
@@ -89,3 +93,35 @@ button.setting > .icon { color: var(--quiet); }
   .writes textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .switch::after, button.setting > .icon { transition: none; } }
+
+.setting.mapped > :not(.control) { display: none; }
+.setting.mapped > .control { flex: 1; max-width: none; }
+.map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; width: 100%; text-align: left; }
+.map .side { display: grid; gap: 12px; }
+.map .node { position: relative; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.map .node.off { border-style: dashed; }
+.map .middle .node { border-color: var(--accent); }
+/* From each computer a line to a trunk, halfway to the one of the gateway, and from there one to it. */
+.map .node::before, .map .node::after { position: absolute; }
+.map .side .node::after, .map:has(.side:last-child .node) .middle .node::after, .map:has(.side:first-child .node) .middle .node::before { content: ""; position: absolute; top: 50%; width: 16px; border-top: 1px solid var(--line); }
+.map .side:first-child .node::after { left: 100%; }
+.map .side:last-child .node::after { right: 100%; }
+.map .middle .node::before { right: 100%; }
+.map .middle .node::after { left: 100%; }
+.map .side .node::before { content: ""; top: -7px; bottom: -7px; border-left: 1px solid var(--line); }
+.map .side:first-child .node::before { left: calc(100% + 16px); }
+.map .side:last-child .node::before { right: calc(100% + 16px); }
+.map .side .node:first-child::before { top: 50%; }
+.map .side .node:last-child::before { bottom: 50%; }
+.map .state { font-size: 13px; color: var(--quiet); }
+.map .off .state { color: var(--bad); }
+.map .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+@media (max-width: 700px) {
+  .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .map .middle { order: -1; }
+  .map .side { padding-left: 20px; border-left: 1px solid var(--line); margin-left: 12px; }
+  .map .side:empty { display: none; }
+  .map .side:last-child { margin-top: -12px; padding-top: 12px; }
+  .map .side:first-child .node::after, .map .side:last-child .node::after { left: auto; right: 100%; width: 20px; }
+  .map .side .node::before, .map .middle .node::before, .map .middle .node::after { display: none; }
+}

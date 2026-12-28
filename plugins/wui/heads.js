@@ -52,6 +52,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
 
   if (isNew(head, "kind", titled ? "tabs" : [front.of, front.title, front.icon])) build(part, group);
   head.row = front;
+  head.classList.toggle("bare", Boolean(group.bare));
   part.isFull = isFull;
   part.cameWith = coming;
   if (titled) {
@@ -70,6 +71,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
     });
     head.classList.toggle("together", heads.length > 1);
     say(part.total, count || "");
+    part.turn.hidden = front.folded === undefined;
     part.turn.toggleAttribute("data-open", !folded && (group.rows.length > 0 || Boolean(group.note))); // not on the fold spring, which takes longer than an arrow may
   } else {
     const [open] = head.children;

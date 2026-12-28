@@ -42,7 +42,7 @@ export function createQuotes(guri) {
     /** The messages that quote any of those. */
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
     sourceOf: (channel) => sources.get(channel),
-    /** Writes in the thread of a message of a channel, which is made with its first answer. In the conversation with an agent it is a chat, and that answer is its goal. @returns {number} its channel */
+    /** Writes in the thread of a message of a channel, which is made with its first answer. In a private conversation it is a chat, and that answer is its goal. @returns {number} its channel */
     thread(text, { channel, author, quote, host }) {
       if (guri.people.isGuest(author)) throw new Fatal("a guest cannot start a thread: answer in the channel", 403);
       const id = check(quote, channel);
@@ -51,16 +51,20 @@ export function createQuotes(guri) {
       if (known) return guri.send(said, { channel: known, author, host }).channel;
 
       const above = guri.channelPath(channel);
-      const chosen = guri.hosts.choose(host, author, { id: channel, path: above });
       const words = text.replace(/\[image [^\]]*\]/g, "").trim();
-      const bots = guri.pair(above) ? guri.botsIn(above) : [];
-      if (bots.length) {
-        guri.needAccounts(author, bots);
-        return guri.chats.start(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host: chosen });
+      const place = { id: channel, path: above };
+      if (guri.pair(above)) {
+        guri.needAccounts(author, guri.botsIn(above));
+        return guri.chats.ask(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host, place });
       }
       const path = pathFrom(guri, above, words, "thread");
-      guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author, author, guri.pair(path) ? words || "Look at the image" : ""), author, content: { text: said, quote: id, host: chosen } }).channel)();
+      const woken = guri.wakes(said, path, author, id);
+      guri.needAccounts(author, woken);
+      const made = guri.db.transaction(() => {
+        const message = guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } });
+        guri.hosts.explain(message, author, host, woken[0]);
+        return message.channel;
+      })();
       guri.pump();
       return made;
     },

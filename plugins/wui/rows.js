@@ -25,15 +25,15 @@ const allNode = () => element("div", "row channel nested all", button("open", "o
 /** The channel that has all the list, over it. */
 function rootNode() {
   const back = button("unfold", "act back", icon("chevron-left", { size: 16 }), newsDot());
-  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name")), element("span", "acts",
+  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name")), newsDot(), element("span", "acts",
     named(button("find", "act", icon("search", { size: 15 })), "Search inside"), named(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), named(button("menu", "act", icon("more", { size: 15 })), "What to do with it")));
 }
 
-function updateRoot(node, { title, alert, unseen }) {
+function updateRoot(node, { title, alert, fresh }) {
   const open = node.querySelector(".open");
-  node.querySelector(".news").hidden = !alert;
+  node.querySelector(".back .news").hidden = !alert;
+  node.querySelector(":scope > .news").hidden = !fresh;
   open.firstChild.textContent = open.title = title;
-  node.classList.toggle("unseen", unseen > 0);
 }
 
 /** The title of a group of a view. */
@@ -57,7 +57,6 @@ function channelNode() {
 function updateChannel(node, row, app) {
   const { title, actions = [], view, more, depth = 0, unfolded, name: place } = row;
   const [open, acts, dot] = node.children;
-  const hasNews = Boolean(row.unseen > 0 || (row.news && !unfolded));
   const text = row.text ?? "";
   const name = view || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
@@ -67,11 +66,11 @@ function updateChannel(node, row, app) {
   open.title = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
-  node.classList.toggle("unseen", hasNews);
-  hide(dot, !hasNews);
-  if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
+  node.classList.toggle("unseen", row.fresh);
+  hide(dot, !row.fresh);
+  if (isNew(node, "acts", [actions, view, more, row.empty && row.does, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
-    ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
+    ...(row.empty && row.does ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
     ...(more ? [named(button("unfold", "act turn", arrow(15)), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
@@ -84,7 +83,7 @@ function updateChannel(node, row, app) {
 export function createRows({ app, choose, fieldOf }) {
   return {
     make(row) {
-      if (row.heading) return partNode(row);
+      if (row.page && row.heading) return partNode(row);
       if (row.apart === "whose") {
         const agents = createAgents(app, choose);
         return Object.assign(element("div", "whose", agents.node), { agents });
@@ -99,8 +98,11 @@ export function createRows({ app, choose, fieldOf }) {
     update(node, row, is) {
       node.row = row;
       node.style.setProperty("--depth", row.depth ?? 0);
-      if (row.heading || row.naming) return;
-      if (row.apart === "whose") return node.agents.update(row.tabs, is.chosen);
+      if (row.page || row.naming) return;
+      if (row.apart === "whose") {
+        if (isNew(node, "leads", [Boolean(row.leads)])) node.replaceChildren(node.agents.node, ...(row.leads ? [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")] : [])); // its part has no title, which has this button
+        return node.agents.update(row.tabs, is.chosen);
+      }
       node.classList.toggle("current", is.open);
       node.classList.toggle("chosen", is.chosen);
       node.classList.toggle("held", is.held);

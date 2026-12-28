@@ -8,7 +8,7 @@ import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
-import { list, run, stopAll, turn } from "./containers.js";
+import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -22,6 +22,8 @@ const ENDING_MS = 10_000; // for the jobs to end before their containers are tur
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
+  const missing = await lacks(settingsOf({ settings }).program);
+  if (missing) throw new Error(missing);
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
   const saved = join(dir, "token.json");
   const closed = new AbortController();
@@ -41,7 +43,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
 
   async function enter() {
     const terminal = openTerminal();
-    const code = await terminal.ask("The code, from the accounts of your settings in guri: ");
+    const code = await terminal.ask("The code, from the computers of your settings in guri: ");
     terminal.close();
     const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
     mkdirSync(dir, { recursive: true });
@@ -133,7 +135,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
         renameSync(saved, `${saved}.old`);
         for (const { stop } of jobs.values()) stop.abort(error);
         await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
-        const left = await stopAll(whoOf()).then(() => "The containers of the agents here are turned off, with their files.", ({ message }) => `Turn off the containers of the agents here yourself: ${message}`);
+        const left = await stopAll(whoOf()).then(() => "The environments of the agents here are turned off, with their files.", ({ message }) => `Turn off the environments of the agents here yourself: ${message}`);
         return print(`This computer was disconnected in the settings of guri. ${left} To add it again, run this with a new code.`);
       }
       if (Date.now() - began > MAX_WAIT_MS) tries = 0;

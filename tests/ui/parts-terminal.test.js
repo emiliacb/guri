@@ -15,7 +15,7 @@ beforeAll(async () => {
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);
-  await sees("Agents");
+  await sees("All  guri");
 });
 afterAll(() => terminal.screen.kill());
 
@@ -51,6 +51,16 @@ test("a title goes to the other sidebar with the mouse, and Ctrl+Z takes it back
   await until(() => !seen().includes("Ctrl+Z undoes it"));
   await sees("a draft");
   await press("\x15");
+});
+
+test("in a narrow terminal the way to take it back fits whole", async () => {
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  terminal.screen.terminal.resize(60, 20);
+  await until(() => seen().split("\n").some((row) => row.includes("Ctrl+Z undoes it") && Bun.stringWidth(row) <= 60));
+  await press(UNDO);
+  terminal.screen.terminal.resize(160, 40);
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
+  expect(sideOf("favorites")).not.toBe("right");
 });
 
 test("on the words of another title it is its tab, after them it goes over it, and a click puts one in front", async () => {
@@ -132,52 +142,54 @@ test("+ and - on a title show more or fewer rows, from two of them to all", asyn
 });
 
 test("the keys take a part to the other side, and Escape leaves it where it was", async () => {
-  await press(RIGHT);
-  await chooses("Agents");
-  await press("m");
-  await sees("Agents is taken · Enter leaves it · Escape cancels");
-  await sees("Agents ↕");
-  await press(LEFT);
-  await sees("Agents: above Board in the left sidebar");
-  await press(ESCAPE);
-  await sees("Agents: Cancelled");
-  expect(sideOf("agents")).toBe("right");
+  expect(seen()).not.toContain("Activity"); // alone in its sidebar
   await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
-  await sees("Favorites: at the end of the right sidebar  Ctrl+Z undoes it"); // it is newer than what the keys did
-  await press(UNDO);
+  await sees("Activity");
+  await press(RIGHT);
+  await chooses("Activity");
+  await press("m");
+  await sees("Activity is taken · Enter leaves it · Escape cancels");
+  await sees("Activity ↕");
+  await press(LEFT);
+  await sees("Activity: above Board in the left sidebar");
+  await press(ESCAPE);
+  await sees("Activity: Cancelled");
+  expect(sideOf("agents")).toBe("right");
+  await press(ESCAPE);
+  await drag("Favorites", { x: 5, y: 35 }, "Favorites: at the end of the left sidebar");
   await until(() => sideOf("favorites") === "left");
-  await press(ESCAPE, RIGHT);
-  await chooses("Agents");
+  await press(RIGHT);
+  await until(() => terminal.chosen().includes("All")); // the first line of a part without a title has its menu
   await press("\x0f");
   await click("Hide");
   await until(() => sideOf("agents") === "hidden");
-  await sees("Agents: hidden  Ctrl+Z undoes it");
+  await sees("Activity: hidden  Ctrl+Z undoes it");
 });
 
 test("a sidebar without anything leaves its place, and the keys and its button open what can go there", async () => {
-  expect(seen()).not.toContain("Agents │");
+  expect(seen()).not.toContain("Activity │");
   await press(ESCAPE, RIGHT);
-  await chooses("Show Agents");
+  await chooses("Show Activity");
   await press(ESCAPE);
-  await until(() => !seen().includes("Show Agents"));
+  await until(() => !seen().includes("Show Activity"));
   await click("◨");
   await sees("Nothing here");
   await press("\r");
   await until(() => sideOf("agents") === "right");
-  await chooses("Agents");
+  await chooses("All");
   await press(ESCAPE);
 });
 
 test("on a narrow terminal the line below is whole while a part is taken", async () => {
   terminal.rows.clear();
-  terminal.screen.terminal.resize(80, 40);
+  terminal.screen.terminal.resize(84, 40);
   await sees("◧");
   await press(LEFT);
   await until(async () => { if (terminal.chosen().includes("Favorites")) return true; await press(UP); return false; });
   await press(" ", RIGHT);
-  await until(() => /^Favorites: above Agents in the right sidebar · Enter leaves it/m.test(seen()), seen);
+  await until(() => /^Favorites: above Activity in the right sidebar · Enter leaves it/m.test(seen()), seen);
   await press("\r");
-  await until(() => /^\+ {2}Favorites: above Agents in the right sidebar {2}Ctrl\+Z undoes it/m.test(seen()), seen);
+  await until(() => /^\+ {2}Favorites: above Activity in the right sidebar {2}Ctrl\+Z undoes it/m.test(seen()), seen);
   await press(ESCAPE);
 });
 

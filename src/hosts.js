@@ -14,10 +14,11 @@ import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
 
 const HERE = "here";
-const SHUT = "shut"; // instead of `here`, for a turn that cannot reach it: no host has this name, so nothing runs
+const SHUT = "here shut"; // instead of `here`, for a turn that cannot reach it: no host has this name, so nothing runs
 const NAME = /^host\/([^/]+)\/run$/;
 const ROOM = /^host\/([^/]+)\/room$/;
 const TRIES = 3; // of what is done before a computer stops
+const LOOK_MS = 15_000;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, people?: string[], missing?: string }} Host `owner` if only the owner can use it, `people` who can if it is not everybody, and `missing` why it cannot be used now */
 
@@ -35,11 +36,13 @@ export function computerOf(key) {
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
   let people = new Map(); // by host
+  let absent = new Map(); // by host, what `host/<name>/missing` says
+  let looking; // the timer that asks it again
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
   const all = () => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
-    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : undefined };
+    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name) => all().find((one) => one.name === name);
   const titleOf = (name) => find(name)?.title ?? name;
@@ -53,15 +56,29 @@ export function createHosts(guri) {
   }
 
   /**
-   * The one of a channel when nobody chooses: what the settings say, and without it a plugin goes before the computer of the gateway. If the last
+   * What Auto takes: one of a plugin that can be used, before one with no starts left, and for a whole agent one where a whole turn can run. The
+   * computer of the gateway is only for when no plugin adds a place.
+   */
+  function auto(person, path) {
+    const others = of(person).filter(({ name }) => name !== HERE);
+    const whole = guri.setting("in_machine", path) === "agent";
+    const rank = ({ name, missing }) => (missing ? 4 : 0) + (api.rooms[name]?.starts === 0 ? 2 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 1 : 0);
+    return others.toSorted((a, b) => rank(a) - rank(b))[0]?.name ?? HERE;
+  }
+
+  /**
+   * The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. If the last
    * one that the person used is gone it is still that one, where nothing runs, until they choose: a plugin that is turned off moves nobody.
    */
   function usual(person, path = "/") {
     const wanted = guri.setting("host", path);
     const mine = of(person);
     if (!wanted && lastOf(person) && !mine.some(({ name }) => name === lastOf(person))) return lastOf(person);
-    if (wanted && (!find(wanted) || mine.some(({ name }) => name === wanted))) return wanted;
-    return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
+    if (wanted && !find(wanted)) return wanted;
+    const set = mine.find(({ name }) => name === wanted);
+    if (set && !set.missing) return set.name;
+    const other = auto(person, path);
+    return set && mine.find(({ name }) => name === other)?.missing ? set.name : other; // with nothing that can be used it says why of the one of the settings
   }
 
   const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
@@ -74,7 +91,7 @@ export function createHosts(guri) {
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
-    if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the accounts of your settings, or choose another place next to where you write`);
+    if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the computers of your settings, or choose another place next to where you write`);
     if (found.missing) throw new Fatal(`${found.title} cannot be used now: ${found.missing}`);
     return name;
   }
@@ -88,7 +105,7 @@ export function createHosts(guri) {
   const forChats = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
 
   const api = {
-    of, find, titleOf, usual, check, hostOf, forChats, keepOut,
+    all, of, find, titleOf, usual, check, hostOf, forChats, keepOut,
     /** Where a turn runs, read now, because a profile can change in the middle. An agent that is not accepted does not get another one to do it either. */
     ofTurn(bot, rows) {
       const host = askedIn(rows)?.host;
@@ -103,8 +120,11 @@ export function createHosts(guri) {
     },
 
     async readPeople() {
-      const asked = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/people$/.test(path));
-      people = new Map(await Promise.all(asked.map(async ({ path, run }) => [path.split("/")[1], await run({})])));
+      const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
+      [people, absent] = await Promise.all([asked("people"), asked("missing")]);
+      // A program can be closed or opened at any time, and nothing says it.
+      clearTimeout(looking);
+      if (absent.size && !guri.stopped) looking = setTimeout(() => readMachines(guri), LOOK_MS).unref();
     },
 
     /** Whether there is one where a whole turn can run. */
@@ -126,9 +146,29 @@ export function createHosts(guri) {
 
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
     inChannel,
+    /** When the one that the settings say cannot be used now: its title, why, and the title of the one that `runs` in its place, if there is one. */
+    instead(person, path = "/") {
+      const wanted = guri.setting("host", path);
+      const set = of(person).find(({ name }) => name === wanted);
+      if (!set?.missing) return undefined;
+      const used = usual(person, path);
+      return { skipped: set.title, why: set.missing, runs: used === wanted ? undefined : titleOf(used) };
+    },
+    /** Says in the conversation where what a person wrote for `bot` runs, and why, if it is not where the settings say. It returns the message. */
+    explain(message, person, name, bot) {
+      const { channel, path, content: { host } } = message;
+      const found = bot && (!name || name === "auto") && api.instead(person, path);
+      if (!found || host !== usual(person, path)) return message;
+      const why = `${found.skipped} cannot be used now: ${found.why}`;
+      const text = found.runs ? `runs in ${found.runs}, as ${why}` : `cannot run commands, as ${why}, and there is no other place`;
+      guri.dispatch({ channel, author: bot, content: { text, system: true, sent: true, quiet: true } });
+      return message;
+    },
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
-      const host = name ? check(String(name), person) : inChannel(person, channel);
+      // Auto is what it is with nothing chosen, unless that cannot be used now.
+      const there = name === "auto" && inChannel(person, channel);
+      const host = there ? check(find(there)?.missing ? auto(person, channel.path) : there, person) : name ? check(String(name), person) : inChannel(person, channel);
       last.set(person, host);
       return host;
     },
