@@ -5,10 +5,11 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../setup.js";
-import { RUNS, openWorld } from "./both.js";
+import "../orphan.js";
+import { RUNS, openChrome, openWorld } from "./both.js";
 import { states } from "./states.js";
 
-const LANES = Number(process.env.LANES ?? 8); // pages and windows that are open at once
+const LANES = 4; // pages and windows that are open at once: more of them take the computer from everybody else
 const ALONE = ["busy"]; // where what a person chooses is kept by the gateway
 
 if (!RUNS) throw new Error("build the window first: plugins/desktop/README.md says how");
@@ -20,6 +21,7 @@ const from = performance.now();
 const left = states.map((state, i) => ({ ...state, i })).filter(({ name }) => name.includes(process.argv[2] ?? ""));
 if (!left.length) throw new Error(`no state has ${process.argv[2]} in its name`);
 const count = left.length;
+const chrome = await openChrome();
 const worlds = new Map();
 const busy = new Map(); // how many are in each world
 const said = [];
@@ -38,7 +40,7 @@ function next(world) {
 }
 
 async function run() {
-  const lane = new Worker(new URL("lane.js", import.meta.url).href, { env: process.env });
+  const lane = new Worker(new URL("lane.js", import.meta.url).href, { env: { ...process.env, CHROME: chrome.url } });
   const hear = () => new Promise((done, fail) => {
     lane.onmessage = ({ data }) => done(data);
     lane.onerror = ({ message }) => fail(new Error(message));
@@ -67,7 +69,7 @@ async function run() {
 }
 
 await Promise.all(Array.from({ length: Math.min(LANES, count) }, run));
-await Promise.all([...worlds.values()].map(async (world) => (await world).close()));
+await Promise.all([chrome.close(), ...[...worlds.values()].map(async (world) => (await world).close())]);
 said.sort();
 writeFileSync(join(PICTURES, "differs.txt"), said.map((one) => `${one}\n`).join(""));
 if (said.length) console.log(said.join("\n"));

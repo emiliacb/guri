@@ -8,7 +8,7 @@ let at; // the world where they are, and whether logged in
 
 async function look({ name, world, out, width, over, marks, wrong, steps }, open) {
   const here = `${world} ${out}`;
-  if (!both) both = await openBoth(open, { width, out });
+  if (!both) both = await openBoth(process.env.CHROME, open, { width, out });
   else if (at !== here || out) await both.start(open, out);
   at = here;
   await both.resize(width);
