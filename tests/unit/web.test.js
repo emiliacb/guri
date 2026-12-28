@@ -1,6 +1,6 @@
 /** The port of the gateway, with the page that it gives, and the web on a server apart, in another process, that passes everything on. */
 import { afterAll, expect, test } from "bun:test";
-import { cpSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
@@ -88,6 +88,28 @@ test("only the file of the gateway and a server that the owner named say for who
   const passed = addressesOf(behind);
   expect(await wrong(`http://${behind.config.server.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
   expect(passed).toEqual(["10.9.9.9"]);
+});
+
+test("behind a proxy that nobody can name, GURI_PROXIED says which of its headers has the address of the client", async () => {
+  const behind = gatewayWith({});
+  const seen = addressesOf(behind);
+  const headers = { "x-forwarded-for": "10.1.1.1, 10.9.9.9", "x-real-ip": "10.2.2.2" };
+  try {
+    for (const proxied of ["", "1", "x-real-ip", "cf-connecting-ip"]) {
+      process.env.GURI_PROXIED = proxied;
+      expect(await wrong(`http://${behind.config.server.listen}`, headers)).toBe(401);
+      behind.sessions.waits.clear();
+    }
+  } finally { delete process.env.GURI_PROXIED; }
+  expect(seen).toEqual(["127.0.0.1", "10.9.9.9", "10.2.2.2", "127.0.0.1"]);
+});
+
+test("the start of a server takes the header of its platform", () => {
+  const bin = join(guri.dir, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "guri"), '#!/bin/sh\necho "$GURI_PROXIED"\n', { mode: 0o755 });
+  const proxied = (env) => Bun.spawnSync(["sh", join(ROOT, "deploy", "start.sh")], { env: { PATH: `${bin}:/usr/bin:/bin`, ...env } }).stdout.toString().trim();
+  expect([{ RENDER: "true" }, { RAILWAY_ENVIRONMENT_ID: "one" }, {}, { RENDER: "true", GURI_PROXIED: "1" }].map(proxied)).toEqual(["cf-connecting-ip", "x-real-ip", "", "1"]);
 });
 
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {
