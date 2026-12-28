@@ -1,11 +1,12 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { blockOf, createWriting, missingIn, pagesOf, parsePage, shownName } from "/ui.js";
+import { PIXELS, besideText, blockOf, createWriting, missingIn, pagesOf, parsePage, shownName } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { createRetitle, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
+import { glide } from "./motion.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
 import { withHint } from "./tooltip.js";
 import { markMissing, messageNodes } from "./markdown.js";
@@ -14,7 +15,6 @@ import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
 
 const CLOSED = "guri.titles-closed";
-const BESIDE = 960; // the narrowest page with its titles beside the text, which stays in the middle
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
@@ -75,23 +75,23 @@ export function createWiki(app, navigation, on) {
   });
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
-  /** The titles of the page: a list at its side, which its button closes, or a menu of that button when there is no room. */
+  /** The titles of the page: a column at its side, which folds to its button and gives its room back to the text, or a menu of that button when there is no room. */
   const titles = Object.assign(element("div", "outline"), { role: "navigation" }); // a nav would be taken for a sidebar
   const list = element("div", "outline-list");
   titles.ariaLabel = "On this page";
-  titles.append(element("h2", "", "On this page"), list);
+  titles.append(list);
   let isClosed = localStorage.getItem(CLOSED) !== null;
-  titles.classList.toggle("closed", isClosed);
   let outline = [];
   let read = 0;
   let sheet; // the page that is drawn
   /** The buttons of the page and the list of its titles, in the corner of its place, where nothing moves them. */
   const opener = named(button("outline", "icon-button outline-button", icon("list", { size: 17 })), "On this page");
+  const title = Object.assign(button("outline", "outline-name", "On this page"), { tabIndex: -1, ariaHidden: "true" }); // the button says the same
   const turn = button("mode", "mode");
   const turnHint = withHint(turn, "Edit");
   const cancel = button("cancel", "button small-button", "Cancel");
   const unsaved = element("span", "unsaved", "Not saved");
-  const corner = element("div", "corner", element("div", "turns", unsaved, cancel, turnHint, withHint(opener, "On this page")), titles);
+  const corner = element("div", "corner", element("div", "turns", unsaved, cancel, element("div", "titled", title, turnHint, withHint(opener, "On this page"))), titles);
 
   const titleNode = ({ title }, i) => Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
 
@@ -101,29 +101,31 @@ export function createWiki(app, navigation, on) {
     return isWritten ? field.headings() : [...sheet?.querySelectorAll(".text > .stop") ?? []];
   }
 
-  const isBeside = () => corner.classList.contains("beside");
+  let isBeside = false; // whether there is room for them
 
-  /** Says in the button of the titles what it does here, and gives the list its room. */
+  /** Says in the button of the titles what it does here, and gives the column its room. */
   function showButton() {
     const page = sheet?.closest(".page");
     if (!page) return;
-    const beside = page.clientWidth >= BESIDE;
-    corner.classList.toggle("beside", beside);
-    page.toggleAttribute("data-outlined", beside && outline.length > 0);
-    page.toggleAttribute("data-listed", beside && !isClosed && outline.length > 0);
+    isBeside = besideText(PIXELS, {}, page.clientWidth).titles.fits;
+    const isListed = isBeside && !isClosed && outline.length > 0;
+    corner.classList.toggle("listed", isListed);
+    page.toggleAttribute("data-listed", isListed);
     opener.hidden = !outline.length;
-    opener.ariaPressed = beside ? String(!isClosed) : null;
-    opener.ariaHasPopup = beside ? null : "menu";
+    opener.ariaPressed = isBeside ? String(!isClosed) : null;
+    opener.ariaHasPopup = isBeside ? null : "menu";
   }
 
   function toggleTitles() {
     isClosed = !isClosed;
     if (isClosed) localStorage.setItem(CLOSED, "");
     else localStorage.removeItem(CLOSED);
-    titles.classList.toggle("closed", isClosed);
+    const text = new Map([[sheet, sheet]]);
+    const go = glide(text, 200);
     showButton();
+    go(text);
     if (isClosed || corner.closest('[data-by="keys"]') || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    titles.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: getComputedStyle(sheet).getPropertyValue("--ease-out") });
+    for (const one of [titles, title]) one.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: getComputedStyle(sheet).getPropertyValue("--ease-out") });
   }
   /** Marks the title that is read. */
   function mark() {
@@ -274,7 +276,7 @@ export function createWiki(app, navigation, on) {
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {
       if (pressed.act === "outline") {
-        if (isBeside()) toggleTitles();
+        if (isBeside) toggleTitles();
         else openTitles(pressed);
         return true;
       }
