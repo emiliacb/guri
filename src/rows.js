@@ -3,6 +3,7 @@
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { keysOf, sidebarsOf } from "./config.js";
+import { titledViews } from "./titles.js";
 import { SAVED, WORKING, opens } from "./db.js";
 import { sizesIn } from "./gateway.js";
 import { CLOSED } from "./sealed.js";
@@ -22,7 +23,7 @@ export function placeName(guri, path, person) {
 }
 
 /** The same outside of guri, where nobody knows that a page is a channel. */
-export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
+export const placeTitle = (guri, path, person) => titleOf(titledViews(guri), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "added", "from", "host"];
@@ -130,7 +131,7 @@ export function seenBy(guri, person) {
       channel,
       agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
-      view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
+      view: titledViews(guri, reads).filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
     messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
