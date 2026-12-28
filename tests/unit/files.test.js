@@ -2,10 +2,11 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { filesOf, masterOf } from "../../plugins/files/files.js";
+import "../../src/plugins.js";
 import { openBucket } from "../bucket.js";
 import { newFolder } from "../folders.js";
 
+const { filesOf, inMachine, masterOf } = await import("../../plugins/files/files.js"); // after plugins.js, which gives a plugin its "guri"
 const bucket = openBucket();
 afterAll(() => bucket.close());
 beforeEach(() => {
@@ -18,9 +19,9 @@ const who = { bot: "guri", channel: 1, person: "emilia" };
 function computer(dir, { skel, url, pause = false, first = "", change = (script) => script } = {}) {
   const home = newFolder();
   const said = [];
-  const run = async ({ command: [, flag, script], input }) => {
+  const run = async ({ command, input }) => {
     said.push(input);
-    const program = Bun.spawn([process.execPath, flag, first + change(script)], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const program = Bun.spawn([process.execPath, "-e", first + change(command.at(-1))], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
     const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
     return { code, output, errors };
   };
@@ -40,6 +41,33 @@ async function start() {
   await first.back(who);
   return { dir, first, next: () => computer(dir) };
 }
+
+test("the program of the copy, which gets keys, does not listen for a debugger, if its node takes the flag", async () => {
+  let command;
+  await inMachine(async (program) => (({ command } = program), { code: 0, output: "{}" }), "share", {});
+  const bin = newFolder();
+  const flags = (takes) => {
+    writeFileSync(join(bin, "node"), `#!/bin/sh\n[ "$*" != "--disable-sigusr1 -e 0" ] || exit ${takes ? 0 : 9}\n[ "$*" = "-e 0" ] || printf %s "$1"\n`, { mode: 0o755 });
+    return Bun.spawnSync(command, { env: { PATH: `${bin}:/usr/bin:/bin` } }).stdout.toString();
+  };
+  expect([flags(true), flags(false)]).toEqual(["--disable-sigusr1", "-e"]);
+});
+
+test("the copy asks git of a folder of the agent without running what its settings name", async () => {
+  const { first } = await start();
+  const ran = join(newFolder(), "ran");
+  first.put("hook.sh", `#!/bin/sh\necho >> '${ran}'\n`);
+  chmodSync(join(first.home, "hook.sh"), 0o755);
+  first.put("workspace/app/package.json", "{}");
+  first.put("workspace/app/node_modules/kept.js", "in git");
+  const git = (...args) => Bun.spawnSync(["git", "-C", join(first.home, "workspace/app"), ...args], { env: { PATH: process.env.PATH, HOME: newFolder() } });
+  git("init", "-q");
+  git("add", "-f", "node_modules/kept.js");
+  git("config", "core.fsmonitor", join(first.home, "hook.sh"));
+  first.put(".gitconfig", `[core]\n\tfsmonitor = ${join(first.home, "hook.sh")}\n`);
+  const { index } = await first.copy(who);
+  expect([Boolean(index), existsSync(ran)]).toEqual([true, false]);
+});
 
 test("a new computer gets the files of the one before, whole, and only what changed is sent again", async () => {
   const { dir, first, next } = await start();

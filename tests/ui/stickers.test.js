@@ -55,7 +55,7 @@ test("a click sends it, large and without its name, and what was half written st
   await click('.tile[aria-label="Send my-wave"]');
   await until(() => value('Boolean(document.querySelector("#thread .sticker img")?.naturalWidth)'), "it is in the conversation");
   await gone(".picker");
-  expect(last()).toEqual({ text: ":my-wave:", sticker: expect.any(String), host: "near" });
+  expect(last()).toEqual({ text: ":my-wave:", sticker: expect.any(String), once: expect.any(Number), host: "near" });
   expect(await value('(({ width, height }) => [width, height])(document.querySelector("#thread .sticker").getBoundingClientRect())')).toEqual([160, 160]);
   expect(await value('document.querySelector("#thread .text").innerText.trim() + "|" + getComputedStyle(document.querySelector("#thread .sticker")).backgroundColor')).toBe("|rgba(0, 0, 0, 0)");
   expect(await value('document.querySelector("#thread .message .edits").querySelectorAll("button:not([hidden])").length')).toBe(0);

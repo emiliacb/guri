@@ -90,7 +90,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     };
     const who = whoOf(whose, job.stop.signal);
     try {
-      say({ ran: await (isTurn ? turn({ command: program.command, heard: (line) => say({ line }) }, who) : run(program, who)) });
+      say({ ran: await (isTurn ? turn({ command: program.command, ran: program.ran, heard: (line) => say({ line }) }, who) : run(program, who)) });
     } catch (error) {
       say({ error: { message: error.message, fatal: error instanceof Fatal } });
     }

@@ -52,7 +52,10 @@ function isMadeAgain(path, names) {
   const full = join(HOME, path);
   const made = fs.existsSync(join(full, "pyvenv.cfg")) || fs.existsSync(join(full, "CACHEDIR.TAG")) || (names === "node_modules" && fs.existsSync(join(dirname(full), "package.json")));
   if (!made) return false;
-  try { return !execFileSync("git", ["--literal-pathspecs", "-C", dirname(full), "ls-files", "--", names], { stdio: ["ignore", "pipe", "ignore"] }).length; } catch { return true; }
+  // The folder is of the agent, whose git settings can name programs to run, and this copy can run outside of nono: git runs none of them.
+  const args = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "--literal-pathspecs", "-C", dirname(full), "ls-files", "--", names];
+  const env = { ...process.env, GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1" }; // nor asks a remote for what a clone left there
+  try { return !execFileSync("git", args, { env, stdio: ["ignore", "pipe", "ignore"] }).length; } catch { return true; }
 }
 
 /** Calls `seen` with each thing that is saved: a folder before what it has. */
