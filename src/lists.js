@@ -26,7 +26,7 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {() => boolean} options.isCarrying whether the person has something that can go to Favorites
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming = () => undefined, isOver, isCarrying, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, renaming, isOver, isCarrying, centerOpen }) {
   const { state } = app;
 
   /** What opens a favorite: a conversation, a chat or a page. */
