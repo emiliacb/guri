@@ -26,7 +26,7 @@ async function ask(done) {
   const n = ++last;
   const file = join(folder, String(n));
   for (let sent = done; ; sent = done?.api ? { ...done, again: true } : done) {
-    process.stdout.write(`${JSON.stringify({ n, done: sent })}\n`);
+    process.stdout.write(`${JSON.stringify({ n, done: sent, ran })}\n`);
     for (const end = Date.now() + AGAIN_MS; Date.now() < end; await sleep(LOOK_MS)) {
       if (!existsSync(file)) continue;
       const { next } = JSON.parse(readFileSync(file, "utf8"));
@@ -46,31 +46,20 @@ async function stop(program) {
 
 const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; // the minus sign includes its children, and they can have ended
 
-let ran = process.env.GURI_NONO === "ran"; // nono worked in this machine before, and the gateway keeps it
-let stopping = false;
+let ran = process.env.GURI_NONO === "ran"; // nono started in this machine before, and the gateway keeps it
 
-/** Told once, when something did its work under nono: from then on nothing runs here without it. */
-function worked() {
-  if (ran) return;
-  ran = true;
-  tellNote();
-}
-
-/** nono if this machine can have it: where it never worked, the turn goes on as without it. */
+/** nono if this machine can have it: where it never started, the turn goes on as without it, and where it did, never again. */
 async function protection() {
   try {
-    return await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder, ran);
+    const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder, ran);
+    ran = true;
+    return guard;
   } catch (error) {
-    tellNote(error.message);
+    process.stdout.write(`${JSON.stringify({ note: `The keys are not hidden from this agent here: ${error.message}`, ran: false })}\n`);
     if (!error.broken) return;
     process.stdout.write(`${JSON.stringify({ fatal: error.message })}\n`); // the turn ends with it, and it is not tried again
     end(1);
   }
-}
-
-/** Says in the state of the machine whether the keys are hidden from the agent, or why not. */
-function tellNote(why) {
-  process.stdout.write(`${JSON.stringify({ note: why ? `The keys are not hidden from this agent here: ${why}` : "", ran: !why })}\n`);
 }
 
 /** The same as runProgram() in gateway.js. */
@@ -90,7 +79,6 @@ function run({ command, env, seconds, maxChars }) {
     program.on("close", (code) => {
       clearTimeout(late);
       running.delete(program);
-      if (guard) worked();
       done({ ...ran, code: code ?? 137 });
     });
   });
@@ -124,22 +112,8 @@ async function serveApi() {
   };
 }
 
-/**
- * Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. Where nono never worked, the
- * program can still fail under it: then nothing of it was told or done, and it runs again as where there is no nono.
- */
-async function runWhole(program) {
-  if (!guard || ran) return attempt(program, guard);
-  const held = []; // its lines, until one shows that it works under nono
-  const first = await attempt(program, guard, held).catch(({ message }) => ({ output: message }));
-  if (ran || stopping) return first;
-  guard.close(); // its proxy, which has the key
-  const why = String(held.at(-1)?.result ?? (first.output.trim() || "the program did nothing under it"));
-  tellNote(program.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), why).slice(-300));
-  return attempt(program);
-}
-
-async function attempt({ command, env, input, only, hide, maxChars, credential }, guard, held) {
+/** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
+async function runWhole({ command, env, input, only, hide, maxChars, credential }) {
   const own = { ...process.env, ...env };
   if (guard && credential) {
     const { url, substitute } = await guard.proxy(credential, own[credential.env]);
@@ -153,23 +127,12 @@ async function attempt({ command, env, input, only, hide, maxChars, credential }
   let output = "";
   program.stderr.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-maxChars); });
   program.stdin.on("error", () => {}).end(input);
-  reading: for await (const text of createInterface({ input: program.stdout })) {
+  for await (const text of createInterface({ input: program.stdout })) {
     const line = text.startsWith("{") ? readClean(text, hide) : {};
     if (!only.includes(line.type)) continue;
-    let told = [line];
-    if (held && !ran) {
-      held.push(line);
-      // The model asks for a command, which is about to run and could end the program, or it ended well. A text alone can be an error.
-      const runs = line.type === "assistant" && line.message?.content?.some?.(({ type }) => type === "tool_use");
-      if (!(runs || line.type === "user" || (line.type === "result" && !line.is_error))) continue;
-      worked();
-      told = held;
-    }
-    for (const one of told) {
-      if (!(await ask({ line: one })).stop) continue;
-      await stop(program);
-      break reading;
-    }
+    if (!(await ask({ line })).stop) continue;
+    await stop(program);
+    break;
   }
   try { return { output, code: await ended }; } catch ({ message }) {
     return { output: `${name} could not start in this machine: ${message}`, code: 127 };
@@ -184,8 +147,8 @@ function end(code) {
 }
 
 let guard;
+delete process.env.NODE_OPTIONS; // it did its work when this began, and the node of an agent can be too old for it
 process.on("SIGTERM", async () => {
-  stopping = true;
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });

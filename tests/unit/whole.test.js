@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
 import { openBoat, turnOn } from "../boat.js";
+import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
 import { PASSWORD, close, createData, say, settle, until } from "../setup.js";
 
@@ -103,39 +104,83 @@ end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(proc
   }
 }, 20_000);
 
-test("where nono never worked, a turn that fails under it runs as without it, and after it worked it does not", async () => {
-  const nono = openNono();
+/** Runs a test with the release of a nono that is not one, made with these options. */
+async function withNono(options, body) {
+  const nono = openNono(options);
   const included = { ...RELEASE };
   Object.assign(RELEASE, nono.release);
-  try {
-    const guri = await openWith(`
-if (process.env.GURI_WRAPPED && !asked.includes("now it works")) { console.error("cannot run in a sandbox"); process.exit(1); }
-if (asked.includes("works")) bash("true");
-end(process.env.GURI_WRAPPED ? "protected" : "as before");`);
-    const notes = [];
-    const { run } = guri.paths.get("program/note");
-    guri.paths.get("program/note").run = (said, who) => (notes.push(said), run(said, who));
-    expect(await say(guri, "it breaks", "claude/emilia")).toBe("as before");
-    expect(notes).toEqual([{ text: expect.stringContaining("cannot run in a sandbox"), ran: false }]);
-
-    nono.breakProxy();
-    expect(await say(guri, "hello", "claude/emilia")).toBe("as before");
-    expect(notes.at(-1)).toMatchObject({ ran: false, text: expect.stringContaining("the proxy of nono does not start") });
-
-    nono.breakProxy(false);
-    expect(await say(guri, "now it works", "claude/emilia")).toBe("protected");
-    nono.breakProxy();
-    const failed = [];
-    guri.onNotice = (_, text) => failed.push(text);
-    const waiting = say(guri, "again", "claude/emilia");
-    await until(() => failed.some((text) => text.includes("the proxy of nono does not start")));
-    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
-    expect(await waiting).not.toBe("as before");
-    close(guri);
-  } finally {
+  try { await body(nono); } finally {
     Object.assign(RELEASE, included);
     nono.close();
   }
+}
+
+/** What the turns said of their machine. */
+function noted(guri) {
+  const notes = [];
+  const { run } = guri.paths.get("program/note");
+  guri.paths.get("program/note").run = (said, who) => (notes.push(said), run(said, who));
+  return notes;
+}
+
+test("where nono does not start, the program runs without it, and it is said", () => withNono({ broken: true }, async () => {
+  const guri = await openWith(`end(process.env.GURI_WRAPPED ? "protected" : "as before");`);
+  const notes = noted(guri);
+  expect(await say(guri, "hello", "claude/emilia")).toBe("as before");
+  expect(notes).toEqual([{ text: expect.stringContaining("no Landlock here"), ran: false }]);
+  close(guri);
+}), 30_000);
+
+test("what fails under nono, also before it uses a tool, does not run again without it or with the account", () => withNono({}, async (nono) => {
+  const runs = join(newFolder(), "runs");
+  const guri = await openWith(`
+writeFileSync("${runs}", process.env.GURI_WRAPPED + " " + process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5) + "\\n", { flag: "a" });
+end("overloaded", { is_error: true });`);
+  guri.onNotice = () => {};
+  const waiting = say(guri, "hello", "claude/emilia");
+  await until(() => existsSync(runs), "it ran", 20_000);
+  await Bun.sleep(1_000);
+  await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+  await waiting;
+  expect([...new Set(readFileSync(runs, "utf8").trim().split("\n"))]).toEqual(["1 guri-"]);
+  nono.breakProxy();
+  rmSync(runs);
+  const failed = [];
+  guri.onNotice = (_, text) => failed.push(text);
+  const again = say(guri, "again", "claude/emilia");
+  await until(() => failed.some((text) => text.includes("the proxy of nono does not start")));
+  await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+  await again;
+  expect(existsSync(runs)).toBe(false);
+  close(guri);
+}), 30_000);
+
+test("the gateway keeps that nono ran also when the line that says it first did not arrive", () => withNono({}, async () => {
+  const guri = await openWith(`bash("true");\nend("done");`);
+  const heard = guri.paths.get("agent/heard");
+  const { run } = heard;
+  const lines = [];
+  heard.run = (input, who) => {
+    lines.push(JSON.parse(input.line));
+    return "note" in lines.at(-1) ? undefined : run(input, who);
+  };
+  const notes = noted(guri);
+  expect(await say(guri, "go", "claude/emilia")).toBe("done");
+  expect(lines.filter((line) => line.n).every((line) => line.ran)).toBe(true);
+  expect(notes).toEqual([{ text: "", ran: true }]);
+  expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines)).toMatchObject([{ nono: true }]);
+  close(guri);
+}), 30_000);
+
+test("a node too old to close its debugger ends the turn, and says why", async () => {
+  const guri = await openWith(`end("ran");`);
+  boat.program("node", `#!/bin/bash\n[ "$*" != "-e 0" ] || { echo "node: --disable-sigusr1 is not allowed in NODE_OPTIONS" >&2; exit 9; }\nexec "${process.execPath}" "$@"`);
+  const failed = [];
+  guri.onNotice = (_, text) => failed.push(text);
+  const answer = await say(guri, "go", "claude/emilia");
+  expect([answer, ...failed].join()).toContain("22.14 or later");
+  expect(existsSync(join(boat.root, "input"))).toBe(false);
+  close(guri);
 }, 30_000);
 
 test("a command of the first turn that ends the program cannot make it run again without nono", async () => {

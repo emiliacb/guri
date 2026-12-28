@@ -272,6 +272,27 @@ test("the gateway keeps that nono worked in a computer, and then a turn there do
   }
 }, 30_000);
 
+test("what a turn in a computer says of its container is shown while it is on", async () => {
+  const nono = openNono({ broken: true });
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  const guri = openGateway();
+  let computer;
+  try {
+    computer = await connect(guri, await codeOf(guri));
+    guri.config.defaults.host = "computer";
+    guri.saveConfig(guri.config);
+    provider.answers = [[["bash", { command: "true" }]], "done"];
+    expect(await say(guri, "@guri run it")).toBe("done");
+    await until(() => guri.machines.some(({ text }) => text?.startsWith("The keys are not hidden from this agent here")), "it is said", 15_000);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+    computer?.stop();
+    end(guri);
+  }
+}, 30_000);
+
 test("guri join asks for the code in the terminal, and uses its own config.json", async () => {
   const guri = openGateway();
   const there = openContainers();

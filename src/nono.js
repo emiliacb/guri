@@ -89,7 +89,8 @@ async function start(release, folder) {
     groups: { exclude: ["dangerous_commands", "dangerous_commands_linux"] },
     security: { signal_mode: "allow_all" },
   });
-  const env = { ...process.env, HOME: own, XDG_CONFIG_HOME: join(own, ".config") };
+  // The version is pinned, so it has nothing to ask its service of updates.
+  const env = { ...process.env, HOME: own, XDG_CONFIG_HOME: join(own, ".config"), NONO_NO_UPDATE_CHECK: "1" };
   // Its `run`, not its `wrap`, which cannot close the sockets. With no settings of the network it opens no proxy and closes nothing of it.
   const wrap = (command) => [nono, "-s", "run", "--profile", files, "--", "/usr/bin/env", "-u", "XDG_CONFIG_HOME", `HOME=${home}`, ...command];
 
@@ -100,7 +101,7 @@ async function start(release, folder) {
   const proxies = new Set();
   return {
     /** The command, and the environment that nono gets with it. */
-    wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME } }),
+    wrap: (command, given) => ({ command: wrap(command), env: { ...given, HOME: env.HOME, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME, NONO_NO_UPDATE_CHECK: "1" } }),
     /**
      * Starts the proxy of a model. The key goes to it in its environment, never in its arguments.
      * @param {{ upstream: string, header: string, format: string }} credential
@@ -112,7 +113,7 @@ async function start(release, folder) {
       const port = await freePort();
       const substitute = `guri-${randomBytes(24).toString("hex")}`;
       // In the group of this program, so what kills all of it kills this too.
-      const proxy = spawn(process.execPath, ["-e", WATCHED, nono, "proxy", "--profile", path, "--port", String(port)], { env: { ...env, GURI_MODEL_KEY: key, NONO_PROXY_PASS: substitute }, stdio: ["pipe", "ignore", "ignore"] });
+      const proxy = spawn(process.execPath, ["--disable-sigusr1", "-e", WATCHED, nono, "proxy", "--profile", path, "--port", String(port)], { env: { ...env, GURI_MODEL_KEY: key, NONO_PROXY_PASS: substitute }, stdio: ["pipe", "ignore", "ignore"] });
       proxy.on("error", () => {});
       proxies.add(proxy);
       for (const end = Date.now() + PROXY_MS; !await listens(port); await sleep(50)) {

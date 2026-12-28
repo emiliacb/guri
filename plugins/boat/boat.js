@@ -479,7 +479,7 @@ export function list(_, { dir }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `${CLEAN}; export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
+const IN_WORKSPACE = `${CLEAN}; unset NODE_OPTIONS; export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 
 /** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
 export async function status({ load }, who) {

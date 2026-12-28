@@ -16,12 +16,12 @@ export function openNono({ broken = false, slow = false } = {}) {
   writeFileSync(join(folder, "nono"), `#!/bin/sh
 [ "$1" = -s ] && shift
 if [ "$1" = run ]; then
-  echo "$*" >> "${log}"
+  echo "$* updates=\${NONO_NO_UPDATE_CHECK:-asked}" >> "${log}"
   if ${broken ? "true" : `[ -e "${join(folder, "broken")}" ]`}; then echo "no Landlock here" >&2; exit 1; fi
   while [ "$1" != -- ]; do shift; done; shift
   GURI_WRAPPED=1 exec "$@"
 fi
-echo "$* key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS pid=$$" >> "${log}"
+echo "$* updates=\${NONO_NO_UPDATE_CHECK:-asked} key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS pid=$$" >> "${log}"
 ${slow ? "exec sleep 30" : ":"}
 [ -e "${join(folder, "no-proxy")}" ] && exit 1
 exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0.1')"

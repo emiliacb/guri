@@ -90,7 +90,7 @@ export async function senderFor(guri, channel, who) {
         if (body.codePointAt(end - 1) > 0xffff) end--; // half of a character would arrive as another one
         await run(["/bin/sh", "-c", `umask 077; cat >> ${file}`], body.slice(at, end));
       }
-      return JSON.parse(await run(["node", "-e", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
+      return JSON.parse(await run(["node", "--disable-sigusr1", "-e", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
     } finally {
       if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30 }, { ...who, signal: undefined }).catch(() => {});
     }

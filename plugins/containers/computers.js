@@ -27,6 +27,9 @@ const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 const codes = new Map();
 /** What this process knows of each computer, by its id. `send` is there while it is connected, and `stops` has the jobs that it has to end, until it says that they did. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, stops: Set<string>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
+// What a turn said last of its container, by the folder of the data and its place. It comes from another computer, so only its beginning is taken.
+const notes = new Map();
+const NOTE_CHARS = 300;
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
 const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
@@ -54,6 +57,8 @@ function check(machines) {
 function keep(dir, id, machines) {
   const link = linkOf(id);
   if (JSON.stringify(link.machines) === JSON.stringify(machines)) return false;
+  // What was said of a container is said until it stops.
+  for (const one of machines) if (one.state === "asleep") notes.delete(`${dir} ${keyOf(one)}`);
   update(dir, id, { machines });
   link.machines = machines;
   return true;
@@ -329,12 +334,18 @@ function ranIn(who) {
   return Boolean(computers.find(({ id }) => id === places[key])?.nono?.includes(key));
 }
 
-/** host/computer/note: what a turn says of its container in a computer. Only whether nono worked is kept. */
-export function noteFar({ ran }, who) {
+/** host/computer/note: what a turn says of its container in a computer, which is shown while it is on, and whether nono runs there, which is kept. */
+export async function noteFar({ text, ran }, who) {
   const key = keyOf(who);
   const { computers, places } = memoryOf(who.dir);
   const computer = computers.find(({ id }) => id === places[key]);
-  if (ran === true && computer && !computer.nono?.includes(key)) update(who.dir, computer.id, { nono: [...computer.nono ?? [], key] });
+  if (!computer) return;
+  if (ran === true && !computer.nono?.includes(key)) update(who.dir, computer.id, { nono: [...computer.nono ?? [], key] });
+  const said = String(text ?? "").slice(0, NOTE_CHARS);
+  const place = `${who.dir} ${key}`;
+  if (!said || notes.get(place)?.text === said) return; // an empty one keeps what was said
+  notes.set(place, { computer: computer.id, text: said });
+  await who.call("agent/machines/refresh");
 }
 
 /** host/computer/run */
@@ -356,7 +367,10 @@ export async function turnFar({ command, listener }, who) {
 /** host/computer/list */
 export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person, machines = [] }) => machines.filter((one) => one.person === person)
   // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
-  .map((one) => ({ ...one, place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined }))); // its text is not trusted
+  .map((one) => {
+    const said = notes.get(`${dir} ${keyOf(one)}`);
+    return { ...one, ...(said?.computer === id && one.state === "on" && { text: said.text }), place: id, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined, warning: one.warning ? WARNING : undefined };
+  }));
 
 /** host/computer/place */
 export function placeFar(_, who) {

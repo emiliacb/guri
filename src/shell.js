@@ -10,7 +10,7 @@ export const WORKSPACE = 'mkdir -p "$HOME/workspace" && cd "$HOME/workspace" || 
  * The start of each script that runs what is guri's in the machine of an agent: the programs that run outside of the sandbox of a turn, with its
  * keys, are the ones of the system, not ones that an agent put somewhere.
  */
-export const CLEAN = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset NODE_OPTIONS BASH_ENV';
+export const CLEAN = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset BASH_ENV; export NODE_OPTIONS=--disable-sigusr1'; // or a command could make a node with a key listen for a debugger
 const THEIRS = "/home/*|/root/*|/tmp/*|/var/tmp/*|/dev/shm/*"; // where an agent can write
 /** Leaves in `bin` the whole path of a program that gets a key, or ends if the agent could have put it there. */
 const safe = (name) => `bin=$(command -v ${quote(name)}) && for one in "$bin" "$(readlink -f "$bin")"; do case $one in ${THEIRS}) false ;; /*) ;; *) false ;; esac || { echo "$one can be written by the agent, so it gets no key" >&2; exit 1; }; done || { echo ${quote(`${name} is not there to run`)} >&2; exit 1; }`;
