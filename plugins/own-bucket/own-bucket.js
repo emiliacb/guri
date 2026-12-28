@@ -29,8 +29,8 @@ kill $guard; exit $code`; // without that kill it would end, later, whatever has
 
 /**
  * What this process knows of each server, by the folder of the data. `first` ends when the first start went well or wrong, `why` is why it is off,
- * `port` the one that it opened with, `stop` ends it, and `over` that it does not start again.
- * @type {Map<string, { first: Promise<void>, tried: () => void, on?: boolean, port?: number, why?: string, told?: string, over?: boolean, stop?: () => Promise<any> }>}
+ * `port` the one that it opened with, `stop` ends it, `opened` that service/own-bucket/open has it, and `over` that it does not start again.
+ * @type {Map<string, { first: Promise<void>, tried: () => void, on?: boolean, port?: number, why?: string, told?: string, opened?: boolean, over?: boolean, stop?: () => Promise<any> }>}
  */
 const servers = new Map();
 function serverOf(dir) {
@@ -148,8 +148,9 @@ async function serve(server, who) {
 /** service/own-bucket/open. A server that ends starts again, later each time, and the owner is told why once. */
 export async function open(_, who) {
   const { dir, signal, call } = who;
-  if (servers.get(dir)?.over) servers.delete(dir);
+  if (servers.get(dir)?.opened) servers.delete(dir);
   const server = serverOf(dir);
+  server.opened = true;
   for (let tries = 0; !signal.aborted && !server.over; tries++) {
     const began = Date.now();
     const why = await serve(server, who).catch((error) => error.message);
