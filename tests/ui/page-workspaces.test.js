@@ -111,6 +111,20 @@ test("without its gateway the page only says so and offers to retry, and then go
   await has("#left .row", "sales");
 });
 
+test("an answer of a proxy that has no gateway behind does not end the session, or lose what was half written", async () => {
+  await value('document.querySelector("#field").focus()');
+  await cdp("Input.insertText", { text: "half written" });
+  const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: '{ const ask = fetch; globalThis.fetch = (url, how) => String(url).includes("/events") ? Promise.resolve(new Response("<h1>Bad gateway</h1>", { status: 502 })) : ask(url, how); }' });
+  await cdp("Page.reload");
+  await has("#door h1", "This computer does not answer");
+  await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  await cdp("Page.reload");
+  await has("#left .row", "sales");
+  expect(await value('document.querySelector("#field").value')).toBe("half written");
+  await value('document.querySelector("#field").select()');
+  await cdp("Input.insertText", { text: "" });
+});
+
 test("another person on this browser does not see the list", async () => {
   expect(await value('Object.keys(localStorage).filter((key) => key.startsWith("guri workspaces"))')).toEqual(["guri workspaces emilia"]);
 });

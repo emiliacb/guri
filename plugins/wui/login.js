@@ -18,14 +18,14 @@ function away(door, name) {
   return new Promise((done) => { retry.onclick = done; });
 }
 
-/** Gets in with the session that this tab kept. @param {() => string} nameOf the gateway @returns {Promise<boolean>} whether it goes on */
+/** Gets in with the session that this tab kept, which only a 401 ends: a proxy can answer another thing while its gateway starts. @param {() => string} nameOf the gateway @returns {Promise<boolean>} whether it goes on */
 export async function enter(door, app, token, nameOf) {
   for (;;) {
     try {
       await app.login({ token });
       return true;
     } catch (error) {
-      if (!error.away) return false;
+      if (error.status === 401) return false;
       await away(door, nameOf());
     }
   }

@@ -99,7 +99,7 @@ test("Ctrl+C keeps the sessions, each one by its address, and the next time nobo
 });
 
 test("one is added by its address, going back leaves everything as it was, and leaving closes its session", async () => {
-  const add = async () => { await click("emilia"); await sees("Add a workspace"); expect(seen()).not.toContain("Leave"); await click("Add a workspace"); }; // in the menu of the person
+  const add = async () => { await sees("emilia "); await click("emilia"); await sees("Add a workspace"); expect(seen()).not.toContain("Leave"); await click("Add a workspace"); }; // in the menu of the person
   await add();
   await asks("The address of a guri");
   terminal.output = "";
@@ -115,6 +115,22 @@ test("one is added by its address, going back leaves everything as it was, and l
   await sees("#kitchen");
   expect(top()).toMatch(/^1 Home .*3 This computer/);
   expect(three.sql("SELECT * FROM sessions")).toHaveLength(1);
+  await click("Home");
+  await sees("#sales");
+  const { link } = await three.call("POST /invites", { name: "bea" }, { person: "emilia" });
+  terminal.output = "";
+  await add();
+  await asks("The address of a guri");
+  await press(`${link}\r`);
+  await asks("Username");
+  await press("bea\r");
+  await asks("New password");
+  await press("a new password\r");
+  await asks("Again");
+  await press("a new password\r"); // the invitation wins over the session that was there
+  await sees("bea ");
+  expect(top()).toMatch(/^1 Home .*3 This computer/);
+  await until(() => three.sql("SELECT * FROM sessions").length === 1, "the session of before is closed");
   await press("\x0c", "\x0f"); // Ctrl+O
   await click("Leave");
   await click("Leave This computer");

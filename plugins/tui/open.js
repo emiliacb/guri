@@ -44,7 +44,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     if (!token) return;
     const one = newApp(address);
     try { await one.app.login({ token }); } catch (error) {
-      if (error.status !== 401) throw error;
+      if (error.status !== 401) throw Object.assign(error, { away: true });
       return void await session.forget();
     }
     return one;
@@ -82,14 +82,14 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
   async function enter(address, found) {
     await joining.get(address);
     const known = state.open.get(address);
-    if (known) {
+    if (known && !found?.code) {
       if (known.createApp !== createApp) known.app = ready(await known.app.replace(createApp)); // ui.js changed
       known.createApp = createApp;
       return known.app;
     }
     const { name } = await workspaces.reach(address);
     const { name: title = nameOf(address), person } = found ?? find(address) ?? {};
-    const one = (isScreen() && await comeBack(address)) || newApp(address);
+    const one = (!found?.code && isScreen() && await comeBack(address)) || newApp(address);
     const { app } = one;
     if (!app.state.person) {
       const terminal = openTerminal();
@@ -102,6 +102,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     }
     workspaces.put({ name: name ?? nameOf(address), address, person: app.state.person });
     state.open.set(address, one);
+    known?.app.quit(); // an invitation takes the place of the session that was there
     return app;
   }
 
