@@ -17,7 +17,7 @@ export function openGithub() {
   const requests = [];
   const root = newFolder();
   const codes = new Map();
-  const server = { apps, tokens, requests, root, users: new Set(), hours: 1, fail: () => undefined };
+  const server = { apps, tokens, requests, users: new Set(), hours: 1, fail: () => undefined };
 
   function appIn(jwt) {
     const [head, body, signature] = jwt.split(".");

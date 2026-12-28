@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const at = Date.now();
 const prices = { id: 77, failed: false, text: "Which price do people see first?", questions: [
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
