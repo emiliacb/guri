@@ -573,7 +573,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     removeSticker,
     copy,
     seek,
-    chooseHost,
+    /** The button of the computer: the places to choose from, or the settings if there is none. */
+    chooseHost: () => { if (app.computer().settings) { release(); openSettings(app.computer().settings); } else chooseHost(); },
     /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
     computer() {
       const now = app.computer();
