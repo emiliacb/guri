@@ -12,7 +12,7 @@ const COUNT = 8;
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
-  guri.editChannel(guri.channelId("sales"), { favorite: true }, "emilia");
+  guri.editChannel(guri.enter("@guri", "emilia"), { favorite: true }, "emilia");
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);

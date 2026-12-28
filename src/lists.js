@@ -108,7 +108,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const isFront = part === front;
       const { id, title, icon, view: path } = part;
       const shuts = isFront && can;
-      const opens = !titled && path && centerOpen() !== path; // one click on a link opens its view with what it lists, and only on the open one it folds it
+      const opens = !titled && part.opens && centerOpen() !== path; // one click on a link opens its view with what it lists, and only on the open one it folds it
       const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
