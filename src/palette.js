@@ -151,8 +151,8 @@ export function colorsIn(app) {
   return app.tried ?? mine;
 }
 
-/** Shows some colors in the whole screen before they are saved, and until they are. Without them it goes back to the ones that the person has. */
-export function tryColors(app, colors) {
-  app.tried = colors;
+/** Shows some of the three colors in the whole screen before they are saved, and until they are. Without them it goes back to the ones that the person has. */
+export function tryColors(app, some) {
+  app.tried = some && { ...PRESETS[0].colors, ...colorsIn(app), ...some };
   app.onChange();
 }

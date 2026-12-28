@@ -186,7 +186,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
 
   /** Some of the three colors, which are seen at once: what cannot be saved goes away again. */
   async function paint(option, given) {
-    tryColors(app, { ...option.value, ...given });
+    tryColors(app, given);
     const problem = await send(option, option.change, given);
     if (problem) {
       app.state.notice = problem;
@@ -258,7 +258,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     part(i, name) {
       const option = shown[i];
       const before = option.value[name];
-      shades.open({ color: before, key: `part ${name}`, sees: (color) => tryColors(app, { ...option.value, [name]: color }), leaves: () => tryColors(app), save: (color) => paint(option, { [name]: color }) });
+      shades.open({ color: before, key: `part ${name}`, sees: (color) => tryColors(app, { [name]: color }), leaves: () => tryColors(app), save: (color) => paint(option, { [name]: color }) });
     },
     turn(i) {
       const option = shown[i];
