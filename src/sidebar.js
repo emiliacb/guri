@@ -381,6 +381,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   const moving = createMoving({ app, parts, edit, told: (did) => told?.(did), channels: () => channels(true).items });
 
+  /** Whether the keys are in something of here. The column can go away with the last of what it has. */
+  const isOpen = () => Boolean(side) && (side.where !== "column" || Boolean(section()));
+
   /** Where an arrow goes from where the keys are, in the order in which it is seen. */
   function nextStop(shown, step) {
     const after = shown.rows[shown.chosen + 1];
@@ -551,8 +554,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     },
     press,
     choose,
-    isOpen: () => Boolean(side),
-    where: () => side?.where, sideOf,
+    isOpen,
+    where: () => isOpen() ? side.where : undefined, sideOf,
     parts, alone, moving,
     /** Whether the person left a side without any part. */
     isBare,

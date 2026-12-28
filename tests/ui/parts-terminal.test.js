@@ -203,6 +203,33 @@ test("on a narrow terminal the line below is whole while a part is taken", async
   await press(ESCAPE);
 });
 
+test("a list among the links opens in the column, and where there is no room for it, before what is chosen", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(160, 40);
+  await sees("#sales");
+  await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: null, link: true }, { person: "emilia" });
+  await until(() => !seen().includes("#sales"));
+  await click("Channels");
+  await sees("Choose one at the left.");
+  await press(DOWN, DOWN);
+  await chooses("#other1");
+  await press("\r");
+  await sees("◧ #other1");
+  expect(seen()).toContain("#sales");
+  await click("≡ Channels");
+  await until(() => !seen().includes("#sales"));
+  await click("≡ Channels");
+  await sees("#sales");
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(60, 40);
+  await sees(" ‹ #other1");
+  expect(seen()).not.toContain("#sales");
+  await click(" ‹ ");
+  await click("#sales");
+  await sees(" ‹ #sales");
+  terminal.rows.clear();
+});
+
 test("a channel gets another name while the left sidebar has nothing", async () => {
   terminal.screen.terminal.resize(160, 40);
   await guri.call("PUT /sidebars", { places: { left: [], links: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });

@@ -38,6 +38,8 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await sees("Nothing here yet. Ask an agent for it");
   expect(place()).not.toContain("#sales");
   await addRoutine(guri);
+  await sees("check the mail");
+  await press(DOWN);
   await chooses("check the mail");
   await press("\r");
   await goes("#routines");
@@ -45,12 +47,14 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await press("#sales\r");
   await goes("#sales");
   await opens("Routines");
+  await sees("check the mail");
+  await press(DOWN);
   await chooses("check the mail");
   await press("s");
   await sees("It will not be written again");
   await press(ESCAPE);
-  await sees("check the mail");
-  await click("stop", { after: "check the mail" });
+  await chooses("check the mail");
+  await press("s");
   await click("Stop", { after: "╭" });
   await sees("Nothing here yet");
   await press(ESCAPE);

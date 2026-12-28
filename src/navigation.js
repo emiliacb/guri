@@ -328,7 +328,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   };
 
   /** Moves the edge of the sidebar that has the keys. */
-  const pull = (to) => () => sides.where() && widen(sides.where(), to === sides.where() ? -1 : 1);
+  const pull = (to) => () => ["left", "right"].includes(sides.where()) && widen(sides.where(), to === sides.where() ? -1 : 1);
 
   /** To the screen where no conversation is open. */
   function home() {
@@ -382,6 +382,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
+  /** Whether there is nothing to choose in the center, and so its keys are for its column. */
+  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places");
+
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
@@ -417,7 +420,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       removeSticker(word.slice(1, -1));
       return true;
     }
-    if (center.shown() && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places") && (STEP[key] || key === "enter")) {
+    if (goesToColumn() && (STEP[key] || key === "enter")) {
       sides.enter("column");
       return true;
     }
@@ -448,7 +451,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
-    if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
+    if (first) return { part: center.shown()?.title || "Messages", ways: [...(goesToColumn() ? hints({ "up down": "choose" }) : []), first, ...others] };
     if (question.shown()) return { part: "Question", ways: [...hints({ "up down": "choose", enter: "answers" }), { text: "or write yours" }] };
     if (keys === "terminal" && /^:[^\s:]*$/.test(field.text())) return { part: "Stickers", ways: [...(words().choosing ? hints({ enter: "writes it", "ctrl+o": "removes it" }) : []), { text: "paste or drop an image here to make one" }] };
     const { goal, ...open } = byId(app.places(), state.channel) ?? {}; // its goal is over the conversation

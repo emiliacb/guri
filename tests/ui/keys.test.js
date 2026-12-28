@@ -130,7 +130,7 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await chooses("All");
   await press(TAB);
   await sees("Wiki · Enter opens");
-  await press(TAB);
+  await press(TAB, TAB); // over the column
   await sees("Enter edits");
   await press("#sales\r", "it is mine");
   await goes("#sales", "it is mine");
@@ -149,7 +149,7 @@ test("Escape goes back to the text from any part, and what was written stays", a
   guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "to choose" } });
   await sees("to choose");
   await press("mine");
-  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+")]) {
+  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+", { after: "Direct messages" })]) {
     await open();
     await until(() => !seen().split("\n").at(-1).includes("mine") || seen().includes("Escape") || seen().includes("esc"), seen);
     await press(ESCAPE, ESCAPE);
