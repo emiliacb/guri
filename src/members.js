@@ -39,7 +39,6 @@ export function createMembers(guri) {
       guri.join(path, name);
       const { id } = say(channel, by, person, `${by} added ${name}.`, { added: name });
       guri.sql("UPDATE seen SET joined = ? WHERE agent = ? AND channel = ?", id, name, channel);
-      guri.onChange();
       return `Added ${name} to ${path}.`;
     },
 
@@ -52,11 +51,14 @@ export function createMembers(guri) {
       if (isInAbove(name, path)) throw new Fatal(`${name} is there because of #${above(path)}, which is the one to leave`, 409);
       const isApart = (one) => one !== path && (guri.fenced(one) || isApart(above(one)));
       const gone = guri.channelRows().filter((one) => `${one.path}/`.startsWith(`${path}/`) && !isApart(one.path));
-      const isAlone = (one) => !guri.byItself(one.path) && !guri.agents().some((other) => !other.model && other.name !== name && guri.isIn(other.name, one.path));
-      if (guri.sealed && gone.some(isAlone)) throw new Fatal(`${name} is the only one in #${path}, and it is encrypted: nobody could read it again`, 409);
-      for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
-      if (guri.sealed) guri.locks.leave(name);
-      say(channel, by, person, name === person ? `${name} left.` : `${by} took ${name} out${by === person ? "" : ` for ${person}`}.`);
+      const isAlone = (one) => !guri.agents().some((other) => !other.model && other.name !== name && !isGone(other.name) && guri.isIn(other.name, one.path));
+      const last = gone.find((one) => (guri.isPrivate(one.path) || (guri.sealed && !guri.byItself(one.path))) && isAlone(one));
+      if (last) throw new Fatal(`${name} is the last one who can read #${last.path}: nobody could get into it again`, 409);
+      guri.locks.together(() => {
+        for (const { id } of gone) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, id);
+        if (guri.sealed) guri.locks.leave(name);
+        say(channel, by, person, name === person ? `${name} left.` : `${by} took ${name} out${by === person ? "" : ` for ${person}`}.`);
+      });
       return name === person ? `You left ${path}.` : `${name} is not in ${path} anymore.`;
     },
   };
@@ -75,7 +77,11 @@ export const membersPaths = (guri, { channelOf, nameOf, personOf, actorOf, check
   },
   "DELETE /channels/:channel/members/:name": {
     by: "person bot", params: ["channel", "name?"], help: "leave a channel and the ones inside it, or take out a person that you added. The owner takes out anybody",
-    call: "{channel, name?}: only when who asks wants it, takes them out of a channel, or with name another person that they added, or anybody if they are the owner.",
-    run: ({ channel, name }, who) => guri.members.remove(channelOf(channel, who), nameOf(name ?? personOf(who)), { person: personOf(who), by: actorOf(who) }),
+    call: "{channel, name?}: only when who asks wants it, takes them out of a channel, or with name another person that they added, or anybody if they are the owner. In a private channel only a person does it, in its options.",
+    run({ channel, name }, who) {
+      const id = channelOf(channel, who);
+      if (who.tool && guri.isPrivate(guri.channelPath(id))) throw new Fatal("in a private channel only a person can take somebody out, in its options", 403); // what the agent read could have asked for it
+      return guri.members.remove(id, nameOf(name ?? personOf(who)), { person: personOf(who), by: actorOf(who) });
+    },
   },
 });

@@ -376,6 +376,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     } };
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
     const places = app.hosts(id);
+    const leaveIt = () => ask("DELETE /channels/:channel/members/:name", { name: app.me().name })().then((output) => output && id === state.channel && go(null)).finally(redraw);
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, parts.favorite(id)],
       [...(progress ? says(id) : []), progress?.state === "working" && isAgent(app, progress.agent) && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
@@ -391,7 +392,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
-        row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", run: () => ask("DELETE /channels/:channel/members/:name", { name: app.me().name })().then((output) => output && id === app.state.channel && go(null)).finally(redraw) },
+        row.takes?.includes(app.me().name) && !isPage && { title: "Leave the channel", is: "leave", ...(row.private ? { inside: [{ title: "Leave: you cannot come back alone", run: leaveIt }] } : { run: leaveIt }) },
         !shown && !isPage && adds && { title: "Add", is: "add", inside: adds() },
       ],
     ];

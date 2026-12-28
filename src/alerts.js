@@ -2,8 +2,10 @@
 import { withoutLinks } from "./links.js";
 import { parseMarkdown } from "./markdown.js";
 
-/** What a person or an agent can get of each channel, and how it is called. An agent is subscribed to a channel unless it gets nothing there. */
+/** What a person can get of each channel, and how it is called. */
 export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
+/** The same for an agent, which is subscribed to a channel unless it gets nothing there. */
+const OF_AGENTS = { ...LEVELS, mentions: "Only when named" };
 
 /**
  * The options for a row of a channel, the first one to have what the channel above has.
@@ -25,7 +27,7 @@ export function memberOptions(row, everybody, { me, choose, add, remove, write }
     const title = `@${name}`;
     if (model) {
       const level = row.agents[name];
-      return level ? { title, key: LEVELS[level], inside: Object.entries(LEVELS).filter(([one]) => !account || one !== "all").map(([one, says]) => ({ title: says, checked: one === level, run: () => choose(one, name) })) } : [];
+      return level ? { title, key: OF_AGENTS[level], inside: Object.entries(OF_AGENTS).filter(([one]) => !account || one !== "all").map(([one, says]) => ({ title: says, checked: one === level, run: () => choose(one, name) })) } : [];
     }
     if (name === me) return { title, key: LEVELS[row.alerts || row.usual], inside: levelOptions(row, choose) };
     const isIn = row.people[name];

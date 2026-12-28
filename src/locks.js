@@ -333,6 +333,17 @@ export class Locks {
     }
   }
 
+  /** All or nothing, also with the keys that are open here. */
+  together(run) {
+    const open = new Map(this.open);
+    try {
+      return this.db.db.transaction(run)();
+    } catch (error) {
+      this.open = open;
+      throw error;
+    }
+  }
+
   forget() {
     for (const kept of [this.open, this.people, this.roots]) kept.clear();
     this.late = false;
