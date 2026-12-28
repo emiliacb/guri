@@ -16,8 +16,8 @@ export function pressesOf({ thread, under, room, left, width, top, reply, extra,
   const choose = (id) => () => { navigation.close(); center.choose(id); };
   const profile = (name) => () => { navigation.close(); center.openProfile(name); redraw(); };
   /** The name of who wrote, on its row of the screen, opens their profile. */
-  const naming = (name, at, y) => at >= 0 && y >= covered && y < room + under ? [{ top: y, bottom: y + 1, from: left + at, to: left + at + Bun.stringWidth(`@${name}`), run: profile(name) }] : [];
-  const presses = texts.filter((one) => one.end > covered && one.start < room + under).flatMap(({ id, author, named, start, end: last, edited, quote, thread: answers, offer }) => [
+  const naming = (name, called, at, y) => at >= 0 && y >= covered && y < room + under ? [{ top: y, bottom: y + 1, from: left + at, to: left + at + Bun.stringWidth(called), run: profile(name) }] : [];
+  const presses = texts.filter((one) => one.end > covered && one.start < room + under).flatMap(({ id, author, called, named, start, end: last, edited, quote, thread: answers, offer }) => [
     ...(quote?.channel && start > covered ? [{ top: start - 1, bottom: start, ...across, run: () => navigation.find(quote) }] : []),
     { top: Math.max(start, covered), bottom: Math.min(last, room + under), ...across, run: choose(id) },
     ...[(offer?.channel || offer?.settings) && (() => center.run(id, "o")), answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].map((run, i) => ({ run, i })).filter(({ run }) => run).map(({ run }, i) => { const bottom = last - i - (offer?.isOpen ? offer.rows : 0); return { top: bottom - 1, bottom, ...across, run }; }).filter(({ bottom }) => bottom > covered && bottom <= room + under),
@@ -25,12 +25,12 @@ export function pressesOf({ thread, under, room, left, width, top, reply, extra,
       const from = left + offer.at + OFFER_ACTS.indexOf(word);
       return { top: last - 1, bottom: last, from, to: from + word.length, run: () => center.run(id, key) };
     }) : []),
-    ...naming(author, named, start - (quote ? 1 : 0)),
+    ...naming(author, called, named, start - (quote ? 1 : 0)),
   ]);
   for (const { id, start, end: last } of thread.codes) { // after the ones of the messages, so they win
     const by = rowOf(start);
     if (last + by > covered && start + by < room + under) presses.push({ top: Math.max(start + by, covered), bottom: Math.min(last + by, room + under), ...across, run: choose(id) });
   }
-  if (reply) presses.push(...naming(reply.author, Bun.stripANSI(extra[1]?.text ?? "").indexOf(`@${reply.author}`), above + thread.split + 1 - top));
+  if (reply) presses.push(...naming(reply.author, reply.called, Bun.stripANSI(extra[1]?.text ?? "").indexOf(reply.called), above + thread.split + 1 - top));
   return { messages, texts, presses };
 }

@@ -13,11 +13,11 @@ const CHOOSER = 48; // columns of one that is over a name of the input
  * @param {number} width
  * @param {(key: string) => void} press what a click on the name of a key does
  */
-export function accountRows({ heading, about, label, bot, title, command, connected, problem }, width, press) {
+export function accountRows({ heading, about, label, called, title, command, connected, problem }, width, press) {
   const line = "─".repeat(width - 2);
   const room = width - 4;
   const texts = heading ? [paint(1, heading), "", about, ""] : [
-    paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
+    paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to ${clean(called)}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
     "2. Paste the token here and press Enter. guri saves it encrypted and only uses it for you",

@@ -3,14 +3,15 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent, and the name, the color and the picture of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
 import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
-import { byId, readView, titleOf } from "./view.js";
+import { byId, readView } from "./view.js";
+import { isAgent, shownName, shownPlace, signed, withNames } from "./who.js";
 export { addressOf, pageOf, pickedIn, signedOf, stepped, titleOf } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
@@ -43,8 +44,7 @@ export { emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
 export { critterOf } from "./critters.js";
-import { isAgent } from "./who.js";
-export { colorOf, isAgent, pictureOf } from "./who.js";
+export { colorOf, fullnameOf, isAgent, pictureOf, shownName, shownPlace, userName } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
@@ -67,7 +67,7 @@ export function createApp(where, { state, quit }) {
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were deleted, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
-  const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.titleOf(channel), notify: (one) => app.onNotify(one) });
+  const alerts = createAlerts({ call: gateway.call, called: (name) => shownName(app, name), drawn: (text) => withNames(app, text), placeName: (channel) => shownPlace(app, app.placeName(channel)), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
   let commands = [];
@@ -221,7 +221,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
+        .map((message) => signed(app, message)).map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
     });
   }
 
@@ -498,7 +498,7 @@ export function createApp(where, { state, quit }) {
       return work?.bot ? { ...work, machine, color: colorOf(work.bot) } : undefined;
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
-    machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)).map((one) => ({ ...one, called: shownName(app, one.bot) })),
     /** Whether an agent works with what is written in a channel. In a conversation with one it always does, also with a command. */
     wakes(channel, text, quoted) {
       const { name, agents } = rows.channel.get(channel) ?? {};
@@ -565,8 +565,8 @@ export function createApp(where, { state, quit }) {
     },
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
-    /** The same as a person reads it: a page is its title. */
-    titleOf: (channel) => titleOf(app.views(), app.placeName(channel)),
+    /** The same as a person reads it, as shownPlace() says. */
+    titleOf: (channel) => shownPlace(app, app.placeName(channel)),
     commands: () => commands,
     /** The people and the bots, which have a `model`. */
     agents: () => sorted("agent"),

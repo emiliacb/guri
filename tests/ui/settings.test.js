@@ -69,12 +69,12 @@ test("/settings opens them in the place of the conversation, and the arrows go t
 
 test("a color is chosen from a few, or in a grid of all of them with the name in it", async () => {
   await go("profile");
-  await press(DOWN, "\r");
+  await press(DOWN, DOWN, "\r");
   await chooses("Teal");
   await press(UP, "\r"); // nobody chose one yet, so it begins at the one that they have
   const [across, down] = placeOf(colorOf({ colorOf() {} }, "emilia"));
   const first = shadeAt([Math.round(across * 24) / 24, Math.round(down * 6) / 6]);
-  await until(() => terminal.output.includes(`${Bun.color(first, "ansi-16m")}@emilia`));
+  await until(() => terminal.output.includes(`${Bun.color(first, "ansi-16m")}emilia`));
   await press(ESCAPE);
   await chooses("Color");
   await press("\r");
@@ -88,7 +88,7 @@ test("a color is chosen from a few, or in a grid of all of them with the name in
   await chooses("Another one");
   await press("\r");
   await sees("Enter saves");
-  const painted = () => terminal.output.lastIndexOf(`${Bun.color(colorAt(), "ansi-16m")}@emilia`);
+  const painted = () => terminal.output.lastIndexOf(`${Bun.color(colorAt(), "ansi-16m")}emilia`);
   let cell = [9, 5]; // the closest one to green
   const colorAt = () => shadeAt([cell[0] / 24, cell[1] / 6]);
   await until(() => painted() >= 0);
@@ -99,7 +99,7 @@ test("a color is chosen from a few, or in a grid of all of them with the name in
   expect(guri.agent("emilia").color).toBe("#2b7a3d"); // it stays as it was
   await press("\r", UP, UP, "\r", RIGHT, UP, "\r");
   await until(() => guri.agent("emilia").color === colorAt());
-  await sees(`@emilia  ● ${colorAt()}`);
+  await sees(`emilia  ● ${colorAt()}`);
 });
 
 test("a long text keeps its line breaks, the arrows move in it, and Escape leaves it as it was", async () => {
@@ -202,7 +202,7 @@ test("an account is pasted as the terminal cut it, and taken away", async () => 
 test("the code of another service is on the screen, copied, and in no channel", async () => {
   const before = guri.lastId();
   await press(DOWN, "\r");
-  await chooses("✓ @guri");
+  await chooses("✓ guri");
   await press("\r");
   await sees("is your code for pigeon");
   const code = shown().match(/guri-\w{5}-\w{5}/)[0];
@@ -234,9 +234,9 @@ test("where to be told of what is not seen is chosen once there is a service, al
 
 test("an agent has a view of its own, with its picture and how it works", async () => {
   await go("team");
-  await chooses("@guri");
+  await chooses("guri");
   await press("\r");
-  await title("Settings › Team › @guri");
+  await title("Settings › Team › guri");
   await chooses("the little animal");
   await press("\r", "nothing\r");
   await sees("there is no image there");
@@ -254,7 +254,7 @@ test("an agent has a view of its own, with its picture and how it works", async 
   await until(() => config().agents?.guri.max_steps === 40);
   await press(ESCAPE);
   await title("Settings › Team");
-  await chooses("@guri");
+  await chooses("guri");
 });
 
 test("a person is invited and removed", async () => {
@@ -270,14 +270,14 @@ test("a person is invited and removed", async () => {
   await sees("For bea, as guest, once and for a day");
   await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));
   await press("\r");
-  await sees("@bea");
-  while (!chosen().includes("@ana")) await press(UP);
+  await sees("bea");
+  while (!chosen().includes("ana")) await press(UP);
   await press("\r");
-  await title("Settings › Team › @ana");
+  await title("Settings › Team › ana");
   await chooses("the little animal");
   while (!chosen().includes("[Remove]")) await press(DOWN);
   await press("\r");
-  await sees("@ana loses their access now");
+  await sees("ana loses their access now");
   await press(UP, "\r");
   await sees("ana cannot log in anymore");
   expect(guri.agent("ana").password).toBeNull();
@@ -379,12 +379,12 @@ test("what was written and the conversation are there on the way back, and what 
 test("a change in the code opens them again where they were", async () => {
   await go("team");
   await press(DOWN, "\r");
-  await title("Settings › Team › @helper");
+  await title("Settings › Team › helper");
   const path = join(terminal.code, "plugins", "tui", "settings.js");
   writeFileSync(path, readFileSync(path, "utf8").replace('"Settings"', '"SETTINGS"'));
-  await title("SETTINGS › Team › @helper");
+  await title("SETTINGS › Team › helper");
   await press(ESCAPE);
-  await chooses("@helper");
+  await chooses("helper");
   await press(ESCAPE, ESCAPE);
 }, 10_000);
 

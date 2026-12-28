@@ -66,9 +66,9 @@ test("who gets the name of a person who was removed gets another machine, and no
   const computers = async (person) => JSON.stringify((await guri.call("GET /settings", {}, { person })).sections.find(({ name }) => name === "machines"));
   expect(seenIn("ana")).toBeUndefined();
   guri.people.give("ana", "admin", "emilia");
-  expect(await computers("ana")).not.toContain("@guri in"); // also an admin
+  expect(await computers("ana")).not.toContain("guri in "); // also an admin
   guri.people.give("ana", "member", "emilia");
-  expect(await computers("emilia")).toContain("for @ana, who was removed");
+  expect(await computers("emilia")).toContain("for ana, who was removed");
   expect(resetOption(guri).confirm).toContain("1 in Boat");
   expect(await hers("ls -A")).not.toContain("note");
   expect(boat.boxes).toHaveLength(2);
@@ -501,7 +501,7 @@ test("why a machine does not start is said with what to do", async () => {
     await expect(wake(guri)).rejects.toThrow();
     expect(lines(seen)).toEqual([`The computer of guri did not start: ${text}`]);
   };
-  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "the starts of the plan of Boat are used up for now. Write to @guri again in 60 min");
+  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "the starts of the plan of Boat are used up for now. Write to @Guri again in 60 min");
   await fails({ status: 402, code: "billing_required" }, "there is no money left in Boat. Whoever has the account has to add some at https://boat.dev/dashboard");
   await fails({ status: 429, code: "trial_compute_limit_reached", after: 1 }, "the trial of Boat ended. Whoever has the account has to choose a plan at https://boat.dev/dashboard");
   await fails({ status: 401, code: "unauthorized" }, "Boat rejected the API key. Open the gateway again with --key to change it");

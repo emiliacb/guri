@@ -14,7 +14,7 @@ function goesOn(resets, said) {
 }
 
 /** What a message says of its last change, below its text. */
-export const editedBy = ({ author, at }) => `edited by ${author}, ${when(at)}`;
+export const editedBy = ({ called, at }) => `edited by ${called}, ${when(at)}`;
 
 /** What to say of a message that a plugin writes in the name of a person, and that nobody wrote at that moment. */
 export const writtenBy = ({ person, content: { first, asked } }) => person && (first || asked) ? first ? "for later" : "automatic" : "";
@@ -40,7 +40,7 @@ function untilText(until) {
 }
 
 /** What accepting the offer of an agent does. */
-const offeredText = ({ to, offered }, author) => to === offered || to === author ? `${offered} suggests this for ${to}` : `${offered} suggests asking ${to}`;
+const offeredText = ({ to, offered, called }, author) => `${called.offered} suggests ${to === offered || to === author ? "this for" : "asking"} ${called.to}`;
 
 /**
  * The line of the task that a message offers, below its text, until somebody dismisses it, or the way to the settings that solve what it says.
@@ -49,8 +49,8 @@ const offeredText = ({ to, offered }, author) => to === offered || to === author
 export function offerOf({ author, content: { offer, nowhere } }) {
   if (nowhere) return { text: "Open Computers", settings: "machines" };
   if (!offer || offer.answer?.accepted === false) return undefined;
-  const { to, goal, until, answer } = offer;
-  return { text: [`${offer.offered && !answer ? offeredText(offer, author) : to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
+  const { goal, until, answer } = offer;
+  return { text: [`${offer.offered && !answer ? offeredText(offer, author) : offer.called.to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
 }
 
 /** What a bot is doing, with a mark that moves. `now` is the time in the gateway. */
@@ -79,7 +79,11 @@ function inOrder(messages) {
  */
 export function threadOf(messages, busy) {
   // When an account has its limit again is said with the clock of who reads.
-  const sorted = inOrder(messages).map((one) => one.content.resets ? { ...one, content: { ...one.content, text: `${one.content.text}. It can go on ${goesOn(one.content.resets, one.at)}` } } : one);
+  const sorted = inOrder(messages).map((one) => {
+    if (!one.content.resets) return one;
+    const goes = `. It can go on ${goesOn(one.content.resets, one.at)}`;
+    return { ...one, drawn: one.drawn + goes, content: { ...one.content, text: one.content.text + goes } };
+  });
   // What /clear answers. Only the last one gets a line: the bots do not see what is above it.
   const cleared = sorted.findLast(({ content }) => content.system && /starts? fresh\. The messages are still saved/.test(content.text));
   const items = [];
