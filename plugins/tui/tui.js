@@ -38,10 +38,10 @@ const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
+const NOTICE_ROWS = 4; // of what failed
 const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
-const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -311,9 +311,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const { items, chosen } = navigation.drawer();
     const marked = selection.text();
     const [asks, telling] = view ? [] : [navigation.question.shown(), navigation.telling.shown()];
-    const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
+    const failure = state.notice && !app.link ? wrap(clean(state.notice).replace(/\n/g, " "), width).slice(0, NOTICE_ROWS).map((row) => paint(31, row)) : [];
+    const free = Math.max(0, height - size - 3 - failure.length - quoted.length - pieces.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
-    options.push(...quoted, ...pieces);
+    options.push(...failure, ...quoted, ...pieces);
     const over = data.over(Math.floor((height - size) / 2));
     const under = 1 + over.length; // the row where the conversation starts
     const room = Math.max(0, height - size - under - 1 - options.length);
@@ -374,7 +375,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     if (did) status.push(paint(32, short(clean(did.text), width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2)), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
-    else if (state.notice) status.push(notice(state.notice));
     else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
