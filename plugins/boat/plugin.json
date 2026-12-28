@@ -8,7 +8,7 @@
   "host/boat/status": { "function": "status", "params": ["load?"], "help": "what the machines of Boat are like and how loaded they are", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "host/boat/stop": { "function": "stop", "help": "stop the machine of a bot, if it does nothing", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "host/boat/stay": { "function": "stay", "help": "keep the machine of a bot on for longer", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
-  "GET /boat/settings": { "function": "settings", "by": "admin", "settings": "plugins", "help": "how long the computers of the agents wait before they stop", "when": "boat" },
+  "GET /boat/settings": { "function": "settings", "by": "admin", "settings": "plugin", "help": "how long the computers of the agents wait before they stop", "when": "boat" },
   "PATCH /boat/settings": { "function": "saveSettings", "by": "admin", "params": ["idle_seconds"], "help": "choose how many seconds the computers of the agents wait before they stop", "when": "boat" },
   "boat/reset": { "function": "reset", "help": "forget the machines of the agents, when guri starts from zero" },
   "host/boat/list": { "function": "list", "help": "what the machine of each bot does", "when": "boat" },

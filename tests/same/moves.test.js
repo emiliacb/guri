@@ -10,7 +10,7 @@ const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longes
 const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
-const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 298 }); };
+const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 352 }); };
 const sidebar = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 }), window.key("cmd+b")]);
 const notice = (page, window, guri) => guri.onNotice(undefined, "the disk of the gateway is almost full");
 
@@ -28,7 +28,7 @@ const MOVES = {
   "a notice comes": [[go("ideas")], 200, notice],
   "a notice goes": [[go("ideas"), notice], 125, click(".toast button"), CLOSING],
   "a switch turns on": [[section("Plugins")], 180, click("[role=switch]")],
-  "one of a list opens": [[section("People")], 150, click("button.setting", "@ana")],
+  "one of a list opens": [[section("Shortcuts")], 150, click("button.setting", "More shortcuts")],
   "what is inside a channel opens": [[go("ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],

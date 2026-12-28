@@ -124,7 +124,6 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await goes("#sales", "mine");
   await press("\x05\x15");
   await click("Wiki");
-  await click("   Wiki"); // the first page, below the title
   await goes("Wiki");
   await sees("Enter edits"); // it has no text to go back to
   await press(TAB);

@@ -51,6 +51,23 @@ test("only what was in front is seen, and it never goes back", async () => {
   expect(unseen("emilia", "terminal")).toBe(1); // a number from the future did not hide it
 });
 
+test("the new ones that name a person are counted apart, and not in a channel that tells them nothing", async () => {
+  const named = () => guri.attention.countsOf("emilia").get(guri.channelId("terminal")).named;
+  const emilia = await openScreen("emilia");
+  await emilia.look("terminal");
+  expect(named()).toBe(0);
+  await say(guri, "for nobody", "terminal", "ana");
+  await say(guri, "@emilia look", "terminal", "ana");
+  await say(guri, "@emilia again", "terminal", "ana");
+  await say(guri, "I am @emilia", "terminal", "emilia");
+  expect(named()).toBe(2);
+  guri.attention.setLevel("emilia", guri.channelId("terminal"), "nothing");
+  expect(named()).toBe(0);
+  guri.attention.setLevel("emilia", guri.channelId("terminal"), "");
+  await emilia.look("terminal");
+  expect(named()).toBe(0);
+});
+
 test("a message that was taken back is not new", async () => {
   await say(guri, "nothing", "terminal", "ana");
   const before = unseen("emilia", "terminal");

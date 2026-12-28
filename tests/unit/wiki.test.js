@@ -280,7 +280,7 @@ test("a verification expires after the days that the owner says, and never witho
   expect(verified.until).toBeUndefined();
   await emilia.ask("PUT /wiki/settings", { days: "2" });
   expect((await read(page)).page.verified.until).toBe(verified.at + 2 * 86_400_000);
-  const { sections } = await emilia.ask("GET /settings?section=plugins");
+  const { sections } = await emilia.ask("GET /settings?section=plugins/wiki");
   expect(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "wiki.days")).toMatchObject({ value: 2, min: 0 });
   guri.sql("UPDATE messages SET at = 1 WHERE id = ?", (await bodyOf(page)).id);
   expect(await call("wiki/read", { channel: "wiki/tickets" })).toContain("verified: by emilia, 1970-01-01T00:00:00.001Z, and it expired");
@@ -362,7 +362,9 @@ test("what was read of a page before another change is not verified", async () =
 });
 
 test("each person chooses the mode in which they open the pages", async () => {
-  const [group] = (await emilia.ask("GET /settings?section=profile")).sections[0].groups.filter(({ title }) => title === "Wiki");
+  const viewOf = async (who) => (await who.ask("GET /settings?section=plugins/wiki")).sections[0];
+  const { groups: [group, everybody], under } = await viewOf(emilia);
+  expect([group.title, everybody.title, under]).toEqual(["Only for you", "For everybody", "plugins"]);
   expect(group.options).toMatchObject([{ name: "wiki.mode", value: "preview", choices: [{ value: "source", title: "Source" }, { value: "live", title: "Live preview" }, { value: "preview", title: "Preview" }] }]);
   await emilia.ask("PUT /wiki/mode", { mode: "source" });
   await expect(emilia.ask("PUT /wiki/mode", { mode: "loud" })).rejects.toMatchObject({ status: 400 });
