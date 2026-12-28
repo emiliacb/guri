@@ -1,16 +1,14 @@
 /** The tasks that are found in what people write to each other. */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { examples } from "../../plugins/task-finder/classifier.js";
-import { find, heardBy, isSame, isSure, learn, traitsOf } from "../../plugins/task-finder/finder.js";
+import { find, heardBy, isSame, isSure } from "../../plugins/task-finder/finder.js";
 import { timeIn } from "../../plugins/task-finder/times.js";
-import { addPlugin, close, createData, createGuri } from "../setup.js";
+import { client, close, createData, createGateway, settle } from "../setup.js";
 
 const NOW = new Date("2030-01-02T10:00").getTime(); // a Wednesday
 const found = (text) => {
   const task = find(text, NOW);
-  return task && isSure(task, {}) ? task : undefined;
+  return task && isSure(task) ? task : undefined;
 };
 const inClock = (ms) => ms && new Date(ms).toLocaleString("sv").slice(0, 16);
 
@@ -68,15 +66,6 @@ test("a message is for the only other one, or for who it names", () => {
   expect(heardBy("@guri hi", "ana", ["ana", "emilia"])).toBeUndefined();
 });
 
-test("what is dismissed is suggested less, but never all of it is off", () => {
-  const task = { kind: "asks", odds: 2 };
-  const dismissed = learn(learn({}, traitsOf(task), false), traitsOf(task), false);
-  expect([isSure(task, {}), isSure(task, dismissed), isSure({ ...task, kind: "promises", until: 1 }, dismissed)]).toEqual([true, false, true]);
-  let learned = {};
-  for (let i = 0; i < 50; i++) learned = learn(learned, traitsOf(task), false);
-  expect(isSure({ ...task, odds: 5 }, learned)).toBe(true);
-});
-
 test("a huge text does not stop it", () => {
   find("hi", NOW); // it learns the first time
   const start = performance.now();
@@ -85,40 +74,36 @@ test("a huge text does not stop it", () => {
 });
 
 let guri;
-afterEach(() => { if (guri) close(guri); guri = undefined; });
-
-/** Two people who already talk, in a gateway that keeps what is offered. */
-function create() {
-  const dir = createData();
-  addPlugin(dir, "offers", "export const offer = (input) => { globalThis.offersForTests.push(input); return {}; }; export const before = () => globalThis.offersForTests.map(({ message, to, goal }) => ({ id: message, offer: { to, goal } }));", { "message/offer": { function: "offer", by: "plugin", help: "for the tests" }, "message/before": { function: "before", by: "plugin", help: "for the tests" } });
-  globalThis.offersForTests = [];
-  guri = createGuri(dir);
-  guri.send("hola", { channel: "@ana", author: "emilia" });
-}
-async function hears(text, author = "ana") {
-  const channel = guri.channelId("ana/emilia");
-  const { id } = guri.send(text, { channel, author });
-  await guri.call("message/task-finder/heard", { message: { id, text, author }, people: ["ana", "emilia"] }, { person: author });
-  return id;
-}
-const kept = () => JSON.parse(readFileSync(join(guri.dir, "task-finder.json"), "utf8"));
-
-test("it offers a task to who does it, once, and keeps nothing of what was written", async () => {
-  create();
-  const asked = await hears("me mandás el contrato firmado?");
-  await hears("dale, te mando el contrato firmado mañana", "emilia");
-  const promised = await hears("yo me encargo de la factura");
-  expect(offersForTests).toEqual([{ message: asked, to: "emilia", goal: "Me mandás el contrato firmado" }, { message: promised, to: "ana", goal: "La factura" }]);
-
-  await guri.call("message/task-finder/answered", { message: asked, accepted: false }, { person: "emilia" });
-  expect(kept().learned).toEqual({ asks: -0.25, open: -0.25 });
-  expect(JSON.stringify(kept())).not.toMatch(/contrato|factura/);
-  await guri.call("task-finder/reset", { owner: "emilia", agents: [] });
-  expect(kept).toThrow();
+afterEach(() => {
+  if (!guri) return;
+  guri.close();
+  close(guri);
+  guri = undefined;
 });
 
-test("a person sees at most three in a day, also when they are written at once", async () => {
-  create();
-  await Promise.all(["can you send me the contract tomorrow", "could you review my pull request before lunch?", "please book the flights to Rome", "can you call the plumber today?", "don't forget to pay the electricity bill"].map((text) => hears(text)));
-  expect(offersForTests).toHaveLength(3);
+/** Two people who turned it on in their conversation. @returns what offers the messages of one of them have, in order */
+async function talk(one, other, ...lines) {
+  guri = createGateway(createData());
+  for (const name of [one, other]) if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: guri.agent("ana").password });
+  const people = { [one]: await client(guri).login(one), [other]: await client(guri).login(other) };
+  const to = (name) => `@${name === one ? other : one}`;
+  for (const name of [one, other]) await people[name].ask(`PUT /channels/${encodeURIComponent(to(name))}/hearers/task-finder`, { on: true });
+  const ids = [];
+  for (const [name, text] of lines) {
+    ids.push((await people[name].ask("POST /messages", { channel: to(name), text })).id);
+    await settle(guri);
+    await Bun.sleep(150); // nobody waits for it
+  }
+  return ids.map((id) => guri.find("m.id = ?", id)[0].content.offer);
+}
+
+test("it offers a task to who does it, once, with its time", async () => {
+  const [asked, repeated, promised, timed] = await talk("emilia", "ana", ["ana", "me mandás el contrato firmado?"], ["emilia", "dale, te mando el contrato firmado mañana"], ["ana", "yo me encargo de la factura"], ["ana", "can you review the budget tomorrow"]);
+  expect([asked, repeated, promised]).toEqual([{ to: "emilia", goal: "Me mandás el contrato firmado" }, undefined, { to: "ana", goal: "La factura" }]);
+  expect(timed).toMatchObject({ to: "emilia", until: new Date(new Date().setHours(23, 59, 0, 0)).setDate(new Date().getDate() + 1) });
+});
+
+test("a person sees at most three in a day", async () => {
+  const offers = await talk("leo", "eva", ...["can you send me the contract tomorrow", "could you review my pull request today?", "please book the flights to Rome", "can you call the plumber today?", "don't forget to pay the electricity bill"].map((text) => ["leo", text]));
+  expect(offers.filter(Boolean)).toHaveLength(3);
 });

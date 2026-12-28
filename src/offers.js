@@ -1,11 +1,9 @@
 /**
  * What a plugin hears of a conversation, and the tasks that are offered there.
  *
- * A plugin with the path message/<name>/heard gets each message that a person writes, only in the channels where everybody who is there turned
+ * An included plugin with the path message/<name>/heard gets each message that a person writes, only in the channels where everybody who is there turned
  * it on: each one says it with a message without text, which has the plugin in `hears`. While it hears one it reaches nothing else of guri but
  * message/before and message/offer, as programs.js says, so what was said goes to no model and to no other plugin.
- *
- * When a person answers an offer of a plugin, its path message/<name>/answered, if it has one, gets which one and whether it was accepted.
  *
  * An offer is a field of a message, and all that it can do is to open a chat when a person of the conversation accepts it.
  */
@@ -16,7 +14,7 @@ import { askedIn, isCommand } from "./turns.js";
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
 
-/** @typedef {{ to: string, goal: string, until?: number, offered?: string, plugin?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `offered` the agent or `plugin` the plugin that offers it, and `channel` the chat that was opened */
+/** @typedef {{ to: string, goal: string, until?: number, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `offered` the agent that offers it, if it was not a plugin, and `channel` the chat that was opened */
 
 const lineOf = ({ id, author, at, content: { text, offer } }) => ({ id, author, at, text, ...(offer && { offer: { to: offer.to, goal: offer.goal } }) });
 
@@ -25,26 +23,33 @@ const deadlineOf = (until) => new Date(until).toLocaleString("sv").slice(0, 16).
 
 /** @param {import("./guri.js").Guri} guri */
 export function createOffers(guri) {
-  const hearers = () => [...guri.paths.values()].filter(({ path }) => HEARD.test(path));
-  const peopleIn = (path) => guri.agents().filter(({ name, model }) => !model && guri.isIn(name, path)).map(({ name }) => name);
+  /** Not the ones of the folder of the data: one there can take the name of an included one, and would get the yes that people gave to that. */
+  const hearers = () => [...guri.paths.values()].filter(({ path, plugin }) => HEARD.test(path) && guri.plugins.comesWithGuri(plugin));
+  const peopleIn = (path) => guri.agents().filter(({ name, model, password }) => !model && password && guri.isIn(name, path)).map(({ name }) => name);
 
-  /** The people of a channel who have a plugin on there. What somebody said before they lost their access does not count: who has their name after is somebody else. */
-  function chosenIn(channel, plugin) {
+  /** The message with which each person of a channel turned a plugin on, if it is still on. What somebody said before they lost their access does not count: who has their name after is somebody else. */
+  function yesesIn(channel, plugin) {
     const said = guri.find("c.id = ? AND m.content ->> '$.hears' IS NOT NULL", channel).filter(({ content }) => content.hears === plugin);
     if (!said.length) return [];
-    const isOn = (name) => {
+    return peopleIn(guri.channelPath(channel)).flatMap((name) => {
       const last = said.findLast(({ author }) => author === name);
-      return Boolean(last?.content.on) && last.at >= guri.sessions.accessOf(name).since;
-    };
-    return peopleIn(guri.channelPath(channel)).filter(isOn);
+      return last?.content.on && last.at >= guri.sessions.accessOf(name).since ? [last] : [];
+    });
   }
-  function hears(channel, plugin) {
-    const { length } = chosenIn(channel, plugin);
-    return length > 0 && length === peopleIn(guri.channelPath(channel)).length;
+
+  /** @returns {number | undefined} the message since which a plugin hears a channel, which is the last yes, or nothing if somebody did not say it */
+  function hearsSince(channel, plugin) {
+    const yeses = yesesIn(channel, plugin);
+    if (!yeses.length) return undefined;
+    const path = guri.channelPath(channel);
+    const isAlone = guri.pair(path)?.some(({ model, password }) => !model && !password); // the other one lost their access
+    return !isAlone && yeses.length === peopleIn(path).length ? Math.max(...yeses.map(({ id }) => id)) : undefined;
   }
 
   function checkHearing({ plugin, channel, heard }) {
-    if (!heard || !hears(channel, plugin)) throw new Fatal("only a plugin that hears a message can do that, while it is on in that conversation", 403);
+    const since = heard && hearsSince(channel, plugin);
+    if (!since) throw new Fatal("only a plugin that hears a message can do that, while it is on in that conversation", 403);
+    return since;
   }
 
   /** Opens the chat of an offer. Who accepts one for themselves does it for the other person: the one of the conversation, or who wrote the message. @returns {number} its channel */
@@ -67,18 +72,23 @@ export function createOffers(guri) {
       if (isCommand(message)) return;
       const { id, author, channel } = message;
       for (const { path, plugin, run } of hearers()) {
-        if (hears(channel, plugin)) run({ message: lineOf(message), people: peopleIn(guri.channelPath(channel)) }, { person: author, channel, heard: id }).catch(() => console.error(`${path} failed`));
+        if (hearsSince(channel, plugin)) run({ message: lineOf(message), people: peopleIn(guri.channelPath(channel)) }, { person: author, channel, heard: id }).catch(() => console.error(`${path} failed`));
       }
     },
 
+    /** Only what people wrote since the last of them said yes. */
     before(who) {
-      checkHearing(who);
-      return guri.find("m.id IN (SELECT id FROM messages WHERE channel = ? AND id < ? AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL ORDER BY id DESC LIMIT ?)", who.channel, who.heard, BEFORE).map(lineOf);
+      const since = checkHearing(who);
+      const people = JSON.stringify(peopleIn(guri.channelPath(who.channel)));
+      return guri.find("m.id IN (SELECT id FROM messages WHERE channel = ? AND id > ? AND id < ? AND author IN (SELECT value FROM json_each(?)) AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL ORDER BY id DESC LIMIT ?)", who.channel, since, who.heard, people, BEFORE).map(lineOf);
     },
 
     offer({ message: id, to, goal, until }, who) {
-      const { tool, bot, plugin, channel, work } = who;
-      if (!tool) checkHearing(who);
+      const { tool, bot, channel, work, heard } = who;
+      if (!tool) {
+        checkHearing(who);
+        if (Number(id) !== heard) throw new Fatal("a plugin only offers a task on the message that it hears", 403);
+      }
       const [message] = guri.find("m.id = ? AND c.id = ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL", Number(id ?? askedIn(work.rows).id), channel);
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
@@ -86,7 +96,7 @@ export function createOffers(guri) {
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
       const wanted = String(goal).trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
-      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
+      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, offered: tool ? bot : undefined } });
       guri.onChange(message);
       return {};
     },
@@ -103,19 +113,17 @@ export function createOffers(guri) {
         return made;
       })();
       guri.onChange(message);
-      const path = `message/${offer.plugin}/answered`;
-      const told = guri.paths.get(path);
-      if (offer.plugin && told?.plugin === offer.plugin) told.run({ message: message.id, accepted: accept }, { person: who.person, channel: message.channel, heard: message.id }).catch(() => console.error(`${path} failed`));
       return { join: channel };
     },
 
     /** The plugins that can hear a channel, with who has each one `on` there, and whether it `hears`. */
-    of: (channel) => hearers().map(({ plugin, help }) => ({ plugin, title: guri.plugins.about(plugin).title, help, on: chosenIn(channel, plugin), hears: hears(channel, plugin) })),
+    of: (channel) => hearers().map(({ plugin, help }) => ({ plugin, title: guri.plugins.about(plugin).title, help, on: yesesIn(channel, plugin).map(({ author }) => author), hears: Boolean(hearsSince(channel, plugin)) })),
 
     turn(channel, plugin, on, person) {
       if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
       if (on && !hearers().some((one) => one.plugin === plugin)) throw new Fatal(`there is no plugin called ${plugin} that hears`, 404);
       guri.save({ channel, author: person, content: { hears: plugin, on } });
+      guri.onChange();
     },
   };
 }

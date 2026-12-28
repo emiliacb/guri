@@ -1,6 +1,4 @@
 {
   "about": { "title": "Task finder", "help": "Suggests a task when somebody asks another person for something, or promises it", "uses": ["message/before", "message/offer"] },
-  "message/task-finder/heard": { "function": "heard", "params": ["message", "people"], "help": "look for a task in what a person wrote to another one, and suggest it" },
-  "message/task-finder/answered": { "function": "answered", "params": ["message", "accepted"], "help": "learn from a suggestion that was accepted or dismissed" },
-  "task-finder/reset": { "function": "reset", "help": "forget what was suggested and learned, when guri starts from zero" }
+  "message/task-finder/heard": { "function": "heard", "params": ["message", "people"], "help": "Reads what you write here to suggest tasks. It does it in the computer of the gateway and nothing leaves it. Everybody here has to turn it on" }
 }
