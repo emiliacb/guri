@@ -33,7 +33,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | Field | What it is |
 |---|---|
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
-| `defaults.private` | `true` if nobody else can join, not even who is in the channel above. `false` |
+| `defaults.private` | `true` if nobody else can join, not even who is in the channel above, until who made it or an admin who is in it adds them. `false` |
 | `defaults.host` | Where the agents run their commands when nobody chooses another place: `here`, the computer of the gateway, or one that a plugin adds, like `boat` |
 | `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
