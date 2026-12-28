@@ -252,7 +252,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     [reached, found] = [next, navigation.center.found()];
     const agent = state.only ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
-    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+    for (const [i, row] of [menu.seen(), center.titleRow(), form.seen()].entries()) {
       if (row && row !== rows[i]) window.send({ reveal: row });
       rows[i] = row;
     }

@@ -30,8 +30,16 @@ function timeOf(written) {
 export function stepped(written, part, by) {
   const at = new Date(timeOf(written.trim()));
   if (Number.isNaN(at.getTime())) return written;
+  const day = at.getDate();
   at[`set${part}`](at[`get${part}`]() + by);
+  if ((part === "Month" || part === "FullYear") && at.getDate() !== day) at.setDate(0); // a month without that day would give the next one
   return at.toLocaleString("sv").slice(0, 16);
+}
+
+/** The day and the hour that a picker is on: the ones that are written, or now if that is no time. */
+export function pickedIn(written) {
+  const at = stepped(written, "Date", 0);
+  return (/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(at) ? at : new Date().toLocaleString("sv")).slice(0, 16).split(" ");
 }
 
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */
