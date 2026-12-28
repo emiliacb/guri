@@ -1,4 +1,4 @@
-// Rubric 1ae9277, MIT (LICENSE). Made by build.js
+// Rubric 5309372, MIT (LICENSE). Made by build.js
 //! A note of the core, and a copy of its text in lines, which is what the window draws. If the core breaks, the note opens again from the copy.
 use std::ops::Range;
 
@@ -171,7 +171,15 @@ impl Note {
 
     /// What is selected, with "\n" between its lines.
     pub fn selected_text(&self) -> String {
-        let selected = self.selected();
+        self.text_in(self.selected())
+    }
+
+    /// As `selected_text`, with all of each table that is taken whole.
+    pub(crate) fn taken_text(&self) -> String {
+        self.text_in(self.taken().unwrap_or_else(|| self.selected()))
+    }
+
+    fn text_in(&self, selected: Range<usize>) -> String {
         let ((first, from), (last, to)) = (self.place_of(selected.start), self.place_of(selected.end));
         let lines = self.lines[first..=last].iter().enumerate();
         lines.map(|(index, line)| &line.text[if index == 0 { from } else { 0 }..if first + index == last { to } else { line.text.len() }]).collect::<Vec<_>>().join("\n")
@@ -179,6 +187,54 @@ impl Note {
 
     pub fn selected(&self) -> Range<usize> {
         self.anchor.min(self.head)..self.anchor.max(self.head)
+    }
+
+    /// What is selected, if a table is in it whole, or nothing. A table with its cells drawn that has all the words of its first and of its last cell in it is taken with what is around its words.
+    fn taken(&self) -> Option<Range<usize>> {
+        let selected = self.selected();
+        if selected.is_empty() {
+            return None;
+        }
+        let mut taken: Option<Range<usize>> = None;
+        for end in [selected.start, selected.end] {
+            let Some((table, words, is_one_cell)) = self.table_of(self.place_of(end).0) else { continue };
+            // In a table of one cell its words are only words.
+            if selected.start > words.start || selected.end < words.end || is_one_cell && (selected.start > table.start || selected.end < table.end) {
+                continue;
+            }
+            let so_far = taken.unwrap_or_else(|| selected.clone());
+            taken = Some(so_far.start.min(table.start)..so_far.end.max(table.end));
+        }
+        taken
+    }
+
+    /// The table of a line: its bytes, the ones from the words of its first cell to the ones of its last, and whether it has only one.
+    fn table_of(&self, line: usize) -> Option<(Range<usize>, Range<usize>, bool)> {
+        let names = styles();
+        let is = |line: usize, name: &str| line < self.lines.len() && names.iter().position(|one| one == name).is_some_and(|bit| self.look(line, None).style & 1 << bit != 0);
+        if !is(line, "table") {
+            return None;
+        }
+        let (mut first, mut last) = (line, line);
+        while first > 0 && !is(first, "header") {
+            first -= 1;
+        }
+        while is(last + 1, "table") {
+            last += 1;
+        }
+        // The rule has no cells, and can be the last line.
+        let last_row = if self.cells(last).is_empty() { first } else { last };
+        let (head, tail) = (self.cells(first), self.cells(last_row));
+        let words = self.byte_of(first, head.first()?.from)..self.byte_of(last_row, tail.last()?.to);
+        Some((self.byte_of(first, 0)..self.byte_of(last, self.lines[last].text.len()), words, first == last_row && head.len() == 1))
+    }
+
+    /// Selects all of each table that is taken whole, and answers whether there is one.
+    pub(crate) fn take_tables(&mut self) -> bool {
+        let Some(taken) = self.taken() else { return false };
+        let (anchor, head) = if self.anchor < self.head { (taken.start, taken.end) } else { (taken.end, taken.start) };
+        self.select(anchor, head);
+        true
     }
 
     /// The line of a byte, and the byte in it.
@@ -310,11 +366,19 @@ impl Note {
 
     /// As `insert`, but in a table what is written stays in the cell of the cursor.
     pub(crate) fn insert_in_cell(&mut self, text: &str) {
+        // A table that is taken whole has no cell where the words could stay.
+        if self.take_tables() {
+            return self.insert(text);
+        }
         self.act(|core, out| unsafe { rubric_insert_in_cell(core, text.as_ptr(), text.len(), out, 5) });
     }
 
     /// As `erase`, but in a table only words go away.
     pub(crate) fn erase_in_cell(&mut self, unit: Unit, forward: bool) {
+        // The selection that is undone to is the one that was there.
+        if let Some(taken) = self.taken() {
+            return self.replace(taken.start, taken.end, "");
+        }
         self.act(|core, out| unsafe { rubric_erase_in_cell(core, unit as u32, forward, out, 5) });
     }
 

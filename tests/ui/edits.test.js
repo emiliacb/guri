@@ -43,9 +43,10 @@ test("its changes are one line for each, with what it said in the ones that are 
   await click(".changed", "edited by emilia");
   await has("#header h1", "Changes of what ana wrote");
   await click(".change .open", "emilia changed the text");
-  await has(".change .version", "the plan is ready");
+  await has(".change .rubric-removed", "the plan is ready");
+  await has(".change .rubric-added", "the plan");
   await click(".change .open", "emilia changed the text");
-  await gone(".change .version");
+  await gone(".change .rubric-removed");
   await click(".of-log .button", "Back");
   await has(".message .text", "the plan is ready and long");
   await change(id, "the plan is short", 2);
