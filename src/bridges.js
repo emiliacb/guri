@@ -131,7 +131,7 @@ export class Bridges {
     if (isText) {
       let target;
       try { target = readPlace(said); } catch (error) { return tell(error.message); }
-      if (target && isPath(target.slice(1))) return this.goTo(target, link, tell);
+      if (target && isPath(target.slice(1))) return this.goTo(target, link, tell, place);
     }
     let channel;
     if (place !== undefined) {
@@ -189,10 +189,10 @@ export class Bridges {
   channelOf = async (target, { person }) => (await this.guri.call("GET /channels/:channel", { channel: target }, { person })).join;
 
   /** Changes where what they write goes, with @name or #channel alone, as on a screen. */
-  async goTo(target, link, tell) {
+  async goTo(target, link, tell, place) {
     try {
       this.relink(link, { channel: await this.channelOf(target, link) });
-      return tell(`You write in ${target} now.`);
+      return tell(place === undefined ? `You write in ${target} now.` : `Your link writes in ${target} now. An answer to this one still goes to ${place}.`);
     } catch (error) { return tell(withoutScreen(error)); }
   }
 

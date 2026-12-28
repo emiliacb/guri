@@ -332,3 +332,24 @@ test("the accounts of who is linked say the address of a channel", async () => {
   const { sections: [{ groups }] } = await guri.call("GET /settings", { section: "accounts" }, { person: "emilia" });
   expect(groups.find(({ title }) => title === "Email").options[1]).toMatchObject({ type: "text", value: CHANNEL("terminal") });
 });
+
+test("the name of a place alone, sent to the address of another one, moves the link and says where the thread stays", async () => {
+  await linked();
+  await write("guri", "#terminal");
+  await until(() => mail.sent.length === 1);
+  expect([answers(), replyTos()]).toEqual([["Your link writes in #terminal now. An answer to this one still goes to guri."], [CHANNEL("guri")]]);
+  await write("guri", "one");
+  await arrive({ subject: "", text: "@guri two" });
+  expect(written()).toEqual([["guri/emilia", "one"], ["terminal", "@guri two"]]);
+});
+
+test("the address of an agent that needs an account says it once, and the next email arrives", async () => {
+  await linked();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await write("helper", "hello");
+  await until(() => mail.sent.length === 1);
+  expect(answers()[0]).toMatch(/^Nobody got this message: .*Do it on a screen of guri, never here$/);
+  await write("guri", "after");
+  expect(written()).toEqual([["guri/emilia", "after"]]);
+  expect(logs.join("\n")).not.toContain("email failed");
+});
