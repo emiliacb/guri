@@ -523,4 +523,11 @@ test("nothing is over the end of a long line of a message without a name", async
   await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .exchange:last-child .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
 });
 
+test("the first title of the right sidebar has all the width of a phone, where nothing is over it", async () => {
+  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, with: "agents" }, { person: "emilia" });
+  await openSide("right");
+  await until(() => value('document.querySelectorAll("#right .part-top.first .part-tab").length === 3'), "they are together");
+  expect(await value('[...document.querySelectorAll("#right .part-top.first .part-tab")].filter((one) => !one.querySelector(".name")).length')).toBe(0); // none is only its icon
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
