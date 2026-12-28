@@ -36,8 +36,9 @@ export const wrongPath = (path, isPage = false) => path.split("/").map((name, i)
 export const isPath = (path) => !wrongPath(path);
 /** An é can be one character or two, and a name is always written with one. */
 export const whole = (name) => name.normalize("NFC");
-/** What two names that are the same place have in common: only capitals, the way of a quote and what is not seen tell them apart. */
-export const fold = (name) => whole(name).toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, "").replaceAll("ς", "σ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').normalize("NFC");
+const folded = (name) => name.normalize("NFKC").toLowerCase().replace(/\p{Default_Ignorable_Code_Point}/gu, "").replaceAll("ς", "σ").replaceAll("ı", "i").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').normalize("NFC");
+/** What two names that are the same place have in common: capitals, letters that look the same, like a wide one or an i without its dot, the way of a quote and what is not seen do not tell them apart. */
+export const fold = (path) => path.split("/").map((name) => folded(name).replaceAll("/", "\u{2044}")).join("/"); // a wide / separates no levels
 /** The one of some names that another one means: the same, or else the first that only fold() makes the same. */
 export const sameIn = (names, name) => names.includes(name) ? name : names.find((one) => fold(one) === fold(name));
 /** A path as it is written in the ones that there are, level by level. Two that already differ only in capitals are each one its own. */

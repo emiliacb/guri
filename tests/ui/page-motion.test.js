@@ -108,6 +108,43 @@ test("what a channel has inside pushes the parts below it, which turn around hal
   expect(tops.at(-1)).toBeCloseTo(tops[0], 0);
 });
 
+test("what opens in the sidebar takes 160 ms at most, and what closes 120", async () => {
+  await click("#thread"); // with the keys nothing moves
+  await still();
+  /** Presses it with a clock of its own, so a slow computer does not count. Says if it was open, how long the parts move and the longest move of a row. */
+  const folds = (selector) => value(`(async () => {
+    const real = requestAnimationFrame;
+    const parts = () => [...document.querySelectorAll("#left .part-of")].map((one) => [one.getBoundingClientRect().top, one.querySelector(".part-body")?.offsetHeight]).join();
+    const button = document.querySelector(${JSON.stringify(selector)});
+    const wasOpen = button.ariaExpanded === "true";
+    let next = [], now = 0, first, last, before = parts(), rows = 0;
+    const start = performance.now();
+    globalThis.requestAnimationFrame = (run) => next.push(run);
+    button.click();
+    for (; now < 600; now += 10) {
+      await new Promise((done) => setTimeout(done));
+      for (const run of next.splice(0)) run(start + now);
+      for (const one of document.querySelector("#left").getAnimations({ subtree: true })) if (one.constructor === Animation) rows = Math.max(rows, one.effect.getTiming().duration);
+      const after = parts();
+      if (after !== before) [first, last, before] = [first ?? now, now, after];
+    }
+    globalThis.requestAnimationFrame = real;
+    next.forEach((run) => real(run));
+    return { wasOpen, moves: last - first, rows };
+  })()`);
+  for (const selector of ['#left [aria-label="Channels"]', '#left .row [aria-label="What is inside"]']) {
+    const both = [await folds(selector)];
+    await still();
+    both.push(await folds(selector));
+    await still();
+    expect(both.map(({ wasOpen }) => wasOpen).sort()).toEqual([false, true]);
+    for (const { wasOpen, moves, rows } of both) {
+      expect(moves).toBeGreaterThan(50);
+      expect(Math.max(moves, rows)).toBeLessThanOrEqual(wasOpen ? 120 : 160);
+    }
+  }
+});
+
 test("a new channel moves the ones below it, and not what is only drawn again", async () => {
   await watch();
   guri.dispatch({ channel: guri.channelId("ideas"), author: "ana", content: { text: "something new" } });

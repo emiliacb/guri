@@ -52,7 +52,7 @@ import { createQuotes } from "./quotes.js";
 import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
-import { fold, isPath, pathAmong, whole, wrongName, wrongPath } from "./places.js";
+import { fold, pathAmong, whole, wrongName, wrongPath } from "./places.js";
 import { editStatus, statusNamed } from "./statuses.js";
 import { byActivity, byTime } from "./rows.js";
 import { createStickers } from "./stickers.js";
@@ -576,11 +576,11 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS and the `picture` to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, favorite, ...changes }, person, by = person) {
+  editChannel(id, { status, before, favorite, picture, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
@@ -589,11 +589,11 @@ export class Guri extends Db {
     if (goal === "" && this.pair(path) && path.split("/").length > 2) throw new Fatal("a chat inside a private conversation needs a goal", 400);
     if (goal === "" && !this.pair(path) && path.includes("/") && this.agent(by)?.model) throw new Fatal(`only a person can leave ${path} without a goal`, 400);
     if (clean.status) clean.status = statusNamed(this, clean.status);
-    const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
-    if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
+    const column = this.chats.has(id) && this.chats.columnOf(clean.status);
+    if (column || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
-    if (isColumn) this.chats.put(id, clean.status, by);
-    this.editRow("channels", id, clean, by);
+    if (column) this.chats.put(id, column, by);
+    this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
@@ -959,4 +959,4 @@ export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
 export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, computerKey, computerOf, fold, isPath, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };

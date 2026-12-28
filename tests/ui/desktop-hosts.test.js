@@ -13,7 +13,7 @@ addPlugin(dir, "shut", 'export const run = () => ({ output: "", errors: "", code
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
 const { key, press, sees, shown, write, nodes } = desktop;
-const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto. ", "") === `Runs in ${place}`), `it runs in ${place}`);
+const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto: ", "Runs in ") === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -31,6 +31,7 @@ test("where it runs is next to where they write, only when there is more than on
   guri.readPaths();
   guri.onChange();
   await runsIn("Far server");
+  expect(shown()).toContain("Auto: Far server");
   await press("host");
   await sees("Auto runs in Far server now");
   expect(shown()).not.toContain("Run it in");
@@ -90,7 +91,26 @@ test("one that cannot be used says so, and its computer is red", async () => {
   guri.readPaths();
   guri.paths.delete("host/near/run");
   guri.onChange();
-  const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
+  const button = await until(() => nodes().find(({ label }) => label === "No place to run · Open Computers. Shut server cannot be used now"), "it says so");
   expect(button.in[0]).toMatchObject({ color: "bad" });
   expect(nodes().find(({ label }) => label === "Add").in[0]).toMatchObject({ color: "quiet" });
+});
+
+test("with no place where an agent can run it says so before they write, only when one is going to work, and opens Computers", async () => {
+  const { shut: _, ...only } = guri.config.plugins;
+  guri.saveConfig(guri.config = { ...guri.config, plugins: only, defaults: { ...guri.config.defaults, host: undefined } });
+  guri.readPaths();
+  guri.paths.delete("host/near/run");
+  guri.attention.setLevel("guri", guri.channelId("plans"), "mentions");
+  guri.onChange();
+  const isSaid = () => shown().includes("No place to run · Open Computers");
+  await press("#plans");
+  await until(() => !isSaid(), "nothing is said where no agent hears");
+  await write("@guri run it");
+  await until(isSaid, "it says so");
+  await key("enter");
+  await press("#sales");
+  await until(isSaid, "it says so with nothing written");
+  await press("host");
+  await until(() => nodes().some(({ s }) => s === "Where the agents run, and how loaded their computers are"), "Computers is open");
 });

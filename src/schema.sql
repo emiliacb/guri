@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS channels (
   log BLOB,
   -- The order inside its level. NULL until somebody moves one, and those go last, by path.
   position INTEGER,
+  -- The file of the folder of the images with its picture, as pictures.js writes it. NULL for its icon.
+  picture TEXT,
   -- Only in a sealed database. Where a bot reads, and where none of its people holds it yet: the key of this channel, sealed with the
   -- one of the gateway, which is never in this folder, so the bots go on after the gateway opens again with nobody there. Where no bot
   -- reads: only a stamp of that key, made with the one of the gateway, with a ! before if it has to change when one of its people

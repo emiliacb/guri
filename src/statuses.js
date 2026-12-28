@@ -5,8 +5,8 @@ import { sameIn, whole, wrongName } from "./places.js";
 
 const LONGEST = 30;
 
-/** A status as it is written where it is, or in what a chat can be put in. @param {import("./guri.js").Guri} guri @param {string} name */
-export const statusNamed = (guri, name) => sameIn([...guri.statuses().map((one) => one.name), ...COLUMNS, "archived"], whole(name)) ?? whole(name);
+/** A status as it is written where it is, or in what a chat can be put in. What is archived is only what has exactly that one. @param {import("./guri.js").Guri} guri @param {string} name */
+export const statusNamed = (guri, name) => name === "archived" ? name : [guri.statuses().map((one) => one.name), [...COLUMNS, "archived"]].map((names) => sameIn(names, whole(name))).find(Boolean) ?? whole(name);
 
 /**
  * Changes a status, or creates it if there is none with that name.

@@ -101,6 +101,7 @@ export class Db {
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
     for (const column of ["fullname", "picture", "creator"]) this.addColumn("agents", column, "TEXT");
+    this.addColumn("channels", "picture", "TEXT");
     /** Whether the messages are sealed, as sealed.js says. Only the owner makes them so, with convert() of locks.js. */
     this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
     try {
@@ -312,9 +313,9 @@ export class Db {
   /** Changes the path of a channel, and of the ones inside. */
   moveChannel = (from, to) => this.sql("UPDATE channels SET path = $to || substr(path, length($from) + 1) WHERE path = $from OR substr(path, 1, length($from) + 1) = $from || '/'", { from, to });
 
-  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
+  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number, picture?: string }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path COLLATE NOCASE, path`).filter(({ path }) => !isGone(path)).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position, picture FROM channels ORDER BY position IS NULL, position, path COLLATE NOCASE, path`).filter(({ path }) => !isGone(path)).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
 
   /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
   wordsOf(id, path, fields, when) {

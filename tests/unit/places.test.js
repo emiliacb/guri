@@ -186,6 +186,52 @@ test("two that already differ only in capitals stay two, and nothing of them is 
   close(guri);
 });
 
+test("a name that looks the same as another one is the same place, and is shown as it was written", () => {
+  const guri = createGuri();
+  const id = guri.create("Files office", "emilia");
+  for (const name of ["ﬁles office", "Ｆｉｌｅｓ office", "fıles ofﬁce", "fileſ office"]) {
+    expect(guri.enter(`#${name}`, "emilia"), name).toBe(id);
+    expect(() => guri.create(name, "emilia"), name).toThrow("already exists");
+  }
+  expect(guri.channelPath(guri.create("Ｗide ½", "emilia"))).toBe("Ｗide ½");
+  const wide = guri.create("a／b", "emilia"); // in one level
+  expect([guri.exists("a"), guri.channelPath(guri.create("a", "emilia")), guri.channelPath(guri.create("a/b", "emilia")), guri.channelPath(wide)]).toEqual([false, "a", "a/b", "a／b"]);
+  close(guri);
+});
+
+test("a channel with a name that JavaScript uses stays private when config.json is read and saved", () => {
+  const guri = createGuri();
+  for (const name of ["__proto__", "constructor"]) {
+    guri.create(name, "emilia");
+    guri.saveConfig({ ...guri.config, channels: JSON.parse(`{"${name}":{"private":true}}`) });
+    guri.readConfig();
+    guri.saveConfig(guri.config);
+    guri.readConfig();
+    expect(guri.isPrivate(name), name).toBe(true);
+    expect(() => guri.join(name, "ana")).toThrow("is private");
+  }
+  close(guri);
+});
+
+test("a status that differs in capitals from a column is that status, and puts a chat in the column", async () => {
+  const guri = createGuri();
+  guri.sql("INSERT INTO statuses (name, position) VALUES ('Done', 5), ('Archived', 6)");
+  const names = () => guri.statuses().map(({ name }) => name);
+  guri.editStatus("done", {});
+  expect(names()).toEqual(["working", "Done", "Archived"]);
+  const channel = guri.create("sales", "emilia");
+  guri.editChannel(channel, { status: "done" }, "emilia");
+  guri.create("@guri/trip", "emilia", "emilia", "the trip is booked");
+  const chat = guri.channelId("guri/emilia/trip");
+  await settle(guri);
+  guri.editChannel(chat, { status: "done" }, "emilia");
+  const statusOf = (id) => guri.channelRows().find((one) => one.id === id).status;
+  expect([statusOf(channel), statusOf(chat), guri.chats.rowOf(chat).column, names()]).toEqual(["Done", "Done", "done", ["working", "Done", "Archived"]]);
+  guri.editChannel(channel, { status: "archived" }, "emilia");
+  expect(statusOf(channel)).toBe("archived");
+  close(guri);
+});
+
 test("a status is kept as it was written, and with other capitals it is the same one", () => {
   const guri = createGuri();
   const id = guri.create("sales", "emilia");

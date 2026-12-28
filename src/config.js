@@ -262,7 +262,7 @@ const isInside = (path, above) => `${path}/`.startsWith(`${above}/`);
 
 /** The settings of the channels, each one by its path as `placed` writes it. Of two that are of the same channel, each value of its own spelling wins, and it is private if any says so. */
 export function placedSettings(channels, placed) {
-  const all = {};
+  const all = Object.create(null); // in any other object a channel called __proto__ would lose what it has
   for (const [path, own] of Object.entries(channels)) {
     const at = placed(path);
     all[at] = at in all ? { ...(at === path ? { ...all[at], ...own } : { ...own, ...all[at] }), ...((own?.private || all[at]?.private) && { private: true }) } : own;

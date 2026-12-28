@@ -1,6 +1,6 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
 import { NOWHERE, signedOf } from "guri/ui";
-import { CORNER, FLOATING, arrow, avatar, button, choiceNode, col, dot, icon, iconButton, part, quoteNode, row, text } from "./elements.js";
+import { CORNER, FLOATING, arrow, avatar, button, choiceNode, col, dot, icon, iconButton, part, pictured, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
 /** The commands and the names that fit what is written. */
@@ -19,26 +19,26 @@ const roomOf = (over, bar) => Math.floor((bar - 16) * PARTS[over]) - 55;
 export const roomNode = ({ over, hint }, written, bar, props) => text((written || (over === "place" ? NOWHERE : hint)).replaceAll(" ", "\xa0"), { size: 13, weight: written ? 500 : 400, color: "text/0", cut: true, maxw: roomOf(over, bar), ...props });
 
 /** One of what is chosen over the field, which says what it has now. While it is written finder.js draws the field over its name. */
-const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true, ...props }, { small, written, bar }) => {
+const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true, most, ...props }, { small, written, bar }) => {
   const isOpen = small?.over === key;
   const named = { key: `value of ${key}`, shrink: true };
   return row({ key, h: 24, gap: 4, px: 10, radius: CORNER.small, hover: "hover", group: true, sinks: true, role: "button", ...(opens && { expanded: isOpen }), ...(isOpen && { fill: "hover" }), ...props },
-    mark, isOpen ? roomNode(small, written, bar, named) : text(value, { size: 13, weight, color, cut: true, maxw: roomOf(key, bar), ...(color === "read" && { lit: "text" }), ...named }), opens && arrow(isOpen, { size: 13 }));
+    mark, isOpen ? roomNode(small, written, bar, named) : text(value, { size: 13, weight, color, cut: true, maxw: most ?? roomOf(key, bar), ...(color === "read" && { lit: "text" }), ...named }), opens && arrow(isOpen, { size: 13 }));
 };
 
 /** The button of the place, apart from the rest because it changes with each letter that is written in it. @param {{ small?: any, written: string, bar: number }} how the small field that is open, what it has, and how wide the bar is */
 export function placeTree(app, how) {
-  const { name, face, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
+  const { name, face, picture, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
   return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
-    mark: own ? icon(own, { size: 14 }) : avatar(app, face, 14) }, how);
+    mark: own ? pictured(picture, icon(own, { size: 14 }), 14) : avatar(app, face, 14) }, how);
 }
 
 /** The button of the `computer`, apart too because its words count the seconds while one starts. */
 export function machineTree(computer, how) {
   if (!computer) return undefined;
-  const { host, value, says, mark } = computer;
+  const { host, value, says, mark, settings } = computer;
   const color = host?.missing && "bad";
-  return chooser({ key: "host", label: says.join(". "), help: says.join("\n"), do: ["host"], value, opens: Boolean(host), ...(color && { color }),
+  return chooser({ key: "host", label: says.join(". "), help: says.join("\n"), do: ["host"], value, opens: Boolean(host) && !settings, ...(settings && { most: how.bar - 120 }), ...(color && { color }),
     mark: [icon("computer", { size: 14, ...(color && { color }) }), mark && dot(MARKS[mark] ?? "quiet", { pin: [4, null, null, 20], w: 6, h: 6, radius: 3 })] }, how);
 }
 

@@ -28,7 +28,7 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label").replace("Auto. ", "") === "${name}"`), name);
+const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label").replace("Auto: ", "Runs in ") === "${name}"`), name);
 const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
@@ -53,7 +53,7 @@ test("with only one place there is nothing to choose, and with more it is next t
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
-  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto"]);
+  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto: Far server"]);
   await click("#where .host");
   await has(".places .option", "Near computer");
   await has(".places .explains", "Auto runs in Far server now");
@@ -166,10 +166,10 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("sales");
   await Bun.sleep(200);
   await type("\r");
-  await sees("Auto ▾");
-  await clickOn("Auto ▾");
+  await sees("Auto: Far server ▾");
+  await clickOn("Auto: Far server ▾");
   await sees("Auto runs in Far server now");
-  await clickOn("Auto ▴");
+  await clickOn("Auto: Far server ▴");
   await Bun.sleep(200);
   expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Near computer");
@@ -181,11 +181,11 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("it is done\r");
   await wrote("it is done", "near");
   await type("#terminal\r");
-  await until(() => /#terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
+  await until(() => /#terminal ▾ .*(Auto: )?Far server ▾/.test(seen()), "both choosers, one beside the other");
   await shotOfTerminal("terminal-closed");
-  await clickOn(/(Auto|Far server) ▾/.exec(seen())[0]);
+  await clickOn(/(Auto: )?Far server ▾/.exec(seen())[0]);
   await sees("Near computer");
-  expect(seen()).toMatch(/╭─+╮[^]*Near computer[^]*╰─+╯.*\n.*#terminal ▾ .*(Auto|Far server) ▴/); // its name is written where it is
+  expect(seen()).toMatch(/╭─+╮[^]*Near computer[^]*╰─+╯.*\n.*#terminal ▾ .*(Auto: )?Far server ▴/); // its name is written where it is
   await shotOfTerminal("terminal-open");
   await clickOn("Near computer");
   await sees("Near computer ▾");
@@ -204,7 +204,7 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   setFar({});
   await click("#where .host");
-  await click(".places .option", "Far server");
+  await click(".places .option ~ .option", "Far server"); // and not Auto, which names it too
   await runsIn("Far server");
   globalThis.farGone = true;
   guri.keys["shut-key"] = "a key"; // Auto then has another place to take
@@ -215,8 +215,59 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   expect(await value('document.querySelector("#field").value')).toBe("three"); // kept, and nothing ran
   expect(last().text).not.toBe("three");
   await press("Enter", "\r");
-  await wrote("three", "shut");
+  await wrote("three", "near"); // the other one needs a key
+  await terminal.click("Near computer ▾");
+  await terminal.sees("Auto: Near computer");
+  for (let i = 0; i < 2; i++) await terminal.press("\x1b[A"); // to Auto, which is the first one
+  await terminal.press("\r");
+  await terminal.sees("Auto: Near computer ▾");
+  const { run, ...near } = guri.paths.get("host/near/run");
+  guri.paths.delete("host/near/run");
+  guri.onChange();
+  await until(() => value('document.querySelector("#where .host").textContent === "Auto: Shut server"'), "the one that costs is named");
+  await terminal.sees("Auto: Shut server ▾");
+  guri.paths.set("host/near/run", { ...near, run });
+  guri.onChange();
   globalThis.farGone = false;
   delete guri.keys["shut-key"];
   await readMachines(guri);
+}, 60_000);
+
+test("with no place where an agent can run each screen says so before they write, only when one is going to work, and opens Computers", async () => {
+  const said = "No place to run · Open Computers";
+  const isSaid = () => value(`(host => host.checkVisibility() && host.textContent === "${said}")(document.querySelector("#where .host"))`);
+  const { far: _, ...only } = guri.config.plugins;
+  guri.saveConfig(guri.config = { ...guri.config, plugins: only, defaults: { ...guri.config.defaults, host: undefined } });
+  guri.readPaths();
+  guri.paths.delete("host/near/run");
+  guri.create("plans", "emilia");
+  guri.attention.setLevel("guri", guri.channelId("plans"), "mentions");
+  guri.onChange();
+  await write("#terminal");
+  await opens("#terminal");
+  await until(isSaid, "it with nothing written");
+  await shot("web-nowhere");
+  await write("#plans");
+  await opens("#plans");
+  expect(await isSaid()).toBe(false);
+  await write("#terminal");
+  await opens("#terminal");
+
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await until(isSaid, "it on a phone");
+  await until(() => value('(text => text.clientWidth > 0 && text.scrollWidth <= text.clientWidth)(document.querySelector("#where .host > span"))'), "it is read whole");
+  expect(await value("document.documentElement.scrollWidth")).toBe(390);
+  await shot("phone-nowhere");
+  await click("#where .host");
+  await until(() => value('location.hash === "#/settings/machines"'), "Computers is open");
+
+  const { click: clickOn, press: type, sees, seen } = terminal;
+  await type("#plans\r");
+  await until(() => /#plans ▾/.test(seen()) && !seen().includes("No place to run"), "nothing where no agent hears");
+  await type("@guri run it");
+  await sees(said);
+  await shotOfTerminal("terminal-nowhere");
+  await clickOn(said);
+  await sees("how loaded their computers are");
 }, 60_000);

@@ -4,7 +4,7 @@ import { isWithin } from "./inside.js";
 import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, textOf } from "./operators.js";
 import { bare, byLevel, fold, isPath, lookedFor, whole } from "./places.js";
 import { when } from "./thread.js";
-import { titleOf, viewOf } from "./view.js";
+import { pictureIn, titleOf, viewOf } from "./view.js";
 import { fullnameOf, shownName, shownPlace, storedAs, userName } from "./who.js";
 
 /** What the place of the next message says while there is none. */
@@ -57,7 +57,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);
     const above = place.name.split("/").slice(0, -1).join("/");
-    return { id: place.id, title: title === place.name ? foundAs(title) : title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: [fullnameIn(place.name), PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "")].filter(Boolean).join(" · ") };
+    return { id: place.id, picture: place.picture, title: title === place.name ? foundAs(title) : title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: [fullnameIn(place.name), PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "")].filter(Boolean).join(" · ") };
   }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
   const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[stateOf(place)] ?? 2;
@@ -75,7 +75,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** One that the gateway found: a message, or a channel with something of a plugin. */
   const foundItem = ({ channel, message, title, where, text, at }, marks) => ({
-    id: `found ${message ?? `in ${channel}`}`, title, marks, icon: message ? "message" : viewOf(app.views(), app.placeName(channel))?.icon ?? "hash",
+    id: `found ${message ?? `in ${channel}`}`, title, marks, picture: message ? undefined : pictureIn(app, app.placeName(channel)), icon: message ? "message" : viewOf(app.views(), app.placeName(channel))?.icon ?? "hash",
     help: [message && shownPlace(app, app.placeName(channel)), message ? shownName(app, where, at) : where, at && when(at), text].filter(Boolean).join(" · "), run: () => message ? find({ id: message, channel }) : go(channel),
   });
 

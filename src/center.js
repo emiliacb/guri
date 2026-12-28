@@ -154,8 +154,8 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     Object.assign(state, { center: { profile: name }, notice: "" });
   }
 
-  /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
-  const setPicture = (name, data = "-") => app.call("PATCH /agents/:name", { name, picture: data }).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
+  /** @param {string | number} of the name of somebody, or the id of a channel @param {string} [data] the bytes of an image, in base64. Without them it is the little animal or the icon again */
+  const setPicture = (of, data = "-") => app.call(...typeof of === "number" ? ["PATCH /channels/:channel", { channel: of, picture: data }] : ["PATCH /agents/:name", { name: of, picture: data }]).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
 
   /** Asks for the path of a file, where nothing else can choose one. */
   function askPicture(name) {
