@@ -177,8 +177,11 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       dialog.leaving?.abort();
       dialog = undefined;
     } else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
-    else if (look().section?.under) clickSection(look().section.under);
-    else if (state.settings.focus === "options") state.settings.focus = "sections";
+    else if (look().section?.under) {
+      const { name, under } = look().section;
+      clickSection(under);
+      choose(look().rows.find(({ option }) => option?.to === name)?.key, 0);
+    } else if (state.settings.focus === "options") state.settings.focus = "sections";
     else state.settings = undefined;
   }
 
