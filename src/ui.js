@@ -264,7 +264,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function refresh(path) {
-    for (const one of [path, `${path}/pages`, app.views().find((view) => view.path === path)?.short]) if (lists.has(one)) lists.get(one).stale = true;
+    for (const one of [path, ...app.views().flatMap((view) => view.path === path ? [view.short, view.paths?.list] : [])]) if (lists.has(one)) lists.get(one).stale = true;
     changed();
   }
 
