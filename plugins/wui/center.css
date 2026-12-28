@@ -190,6 +190,7 @@
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 .mode[aria-label="Done"] { min-width: 64px; }
 .wiki header:has(~ :is(.writable, .writing)) { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
+[data-phone] .wiki header h1 { touch-action: manipulation; } /* or two taps make the page bigger */
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
 .of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 60px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
