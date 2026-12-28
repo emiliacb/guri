@@ -94,8 +94,9 @@ async function rowsFor(who, goesOut) {
   return above ? treeOf({ channels, files: files.filter((one) => goesOut || !one.inBucket) }, above) : [];
 }
 
-/** GET /files/tree, for the sidebars. */
-export const tree = async (_, who) => ({ rows: await rowsFor(who, await hasLinks(who)) });
+const onlyNames = (rows) => rows.map(({ text: _, inside, ...one }) => ({ ...one, ...(inside && { inside: onlyNames(inside) }) }));
+/** GET /files/tree, for the sidebars, which have no room for more than the names. */
+export const tree = async (_, who) => ({ rows: onlyNames(await rowsFor(who, await hasLinks(who))) });
 
 /** The page has no room for a tree, so each folder is a group with its whole path. */
 const groupsOf = (rows, above = []) => {
