@@ -46,11 +46,13 @@ test("what the other person writes in a chat marks it, and it is the next one th
   expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
 });
 
-test("a part with nothing in it has no arrow, and a click on it changes nothing", () => {
-  const favorites = () => sides.sidebar("left").rows.find(({ of }) => of === "favorites");
-  expect([favorites().folded, favorites().says, favorites().count || 0]).toEqual([undefined, "is empty", 0]);
-  sides.click("left", "part favorites");
-  expect(did).toEqual([]);
+test("Favorites is not there while it is empty where it is at first, and comes for what can go there", () => {
+  const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites");
+  expect(favorites()).toBeUndefined();
+  sides.moving.take(sides.sidebar("left").rows.find(({ id }) => id === 5));
+  expect(favorites().note).toBe("Leave it here");
+  sides.moving.leave();
+  expect(favorites()).toBeUndefined();
 });
 
 test("the chats are at the right by their part, and not with the conversations", () => {
@@ -105,7 +107,7 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   sides.press("up");
   expect(chosen()).toBe("Board");
   sides.press("enter");
-  expect(did.join()).toBe("view GET /board");
+  expect(did.at(-1)).toBe("view GET /board");
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
@@ -276,7 +278,7 @@ test("the pages of an open wiki are rows with a parent, which the arrows go in a
   const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
-  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", folded: false }) } });
+  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
   app.state.channel = 4;
   let naming;
   sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });

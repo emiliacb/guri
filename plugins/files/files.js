@@ -28,6 +28,9 @@ const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "$
 /** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, and `problem` why the last of them failed. */
 const computers = new Map();
 
+/** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
+const nameOf = ({ bot, channel, starter, person, removed }) => [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
 export function masterOf(dir) {
@@ -35,7 +38,7 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
-const folderIn = (master, { bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+const folderIn = (master, who) => createHmac("sha256", master).update(nameOf(who)).digest("hex").slice(0, 32);
 /** A file that is there if the computer has copies, to know it while the bucket does not answer. */
 const markOf = (dir, who) => join(dir, "files.copies", folderIn(masterOf(dir), who));
 function mark(dir, who) {
@@ -216,8 +219,8 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
 
 const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
-function computerOf({ dir, bot, channel, starter, person }) {
-  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+function computerOf(who) {
+  const name = `${who.dir} ${nameOf(who)}`;
   if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
   return computers.get(name);
 }
@@ -279,10 +282,10 @@ async function bringBack(computer, who) {
 }
 
 /**
- * Whether its files are kept in a bucket. The computer of the gateway is the one of its owner, and is never copied nor written. If the bucket cannot be asked for, it is
+ * Whether its files are kept in a bucket. If the bucket cannot be asked for, it is
  * as one that fails: the command runs, and the person reads why.
  */
-const isCopied = async (who) => Boolean(who.host && who.host !== "here" && await bucketFor(who).catch(() => true));
+const isCopied = async (who) => Boolean(who.host && await bucketFor(who).catch(() => true));
 
 /** One copy, a while after the first command since the one before. */
 async function copyLater(computer, who) {
@@ -358,11 +361,11 @@ export async function settings(_, who) {
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
     : { value: "In the data folder of the gateway", help: bucket ? "Only the person that a file was shared with downloads it" : "They work now. A bucket adds copies of the computers" };
   if (bucket) masterOf(who.dir);
-  return { title: "Files", options: [
+  return { options: [
     { name: "where", type: "text", title: "Shared files", ...where },
     ...(bucket ? [{
       name: "copies", type: "text", title: "Copies of the computers", value: `Up to ${(bucket.url ? LIMIT : LIMIT_THROUGH) / 2 ** 20} MB each`,
-      help: bucket.url ? "The computers send them to the bucket by themselves. A bigger home is not copied" : "They go through the gateway, because the computers cannot reach the bucket, so they are slow. A bigger home is not copied",
-    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] : []),
+      help: bucket.url ? "The computers send them to the bucket. A bigger home is not copied" : "They go through the gateway, which is slow, because the computers cannot reach the bucket. A bigger home is not copied",
+    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies open only with this file, and nobody can make it again. Keep another one apart" }] : []),
   ] };
 }

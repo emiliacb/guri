@@ -187,7 +187,7 @@ export function createPaths(guri) {
         };
       },
     },
-    "GET /health": { by: "anyone", help: "says that the gateway is running", run: () => ({ ok: true }) },
+    "GET /health": { by: "anyone", help: "says that the gateway is running, and its name if it has one", run: () => ({ ok: true, name: guri.config.server?.name }) },
 
     "POST /sessions": {
       by: "anyone", params: ["name", "password", "device?"], help: "log in: get the token that says who you are in every other request, as Authorization: Bearer. device is a name for where you are",

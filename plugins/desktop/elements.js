@@ -7,7 +7,7 @@
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `thick` is how wide the border is, `edge` the one with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner, and its curve is the one of Apple, but in what is `round`: a circle or a capsule. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
  *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, line or card. What leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right, and `lasts` the milliseconds that it, or a line that goes to its place, takes) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
- *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, if the first word there is the one of `to`, and that says it too, also with the `place` between two cards where it goes, which is drawn as a line: `at` which one of its `column` it is, the key of what is lit `in` it, and whether it takes one of `any` column) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) spy (of what scrolls a page: when it scrolls it says "read" with the last title, of `count`, that is over its top, whether it is at its end and whether it is scrolled, unless that is what it `was`) stays (it sticks to the top with `small` of it in view, which `face` comes over; `swaps` if it cannot hold while it shrinks, `do` when it is small and clicked, `top` where the screen begins) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) tells (what a node that `carries` says with start, and with dropped, escaped or left when it ends, and one that `takes` when something is over it). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
+ *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, if the first word there is the one of `to`, and that says it too, also with the `place` between two cards where it goes, which is drawn as a line: `at` which one of its `column` it is, the key of what is lit `in` it, and whether it takes one of `any` column) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) spy (of what scrolls a page: when it scrolls it says "read" with the last title, of `count`, that is over its top, whether it is at its end and whether it is scrolled, unless that is what it `was`) stays (it sticks to the top with `small` of it in view, which `face` comes over; `swaps` if it cannot hold while it shrinks, `do` when it is small and clicked, `top` where the screen begins) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by`, the `clicks` and where in the node it is `at`, from 0 to 1. One that `aims` has a cross for the mouse) tells (what a node that `carries` says with start, and with dropped, escaped or left when it ends, and one that `takes` when something is over it). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it. One with `do` is a link, which has a line also under the mouse or the keys. `select` lets the mouse take it, and `together` all the ones inside.
  */
@@ -34,6 +34,9 @@ export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius:
 
 /** The arrow of what opens in place or a menu: down, and up while that is open. */
 export const arrow = (isOpen, props) => icon("chevron-down", { ...props, turn: turnOf(isOpen) });
+
+/** How many there are of something that waits for the person. */
+export const counter = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round: true, center: true, fill: "accent" }, text(count, { size: 11.5, line: 18, weight: 600, tabular: true, color: "onaccent" }));
 
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("accent", props));
@@ -104,16 +107,18 @@ export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.len
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-/** The picture of somebody, or their little animal. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
+/** The little animal of somebody in a color, with their `picture` over it if there is one. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
+export function animal(name, color, size, { picture, ...props } = {}) {
+  const box = { w: size, h: size, maxw: size, maxh: size, radius: size * CORNER.avatar };
+  const drawn = { t: "image", name: `critter ${color} ${name} ${size}`, svg: critterOf(name, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), ...box };
+  return row({ w: size, h: size, radius: box.radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
+    picture ? { t: "image", name: picture, instead: drawn, ...box } : drawn);
+}
+
+/** The picture of somebody, or their little animal. */
 export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
-  const color = colorOf(app, known);
-  const radius = size * CORNER.avatar;
-  const box = { w: size, h: size, maxw: size, maxh: size, radius };
-  const animal = { t: "image", name: `critter ${color} ${known} ${size}`, svg: critterOf(known, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), ...box };
-  const picture = pictureOf(app, known);
-  return row({ w: size, h: size, radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    picture ? { t: "image", name: picture, instead: animal, ...box } : animal);
+  return animal(known, colorOf(app, known), size, { ...props, picture: pictureOf(app, known) });
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */

@@ -40,7 +40,7 @@ afterAll(() => {
   guri.close();
 });
 
-const optionsOf = async (who, agent) => (await who.ask("GET /settings?section=agents")).sections[0].groups[0].options[0].items.find(({ name }) => name === agent).options.filter(({ name }) => name.includes(".github."));
+const optionsOf = async (who, agent) => (await who.ask(`GET /settings?section=@${agent}`)).sections[0].groups.flatMap(({ options }) => options).filter(({ name }) => name.includes(".github."));
 const connect = async (agent, input = {}) => (await emilia.ask(`POST /github/apps/${agent}`, input)).copy;
 
 test("the owner connects an agent from the settings, with their browser", async () => {
@@ -208,7 +208,7 @@ async function withMachines(work) {
     const { plugins: _, ...config } = guri.config;
     guri.saveConfig(guri.config = config);
     guri.readPaths();
-    await guri.call("PATCH /config", { host: "here" }, { person: "emilia" }); // without choosing it nothing would run there
+    await guri.call("PATCH /config", { host: "near" }, { person: "emilia" }); // without choosing it nothing would run there
     boat.close();
   }
 }

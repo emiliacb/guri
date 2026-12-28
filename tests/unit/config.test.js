@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FIELDS, unknownIn } from "../../src/config.js";
-import { ROOT, addPlugin, client, createData, createGateway } from "../setup.js";
+import { ROOT, addPlugin, createData, createGateway } from "../setup.js";
 
 const dir = createData();
 addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": { function: "open", help: "opens it" } });
@@ -26,7 +26,7 @@ test("the guide of config.json has every field, and no other one", () => {
 test("the names that nobody reads are told to the owner without their values, and stay", async () => {
   guri.create("trip", "emilia");
   const text = JSON.stringify({
-    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "here", bash: ["SECRET"] },
+    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "near", bash: ["SECRET"] },
     channels: { terminal: { bash: true, effort: "high" }, bash: true, trip: "SECRET", nowhere: {} },
     talks: { ana: { 3: { at: 5 } } }, sidebars: { ana: { favorites: [3] } },
     plugins: { board: { summaries: "off" }, boat: { type: "small", size: "SECRET", enabled: true }, lamp: { any: 1 }, nothing: {}, claude: false },
@@ -34,12 +34,8 @@ test("the names that nobody reads are told to the owner without their values, an
   });
   writeFileSync(path, text);
   guri.readConfig();
-  const unknown = ["agents", "server.port", "defaults.bash", "shortcuts.master_key", "shortcuts.people.ana.find", "channels.terminal.bash", "channels.bash", "channels.trip", "channels.nowhere", "plugins.boat.size", "plugins.nothing"];
+  const unknown = ["server.port", "defaults.bash", "shortcuts.master_key", "shortcuts.people.ana.find", "channels.terminal.bash", "channels.bash", "channels.trip", "channels.nowhere", "agents.guri", "plugins.boat.size", "plugins.nothing"];
   expect(unknownIn(guri.config, guri)).toEqual(unknown);
-
-  const settings = async (name) => (await (await client(guri).login(name)).ask("GET /settings")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options)).find(({ name }) => name === "config.unknown");
-  expect(await settings("emilia")).toMatchObject({ type: "text", value: unknown.join(", ") });
-  expect(await settings("ana")).toBeUndefined();
   expect(readFileSync(path, "utf8")).toBe(text);
 });
 

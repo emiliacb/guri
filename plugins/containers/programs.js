@@ -39,7 +39,7 @@ export const save = (dir, changes) => writeWhole(join(dir, "containers.json"), J
  * @type {Map<string, { going?: Promise<void>, doing?: string, failed?: string, kept?: { until: number, for: string, said: Promise<string | undefined> }, hear: Set<(doing: string) => void> }>}
  */
 const states = new Map();
-export function stateOf({ dir }) {
+function stateOf({ dir }) {
   if (!states.has(dir)) states.set(dir, { hear: new Set() });
   return states.get(dir);
 }
@@ -80,6 +80,12 @@ async function needsOf(who, program) {
 }
 
 const mayGet = (who, program) => memoryOf(who.dir).yes === nameOf(program, settingsOf(who).image);
+
+/** The owner lets what is missing come. */
+export function allow(who, program) {
+  save(who.dir, { yes: nameOf(program, settingsOf(who).image) });
+  Object.assign(stateOf(who), { kept: undefined, failed: undefined });
+}
 
 async function look(who) {
   const program = await programOf(who);
@@ -162,9 +168,7 @@ export async function downloads(_, who) {
 export async function download(_, who) {
   const program = await programOf(who);
   if (!program) throw new Fatal(NONE, 409);
-  save(who.dir, { yes: nameOf(program, settingsOf(who).image) });
-  Object.assign(stateOf(who), { kept: undefined, failed: undefined });
-  const told = () => who.call("agent/machines/refresh").catch(() => {});
-  ready(who, told).catch((error) => console.error(`containers: ${error.message}`)).finally(told);
+  allow(who, program);
+  ready(who).catch((error) => console.error(`containers: ${error.message}`));
   return {};
 }

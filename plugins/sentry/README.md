@@ -11,7 +11,7 @@ No agent wakes up with an error: it works on one only when you ask it.
 
 1. The owner turns on Sentry in the settings, in Plugins, and opens the gateway again.
 2. In Sentry, in the settings of your own account, create a personal token with `org:read`, `event:read`, `event:write` and `member:read`. Without `event:write` you cannot resolve or assign, and without `member:read` you cannot choose who to assign it to. An organization token does not work: it is only for releases.
-3. Paste it in Accounts, in the settings of guri. If it is for more than one organization, write which one.
+3. Paste it in Sentry, in the settings of guri. If it is for more than one organization, write which one.
 
 Each person gives their own key, and sees what that key can see. For a Sentry that is not in sentry.io, the owner writes its address in `config.json`: `"plugins": { "sentry": { "url": "https://sentry.example.com" } }`.
 

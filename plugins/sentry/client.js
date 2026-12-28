@@ -58,8 +58,8 @@ export function regionOf(home, region) {
 const rests = new Map();
 
 const PROBLEMS = {
-  401: "Sentry does not take your key: it is wrong, it expired or somebody took it away. Give another one in Accounts of the settings",
-  403: "Your key of Sentry is not allowed to do that. The settings say what it needs, in Accounts",
+  401: "Sentry does not take your key: it is wrong, it expired or somebody took it away. Give another one in Sentry of the settings",
+  403: "Your key of Sentry is not allowed to do that. The settings say what it needs, in Sentry",
   404: "Sentry does not have that, or your key cannot see it",
 };
 const waitFor = (ms) => wrong(`Sentry got too many requests. Try again in ${Math.ceil(ms / 1_000)} s`, { code: 429 });

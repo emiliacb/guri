@@ -20,7 +20,7 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   await desktop.sees("terminal");
   await guri.close();
   await desktop.sees("Connecting again…");
-  await desktop.sees("Could not connect to guri");
+  await desktop.sees("This computer does not answer");
   await desktop.sees("terminal");
   await desktop.write("half a message");
   await desktop.key("enter");
@@ -30,7 +30,7 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   guri.close = serve(guri);
   expect(guri.config.server.listen).toBe(port);
   await desktop.press("Retry");
-  await until(() => !desktop.shown().includes("Could not connect"), () => desktop.shown());
+  await until(() => !desktop.shown().includes("does not answer"), () => desktop.shown());
   expect(desktop.text("draft")).toBe("half a message");
   desktop.stop();
   await guri.close();

@@ -58,11 +58,11 @@ test("each person has theirs: nobody else gets one, or its picture, and no chann
 
 test("its name alone sends it, only from who has it, and only who reads that channel sees it or saves it", async () => {
   const { id } = await emilia.ask("POST /messages", { channel: "sales", text: ":my-wave:" });
-  expect(last("sales").content).toEqual({ text: ":my-wave:", sticker: wave.sticker, host: "here" });
+  expect(last("sales").content).toEqual({ text: ":my-wave:", sticker: wave.sticker, host: "near" });
   expect(await imageOf(ana, wave.sticker)).toBe(404);
   await expect(ana.ask("POST /stickers", { message: id })).rejects.toThrow();
   await ana.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
-  expect(last("terminal").content).toEqual({ text: ":my-wave:", host: "here" });
+  expect(last("terminal").content).toEqual({ text: ":my-wave:", host: "near" });
 
   const { id: seen } = await emilia.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
   expect(await imageOf(ana, wave.sticker)).toBe(200);

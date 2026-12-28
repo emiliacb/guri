@@ -8,19 +8,21 @@ description: Change config.json by hand, with what each field is, of guri and of
 ```json
 {
   "server": { "listen": "127.0.0.1:4821", "url": "https://guri.example.com" },
-  "defaults": { "bots": ["guri"], "effort": "medium" },
+  "defaults": { "bots": ["guri"], "bash_seconds": 300 },
   "channels": { "terminal": { "effort": "high" }, "trip/hotels": { "private": true } },
+  "agents": { "guri": { "effort": "low", "max_steps": 40 } },
   "plugins": { "boat": { "idle_seconds": 900 }, "telegram": { "enabled": false } },
   "shortcuts": { "move_key": "m", "people": { "ana": { "search": "main+f" } } }
 }
 ```
 
-Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so do the tool `config` and Advanced, in the settings of an admin.
+Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so does the tool `config`.
 
 ## server
 
 | Field | What it is |
 |---|---|
+| `server.name` | What the screens call this guri, for who has more than one. Without it, its address |
 | `server.listen` | The address and the port of the gateway, `"127.0.0.1:4821"` if it serves the web. `GURI_LISTEN` goes over it |
 | `server.url` | The address that people open, if it is another one, or a list. `GURI_URL` goes over it |
 | `server.proxies` | The addresses of the servers in front that it believes about who asks, `[]` |
@@ -34,15 +36,19 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 |---|---|
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
 | `defaults.private` | `true` if nobody else can join, not even who is in the channel above, until who made it or an admin who is in it adds them. `false` |
-| `defaults.host` | Where the agents run their commands when nobody chooses another place: `here`, the computer of the gateway, or one that a plugin adds, like `boat` |
+| `defaults.host` | Where the agents run their commands when nobody chooses another place, like `containers` or `boat`. Without it, or if it cannot be used, the best one that works now |
 | `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
-| `defaults.max_steps` | The most that an agent can do for one answer, 25 |
+| `defaults.max_steps` | The most that an agent can do for one answer, 100 |
 | `defaults.max_tokens` | The most that an agent can write in one step, with what it thinks, 16000 |
 | `defaults.history_chars` | How many characters of a private conversation an agent reads again each time, 80000 |
 | `defaults.api_seconds` | How long to wait for the model in one step, 600 |
 | `defaults.bash_seconds` | After them a command of an agent is stopped, 110 |
 | `defaults.bash_chars` | How many characters of what a command prints an agent reads, 25000 |
+
+## agents
+
+`agents` has, by its name, how one works: its own `effort`, `max_steps`, `max_tokens` and `history_chars`. They go over `defaults`, and what a channel has goes over them. Better in the settings, in Team, which checks them.
 
 ## shortcuts
 
@@ -61,11 +67,11 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## roles
 
-`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in People of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
+`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, containers, email, files, own-bucket, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, files, own-bucket, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -73,7 +79,7 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
-| `plugins.containers.program` | The program of containers: `"docker"`, `podman`, `container`, or the path of one |
+| `plugins.containers.program` | The program of containers: `docker`, `podman`, `container`, or the path of one. Without it, the one that is installed |
 | `plugins.containers.image` | What a new container is made from, `"node:24"` |
 | `plugins.containers.idle_seconds` | How long an agent does nothing before its container stops, 1800 |
 | `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed, unless a plugin offers a bucket |

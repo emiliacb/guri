@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createOrder, inOrder } from "../../src/order.js";
 import { close, createData, createGuri } from "../setup.js";
 
-const turn = (person, at, more) => ({ key: `${person} ${at}`, person, root: at, at, since: more?.wrote ? at : at + 600_000, host: "here", ...more });
+const turn = (person, at, more) => ({ key: `${person} ${at}`, person, root: at, at, since: more?.wrote ? at : at + 600_000, host: "near", ...more });
 const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
 const keys = (turns) => turns.map(({ key }) => key);
 

@@ -86,7 +86,7 @@ test("a host with room for one has one turn of what no person just wrote, and no
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(1);
   expect(queueText(workIn(guri, two).queued)).toBe("Waiting for a computer · the one ahead began 1s ago");
-  guri.send("here", { channel: "guri/emilia", author: "emilia", host: "here" });
+  guri.send("here", { channel: "guri/emilia", author: "emilia", host: "near" });
   guri.create("@guri/now", "emilia", "emilia", "now", "small");
   await began(3);
   first.resolve("done");
