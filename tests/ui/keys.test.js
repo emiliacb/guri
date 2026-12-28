@@ -119,7 +119,7 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press(TAB);
   await chooses("#sales");
   await press(TAB);
-  await chooses("Agents");
+  await chooses("All");
   await press(BACK, BACK, "mine", TAB, BACK);
   await goes("#sales", "mine");
   await press("\x05\x15");
@@ -128,7 +128,7 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await goes("Wiki");
   await sees("Enter edits"); // it has no text to go back to
   await press(TAB);
-  await chooses("Agents");
+  await chooses("All");
   await press(TAB);
   await sees("Wiki · Enter opens");
   await press(TAB);

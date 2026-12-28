@@ -70,6 +70,13 @@ export function createEditing({ app, field, redraw }) {
       state.notice = "";
       field.set(inField(written));
     },
+    /** Somebody else can save it meanwhile: the field has the new text, unless something is written in it. */
+    follow({ id, edited, content: { text } }) {
+      const mine = state.editing;
+      if (mine.sent || mine.id !== id || mine.text === text || field.text() !== inField(mine.text)) return;
+      Object.assign(mine, { text, versions: edited.versions });
+      field.set(inField(text));
+    },
     /** Goes to something else: what is half written waits there. */
     leave() {
       keep();

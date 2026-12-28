@@ -119,13 +119,15 @@ test("the password is written twice, never seen, and what is wrong is said", asy
 });
 
 test("another session is closed after a yes, and the ones there are change at once", async () => {
-  while (!chosen().includes("Log out everywhere else")) await press(DOWN);
+  while (!chosen().includes("Open sessions")) await press(DOWN);
+  await press("\r");
+  await title("Settings › Profile › Open sessions");
   await sees("1 other session is open");
   await client(guri).login("emilia", "a new pass word");
   await sees("2 other sessions are open");
-  while (!chosen().includes("this one")) await press(UP);
+  while (!chosen().includes("this one")) await press(DOWN);
   await press(RIGHT);
-  await title("Settings › Profile › a terminal of " + (await import("node:os")).hostname());
+  await title("Settings › Profile › Open sessions › a terminal of " + (await import("node:os")).hostname());
   await press(LEFT);
   while (!chosen().includes("Log out everywhere else")) await press(DOWN);
   await press("\r");
@@ -138,6 +140,23 @@ test("another session is closed after a yes, and the ones there are change at on
   expect(guri.sessions.list("emilia")).toHaveLength(1);
   await press("\r");
   await gone("Log out everywhere else");
+  await press(ESCAPE);
+  await title("Settings › Profile");
+  await chooses("Open sessions");
+});
+
+test("two shortcuts that go together are one row, which asks which one", async () => {
+  await go("shortcuts");
+  while (!chosen().includes("above or below")) await press(DOWN);
+  expect(chosen()).toContain("Alt+↑  Alt+↓");
+  await press("\r", DOWN);
+  await chooses("Alt+↓");
+  await press("\r");
+  await sees("Now it is Alt+↓");
+  await press(ESCAPE);
+  while (!chosen().includes("More shortcuts")) await press(DOWN);
+  await press("\r");
+  await sees("Opens the settings");
 });
 
 test("an account is pasted as the terminal cut it, and taken away", async () => {
@@ -179,7 +198,10 @@ test("the code of another service is on the screen, copied, and in no channel", 
 
 test("where to be told of what is not seen is chosen once there is a service, also from another screen", async () => {
   await go("notifications");
-  await sees("link it in Accounts");
+  await sees("[Link a service]");
+  await press("\r");
+  await title("Settings › Accounts");
+  await go("notifications");
   guri.bridges.save({ links: [{ bridge: "pigeon", from: "7", name: "Emi", person: "emilia", channel: guri.channelId("terminal"), to: 7, at: Date.now() }] });
   await sees("At once if no screen of yours is open");
   await press("\r");

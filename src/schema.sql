@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             for later, so nobody answers it: a plugin asks to write it again when its
   --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
   --   {"text": "@guri check the mail", "asked": 12}             what was written in the name of a person, with the id of the one that they left for later
-  --   {"text": "guri could not finish: ...", "system": true, "failed": true}
+  --   {"text": "guri could not finish: ...", "system": true, "failed": true, "resets": 1798150000000}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
   --   {"text": ":wave:", "sticker": "0123456789abcdef.webp"}   a sticker, of the folder images/

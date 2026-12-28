@@ -45,13 +45,14 @@ export function opening(rows, addresses, titleOf) {
 /** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and a last one if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
   const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const notice = content.system && !person; // no name, only what happened
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : notice ? `${margin}${picked ? `${paint(7, "·")} ` : ""}` : `${margin}${paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
   const drawn = content.loading;
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
-  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting, titleOf, true, code);
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting || notice, titleOf, true, code);
   const codes = drawn ? [] : codeRows(text, room, titleOf, true);
   const says = writtenBy({ person, content });
   if (content.quote) rows.unshift(quoteRow(content.quote, room));

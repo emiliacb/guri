@@ -12,7 +12,7 @@ function part(tag, className, children, event, run) {
   return node;
 }
 
-const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", hears: "target", away: "at-sign", host: "computer", agent: "bot", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", started: "arrow-right", done: "check", failed: "x", asks: "message", waits: "clock", reopened: "reply", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", hears: "target", away: "at-sign", host: "computer", members: "users", leave: "log-out", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", started: "arrow-right", done: "check", failed: "x", asks: "message", waits: "clock", reopened: "reply", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
 export const imageFor = ({ is }) => IMAGES[is]; // what an option `is`, in the menus of a phone
 function imageOf({ is, image = phone.matches ? imageFor({ is }) : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
@@ -61,7 +61,7 @@ function itemNode(option) {
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
  */
 export function openMenu(title, groups, place, { close, side, from, look = "" }) {
-  if (!groups.length) return;
+  if (!groups.length && !title) return;
   place.getAnimations?.().forEach((one) => one.finish()); // a button that was just pressed is still smaller
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it

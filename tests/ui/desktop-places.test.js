@@ -6,7 +6,7 @@ import { createGateway, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
-const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
 const { ask, hear, key, nodes, press, sees } = desktop;
@@ -63,17 +63,13 @@ if (findProgram()) {
     await settle();
   });
 
-  test("a sidebar that is left empty stays until its part is let go, and only then the conversation gets its room", async () => {
+  test("a part that is alone has no title, and the menu of its first line empties its sidebar", async () => {
     const field = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Search…" || name === "Search").bounds;
-    const from = await take("Agents");
-    expect(from[1]).toBe(26); // on the line of the header
+    expect(await drawn("Activity")).toEqual([]);
     const before = await field();
-    await carry(from, [140, 420], 20);
-    await mouse("move", [140, 420], 30);
-    await until(() => !on("right").length);
-    await ask({ frames: 30 });
-    expect(await field()).toEqual(before);
-    await mouse("up", [140, 420]);
+    const line = nodes().find(({ key }) => key === "agents");
+    await hear({ act: line.alt, x: 1000, y: 60 });
+    await press("To the left sidebar");
     await until(() => !sides().some(([side]) => side === "right"));
     await settle();
     expect(await field()).not.toEqual(before);
@@ -208,8 +204,8 @@ if (findProgram()) {
     await press("Hide");
     await until(() => !on("right").length);
     await press("The right sidebar is empty");
-    await press("Show Agents");
-    await isThere("right", "Agents");
+    await press("Show Activity");
+    await isThere("right", "Activity");
   });
 
   test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
