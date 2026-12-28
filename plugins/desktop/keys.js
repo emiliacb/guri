@@ -51,6 +51,7 @@ export function createKeys({ app, navigation, field, window }) {
       const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
       if (!others && !navigation.focused()) Object.assign(all, first);
       if (isFree) for (const key of allPressed(navigation.shortcuts)) if (navigation.shortcuts.read(key) && (key.length > 1 || others || !field.text())) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
+      if (isFree) for (const { pressed } of navigation.additions()) if (pressed) all[pressed] = ["press", pressed];
       Object.assign(all, formats);
       if (JSON.stringify(all) === last) return;
       last = JSON.stringify(all);
