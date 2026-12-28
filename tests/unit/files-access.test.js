@@ -56,6 +56,21 @@ test("a file of a channel is of who can read it, when they ask for it, and only 
   expect([await rows(ana), await download(ana, row)]).toEqual([[], 404]);
 });
 
+test("who asked and left stops sharing it, without reading it, and nobody else does", async () => {
+  const { emilia, ana, share } = await start();
+  await emilia.ask("POST /channels", { channel: "plans" });
+  const channel = guri.channelId("plans");
+  await emilia.ask(`PATCH /channels/${channel}`, { private: true });
+  await emilia.ask(`PUT /channels/${channel}/members/ana`);
+  await share("ana", "plans");
+  const [row] = await rows(emilia);
+  await expect(emilia.ask(`DELETE /files/${row.id}`)).rejects.toThrow("only who asked");
+  await emilia.ask(`DELETE /channels/${channel}/members/ana`);
+  expect([await rows(ana), await download(ana, row), await download(emilia, row)]).toEqual([[], 404, 200]);
+  await ana.ask(`DELETE /files/${row.id}`);
+  expect([await rows(emilia), await download(emilia, row), message()]).toEqual([[], 404, undefined]);
+});
+
 test("a file of a direct message is only of the two", async () => {
   const { emilia, ana, share } = await start();
   await share("ana");

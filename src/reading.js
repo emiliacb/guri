@@ -83,13 +83,21 @@ export function readingPaths(guri) {
       .filter(({ path, at, content }) => content.attached?.plugin === who.plugin && at >= guri.sessions.sinceOf(path, personOf(who)));
   }
   const attachmentOf = (message, who) => {
-    const { id, channel, path, at, content: { text, attached } } = message;
-    return { id, channel, place: placeName(guri, path, personOf(who)), at, name: text, data: attached.data };
+    const { id, channel, path, at, content: { attached } } = message;
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, data: attached.data };
   };
   function oneAttached(id, who) {
     const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];
     if (!message) throw new Fatal("there is nothing like that in the conversations that you can read", 404);
     return message;
+  }
+  /** One that who asks asked for, also if they cannot read its conversation anymore. */
+  function ownAttached(id, who) {
+    const person = personOf(who);
+    const [message] = guri.find("m.id = ? AND m.content ->> '$.attaches' = 1", Number(id));
+    if (message?.content.attached?.plugin === who.plugin && message.content.attached.asked === person && message.at >= guri.sessions.sinceOf(message.path, person)) return message;
+    oneAttached(id, who); // who cannot read it does not learn that it is there
+    throw new Fatal("only who asked for it can stop sharing it", 403);
   }
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
@@ -234,7 +242,7 @@ export function readingPaths(guri) {
         // A chat between two agents is read by no person: it goes where the person asked for it.
         const place = guri.chats.placesOf(who.channel).find((one) => guri.isIn(person, one));
         if (!place) throw new Fatal("there is no conversation of yours to attach it in", 403);
-        const attached = { plugin: who.plugin, about: String(about), does, path, data };
+        const attached = { plugin: who.plugin, about: String(about), does, path, data, asked: person };
         const message = guri.dispatch({ channel: guri.channelId(place), author: authorOf(who), content: { text: String(name), attaches: true, attached, quiet: true, sent: true } });
         return { id: message.id, place: placeName(guri, place, person) };
       },
@@ -247,10 +255,14 @@ export function readingPaths(guri) {
       by: "plugin", params: ["id"], help: "one of those, if who asks can read its conversation now",
       run: ({ id }, who) => attachmentOf(oneAttached(id, who), who),
     },
+    "attached/own": {
+      by: "plugin", params: ["id"], help: "the data of one that who asks asked for, also if they cannot read its conversation anymore",
+      run: ({ id }, who) => ({ data: ownAttached(id, who).content.attached.data }),
+    },
     "attached/drop": {
-      by: "plugin", params: ["id", "text"], help: "take back one of those, which leaves a line that says text",
+      by: "plugin", params: ["id", "text"], help: "take back one that who asks asked for, which leaves a line that says text",
       run({ id, text }, who) {
-        const { id: message, channel, author } = oneAttached(id, who);
+        const { id: message, channel, author } = ownAttached(id, who);
         guri.save({ id: message, channel, author, content: { text: String(text), system: true, quiet: true, sent: true } });
         guri.onChange({ id: message, channel });
         return {};

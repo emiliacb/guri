@@ -234,8 +234,7 @@ export async function download({ id }, who) {
 
 /** DELETE /files/:id */
 export const unshare = change(async ({ id }, who) => {
-  const found = await fileOf(id, who);
-  if (found.from !== placeOf(who)) throw refused("only who asked for it can stop sharing it", 403);
+  const { data: found } = await who.call("attached/own", { id }); // not its bytes: they can have left the conversation
   await removeBytes(found, who);
   await who.call("attached/drop", { id, text: `${found.name} is not shared anymore` });
   return {};

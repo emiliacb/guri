@@ -9,7 +9,7 @@ const SAYS = [
   ["replace the sentence of a chat", "chat/summary"],
   ["replace the texts in its own channel", "own/keep", "own/mark"],
   ["write, move and delete messages of its own channel", "own/put", "own/move", "own/drop"],
-  ["attach something in the conversation where it is asked for, and take it back", "attached/put", "attached/drop"],
+  ["attach something in the conversation where it is asked for, and take it back", "attached/put", "attached/own", "attached/drop"],
   ["offer tasks in the conversations that it hears", "message/offer"],
   ["say that a text in its own channel is right, in the name of who asks", "own/verify"],
   ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "DELETE /channels/:channel/members/:name", "own/open"],
@@ -30,7 +30,7 @@ const SAYS = [
   ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PATCH /sidebars", "PUT /sidebars", "session/quit"],
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
-export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "attached/list", "attached/read", "later/list", "agent/heard", "agent/working", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
+export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "attached/list", "attached/read", "attached/own", "later/list", "agent/heard", "agent/working", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
 const LONGEST = 60; // characters of a text of a draft, or of another plugin
 
 export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));
