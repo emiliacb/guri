@@ -7,9 +7,8 @@
  * "wave"}, so no screen shows them in a channel.
  */
 import { deflateSync, inflateSync } from "node:zlib";
-import { Fatal } from "./db.js";
+import { EMPTY, Fatal } from "./db.js";
 import { saveImage } from "./gateway.js";
-import { EMPTY } from "./pictures.js";
 
 const SIDE = 512; // pixels. With MAX_BYTES, what the services that have stickers take
 const MAX_BYTES = 100_000;

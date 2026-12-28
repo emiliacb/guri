@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "./db.js";
+import { EMPTY, Fatal } from "./db.js";
 import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
@@ -32,8 +32,6 @@ async function middleOf(image) {
   }
   return imageOf(SIDE, SIDE, square);
 }
-
-export const EMPTY = "that file is empty";
 
 /**
  * @param {string} folder of the images

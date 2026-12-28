@@ -6,6 +6,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nodeOf } from "guri";
 import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
 
 const PART = 16 * 2 ** 20;
@@ -28,6 +29,9 @@ const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "$
 /** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, and `problem` why the last of them failed. */
 const computers = new Map();
 
+/** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
+const nameOf = ({ bot, channel, starter, person, removed }) => [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
 export function masterOf(dir) {
@@ -35,7 +39,7 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
-const folderIn = (master, { bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+const folderIn = (master, who) => createHmac("sha256", master).update(nameOf(who)).digest("hex").slice(0, 32);
 /** A file that is there if the computer has copies, to know it while the bucket does not answer. */
 const markOf = (dir, who) => join(dir, "files.copies", folderIn(masterOf(dir), who));
 function mark(dir, who) {
@@ -77,7 +81,7 @@ export async function listed({ s3, soon }, prefix) {
 
 /** Runs machine.js in the computer and reads its answer. */
 export async function inMachine(run, what, values) {
-  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
+  const { code, output, errors = "" } = await run({ command: nodeOf(MACHINE), input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
   let answer;
   try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
   if (answer.error) throw new Error(answer.error);
@@ -216,8 +220,8 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
 
 const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
-function computerOf({ dir, bot, channel, starter, person }) {
-  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+function computerOf(who) {
+  const name = `${who.dir} ${nameOf(who)}`;
   if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
   return computers.get(name);
 }
@@ -328,7 +332,7 @@ export async function turn(program, who) {
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
   // A program with a home of its own has a secret, and MACHINE is a copy of its own.
-  if (program.home || program.command[2] === MACHINE || !await isCopied(who)) return through(program);
+  if (program.home || program.command[4] === MACHINE || !await isCopied(who)) return through(program);
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
   let ran;

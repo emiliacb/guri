@@ -518,6 +518,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const { items, chosen, about } = side?.choosing?.at(-1) ?? {};
       return items && { about, items: items.map(({ title, key = "", checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key })), chosen };
     },
+    /** Offers other options than the ones of a row. */
+    offer(items) { side = { clicked: true, choosing: [{ items, chosen: 0 }] }; },
     /** Chooses one of them. */
     pick(index) {
       side.choosing.at(-1).chosen = index;

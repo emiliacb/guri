@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf, writeWhole } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, computerKey, computerOf, loadOf, quote, scriptOf, writeWhole } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -41,7 +41,7 @@ const DELETED = "the one before was deleted in Boat, with its files";
  * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
  * happened to its files, which is said until it goes to sleep. `running` counts its programs, `used` is when the last one ended, and `resumed`
  * when boat was told to start it, while it has not.
- * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
+ * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, note?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
 /**
@@ -51,16 +51,10 @@ const machines = new Map();
 const accounts = new Map();
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
-const labelsOf = ({ dir, bot, channel, starter, person }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person });
-
-/** The name of a machine in boat.json. */
-function keyOf({ bot, channel, starter, person }) {
-  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a machine is for"); // without all of them, two people could get the same one
-  return `${bot}/${channel}/${starter ?? person}`;
-}
+const labelsOf = ({ dir, bot, channel, starter, person, removed }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person, removed: removed && String(removed) });
 
 function machineOf(who) {
-  const name = `${who.dir} ${keyOf(who)}`;
+  const name = `${who.dir} ${computerKey(who)}`;
   if (!machines.has(name)) machines.set(name, { last: Promise.resolve(), running: 0, until: 0 });
   return machines.get(name);
 }
@@ -80,9 +74,9 @@ function memoryOf(dir) {
 
 function remember(who, id, until) {
   const memory = memoryOf(who.dir);
-  const key = keyOf(who);
+  const key = computerKey(who);
   const before = memory.machines[key];
-  const now = id && { id, until: until ?? (before?.id === id ? before.until : undefined) };
+  const now = id && { ...(before?.id === id && before), id, until: until ?? (before?.id === id ? before.until : undefined) };
   if (before?.id !== now?.id || before?.until !== now?.until) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
 }
 
@@ -98,15 +92,12 @@ async function tell(who, machine, state, more) {
 
 /** Whether something runs in a machine, or its agent is in a turn. */
 async function isBusy({ dir, call, pass }, key) {
-  const [bot, channel] = key.split("/");
-  return machines.get(`${dir} ${key}`)?.running > 0 || (await call("agent/working", {}, pass)).some((one) => one.bot === bot && one.channel === Number(channel));
+  const { bot, channel } = computerOf(key);
+  return machines.get(`${dir} ${key}`)?.running > 0 || (await call("agent/working", {}, pass)).some((one) => one.bot === bot && one.channel === channel);
 }
 
 /** The one that asks as if it were for the machine of `key`. */
-const ofMachine = (who, key) => {
-  const [bot, channel, person] = key.split("/");
-  return { ...who, bot, channel: Number(channel), person, starter: undefined };
-};
+const ofMachine = (who, key) => ({ ...who, starter: undefined, ...computerOf(key) });
 
 /** Stops a machine that does nothing, and its disk stays. @returns {Promise<boolean>} whether it left a place */
 async function halt(who, key, id) {
@@ -131,15 +122,14 @@ async function halt(who, key, id) {
 async function isReady(who, key, id) {
   const { sandbox } = await ask(who, "GET", `/sandboxes/${id}`).catch(() => ({}));
   if (!UP.includes(sandbox?.state)) return true;
-  const [bot, channel, person] = key.split("/");
-  const { stop } = await who.call("agent/stops", { seconds: 0, bot, channel: Number(channel), person }, who.pass).catch(() => ({ stop: true }));
+  const { stop } = await who.call("agent/stops", { seconds: 0, ...computerOf(key) }, who.pass).catch(() => ({ stop: true }));
   return stop;
 }
 
 /** Stops the machine that was used least recently of the ones that do nothing. @returns {Promise<boolean>} whether there was one */
 async function takePlace(who) {
   const usedAt = ([key, { until }]) => machines.get(`${who.dir} ${key}`)?.used ?? until - settingsOf(who).idle_seconds * 1_000;
-  const on = Object.entries(memoryOf(who.dir).machines).filter(([key, { until }]) => key !== keyOf(who) && until > Date.now()).sort((a, b) => usedAt(a) - usedAt(b));
+  const on = Object.entries(memoryOf(who.dir).machines).filter(([key, { until }]) => key !== computerKey(who) && until > Date.now()).sort((a, b) => usedAt(a) - usedAt(b));
   for (const [key, { id }] of on) {
     if (await isBusy(who, key) || !await isReady(who, key, id)) continue;
     if (await halt(who, key, id)) return true;
@@ -158,13 +148,13 @@ async function sayStop(who) {
 
 /** host/boat/stop, when guri did what it does before a machine stops. */
 export async function stop(_, who) {
-  const saved = memoryOf(who.dir).machines[keyOf(who)];
-  if (saved?.until > Date.now()) await halt(who, keyOf(who), saved.id);
+  const saved = memoryOf(who.dir).machines[computerKey(who)];
+  if (saved?.until > Date.now()) await halt(who, computerKey(who), saved.id);
 }
 
 /** host/boat/stay: a machine that was going to stop stays on for these seconds, and the while before. */
 export async function stay({ seconds }, who) {
-  const saved = memoryOf(who.dir).machines[keyOf(who)];
+  const saved = memoryOf(who.dir).machines[computerKey(who)];
   const machine = machineOf(who);
   if (!saved?.id || machine.running) return; // a command keeps it on for longer, and says when it stops as it ends
   const ttlSeconds = Math.ceil(seconds + Math.min(STOP_LEAD_S, settingsOf(who).idle_seconds / 2));
@@ -185,7 +175,7 @@ function checkStarts({ nextStartDollars, startWindowFull: full, starts }) {
 function countStart({ who, cause }, day) {
   const at = Date.now();
   const memory = memoryOf(who.dir);
-  const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
+  const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: computerKey(who) }];
   writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
   console.log(`Boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in the channel ${who.channel}`);
 }
@@ -266,7 +256,7 @@ function ignite(who, how, act) {
 
 /** The machine of an agent in a channel as boat has it, or nothing if there is none. */
 async function find(who, machine) {
-  const id = memoryOf(who.dir).machines[keyOf(who)]?.id;
+  const id = memoryOf(who.dir).machines[computerKey(who)]?.id;
   if (id) {
     try {
       return (await ask(who, "GET", `/sandboxes/${id}`)).sandbox;
@@ -275,7 +265,7 @@ async function find(who, machine) {
     }
   }
   const labels = Object.entries(labelsOf(who)); // the answer that had the id can have been lost
-  const { sandboxes } = await ask(who, "GET", `/sandboxes?${labels.map(([name, value]) => `label=${encodeURIComponent(`${name}=${value}`)}`).join("&")}`);
+  const { sandboxes } = await ask(who, "GET", `/sandboxes?${labels.filter(([, value]) => value).map(([name, value]) => `label=${encodeURIComponent(`${name}=${value}`)}`).join("&")}`);
   const [found] = sandboxes
     .filter((box) => labels.every(([name, value]) => box.labels?.[name] === value)) // never the one of somebody else
     .filter(({ id, state, dataExpiredAt }) => state !== "cancelled" && !dataExpiredAt && id !== machine.expired)
@@ -293,7 +283,7 @@ async function start(who, machine, ttlSeconds) {
   const once = { headers: { "idempotency-key": crypto.randomUUID() } }; // if the answer is lost, sending it again does not make another one
   const end = Date.now() + START_MS;
   const stopAt = () => Date.now() + ttlSeconds * 1_000;
-  let had = Boolean(memoryOf(who.dir).machines[keyOf(who)]?.id);
+  let had = Boolean(memoryOf(who.dir).machines[computerKey(who)]?.id);
   let doing = had ? "waking" : "starting";
   let box;
   let state;
@@ -318,14 +308,15 @@ async function start(who, machine, ttlSeconds) {
         const until = stopAt();
         remember(who, box.id, until);
         Object.assign(machine, { id: box.id, known: true, until, resumed: undefined });
-        await tell(who, machine, "on", { text: machine.gone });
+        await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
         return box.id;
       }
       if (!box) doing = "starting";
       else if (state === "archived") doing = "waking";
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
-      await tell(who, machine, doing, { text: machine.gone });
+      if (state === "archived" || !box) machine.note = undefined; // nono said nothing of the one that comes
+      await tell(who, machine, doing, { text: both(machine.gone, machine.note) });
       if (!box) {
         machine.known = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
@@ -377,7 +368,7 @@ async function up(asker, seconds, again) {
   const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle * 0.9) * 1_000; // so each command does not have to ask for more time
     if (!again && machine.known && machine.until > enough) {
-      await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
+      await tell(who, machine, "on", { text: both(machine.gone, machine.note) }); // the last time that it was looked at can have failed
       return machine.id;
     }
     try {
@@ -432,7 +423,7 @@ export function room(_, who) {
 export async function wake(_, who) {
   const machine = machineOf(who);
   const next = async () => {
-    const saved = memoryOf(who.dir).machines[keyOf(who)];
+    const saved = memoryOf(who.dir).machines[computerKey(who)];
     const left = (saved?.until - Date.now()) / 1_000;
     if (!(left > 0)) return;
     const ttlSeconds = Math.ceil(Math.max(settingsOf(who).idle_seconds, left));
@@ -443,6 +434,17 @@ export async function wake(_, who) {
   machine.last = machine.last.then(next, next);
   await machine.last;
   await sayStop(who);
+}
+
+/** host/boat/note: what a turn says of its machine, which is shown while it is on, and whether nono runs in it, which is kept. */
+export async function note({ text, ran }, who) {
+  const machine = machineOf(who);
+  const memory = memoryOf(who.dir);
+  const key = computerKey(who);
+  const saved = memory.machines[key];
+  if (ran && saved && !saved.nono) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
+  machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
+  if (machine.now?.state === "on") await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
 }
 
 /** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
@@ -457,17 +459,16 @@ export function list(_, { dir }) {
   const inMemory = [...machines].filter(([name, { now }]) => now && name.startsWith(`${dir} `)).map(([name]) => name.slice(dir.length + 1));
 
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
-    const [bot, channel, person] = key.split("/");
     const { now } = machines.get(`${dir} ${key}`) ?? {};
     const until = saved[key]?.until;
     const doing = now && now.state !== "on" ? now : until > Date.now() ? { state: "on", text: now?.text, until } : { state: "asleep", at: until };
-    return { bot, channel: Number(channel), person, ...doing };
+    return { ...computerOf(key), ...doing };
   });
 }
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
+const IN_WORKSPACE = `${CLEAN}; unset NODE_OPTIONS; export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 
 /** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
 export async function status({ load }, who) {
@@ -475,10 +476,10 @@ export async function status({ load }, who) {
   const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`, "a stopped one uses no machine time"], to: "plugins/boat" }];
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
-  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async (one) => {
+    const measured = execute(who, saved[computerKey(one)].id, { command: `/bin/bash -c ${quote(`${CLEAN}\n${LOAD}`)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
     const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
-    return { bot, channel, person, ...loadOf(ran?.output) };
+    return { ...one, ...loadOf(ran?.output) };
   }));
   return { places, loads };
 }
@@ -498,7 +499,8 @@ async function runThere(program, who) {
   const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(program.seconds, MAX_SECONDS);
-  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE);
+  const nono = Boolean(memoryOf(who.dir).machines[computerKey(who)]?.nono); // until it worked there, a program that gets a key runs from anywhere, as without nono
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, nono);
   const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
@@ -527,7 +529,8 @@ export async function turn({ command, listener }, who) {
   const id = await up(who, TURN_SECONDS, true);
   who.signal?.throwIfAborted();
   const machine = machineOf(who);
-  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
+  const ran = memoryOf(who.dir).machines[computerKey(who)]?.nono; // then a turn does not go on without it, whatever fails
+  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; export GURI_NONO=${ran ? "ran" : ""}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
   let [line, errors, cuts, ended, asked, code] = ["", "", 0, false, Date.now()];
@@ -577,7 +580,7 @@ export async function turn({ command, listener }, who) {
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, in ${HOME}/workspace: leave your files there. Do not count on sudo: where it can, the machine takes it from you to hide keys. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. Ask guri for its messages and settings, not the files here. You cannot change them with bash: if something of guri has to change, tell the person what and where. You can make a plugin for it, or a copy of a screen with changes, which waits for the yes of its owner: read GET /guides/:name of guri first, with make-plugin.",
   ].join("\n\n"),
   commands: `in ${HOME}/workspace, in the machine that ${bot} has in Boat for this channel and person`,

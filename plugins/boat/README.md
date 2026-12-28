@@ -1,6 +1,6 @@
 # boat
 
-One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
+One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. Who gets the name of a person who was removed is somebody else, and gets another machine. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. Without this plugin, and when its owner chooses it, the bots run on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
 
 - A machine starts with the message: the agent runs whole in it, and if it cannot start, the person is told why and nothing runs in the gateway instead. With "Only its commands" in the settings it starts with the first command, and an answer without commands starts none.
 - The calls to the model leave from the machine, with the key of who it is for. The key of this guri goes only into a machine of the owner, where nobody else can write to the agent and where nothing was written from another service: any command that runs there could read it. In the other cases those calls leave from the gateway.
@@ -39,7 +39,8 @@ A plan also limits how many machines start: 12 per minute, 60 per hour and 200 p
 
 ## Who can read what
 
-- An agent can read all that is in its machine, where it has sudo: also a secret that a program gets there, like the token of an account that its person connected. So the token that each person connects is given to boat, and to the agents that they use.
+- The turns that run whole in a machine run their commands, and the program that does a whole turn, under [nono](https://github.com/nolabs-ai/nono), of one release with its hash in `src/nono.js`: they can only use the home and `/tmp`, so they cannot read the key of the model, and `sudo` does not work, so no `apt`. Where nono cannot run, the turn goes on without it and the state of the machine says why, unless it ran in that machine before: then the turn ends. Turns with *Only its commands* are not protected and may leave programs that read a later key.
+- Without that, and in the other turns, an agent can read all that is in its machine, where it has sudo: also a secret that a program gets there, like the token of an account that its person connected. So the token that each person connects is given to boat, and to the agents that they use.
 - No machine is shared: the account of one person is never in the machine of another one, also with the same agent in the same channel.
 - A secret goes through the API of boat to the machine, never in the text of a command, which others could see. The keys of guri stay in the gateway, but for the one of the model in a machine of the owner, as said above: it goes in the input of the program that makes each request, never in a file.
 - The machines are created with `noEnv`, so nothing of the boat account is inside, and with `monitoring` off, so boat does not keep the commands or what they print.

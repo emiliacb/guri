@@ -6,6 +6,7 @@
  * the whole of it. A place is `here` if it is in the computer of the gateway, so the map draws its agents there. The map has all that there is to say
  * of each one.
  */
+import { computerKey } from "./hosts.js";
 import { loadHere } from "./load.js";
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
@@ -26,7 +27,6 @@ async function statusOf(guri, name, load) {
   }
 }
 
-const keyOf = ({ bot, channel, person }) => `${bot}/${channel}/${person}`;
 const size = (bytes) => bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${Number((bytes / 1e9).toFixed(1))} GB`;
 
 function metersOf({ cpu, memory, disk } = {}) {
@@ -50,40 +50,43 @@ function stops(until) {
 export async function overview(guri, who, wanted) {
   const { person } = who;
   const isAdmin = guri.can(who, "admin");
+  const isOwner = guri.can(who, "owner");
   const names = new Map(seenBy(guri, person).rows.channel.map(({ id, name }) => [id, name]));
-  const machines = guri.machines.filter((one) => isAdmin || one.person === person);
+  const machines = guri.machines.filter((one) => guri.hosts.isTheirs(one) ? isAdmin || one.person === person : isOwner); // one of somebody who was removed can still cost money
   const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
   const channelOf = ({ channel }) => names.get(channel) ?? "a channel that you are not in";
   const isOther = (one) => Boolean(one.person) && one.person !== person;
+  const forWhom = (one) => isOther(one) && `for @${one.person}${guri.hosts.isTheirs(one) ? "" : ", who was removed"}`;
   const called = (one) => channelOf(one) === `@${one.bot}` ? `@${one.bot}, ${isOther(one) ? `direct messages of @${one.person}` : "your direct messages"}` : `@${one.bot} in ${channelOf(one)}`;
-  const isOwner = guri.can(who, "owner");
   const map = { middle: undefined, around: [] };
   const inside = []; // the places that are in the computer of the gateway
 
   hosts.forEach((host, i) => {
     const { places = [{}], loads = [] } = statuses[i];
-    const load = new Map(loads.map((one) => [keyOf(one), one]));
+    const load = new Map(loads.map((one) => [computerKey(one), one]));
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
     const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
     for (const place of places.filter((one) => isAdmin || !one.person || one.person === person)) {
       const title = place.name ? `${place.name}${place.person === person ? "" : ` of @${place.person}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
+      const warned = its.filter((one) => one.warning);
       const state = place.away ? `Away since ${when(place.at)}` : place.id ? "Connected" : "Ready";
       const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       const sleeping = its.filter((one) => one.state === "asleep").length;
-      const about = place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1));
+      const warnings = [...new Set(warned.map(({ warning }) => warning))].map((warning) => `${warned.filter((one) => one.warning === warning).map(called).join(", ")}: ${warning}`);
+      const about = [place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), ...warnings].filter(Boolean);
       const isTheirs = isOther(place); // how loaded it is is only for its person
       const own = (place.person === person || isOwner ? place.options ?? [] : []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` }));
       const id = `${host.name}.${place.id ?? ""}`;
-      const helpOf = (one) => [isOther(one) && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · ");
+      const helpOf = (one) => [forWhom(one), stateWord(one), (guri.hosts.isTheirs(one) && doing(guri, one)) || (one.state === "on" && stops(one.until))].filter(Boolean).join(" · ");
       const drawn = { name: id, title, state: missing ?? state, sleeping, missing, off: Boolean(missing || place.away),
-        load: isTheirs ? [] : metersOf(place.load), about: about ? [about] : [],
+        load: isTheirs ? [] : metersOf(place.load), about,
         agents: its.map((one) => (one.state === "asleep"
-          ? { title: called(one), asleep: true, load: [], help: [isOther(one) && `for @${one.person}`, `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
-          : { title: called(one), load: isTheirs ? [] : metersOf(load.get(keyOf(one))), help: helpOf(one) })),
+          ? { title: called(one), asleep: true, load: [], help: [forWhom(one), `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
+          : { title: called(one), load: isTheirs ? [] : metersOf(load.get(computerKey(one))), help: helpOf(one) })),
         options: [...own, ...(isAdmin && place.to ? [{ name: `machines.to.${id}`, type: "text", title: "Its settings", value: "", to: place.to }] : [])] };
       if (host.name === HERE) map.middle = drawn;
       else (place.here ? inside : map.around).push(drawn);
