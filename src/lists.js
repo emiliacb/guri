@@ -115,7 +115,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const says = opens || (!can && !isBare) ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
-        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
+        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded || !body.rows.some(isFresh)), ...(ids.length === 1 && path && { link: path }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part.id, now, false) && { folded: false }) });
           else if (opens && can && folded) parts.change({ part: id, folded: false });
