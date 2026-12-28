@@ -993,7 +993,7 @@ impl Places {
             drawn = drawn.inline(start, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
         }
         if shows_cursor {
-            let place = rune::el().key("cursor").size(0.0, tall).ime_cursor().on_layout(|state: &mut S, rect| state.field_mut().cursor = rect);
+            let place = rune::el().key("cursor").transition(rune::Transition::none()).size(0.0, tall).ime_cursor().on_layout(|state: &mut S, rect| state.field_mut().cursor = rect);
             drawn = drawn.inline(cursor, InlineBox::new(0.0, tall).align(InlineAlign::TextCenter), place);
         }
         drawn

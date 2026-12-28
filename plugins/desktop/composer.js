@@ -58,19 +58,19 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
   const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 46 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
   const send = row({ key: "send", w: 32, h: 32, radius: INSIDE, center: true, sinks: !off, role: "button", label, ...(stops && waiting.length > 0 && { help: "Send now", helpkeys: ["Esc"] }), fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "onaccent" }));
-  return col({ wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
+  return col({ key: "composer", wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16, round: true })),
-    col({ maxw: wide, wide: true },
+    col({ key: "field and name", maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
-      col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "side" }),
+      col({ key: "name", h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "side" }),
         // The name and the + begin to be seen in the same line, 18 from the border of the field.
         row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, part("place", { shrink: true }),
           computer && part("machines"),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
           ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
-      col({ wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "field", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "focus", with: "draft" }),
+      col({ key: "around box", wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "field", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "focus", with: "draft" }),
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         // On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it.
         tall ? [col({ wide: true, pl: 17, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), send)]
