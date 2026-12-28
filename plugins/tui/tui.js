@@ -362,14 +362,17 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     ];
     if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
     const host = computer?.host;
-    if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
-    if (computer?.lines.length && !view) status.push(paint(computer.mark === "failed" ? 31 : 90, short(clean(computer.lines.join(" · ")), Math.max(10, width - Bun.stringWidth(status.map(textOf).join("")) - 2))), "  ");
+    if (host && !view) status.push({ text: paint(90, `${short(clean(host.missing ? computer.where : host.title), 48)} ${arrowOf(false)}`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else if (state.notice) status.push(notice(state.notice));
-    else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
+    else {
+      const said = computer && !view && !did ? short(clean(computer.lines.join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
+      if (said) status.push(paint(computer.mark === "failed" ? 31 : 90, said), "  ");
+      if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
+    }
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),

@@ -69,6 +69,7 @@ test("a limit of the account is said in plain words, with the moment when it is 
   let thrown;
   try { readCode({ line: { type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 1am (UTC)" } }); } catch (error) { thrown = error; }
   expect(thrown).toMatchObject({ reached: "its 5-hour limit", resets: resetsAt("resets 1am (UTC)") });
+  expect(() => readCode({ line: { type: "result", is_error: true, result: "You've hit your limit · resets 1am (UTC)" } })).toThrow(expect.objectContaining({ reached: "its limit" }));
 });
 
 test("only the token of claude setup-token is taken", () => {
