@@ -138,8 +138,8 @@ test("in the terminal a click on the name writes another one there", async () =>
   await exists("trips/bay");
   await terminal.sees("bay …");
   await terminal.press("\x0f");
-  await terminal.sees("Rename…");
-  await terminal.click("Rename…");
+  await terminal.sees("Rename");
+  await terminal.click("Rename");
   await terminal.sees("Enter renames it");
   expect(terminal.seen().split("\n")[0]).toContain("#trips/bay    ");
   await terminal.press("gulf\r");

@@ -33,25 +33,25 @@ const place = () => seen().split("\n").at(-1);
 test("the left sidebar does with the mouse what it does with the keys", async () => {
   await press("#terminal\r");
   await until(() => listed().includes("trip"));
-  await click("▾", { after: "#sales" });
+  await click("▴", { after: "#sales" });
   await until(() => !listed().includes("trip"));
-  await click("▸", { after: "#sales" });
+  await click("▾", { after: "#sales" });
   await until(() => listed().includes("trip"));
   await click("#sales");
   await until(() => place().includes("#sales"));
   await click("…", { after: "#sales" });
-  await sees("New channel inside…");
-  await click("Rename…");
+  await sees("New channel inside");
+  await click("Rename");
   await press("boats\r");
   await until(() => guri.exists("boats"));
   await click("#terminal", { button: 2 });
-  await sees("New channel inside…");
+  await sees("New channel inside");
   await click("guri"); // on nothing, it closes
-  await until(() => !seen().includes("New channel inside…"));
+  await until(() => !seen().includes("New channel inside"));
   await click("+", { after: "Direct messages" });
   await sees("@guri");
   await press(ESCAPE);
-  await click("▴");
+  await click("▾", { after: "emilia" });
   await click("Settings", { after: "╭" });
   await sees("Settings");
   await press(ESCAPE);
@@ -68,11 +68,11 @@ test("what is over the conversation goes up, finds a channel and shows or hides 
   await sees("Enter renames it · Escape cancels");
   await press(ESCAPE);
   expect(place()).not.toContain("@emilia"); // it is always the same person
-  await click("#terminal", { after: "▴" });
+  await click("#terminal", { after: " emilia " });
   await sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await press(ESCAPE);
   await click("…", { after: "◧" });
-  await sees("New channel inside…");
+  await sees("New channel inside");
   await press(ESCAPE);
   await click("◧");
   await until(() => !seen().includes("Direct messages"));

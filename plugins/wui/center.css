@@ -176,7 +176,7 @@
 .wiki .text > :not(.code, .wide) { margin-inline: var(--side); }
 .wiki .text > p > .embed:not(.quiet) { margin-left: min(0px, (600px - 100cqw) / 2); } /* as wide as a code */
 .wiki .text > .picture { max-width: 600px; }
-.wiki .text > .wide { width: fit-content; min-width: min(600px, 100%); margin-inline: auto; }
+.wiki .text > .wide { width: fit-content; min-width: min(600px, 100%); max-width: 100%; margin-inline: auto; }
 .writer { container-type: inline-size; }
 .writer .rubric-table:has(> .rubric-bar.rubric-hidden) { position: relative; left: max(0px, (100cqw - 600px) / 2); }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
@@ -209,7 +209,7 @@
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; margin-inline: auto; } /* as where it is read */
 .writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
 .writer .rubric-drawn { width: 100cqw; margin-left: min(0px, (600px - 100cqw) / 2); }
-.writer[data-empty]::before { content: "Write…"; position: absolute; left: max(0px, (100cqw - 600px) / 2); color: var(--faint); pointer-events: none; }
+.writer[data-empty]::before { content: "Write"; position: absolute; left: max(0px, (100cqw - 600px) / 2); color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
 .writing > .about { visibility: hidden; }
@@ -272,7 +272,6 @@
 .change .open { gap: 8px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: var(--corner); text-align: left; }
 .change .open:disabled { padding-left: 30px; color: inherit; }
 .change .open .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
-.change .open[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .change .versions:not(:empty) { margin: 4px 0 12px 30px; }
 [data-by="keys"] .change .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .change .open .icon { transition: none; } }

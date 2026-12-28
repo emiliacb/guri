@@ -4,7 +4,7 @@
  */
 import { element } from "./element.js";
 import { isCalm } from "./motion.js";
-import { Spring, moveOf, within } from "./spring.js";
+import { FOLD, Spring, moveOf, within } from "./spring.js";
 
 const AIR = 14; // pixels over a part with a title, and between the others only the one of the rows
 const GAP = 2;
@@ -156,8 +156,16 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     wake();
   }
 
+  /** How long this takes if something opens or closes in it. */
+  function foldOf(parts) {
+    const changed = parts.filter((part) => !part.isNew && part.folds.to !== (part.open ? 0 : 1));
+    if (changed.some(({ open }) => !open) || parts.some(({ folding }) => folding === FOLD.close)) return FOLD.close;
+    return changed.length || parts.some(({ folding }) => folding) ? FOLD.open : undefined;
+  }
+
   /** With sums only. After a part that is pulled, all goes with the hand. */
   function place({ speed, after } = {}) {
+    const lasts = foldOf(stage.parts); // what folds and all that it pushes go as one
     for (const side of Object.values(sides)) {
       let y = 0;
       let before;
@@ -168,9 +176,10 @@ export function createStage({ navs, byKeys, draw, also, still }) {
         const to = y + part.air;
         const was = part.y.to;
         const now = side.isNow || calm || (after !== undefined && isPast);
-        part.y.go(to, { now, ...(speed !== undefined && Math.abs(to - part.y.x) >= 0.5 && { speed }) });
+        part.y.go(to, { now, lasts, ...(speed !== undefined && Math.abs(to - part.y.x) >= 0.5 && { speed }) });
         if (calm && !side.isNow && !after && !part.isNew && Math.abs(was - to) > 1) fade(part.node, 0.3, 1);
-        part.folds.go(part.open ? 0 : 1, { now: side.isNow || calm });
+        part.folds.go(part.open ? 0 : 1, { now: side.isNow || calm, lasts });
+        part.folding = undefined;
         if (!after) {
           part.top = to;
           part.node.style.top = `${to}px`;
@@ -180,7 +189,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
         before = part.group;
         isPast ||= part === after;
       }
-      side.endY.go(y, { now: side.isNow || calm || (after !== undefined && isPast) });
+      side.endY.go(y, { now: side.isNow || calm || (after !== undefined && isPast), lasts });
       side.tall = y + BELOW;
     }
   }
@@ -276,9 +285,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
       node.style.transform = by ? moveOf(0, by) : "";
       inside.style.transform = press.x === 1 ? "" : `scale(${press.x.toFixed(4)})`;
     }
-    body.style.opacity = folds.x ? 1 - folds.x : "";
     if (turn) {
-      turn.style.transform = folds.x ? `rotate(${(-90 * folds.x).toFixed(1)}deg)` : "";
       turn.style.opacity = folds.x > 0.02 ? folds.x : "";
       total.style.opacity = folds.x;
     }

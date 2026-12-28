@@ -52,7 +52,7 @@ test("the button to log in can be reached on a phone that is on its side, with t
 test("the field of a new channel stays when the drawer leaves", async () => {
   await openSide("left");
   await tap('#left .part-top:has([aria-label="Channels"]) .part-more');
-  await tap(".menu .item", "New channel…");
+  await tap(".menu .item", "New channel");
   await gone("#left");
   await Bun.sleep(300); // it closed a moment after the drawer
   await has(".places .option", "sales");
@@ -219,7 +219,7 @@ test("the names fill their list, and a menu does not say keys that a finger does
   await gone(".popup.words");
   await openSide("left");
   await tap("#left .channel .extra");
-  await has(".menu .item", "Rename…");
+  await has(".menu .item", "Rename");
   expect(await value('[...document.querySelectorAll(".menu .item small")].some((one) => one.checkVisibility())')).toBe(false);
   await tap(".menu .item", "Open");
   await gone("#left");
@@ -393,7 +393,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await openSide("left");
   await value('document.querySelector("#left .list").scrollTop = 9999');
   await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
-  await tap(".menu .item", "Rename…");
+  await tap(".menu .item", "Rename");
   await has("#left .naming .small");
   await size(390, 420);
   await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .me")).top, "the field is in sight");
@@ -423,7 +423,7 @@ test("a phone, which has no keys, does not speak of them", async () => {
   expect(await value('Boolean(document.querySelector(".keys"))')).toBe(false);
   await tap("#header .more"); // now the page is used with the keys, which is when it said them
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
-  await has(".menu .item", "Rename…");
+  await has(".menu .item", "Rename");
   expect(await value('[...document.querySelectorAll("kbd, .ways, .item small")].some((one) => one.checkVisibility())')).toBe(false);
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await gone(".menu");

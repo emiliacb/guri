@@ -72,12 +72,12 @@ test("a page is made from the list, alone or inside another one, and gets anothe
   await title("Lisbon trip");
   await click("#left .row.current .open");
   await click("#left .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "New page inside…");
+  await click(".menu .item", "New page inside");
   await names("museums");
   await title("Museums");
   await click("#left .row.current .open");
   await click("#left .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "Rename…");
+  await click(".menu .item", "Rename");
   await names("where to eat");
   await title("Where to eat");
   await opens("Where to eat");
@@ -95,7 +95,7 @@ test("a page is read by its title everywhere, and is never called a channel", as
   await gone(".option");
   await click("#header [aria-label='What to do with it']");
   await has(".menu", "Notify me of");
-  expect(await value('document.querySelector(".menu").innerText.startsWith("Where to eat")')).toBe(true);
+  expect(await value('document.querySelector(".menu .label")')).toBeNull();
   await press("Escape");
   await gone(".menu");
 });
@@ -242,8 +242,8 @@ test("the keys are in the page", async () => {
   await press("ArrowLeft"); // to the pages, which are at the left
   await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
-  await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
-  await click(".menu .item", "Rename…");
+  await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the options of the chosen one");
+  await click(".menu .item", "Rename");
   await until(() => value('document.querySelector("#left .small")?.value === "Lisbon trip"'), "its name");
   await press("Escape");
   await gone("#left .small");

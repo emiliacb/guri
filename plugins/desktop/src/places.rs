@@ -7,7 +7,7 @@ use rune::{Live, TextStyle};
 use crate::draw::is;
 use crate::fly::Fly;
 use crate::hand::{Hand, Pull};
-use crate::spring::{FADE, Spring};
+use crate::spring::{CLOSE, How, OPEN, FADE, Spring};
 use crate::ui::{number, say, string};
 
 pub const ROW: f32 = 32.0;
@@ -43,6 +43,8 @@ pub struct Group {
     pub tail: Value,
     pub titled: bool,
     pub open: bool,
+    /// How many of its rows are open, to see them inside.
+    pub opened: f32,
     /// What it takes of what the mouse carries, wherever it is left in it.
     pub under: Value,
     /// How tall all its rows are, and how many of them the person wants to see.
@@ -64,6 +66,7 @@ impl Group {
             tail: node.get("tail").cloned().unwrap_or_default(),
             titled: is(node, "titled"),
             open: is(node, "open"),
+            opened: number(node.get("opened")).unwrap_or(0.0),
             under: node.get("under").cloned().unwrap_or_default(),
             full: rows.iter().map(|high| high + SPACE).sum::<f32>().max(SPACE) - SPACE,
             rows,
@@ -129,7 +132,6 @@ pub struct Seen {
     pub press: Live<f32>,
     pub alpha: Live<f32>,
     pub head: Live<f32>,
-    pub body: Live<f32>,
     pub folded: Live<f32>,
     pub turn: Live<f32>,
     pub cap: Live<[f32; 4]>,
@@ -148,6 +150,10 @@ pub struct Part {
     pub origin: [f32; 2],
     /// 1 when it is folded.
     pub fold: Spring,
+    /// 1 when its arrow points up.
+    pub up: Spring,
+    /// How it moves if the person just opened or closed one of its rows.
+    pub folding: Option<How>,
     pub alpha: Spring,
     pub head: Spring,
     pub air: f32,
@@ -171,9 +177,9 @@ impl Part {
     fn new(key: u64, group: Group) -> Self {
         let fold = f32::from(u8::from(!group.open));
         Self {
-            key, group, y: Spring::new(0.0, 0.1), press: Spring::new(1.0, 0.0005), origin: [0.5; 2], fold: Spring::new(fold, 0.004), alpha: Spring::new(1.0, 0.01), head: Spring::new(1.0, 0.01),
+            key, group, y: Spring::new(0.0, 0.1), press: Spring::new(1.0, 0.0005), origin: [0.5; 2], fold: Spring::new(fold, 0.004), up: Spring::new(1.0 - fold, 0.004), folding: None, alpha: Spring::new(1.0, 0.01), head: Spring::new(1.0, 0.01),
             air: 0.0, live: None, shown: 0.0, roll: 0.0, is_hole: false, tabs: Vec::new(), coming: None, tab: Spring::new(1.0, 0.01), left: None,
-            seen: Seen { at: Live::new([0.0; 2]), press: Live::new(1.0), alpha: Live::new(1.0), head: Live::new(1.0), body: Live::new(1.0), folded: Live::new(0.0), turn: Live::new(0.0), cap: Live::new([0.0; 4]), border: Live::new([0.0; 2]), coming: Live::new(1.0), coming_at: Live::new([0.0; 2]), left: Live::new(0.0) },
+            seen: Seen { at: Live::new([0.0; 2]), press: Live::new(1.0), alpha: Live::new(1.0), head: Live::new(1.0), folded: Live::new(0.0), turn: Live::new(std::f32::consts::PI * (1.0 - fold)), cap: Live::new([0.0; 4]), border: Live::new([0.0; 2]), coming: Live::new(1.0), coming_at: Live::new([0.0; 2]), left: Live::new(0.0) },
         }
     }
 
@@ -436,6 +442,8 @@ impl Places {
             if part.group.front != group.front {
                 part.shown = 0.0;
                 part.roll = 0.0;
+            } else if group.opened != part.group.opened {
+                part.folding = Some(if group.opened < part.group.opened { CLOSE } else { OPEN });
             }
             (part.group, part.tabs, part.coming, part.is_hole) = (group, tabs, coming, is_hole);
             if !is_new && !now && was != (part.group.titled, part.is_full()) {
@@ -450,6 +458,7 @@ impl Places {
             if is_new {
                 part.y.put(part.y.to);
                 part.fold.put(part.fold.to);
+                part.up.put(part.up.to);
                 part.alpha.put(1.0);
                 if !part.is_hole && !now {
                     part.alpha.x = 0.0;
