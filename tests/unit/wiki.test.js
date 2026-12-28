@@ -19,12 +19,12 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", isHome: true, channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", version: "", inside: [] },
+    { name: "Home", title: "Wiki", isHome: true, channel: guri.channelId("wiki"), link: "wiki", also: [], version: "", inside: [] },
     { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });

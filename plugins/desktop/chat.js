@@ -321,7 +321,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
-  const retitle = createRetitle(app);
+  const retitle = createRetitle();
 
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),

@@ -30,10 +30,9 @@ export function createWriter({ window, focus, within }) {
       if (begins !== undefined && window.hasRubric) window.send({ put: { from: begins, to: begins, text: "", n: 0 } });
       begins = undefined;
     },
-    replace(from, to, text) {
-      if (window.hasRubric) return window.send({ put: { from, to, text, n: window.field(NOTE).n } });
-      const old = inField(window.field(NOTE).text);
-      window.write(NOTE, old.slice(0, from) + text + old.slice(to));
+    /** The program does it, unless the person wrote more meanwhile. The field without Rubric stays as it is. */
+    reopen(text) {
+      if (window.hasRubric) window.send({ reopen: { text, n: window.field(NOTE).n } });
     },
     /** Gives it the keys where the cursor was, or at the end if there was none. */
     resume() {
