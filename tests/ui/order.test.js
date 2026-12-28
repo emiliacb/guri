@@ -152,24 +152,6 @@ test("the keys of the terminal do the same", async () => {
   await terminal.press("\r", "\x1b");
 });
 
-test("in the page the only part of the right sidebar leaves it when it is let go, and not before", async () => {
-  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  const centre = (what) => value(`(({ left, width, top, height }) => ({ x: Math.round(left + width / 2), y: Math.round(top + height / 2), width }))(document.querySelector(${JSON.stringify(what)}).getBoundingClientRect())`);
-  await still();
-  const from = await centre("#right .part-top");
-  expect(from.y).toBe(26); // on the line of the header
-  const before = await centre("#field");
-  const to = { x: 120, y: 500 };
-  await mouse("mousePressed", from);
-  for (let i = 1; i <= 10; i++) await mouse("mouseMoved", { x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 });
-  await Bun.sleep(700);
-  expect(await centre("#field")).toEqual(before);
-  await mouse("mouseReleased", to);
-  await until(async () => (await centre("#field")).x > before.x + 50, "the conversation has the room");
-  await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  guri.onChange();
-});
-
 const at = (words) => { const rows = terminal.seen().split("\n"); const y = rows.findIndex((row) => row.includes(words)); return `${rows[y].indexOf(words) + 2};${y + 1}`; };
 const [PRESS, MOVE, LEAVE] = [(to) => `\x1b[<0;${to}M`, (to) => `\x1b[<32;${to}M`, (to) => `\x1b[<0;${to}m`];
 

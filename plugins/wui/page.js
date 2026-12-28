@@ -167,7 +167,7 @@ function openChat(app) {
 
   const both = () => [sidebars.left, sidebars.right];
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
-    form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
+    form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
   function told({ part, ...did }) {
@@ -369,7 +369,7 @@ function openChat(app) {
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
-    on: { place: (from) => goTo(from), host: (from) => openMenu("", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
+    on: { place: (from) => goTo(from), host: (from) => openMenu(app.computer().lines.join("\n"), app.host(state.channel ?? state.to) ? [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]] : [], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
   const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });

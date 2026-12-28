@@ -6,7 +6,7 @@ import { createGateway, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
-const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
 const { ask, hear, key, nodes, press, sees } = desktop;
@@ -63,20 +63,49 @@ if (findProgram()) {
     await settle();
   });
 
-  test("a sidebar that is left empty stays until its part is let go, and only then the conversation gets its room", async () => {
+  test("a part that is alone has no title, and the menu of its first line empties its sidebar", async () => {
     const field = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Search…" || name === "Search").bounds;
-    const from = await take("Agents");
-    expect(from[1]).toBe(26); // on the line of the header
+    expect(await drawn("Activity")).toEqual([]);
     const before = await field();
-    await carry(from, [140, 420], 20);
-    await mouse("move", [140, 420], 30);
-    await until(() => !on("right").length);
-    await ask({ frames: 30 });
-    expect(await field()).toEqual(before);
-    await mouse("up", [140, 420]);
+    const line = nodes().find(({ key }) => key === "agents");
+    await hear({ act: line.alt, x: 1000, y: 60 });
+    await press("To the left sidebar");
     await until(() => !sides().some(([side]) => side === "right"));
     await settle();
     expect(await field()).not.toEqual(before);
+  });
+
+  test("a sidebar comes and goes in less than 250 ms, turns around halfway, and is there at once with the keys", async () => {
+    const at = async () => (await drawn("Wiki"))[0]?.[0] ?? -Infinity;
+    await ask({ frames: 60 }); // while a part flies to its place a sidebar goes at its pace
+    const first = await at();
+    /** The mouse on the button, and then the frames that it moves. */
+    const toggle = async (says, next, frames) => {
+      const [button] = await drawn(`${says} the left sidebar`);
+      await mouse("down", button, 0);
+      await mouse("up", button, 0);
+      await until(() => nodes().some(({ label }) => label === `${next} the left sidebar`));
+      await ask({}); // the program has it too
+      await ask({ frames });
+    };
+    await toggle("Hide", "Show", 15);
+    expect(await at()).toBe(-Infinity);
+    await toggle("Show", "Hide", 15);
+    expect(await at()).toBeCloseTo(first, 0);
+    await settle();
+    await toggle("Hide", "Show", 4);
+    const halfway = await at();
+    expect(halfway).toBeLessThan(first - 10);
+    await toggle("Show", "Hide", 1);
+    expect(Math.abs(await at() - halfway)).toBeLessThan(90); // it goes on from there: a frame at its fastest, and not all the way
+    await settle();
+    expect(await at()).toBe(first);
+    for (const isThere of [false, true]) {
+      await key("cmd+b");
+      await until(() => nodes().some(({ label }) => label === `${isThere ? "Hide" : "Show"} the left sidebar`));
+      await ask({ frames: 1 });
+      expect(await at()).toBe(isThere ? first : -Infinity);
+    }
   });
 
   test("one that is thrown goes to where its speed takes it", async () => {
@@ -175,8 +204,8 @@ if (findProgram()) {
     await press("Hide");
     await until(() => !on("right").length);
     await press("The right sidebar is empty");
-    await press("Show Agents");
-    await isThere("right", "Agents");
+    await press("Show Activity");
+    await isThere("right", "Activity");
   });
 
   test("the list of all the parts puts each one at the left, at the right or hides it", async () => {

@@ -25,8 +25,7 @@
 .message.again .side time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
 .text { overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-wrap; }
 .system { font-size: 14px; }
-.system .text, .system .who b { color: var(--quiet); }
-.system .who b { font-weight: 500; }
+.system .text { color: var(--quiet); }
 .text > :not(.code, .wide, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
 .text:has(> p > .embed:not(.quiet)) { container-type: inline-size; }
 .text > p > .embed:not(.quiet) { width: 100cqw; } /* and another page can have them */
@@ -116,7 +115,7 @@
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
-.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: var(--icon-button); }
 .body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
 .message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
 .message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
@@ -178,8 +177,6 @@
 
 /* ─── The work of an agent ─── */
 
-.machines { display: grid; gap: 4px; padding: 14px 0 0 var(--words); color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
-.machines:empty { display: none; }
 
 .work { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 14px; }
 .doing { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }

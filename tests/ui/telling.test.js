@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, PASSWORD, until } from "../setup.js";
+import { createGateway, PASSWORD, provider, until } from "../setup.js";
 import { DOWN, RIGHT, createTerminal } from "../terminal.js";
 
 const PICTURES = process.env.PICTURES;
@@ -208,4 +208,45 @@ test("the board has them in every interface, and its filter says who does each o
   await terminal.click("≡ Filters");
   await terminal.sees("Who");
   if (PICTURES) await Bun.write(join(PICTURES, "terminal-board.txt"), terminal.seen());
+});
+
+test("the profile says what somebody is doing now, a person as an agent, and opens it", async () => {
+  provider.at["guri/emilia/prices"] = [new Promise(() => {})];
+  chats.prices = guri.create("@guri/prices", "emilia", "emilia", "The prices of three printers are in the page");
+  guri.addMember("sales", "ana");
+  for (const author of ["emilia", "ana"]) guri.send("Good morning", { channel: "sales", author });
+  await browser.click("#left .channel", "sales");
+  await browser.click('.face[aria-label="Profile of ana"]', "");
+  await browser.has(".of-profile .goal-line", "invoice");
+  expect(await browser.value('[...document.querySelectorAll(".of-profile .goal-line")].map((one) => one.innerText.replace(/\\s+/g, " ").trim())')).toEqual(["invoice Waiting for ana"]);
+  await shoot("page-profile-ana");
+  if (PICTURES) {
+    await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+    await browser.still();
+    await shoot("phone-profile-ana");
+    await browser.cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  await browser.click(".of-profile .goal-line", "invoice");
+  await browser.has("#telling", "Waiting for ana");
+
+  for (const [theme, one] of Object.entries(windows)) {
+    for (const [name, chat] of [["guri", "prices"], ["emilia", "menu"], ["ana", "invoice"]]) {
+      one.window().hear({ act: ["center", "profile", name] });
+      await one.sees("Doing now");
+      await one.sees(chat);
+      if (isDrawn) await one.ask({ picture: join(PICTURES, `window-profile-${name}-${theme}.png`) });
+    }
+    await one.press(`chat ${chats.invoice}`);
+    await until(() => one.said("title")?.includes("invoice"), "the chat");
+  }
+
+  await terminal.press("\x1b", "#sales\r");
+  await terminal.sees("Good morning");
+  await terminal.click("@ana", { after: "Good morning" });
+  await terminal.sees("Doing now");
+  await terminal.sees("invoice  Waiting for ana");
+  if (PICTURES) await Bun.write(join(PICTURES, "terminal-profile.txt"), terminal.seen());
+  while (!terminal.chosen().includes("invoice")) await terminal.press(DOWN);
+  await terminal.press("\r");
+  await terminal.sees("Goal: Pay the invoice of March");
 });

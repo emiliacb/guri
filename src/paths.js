@@ -21,6 +21,7 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
+import { membersPaths } from "./members.js";
 import { modelPaths } from "./models.js";
 import { readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
@@ -180,7 +181,7 @@ export function createPaths(guri) {
         };
       },
     },
-    "GET /health": { by: "guest", help: "says that the gateway is running, and with empty that it has no owner yet", run: () => ({ ok: true, ...(!guri.owner() && { empty: true }) }) },
+    "GET /health": { by: "guest", help: "says that the gateway is running", run: () => ({ ok: true }) },
 
     "POST /sessions": {
       by: "guest", params: ["name", "password", "device?"], help: "log in: get the token that says who you are in every other request, as Authorization: Bearer. device is a name for where you are",
@@ -471,14 +472,7 @@ export function createPaths(guri) {
         return { join: guri.enter(channel, person) };
       },
     },
-    "PUT /channels/:channel/members/:name": {
-      by: "person bot", params: ["channel", "name?"], help: "get into a channel",
-      call: "{channel}: gets the person into a channel and moves their screen to it.",
-      run({ channel, name }, who) {
-        checkScreen(who);
-        return moving(guri.join(channel, own(name ?? who.person, who)));
-      },
-    },
+    ...membersPaths(guri, { channelOf, nameOf, personOf, actorOf, checkScreen, moving }),
     "POST /channels": {
       by: "person bot", params: ["channel", "goal?", "host?", "mine?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, which the other one there is asked for, or with mine true who creates it does for them if both are people, and from an agent any one inside another does. An agent starts with it, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },
@@ -555,6 +549,9 @@ export function createPaths(guri) {
 
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
+
+    /** Whoever keeps files in a bucket asks for this one when nobody gave it another. `Bucket` in guri.js says what a plugin that has one answers. */
+    "bucket/find": { by: "plugin", help: "the bucket that a plugin offers to the others, or nothing", run: () => ({}) },
 
     ...modelPaths(guri),
   };

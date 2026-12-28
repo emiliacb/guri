@@ -36,7 +36,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
+| GET /health | guest | Nothing. The gateway is running |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
@@ -44,6 +44,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /logins/:way | person | Stops logging in with that service. Their other sessions are closed |
 | POST /logins/<way> | guest, person | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
+| POST /invites/read | guest | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
 | PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
@@ -86,7 +87,8 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. `byBot` is true in the ones that a bot opened inside another. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel, and goal, what has to be true to end it. A chat inside a private conversation needs it, like @guri/trip, or @ana/contract, which asks that person for it, or with mine true says that who creates it does it for them, and which a bot cannot open, and from a bot any channel inside another, like terminal/trip: without it, it is a 400. A person can leave the ones of the common channels without one. One that a bot opens inside another is shown only at the right while it has its goal, and one of a person in a common channel stays at the left too. host is where the chat runs, as in POST /messages. A bot creates a channel in its own name, and the screen goes there only with move. To open a chat it also gives text, what its agent has to do, and maybe in waits the ids of the chats that have to be done before, and host, without it where the bot runs. It is for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
-| PUT /channels/:channel/members/:name | person, bot | Only themselves |
+| PUT /channels/:channel/members/:name | person, bot | Themselves, or another person in a channel where they are and that is not private |
+| DELETE /channels/:channel/members/:name | person, bot | Themselves, or a person that they added. The owner takes out anybody |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. A bot cannot take the goal out of a channel inside another. For a chat the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent. Between two people, `in progress` from who is in charge says that they started |
 | GET /channels/:channel/log | person, bot | As the one of a message |
 | PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
@@ -95,7 +97,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call, of a turn that does not run in a machine: any path that says bot here |
 | GET /routines | person | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
-| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
+| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or with the name of a person in who, to ask them in a chat, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
 | GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | owner | Which model writes those summaries, and the ones that can |
@@ -113,7 +115,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
-| own/read, own/open, own/keep, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; saying that it is right, which saving it without a change also says |
+| own/read, own/open, own/keep, own/mark, own/verify | plugin | none; name, inside; channel, text, parts, versions, upto; channel, parts, source, nth, id; channel, id, versions. The channel of its view and the ones inside it that who asks can read, with their texts; getting into one, or making one; saving the one text that each keeps, over the messages with the ids in `parts`; writing the id of a block, which is no version of the text; saying that it is right, which saving it without a change also says |
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
@@ -128,6 +130,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
 | agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
+| bucket/find | plugin | The bucket that a plugin offers, with its key: endpoint, bucket, access_key_id, key, region, url, where who is not the gateway reaches it, and full. Nothing if there is none. A plugin replaces it to offer one |
 | person/access | plugin | name. Whether a person can log in, in `access`, and in `since` when that was last given |
 | person/removed | code | name. A person lost their access, or got a new password. A plugin replaces it to end what it let them have, after `before` |
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
