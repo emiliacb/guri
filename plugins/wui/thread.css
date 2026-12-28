@@ -7,7 +7,7 @@
   scrollbar-color: var(--strong) transparent;
   overflow-anchor: none; /* thread.js keeps the place */
 }
-#thread { display: flex; flex-direction: column; justify-content: end; width: var(--column); min-height: 100%; margin: 0 auto; padding: 24px 0 12px; }
+#thread { display: flex; flex-direction: column; justify-content: end; width: var(--column); min-height: 100%; margin: 0 auto; padding: 24px 0 18px; }
 
 .empty { display: grid; justify-items: center; gap: 6px; margin: auto; padding: 20px 0; text-align: center; }
 .empty h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -127,7 +127,8 @@
 
 /* ─── What it answers ─── */
 
-.quoted { display: -webkit-box; max-width: 600px; margin: 2px 0 3px; padding-left: 9px; overflow: hidden; border-left: 2px solid var(--strong); color: var(--quiet); font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.quoted { display: block; max-width: 600px; margin: 2px 0 3px; padding-left: 9px; border-left: 2px solid var(--strong); color: var(--quiet); font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.quoted > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
 .quoted[hidden] { display: none; }
 .answers { display: flex; align-items: center; gap: 5px; margin-top: 3px; border-radius: var(--corner-mark); color: var(--quiet); font-size: 13px; }
 .answers[hidden] { display: none; }
@@ -203,7 +204,7 @@
   .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -40px; }
   .changed, .answers { min-height: 40px; }
   .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 80px; } /* its two buttons are always there, and cover nothing */
-  .quoted { -webkit-line-clamp: 2; }
+  .quoted > span { -webkit-line-clamp: 2; }
 }
 @media (hover: none) { /* one button for all of it. The messages without a name show it once they are touched */
   .message .edit, .message:not(.waiting) .message-acts button:not(.more) { display: none; }
@@ -215,10 +216,26 @@
 [data-phone] {
   .edit, .message-acts { --icon-button: 44px; top: -14px; }
   .changed, .answers { min-height: 44px; }
+  /* The background of the buttons of a message starts where it does, and not over the code of the one above. */
+  .message.again { --above: 4px; }
+  .message.again:has(.opened), .message:not(.again):has(.text > .code:first-child) { --above: 10px; }
+  .message .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 var(--above, 0px); }
+  .message:not(.again) .message-acts { background-size: 100% calc(32px - var(--above, 0px)); }
   .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 88px; }
   .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -24px; }
   .message.again:has(.text > .code:first-child) .body .message-acts { top: 2px; right: 46px; background: none; } /* in the row of the button to copy: higher they cover the message above */
   .message.again:not(.waiting) .text > .code:first-child { padding-right: 90px; }
   .message.again:not(.waiting) .quoted:has(~ .text > .code:first-child) { margin-right: 90px; }
   .message.again.waiting:has(.text > .code:first-child) .body .message-acts { right: 0; } /* its text already leaves them room */
+  /* The name, the face and the quote are pressed on 44 pixels or more, around how they look. */
+  .message .face, .message button.quoted { position: relative; }
+  .message .face::after, .message button.quoted:not(:disabled)::after { content: ""; position: absolute; top: 0; left: 0; width: max(100%, 44px); height: max(100%, 44px); }
+  .message .side .face::after { top: -3px; left: -5px; }
+  .message .who .face::after { top: -14px; }
+  .message .who:has(+ .quoted:not([hidden])) .face::after { top: auto; bottom: -2px; } /* the quote is below */
+  /* Over the text, which moves in a layer of its own when the message can stay. A link of the text goes first. */
+  .message .who:not(:has(~ .text :is(a, button:not(.copy-code)))), .message button.quoted:not(:has(~ .text :is(a, button))) { z-index: 1; }
+  .message:not(.again) .who { position: relative; }
+  .message :is(.edit, .message-acts) { z-index: 2; }
 }
+:where([data-phone] .message .text :is(a, button)) { position: relative; }

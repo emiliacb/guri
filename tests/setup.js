@@ -129,6 +129,11 @@ const nearIn = (dir) => ({
   "host/near/run": { title: "Near computer", owner: true, help: "for the tests", run: (program, { signal }) => runProgram(program, { signal, folder: join(dir, "workspace"), secrets: ["SECRET_FOR_TESTS"] }) },
   "host/near/place": { help: "for the tests", run: () => ({ text: "Your commands run near.", commands: "near" }) },
 });
+const { readPaths } = Guri.prototype;
+Guri.prototype.readPaths = function () {
+  readPaths.call(this);
+  for (const [path, one] of Object.entries(nearIn(this.dir))) this.paths.set(path, { ...one, path }); // after the ones of the plugins, which Auto takes first
+};
 const which = Bun.which;
 Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) ? null : which(name, options); // the real ones of who runs this are never used
 
@@ -136,8 +141,6 @@ Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) 
 export function openGuri(dir, key) {
   const guri = new Guri(dir, key);
   guris.set(dir, guri);
-  Object.assign(guri.core, nearIn(dir));
-  guri.readPaths();
   let program;
   guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
   // A program of its own would read the files again.

@@ -7,7 +7,7 @@ import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { createGateway, until } from "../setup.js";
 import { discOf } from "../stickers.js";
-import { DOWN, createTerminal } from "../terminal.js";
+import { UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -203,6 +203,7 @@ test("in the window one is made, sent and saved", async () => {
   await desktopPicker();
   await desktop.press("Remove leaf");
   await desktop.sees(":leaf: goes away");
+  await desktop.key("left");
   await desktop.key("enter");
   await until(() => !namesOf("emilia").includes("leaf"), "it is removed");
 });
@@ -240,9 +241,9 @@ test("in the terminal one is made from the path of an image, and removed after a
   await terminal.chooses(":star:");
   await terminal.press("\x0f");
   await terminal.sees(":star: goes away");
-  await terminal.press(DOWN, "\r");
+  await terminal.press("\r"); // Cancel, which is chosen
   expect(namesOf("emilia")).toContain("star");
-  await terminal.press("\x0f", "\r");
+  await terminal.press("\x0f", UP, "\r");
   await until(() => !namesOf("emilia").includes("star"), "it is removed");
   await terminal.press("\x15", ":comet");
   await paste();

@@ -45,6 +45,8 @@ test("of one that moves it is the first frame, and what is not an image is not o
   await expect(emilia.ask("POST /stickers", { data: btoa("hello"), name: "no" })).rejects.toThrow("cannot be a sticker");
   await expect(emilia.ask("POST /stickers", { data: data(4097, 4096), name: "no" })).rejects.toThrow("it has more pixels than 4096 x 4096");
   await expect(emilia.ask("POST /stickers", {})).rejects.toThrow("missing");
+  await expect(emilia.ask("POST /stickers", { data: "", name: "no" })).rejects.toThrow("that file is empty");
+  await expect(emilia.ask("POST /images", { data: "" })).rejects.toThrow("that file is empty");
 });
 
 test("each person has theirs: nobody else gets one, or its picture, and no channel says it", async () => {
@@ -62,7 +64,7 @@ test("its name alone sends it, only from who has it, and only who reads that cha
   expect(await imageOf(ana, wave.sticker)).toBe(404);
   await expect(ana.ask("POST /stickers", { message: id })).rejects.toThrow();
   await ana.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
-  expect(last("terminal").content).toEqual({ text: ":my-wave:", host: "near" });
+  expect(last("terminal").content).toEqual({ text: ":my-wave:" });
 
   const { id: seen } = await emilia.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
   expect(await imageOf(ana, wave.sticker)).toBe(200);

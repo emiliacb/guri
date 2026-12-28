@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { CACHED, openRemote } from "../mcp-remote.js";
 import { close, createGuri, until } from "../setup.js";
 
@@ -96,7 +98,15 @@ test("a redirect does not take a key to another place", async () => {
 test("an address that is wrong or has a secret in it is not added", async () => {
   const wrong = [["ftp://example.com", "has to be an address"], ["example", "has to be an address"], ["https://me:pass@example.com/mcp", "has a secret in it"], ["https://example.com/mcp?apiKey=1234", "has a secret in it"], ["http://1.1.1.1/mcp", "needs https"]];
   for (const [url, problem] of wrong) await expect(add("x", { url })).rejects.toThrow(problem);
-  await expect(add("x", { command: ["ls"] })).rejects.toThrow("either a url or a command");
-  await expect(guri.call("POST /mcp/servers", { name: "x" }, emilia)).rejects.toThrow("either a url or a command");
+  await expect(add("x", { url: undefined, command: ["ls"] })).rejects.toThrow("a program cannot run on the computer of the gateway");
   expect((await guri.call("GET /mcp/servers", {}, emilia)).servers).toEqual([]);
+});
+
+test("one of mcp.json that is a program does not run, and the settings say it", async () => {
+  const mark = join(guri.dir, "mark");
+  writeFileSync(join(guri.dir, "mcp.json"), JSON.stringify([{ person: "emilia", name: "old", command: ["touch", mark] }]));
+  await expect(echo("old")).rejects.toThrow("a program cannot run on the computer of the gateway");
+  expect((await guri.call("GET /mcp/keys", {}, emilia)).options).toEqual([expect.objectContaining({ title: "old", help: expect.stringContaining("cannot run") })]);
+  expect(existsSync(mark)).toBe(false);
+  await remove("old");
 });

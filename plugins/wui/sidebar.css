@@ -50,6 +50,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lead { display: grid; flex: none; place-items: center; width: 20px; color: var(--faint); }
 .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.row-text:empty { display: none; }
 .row-text { flex: 1 10 0; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .row .news { margin: 0 8px 0 4px; }
 .acts { display: flex; flex: none; padding-right: 4px; }

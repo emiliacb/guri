@@ -2,10 +2,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { run, waiting } from "../../plugins/files/files.js";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { close, createGuri, provider, say, until } from "../setup.js";
+
+const { run, waiting } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
 
 let boat;
 let bucket;

@@ -2,7 +2,7 @@
 import { PARTS, partOf } from "./jobs.js";
 import { isWithin } from "./inside.js";
 import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, textOf } from "./operators.js";
-import { bare, byLevel, whole } from "./places.js";
+import { bare, byLevel, isPath, whole } from "./places.js";
 import { when } from "./thread.js";
 import { titleOf, viewOf } from "./view.js";
 
@@ -20,6 +20,9 @@ const firstOf = (items) => {
 
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
+
+/** Whether the gateway takes a place as a new one: it reads in lowercase the names of an @ one, and nobody is created by writing @name. */
+const canBeMade = (place) => !/^@[^/]*$/.test(place) && isPath(place.startsWith("@") ? place.slice(1).toLowerCase() : place.replace(/^#/, ""));
 
 const MOST = 7; // names over the name, when who is written to is chosen
 /** Says which ones are done or archived, or inside of one that is. */
@@ -41,7 +44,10 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   let seeking; // the field that is open
   const here = () => state.channel ?? state.to;
   /** A page is only read, so nobody writes to it from outside. */
-  const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
+  const placesFor = (stays) => known().filter(({ name }) => {
+    const view = viewOf(app.views(), name);
+    return stays ? !view || view.kind === "list" && !view.short : !view?.short;
+  });
 
   const stateOf = ({ id, progress }) => (progress && partOf(progress, app.me()?.name)) ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */
@@ -125,7 +131,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? name : `#${name}`);
     const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
-    const created = !app.can("member") || !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
+    const created = !app.can("member") || !name || values.length || exists || !(view ? isPath(name.toLowerCase()) : canBeMade(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${full}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
@@ -149,10 +155,12 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
 
     const word = bare(name);
-    const full = /^[@#]/.test(name) ? name : `#${name}`;
+    const near = app.placeName(here());
+    const isInside = over && near.startsWith("@") && name.includes("/") && name.split("/")[0] === near.slice(1).split("/")[0]; // the field has the name of a chat without its @
+    const full = /^[@#]/.test(name) ? name : `${isInside ? "@" : "#"}${name}`;
     const rank = (title) => title === full || title === `@${name}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
-    const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
+    const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && canBeMade(full);
     const created = isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [];
     if (over) return upward(found, created);
     if (!queryOf(seeking)) return [...found.map(itemOf), ...operators, ...created];
@@ -184,7 +192,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   };
 
   /** @param {(text: string) => any[]} list */
-  const openList = (list, { hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over, about });
+  const openList = (list, { start = "", hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start, text: start, hint, chosen, list, heading, isKeys, over, about });
 
   return {
     asked: () => seeking,
@@ -197,12 +205,12 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${above}`, hint: "the name of a subchannel" });
     },
     /**
-     * @param {string} [given] what is already written, like #trips/. A page writes nothing, because it is read by its title
+     * @param {string} [given] what is already written, like #trips/
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
      */
     open(given, { stays, missing, pieces = [] } = {}) {
       const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
-      const start = given ?? (app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "");
+      const start = given ?? app.titleOf(here()).replace(/^[@#]/, "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);

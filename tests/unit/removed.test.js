@@ -88,3 +88,31 @@ test("their routines do not run, and somebody new with their name does not see t
   await routine("hers", "ana");
   expect(await mine("ana")).toEqual(["hers"]);
 });
+
+test("who gets their name sees nothing of their private conversations, and the other person of one still does", async () => {
+  guri = createGuri();
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  provider.answers.push("about the key", "noted", "for the new one");
+  const old = write("the key of ana is under the mat", "@guri", "ana");
+  write("see you, key", "@emilia", "ana");
+  await settle(guri);
+  guri.create("guri/ana/secret", "ana", "ana", "find the key");
+  await settle(guri);
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  expect(() => guri.send("what is this?", { channel: "@guri", author: "ana", quote: old.id })).toThrow("there is no message with that id");
+  const texts = async (person) => (await guri.call("GET /messages", {}, { person })).map(({ content }) => content.text);
+  const found = async (person) => (await guri.call("GET /search", { q: "from:ana key" }, { person })).flatMap(({ items }) => items.map(({ title }) => title));
+  expect((await texts("ana")).join()).not.toContain("key");
+  expect((await guri.call("GET /messages", { q: "key" }, { person: "ana" }))).toEqual([]);
+  expect(await found("ana")).toEqual([]);
+  expect((await guri.call("GET /channels", {}, { person: "ana" })).map(({ name }) => name)).not.toContain("@guri/secret");
+  expect(await texts("emilia")).toContain("see you, key");
+  expect(await found("emilia")).toContain("see you, key");
+
+  write("what do you know?", "@guri", "ana");
+  await settle(guri);
+  expect(JSON.stringify(provider.requests.at(-1).messages)).not.toContain("under the mat");
+  expect(await texts("ana")).toContain("for the new one");
+});

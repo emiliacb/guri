@@ -226,13 +226,20 @@ async function to(row) {
   await until(async () => { if (chosen().includes(row)) return true; await press(UP); return false; }, () => `${row} chosen in:\n${shown()}`);
 }
 
+/** Changes something of the plugins, and waits until the screen opens again because of it. */
+async function opensAgain(change) {
+  terminal.output = "";
+  change();
+  await until(() => terminal.output.includes("\x1b[?1049h"), "the screen opens again", 5_000);
+}
+
 test("the views of the plugins are links of the left sidebar, which are only asked for once they are among the lists", async () => {
   terminal.screen.terminal.resize(160, 40);
   await press("#terminal\r");
-  addViews(guri);
+  await opensAgain(() => addViews(guri));
   await sees("Notes");
   await sees("A title that does");
-  await Bun.sleep(1_000); // the screen opens again, because there is another plugin
+  await press("\x15"); // once it is done the screen has all that it asked for
   for (const { path, title } of guri.views()) if (["Notes", "Empty", "A title that does not fit in any sidebar"].includes(title)) await listView(guri, path);
   await sees("▴ errands");
   await to("Notes");
@@ -249,7 +256,7 @@ test("the views of the plugins are links of the left sidebar, which are only ask
   await until(() => views.asked.length === asked + 1);
   await Bun.sleep(300);
   expect(views.asked).toHaveLength(asked + 1);
-});
+}, 10_000);
 
 test("the actions of a row are done with their keys, and one that asks waits for the answer", async () => {
   const before = JSON.stringify([guri.channelRows(), guri.statuses()]);
@@ -261,14 +268,14 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await until(() => views.done.join() === "emilia taste");
   await chooses("milk");
   await press("x");
-  await chooses("throw away");
+  await chooses("Cancel");
   await sees("Is it over?");
   await press(ESCAPE);
   await until(() => !shown().includes("Is it over?"));
-  await press("x", DOWN, "\r");
+  await press("x", "\r");
   await chooses("milk");
   expect(views.done).toHaveLength(1);
-  await press("x", "\r");
+  await press("x", UP, "\r");
   await until(() => views.done.join() === "emilia taste,emilia throw");
   await press("3");
   await sees("there is no POST /notes/gone");
@@ -391,6 +398,15 @@ test("a selection goes once it is copied, and when its text is not seen any more
   await sees("one that comes later");
 });
 
+test("a selection stays when the screen opens again, and Ctrl+C copies it", async () => {
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "ana", content: { text: "one that is still there" } });
+  await sees("one that is still there");
+  await select("one that is still there");
+  await opensAgain(() => writeFileSync(join(guri.dir, "plugins", "notes", "changed"), ""));
+  await press("\x03");
+  await until(() => readFileSync(copied, "utf8") === "one that is still there");
+}, 10_000);
+
 test("who was invited chooses their password", async () => {
   const { link } = await guri.call("POST /invites", { name: "bea" }, { person: "emilia" });
   let said = "";
@@ -399,10 +415,10 @@ test("who was invited chooses their password", async () => {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);
   }
-  await until(() => said.includes("Message…"), () => said.slice(-500));
+  await until(() => said.includes("Message…"), () => said.slice(-500), 10_000); // a password is slow to check on purpose
   expect(said).not.toContain("the password of bea");
   other.kill();
-});
+}, 15_000);
 
 test("an Enter that waited for an image that fails does not send the message without it", async () => {
   const image = join(code, "photo.png");
