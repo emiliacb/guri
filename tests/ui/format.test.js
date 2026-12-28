@@ -168,14 +168,21 @@ test("the arrows go through the bar of a page, and Escape goes back to what is w
   expect(errors).toEqual([]);
 });
 
-test("on a phone all of them are over the keyboard, and the keys stay in the field", async () => {
+test("on a phone all of them are over the title of the page and stay there, and the keys stay in the field", async () => {
   await click(".turns button", "Cancel");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 500, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await mode("Live preview").catch(() => {});
   await value('document.querySelector(".writer > .rubric").focus()');
   await has(".page-bar");
-  await until(async () => (await boxOf(".page-bar")).bottom === 500, "it is over the keyboard");
+  const page = (top) => value(`document.querySelector(".of-pages").scrollTop = ${top}`);
+  await page(0);
+  await until(async () => (await boxOf(".page-bar")).bottom <= (await boxOf(".wiki h1")).top, "it is over the title");
+  const { top } = await boxOf(".page-bar");
+  expect(top).toBeGreaterThanOrEqual((await boxOf(".turns .mode")).bottom);
+  await page(300);
+  await until(async () => (await boxOf(".wiki h1")).bottom < top, "the page scrolls");
+  expect((await boxOf(".page-bar")).top).toBe(top);
   const reach = async (bar) => {
     for (const name of ["Italic", "Link"]) expect((await boxOf(`${bar} [aria-label=${name}]`)).right).toBeLessThanOrEqual(390);
     await click(`${bar} [aria-label="Preview of a link"]`);

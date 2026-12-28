@@ -128,7 +128,7 @@ const rowOf = (app, { id, bot, by, from, name, size, at, place, conversation, is
 
 const countOf = (count) => `${count} ${count === 1 ? "file" : "files"}`;
 const folderRow = ({ id }, title, inside, count) => ({
-  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", "", count ? countOf(count) : "Empty"],
+  id: `folder ${id}`, title, folds: true, inside, icon: "folder", facts: ["", "", count ? countOf(count) : "Empty"], drop: { path: "POST /files/:id/move", input: { into: id }, as: "id" },
   actions: [
     { title: "new folder inside", path: "POST /files/folders", input: { inside: id }, key: "n", fields: [{ name: "name", title: "New folder" }] },
     { title: "rename", path: "PATCH /files/folders/:id", input: { id }, key: "r", fields: [{ name: "name", title: "Folder", value: title }] },
@@ -171,17 +171,17 @@ export async function list(_, who) {
   };
 }
 
-/** POST /files/:id/move, to a folder by its path. It moves only for who moves it. */
-export const move = change(async ({ id, folder = "" }, who) => {
+/** POST /files/:id/move, to a folder by its path, or `into` one by its id. It moves only for who moves it. */
+export const move = change(async ({ id, folder = "", into }, who) => {
   const found = (await placesOf(who)).files.find((one) => one.id === Number(id));
   if (!found) throw missing();
   const names = String(folder).split("/").filter((one) => one.trim()).map(nameOf);
-  if (!names.length) {
+  if (into === undefined && !names.length) {
     if (found.isMoved) await who.call("own/drop", { channel: found.channel, id: found.message });
     return {};
   }
-  let to = await homeOf(who);
-  for (const name of names) to = (await who.call("own/open", { name, inside: to })).id;
+  let to = into === undefined ? await homeOf(who) : (await folderFor(into, who)).folder.id;
+  if (into === undefined) for (const name of names) to = (await who.call("own/open", { name, inside: to })).id;
   if (found.isMoved) await who.call("own/move", { channel: found.channel, id: found.message, to });
   else await who.call("own/put", { channel: to, text: found.name, data: { file: found.file } });
   return {};

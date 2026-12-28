@@ -39,3 +39,12 @@ test("there is an empty line around each part with a title of its own, and aroun
   const drawn = sidebarRows({ groups, rows: groups.flatMap(({ heads }) => heads), current: -1, chosen: -1, held: false }, "left", HEIGHT, 40, { small: {}, colorOf: () => undefined, place: {}, rowsOf: () => undefined, adds: () => undefined, does: () => ({}), only() {}, seek() {}, grow() {}, home() {} });
   expect(drawn.map((row) => Bun.stripANSI(textOf(row)).match(/\w+/)?.[0] ?? "").slice(2, 10)).toEqual(["Board", "", "Wiki", "", "Favorites", "", "Notes", "Files"]);
 });
+
+test("each link has the sign of its icon, one cell wide, and a title of a list has none", () => {
+  const groups = [["Board", "board"], ["Wiki", "book"], ["Routines", "clock"], ["Files", "link"], ["Mine", "rocket"], ["Channels", "hash", true]].map(([title, icon, titled = false]) => ({
+    ids: [title], front: title, heads: [{ id: `part ${title}`, of: title, title, icon }], titled, folded: true, note: "", rows: [],
+  }));
+  const drawn = sidebarRows({ groups, rows: groups.flatMap(({ heads }) => heads), current: -1, chosen: -1, held: false }, "left", HEIGHT, 40, { small: {}, colorOf: () => undefined, place: {}, rowsOf: () => undefined, adds: () => undefined, does: () => ({}), only() {}, seek() {}, grow() {}, home() {} }).map((row) => Bun.stripANSI(textOf(row)));
+  expect(drawn.map((row) => row.replace("│", "").trim()).filter(Boolean)).toEqual(["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "· Mine", "Channels"]);
+  for (const row of drawn) expect(Bun.stringWidth(row)).toBe(40);
+});
