@@ -68,6 +68,17 @@ export function createWriter(on) {
     } catch ({ message }) { on.fail(`pages can only be read here: ${message}`); }
   }
 
+  /** In a page that is scrolled the cursor goes to the first line that is seen, and not to its start. */
+  function placeWhereRead(root, editor) {
+    const page = root.closest(".page");
+    if (!page?.scrollTop) return;
+    const from = page.getBoundingClientRect().top + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0);
+    const at = [...root.querySelectorAll(":scope > div > div")].findIndex((line) => line.getBoundingClientRect().top >= from);
+    if (at < 0) return;
+    const end = editor.note.byteOf({ line: at, at: editor.note.lines[at].text.length });
+    editor.select(end, end);
+  }
+
   /** Until it had the keys there is no cursor, so what is given goes to the end. */
   function placeCursor() {
     if (now.hadKeys) return;
@@ -128,7 +139,17 @@ export function createWriter(on) {
       drawCopies(now);
     },
     completes: () => true,
-    start: () => queueMicrotask(() => now?.root.focus({ preventScroll: true })), // what calls it shows the field right after, and what is hidden takes no keys
+    start: () => queueMicrotask(() => { // what calls it shows the field right after, and what is hidden takes no keys
+      if (!now) return;
+      const { hadKeys, root, editor } = now;
+      root.focus({ preventScroll: true });
+      if (!hadKeys && editor) placeWhereRead(root, editor);
+    }),
+    replace(from, to, text) {
+      const written = now.editor.note.text.replace(/\r\n?/g, "\n");
+      const byte = (at) => new TextEncoder().encode(written.slice(0, at)).length;
+      now.editor.replace(byte(from), byte(to), text);
+    },
     /** Gives the keys back, with what was selected. */
     focus() {
       if (!now?.editor || document.activeElement === now.root) return;

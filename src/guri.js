@@ -639,6 +639,9 @@ export class Guri extends Db {
     return [...inside, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
   }
 
+  /** Whether a channel is a page of a view, which its errors call by that. */
+  isPagePath = (path) => this.views().some(({ channel, kind }) => kind === "pages" && path.startsWith(`${channel}/`));
+
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
   rename(id, wanted, by) {
     this.readConfig();
@@ -648,7 +651,7 @@ export class Guri extends Db {
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
-    if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
+    if (this.exists(to) || this.agent(to)) throw new Fatal(this.isPagePath(from) ? `there is already a page called ${name}` : `there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
     try {
@@ -744,7 +747,7 @@ export class Guri extends Db {
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
     const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
-    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
+    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid ${this.isPagePath(path) ? "page" : "channel"}. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
     return path;
   }
@@ -788,7 +791,7 @@ export class Guri extends Db {
 
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
-    if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
+    if (this.exists(path)) throw new Fatal(this.isPagePath(path) ? `there is already a page called ${path.slice(path.lastIndexOf("/") + 1)}` : `#${path} already exists`, 409);
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });

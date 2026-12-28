@@ -252,7 +252,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
       const text = textOf(path, page);
       const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
+      return [{ pages, page: { ...page, about: aboutOf(page), isUnsaved: Boolean(state.half?.[text.id]), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 

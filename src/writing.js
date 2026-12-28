@@ -11,7 +11,7 @@ const versionsOf = ({ edited }) => edited.versions;
  * What a screen has to write in.
  * @typedef {{
  *   open: (text: string, marks: boolean, label: string) => void, close: () => void, show: (marks: boolean) => void, start: () => void,
- *   isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
+ *   replace: (from: number, to: number, text: string) => void, isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
  * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, `completes` says if the field offers the pages of a link itself, and `start` gives it the keys
  */
 
@@ -39,11 +39,20 @@ export function createWriting({ app, center, field, redraw }) {
     field.open(text, mode === "source", message.title);
   }
 
-  /** Somebody saved the page. What is being written stays, over the version that it had. */
+  /** Puts in the field only what is different, so the cursor stays with the words around it. */
+  function show(text) {
+    const [old, next] = [inField(field.text()), inField(text)];
+    let [from, kept] = [0, 0];
+    while (from < old.length && old[from] === next[from]) from++;
+    while (kept < Math.min(old.length, next.length) - from && old.at(-1 - kept) === next.at(-1 - kept)) kept++;
+    if (old !== next) field.replace(from, old.length - kept, next.slice(from, next.length - kept));
+  }
+
+  /** Somebody saved the page. It shows in the field, unless something is written there: that stays, over the version that it had. */
   function follow(message) {
     if (versionsOf(message) === now.seen || halfIn(message)) return;
-    if (field.text() === message.content.text) Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message) });
-    else if (!field.hasKeys()) drop();
+    Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message) });
+    show(message.content.text);
   }
 
   center.follows((message) => now?.message.id === message.id && field.isReady() && now.seen !== versionsOf(message));
