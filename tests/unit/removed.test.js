@@ -93,7 +93,7 @@ test("who gets their name sees nothing of their private conversations, and the o
   guri = createGuri();
   setSystemTime(new Date("2030-01-01T08:00Z"));
   provider.answers.push("about the key", "noted", "for the new one");
-  write("the key of ana is under the mat", "@guri", "ana");
+  const old = write("the key of ana is under the mat", "@guri", "ana");
   write("see you, key", "@emilia", "ana");
   await settle(guri);
   guri.create("guri/ana/secret", "ana", "ana", "find the key");
@@ -101,6 +101,7 @@ test("who gets their name sees nothing of their private conversations, and the o
   setSystemTime(new Date("2030-01-01T08:10Z"));
   guri.sessions.remove("ana", "emilia");
   await join("ana");
+  expect(() => guri.send("what is this?", { channel: "@guri", author: "ana", quote: old.id })).toThrow("there is no message with that id");
   const texts = async (person) => (await guri.call("GET /messages", {}, { person })).map(({ content }) => content.text);
   const found = async (person) => (await guri.call("GET /search", { q: "from:ana key" }, { person })).flatMap(({ items }) => items.map(({ title }) => title));
   expect((await texts("ana")).join()).not.toContain("key");
