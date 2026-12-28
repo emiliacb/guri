@@ -39,12 +39,12 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await slowly(0.05);
   await clickNow(button("left"));
   await until(async () => await at("#left") < -20, "it leaves");
-  expect(await at("#conversation")).toBe(0);
+  expect(await at("#conversation")).toBe(8); // the frame
   await value('(() => { const [moving] = document.querySelector("#left").getAnimations(); moving.pause(); return moving.ready.then(() => 1); })()');
   const halfway = await at("#left");
   await clickNow(button("left"));
   await until(() => value('!document.querySelector("#left").inert'), "it comes back");
-  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway, 0);
+  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway - 8, 0);
   await clickNow(button("left"));
   await until(() => value('document.querySelector("#left").inert'), "it leaves again");
   expect(await value('document.querySelector("#left").contains(document.elementFromPoint(5, 300))')).toBe(false);
@@ -52,7 +52,7 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await gone("#left");
   await click(button("left"));
   await still();
-  expect(await at("#left")).toBe(0);
+  expect(await at("#left")).toBe(8);
 });
 
 test("what is between the sidebars goes along with them, without being laid out again while it moves", async () => {
@@ -187,53 +187,71 @@ test("with less motion a new channel only fades, and with the keys it is there a
   expect(await moved()).toEqual([]);
 });
 
-/** How Search is now: how long it takes, how much of it is seen, how wide its box is of what it will be, and whether what is in it moved. */
-const search = () => value(`(() => {
-  const one = document.querySelector(".places");
-  const [style, box] = [getComputedStyle(one), getComputedStyle(one, "::before")];
-  return { lasts: parseFloat(box.transitionDuration), seen: one.checkVisibility() ? Number(style.opacity) : 0, wide: new DOMMatrix(box.transform).a, moved: style.transform !== "none" };
+/** The box of Search, with its width and its height: how it is now, or at that part of the time that it takes to open or to close, where it stays. */
+const search = (part) => value(`(() => {
+  const box = document.querySelector(".search");
+  const moves = box.getAnimations().find((one) => one.transitionProperty === "--open");
+  if (${part} !== undefined) for (const one of box.getAnimations()) { one.pause(); one.currentTime = one.effect.getTiming().duration * ${part}; }
+  const { width, height, right } = box.getBoundingClientRect();
+  return { size: [width, height], right: Math.round(right), lasts: moves?.effect.getTiming().duration };
 })()`);
+const goesOn = () => value('document.querySelector(".search").getAnimations().forEach((one) => one.play())');
+const isBetween = (now, field, panel, least = 0) => now.size.every((size, i) => size > field.size[i] + least * (panel.size[i] - field.size[i]) && size < panel.size[i] - least * (panel.size[i] - field.size[i]));
 const command = async (key, code, modifiers = 0) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, modifiers }); };
 const openSearch = { mouse: () => clickNow("#header .find"), keys: () => command("k", 75, 4) };
 const escape = () => command("Escape", 27);
 
-for (const [how, opens] of [["mouse", 0.18], ["keys", 0.12]]) test(`Search grows out of its field with the ${how}, has the letters that are typed at once, and turns around halfway`, async () => {
+for (const how of ["mouse", "keys"]) test(`the field of Search grows from its place with the ${how}, has the letters that are typed at once, and turns around halfway`, async () => {
   await still();
-  await slowly(0.05);
+  const field = await search();
+  await value('void (window.field = document.querySelector(".search input"))');
   await openSearch[how]();
   await cdp("Input.insertText", { text: "sal" });
-  await until(async () => (await search()).seen > 0.2, "it is seen");
-  const opening = await search();
-  expect(opening).toMatchObject({ lasts: opens, moved: false });
-  expect([opening.seen < 1, opening.wide > 0.94, opening.wide < 1]).toEqual([true, true, true]);
-  expect(await value('document.querySelector(".places input").value')).toBe("sal");
+  await has(".search .option", "sales");
+  await still();
+  const panel = await search();
+  expect(await value('[document.activeElement === window.field, window.field.value, window.field.ariaExpanded]')).toEqual([true, "sal", "true"]);
+  expect([panel.right, panel.size[0]]).toEqual([field.right, 520]);
+
+  await slowly(0.1); // so a slow computer sees it too
   await escape();
-  await until(async () => (await search()).lasts === 0.08, "it closes"); // Escape is a key
-  const closing = await search();
-  expect(closing.wide).toBeGreaterThanOrEqual(opening.wide - 0.01); // from where it was
-  expect(closing.wide).toBeLessThan(1);
+  await until(async () => (await search()).lasts === 160, "it closes");
+  const closing = await search(0.5);
+  expect([isBetween(closing, field, panel, 0.15), closing.right]).toEqual([true, field.right]);
+  expect(await value('getComputedStyle(document.querySelector(".search .options")).pointerEvents')).toBe("none"); // the second click of a double one does nothing
   await openSearch[how]();
-  await until(async () => (await search()).lasts === opens, "it opens again");
-  const again = await search();
-  expect([again.seen > 0, again.seen < 1]).toEqual([true, true]);
+  await until(async () => (await search()).lasts > 160, "it opens again");
+  const again = await search(0);
+  expect(again.size.map(Math.round)).toEqual(closing.size.map(Math.round)); // from where it was
   await slowly(1);
-  await until(async () => (await search()).seen === 1, "it is open");
-  await slowly(0.05);
+  await goesOn();
+  await until(async () => !(await search()).lasts, "it is open again");
   await clickNow("#thread");
-  await until(async () => (await search()).lasts === 0.12, "it closes with the mouse");
+  await gone(".places");
+  expect(await search()).toEqual(field);
+  expect(await value('[document.querySelector(".search input") === window.field, window.field.value, window.field.ariaExpanded]')).toEqual([true, "", "false"]);
+});
+
+test("at half of the time to open, Search is between its field and its panel", async () => {
+  const field = await search();
+  await slowly(0.1);
+  await openSearch.keys();
+  await until(async () => (await search()).lasts === 240, "it opens");
+  const opening = await search(0.5);
   await slowly(1);
+  await goesOn();
+  await still();
+  expect([isBetween(opening, field, await search(), 0.15), opening.right]).toEqual([true, field.right]);
+  await escape();
   await gone(".places");
 });
 
 test("with less motion Search only fades", async () => {
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await still();
-  await slowly(0.05);
   await openSearch.keys();
-  await until(async () => (await search()).seen > 0, "it is seen");
-  const { seen, wide } = await search();
-  expect([seen < 1, wide]).toEqual([true, 1]);
-  await slowly(1);
+  await has(".search .option", "sales");
+  expect((await search()).size[0]).toBe(520);
   await cdp("Emulation.setEmulatedMedia", { features: [] });
   await escape();
   await gone(".places");

@@ -134,8 +134,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? storedAs(name) : `#${name}`);
     const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => fold(one.name) === fold(full));
-    const created = !app.can("member") || !name || values.length || exists || !(view ? isPath(name) : canBeMade(full)) ? []
-      : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
+    const created = !app.can("member") || !name || values.length || exists || !(view ? view.paths && isPath(name) : canBeMade(full)) ? []
+      : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(view.paths.create, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${foundAs(full)}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
   }
@@ -208,6 +208,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const above = app.placeName(id);
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(lookedFor(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
+    },
+    /** Where what is written runs, over the button of the computer. */
+    openHosts() {
+      const all = app.hosts(here()).map((one) => ({ ...one, title: one.short, help: "" }));
+      const start = app.computer().value;
+      openList((text) => {
+        const found = text === start ? all : all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
+        return found.length ? found : [NOBODY];
+      }, { over: "host", start, heading: "Where it runs", hint: "Where it runs", about: [...all.map(({ about }) => about), ...app.computer().lines].filter(Boolean).join("\n"), chosen: Math.max(0, all.findIndex(({ checked }) => checked)) });
     },
     /**
      * @param {string} [given] what is already written, like #trips/

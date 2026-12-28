@@ -1,0 +1,11 @@
+[Unit]
+Description=The address where the agents ask for names, and the way to out.py
+After=guri-firewall.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'ip link add gd type dummy 2>/dev/null || true; ip address replace 10.213.255.254/32 dev gd; ip link set gd up; ip rule add fwmark 1 lookup 100; ip route replace local 0.0.0.0/0 dev lo table 100'
+
+[Install]
+WantedBy=multi-user.target

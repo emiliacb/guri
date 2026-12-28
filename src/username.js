@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { changeConfig, writeConfig, writeWhole } from "./config.js";
+import { writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { nameOf } from "./named.js";
 import { fold } from "./places.js";
@@ -16,7 +16,7 @@ import { userName } from "./who.js";
 
 const STEPS_MS = 10_000; // for the steps on their way to end. One that does not is done again when the gateway opens
 const orderOf = (dir) => join(dir, "renaming.json");
-const PEOPLE = [(config) => config.roles, (config) => config.talks, (config) => config.sidebars, (config) => config.shortcuts?.people];
+const PEOPLE = [(config) => config.roles, (config) => config.talks, (config) => config.sidebars, (config) => config.colors, (config) => config.shortcuts?.people];
 
 /** Throws if somebody new cannot have a user name. */
 export function checkUserName(db, name) {
@@ -34,9 +34,12 @@ function pathOf(path, from, to, agents) {
 }
 
 /** Without what config.json has for a name that nobody has, which would be of who gets it. */
-function forget(config, name) {
+function forget(config, name, agents) {
   for (const of of PEOPLE) delete of(config)?.[name];
-  config.channels = Object.fromEntries(Object.entries(config.channels ?? {}).filter(([path, own]) => own?.only !== name && !path.split("/", 2).includes(name)));
+  config.channels = Object.fromEntries(Object.entries(config.channels ?? {}).filter(([path]) => pathOf(path, name, "", agents) === path).map(([path, own]) => {
+    const { only, ...rest } = own ?? {};
+    return [path, only === name ? rest : own]; // it stays private, and nobody's
+  }));
 }
 
 function renameIn(config, from, to, agents) {
@@ -50,7 +53,8 @@ function renameIn(config, from, to, agents) {
 }
 
 function renameRows(db, from, to, agents) {
-  const entry = JSON.stringify({ at: Date.now(), by: from, was: { name: from } });
+  const [{ channels }] = db.sql("SELECT coalesce(max(id), 0) AS channels FROM channels"); // a goal that a channel was made with has no time
+  const entry = JSON.stringify({ at: Date.now(), by: from, was: { name: from }, channels });
   db.sql("UPDATE agents SET name = ?, log = jsonb_insert(coalesce(log, '[]'), '$[#]', jsonb(?)) WHERE name = ?", to, entry, from); // the messages, the sessions and what they have seen follow it
   db.sql("UPDATE agents SET creator = ? WHERE creator = ?", to, from);
   for (const { id, path } of db.sql("SELECT id, path FROM channels")) {
@@ -89,6 +93,7 @@ export function finishRenaming(db, dir) {
         const all = JSON.parse(text);
         if (name === "bridges.json") write(name, JSON.stringify({ ...all, links: all.links?.map((link) => link.person === from ? { ...link, person: to } : link) }, null, 2));
         else {
+          forget(all, to, agents);
           renameIn(all, from, to, agents);
           writeConfig(join(dir, name), all, text);
         }
@@ -112,7 +117,6 @@ export const usernamePaths = (guri) => ({
       const name = nameOf(written);
       if (name === person) throw new Fatal(`you are ${userName(name)} already`, 409);
       checkUserName(guri, name);
-      changeConfig(guri, (config) => forget(config, name));
       writeWhole(orderOf(guri.dir), JSON.stringify({ from: person, to: name }), 0o600);
       void Promise.all([Promise.race([guri.stop(), Bun.sleep(STEPS_MS)]), Bun.sleep(ANSWER_MS)]).then(() => guri.restart());
       return { text: `You are ${userName(name)} as soon as guri opens again, in a moment.` };

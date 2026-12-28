@@ -1,0 +1,18 @@
+[Unit]
+Description=What the gateway asks, one connection for each thing
+Requires=guri-firewall.service guri-network.service
+Wants=guri-out.service
+After=guri-firewall.service guri-network.service guri-out.service
+RequiresMountsFor=/srv/homes
+# The ones that every socket has make it start before what it waits for here.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=vsock::1024
+Accept=yes
+MaxConnections=1024
+
+[Install]
+WantedBy=multi-user.target

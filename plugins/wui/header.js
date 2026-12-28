@@ -1,11 +1,10 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, pictureIn, renameOf, renamesHere, shownPlace } from "/ui.js";
+import { channelText, headOf, pictureIn, renameOf, renamesHere, shownPlace, wayTo } from "/ui.js";
 import { avatar, pictured } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { signs } from "./shortcuts.js";
 import { newsDot } from "./news.js";
 import { ON_ITS_SIDE } from "./phone.js";
 
@@ -17,10 +16,11 @@ const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
+ * @param {any} options.search what createSearch() gives
  * @param {HTMLElement[]} options.presses the ones of what is in the center
- * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, redraw: () => void }} options.on
  */
-export function createHeader({ header, goal, app, navigation, presses, on }) {
+export function createHeader({ header, goal, app, navigation, search, presses, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
@@ -30,15 +30,12 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   });
   const more = named(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it");
   more.classList.add("more");
-  const find = named(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
-  find.classList.add("short");
-  const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const naming = createNaming(on.redraw);
   const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
-  header.append(sides[0].press, title, about, ...presses, field, element("div", "joined", find, sides[1].press));
+  header.append(sides[0].press, title, about, ...presses, element("div", "joined", search.node, sides[1].press));
   /** Beside the name, or in a narrow page with the buttons at the end. */
-  const putMore = () => (NARROW.matches ? find : title).after(more);
+  const putMore = () => (NARROW.matches ? search.node : title).after(more);
   NARROW.addEventListener("change", putMore);
   putMore();
 
@@ -54,8 +51,8 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
       const slash = i ? [element("span", "slash", "/")] : [];
       const inside = [sign, element("span", "said", text)];
       if (i < parts.length - 1) {
-        const place = app.places().find((one) => one.name === path);
-        return [...slash, place ? Object.assign(button("up", "part up", ...inside), { title: said, channel: place.id }) : Object.assign(element("span", "part", ...inside), { title: said })];
+        const { channel, view } = wayTo(app, path);
+        return [...slash, channel || view ? Object.assign(button("up", "part up", ...inside), { title: said, channel, view }) : Object.assign(element("span", "part", ...inside), { title: said })];
       }
       if (renaming) return [...slash, element("span", "part last renaming", sign, retype(renaming))];
       return [...slash, Object.assign(renames ? button("rename", "part last", ...inside) : element("span", "part last", ...inside), { title: said })];
@@ -83,7 +80,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
     nodes.forEach((node, i) => {
       const old = title.children[i];
       if (!old) title.append(node);
-      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.act !== node.act) old.replaceWith(node);
+      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.view !== node.view || old.act !== node.act) old.replaceWith(node);
     });
     while (title.children.length > nodes.length) title.lastChild.remove();
   }
@@ -91,9 +88,11 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (pressed?.act === "side") on.side(pressed.where, pressed);
-    else if (pressed?.act === "up") navigation.open(pressed.channel);
+    else if (pressed?.act === "up") {
+      if (pressed.view) navigation.openView(pressed.view);
+      else navigation.open(pressed.channel);
+    }
     else if (pressed?.act === "rename") rename(state.channel);
-    else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
 
@@ -105,8 +104,6 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   });
 
   return {
-    /** The one of the search that is seen, if there is one. */
-    find: () => [field, find].find((one) => one.offsetWidth),
     rename,
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
@@ -121,7 +118,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
-      field.lastElementChild.textContent = signs(navigation.shortcuts.hintsOf("Anywhere", "search")[0].text.split(" ")[0]);
+      search.hint();
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, text } of sides) {

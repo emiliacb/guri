@@ -207,6 +207,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
  *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
  *     credential?: { env: string, base: string, upstream: string, header: string, format: string, paths: string[] } } }} Whole
+ * Where nono runs, a program with something of `hide` in its `env` needs `credential`, or the turn ends.
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -222,7 +223,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, agents?: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, agents?: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, colors?: Record<string, { start: string, end: string, accent: string }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -260,11 +261,14 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
- * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
+ * @property {string} [plus] its title in the + of the field, for a route that a person can reach. The channel on their screen comes in `channel`, and the text that it returns is written where they write
+ * @property {string} [shortcut] for one with `plus`: its keys, like main+shift+u, where main is the main key of each person
+ * @property {string} [icon] for a view, or one with `plus`: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {ViewAction[]} [adds] for a view: what the menu of its part makes, and a button over a list, like a new folder
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
  * @property {string} [short] for a view: the path that gives a few rows of it, as a list, for a sidebar. A list and the pages are their own
+ * @property {{ list: string, create: string, save: string, delete: string, mark: string, verify: string }} [paths] for a view of the kind pages, which needs them: what the screens ask for its pages, each one with the input and the answer of the ones of the plugin wiki
  * @property {boolean} [chats] it shows the chats, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
  * @property {string} [in] for a view: the word of its operator, like wiki in in:wiki. With it a search has only what the path `<view>/search` finds, which gets no words to list all of it, and it is put already while the view is open
@@ -274,7 +278,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
  * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. A board with `filters` lets each person choose which cards they see and in what order: `chosen` is what they chose, as filters.js says it, `path` keeps what they change of it, and each card says its `last` activity and whether it `needs` them. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], lists?: { title: string, folds?: boolean, rows: { channel: number, title: string, text?: string, at?: number }[] }[], last?: number, page?: Page }} View
+ * @typedef {{ kind?: "list", title?: string, about?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], start?: PageList[], lists?: PageList[], last?: number, page?: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
@@ -286,8 +290,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * agents and the browsers of people reach it, and without one only the gateway does. When it is `full`, nothing new is written there.
  * @typedef {{ endpoint?: string, bucket?: string, access_key_id?: string, key?: string, region?: string, url?: string, full?: boolean }} Bucket
  */
+/** @typedef {{ title: string, folds?: boolean, rows: { channel: number, title: string, text?: string, at?: number }[] }} PageList some of the pages. The ones of `start` are in the center while no page is open, and the ones of `lists` below the tree */
 /** @typedef {{ channel: number, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
-/** @typedef {{ channel: number, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
+/** @typedef {{ channel: number, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what the path `save` of its view needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
  * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
@@ -447,7 +452,10 @@ export class Guri extends Db {
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
-    .map(({ path, view, kind = "list", icon, place, channel, short, adds, in: word }) => ({ path, title: view, kind, icon, place, channel, short, adds, in: word }));
+    .map(({ path, view, kind = "list", icon, place, channel, short, adds, paths, in: word }) => ({ path, title: view, kind, icon, place, channel, short, adds, paths, in: word }));
+
+  /** What the plugins put in the + of the field, for a person. */
+  additions = (person) => [...this.paths.values()].filter(({ plus, by }) => plus && this.can({ person }, by)).map(({ path, plus, icon, shortcut }) => ({ id: path, title: plus, image: icon, keys: shortcut }));
 
   // The agents and the settings
 
@@ -465,8 +473,8 @@ export class Guri extends Db {
     if (isNew) checkUserName(this, name);
     const wasTaken = isNew && this.everybody().held.has(name); // by somebody who has another one now, whose things are not theirs
     this.checkModel(model);
-    this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
-    if (wasTaken) this.sql("UPDATE agents SET log = jsonb(?) WHERE name = ?", JSON.stringify([{ at: Date.now(), by: name, was: { name: null } }]), name);
+    const log = wasTaken ? JSON.stringify([{ at: Date.now(), by: name, was: { name: null } }]) : null;
+    this.sql("INSERT INTO agents (name, model, password, creator, log) VALUES (?1, ?2, ?3, ?4, jsonb(?5)) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator, log);
     this.attention.start(name);
     if (model) this.load(name);
     this.onSettings();
@@ -958,10 +966,11 @@ export class Guri extends Db {
   take = (id, person, unread) => take(this, id, person, unread);
 }
 
-export { runProgram } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
-export { CLEAN, WORKSPACE, linesTo, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
+export { RELEASE } from "./nono.js";
+export { programsOf, underOf } from "./outside.js";
+export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };

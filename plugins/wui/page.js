@@ -1,7 +1,8 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
+import { wear } from "./palette.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
@@ -27,6 +28,7 @@ import { imageFor, openMenu } from "./menu.js";
 import { showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
+import { createSearch } from "./search.js";
 import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
@@ -171,7 +173,7 @@ function openChat(app) {
   }
 
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -327,14 +329,14 @@ function openChat(app) {
     openMenu("", [...images, [{ title: "Settings", image: "sliders", run: () => address.go("settings") }]], from, { from, close: focusField });
   }
 
+  const search = createSearch({ app, navigation, open: () => goTo(search.node, ""), close: focusField });
   const top = createHeader({
-    header, goal, app, navigation, presses: [filters.bar, sidebars.press],
+    header, goal, app, navigation, search, presses: [filters.bar, sidebars.press],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
         else sides.toggle(where);
       },
-      search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu("", id, from, from, { rename: () => top.rename(id) });
       },
@@ -344,14 +346,14 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, additions: navigation.additions, work,
     on: { place: (from) => goTo(from), host(from) {
       if (!app.computer().host) return openMenu(app.computer().lines.join("\n"), [], from, { from, side: "top", close: focusField });
       places.from(from);
       navigation.chooseHost();
-    }, attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
+    }, attach: editor.attach, send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
@@ -438,6 +440,7 @@ function openChat(app) {
     away.lastChild.hidden = app.link !== "lost";
     full?.update(of);
     paintAvatars(app);
+    if (app.me().name) wear(colorsIn(app), app.me().colors);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }
@@ -458,7 +461,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > *, [contenteditable], #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {

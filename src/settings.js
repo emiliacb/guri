@@ -11,20 +11,21 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, setAgent, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
+import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
 import { overview } from "./overview.js";
+import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
-import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, secret, text, withNow, write } from "./setting.js";
+import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
 import { shownName, userName } from "./who.js";
 
@@ -48,6 +49,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`.
  *   - color: one of the `choices` or any other, like #0b7285. It is the one of `who`, by name, to show it on them.
+ *   - palette: the three colors of the screens of who asks, as palette.js takes them. Each of its `choices` has the three, which is shown with a picture of what comes out of it. The ones in `own` are chosen one by one, and each one says its `name` there.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is. With `to`, the name of a section, there is a way to it beside the switch.
  *   - picture: the one of `who`, and its `value` only says whether there is one. The `change` takes the bytes of an image in base64, and without it the picture is only seen.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
@@ -59,7 +61,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "write" | "choice" | "color" | "switch" | "secret" | "keys" | "action" | "list" | "picture"} type
+ * @property {"text" | "write" | "choice" | "color" | "palette" | "switch" | "secret" | "keys" | "action" | "list" | "picture"} type
  * @property {string} [to]
  * @property {Option} [pair]
  * @property {boolean} [terminal] only a terminal shows it
@@ -219,6 +221,17 @@ function shortcuts(guri, { person }) {
   ];
 }
 
+function colors(guri, { person }) {
+  const value = colorsOf(guri.config, person) ?? PRESETS[0].colors;
+  return [
+    { options: [palette("colors", "Colors", undefined, {
+      value, change: change("PUT /colors"),
+      choices: PRESETS.map(({ title, colors }) => ({ title, value: colors })),
+      own: { title: "Your own", isChosen: !PRESETS.some(({ colors }) => isPalette(colors, value)), parts: PARTS },
+    })] },
+  ];
+}
+
 function sidebars(guri, { person }) {
   const parts = sidePartsOf(guri.views());
   const { places } = sidebarsOf(guri.config, person);
@@ -312,6 +325,7 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", by: "member", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", by: "member", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
+  { name: "colors", title: "Colors", help: "The colors of the page, the same in all your browsers, by day and by night", part: "You", by: "guest", groups: colors },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", by: "guest", groups: sidebars },
   { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", by: "member", live: 5_000, groups: overview },
   { name: "team", title: "Team", help: "The agents and the people who are here", part: "This guri", by: "member", groups: team },
@@ -381,7 +395,7 @@ export const settingsPaths = (guri) => ({
   ...arrangingPaths(guri),
   ...pluginSettingsPaths(guri),
   "GET /settings": {
-    by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
+    by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },
@@ -406,6 +420,10 @@ export const settingsPaths = (guri) => ({
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
+  },
+  "PUT /colors": {
+    by: "guest", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that your page is made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
+    run({ start, end, accent }, { person }) { setColors(guri, person, { start, end, accent }); },
   },
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {

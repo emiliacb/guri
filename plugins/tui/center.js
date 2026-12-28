@@ -291,12 +291,12 @@ function pageLines(view, width, on) {
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
-    ...(body?.text && !writing ? [{ rows: [...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
     ...chats.map((chat) => chatLine(chat, width, on)),
     ...(chats.length ? [{ rows: [""] }] : []),
     ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
+    ...(body?.text && !writing ? [{ rows: ["", ...says.map((one, i) => i === says.length - 1 ? rowOf(one, "  ", { text: paint(4, "Verify"), run: () => on.run("text", "v") }) : rowOf(one)), ""] }] : []),
   ];
 }
 
@@ -396,7 +396,7 @@ export function centerRows(view, width, height, on) {
       ...(view.note ? filters?.on ? emptyLines(view.note, width, on) : said(view, width) : boardLines(view, width, on)),
     ],
     pages: () => [],
-    places: () => [...said(view, width), ...view.adds.map(({ title }) => ({ index: ADDS, rows: [rowOf(" ", { text: paint(on.chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => on.run(ADDS) })] }))],
+    places: () => [...(view.start ? [{ rows: [paint(1, fit(` ${clean(view.title)}`, width - 1)), ""] }] : []), ...said(view, width), ...view.adds.map(({ title }) => ({ index: ADDS, rows: [rowOf(" ", { text: paint(on.chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => on.run(ADDS) })] })), ...(view.start?.length ? listLines(view.start, width, on) : [])],
   }[view.kind]();
   const rows = view.kind === "pages" ? titledRows(view, width, height, followed, on) : scrolled(lines, height, followed, on.place);
   return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];

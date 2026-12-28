@@ -1,14 +1,14 @@
 /**
- * What `guri join <address>` does: it connects this computer to a gateway, and does what it says in a container for each agent. The gateway only
- * says the program and whose it is. The image, the program of containers and the rest are the ones of "join" in the config.json of this computer.
+ * What `guri join <address>` does: it connects this computer to a gateway, and runs the commands of its agents in a Linux machine, each one in its place. The gateway only
+ * says the command and whose it is: this computer puts its own nono around all of them, because it does not trust the gateway either. So a whole turn,
+ * whose program comes from the gateway and has to be outside of nono, does not run here.
  *
  * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
  */
 import { mkdirSync, renameSync } from "node:fs";
-import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { Fatal, loadHere, readJson, writeWhole } from "guri";
-import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
+import { Fatal, loadHere, programsOf, readJson, underOf, writeWhole } from "guri";
+import { lacks, list, nameHere, run } from "./machine.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -16,14 +16,15 @@ const REQUEST_MS = 60_000;
 const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway takes 16 MB and a character can be 6 bytes
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
-const ENDING_MS = 10_000; // for the jobs to end before their containers are turned off
+const ENDING_MS = 10_000; // for the jobs to end
 
 /** join/ui/open. @returns {Promise<() => void>} what closes it */
-export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
+export async function openComputer({ url, unix, plugins, openTerminal, print = console.log }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
-  const missing = await lacks(settingsOf({ settings }).program);
-  if (missing) throw new Error(missing);
+  const missing = lacks();
+  if (missing) throw new Error(`this computer cannot be used: ${missing}`);
+  const under = underOf({ plugins });
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
   const saved = join(dir, "token.json");
   const closed = new AbortController();
@@ -45,14 +46,14 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     const terminal = openTerminal();
     const code = await terminal.ask("The code, from the computers of your settings in guri: ");
     terminal.close();
-    const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
+    const { token } = await (await ask("/computers", { code, name: nameHere() })).json();
     mkdirSync(dir, { recursive: true });
     writeWhole(saved, JSON.stringify({ token }), 0o600);
     return token;
   }
   const token = readJson(saved).token ?? await enter();
 
-  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, settings, bot, channel, person, removed, signal, call: async () => void send() });
+  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, bot, channel, person, removed, signal, call: async (path) => path === "agent/programs" ? programsOf({ plugins }) : void send() });
   const machines = () => list(undefined, whoOf());
 
   /** Sends what the gateway does not have, one request at a time. It is also what says that this computer is here. */
@@ -64,7 +65,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       const now = events.slice(0, last < 0 ? undefined : last); // a copy, because more can be said while it goes
       const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines(), load: await loadHere() })).json();
       events = events.slice(now.length);
-      for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
+      for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed
       return events.length;
     })().catch(() => 0).then((left) => { // one that failed goes again with the next thing to say, with the next beat or when it connects
       sending = undefined;
@@ -73,7 +74,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     return sending;
   }
 
-  async function work({ job: id, isTurn, program, ...whose }) {
+  async function work({ job: id, program, ...whose }) {
     if (jobs.has(id)) return;
     const job = { stop: new AbortController(), n: 0 };
     jobs.set(id, job);
@@ -88,7 +89,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     };
     const who = whoOf(whose, job.stop.signal);
     try {
-      say({ ran: await (isTurn ? turn({ command: program.command, ran: program.ran, heard: (line) => say({ line }) }, who) : run(program, who)) });
+      say({ ran: await run({ ...program, under }, who) });
     } catch (error) {
       say({ error: { message: error.message, fatal: error instanceof Fatal } });
     }
@@ -106,7 +107,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       timer = setTimeout(() => silent.abort(new Error("the gateway went silent")), SILENT_MS);
     };
     heard();
-    print("Connected. Your agents can run in this computer while this is open.");
+    print("Connected. Your agents can run commands in this computer while this is open.");
     send();
     try {
       let rest = "";
@@ -136,8 +137,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
         renameSync(saved, `${saved}.old`);
         for (const { stop } of jobs.values()) stop.abort(error);
         await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
-        const left = await stopAll(whoOf()).then(() => "The environments of the agents here are turned off, with their files.", ({ message }) => `Turn off the environments of the agents here yourself: ${message}`);
-        return print(`This computer was disconnected in the settings of guri. ${left} To add it again, run this with a new code.`);
+        return print(`This computer was disconnected in the settings of guri. Nothing of the agents runs here now, and their files stay in ${dir}. To add it again, run this with a new code.`);
       }
       if (Date.now() - began > MAX_WAIT_MS) tries = 0;
       const wait = Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
@@ -146,7 +146,6 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     }
   }
 
-  machines(); // the ones that were on when this closed stop after their time
   const beat = setInterval(send, BEAT_MS);
   void stay().finally(() => clearInterval(beat));
   return () => {

@@ -6,7 +6,7 @@ import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
 import { openServices } from "../../src/gateway.js";
 import { Fatal, Guri } from "../../src/guri.js";
-import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, turnOffMachine, until } from "../setup.js";
 
 const SLOW = `import { appendFileSync, existsSync } from "node:fs";
 import { Fatal } from "guri";
@@ -305,6 +305,7 @@ test("an answer that takes longer than Bun waits arrives", async () => {
 
 test("when the gateway dies in the middle its programs end, and the next one asks again and answers once", async () => {
   const dir = createSlow();
+  turnOffMachine(dir);
   const open = () => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
   const enter = async () => {
     const screen = connect({ unix: join(dir, "guri.sock") });

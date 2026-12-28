@@ -1,13 +1,13 @@
 /** A turn of an agent that is a program and does all of it in its machine, with a Claude Code that is not the real one. */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
 import { heardPath } from "../../src/outside.js";
 import { openBoat, turnOn } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
-import { PASSWORD, close, createData, say, settle, until } from "../setup.js";
+import { PASSWORD, ROOT, close, createData, say, settle, until } from "../setup.js";
 
 const TOKEN = `sk-ant-oat01-${"t".repeat(40)}`;
 const { run: HEARD } = heardPath; // every guri has the same one, so what a test puts in it is taken away
@@ -81,6 +81,30 @@ end(String(args.includes("--mcp-config")));`);
   expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("what do you have?");
   close(guri);
 }, 20_000);
+
+test("where nono runs, a program that would get its key in its environment does not start", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const first = await openWith('end("it ran");');
+    const { dir } = first;
+    close(first);
+    const folder = join(dir, "plugins", "claude");
+    cpSync(join(ROOT, "plugins", "claude"), folder, { recursive: true });
+    writeFileSync(join(folder, "claude.js"), readFileSync(join(folder, "claude.js"), "utf8").replace("credential: {", "nothing: {"));
+    const guri = turnOn(boat, {}, dir);
+    await guri.unlock("emilia", PASSWORD);
+    await guri.connect("emilia", "claude-code", TOKEN);
+    const said = await say(guri, "who am I", "claude/emilia");
+    expect(said).toContain("claude would get its key where the agent can read it");
+    expect(said).not.toContain(TOKEN);
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}, 30_000);
 
 test("where the machine can, the program gets a substitute of the account, and only the proxy has the real one", async () => {
   const nono = openNono();

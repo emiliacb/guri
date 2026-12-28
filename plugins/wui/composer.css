@@ -1,7 +1,7 @@
 footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px - var(--edge)) * var(--curve)); --start: calc(var(--edge) + var(--add) / 2 - 6px); flex: none; width: var(--column); margin: 0 auto; padding: 0 0 12px; } /* how far from the border of the field its buttons are, and what is drawn of the +, where its corner ends: the name and the computer begin there too. Its buttons are as far from it above, at the side and below, and their corners, `--inside`, are the ones of the field less that much, so they are also along the curve */
 
 /* What is chosen for the next message, in a box of its own that goes behind the field, so the field keeps its corners. */
-#where { --tuck: 14px; position: relative; display: flex; align-items: center; gap: 2px; height: calc(32px + var(--tuck)); margin-bottom: calc(-1 * var(--tuck)); padding: 0 calc(var(--edge) - 1px) var(--tuck); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--corner-large) var(--corner-large) 0 0; background: var(--side); color: var(--quiet); font-size: 13px; white-space: nowrap; }
+#where { --tuck: 14px; position: relative; display: flex; align-items: center; gap: 2px; height: calc(32px + var(--tuck)); margin-bottom: calc(-1 * var(--tuck)); padding: 0 calc(var(--edge) - 1px) var(--tuck); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--corner-large) var(--corner-large) 0 0; background: var(--fill); color: var(--quiet); font-size: 13px; white-space: nowrap; }
 .chooser { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 calc(var(--start) - var(--edge)); border-radius: var(--corner-small); color: var(--read); font-weight: 500; transition: color 150ms ease; }
 .chooser > span:not(.sign) { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 .chooser > .icon, .sign { flex: none; }
@@ -41,7 +41,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #telling { gap: 6px 4px; padding: 0; }
   #telling span { flex: 1 0 100%; }
 }
-#question { overflow: clip; margin-bottom: 12px; padding: 14px; border: 1px solid var(--strong); border-radius: var(--corner-huge); background: var(--raised); box-shadow: var(--shadow); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+#question { overflow: clip; margin-bottom: 12px; padding: 14px; border: 2px solid var(--waitedge); border-radius: var(--corner-huge); background: var(--fill); box-shadow: 0 3px 10px var(--dim); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 #question header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 13px; }
 #question header span { flex: 1; }
 #question header .avatar { flex: none; }
@@ -50,12 +50,12 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 #question p { margin-top: 2px; color: var(--quiet); font-size: 14px; overflow-wrap: anywhere; }
 #question .options { display: grid; gap: 2px; max-height: min(296px, 38dvh); margin: 10px -6px 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #question .options:empty, #question .after:empty { display: none; }
-#question .option { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 7px 8px; border-radius: var(--corner); font-size: 14.5px; text-align: left; overflow-wrap: anywhere; }
+#question .option { display: flex; background: var(--fill); align-items: flex-start; gap: 11px; width: 100%; padding: 7px 8px; border-radius: var(--corner); font-size: 14.5px; text-align: left; overflow-wrap: anywhere; }
 #question .option b { display: block; font-weight: 500; line-height: 1.4; }
 #question .option small { display: block; overflow: visible; white-space: normal; color: var(--quiet); font-size: 13px; line-height: 1.35; }
 #question .number { display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin-top: 1px; border: 1px solid var(--strong); border-radius: var(--corner-mark); color: var(--quiet); font-size: 11.5px; font-weight: 500; }
-#question .option[aria-pressed="true"] { background: var(--selected); }
-#question .option[aria-pressed="true"] .number { border-color: var(--accent); background: var(--accent); color: var(--on); }
+#question .option[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--waitedge); }
+#question .option[aria-pressed="true"] .number { border-color: var(--text); background: var(--text); color: var(--fill); }
 #question .after { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 #question .after .primary { order: 1; }
 [data-by="keys"] #question .option.chosen { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -71,18 +71,18 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #question .option span { white-space: normal; }
 }
 
-#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto; align-items: end; border: 1px solid color-mix(in srgb, var(--strong) 60%, var(--line)); border-radius: var(--corner-large); background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); transition: border-color 150ms ease; }
-#box:has(#field:focus-within) { border-color: color-mix(in srgb, var(--text) 70%, var(--raised)); }
+#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
+#box:has(#field:focus-within) { border-color: var(--link); }
 #quoting { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 calc(var(--words) - 1px); }
 #quoting .quoted { flex: 1; min-width: 0; max-width: none; margin: 0; }
 #quoting .icon-button { flex: none; --icon-button: 26px; }
 #quoting[hidden] { display: none; }
 @media (max-width: 759.98px), (pointer: coarse) { #quoting .icon-button { --icon-button: 40px; } #quoting { padding-right: 4px; } }
 #field { position: relative; grid-column: 2; display: block; width: 100%; min-height: 46px; max-height: min(var(--height) * 0.4, 320px); padding: 11.75px 6px 11.75px 0; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.5; caret-color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
-#field.rubric { overflow: hidden auto; color: var(--read); --rubric-accent: var(--accent); --rubric-quiet: var(--quiet); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 1.13em; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; }
+#field.rubric { overflow: hidden auto; color: var(--read); --markdown-heading-1: 1.13em; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; }
 #field.rubric-empty::before { float: none; position: absolute; right: 6px; left: 0; overflow: hidden; height: auto; text-overflow: ellipsis; white-space: nowrap; }
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
-[data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
+[data-by="keys"]:has(nav .chosen) #field { caret-color: transparent; }
 
 #box .add { --icon-button: var(--add); grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--add)) / 2) calc(var(--edge) - 1px); border-radius: var(--inside); }
 #box .send { grid-column: 3; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
@@ -91,13 +91,13 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 .home #box #field { grid-column: 1 / -1; width: auto; min-height: 58px; margin: 0 6px 0 calc(var(--start) - 1px); padding: 12px 0 0; }
 .home #box :is(.add, .send) { grid-row: 3; }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--inside); background: var(--accent); color: var(--on); }
-.send.stops { background: var(--text); color: var(--back); }
+.send.stops { background: var(--text); color: var(--fill); }
 .send[aria-disabled="true"] { background: var(--selected); color: var(--quiet); }
 .send[aria-disabled="true"]:active { transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .chooser:hover { background: var(--hover); }
   .chooser:not(.none):hover { color: var(--text); }
-  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, #fff); }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   footer { --edge: 4px; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 0 0 max(0px, 4px - var(--low)); }

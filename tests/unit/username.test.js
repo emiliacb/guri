@@ -117,10 +117,59 @@ test("a name of before means who had it when it was written", async () => {
   await write("two for @ana, and @Bea");
   await gateway.rename(second, "cat");
   await write("three for @ana");
+  gateway.guri.amend(gateway.guri.find("m.content ->> '$.text' LIKE 'one%'")[0], "emilia", { text: "one for @bea" }); // the same
+  const { id } = gateway.guri.find("m.content ->> '$.text' LIKE 'three%'")[0];
+  expect(gateway.guri.logOf("messages", id)).toEqual([]);
   expect(textsOf(gateway.guri, "terminal").map(([, text]) => text)).toEqual(["one for @bea", "two for @cat, and @Bea", "three for @ana"]);
   await gateway.rename(first, "ana"); // and back
   expect(textsOf(gateway.guri, "terminal").map(([, text]) => text)).toEqual(["one for @ana", "two for @cat, and @ana", "three for @ana"]);
   expect([gateway.guri.holderOf("ana"), gateway.guri.heldBy("ana")]).toEqual(["ana", "ana"]);
+  gateway.end();
+});
+
+test.each([["in clear"], ["encrypted"]])("goals, descriptions and profiles follow it too, with what they had before, %s", async (kind) => {
+  const gateway = open();
+  const [emilia, ana] = [await client(gateway.guri).login("emilia"), await client(gateway.guri).login("ana")];
+  const made = (name) => gateway.guri.create(name, "emilia", "emilia", "@ana sells ten");
+  const rowOf = (id) => gateway.guri.channelRows().find((row) => row.id === id);
+  const [kept, changed] = [made("kept"), made("changed")];
+  gateway.guri.editRow("channels", changed, { goal: "@ana sells two", description: "ask @ana" }, "emilia");
+  gateway.guri.editRow("agents", "emilia", { profile: "works with @ana" }, "emilia");
+  if (kind === "encrypted") {
+    const { copy } = await emilia.ask("POST /encryption", { password: PASSWORD });
+    await emilia.ask("PUT /encryption", { code: copy });
+  }
+  await gateway.rename(ana, "bea");
+  await Bun.sleep(2);
+  await come(gateway.guri, emilia, "ana");
+  const later = made("later");
+  expect([rowOf(kept).goal, rowOf(later).goal]).toEqual(["@bea sells ten", "@ana sells ten"]);
+  expect(rowOf(changed)).toMatchObject({ goal: "@bea sells two", description: "ask @bea" });
+  expect(gateway.guri.agent("emilia").profile).toBe("works with @bea");
+
+  // The same text again is not a change, and another one keeps the one of before.
+  const before = gateway.guri.logOf("channels", changed).length;
+  gateway.guri.editRow("channels", changed, { goal: "@bea sells two" }, "emilia");
+  expect(gateway.guri.logOf("channels", changed)).toHaveLength(before);
+  gateway.guri.editRow("channels", changed, { goal: "@ana sells three" }, "emilia");
+  gateway.guri.editRow("agents", "emilia", { profile: "works with @ana" }, "emilia");
+  expect(rowOf(changed).goal).toBe("@ana sells three");
+  expect(gateway.guri.logOf("channels", changed).flatMap(({ was }) => was.goal ?? [])).toEqual(["@bea sells ten", "@bea sells two"]);
+  expect(gateway.guri.agent("emilia").profile).toBe("works with @ana");
+  expect(gateway.guri.logOf("agents", "emilia").at(-1).was.profile).toBe("works with @bea");
+  gateway.end();
+});
+
+test("a name that is also the one of a private channel changes nothing of it, and what was left of who had it is of nobody", async () => {
+  const gateway = open();
+  const ana = await client(gateway.guri).login("ana");
+  for (const path of ["sales", "sales/secret", "kept"]) gateway.guri.create(path, "emilia");
+  gateway.guri.saveConfig(gateway.guri.config = { ...gateway.guri.config, colors: { ana: { start: "#8c523a", end: "#8d6038", accent: "#ee8355" } }, roles: { secret: "admin" }, channels: { "sales/secret": { private: true }, "secret/guri": { effort: "high" }, kept: { private: true, only: "secret" } } });
+  await gateway.rename(ana, "secret");
+  const { channels, colors, roles } = read(gateway.guri, "config.json");
+  expect(channels).toEqual({ "sales/secret": { private: true }, kept: { private: true } });
+  expect(colors).toEqual({ secret: { start: "#8c523a", end: "#8d6038", accent: "#ee8355" } });
+  expect(roles?.secret).toBeUndefined();
   gateway.end();
 });
 
