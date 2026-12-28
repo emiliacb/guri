@@ -27,9 +27,14 @@ const keyboardClosed = () => new Promise((done) => {
 export function createComposer({ where, box, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
-  const place = button("place", "place");
+  /** One of what is chosen over the field, which says what it has now. */
+  const chooser = (name, ...mark) => {
+    const said = element("span");
+    return Object.assign(button(name, `chooser ${name}`, ...mark, said, arrow(13)), { said });
+  };
+  const place = chooser("place");
   const add = button("add", "icon-button add", icon("plus", { size: 17 }));
-  const host = button("host", "icon-button host", icon("computer", { size: 17 }));
+  const host = chooser("host", icon("computer", { size: 14 }));
   const aside = withHint(host, "Where it runs");
   const send = button("send", "send");
   const sending = element("ui-button", "", send);
@@ -69,10 +74,12 @@ export function createComposer({ where, box, field, app, work, on }) {
     const now = app.computer();
     aside.hidden = !now;
     if (!now) return;
-    const said = [now.where, ...now.lines].filter(Boolean);
-    if (!isNew(host, "host", [said, now.mark, now.host?.missing])) return;
-    aside.payload = { text: said.join("\n") };
-    host.setAttribute("aria-label", said.join(". "));
+    const { value, says } = now;
+    if (!isNew(host, "host", [value, says, now.mark, now.host?.missing])) return;
+    host.said.textContent = value;
+    host.lastChild.hidden = !now.host;
+    aside.payload = { text: says.join("\n") };
+    host.setAttribute("aria-label", says.join(". "));
     host.classList.toggle("missing", Boolean(now.host?.missing));
     if (now.mark) host.dataset.mark = now.mark;
     else delete host.dataset.mark;
@@ -94,7 +101,7 @@ export function createComposer({ where, box, field, app, work, on }) {
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
       if (isNew(place, "name", name)) {
-        place.replaceChildren(element("span", "", name || "#"), arrow(13));
+        place.said.textContent = name || "#";
         place.classList.toggle("none", !name);
         place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }
