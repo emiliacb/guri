@@ -8,6 +8,8 @@ pub struct How {
 }
 
 pub const MOVE: How = How { r: 0.36, z: 1.0 };
+/// A sidebar that a button shows or hides: it is there in less than 250 ms.
+pub const SLIDE: How = How { r: 0.14, z: 1.0 };
 pub const THROWN: How = How { r: 0.4, z: 0.86 };
 pub const FADE: How = How { r: 0.3, z: 1.0 };
 

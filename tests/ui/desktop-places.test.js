@@ -79,6 +79,38 @@ if (findProgram()) {
     expect(await field()).not.toEqual(before);
   });
 
+  test("a sidebar comes and goes in less than 250 ms, turns around halfway, and is there at once with the keys", async () => {
+    const at = async () => (await drawn("Wiki"))[0]?.[0] ?? -Infinity;
+    const first = await at();
+    /** The mouse on the button, and then the frames that it moves. */
+    const toggle = async (says, next, frames) => {
+      const [button] = await drawn(`${says} the left sidebar`);
+      await mouse("down", button, 0);
+      await mouse("up", button, 0);
+      await until(() => nodes().some(({ label }) => label === `${next} the left sidebar`));
+      await ask({}); // the program has it too
+      await ask({ frames });
+    };
+    await toggle("Hide", "Show", 15);
+    expect(await at()).toBe(-Infinity);
+    await toggle("Show", "Hide", 15);
+    expect(await at()).toBeCloseTo(first, 0);
+    await settle();
+    await toggle("Hide", "Show", 4);
+    const halfway = await at();
+    expect(halfway).toBeLessThan(first - 10);
+    await toggle("Show", "Hide", 1);
+    expect(Math.abs(await at() - halfway)).toBeLessThan(60); // it goes on from there
+    await settle();
+    expect(await at()).toBe(first);
+    for (const isThere of [false, true]) {
+      await key("cmd+b");
+      await until(() => nodes().some(({ label }) => label === `${isThere ? "Hide" : "Show"} the left sidebar`));
+      await ask({ frames: 1 });
+      expect(await at()).toBe(isThere ? first : -Infinity);
+    }
+  });
+
   test("one that is thrown goes to where its speed takes it", async () => {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);
