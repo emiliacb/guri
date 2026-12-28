@@ -30,6 +30,8 @@ In the Files tab each file says who shared it and where, and takes you to that c
 
 A folder is of each person: moving a file moves it only for you, and deleting a folder leaves its files in Files.
 
+Drag a file to a folder, or take it with `m` and choose the folder with the arrows.
+
 ## Sharing a file
 
 An agent shares a file of its computer with its `file_share` tool, or `file/share`. A shared file is kept as it is, without encryption of ours, in the gateway or in the bucket, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour, also for who left the conversation after getting it. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.

@@ -4,8 +4,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, excerptOf, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
-import { MODES, linksIn, pageOf, plainText, shownName, withoutIds, withoutLinks } from "guri/ui";
+import { Fatal, excerptOf, fold, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
+import { MODES, linksIn, pageOf, pageTitle, plainText, shownName, withoutIds, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -14,7 +14,7 @@ const KEPT = 20; // some of them can be gone, or not be for that person any more
 const DAY_MS = 86_400_000;
 const MOST_DAYS = 3_650;
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
-const titleOf = (path) => nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
+const titleOf = (path) => pageTitle(nameOf(path));
 /** The text as it is read, in one line and without marks. */
 const oneLine = (text) => withoutLinks(plainText(withoutIds(text)));
 
@@ -25,11 +25,11 @@ const oneLine = (text) => withoutLinks(plainText(withoutIds(text)));
  */
 async function pagesFor({ call }) {
   const pages = (await call("own/read")).filter(({ path }) => path !== ROOT).map((one) => ({ ...one, title: titleOf(one.path) }));
-  const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
+  const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => fold(nameOf(path)));
   const names = new Map([[ROOT, [""]]]); // of each page, with all the ones that what is above it had
   return pages.map((page) => {
     const { path, was } = page;
-    const [first, second] = named[nameOf(path)];
+    const [first, second] = named[fold(nameOf(path))];
     const parent = path.slice(0, path.lastIndexOf("/"));
     const above = parent.slice(ROOT.length + 1);
     const mine = (names.get(parent) ?? [above]).flatMap((one) => [nameOf(path), ...was].map((name) => one ? `${one}/${name}` : name));
@@ -266,7 +266,7 @@ export async function create({ name, text, ...where }, who) {
   const above = inside ? all.find(({ id, path }) => id === Number(inside) || path === inside)?.path : ROOT;
   if (!above) throw new Fatal("a page is inside another one", 400);
   const archived = all.filter(({ gone }) => gone);
-  const hidden = archived.find((page) => page.path === `${above}/${String(name).trim().toLowerCase()}`) ?? archived.find((page) => page.path === above);
+  const hidden = archived.find((page) => fold(page.path) === fold(`${above}/${String(name).trim()}`)) ?? archived.find((page) => page.path === above);
   if (hidden && who.tool) throw refused(hidden);
   if (hidden) return { join: hidden.id };
   const { id, path, made } = await who.call("own/open", { name, inside });

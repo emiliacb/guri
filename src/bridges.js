@@ -130,7 +130,7 @@ export class Bridges {
     if (!images.length) {
       let place;
       try { place = readPlace(said); } catch (error) { return tell(error.message); }
-      if (place && isPath(place.slice(1).toLowerCase())) return this.goTo(place, link, tell);
+      if (place && isPath(place.slice(1))) return this.goTo(place, link, tell);
     }
 
     const marks = [];
