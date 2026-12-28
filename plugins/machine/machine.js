@@ -6,7 +6,7 @@ import { existsSync, realpathSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { Fatal, computerKey, computerOf } from "guri";
-import { LINUX, answers, dial } from "./linux.js";
+import { LINUX, answers, dial, keep } from "./linux.js";
 
 const HOME = "/home/agent";
 const MAX_ERRORS = 1_000;
@@ -99,7 +99,9 @@ async function using(who, act) {
 async function askOpen(who, place, request, more) {
   const path = LINUX.socketOf(who.dir);
   for (let tries = 1; ; tries++) {
-    if (!await answers(path)) await open(who, place);
+    const found = await answers(path);
+    if (found) keep(who.dir, found);
+    else await open(who, place);
     if (place.doing?.state !== "on") await say(who, place, "on");
     more.signal?.throwIfAborted();
     try { return await ask(path, request, more); } catch (error) {

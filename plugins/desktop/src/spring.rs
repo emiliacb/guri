@@ -1,5 +1,5 @@
 //! A spring that keeps its speed when it goes to another place: `r` is how long it takes to answer, in seconds, and `z` below 1 lets it go over its end a bit.
-//! With `z` 0 it is no spring: it eases out from where it is and is there after `r`.
+//! With `z` 0 it is no spring: it eases out from where it is and is there after `r`, and below 0 it goes evenly.
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy)]
@@ -11,6 +11,10 @@ pub struct How {
 pub const MOVE: How = How { r: 0.36, z: 1.0 };
 /// A sidebar that a button shows or hides, as in the page.
 pub const SLIDE: How = How { r: 0.2, z: 0.0 };
+/// A sidebar over the conversation, as the drawers of UI SDK, which say 0.34 and are 1.5% faster.
+pub const DRAWER: How = How { r: 0.335, z: 1.0 };
+/// The same with less motion, which only fades.
+pub const EVEN: How = How { r: 0.15, z: -1.0 };
 pub const THROWN: How = How { r: 0.4, z: 0.86 };
 pub const FADE: How = How { r: 0.3, z: 1.0 };
 /// What folds, and all that it pushes.
@@ -38,7 +42,7 @@ impl Spring {
     }
 
     pub fn go(&mut self, to: f32, how: How) {
-        if to == self.to && self.how.z == 0.0 {
+        if to == self.to && self.how.z <= 0.0 {
             return; // it goes on as it was
         }
         (self.from, self.t) = (self.x, 0.0);
@@ -55,7 +59,7 @@ impl Spring {
     }
 
     pub fn still(&self) -> bool {
-        if self.how.z == 0.0 {
+        if self.how.z <= 0.0 {
             return self.x == self.to;
         }
         (self.x - self.to).abs() < self.eps && self.v.abs() < self.eps * 30.0
@@ -67,9 +71,10 @@ impl Spring {
             self.put(self.to);
             return false;
         }
-        if self.how.z == 0.0 {
+        if self.how.z <= 0.0 {
             self.t += dt;
-            let (gone, speed) = ease_out((self.t / self.how.r).min(1.0));
+            let time = (self.t / self.how.r).min(1.0);
+            let (gone, speed) = if self.how.z < 0.0 { (time, 1.0) } else { ease_out(time) };
             self.x = if gone < 1.0 { self.from + (self.to - self.from) * gone } else { self.to };
             self.v = (self.to - self.from) * speed / self.how.r;
             return true;

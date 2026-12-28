@@ -112,7 +112,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 /* ─── The parts, and what carries them ─── */
 
 .list { overflow-anchor: none; }
-.parts { position: relative; overflow: clip; overflow-clip-margin: 8px; }
+.parts { position: relative; overflow: clip; overflow-clip-margin: 10px; }
 .part-of { position: absolute; left: 0; right: 0; background: var(--fill); }
 .part-of.leaves { z-index: 0 !important; pointer-events: none; }
 .part-air { position: absolute; right: 0; bottom: 100%; left: 0; height: 14px; transform-origin: 0 100%; background: var(--fill); pointer-events: none; }

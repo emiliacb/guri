@@ -163,7 +163,8 @@ impl Drawing<'_> {
                 span = span.color(self.color(color));
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
-                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0)));
+                let marked = SpanBox::new().bg(self.color(color));
+                boxes.push((from..to, if is(run, "mono") { marked.pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0) } else { marked }));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
@@ -407,9 +408,6 @@ impl Drawing<'_> {
             if is(node, "group") && node.get("fill").is_none() {
                 made = made.fill(self.color("hover"));
             }
-        }
-        if let Some(line) = color("edge") {
-            made = made.hover_border(line);
         }
         if let Some(ink) = color("lit") {
             made = if self.chosen { made.color(ink) } else { made.group_color(ink) };

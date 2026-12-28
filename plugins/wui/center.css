@@ -108,7 +108,7 @@
 .board section { min-width: 0; padding: 8px; background: var(--fill); }
 .board section > p { padding: 0 4px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.goal-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid transparent; border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.goal-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 11px 13px 12px; border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
 .goal-card .line-one { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .goal-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .goal-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
@@ -127,7 +127,7 @@
 .of-profile .about { margin-top: 18px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
-[data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-by="keys"] .goal-card.chosen { outline: 2px solid var(--accent); outline-offset: -2px; }
 [data-by="keys"] .goal-card.held { box-shadow: 0 6px 18px var(--deep); }
 @media (hover: hover) and (pointer: fine) { .goal-card:hover { background: var(--hover); } }
 .board section { border-radius: var(--corner-large); transition: background-color 120ms ease-out; }

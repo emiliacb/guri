@@ -13,11 +13,11 @@ const ASKS = /^\{"n":(\d+),/; // how in-machine.js begins what it asks to the ga
 /**
  * @param {import("node:stream").Readable} input
  * @param {import("node:stream").Writable} output
- * @param {{ enter: (id: string) => Promise<string[]>, left: (id: string) => void, isAlone: (id: string) => boolean, leave: (id: string) => Promise<any>, off: (now: boolean) => Promise<boolean>, clock: (now: number) => Promise<any> }} place
- * `enter` opens the one of an agent and gives the words before what runs in it, and `leave` closes it if nobody else is there. `left` says that the gateway of this one
+ * @param {{ system?: string, enter: (id: string) => Promise<string[]>, left: (id: string) => void, isAlone: (id: string) => boolean, leave: (id: string) => Promise<any>, off: (now: boolean) => Promise<boolean>, clock: (now: number) => Promise<any> }} place
+ * `system` is the name of its disk. `enter` opens the one of an agent and gives the words before what runs in it, and `leave` closes it if nobody else is there. `left` says that the gateway of this one
  * is gone, and `isAlone` whether the ones of all are. `off` returns whether it was turned off
  */
-export async function serve(input, output, { enter, left, isAlone, leave, off, clock }) {
+export async function serve(input, output, { system, enter, left, isAlone, leave, off, clock }) {
   const say = (line) => output.write(`${JSON.stringify(line)}\n`);
   const lines = createInterface({ input });
   const [first, go] = [Promise.withResolvers(), Promise.withResolvers()];
@@ -48,7 +48,7 @@ export async function serve(input, output, { enter, left, isAlone, leave, off, c
   output.on("error", () => {});
 
   const { id, what, now, command, env = {}, input: text, seconds, waitSeconds } = await first.promise;
-  if (what === "hello") return say({ hello: await clock(now).then(() => true) });
+  if (what === "hello") return say({ hello: await clock(now).then(() => true), system });
   if (what === "off") return void (await off(Boolean(now)) || say({ busy: true }));
   if (!ID.test(id)) return say({ error: "that is not an agent" });
 

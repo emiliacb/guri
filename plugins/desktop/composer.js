@@ -66,7 +66,7 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
       col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "lying" }),
         // The name and the + begin to be seen in the same line, 18 from the border of the field.
-        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, part("place", { shrink: true }),
+        row({ pin: [1, 8, null, 8], h: 31, gap: 2, fill: "lying" }, part("place", { shrink: true }),
           computer && part("machines"),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
