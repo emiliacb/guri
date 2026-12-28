@@ -47,7 +47,7 @@ afterAll(close);
 test("a page is written in its place, and is read with its links", async () => {
   await makes("Notes");
   await has(".wiki .quiet", "Nothing here yet.");
-  expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
+  expect(await value('getComputedStyle(document.querySelector("footer")).clipPath')).toBe("inset(50%)");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
   await has(".mode[aria-label=Edit]");
