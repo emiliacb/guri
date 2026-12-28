@@ -29,8 +29,9 @@ const tint = (color, text) => {
  * @param {(text: string) => any} options.copy
  * @param {(text: string, width: number) => string} options.fit makes a text exactly that wide
  * @param {any} options.shortcuts what navigation.shortcuts has
+ * @param {(written: string) => string} options.readPicture the image of a file, in base64, by its path
  */
-export function createSettings({ app, redraw, copy, fit, shortcuts }) {
+export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture }) {
   const { state } = app;
   const panel = createPanel({ app, redraw, terminal: true });
   let dialog; // what is asked for now, over the options: its `type` is choose, form, shade or answer
@@ -174,6 +175,12 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const run = (given, back) => sure(option, () => save(given, back));
       if (option.fields?.length) fill(option, option.fields, run);
       else run({});
+    } else if (type === "picture" && change) {
+      const write = () => fill({ title }, [{ name: "path", title: "Path of an image", type: "write" }], ({ path }, back) => {
+        try { save(readPicture(path), back); } catch ({ message }) { ask({ ...back, problem: message }); }
+      });
+      if (!remove) return write();
+      ask({ type: "choose", title, at: 0, choices: [{ title: "Change it", run: write }, { title: remove.label, run: () => send(option, remove.change, {}) }] });
     } else if (type === "secret") {
       const write = () => fill(option, option.fields, save);
       if (!remove) return write();
@@ -191,7 +198,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     else if (state.settings.focus === "options" && look().above) {
       const { section: { name }, above } = look();
       clickSection(above.name);
-      choose(look().rows.find(({ option }) => option?.to === name)?.key, 0);
+      choose(look().rows.find(({ option, item }) => (option ?? item)?.to === name)?.key, 0);
     } else if (state.settings.focus === "options") state.settings.focus = "sections";
     else state.settings = undefined;
   }
@@ -230,7 +237,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     } else if (step && keys.length) {
       const next = (chosen + step + keys.length) % keys.length;
       choose(keys[next], next);
-    } else if (enters && row?.item) {
+    } else if (enters && row?.item?.to) clickSection(row.item.to);
+    else if (enters && row?.item) {
       settings.inside.push(row.key);
       choose(undefined, 0);
     } else if (key === "right" && row?.option?.to) clickSection(row.option.to);
@@ -265,6 +273,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   function valueOf({ type, value, now, kind, choices, label, danger, to, pair, who }) {
     if (type === "switch") return `${now !== undefined ? paint(33, value ? "◐ not on yet" : "◐ not off yet") : value ? paint(32, "● on") : paint(90, "○ off")}${to ? " ›" : ""}`;
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
+    if (type === "picture") return value ? "its own" : "the little animal";
     if (type === "keys") return [value, pair?.value].filter(Boolean).map(shortcuts.textOf).join("  ");
     if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
     if (type === "choice" || type === "color") {
@@ -352,8 +361,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (!row) return "Escape goes back";
     const { type, value, to } = row.option ?? {};
     if (row.box) return `Enter ${opened.has(row.box.name) ? "closes it" : "opens it"} · ↑ ↓ move · Escape goes back`;
+    if (type === "picture" && !row.option.change) return "↑ ↓ move · Escape goes back";
     if (to && type !== "switch") return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
-    const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
+    const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", picture: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""}${to ? " · Right opens its options" : ""} · ↑ ↓ move · Escape goes back`;
   }
 

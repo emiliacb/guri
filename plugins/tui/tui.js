@@ -12,7 +12,7 @@ import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRow
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
-import { attachImages, imagePaths, makeSticker } from "./images.js";
+import { attachImages, imagePath, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
@@ -94,6 +94,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   let turn;
   let line = lineOf(); // what is written in it
   const undo = createUndo(redraw, () => navigation.parts.places());
+  const readPicture = (written) => image(imagePath(written));
   const navigation = createNavigation({
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app,
@@ -120,17 +121,13 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
-    readPicture(written) {
-      const [path] = imagePaths(written);
-      if (!path) throw new Error("there is no image there");
-      return image(path);
-    },
+    readPicture,
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
   const drag = createDrag({ navigation });
   const { previews, titleOf, titleNow } = createTitles(app, refresh);
-  const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
+  const settings = createSettings({ app, redraw, fit, readPicture, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
   state.hidden ??= {}; // the sidebars that the person hid, although there is room

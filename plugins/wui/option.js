@@ -77,12 +77,13 @@ function mapNode({ middle, around }) {
 
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
-  text: ({ value, to, label = "Change" }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", label), { to })] : [])],
+  text: ({ value, kind, to, label = "Change" }) => [...(kind === "long" ? [] : [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? ""))]), ...(to ? [Object.assign(press("go", label), { to })] : [])],
   map: (option) => [mapNode(option)],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   color: dots,
   choice: (option) => [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now, to }) => [...(to ? [Object.assign(button("go", "icon-button", icon("gear", { size: 16 })), { to, title: "Options", ariaLabel: `Options of ${title}` })] : []), ...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
+  picture: ({ change, remove }) => [...(remove ? [press("remove", remove.label)] : []), ...(change ? [press("picture", "Change")] : [])],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
   keys: (option) => [option, option.pair].filter(Boolean).map((one) => Object.assign(press("keys", one.keys), { option: one, title: "Change these keys" })),
   action: ({ label, danger, copy }) => [...(copy ? [press("copy", "Copy")] : []), press("action", label, danger ? "takes" : "")],

@@ -222,8 +222,8 @@ test("a guest who leaves a channel keeps the keys of their private conversations
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));
-  const hers = (await options(emilia, "people")).find(({ name }) => name === "people").items.find(({ name }) => name === "ana").options;
-  expect(hers.slice(1).map(({ confirm }) => confirm)).toEqual([expect.stringContaining("without one it is lost"), expect.stringContaining("without one it is lost")]);
+  const hers = (await options(emilia, "@ana")).filter(({ name }) => /\.(invite|remove)$/.test(name));
+  expect(hers.map(({ confirm }) => confirm)).toEqual([expect.stringContaining("without one it is lost"), expect.stringContaining("without one it is lost")]);
   await emilia.ask("DELETE /agents/ana/password");
   expect(guri.locks.rowOf("ana").keys).toEqual({});
   expect(guri.locks.open.get(root)).not.toEqual(had);

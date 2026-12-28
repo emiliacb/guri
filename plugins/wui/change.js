@@ -1,6 +1,7 @@
 /** What a click does with an option of the settings: it asks for what the option needs, and then for its change. */
 import { element } from "./element.js";
 import { answerDialog, formDialog, sureDialog } from "./form.js";
+import { imageData } from "./images.js";
 import { openMenu } from "./menu.js";
 import { createShades } from "./shades.js";
 import { combinationOf } from "./shortcuts.js";
@@ -48,7 +49,16 @@ export function createChanges({ panel, say, copy, shortcuts }) {
 
   const shadeFrom = createShades();
 
+  const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
+  files.addEventListener("change", async () => {
+    const [file] = files.files;
+    files.value = ""; // the same file again is a change too
+    if (file) await save(files.option, files.option.change, await imageData(file));
+  });
+
   return {
+    /** What asks for a file, which has to be on the page. */
+    files,
     /** Shows what the last change gave, once what asked for it is closed. */
     async show() {
       const last = answered;
@@ -68,6 +78,7 @@ export function createChanges({ panel, say, copy, shortcuts }) {
       if (option.fields?.length) return formDialog(option, { copy, save: (given) => send(option, option.change, given) });
       if (!option.confirm || await sureDialog(option)) await save(option, option.change, {});
     },
+    picture: (option) => Object.assign(files, { option }).click(),
     secret: (option) => formDialog({ ...option, label: "Save" }, { copy, save: (given) => send(option, option.change, given) }),
     async remove({ title, type, remove }) {
       if (!remove.confirm || await sureDialog({ title, ...remove, danger: true })) await save({ title, type }, remove.change, {});
