@@ -300,6 +300,18 @@ test("a path with `when` is only there if config.json says so, and gets its sett
   expect(guri.paths.has("far/show")).toBe(false);
 });
 
+test("a key with `when` is asked for only if its plugin has that field in config.json", () => {
+  const dir = createData();
+  const key = { name: "far-key", title: "Far", url: "https://example.com", when: "place" };
+  addPlugin(dir, "far", "export const show = () => {};", { "far/show": { function: "show", help: "shows it", key } });
+  const guri = createGuri(dir);
+  expect(guri.paths.get("far/show").key).toBeUndefined();
+  guri.config.plugins = { far: { place: "there" } };
+  guri.saveConfig(guri.config);
+  guri.readPaths();
+  expect(guri.paths.get("far/show").key).toEqual(key);
+});
+
 test("a plugin knows who the owner is and the address of the gateway", async () => {
   const dir = createData();
   addPlugin(dir, "far", "export const show = (_, { owner, url }) => ({ owner, url });", { "GET /far": { function: "show", help: "shows them", by: "member" } });

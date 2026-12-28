@@ -38,7 +38,7 @@ const idOf = (path) => guri.channelId(path);
 test("only the user of the computer can open the socket", () => expect(statSync(join(guri.dir, "guri.sock")).mode & 0o777).toBe(0o600));
 
 test("each path of the core says who can reach it", () => {
-  const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
+  const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
     "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
@@ -58,7 +58,7 @@ test("each path of the core says who can reach it", () => {
     "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin",
     "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest",
     "PUT /channels/:channel/members/:name | member bot", "DELETE /channels/:channel/members/:name | guest bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",
-    "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "model/ask | plugin", "model/read | code",
+    "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "bash/env | code", "bucket/find | plugin", "model/ask | plugin", "model/read | code",
   ]);
 });
 

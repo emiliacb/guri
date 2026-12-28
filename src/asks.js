@@ -16,6 +16,7 @@ const SAYS = [
   ["change what every channel of guri has", "PATCH /config"],
   ["change its own settings", "config/save"],
   ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
+  ["read, change and delete what others keep in the bucket of the gateway", "bucket/find"],
   ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
   ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
   ["send notices to the owner", "plugin/notice"],

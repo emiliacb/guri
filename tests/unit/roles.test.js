@@ -346,7 +346,7 @@ test("only an admin adds a guest and never a bot, a guest leaves alone, and an a
   const [admin, member, guest] = [await client(guri).login("bea"), await client(guri).login("ana"), await client(guri).login("gus")];
   const isIn = (person, name) => seenBy(guri, person).rows.channel.find(({ path }) => path === "plans").people[name];
   expect([isIn("ana", "gus"), isIn("bea", "gus")]).toEqual([undefined, false]);
-  await expect(guri.call("PUT /channels/:channel/members/:name", { channel: "plans", name: "gus" }, { person: "bea", starter: "bea", tool: true, bot: "guri", channel: guri.channelId("plans") })).rejects.toThrow("only an admin adds them");
+  await expect((async () => guri.call("PUT /channels/:channel/members/:name", { channel: "plans", name: "gus" }, { person: "bea", starter: "bea", tool: true, bot: "guri", channel: guri.channelId("plans") }))()).rejects.toThrow("only an admin adds them");
   await admin.ask("PUT /channels/plans/members/gus");
   expect(Object.keys(seenBy(guri, "gus").rows.channel[0].people).sort()).toEqual(["ana", "bea", "emilia", "gus"]);
   expect(await guest.status("DELETE /channels/plans/members/ana")).toBe(403);
