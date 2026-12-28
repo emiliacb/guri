@@ -73,8 +73,37 @@ test("its fields keep what they had: lines are not lost, how often is said in wo
   await sees("How often");
   await sees("every day");
   await press("\r");
-  await until(() => !seen().includes("How often"), () => seen());
+  await sees("Who does it");
+  await press("\r");
+  await until(() => !seen().includes("Who does it"), () => seen());
   expect(routine().content).toMatchObject({ text, first, every: "1d" });
+});
+
+test("who does it is chosen from a list with people and agents, with the arrows or by its name", async () => {
+  const names = guri.agents().map(({ name }) => name);
+  const choose = async (...keys) => {
+    await press("\t", "\t", "e"); // after a form the keys are in the text again
+    for (const field of ["What it asks", "Next time", "How often"]) {
+      await sees(field);
+      await press("\r");
+    }
+    await sees("Who does it");
+    for (const name of names) await sees(`│ ${name} `);
+    expect(seen()).not.toContain("undefined");
+    await press(...keys, "\r");
+    await until(() => !seen().includes("Who does it"), () => seen());
+  };
+  const steps = names.indexOf("ana") - names.indexOf("guri");
+  await choose(...Array(Math.abs(steps)).fill(steps < 0 ? UP : DOWN));
+  await until(() => routine().content.text === text.replace("@guri", "@ana"));
+  expect(guri.channelPath(routine().content.to)).toBe("ana/emilia");
+  guri.saveAgent({ name: "gur", model: null, password: "a hash" }); // before a change, which brings it to the list, after guri
+  await choose("guri");
+  await until(() => routine().content.text === text);
+  await choose("gur");
+  await until(() => routine().content.text === text.replace("@guri", "@gur"), () => routine().content.text);
+  await choose("guri");
+  await until(() => routine().content.text === text);
 });
 
 test("where there is no room beside, the data scrolls with the page keys, and the field being written is in sight", async () => {
