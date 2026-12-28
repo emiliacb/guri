@@ -41,10 +41,12 @@ test("the clock of a chat that says nothing is in line with its name", async () 
 test("a sidebar that was closed, or is a drawer now, is where it was left", async () => {
   const at = (top) => until(() => value(`document.querySelector("#left .list").scrollTop === ${top}`), `the list is at ${top}`);
   const tap = (button) => value(`document.querySelector('${button}').click()`); // the one of the drawer is not seen beside the conversation
+  const drawn = () => value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // the browser says at each frame where a list is, and what is not seen any more
   const reopen = async () => {
+    await drawn();
     await tap("#left .hide");
     await until(() => value('!document.querySelector("#left .list").clientHeight'), "it is closed");
-    await value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // it is drawn so once, as it is for a person
+    await drawn();
     await tap('[aria-label="Show the left sidebar"]');
   };
   await value('document.querySelector("#left .list").scrollTop = 500');
