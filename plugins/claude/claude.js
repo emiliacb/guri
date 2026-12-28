@@ -1,7 +1,7 @@
 /**
  * Claude as a provider, whose models any bot can have, through its API and with the key of this guri. And the agent @claude, which is
  * Claude Code with the account that the person who asks connected: the token that `claude setup-token` gives them. It never uses the
- * login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
+ * login that this computer has: that would share the account of one person with the others. `Ask` in types.js says what each function gets and returns.
  */
 import { Fatal, cut, indented } from "guri";
 

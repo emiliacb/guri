@@ -33,7 +33,7 @@ export function modelPaths(guri) {
     },
     /** A plugin runs in its program, so what reads the lines of a whole turn is a path too, and it keeps nothing between two of them. */
     "model/read": {
-      params: ["model", "line", "said"], help: "what a line that the program of a whole turn wrote says, as Whole in guri.js says",
+      params: ["model", "line", "said"], help: "what a line that the program of a whole turn wrote says, as Whole in types.js says",
       run({ model, line, said }, who) {
         const { turn } = guri.models.find(({ name }) => name === model) ?? {};
         if (!turn) throw new Fatal(`the model ${model} has no whole turn`);
