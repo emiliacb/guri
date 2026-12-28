@@ -41,7 +41,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
 
   async function enter() {
     const terminal = openTerminal();
-    const code = await terminal.ask("The code, from the accounts of your settings in guri: ");
+    const code = await terminal.ask("The code, from the computers of your settings in guri: ");
     terminal.close();
     const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
     mkdirSync(dir, { recursive: true });

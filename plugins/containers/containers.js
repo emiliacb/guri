@@ -325,4 +325,4 @@ export function describe(where) {
 export const place = (_, { bot, settings }) => ({ text: describe(`made from the image ${settingsOf({ settings }).image}`), commands: `in a container of ${bot}` });
 
 export { openComputer } from "./computer.js";
-export { addCode, joinComputer, listFar, noteFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, stream, turnFar } from "./computers.js";
+export { addCode, joinComputer, listFar, noteFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, statusFar, stream, turnFar } from "./computers.js";
