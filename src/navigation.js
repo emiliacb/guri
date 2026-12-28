@@ -2,7 +2,6 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
-import { recentOf } from "./home.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
 import { withOpened } from "./opened.js";
 import { createPeeks } from "./peeks.js";
@@ -53,7 +52,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
-  let picked; // the id of what withOpened() gives, or of a conversation of home, selected with the arrows
+  let picked; // the id of what withOpened() gives, selected with the arrows
   const unfolded = new Set(); // the ones of withOpened() that show what they opened
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -72,6 +71,18 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
+  /** Where what is written runs, over the button of the computer. */
+  const chooseHost = () => {
+    release();
+    const all = app.hosts(state.channel ?? state.to).map((one) => ({ ...one, help: "" }));
+    const lines = app.computer().lines.map((title) => ({ id: title, title, help: "", header: true }));
+    const none = { id: "nothing", title: "Nothing has that name", help: "", header: true };
+    seeker.openList((text) => {
+      const found = all.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()));
+      return [...lines, ...(found.length ? found : [none])];
+    }, { over: "host", heading: "Where it runs", hint: "Where it runs", chosen: lines.length + all.findIndex(({ checked }) => checked) });
+    redraw();
+  };
   const sides = createSidebars({
     app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
@@ -85,7 +96,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       const { page } = (id === state.channel && center.shown()) || {};
       return page && !page.archived ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
     },
-    mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
+    mine: () => [[{ title: "Log out", run: app.quit }]],
   });
   /** What copies the page of a channel, while it is the one that is open. */
   function textOfPage(id) {
@@ -222,14 +233,14 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
-  /** What a key does with the subchannels on the screen, or with the last conversations, which are below the text. Up selects one when nothing is typed, or Down. False if it is for the text. */
+  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
   function pressCard(key) {
-    const isBelow = state.channel === null;
-    const shown = isBelow ? recentOf(app, peek).flatMap(({ rows }) => rows.map(({ id }) => ({ id, channel: id }))) : cards();
+    if (state.channel === null) return false;
+    const shown = cards();
     const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== (isBelow ? "down" : "up") || field.text() || !shown.length)) return false;
+    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
     if (key === "enter" && shown[at].channel === undefined) return turnPicked(shown[at].open ? "left" : "right");
-    picked = { up: at < 0 ? shown.at(-1) : shown[isBelow ? at - 1 : Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
+    picked = { up: at < 0 ? shown.at(-1) : shown[Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
     if (key === "enter") pressOpened(shown[at]);
     return ["up", "down", "enter"].includes(key);
   }
@@ -539,6 +550,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     removeSticker,
     copy,
     seek,
+    chooseHost,
     edit,
     download,
     small,
@@ -550,8 +562,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     picked: () => picked,
     /** What withOpened() says of what threadOf() gives. */
     opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id), app.me()?.name),
-    /** What there is while no conversation is open, as recentOf() says. */
-    recent: () => recentOf(app, peek),
+    /** What is over the field while no conversation is open. */
+    greeting: "What are we working on?",
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer: () => openList().shown(),
     /** What createSidebars() says of a side. */
