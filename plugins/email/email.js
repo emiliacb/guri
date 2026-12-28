@@ -6,9 +6,10 @@
  */
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
+import { addressFor, isAddress } from "./address.js";
 import { openFolder } from "./imap.js";
 import { decodeHeader, headerOf, idsOf, ownText, readContent, split, writeEmail } from "./mime.js";
-import { check, isAddress } from "./proof.js";
+import { check } from "./proof.js";
 import { sendEmail } from "./smtp.js";
 
 /** What "plugins.email" can change in config.json, besides "address", "imap", "smtp" and "authserv", which it needs. "user" is the address if it does not say it. */
@@ -28,7 +29,7 @@ function settingsOf(settings, key) {
 }
 
 /** What an email says, as the core takes it. */
-function messageOf(raw, whole, { from, id }) {
+function messageOf(raw, whole, { from, id, place, refuse }) {
   const { headers } = split(raw);
   const { text: all, images, skipped } = readContent(raw, whole);
   const { text, cut } = ownText(all);
@@ -44,10 +45,10 @@ function messageOf(raw, whole, { from, id }) {
   const parts = alone ? [text] : [!answered && !ANSWER.test(subject) && subject, text, left.length && `[guri left out of this email ${left.join(", and ")}]`];
 
   return {
-    id, from, name: from,
+    id, from, name: from, place, refuse,
     text: parts.filter(Boolean).join("\n\n"),
     images: alone ? [] : images,
-    to: { address: from, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
+    to: { address: from, place, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
   };
 }
 
@@ -99,13 +100,22 @@ export async function open(_, { key, settings, dir, call, signal }) {
 }
 
 /** bridge/email/send. The same answer has always the same id, so a mailbox can tell that it is not a new one. */
-export async function send({ to: { address: to, subject, references }, text, id = crypto.randomUUID() }, { key, settings }) {
+export async function send({ to: { address: to, place, subject, references }, text, id = crypto.randomUUID() }, { key, settings }) {
   const wanted = settingsOf(settings, key);
   if (!isAddress(to)) throw new Fatal("email: that is not an address");
   const own = new Bun.CryptoHasher("sha256").update(`${references.at(-1)} ${id}`).digest("hex").slice(0, 32);
   await sendEmail(wanted, key, to, writeEmail({
     from: wanted.address, to, text, references,
+    replyTo: place === undefined ? undefined : addressFor(wanted.address, place), // the From cannot be it: some servers change it, and others refuse the email
     id: `${OWN}${own}@${wanted.address.split("@")[1]}>`,
     subject: /^\s*re\s*:/i.test(subject) ? subject : `Re: ${subject}`,
   }));
+}
+
+/** GET /email/addresses */
+export function addresses(_, { settings }) {
+  return { options: settings.address ? [{
+    name: "addresses", title: "Write to a channel", type: "text", value: addressFor(settings.address.toLowerCase(), "terminal"),
+    help: "This one writes in #terminal. After the + goes the name of a channel or an agent, with a dot for each space, and another + before what is inside",
+  }] : [] };
 }

@@ -3,13 +3,11 @@
  * in the header Authentication-Results. An email can come with more of them, made by whoever sent it: only the one on top counts,
  * because each server writes over what it received, and only with the name of that server.
  */
+import { aliasOf, goalOf, isAddress } from "./address.js";
 import { headerOf, idsOf, split } from "./mime.js";
 
 const ONCE = ["from", "to", "cc", "subject", "date", "message-id", "content-type", "content-transfer-encoding"]; // a signature covers only one, so another could have been added
 const MAX_DELAY_MS = 2 * 24 * 60 * 60 * 1_000;
-const ADDRESS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-
-export const isAddress = (text) => text.length < 255 && ADDRESS.test(text);
 
 /** The address of a From in lowercase, or nothing if it does not have exactly one that nobody can read in another way. */
 export function addressOf(from = "") {
@@ -71,22 +69,22 @@ function isAutomatic(headers, from) {
  * @param {string} raw its headers
  * @param {number} arrived when the mailbox got it
  * @param {{ address: string, authserv: string | string[] }} settings
- * @returns {{ from: string, id: string } | { refused: string }} who wrote it for sure, or why it is not known
+ * @returns {{ from: string, id: string, place?: string, refuse?: string } | { refused: string }} who wrote it for sure and where it goes, as goalOf() says, or why it is not known
  */
 export function check(raw, arrived, { address, authserv }) {
   const { headers } = split(raw);
   const twice = ONCE.find((name) => headers.filter(([other]) => other === name).length > 1);
   const from = addressOf(headerOf(headers, "from"));
   const [id] = idsOf(headerOf(headers, "message-id"));
-  const to = ["to", "cc"].map((name) => headerOf(headers, name) ?? "").join(",").toLowerCase().split(/[\s,;:<>"()]+/);
+  const goal = goalOf(headers, address);
 
   if (/(^|[^\r])\n|\r(?!\n)|\0/.test(raw)) return { refused: "its lines can be read in two ways" }; // and the server could have checked another From
   if (twice) return { refused: `it has the header ${twice} twice` };
   if (!from) return { refused: "it is not from one address" };
   if (!isProven(headerOf(headers, "authentication-results") ?? "", from.split("@")[1], [authserv].flat().flatMap((one) => one.split(",")).map((name) => name.trim().toLowerCase()).filter(Boolean))) return { refused: "the server of the mailbox does not say, with the name in authserv, that it is from who it says" };
-  if (isAutomatic(headers, from) || from === address) return { refused: "a program sent it" };
+  if (isAutomatic(headers, from) || from === address || aliasOf(from, address) !== undefined) return { refused: "a program sent it" };
   // Whoever received a signed email of a person can send it again, as it is. So it counts only here, only once, and only for some time.
-  if (!to.includes(address)) return { refused: "it was not sent to this address" };
+  if (!goal) return { refused: "it was not sent to this address" };
   if (!id || !(Math.abs(arrived - Date.parse(headerOf(headers, "date") ?? "")) < MAX_DELAY_MS)) return { refused: "it has no id, or its date is not the one when it arrived" };
-  return { from, id };
+  return { from, id, ...goal };
 }

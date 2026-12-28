@@ -97,3 +97,13 @@ test("a signed email that somebody sends again is not a new one", () => {
   expect(checked(emailOf(), Date.now() + 3 * 86_400_000)).toEqual(REFUSED);
   expect(checked(emailOf().replace(/^Date:.*\r\n/m, ""))).toEqual(REFUSED);
 });
+
+test("the address with a + is of guri too, and nothing that looks like it", () => {
+  expect(checked({ to: "Guri <GURI+Terminal@example.com>" })).toEqual({ ...YES, place: "terminal" });
+  expect(checked({ to: "bob@people.org", headers: ["Cc: guri+a+b@example.com"] })).toEqual({ ...YES, place: "a/b" });
+  expect(checked({ to: "guri+a+b@example.com" }, Date.now(), { address: "guri+a@example.com" })).toEqual({ ...YES, place: "b" });
+  for (const to of ["notguri+a@example.com", "guri+a@example.com.evil.org", "guri+a@evil.org", "guri+a@evil.org@example.com", "guri-a@example.com", "guria@example.com", "guri+a@notexample.com"]) expect(checked({ to }), to).toEqual(REFUSED);
+  expect(checked({ to: "guri+a@example.com", proof: "" })).toEqual(REFUSED);
+  expect(checked({ to: "guri+a@example.com", date: new Date(0) })).toEqual(REFUSED);
+  expect(checked({ from: "guri+a@example.com" })).toEqual(REFUSED);
+});

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { decodeHeader, headerOf, readContent, split } from "../../plugins/email/mime.js";
 import { createCertificate, emailOf, openMail } from "../email.js";
-import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { PASSWORD, close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const KEY = "email_test";
 const certificate = createCertificate();
@@ -235,4 +235,100 @@ test("it takes what no screen has seen to who asked for it, in the thread of the
   const { headers } = split(mail.sent[1].raw);
   expect([mail.sent[1].to, answers()[1]]).toEqual([["<ana@people.org>"], "ana named you in #terminal"]);
   expect([decodeHeader(headerOf(headers, "subject")), headerOf(headers, "in-reply-to")]).toEqual(["Re: trip", id]);
+});
+
+const CHANNEL = (alias) => `guri+${alias}@example.com`;
+const written = () => guri.find("m.content -> '$.via' IS NOT NULL").map(({ path, content }) => [path, content.text]);
+const replyTos = () => mail.sent.map(({ raw }) => headerOf(split(raw).headers, "reply-to"));
+const write = (alias, text, more) => arrive({ subject: "", to: CHANNEL(alias), text, ...more });
+
+test("the address of a channel or an agent writes there, and the one without + where the link does", async () => {
+  await linked();
+  const { channel } = guri.bridges.read().links[0];
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await guri.unlock("emilia", PASSWORD);
+  await guri.connect("emilia", "mine", "token-1");
+  for (const name of ["terminal/new trip", "v1.2_a-b+c", "Mañana", "#12"]) guri.create(name, "emilia");
+  await write("terminal", "@guri one");
+  await write("helper", "two");
+  await write("terminal+new.trip", "@guri three");
+  await write("v1=2e2_a-b=2bc", "@guri four");
+  await write("MA=C3=B1ANA", "@guri five");
+  await write(Buffer.from("mañana").toString("latin1"), "@guri six");
+  await write("12", "@guri seven");
+  await arrive({ subject: "", text: "eight" });
+  await until(() => mail.sent.length === 8);
+  expect(written()).toEqual([
+    ["terminal", "@guri one"], ["helper/emilia", "two"], ["terminal/new trip", "@guri three"], ["v1.2_a-b+c", "@guri four"],
+    ["Mañana", "@guri five"], ["Mañana", "@guri six"], ["12", "@guri seven"], ["guri/emilia", "eight"],
+  ]);
+  expect(replyTos()).toEqual([...["terminal", "helper", "terminal+new.trip", "v1=2e2_a-b=2bc", "ma=c3=b1ana", "ma=c3=b1ana", "12"].map(CHANNEL), undefined]);
+  expect(guri.bridges.read().links[0].channel).toBe(channel);
+});
+
+test("two threads with two channels go on at the same time, and answering each one comes back to it", async () => {
+  await linked();
+  const slow = [Promise.withResolvers(), Promise.withResolvers()];
+  provider.answers = slow.map(({ promise }) => promise);
+  mail.deliver(emailOf({ id: "<1@people.org>", to: CHANNEL("terminal"), subject: "one", text: "@guri one" }));
+  mail.deliver(emailOf({ id: "<2@people.org>", subject: "two", to: CHANNEL("guri"), text: "two" }));
+  await until(() => written().length === 2);
+  await until(() => provider.answers.length === 0);
+  slow[1].resolve("ok");
+  slow[0].resolve("ok");
+  await attended();
+  await until(() => mail.sent.length === 2);
+  const threads = mail.sent.map(({ from, raw }) => {
+    const { headers } = split(raw);
+    return [from, ...["from", "reply-to", "in-reply-to"].map((name) => headerOf(headers, name))];
+  }).sort((a, b) => a[3] < b[3] ? -1 : 1);
+  expect(threads).toEqual([
+    ["<guri@example.com>", "guri@example.com", CHANNEL("terminal"), "<1@people.org>"],
+    ["<guri@example.com>", "guri@example.com", CHANNEL("guri"), "<2@people.org>"],
+  ]);
+
+  await arrive({ to: threads[0][2], subject: "Re: one", text: "@guri again", headers: ["In-Reply-To: <1@people.org>"] });
+  await until(() => mail.sent.length === 3);
+  expect(written().at(-1)).toEqual(["terminal", "@guri again"]);
+  expect(replyTos()[2]).toBe(CHANNEL("terminal"));
+});
+
+test("an address of what they cannot open says so, makes nothing, and does not go to another conversation", async () => {
+  await linked();
+  guri.create("secret", "ana");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
+  guri.create("sales", "ana");
+  const before = [guri.channels(), guri.find("TRUE").length, guri.bridges.read().links[0].channel];
+  const wrong = [["nothing", "there is no channel #nothing"], ["secret", "#secret is private"], ["sales", "you are not in #sales"], ["", "a name cannot be empty"]];
+  for (const [i, [alias, why]] of wrong.entries()) {
+    await write(alias, "hello");
+    await until(() => mail.sent.length === i + 1);
+    expect(answers()[i]).toContain("Nobody got this message");
+    expect(answers()[i]).toContain(why);
+  }
+  expect(replyTos()).toEqual(wrong.map(([alias]) => CHANNEL(alias)));
+  await write("nothing", "hello", { from: "eve@evil.org" });
+  expect([guri.channels(), guri.find("TRUE").length, guri.bridges.read().links[0].channel]).toEqual(before);
+  expect([mail.sent.length, provider.requests]).toEqual([wrong.length, []]);
+});
+
+test("one for two channels, or with an address that means nothing, goes to nobody, and the next one arrives", async () => {
+  await linked();
+  await arrive({ to: `${CHANNEL("terminal")}, ${CHANNEL("guri")}`, text: "hello" });
+  await write("=ff", "hello");
+  await until(() => mail.sent.length === 2);
+  expect(written()).toEqual([]);
+  expect(answers()).toEqual([expect.stringContaining("more than one channel"), expect.stringContaining("is not the name of a channel")]);
+  await arrive({ subject: "", to: `"${CHANNEL("terminal")}" <${CHANNEL("terminal")}>`, headers: ["Cc: guri@example.com"], text: "@guri hello" });
+  expect(written()).toEqual([["terminal", "@guri hello"]]);
+});
+
+test("the accounts of who is linked say the address of a channel", async () => {
+  start();
+  const { sections } = await guri.call("GET /settings", { section: "accounts" }, { person: "emilia" });
+  expect(JSON.stringify(sections)).not.toContain("+terminal");
+  await stop();
+  await linked();
+  const { sections: [{ groups }] } = await guri.call("GET /settings", { section: "accounts" }, { person: "emilia" });
+  expect(groups.find(({ title }) => title === "Email").options[1]).toMatchObject({ type: "text", value: CHANNEL("terminal") });
 });

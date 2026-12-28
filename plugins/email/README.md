@@ -22,13 +22,34 @@ While it is off the plugin does nothing and asks for nothing.
 - `@name` or `#channel` alone in an email changes where you write, one that starts with `/` is a command, and `/unlink` ends the link. Take out the signature of your program, if it is not after a line with `-- `.
 - The images arrive if the gateway is on a Mac: on another system the bot only knows that there was one. The other attachments do not, and of an email only the first 10 MB are read.
 
+## The address of each channel
+
+With a `+` and a name in the address of guri, an email goes to that channel, or to your private conversation with that agent. If the address is `guri.of.ana@example.com`:
+
+| Address | Where it writes |
+| --- | --- |
+| `guri.of.ana+terminal@example.com` | #terminal |
+| `guri.of.ana+claude@example.com` | @claude |
+| `guri.of.ana+terminal+new.trip@example.com` | #terminal/new trip |
+| `guri.of.ana+ma=c3=b1ana@example.com` | #mañana |
+| `guri.of.ana@example.com` | where your link writes, as always |
+
+- A `+` separates the levels, and a dot is a space. Letters from a to z, numbers, `-` and `_` are as they are, and capitals do not matter. Anything else, also a dot of the name, is `=` and two digits in hexadecimal for each byte of it in UTF-8. So two channels never have the same address. If your provider lets you write `+mañana` as it is, it works too.
+- If a channel and an agent, or a person, have the same name, the address is of the agent or the person.
+- It only says where that email goes: your link writes where it did. The answer comes in the same thread and its `Reply-To` is the same address, so you can have a thread with each channel at once. Its From is always the one of the mailbox, because some servers change another one, and others refuse the email.
+- If the channel does not exist, or you are not in it, an answer says so, and nobody gets the email. The same if it is for two channels at once. With the address of a channel and the one without `+` together, it goes to the channel.
+- `@name` or `#channel` alone in the text still changes where your link writes, whatever the address is.
+- Your provider has to deliver the addresses with `+` to the same mailbox, as Gmail does. What is before the `@` can have 64 characters at most: for a channel that does not fit, write its name alone, with the `#`.
+
+The Accounts of the settings show the address of #terminal when you are linked.
+
 ## Who can write to the bots
 
 Whoever can write to a bot can run commands as the user of the gateway, and anybody can write any From. So an email only counts if:
 
 - the first `Authentication-Results` has the name in `authserv`, and says that the email passed DMARC, or that its domain has no DMARC and it has a valid signature of the same domain. An answer in a thread needs the same,
 - its address is linked. Everybody else gets no answer at all,
-- it says in To or Cc the address of guri, its date is the one when it arrived, give or take two days, and its id is new. So a signed email of yours that somebody else has cannot be used again,
+- it says in To or Cc the address of guri, or the same one with a `+`, its date is the one when it arrived, give or take two days, and its id is new. So a signed email of yours that somebody else has cannot be used again,
 - no program sent it: automatic answers, lists and errors of delivery are ignored, so there are no loops.
 
 What stays in the hands of others:

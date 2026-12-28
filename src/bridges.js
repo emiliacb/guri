@@ -16,7 +16,7 @@
 import { join } from "node:path";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
-import { isPath, readPlace } from "./places.js";
+import { fold, isPath, readPlace } from "./places.js";
 import { placeTitle } from "./rows.js";
 import { nameOf } from "./stickers.js";
 
@@ -37,6 +37,7 @@ export const STEADY_MS = 60_000; // one that lasted this long was working
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
  * @property {string[]} [images] the id of each one, that its path bridge/<name>/image turns into base64. It is only asked for somebody who is linked
  * @property {{ name?: string, id: string }} [sticker] instead of the text and the images: what it is called, and its id, as the one of an image
+ * @property {string} [place] where this one goes, if it is not the channel of the link, which stays as it is: the path of a channel like terminal/trip, or the name of an agent for the private conversation with it, also with what is inside. The agent goes first if both have the same name
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -114,7 +115,7 @@ export class Bridges {
    * @param {AbortSignal} [signal] of who gives it
    * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
    */
-  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, to = sender, refuse }, signal) {
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, place, to = sender, refuse }, signal) {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
@@ -125,13 +126,21 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
-    if (sticker) return this.receiveSticker(bridge, { id, from, to }, sticker, tell, signal);
-    if (!images.length && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
-    if (!images.length) {
-      let place;
-      try { place = readPlace(said); } catch (error) { return tell(error.message); }
-      if (place && isPath(place.slice(1))) return this.goTo(place, link, tell);
+    const isText = !sticker && !images.length;
+    if (isText && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
+    if (isText) {
+      let target;
+      try { target = readPlace(said); } catch (error) { return tell(error.message); }
+      if (target && isPath(target.slice(1))) return this.goTo(target, link, tell);
     }
+    let channel;
+    if (place !== undefined) {
+      try { channel = await this.channelOf(`${guri.agent(fold(place.split("/")[0])) ? "@" : "#"}${place}`, link); } catch (error) {
+        if (!(error instanceof Fatal)) throw error;
+        return tell(`Nobody got this message: ${withoutScreen(error)}`);
+      }
+    }
+    if (sticker) return this.receiveSticker(bridge, { id, from, to, channel }, sticker, tell, signal);
 
     const marks = [];
     for (const image of images) {
@@ -145,7 +154,7 @@ export class Bridges {
     }
     signal?.throwIfAborted(); // the program that gave it is over, and the next one gives it again, with all its images
     const whole = [said, ...marks].filter(Boolean).join("\n");
-    if (whole) this.write(whole, bridge, { id, from, to }, tell);
+    if (whole) this.write(whole, bridge, { id, from, to, channel }, tell);
   }
 
   picture = (bridge, id) => this.guri.call(`bridge/${bridge}/image`, { id });
@@ -160,14 +169,14 @@ export class Bridges {
     this.write(`:${nameOf(name)}:`, bridge, from, tell, sticker);
   }
 
-  /** Writes what arrived in the channel of who sent it. */
-  write(text, bridge, { id, from, to }, tell, sticker) {
+  /** Writes what arrived in the `channel` where it goes, or in the one of the link. */
+  write(text, bridge, { id, from, to, channel }, tell, sticker) {
     const { guri } = this;
-    const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
+    const { person, channel: usual } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
     if (!person || this.isSaved(bridge, id)) return;
     this.relink({ bridge, from }, { to, at: Date.now() });
     try {
-      this.showTyping(guri.send(text, { channel, author: person, sticker, via: { bridge, from, to, id: id && String(id) } }));
+      this.showTyping(guri.send(text, { channel: channel ?? usual, author: person, sticker, via: { bridge, from, to, id: id && String(id) } }));
     } catch (error) {
       if (!(error instanceof Fatal)) throw error;
       return tell(withoutScreen(error));
@@ -176,11 +185,13 @@ export class Bridges {
 
   isSaved = (bridge, id) => Boolean(id) && this.guri.find("m.read IS NULL AND m.content ->> '$.via.id' = ? AND m.content ->> '$.via.bridge' = ?", String(id), bridge).length > 0;
 
+  /** The id of a place, as @name or #channel, with what who is linked can open. */
+  channelOf = async (target, { person }) => (await this.guri.call("GET /channels/:channel", { channel: target }, { person })).join;
+
   /** Changes where what they write goes, with @name or #channel alone, as on a screen. */
   async goTo(target, link, tell) {
     try {
-      const { join: channel } = await this.guri.call("GET /channels/:channel", { channel: target }, { person: link.person });
-      this.relink(link, { channel });
+      this.relink(link, { channel: await this.channelOf(target, link) });
       return tell(`You write in ${target} now.`);
     } catch (error) { return tell(withoutScreen(error)); }
   }
@@ -321,7 +332,7 @@ export class Bridges {
 /** @param {import("./guri.js").Guri} guri */
 export const bridgesPaths = (guri) => ({
   "bridge/receive": {
-    by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "to?", "refuse?"], help: "giving guri what people write from another service",
+    by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "place?", "to?", "refuse?"], help: "giving guri what people write from another service",
     async run({ bridge, ...message }, { plugin, signal }) {
       if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
       await guri.bridges.receive(bridge, message, signal);
