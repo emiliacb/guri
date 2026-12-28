@@ -7,7 +7,7 @@ import { convert } from "../../src/locks.js";
 import { CLOSED, newKey, newPair, sealTo, show } from "../../src/sealed.js";
 import { keyOf, newSalt } from "../../src/vault.js";
 import { newFolder } from "../folders.js";
-import { KEY, PEOPLE, close, create, kept, keptOf, out, outside, say, settle, textsOf } from "../sealed.js";
+import { KEY, PEOPLE, close, create, kept, keptOf, out, outside, say, textsOf } from "../sealed.js";
 import { createGuri, close as closeGuri } from "../setup.js";
 
 const passes = Object.fromEntries(await Promise.all(PEOPLE.map(async (name) => [name, await keyOf(`the password of ${name}`, newSalt())])));

@@ -876,7 +876,7 @@ export class Guri extends Db {
    */
   dispatch(draft) {
     const message = this.save({ ...draft, content: { ...draft.content, sticker: this.stickers.named(draft) } });
-    const { person, author, channel, path, content } = message;
+    const { person, author, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
     this.chats.changed(message);

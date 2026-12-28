@@ -41,11 +41,11 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   const found = (name) => nodes().find((node) => (node.do || node.off) && (node.key === name || node.label === name));
   const sees = async (text) => {
     await until(() => shown().includes(text), `${text} in:\n${shown()}`);
-    await settled(); // what has the keys is said after what is shown
+    await globalThis.settled(); // what has the keys is said after what is shown
   };
   const hear = async (line) => {
     window.hear(line);
-    await settled();
+    await globalThis.settled();
   };
 
   /** Asks the program for a key, some letters or a picture. What it says has the `clock` of what moves, in seconds. */
@@ -54,7 +54,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     const lost = missing;
     missing = undefined;
     if (lost) throw new Error(`the window does not have ${lost}`);
-    await settled();
+    await globalThis.settled();
     return said;
   };
 
@@ -62,7 +62,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     program?.send(line);
     sent.push(line);
     if (line.part) parts[line.part] = line.tree;
-    if (!program && line.focus !== undefined && (line.focus === "note") !== (focus === "note")) hear({ within: line.focus === "note" });
+    if (!program && line.focus !== undefined && (line.focus === "note") !== (focus === "note")) void hear({ within: line.focus === "note" });
     if (line.focus || (line.focus === "" && focus === "note")) focus = line.focus;
     if (line.select) selected = line.select;
     if (line.forget) delete fields[line.forget];
@@ -70,7 +70,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     if (line.put) {
       const { text, n } = fields.note;
       fields.note = { n: n + 1, text: text.slice(0, line.put.from) + line.put.text + text.slice(line.put.to) };
-      hear({ typed: "note", ...fields.note, before: line.put.from + line.put.text.length });
+      void hear({ typed: "note", ...fields.note, before: line.put.from + line.put.text.length });
     }
     if (line.reopen) {
       fields.note = { n: fields.note.n + 1, text: line.reopen.text };

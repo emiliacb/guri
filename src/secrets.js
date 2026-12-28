@@ -82,18 +82,18 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
     /** What a key does while something is asked for. */
     press(key) {
       if (key === "escape") cancel();
-      else if (key === "tab" && asking.command) copy(asking.command);
+      else if (key === "tab" && asking.command) void copy(asking.command);
       return ["escape", "tab", "up", "down"].includes(key);
     },
     /** What was written, on Enter. False if it is not for this. */
     submit(text) {
       if (asking) {
-        connect(text);
+        void connect(text);
         return true;
       }
       const [word, ...words] = text.split(/\s+/);
       const direct = app.commands().find(({ route, name }) => route && word === `/${name}`);
-      if (direct) ask(direct, words);
+      if (direct) void ask(direct, words);
       return Boolean(direct);
     },
   };

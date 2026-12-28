@@ -312,7 +312,7 @@ export function createApp(where, { state, quit }) {
     const { cut } = await gateway.listen(onEvent, last);
     await Promise.race([all, cut.then(() => { throw new Error("the gateway stopped"); })]);
     live = true;
-    cut.then(async () => {
+    void cut.then(async () => {
       live = false;
       for (const { done } of waiters.splice(0)) done();
       if (closed) return;
