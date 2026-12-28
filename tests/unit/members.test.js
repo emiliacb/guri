@@ -22,10 +22,11 @@ test("who is in a channel adds another person, who is told of it and has nothing
   guri.send("from before", { channel: "sales", author: "emilia" });
   expect(peopleIn("sales")).toEqual({ emilia: true, ana: false, bea: false });
   expect(peopleIn("sales", "ana")).toBeUndefined();
-  add("@ana");
+  guri.editRow("agents", "emilia", { fullname: "Emilia Rivers" }, "emilia");
+  add("@Ana");
   expect(peopleIn("sales", "ana")).toEqual({ emilia: true, ana: true, bea: false });
   const [last] = guri.find("m.id = ?", guri.lastId());
-  expect([last.author, last.content.text, guri.attention.unseen("ana").get(last.channel)]).toEqual(["emilia", "emilia added ana.", 1]);
+  expect([last.author, last.content.text, guri.attention.unseen("ana").get(last.channel)]).toEqual(["emilia", "Emilia Rivers added ana.", 1]);
   expect(["ana", "bea", "emilia"].map((name) => guri.attention.reasonFor(name, last))).toEqual(["added", undefined, undefined]);
   add("ana");
   expect(guri.lastId()).toBe(last.id);
@@ -199,9 +200,9 @@ test("everybody is in one list, with the same words for what each one gets", () 
   const did = [];
   const everybody = [{ name: "guri", model: "one" }, { name: "mine", model: "two", account: "ready" }, { name: "emilia" }, { name: "ana" }, { name: "bea" }, { name: "leo" }];
   const [{ inside }] = memberOptions({ agents: { guri: "mentions", mine: "nothing" }, people: { emilia: true, ana: true, bea: false, leo: true }, takes: ["emilia", "leo"], usual: "mentions" }, everybody, {
-    me: "emilia", choose: (...given) => did.push(["choose", ...given]), add: (name) => did.push(["add", name]), write: (name) => did.push(["write", name]), remove: (name) => did.push(["remove", name]),
+    me: "emilia", called: (name) => name, choose: (...given) => did.push(["choose", ...given]), add: (name) => did.push(["add", name]), write: (name) => did.push(["write", name]), remove: (name) => did.push(["remove", name]),
   });
-  expect(inside.map(({ title, key }) => `${title}: ${key}`)).toEqual(["@guri: Only when named", "@mine: Nothing", "@emilia: Only what is for me", "@ana: Is here", "@bea: Is not here", "@leo: Is here"]);
+  expect(inside.map(({ title, key }) => `${title}: ${key}`)).toEqual(["@Guri: Only when named", "@Mine: Nothing", "@Emilia: Only what is for me", "@Ana: Is here", "@Bea: Is not here", "@Leo: Is here"]);
   expect([3, 5].map((i) => inside[i].inside.map(({ title }) => title))).toEqual([["Write to ana"], ["Write to leo", "Take out of the channel"]]);
   expect(inside[1].inside.map(({ title }) => title)).toEqual(["Only when named", "Nothing"]);
   for (const one of inside) one.inside[0].run();

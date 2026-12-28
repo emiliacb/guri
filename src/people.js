@@ -6,6 +6,7 @@
  */
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
 import { ROLES, allows, isOver } from "./roles.js";
 import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
@@ -76,7 +77,6 @@ export function createPeople(guri) {
 
 /** The paths that createPaths() adds to the others. */
 export function peoplePaths(guri) {
-  const nameOf = (written) => String(written).replace(/^@/, "");
   function personOf(written) {
     const name = nameOf(written);
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);

@@ -88,7 +88,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
 });
 
 test("a sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
-  const state = { channel: 3 };
+  const state = { channel: 3, person: "emilia" };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
   const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };

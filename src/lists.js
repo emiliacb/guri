@@ -1,7 +1,8 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf, sidePartsOf } from "./arrangement.js";
 import { pageRows, pagesOut } from "./pages.js";
-import { byId, channelIn, titleOf, viewOf } from "./view.js";
+import { byId, channelIn, viewOf } from "./view.js";
+import { shownPlace } from "./who.js";
 
 export const headOf = (id) => `part ${id}`;
 /** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
@@ -37,7 +38,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).flatMap((place) => {
       const view = viewOf(app.views(), place.name);
       const isWhole = place.name === `#${view?.channel}`;
-      return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) }];
+      return [{ ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) }];
     });
     return { rows, note: rows.length ? "" : isCarrying() ? "Leave it here" : "Drag here what you use the most", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
   }

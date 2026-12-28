@@ -80,7 +80,7 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => together() === "channels+direct");
   await click("›"); // the two do not fit
   await until(() => places().on.includes("direct"));
-  await sees("@guri");
+  await sees(" guri ");
   await drag("Routines", spotOf("Board", 15), "Routines: above Board in the left sidebar");
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");

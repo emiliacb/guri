@@ -1,14 +1,16 @@
 /** What a person chooses in the filters of a board: it is seen at once, and the path of the board keeps it. The browser loads this file too. */
 import { cleared, countOn, dayOf, groupsOf, monthOf, moved, startOf } from "./filters.js";
 import { ACROSS, STEP } from "./keys.js";
+import { shownName } from "./who.js";
 
 /**
  * @param {object} options
- * @param {Record<string, any>} options.state `filtering` says whether the panel is open
+ * @param {any} options.app `state.filtering` says whether the panel is open
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
  */
-export function createFiltering({ state, edit, redraw }) {
+export function createFiltering({ app, edit, redraw }) {
+  const { state } = app;
   let path; // the one that keeps what is chosen
   let mine = {}; // what was changed and the board does not say yet
   let chosen;
@@ -77,7 +79,7 @@ export function createFiltering({ state, edit, redraw }) {
     /** What a screen draws: how many are `on` and a `key` that is another one when they are, how many cards are `seen` of `all`, and the `groups` of the panel while it is `open`, where a row can have the `calendar`. */
     shown(cards, seen) {
       const dates = state.filtering && isBetween() ? calendar() : undefined;
-      const groups = state.filtering ? groupsOf(chosen, cards).map((group) => ({ ...group, rows: group.rows.map(({ changes, days, ...row }) => ({
+      const groups = state.filtering ? groupsOf(chosen, cards, (name) => shownName(app, name)).map((group) => ({ ...group, rows: group.rows.map(({ changes, days, ...row }) => ({
         ...row, id: `${group.name} ${row.id}`, ...(days && dates && { calendar: dates }),
         run(byKeys = false) {
           isPicking = Boolean(days) && byKeys;

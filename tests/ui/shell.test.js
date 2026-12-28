@@ -54,7 +54,7 @@ test("everything can be done with only the mouse", async () => {
   provider.answers = ["hello, person"];
   await click("#field");
   await type("@");
-  await click(".option", "guri");
+  await click(".option", "@Guri");
   await type("hi");
   await click("#box .send");
   await until(async () => (await thread()).includes("hello, person"), "the answer");
@@ -141,7 +141,7 @@ test("without messages people go before the agents, with the same shape of avata
   const [person, agent] = await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => (({ borderRadius, cornerShape }) => [borderRadius, cornerShape].join())(getComputedStyle(one)))');
   expect(person).toBe(agent);
   await click("#left .channel .open", "ana");
-  await opens("@ana");
+  await opens("ana");
   await write("#sales");
   await opens("#sales");
   const dots = () => value(`[...document.querySelectorAll("#left .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
@@ -154,7 +154,7 @@ test("without messages people go before the agents, with the same shape of avata
   await write("@ana");
   await until(async () => await dots() === "console", "it was seen");
   await ofPart("Direct messages", "Write to somebody");
-  await has(".places .option", "ana");
+  await has(".places .option", "@Ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
   await gone(".places .small");

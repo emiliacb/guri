@@ -56,7 +56,7 @@ function marked(tag, option) {
 
 /** The choices of an option, with the one that it has now marked, in a menu of their own or as they are if it is `flat`. Their number is their value, because a status can have any name. */
 function choices(option) {
-  const { title, key, inside, flat, about } = option;
+  const { title, text, key, inside, flat, about } = option;
   const group = !inside.some((one) => one.inside) && part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
@@ -67,7 +67,7 @@ function choices(option) {
   if (flat) return group;
   const content = part("sub-content", "menu", [...(about ? [element("p", "explains", about)] : []), ...(group ? [group] : inside.map(itemNode))]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
-  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
+  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(key ? [element("small", "", key)] : []), icon("chevron-right", { size: 12 })]), content]);
 }
 
 function itemNode(option) {
