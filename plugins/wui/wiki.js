@@ -171,7 +171,7 @@ export function createWiki(app, navigation, on) {
   function retitles(heading) {
     let was;
     let channel;
-    const retitle = createRetitle(app);
+    const retitle = createRetitle();
     heading.addEventListener("click", () => { // a dblclick does not come from a finger in every phone
       if (heading.isContentEditable || center.shown().page.archived) return;
       if (!retitle(app.state.channel, center.shown().page.mode !== "preview")) return on.redraw();

@@ -4,21 +4,17 @@ import { titleOf, viewOf } from "./view.js";
 /** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a chat in its part has no room for. */
 export const canRename = ({ view, header, part, name, listed = true }) => !view && !header && !part && listed && (name.startsWith("#") || name.includes("/"));
 
-/** Whether the channel on the screen gets another name. A channel that a view keeps never does, because the view needs its name. */
-export const renamesHere = (name, views) => /^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name);
+/** Whether the channel on the screen gets another name. A channel that a view keeps never does, because the view needs its name, except a page. */
+export const renamesHere = (name, views) => /^#|\//.test(name) && !views.some(({ channel, kind }) => kind !== "pages" && `#${channel}` === name);
 
-/** @returns {(channel: number, isWritten: boolean) => boolean} whether a press on the title of a page changes it. While the page is read it takes two, and a page whose view needs its name says that it keeps it. */
-export function createRetitle(app) {
+/** @returns {(channel: number, isWritten: boolean) => boolean} whether a press on the title of a page changes it. While the page is read it takes two. */
+export function createRetitle() {
   let last = {};
   return (channel, isWritten) => {
-    if (!isWritten) {
-      const isSecond = last.channel === channel && Date.now() - last.at < 500;
-      last = isSecond ? {} : { channel, at: Date.now() };
-      if (!isSecond) return false;
-    }
-    if (renamesHere(app.placeName(channel), app.views())) return true;
-    app.state.notice = "This page keeps its name";
-    return false;
+    if (isWritten) return true;
+    const isSecond = last.channel === channel && Date.now() - last.at < 500;
+    last = isSecond ? {} : { channel, at: Date.now() };
+    return isSecond;
   };
 }
 
@@ -46,7 +42,7 @@ export const inGroups = (groups) => groups.map((group) => group.filter(Boolean))
 /**
  * The ones of the channel on the screen. A page and a chat get another name only there.
  * @param {Option[][]} groups all the ones that it has
- * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and a page gets one inside from its own row
+ * @param {{ name: string, views: any[], rename?: () => void }} on `rename` opens the field of its name, for who can change it, and a page gets one inside from its own row
  * @returns {Option[][]}
  */
 export function optionsHere(groups, { name, views, rename }) {
@@ -54,6 +50,6 @@ export function optionsHere(groups, { name, views, rename }) {
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
   const at = last?.findIndex(({ is }) => ["changes", "archive", "leave"].includes(is)) ?? -1;
-  if (renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename", is: "rename", run: rename });
+  if (rename && renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename", is: "rename", run: rename });
   return inGroups(here);
 }

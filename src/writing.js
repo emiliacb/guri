@@ -11,7 +11,7 @@ const versionsOf = ({ edited }) => edited.versions;
  * What a screen has to write in.
  * @typedef {{
  *   open: (text: string, marks: boolean, label: string) => void, close: () => void, show: (marks: boolean) => void, start: () => void,
- *   replace: (from: number, to: number, text: string) => void, isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
+ *   reopen: (text: string) => void, isComposing?: () => boolean, isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, completes?: () => boolean, complete: (typed: string, word: string) => void
  * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, `completes` says if the field offers the pages of a link itself, and `start` gives it the keys
  */
 
@@ -39,20 +39,20 @@ export function createWriting({ app, center, field, redraw }) {
     field.open(text, mode === "source", message.title);
   }
 
-  /** Puts in the field only what is different, so the cursor stays with the words around it. */
-  function show(text) {
-    const [old, next] = [inField(field.text()), inField(text)];
-    let [from, kept] = [0, 0];
-    while (from < old.length && old[from] === next[from]) from++;
-    while (kept < Math.min(old.length, next.length) - from && old.at(-1 - kept) === next.at(-1 - kept)) kept++;
-    if (old !== next) field.replace(from, old.length - kept, next.slice(from, next.length - kept));
-  }
+  const has = (message) => inField(field.text()) === inField(message.content.text);
+  const took = (message) => Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message), coming: undefined });
 
-  /** Somebody saved the page. It shows in the field, unless something is written there: that stays, over the version that it had. */
+  /**
+   * Somebody saved the page. It shows in the field, which is opened again with it, unless something is written there: that stays, over
+   * the version that it had. The page is of the new one only once the field has it, or saving would go over what nobody saw.
+   */
   function follow(message) {
-    if (versionsOf(message) === now.seen || halfIn(message)) return;
-    Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message) });
-    show(message.content.text);
+    if (versionsOf(message) === now.seen || halfIn(message) || field.isComposing?.()) return;
+    if (!has(message)) {
+      now.coming = message;
+      field.reopen(message.content.text);
+    }
+    if (has(message)) took(message);
   }
 
   center.follows((message) => now?.message.id === message.id && field.isReady() && now.seen !== versionsOf(message));
@@ -125,6 +125,10 @@ export function createWriting({ app, center, field, redraw }) {
     /** The person changed what is in the field. */
     wrote() {
       if (!now) return;
+      if (now.coming && has(now.coming)) {
+        took(now.coming);
+        return redraw();
+      }
       const { message, from } = now;
       const text = field.text();
       keepHalf(app, message.id, text === message.content.text ? undefined : { from, written: text });
