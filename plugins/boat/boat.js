@@ -472,7 +472,7 @@ const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 /** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
 export async function status({ load }, who) {
   const { type, idle_seconds: idle } = settingsOf(who);
-  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`, "a stopped one costs nothing"], to: "plugins" }];
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
