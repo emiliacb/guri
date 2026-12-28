@@ -26,7 +26,8 @@ import { DRAWER, sideTree } from "./sides.js";
 import { headColumn, pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
-import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { WIDE, machinesTree, threadTree, workTree } from "./thread.js";
+import { createDrawn } from "./drawn.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
@@ -56,7 +57,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", parts: true, modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -83,7 +84,6 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let focused = true;
   let queued = false;
   let closed = false;
-  let size = PAGE; // how many messages are drawn
   let far = false; // the end of the conversation is not seen
   let channel; // the one on the screen
   let place; // the view that is in the center
@@ -97,6 +97,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let shownTitle;
   let reached; // what the arrows chose the last time
   let found = navigation.center.found();
+  const drawn = createDrawn({ app, window, redraw, center: navigation.center, beside: () => center.beside() });
   let only = "all"; // the agent whose work is seen
   const rows = []; // the ones of a long menu and of the titles of a page that were asked to be seen
   let stop; // the row of a sidebar that the arrows chose the last time
@@ -125,7 +126,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const isFree = () => !menu.isOpen() && !form.isOpen() && !edits.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function cards() {
-    return navigation.opened(threadOf(app.messages(state.channel), false)).slice(-size).flatMap(({ line, rows }) => line ? [line, ...rows] : []);
+    return drawn.cut(navigation.opened(threadOf(app.messages(state.channel), false))).flatMap(({ line, rows }) => line ? [line, ...rows] : []);
   }
 
   function toast() {
@@ -185,7 +186,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const title = shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri";
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
-      [channel, place, size, far] = [state.channel, shownView?.path, PAGE, false];
+      [channel, place, far] = [state.channel, shownView?.path, false];
+      drawn.of(channel);
       edits.leave();
       writing.leave();
       naming.leave();
@@ -196,8 +198,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     followSmall();
     work.follow();
     const messages = app.messages(channel);
-    if (found !== navigation.center.found()) size = Math.max(size, messages.length - messages.findIndex(({ id }) => `message ${id}` === navigation.center.chosen()) + 1);
-    const shown = messages.slice(-size);
+    drawn.bring(messages);
+    const shown = messages.slice(...drawn.slice());
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const sides = drawSides();
     const { left, right: chats, open } = sides;
@@ -220,7 +222,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const goal = !center.isAlone() && goalTree(app, wide);
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
-    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow()), isNarrow()))); // apart, so what moves in the sidebars does not send the conversation again
+    window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow()), isNarrow()))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), ...(shownView?.view.kind === "pages" ? { column: headColumn(room, center.listed(shownView.view, room)), words: 0 } : !shownView && !isHome && { column: wide }), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
@@ -298,7 +300,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
-    window.send({ end: `thread ${channel}` });
+    await drawn.toEnd();
     navigation.submit(words);
   }
 
@@ -403,7 +405,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       if (was) navigation.close();
     },
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
-    before: () => { size += PAGE; },
+    before: () => drawn.more(false), after: () => drawn.more(true),
     say: (words) => navigation.submit(words),
     /** Quotes a message, or answers it in a thread. */
     answer(id, key) {
@@ -425,7 +427,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     ]], { key: "add", side: "top" }),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
-    end: () => window.send({ end: `thread ${channel}` }),
+    end: drawn.toEnd,
     page: (by) => window.send({ page: `thread ${channel}`, by }),
     press(key) {
       const where = ["left", "right"].find((side) => navigation.sidebar(side).focused);
@@ -515,8 +517,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     }
     const [name, ...given] = said.act ?? [];
     if (name && !places.hear(said) && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
-      if (!["press", "near", "early", "naming", "read"].includes(name)) keepName();
-      if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
+      if (!["press", "near", "early", "before", "after", "naming", "read"].includes(name)) keepName();
+      if (!["press", "center", "near", "early", "before", "after", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
     redraw();
