@@ -26,7 +26,7 @@ There is no other way without risk. The clients that act as WhatsApp Web, like B
 7. In the app, in the configuration of WhatsApp, write the address, like `https://guri.your-tailnet.ts.net/whatsapp`, and the verify token, and subscribe to `messages`. If nothing arrives, look if the app is in Live mode.
 8. On a screen of guri, in Accounts of the settings, ask for a code to write from WhatsApp, and choose the channel where you want to write. Send the code to the number. `/unlink`, there or in the settings, ends it.
 
-Without `whatsapp` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
+While it is off the plugin does nothing and asks for nothing.
 
 ## The public address
 

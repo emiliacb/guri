@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setRole } from "../../src/config.js";
 import { addPlugin, client, createData, createGateway } from "../setup.js";
 
 const dir = createData();
@@ -19,17 +20,18 @@ const own = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).plu
 const theSwitch = async () => (await emilia.ask("GET /settings?section=plugins")).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "plugin.pigeon");
 
 test("an off plugin has its page, writes it without turning on, and never shows the key", async () => {
-  expect(await theSwitch()).toMatchObject({ opens: true, to: "plugins/pigeon", note: "It needs loft" });
+  expect(await theSwitch()).toMatchObject({ opens: true, to: "plugins/pigeon", note: "It needs loft, pigeon key" });
   expect((await page(emilia)).groups[0].options.map(({ name }) => name)).toEqual(["config.pigeon.loft", "key.pigeon.test-pigeon-key"]);
   expect(await page(ana)).toBeUndefined();
 
   await emilia.ask("PATCH /plugins/pigeon/config", { field: "loft", value: " north " });
   expect(own()).toEqual({ loft: "north", enabled: false });
-  expect(await theSwitch()).toMatchObject({ opens: false, value: false });
+  expect(await theSwitch()).toMatchObject({ opens: true, value: false, note: "It needs pigeon key" });
 
   await emilia.ask("PUT /plugins/pigeon/keys/test-pigeon-key", { secret: "s3cret" });
   const after = await page(emilia);
   expect(after.groups[0].options[1].value).toBe(true);
+  expect((await theSwitch()).opens).toBe(false);
   expect(JSON.stringify(after) + readFileSync(join(dir, "config.json"), "utf8")).not.toContain("s3cret");
 
   await emilia.ask("PUT /plugins/pigeon", { on: true });
@@ -41,6 +43,24 @@ test("forgetting a key that the environment gives says so", async () => {
   try {
     expect((await emilia.ask("DELETE /plugins/pigeon/keys/test-pigeon-key")).text).toContain("PIGEON_KEY still gives it");
   } finally { delete process.env.PIGEON_KEY; }
+});
+
+test("an admin who is not the owner is told who sets it up", async () => {
+  await emilia.ask("PATCH /plugins/pigeon/config", { field: "loft", value: "" });
+  await emilia.ask("PUT /plugins/pigeon", { on: false });
+  setRole(guri, "ana", "admin");
+  const groups = (await ana.ask("GET /settings?section=plugins")).sections[0].groups;
+  expect(groups.flatMap(({ options }) => options).find(({ name }) => name === "plugin.pigeon")).toMatchObject({ opens: false, note: expect.stringContaining("Only @emilia can set it up. It needs loft") });
+  setRole(guri, "ana", "member");
+});
+
+test("the owner writes the address of guri, and only a safe one", async () => {
+  await emilia.ask("PUT /url", { url: "https://guri.example.com, http://127.0.0.1:9" });
+  expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).server.url).toEqual(["https://guri.example.com", "http://127.0.0.1:9"]);
+  await expect(emilia.ask("PUT /url", { url: "http://guri.example.com" })).rejects.toThrow("https");
+  await expect(ana.ask("PUT /url", { url: "https://other.example.com" })).rejects.toThrow();
+  await emilia.ask("PUT /url", { url: "" });
+  expect(JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).server.url).toBeUndefined();
 });
 
 test("only the owner writes it, and only what the plugin declares", async () => {

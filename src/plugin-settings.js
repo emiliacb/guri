@@ -1,5 +1,5 @@
 /** What a plugin declares that it needs, in "about.options" and in the "key" of its paths: the same page for all of them, also while the plugin is off. */
-import { ownOf, pluginsOf, setOwnField } from "./config.js";
+import { needsKey, ownOf, pluginsOf, setOwnField } from "./config.js";
 import { Fatal } from "./db.js";
 import { change, secret, write } from "./setting.js";
 
@@ -11,6 +11,16 @@ const find = (list, name, what) => {
   return found;
 };
 
+const titleOf = (key) => key.title.split(",")[0];
+
+/** The titles of the keys that a plugin asks for and are not there. */
+export async function missingKeys(guri, name) {
+  const asked = guri.plugins.paths().filter((path) => path.plugin === name && needsKey(path, guri.config));
+  const keys = [...new Map(asked.map(({ key }) => [key.name, key])).values()];
+  const there = await Promise.all(keys.map((key) => guri.hasKey(key)));
+  return keys.filter((_, i) => !there[i]).map(titleOf);
+}
+
 /** The options of the page of a plugin that are not said by its own code. */
 export async function declaredGroups(guri, name) {
   const { options = [], needs = [] } = guri.plugins.about(name);
@@ -20,7 +30,7 @@ export async function declaredGroups(guri, name) {
   }));
   const keys = await Promise.all(keysIn(guri, name).map(async (key) => {
     const has = await guri.hasKey(key);
-    const title = key.title[0].toUpperCase() + key.title.slice(1).split(",")[0];
+    const title = titleOf(key).replace(/^./, (first) => first.toUpperCase());
     return secret(`key.${name}.${key.name}`, title, "Kept in the keychain of this computer", {
       value: has, change: change("PUT /plugins/:name/keys/:key", { name, key: key.name }),
       fields: [{ name: "secret", title, help: `Get it at ${key.url}`, type: "secret" }],

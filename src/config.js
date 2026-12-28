@@ -4,6 +4,7 @@
  */
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isSafe } from "./client.js";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
 
@@ -101,6 +102,18 @@ export function setName(guri, name = "") {
   changeConfig(guri, (config) => {
     const { name: _, ...server } = config.server ?? {};
     config.server = given ? { ...server, name: given } : server;
+    if (!Object.keys(config.server).length) delete config.server;
+  });
+}
+
+/** The address that people open, or several split with commas. The web does not open with one that is not safe, so it is never written. */
+export function setUrl(guri, url = "") {
+  const given = String(url).split(",").map((one) => one.trim()).filter(Boolean);
+  const wrong = given.find((one) => !URL.canParse(one) || !isSafe(new URL(one).origin));
+  if (wrong) throw new Fatal(`${wrong} has to be an address with https, or one of this computer`, 400);
+  changeConfig(guri, (config) => {
+    const { url: _, ...server } = config.server ?? {};
+    config.server = given.length ? { ...server, url: given.length > 1 ? given : given[0] } : server;
     if (!Object.keys(config.server).length) delete config.server;
   });
 }

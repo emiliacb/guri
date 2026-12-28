@@ -25,7 +25,7 @@ There you also change a key, forget it, or end a login.
 
 They are kept encrypted with the password of the person, like their accounts, so after the gateway opens they work once that person has logged in on a screen. `mcp.json`, in the folder of the data, has the servers without any secret: guri refuses the ones that it recognizes in an address, but it cannot recognize them all, like one in the middle of an address. If a server repeats its key, guri takes it out before the bot reads it.
 
-The login needs a gateway with an address. If your browser is on another computer, `server.url` in `config.json` has to be the one that it reaches.
+The login needs a gateway with an address. If your browser is on another computer, the owner writes the address that it reaches in Advanced of the settings.
 
 ## Limits
 
