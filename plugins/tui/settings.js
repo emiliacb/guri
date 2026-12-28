@@ -3,10 +3,11 @@
  * that is chosen. It draws each option by its type and never knows what it is for. What is being written lives only here, and not in `state`,
  * because it can be a password.
  */
-import { createPanel, when } from "guri/ui";
-import { rowOf, textOf } from "./hits.js";
+import { createPanel, placeIn, when } from "guri/ui";
+import { rowOf, textOf, under } from "./hits.js";
 import { areaRows, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
+import { cellOf, pressShade, shadeRows } from "./shades.js";
 
 const NARROW = 64; // columns below which there is one thing at a time
 const SECTIONS = 20; // columns
@@ -32,7 +33,7 @@ const tint = (color, text) => {
 export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   const { state } = app;
   const panel = createPanel({ app, redraw, terminal: true });
-  let dialog; // what is asked for now, over the options: its `type` is choose, form or answer
+  let dialog; // what is asked for now, over the options: its `type` is choose, form, shade or answer
   let width = 80; // of the options, the last time
 
   // What there is
@@ -41,14 +42,12 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   function look() {
     const { settings } = state;
     const { sections: all, error, loading } = panel.read(settings.section);
-    const sections = all.filter(({ under }) => !under);
-    const open = all.find(({ name }) => name === settings.section);
-    if (!open && settings.section && all.length) {
+    const { listed: sections, section, isKnown, above, lit } = placeIn(all, settings.section, settings.fromMenu);
+    if (!isKnown && settings.section && all.length) {
       state.notice = `there are no settings called ${settings.section}`;
       Object.assign(settings, { section: undefined, focus: "sections", inside: [] });
     }
-    const section = open ?? sections[0];
-    const at = Math.max(0, sections.findIndex(({ name }) => name === (section.under ?? section.name)));
+    const at = Math.max(0, sections.indexOf(lit));
     let groups = section?.groups ?? [];
     const path = [];
     for (const name of settings.inside) {
@@ -65,7 +64,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const keys = rows.flatMap(({ key }) => key ?? []);
     const known = keys.indexOf(settings.key);
     const chosen = known < 0 ? Math.max(0, Math.min(settings.index, keys.length - 1)) : known;
-    return { sections, at, section, path, rows, keys, chosen, row: rows.find(({ key }) => key && key === keys[chosen]), error, loading };
+    return { sections, at, section, above, path, rows, keys, chosen, row: rows.find(({ key }) => key && key === keys[chosen]), error, loading };
   }
 
   const choose = (key, index) => Object.assign(state.settings, { key, index });
@@ -148,8 +147,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const long = option.kind === "long";
       const edit = (line) => ({ type: "form", title, help, long, hint: option.kind === "number" ? `From ${option.min} to ${option.max}` : "", line, done: (text) => save(text, edit({ text, at: text.length })) });
       ask(edit({ ...lineOf(clean(value)), ...(long && { selected: false }) }));
-    } else if (type === "choice") {
-      const other = option.other ? [{ title: "Another one", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
+    } else if (type === "choice" || type === "color") {
+      const shade = (cell) => ask({ type: "shade", title, who: option.who, cell, move: shade, done: (color) => save(color) });
+      const other = type === "color" ? [{ title: "Another one", run: () => shade(cellOf(value ?? choices[0].value)) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
     } else if (type === "keys") {
       const wait = (one) => {
@@ -177,9 +177,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       dialog.leaving?.abort();
       dialog = undefined;
     } else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
-    else if (look().section?.under) {
-      const { name, under } = look().section;
-      clickSection(under);
+    else if (state.settings.focus === "options" && look().above) {
+      const { section: { name }, above } = look();
+      clickSection(above.name);
       choose(look().rows.find(({ option }) => option?.to === name)?.key, 0);
     } else if (state.settings.focus === "options") state.settings.focus = "sections";
     else state.settings = undefined;
@@ -190,6 +190,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const step = { up: -1, down: 1 }[key];
     if (key === "escape") return leave();
     if (waiting) return;
+    if (type === "shade") return pressShade(dialog, key);
     if (type === "keys") return dialog.done(key === "backspace" ? "" : shortcuts.kept(key));
     if (key === "tab") return command && copy(command);
     if (type === "answer") {
@@ -213,15 +214,16 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (key === "escape" || (key === "left" && settings.focus === "options")) leave();
     else if (key === "tab" && row?.option?.copy) copy(row.option.copy);
     else if (settings.focus === "sections") {
-      if (step && sections.length) Object.assign(settings, { section: sections[(at + step + sections.length) % sections.length].name, key: undefined, index: 0 });
-      else if (enters && keys.length) Object.assign(settings, { section: sections[at].name, focus: "options" });
+      if (step && sections.length) Object.assign(settings, { section: sections[(at + step + sections.length) % sections.length].name, fromMenu: true, key: undefined, index: 0 });
+      else if (enters && keys.length) Object.assign(settings, { section: sections[at].name, fromMenu: true, focus: "options" });
     } else if (step && keys.length) {
       const next = (chosen + step + keys.length) % keys.length;
       choose(keys[next], next);
     } else if (enters && row?.item) {
       settings.inside.push(row.key);
       choose(undefined, 0);
-    } else if (enters && row && (key !== "right" || row.option.type !== "switch")) {
+    } else if (key === "right" && row?.option.to) clickSection(row.option.to);
+    else if (enters && row && (key !== "right" || row.option.type !== "switch")) {
       choose(row.key, chosen);
       use(row.option);
     }
@@ -237,24 +239,23 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     choose(key, keys.indexOf(key));
     press("enter");
   }
-  function clickSection(name) {
+  function clickSection(name, fromMenu = false) {
     dialog = undefined;
     state.notice = "";
-    Object.assign(state.settings, { section: name, focus: "options", inside: [], key: undefined, index: 0 });
+    Object.assign(state.settings, { section: name, fromMenu, focus: "options", inside: [], key: undefined, index: 0 });
   }
 
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, label, danger, to, pair }) {
-    if (type === "switch" && now !== undefined) return paint(33, value ? "◐ not on yet" : "◐ not off yet");
-    if (type === "switch") return value ? paint(32, "● on") : paint(90, "○ off");
+  function valueOf({ type, value, now, kind, choices, label, danger, to, pair, who }) {
+    if (type === "switch") return `${now !== undefined ? paint(33, value ? "◐ not on yet" : "◐ not off yet") : value ? paint(32, "● on") : paint(90, "○ off")}${to ? " ›" : ""}`;
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
     if (type === "keys") return [value, pair?.value].filter(Boolean).map(shortcuts.textOf).join("  ");
     if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
-    if (type === "choice") {
+    if (type === "choice" || type === "color") {
       const found = choices.find((one) => one.value === value);
-      return found ? `${found.color ? `${tint(found.color, "●")} ` : ""}${oneLine(found.title)}` : paint(90, "none");
+      return found ? `${who ? `${tint(value, `@${who}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
     }
     if (type === "text" && to) return `${oneLine(value)} ${paint(36, `[${label ?? "Change"}]`)}`.trim();
     return oneLine(value) || (kind === "long" ? paint(90, "nothing yet") : "");
@@ -286,6 +287,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     const { type, title, text, folder, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
     const wrong = problem ? ["", ...words(problem, room, 31)] : [];
     const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
+    if (type === "shade") return [...head, ...shadeRows(dialog, room, height - head.length)];
     if (type === "answer") return [...head, ...words(text, room, failed && 31)];
     if (type === "keys") return [...head, ...words(`Press the new combination. Now it is ${shortcuts.textOf(now)}`, room), ...wrong];
     if (type === "choose") {
@@ -312,6 +314,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   function keysText({ row }) {
     if (dialog?.type === "answer") return dialog.waiting ? "Escape goes back" : `${dialog.shown ? "Tab copies it again · " : ""}Enter goes back`;
+    if (dialog?.type === "shade") return "Enter saves · ← → ↑ ↓ move · Escape goes back";
     if (dialog?.type === "choose") return "Enter chooses · ↑ ↓ move · Escape goes back";
     if (dialog?.type === "keys") return "Backspace goes back to the usual one · Escape cancels";
     if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : dialog.shown ? " · Tab copies the address" : ""} · Escape goes back`;
@@ -319,9 +322,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (!row) return "Escape goes back";
     const { type, value, to } = row.option ?? {};
     if (type === "meters") return "↑ ↓ move · Escape goes back";
-    if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
-    const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
-    return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""} · ↑ ↓ move · Escape goes back`;
+    if (to && type !== "switch") return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
+    const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
+    return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""}${to ? " · Right opens its options" : ""} · ↑ ↓ move · Escape goes back`;
   }
 
   /** The sections, under the name that some of them share. With `wide` they are alone on the screen, with what each one is. */
@@ -332,7 +335,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       if (part !== sections[i - 1]?.part) rows.push("", ` ${paint(90, fit(oneLine(part), room))} `);
       if (i === at) current = rows.length;
       const row = ` ${fit(oneLine(title), room)} `;
-      const run = () => clickSection(sections[i].name);
+      const run = () => clickSection(sections[i].name, true);
       rows.push(rowOf({ run, text: i !== at ? row : paint(wide || (state.settings.focus === "sections" && !dialog) ? 7 : 1, row) }));
       if (wide) rows.push(...words(help, room - 2, 90, "   "));
     }
@@ -350,7 +353,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const before = rows[i - 1];
       if (!before?.title && !(one.item && before?.item)) all.push("");
       if (isChosen) start = all.length;
-      all.push(...optionRows(one, room, isChosen).map((text) => one.key ? rowOf({ text, run: () => clickRow(one.key) }) : text));
+      const { type, to } = one.option ?? {};
+      const gear = type === "switch" && to ? [{ run: () => clickSection(to), from: room - 1, to: room + 2 }] : [];
+      all.push(...optionRows(one, room, isChosen).map((text, line) => one.key ? under({ text, hits: line ? [] : gear }, room + 2, { run: () => clickRow(one.key) }) : text));
       if (isChosen) end = all.length;
       if (isChosen && end <= height && one === rows.find(({ key }) => key)) start = 0; // with what is said above it
     }
@@ -363,7 +368,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   function keysRows(text, room) {
     const rows = [];
     for (const part of text.split(" · ")) {
-      const key = part.match(/^(Enter|Escape|Tab|Backspace) /)?.[1].toLowerCase();
+      const key = part.match(/^(Enter|Escape|Tab|Backspace|Right) /)?.[1].toLowerCase();
       const shown = { text: paint(90, fit(part, Math.min(room, Bun.stringWidth(part)))), ...(key && { run: () => press(key) }) };
       const last = rows.at(-1);
       if (last && Bun.stringWidth(textOf(last)) + Bun.stringWidth(part) + 3 <= room) rows[rows.length - 1] = rowOf(last, paint(90, " · "), shown);
@@ -380,7 +385,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     width = Math.min(MAX_WIDTH, columns - (isNarrow ? 0 : SECTIONS));
     const room = width - 2;
 
-    const title = ["Settings", ...(isMenu ? [] : [seen.section?.under && seen.sections[seen.at].title, seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
+    const title = ["Settings", ...(isMenu ? [] : [seen.above?.title, seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
     const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
     const foot = [...said, ...keysRows(keysText(seen), columns - 1)];
     const size = Math.max(1, height - foot.length - 2);
