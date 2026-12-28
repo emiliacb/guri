@@ -71,6 +71,13 @@ test("a part goes where the mouse leaves it, a click still folds it, and Undo pu
   await has("#left .channel", "sales");
 });
 
+test("the avatars of a part without a title have the button of its menu", async () => {
+  await reset();
+  await click("#right .whose [aria-label='What to do with it']");
+  await has(".menu .item", "To the left sidebar");
+  await press("Escape");
+});
+
 test("Escape gives back the one that is in the hand", async () => {
   await reset();
   const from = await take("Channels");
