@@ -283,8 +283,18 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   const linesOf = (text, room) => (text ?? "").split("\n").flatMap((line) => !line.startsWith("• ") ? (line ? words(line, room) : [""])
     : words(line.slice(2), room - 2, undefined, "").map((row, i) => ` ${i ? " " : "•"} ${row}`));
 
+  /** The computer of the gateway, and the others hanging from it. */
+  function mapRows({ middle, around }, room) {
+    const rows = (one, first, rest) => [
+      `${first}${paint(1, oneLine(one.title))} ${paint(one.off ? 31 : 90, oneLine(one.state))}`,
+      ...one.agents.flatMap((agent) => [`${rest}● ${oneLine(agent.title)}`, ...agent.load.map((part) => `${rest}  ${fit(part.title, 10)}${"█".repeat(Math.round(part.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(part.value * BAR)))} ${part.text}`)]),
+    ];
+    return [...rows(middle, " ", " │ "), ...around.flatMap((one, i) => (i === around.length - 1 ? rows(one, " └─ ", "      ") : rows(one, " ├─ ", " │    ")))].map((line) => Bun.stringWidth(line) > room ? `${fit(line, room)}\x1b[0m` : line);
+  }
+
   function optionRows({ title, option, item }, room, isChosen) {
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
+    if (option?.type === "map") return mapRows(option, room);
     if (option?.type === "meters") return [headRow(oneLine(option.title), "", room, isChosen), ...words(option.help, room - 2, 90, "   "), ...option.meters.map((one) => `   ${fit(one.title, 10)}${"█".repeat(Math.round(one.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(one.value * BAR)))} ${one.text}`)];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
     const about = [oneLine(item.help), item.at && when(item.at)].filter(Boolean).join(" · ");
@@ -327,7 +337,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
     const { type, value, to } = row.option ?? {};
-    if (type === "meters" || (type === "picture" && !row.option.change)) return "↑ ↓ move · Escape goes back";
+    if (type === "meters" || type === "map" || (type === "picture" && !row.option.change)) return "↑ ↓ move · Escape goes back";
     if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", picture: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""} · ↑ ↓ move · Escape goes back`;

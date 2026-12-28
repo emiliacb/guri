@@ -58,8 +58,13 @@ export function createQuotes(guri) {
         return guri.chats.ask(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host, place });
       }
       const path = pathFrom(guri, above, words, "thread");
-      guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } }).channel)();
+      const woken = guri.wakes(said, path, author, id);
+      guri.needAccounts(author, woken);
+      const made = guri.db.transaction(() => {
+        const message = guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: guri.hosts.choose(host, author, place) } });
+        guri.hosts.explain(message, author, host, woken[0]);
+        return message.channel;
+      })();
       guri.pump();
       return made;
     },

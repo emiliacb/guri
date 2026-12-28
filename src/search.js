@@ -20,7 +20,8 @@ export function excerptOf(words, text) {
   const has = bare(text);
   const at = Math.max(0, has.indexOf(words.join(" ")), has.indexOf(words.find((word) => has.includes(word))));
   const from = Math.max(0, at - AROUND);
-  return from ? `…${text.slice(from, at + AROUND * 2).replace(/^\S*\s/, "")}` : text.slice(0, at + AROUND * 2);
+  const around = text.slice(from, at + AROUND * 2).replace(/^[\udc00-\udfff]|[\ud800-\udbff]$/g, ""); // half of an emoji is drawn as �
+  return from ? `…${around.replace(/^\S*\s/, "")}` : around;
 }
 
 const LINK = /https?:\/\/\S/i;

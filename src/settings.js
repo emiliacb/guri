@@ -48,6 +48,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
+ *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each one has a `title`, its `state`, whether it is `off`, and `agents`, each with a `title` and its `load`, parts of a whole with what each one is.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds. One with `to`, the name of a section, has none and goes there.
  * @typedef {object} Option
  * @property {string} name
