@@ -298,7 +298,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     moves = computer?.moves;
     // why it did not start is read only here, so all of it is
     if (!view) options.push(...(computer?.lines.slice(0, computer.failed) ?? []).flatMap((text) => wrap(clean(text), width).map((row) => paint(31, row))));
-    const over = dataRows(center, center.naming()?.fields ? height - size - 4 : Math.floor((height - size) / 2), { width, line, redraw, write: (text) => { line = { text, at: text.length }; } });
+    const over = dataRows(center, center.naming() ? height - size - 4 : Math.floor((height - size) / 2), { width, line, redraw, write: (text) => { line = { text, at: text.length }; } });
     const under = 1 + over.length; // the row where the conversation starts
     const room = Math.max(0, height - size - under - 1 - options.length);
 

@@ -7,16 +7,16 @@ const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "cent
 const LISTS = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
-  "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
+  "GET /wiki": { loaded: true, items: [], pages: [{ channel: 7, title: "Home" }, { channel: 4, title: "Trip" }] },
 };
-let views, lists, app, sides, did, told, me, asked, answers, naming;
+let views, lists, app, sides, did, told, me, asked, answers;
 
 beforeEach(() => {
   [views, lists] = [VIEWS, { ...LISTS }];
-  [did, told, asked, naming] = [[], [], [], undefined];
+  [did, told, asked] = [[], [], []];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
-  const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
+  const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }, { id: 7, name: "#wiki/home" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
     state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
@@ -33,7 +33,7 @@ beforeEach(() => {
   };
   sides = createSidebars({
     app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
-    pages: { add: say("new page"), naming: () => naming, run() {} }, mine: () => [[{ title: "Log out", run() {} }]],
+    mine: () => [[{ title: "Log out", run() {} }]],
   });
 });
 const titles = (where = "left") => sides.sidebar(where, true).rows.map(({ title }) => title);
@@ -66,7 +66,7 @@ test("below the pages are the lists of the view, which open them and have their 
 
 test("a page is deleted only after its confirmation, which says what goes up, and what is open then is the wiki", async () => {
   const wanted = [];
-  sides = createSidebars({ app, edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return {}; }, go: (id) => did.push(`go ${id}`), view: (path) => did.push(`view ${path}`), sure: (one) => wanted.push(one), mine: () => [], pages: { naming() {} } });
+  sides = createSidebars({ app, edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return {}; }, go: (id) => did.push(`go ${id}`), view: (path) => did.push(`view ${path}`), sure: (one) => wanted.push(one), mine: () => [] });
   app.places().push({ id: 8, name: "#wiki/trip/hotels", usual: "all" }, { id: 9, name: "#wiki/trip/hotels/rome", usual: "all" });
   const last = (id) => sides.options(undefined, id).flat().at(-1);
   expect([last(4).title, last(1).title]).toEqual(["Delete", expect.not.stringMatching("Delete")]);
@@ -407,13 +407,15 @@ test("a new page is asked for from both forms, and its field is in the tree and 
   const wiki = (where) => sides.sidebar(where, true).groups.find(({ front }) => front === "GET /wiki");
   const add = (where) => sides.options(where, "part GET /wiki").flat().filter(({ title }) => title === "New page").length;
   expect(add("left")).toBe(1);
-  naming = {};
-  expect(wiki("left").rows).toEqual([]);
   app.state.channel = 4;
-  expect(sides.sidebar("column").rows.at(-1).naming).toBe(naming);
-  naming = undefined;
+  run("left", "part GET /wiki", "New page");
+  expect(wiki("left").rows).toEqual([]);
+  expect(sides.sidebar("column").rows.at(-1).naming).toBe(sides.naming());
+  sides.leaveName();
   run("left", "part GET /wiki", "To the right sidebar");
   expect(add("right")).toBe(1);
+  run("right", 7, "New page inside");
+  expect(sides.sidebar("right", true).rows.map(({ title, naming, depth }) => naming ? `${naming.hint} ${depth}` : title).slice(-2)).toEqual(["Home", "name of the page 1"]);
 });
 
 test("Favorites does not count for the menu or the keys while it is empty and not seen", async () => {

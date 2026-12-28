@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath, viewOf } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
@@ -319,7 +319,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },

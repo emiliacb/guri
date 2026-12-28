@@ -216,7 +216,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   // ─── What the mouse does ──────────────────────────────────────────────────────────────────────────
 
   function open(where, row) {
-    if (row.says === "opens it" || ["page", "favorite"].includes(row.apart) || row.id === app.state.channel) on.close(); // nothing else would take the drawer away
+    if (row.says === "opens it" || row.apart === "favorite" || row.id === app.state.channel) on.close(); // nothing else would take the drawer away
     navigation.click(where, row.id);
   }
 

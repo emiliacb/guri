@@ -104,9 +104,12 @@ export function readingPaths(guri) {
     "own/read": {
       by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
       run(_, who) {
-        const pages = seen(who).map((path) => ({ id: guri.channelId(path), path }));
+        const mine = new Set(seen(who));
+        const depth = ({ path }) => path.split("/").length;
+        const rows = guri.channelRows();
+        const pages = rows.filter(({ path }) => mine.has(path)).sort((a, b) => depth(a) - depth(b)); // in the order that the person gives them, or by name
         const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
-        const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
+        const archived = new Set(rows.filter(({ status }) => status === "archived").map(({ path }) => path));
         const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
         return pages.map(({ id, path }) => ({
           id, path, ...(goneOf(path) && { gone: guri.channelId(goneOf(path)), goneAt: goneOf(path) }), bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),

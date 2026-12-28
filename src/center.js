@@ -53,15 +53,16 @@ export const MODES = [{ name: "source", title: "Source" }, { name: "live", title
  * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {(favorite: string) => import("./options.js").Option} options.favorite what puts a row in the favorites, or takes it out
  * @param {() => { id: string, title: string, isBeside: boolean } | undefined} options.column what createSidebars() says of the navigation of what is here
+ * @param {() => void} [options.askPage] opens the field for the name of a new page
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, column, favorite, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
+export function createCenter({ app, column, favorite, askPage, changes, act, form, edit, go, seek, change, quote, takeOut, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
   let went; // the title that was gone to, until the arrows move again
   let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
-  let naming; // the field for the name of a new page
+  let naming; // the field of what an action asks
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
   let found = 0; // how many times a message was looked for
@@ -110,7 +111,7 @@ export function createCenter({ app, column, favorite, changes, act, form, edit, 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, row, given = {}) {
     const [long, { choices }] = [field.kind === "long", field];
-    naming = { start: choices ? choices.find(({ value }) => value === field.value)?.title ?? "" : long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
+    naming = { start: choices ? choices.find(({ value }) => value === field.value)?.title ?? "" : long ? String(field.value ?? "") : line(field.value), long, hint: field.title, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
       if (choices && !choices[naming.chosen]) return void (state.notice = "Choose one of the list");
       given[field.name] = choices ? choices[naming.chosen].value : text;
       if (rest.length) return void askEach(rest, save, row, given);
@@ -163,7 +164,7 @@ export function createCenter({ app, column, favorite, changes, act, form, edit, 
 
   /** Asks for the path of a file, where nothing else can choose one. */
   function askPicture(name) {
-    naming = { start: "", hint: "Path of an image", fields: true, save: async (path) => {
+    naming = { start: "", hint: "Path of an image", save: async (path) => {
       try { return await setPicture(name, readPicture(path)); } catch ({ message }) { state.notice = message; }
     } };
   }
@@ -311,13 +312,6 @@ export function createCenter({ app, column, favorite, changes, act, form, edit, 
     state.center = undefined;
   }, ({ message }) => { state.notice = message; }).finally(redraw);
 
-  /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
-  function ask({ start = "", ...options } = {}) {
-    const { renames: channel, inside } = options;
-    const rename = (name) => name === start || edit("PATCH /channels/:channel", { channel, name });
-    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name) : create(name, inside) };
-  }
-
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
     const output = await edit(pathsOf(app).create, { name, inside });
@@ -393,7 +387,7 @@ export function createCenter({ app, column, favorite, changes, act, form, edit, 
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
-    places: ({ adds, start = [] }) => [...adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => ask() }] })), ...stopsOfLists(start)],
+    places: ({ adds, start = [] }) => [...adds.map(({ title, key }) => ({ id: ADDS, does: [{ title, key, run: () => askPage() }] })), ...stopsOfLists(start)],
   };
 
   /** Whether the way to the places around this one is to go back to them. */
@@ -625,7 +619,7 @@ export function createCenter({ app, column, favorite, changes, act, form, edit, 
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
     follow,
-    ask,
+    create,
     naming: () => naming,
     chooseIn,
     takeChoice: (index) => { naming.chosen = index; },

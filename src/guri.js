@@ -604,7 +604,7 @@ export class Guri extends Db {
     this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
-    else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
+    else if (before !== undefined) this.place("channels", id, before, (this.isPagePath(path) ? this.channelRows() : this.channelsOf(person)).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
     this.refreshViewOf(path);
     this.onChange();
   }

@@ -16,7 +16,7 @@ import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { createUnfolding } from "./unfolding.js";
 import { byId } from "./view.js";
-import { createLinkWords, markChosen, pagesPath } from "./links.js";
+import { createLinkWords, markChosen } from "./links.js";
 import { isAgent, shownName, shownPlace, storedAs, userName } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
@@ -82,7 +82,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds: menu ? undefined : () => additions.list().map((one) => ({ ...one, help: one.key })), pickPicture, readPicture, setPicture: (id, data) => center.setPicture(id, data), told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), createPage: (name, inside) => center.create(name, inside), changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id),
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -101,15 +101,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const { channel, body } = center.shown()?.page ?? {};
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
-  /** Asks for the name of a page in the tree where it goes, which has to be on the screen. */
-  function askPage(options) {
-    sides.close();
-    const path = pagesPath(app);
-    if (sides.hasView(path) && (state.isNarrow || sides.column()?.id !== path)) center.open(path);
-    center.ask(options);
-  }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, column: () => sides.column(), favorite: (one) => sides.parts.favorite(one), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
+  const center = createCenter({ app, column: () => sides.column(), favorite: (one) => sides.parts.favorite(one), askPage: () => sides.askPage(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
@@ -421,8 +414,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), ...(center.naming().choices && { "up down": "choose" }), enter: "goes on", escape: "cancels" }) };
-    if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
+    if (center.naming()) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), ...(center.naming().choices && { "up down": "choose" }), enter: "goes on", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [...(goesToColumn() ? hints({ "up down": "choose" }) : []), first, ...others] };
@@ -523,7 +515,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: openMenu, offer: sides.offer, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: openMenu, offer: sides.offer, askPage: sides.askPage, finish, leave, home,
     retitle,
     /** A click on a subchannel. */
     open(channel) {

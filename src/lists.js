@@ -1,7 +1,7 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf, sidePartsOf } from "./arrangement.js";
 import { favoriteIn, thingOf, viewWith } from "./favorites.js";
-import { pageRows, pagesOut } from "./pages.js";
+import { aboveOf, isWithin } from "./inside.js";
 import { byId, channelIn, viewOf } from "./view.js";
 import { shownPlace } from "./who.js";
 
@@ -18,19 +18,18 @@ const isFolder = (item) => Boolean(item.actions[0]?.folds);
  * @param {any} options.app
  * @param {any} options.parts what createParts() gives
  * @param {(kind: "channels" | "direct") => any} options.channels their items, as tree() takes them
- * @param {(items: any[], isOpen: (item: any) => boolean) => any[]} options.tree
+ * @param {(items: any[], isOpen: (item: any) => boolean, top?: string) => any[]} options.tree the ones whose parent is `top`, with what they have inside
  * @param {() => { tabs: any[], rows: any[], note: string }} options.work
  * @param {(one: any) => boolean} options.isNew
  * @param {(place: any) => boolean} options.isChat whether it is with the work of the agents, and so not with the conversations
  * @param {(chat: any) => boolean} options.calls whether one of those has something for the person
  * @param {(channel: number) => void} options.go
  * @param {(path: string) => void} options.view
- * @param {any} [options.pages]
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
  * @param {(path: string, item: any) => void} options.open shows a row of a view, or what a folder of it has, beside the column
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, pages, renaming = () => undefined, isOver }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, renaming = () => undefined, isOver }) {
   const { state } = app;
 
   /** Whether a row of a view is what is on the screen. */
@@ -73,14 +72,18 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The pages, and below them the lists of the view, which have some of them `again`. @param {number[]} [away] the pages that are somewhere else, and not here */
   function pagesOf(part, visible, away = []) {
     const { pages: all = [], lists = [], loaded, error } = app.view(part.view, visible);
-    const rows = pageRows(app, { top: headOf(part.id), pages: pagesOut(all, away), naming: pages.naming() });
+    const top = headOf(part.id);
+    const pages = all.filter(({ channel }) => !away.includes(channel)).map(({ channel: id, title }) => ({ ...byId(app.places(), id), id, name: app.placeName(id) ?? "", title, failed: app.hasFailed(id), unseen: app.unseen(id) }));
+    const here = app.placeName(state.channel);
+    const isOpen = ({ name }) => isWithin(here, name);
+    const rows = tree(pages.map((page) => ({ ...page, parent: aboveOf(pages, page)?.id ?? top })), isOpen, top);
     for (const { title, folds, rows: some } of lists) {
       const id = `/${title} of ${part.id}`;
       const folded = state.folded[id.slice(1)] ?? Boolean(folds);
-      const inside = some.map(({ channel, title: name, text }) => ({ id: `${title} ${channel} of ${part.id}`, channel, parent: id, apart: "again", name: app.placeName(channel) ?? "", title: name, text, depth: 1, says: "opens it", does: () => go(channel) }));
-      rows.push({ id, name: "", title, header: true, folded, count: some.length, depth: 1 }, ...(folded ? [] : inside));
+      const inside = some.map(({ channel, title: name, text }) => ({ id: `${title} ${channel} of ${part.id}`, channel, parent: id, apart: "again", name: app.placeName(channel) ?? "", title: name, text, depth: 0, says: "opens it", does: () => go(channel) }));
+      rows.push({ id, name: "", title, header: true, folded, count: some.length, depth: 0 }, ...(folded ? [] : inside));
     }
-    return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
+    return { rows, isOpen, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
 
   /** The rows of a view, or the few that it gives for a sidebar. Their ids are of the view, and can be the ones of a channel too. */
@@ -131,7 +134,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The page or the channel that gets a name has to be seen, also when the person hid its part or another tab is in front of it. */
   function placesNow() {
     const now = isOver() ? changed(parts.now(), { part: "favorites", front: true, folded: false }) : parts.now();
-    const wanted = pages?.naming() ? parts.all().find(({ kind }) => kind === "pages")?.id : renaming();
+    const wanted = renaming();
     const naming = wanted && !hasView(wanted) ? wanted : undefined;
     return { naming, now: naming ? changed(now, { part: naming, front: true, ...(now.hidden.flat().includes(naming) && { side: "left", before: null }) }) : now };
   }
@@ -237,9 +240,9 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
     const favorite = rows.find((row) => row.apart === "favorite" && row.isHere);
     if (favorite) return favorite;
+    const here = !(state.center?.path ?? state.beside) && (rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1));
     const center = centerOpen();
-    if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));
-    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1);
+    return here || (center && rows.findLast(({ link }) => link === center));
   }
 
   return {
