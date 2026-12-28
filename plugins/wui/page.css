@@ -143,7 +143,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 [data-phone] body { background: linear-gradient(transparent 50%, var(--s4) 50%) var(--s2); } /* over the page is the bar of the phone, with the color of the header, and below it the conversation goes on */
 :root:not([data-phone]) :is(#chat, #page) { gap: 8px; }
 :root:not([data-phone]) :is(#chat, #page) > :is(nav, #conversation, .page) { border: 0; border-radius: var(--corner-large); box-shadow: inset 0 1px 0 var(--rim), 0 1px 3px var(--dim); }
-:root:not([data-phone]) #header { border-radius: var(--corner-large) var(--corner-large) 0 0; }
+:root:not([data-phone]) #header { border-radius: var(--corner-large) var(--corner-large) 0 0; box-shadow: inset 0 1px 0 var(--rim); } /* it covers the light of the conversation */
 :root:not([data-phone]) #center { border-radius: 0 0 var(--corner-large) var(--corner-large); }
 :root:not([data-phone]) .column { border-bottom-left-radius: var(--corner-large); } /* what is inside is not cut, or it would not be seen while it slides with a sidebar */
 
