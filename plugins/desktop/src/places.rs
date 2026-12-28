@@ -43,6 +43,7 @@ pub struct Group {
     pub heads: Vec<Value>,
     pub tail: Value,
     pub titled: bool,
+    pub bare: bool,
     pub open: bool,
     /// How many of its rows are open, to see them inside.
     pub opened: f32,
@@ -66,6 +67,7 @@ impl Group {
             front: string(node, "front").to_string(),
             tail: node.get("tail").cloned().unwrap_or_default(),
             titled: is(node, "titled"),
+            bare: is(node, "bare"),
             open: is(node, "open"),
             opened: number(node.get("opened")).unwrap_or(0.0),
             under: node.get("under").cloned().unwrap_or_default(),
@@ -74,6 +76,11 @@ impl Group {
             most: number(node.get("most")),
             heads,
         }
+    }
+
+    /// What its title takes over its rows.
+    pub fn head(&self) -> f32 {
+        if self.bare { 0.0 } else { ROW + SPACE }
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -185,12 +192,12 @@ impl Part {
     }
 
     pub fn size(&self) -> f32 {
-        ROW + if self.group.open { SPACE + self.live.unwrap_or(self.group.tall()) } else { 0.0 }
+        if self.group.open { self.group.head() + self.live.unwrap_or(self.group.tall()) } else { ROW }
     }
 
     /// Before which of its rows something goes, by where its middle is.
     pub fn row_at(&self, middle: f32) -> usize {
-        let mut top = self.y.x + ROW + SPACE - self.roll;
+        let mut top = self.y.x + self.group.head() - self.roll;
         for (i, tall) in self.group.rows.iter().enumerate() {
             if middle < top + tall / 2.0 {
                 return i;

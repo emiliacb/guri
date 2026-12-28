@@ -26,6 +26,7 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
 #chat > #right .top { display: none; }
 #chat > #right .list { margin-top: 10px; } /* its first title is on the line of the header */
+#chat > #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; } /* and so are the avatars, without one */
 
 /* Every row of the two sidebars is as high, as far from the next one and from the two edges, and one level more inside is one step more to the right. */
 :is(nav, .fly) { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
@@ -117,6 +118,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .parts-move :is(.part-of, .parts-end) { will-change: transform; }
 .part-in { position: relative; }
 .part-body { margin-top: var(--gap); overflow: hidden; }
+.part-top.bare { display: none; }
+.part-top.bare + .part-body { margin-top: 0; }
 .part-body.rolls { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 
 .part-top { position: relative; display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; }
@@ -201,6 +204,10 @@ nav:not(.drawer > nav) .hide { display: none; }
   .start { min-width: 40px; min-height: 40px; }
   .me { padding: 9px 8px; }
   nav { font-size: 15px; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) { position: relative; }
+  .drawer #right:has(.part-top.bare + .part-body .whose) .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars */
+  .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
+  .drawer .part-top.bare + .part-body .whose { margin-right: 44px; }
 }
 
 /* ─── On a phone, what is touched is at the bottom, over the list ─── */
