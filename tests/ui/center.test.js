@@ -147,6 +147,22 @@ test("what is half written in a page stays on the screen, which says that it is 
   await reads("Lisbon trip");
 });
 
+test("a page that is emptied says that there is nothing", async () => {
+  const save = async (text) => {
+    const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+    await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, { person: "emilia" });
+    return page.body.text;
+  };
+  await click("   Wiki");
+  await sees("the plan is in Lisbon trip");
+  const before = await save("");
+  await sees("Nothing here yet");
+  await save(before);
+  await sees("the plan is in Lisbon trip");
+  await click("Lisbon trip", { after: "the plan is in" });
+  await reads("Lisbon trip");
+});
+
 test("[[ completes the name of a page while one is written", async () => {
   await click("Edit");
   await sees("Writing Lisbon trip");

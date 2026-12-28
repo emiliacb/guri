@@ -92,7 +92,7 @@ export function createEditing({ app, field, redraw }) {
       if (mine.sent) return;
       state.notice = "";
       if (text === inField(mine.text)) return this.cancel();
-      if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
+      if (!text.trim() && !mine.save) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
       let problem;
       try {

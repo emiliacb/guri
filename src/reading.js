@@ -8,6 +8,7 @@
 import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { titleOfFirst } from "./titles.js";
 
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
@@ -23,7 +24,7 @@ export function channelOf(guri, plugin) {
 /** @param {import("./guri.js").Guri} guri */
 export function readingPaths(guri) {
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
-  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND (m.content ->> '$.text' <> '' OR m.content ->> '$.title' IS NOT NULL)", JSON.stringify(channels));
+  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND (m.content ->> '$.text' <> '' OR m.content ->> '$.upto' IS NOT NULL)", JSON.stringify(channels));
 
   /** The paths that who asks can read: for a bot, only what everybody who reads its answer could read too. */
   function readable(who) {
@@ -84,13 +85,18 @@ export function readingPaths(guri) {
         const above = inside ? guri.pathOf(inside, person) : root;
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
-        const path = `${above}/${String(name).trim().toLowerCase()}`;
+        const wanted = String(name).trim().toLowerCase();
+        if (wanted === titleOfFirst(guri, root)) {
+          if (above === root) return { id: home, path: root, made: false };
+          throw new Fatal(`there is already a page called ${wanted}`, 409);
+        }
+        const path = `${above}/${wanted}`;
         const made = !guri.exists(path);
         return { id: made ? guri.create(path, person, who.tool ? who.bot : person) : guri.join(path, person), path, made };
       },
     },
     "own/keep": {
-      by: "plugin", params: ["channel", "text", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
+      by: "plugin", params: ["channel", "text?", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
       run({ channel, text, parts, versions, upto }, who) {
         const path = pathOwn(channel, who);
         const by = authorOf(who);
@@ -102,7 +108,7 @@ export function readingPaths(guri) {
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
         const [had, marks] = [read.map(({ content }) => content.text).filter(Boolean).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
         const now = withIds(String(text), had, marks);
-        const whole = had ? guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who) }) : message; // had is empty in a page that was emptied or only has a title, and in the others it puts in its versions what was in more than one message
+        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who) }); // so what was in more than one message is in its versions too
         if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who) }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
         guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });

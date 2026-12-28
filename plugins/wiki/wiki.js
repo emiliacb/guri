@@ -85,7 +85,7 @@ const versionOf = (page) => bodyOf(page).parts.map(({ id, edited, content: { mar
  */
 function trustOf({ message, parts, changed }, { settings }) {
   const last = message?.verified;
-  const { by, at } = last?.at >= changed?.at ? last : parts.length === 1 && message.content.upto !== undefined ? changed : {};
+  const { by, at } = last?.at >= changed?.at ? last : message?.content.text && parts.length === 1 && message.content.upto !== undefined ? changed : {};
   const days = Number(settings?.days);
   return { edited: Boolean(message?.edited || last), verified: at && { by, at, ...(days > 0 && { until: at + days * DAY_MS }) } };
 }
@@ -247,9 +247,9 @@ export async function save({ channel, text, from = "0.0" }, who) {
   const page = await pageFor(channel ?? ROOT, who);
   if (page.gone) throw refused(page);
   const { message, parts } = bodyOf(page);
-  if (!String(text).trim()) throw new Fatal("text is missing", 400);
+  if (typeof text !== "string") throw new Fatal("text is missing", 400);
   const seen = message ? parts.filter(({ id }) => id === message.id || id <= upto) : [];
-  await who.call("own/keep", { channel: page.id, text: String(text), parts: seen.map(({ id }) => id), versions, upto });
+  await who.call("own/keep", { channel: page.id, text: text.trim() ? text : "", parts: seen.map(({ id }) => id), versions, upto });
   return who.tool ? "Saved." : { join: page.id };
 }
 
