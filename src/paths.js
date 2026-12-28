@@ -550,6 +550,9 @@ export function createPaths(guri) {
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
+    /** Whoever keeps files in a bucket asks for this one when nobody gave it another. `Bucket` in guri.js says what a plugin that has one answers. */
+    "bucket/find": { by: "plugin", help: "the bucket that a plugin offers to the others, or nothing", run: () => ({}) },
+
     ...modelPaths(guri),
   };
 }
